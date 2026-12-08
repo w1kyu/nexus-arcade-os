@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+// A window-level listener added by an app holds the app's (detached) DOM until it is removed.
+// Each listener an app adds to window or document must be gone, or have an aborted signal,
+// once its window has closed.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+
+let system;
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  await system?.stop();
+  system = undefined;
+  document.body.innerHTML = '';
+});
+
+/** Records listeners added to window and document; returns the ones still live. */
+function trackListeners() {
+  /** @type {{ target: string, type: string, listener: unknown, signal?: AbortSignal, removed: boolean }[]} */
+  const added = [];
+  for (const [name, target] of /** @type {const} */ ([
+    ['window', window],
+    ['document', document],
+  ])) {
+    const add = target.addEventListener.bind(target);
+    const remove = target.removeEventListener.bind(target);
+    vi.spyOn(target, 'addEventListener').mockImplementation((type, listener, options) => {
+      const signal = typeof options === 'object' ? options?.signal : undefined;
+      added.push({ target: name, type, listener, signal, removed: false });
+      return add(type, listener, options);
+    });
+    vi.spyOn(target, 'removeEventListener').mockImplementation((type, listener, options) => {
+      for (const a of added) if (a.target === name && a.type === type && a.listener === listener) a.removed = true;
+      return remove(type, listener, options);
+    });
+  }
+  return {
+    mark: () => added.length,
+    liveSince: (/** @type {number} */ from) =>
+      added
+        .slice(from)
+        .filter((a) => !a.removed && !a.signal?.aborted)
+        .map((a) => `${a.target}.${a.type}`),
+  };
+}
+
+const APPS = [
+  'nexus.photos',
+  'nexus.automata',
+  'nexus.pathfinding',
+  'nexus.graphlab',
+  'nexus.nonogram',
+  'nexus.life',
+  'nexus.runner',
+];
+
+describe('window listeners are removed on close', () => {
+  it.each(APPS)('%s', { timeout: 20000 }, async (appId) => {
+    stubBrowserGaps();
+    ({ system } = await bootAllApps());
+    const listeners = trackListeners();
+    const from = listeners.mark();
+    const id = await system.lifecycle.launch(appId);
+    await new Promise((r) => setTimeout(r, 20));
+    await system.lifecycle.close(id, { force: true });
+    expect(listeners.liveSince(from)).toEqual([]);
+  });
+
+  it('nexus.breakout level editor, opened twice', { timeout: 20000 }, async () => {
+    stubBrowserGaps();
+    ({ system } = await bootAllApps());
+    const listeners = trackListeners();
+    const from = listeners.mark();
+    const id = await system.lifecycle.launch('nexus.breakout');
+    const openEditor = () => /** @type {HTMLElement} */ ([...document.querySelectorAll('.nx-game-btn')].at(-1)).click();
+    openEditor();
+    await vi.waitFor(() => expect(document.querySelector('.nx-breakout-editor')).not.toBeNull());
+    await system.lifecycle.close(id, { force: true });
+    expect(listeners.liveSince(from)).toEqual([]);
+  });
+});

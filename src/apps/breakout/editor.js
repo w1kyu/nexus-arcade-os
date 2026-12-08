@@ -36,6 +36,8 @@ export class BreakoutEditor {
     /** @type {HTMLButtonElement[][]} */
     this.cellElements = [];
 
+    /** Removes the window listeners when the editor closes (it can open many times per window). */
+    this.listeners = new AbortController();
     this.root = h('div', { class: 'nx-breakout-editor' });
     this._render();
   }
@@ -100,9 +102,13 @@ export class BreakoutEditor {
       this.cellElements[r][c].style.background = BLOCK_TYPES[this.selectedType].color;
     };
 
-    window.addEventListener('mouseup', () => {
-      this.isDrawing = false;
-    });
+    window.addEventListener(
+      'mouseup',
+      () => {
+        this.isDrawing = false;
+      },
+      { signal: this.listeners.signal },
+    );
 
     for (let r = 0; r < ROWS; r++) {
       this.cellElements[r] = [];
@@ -186,6 +192,7 @@ export class BreakoutEditor {
   }
 
   destroy() {
+    this.listeners.abort();
     this.root.remove();
   }
 }

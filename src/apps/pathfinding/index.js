@@ -526,9 +526,13 @@ export async function mount(container, ctx) {
     handleCellAction(e);
   });
 
-  window.addEventListener('mouseup', () => {
-    isMouseDown = false;
-  });
+  window.addEventListener(
+    'mouseup',
+    () => {
+      isMouseDown = false;
+    },
+    { signal: ctx.signal },
+  );
 
   canvas.addEventListener('mousemove', (e) => {
     if (isMouseDown && activeTool !== 'start' && activeTool !== 'goal') {

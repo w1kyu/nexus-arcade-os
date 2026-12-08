@@ -107,7 +107,7 @@ export async function mount(container, ctx) {
   root.append(topBar, stageEl);
 
   // Mouse drag listeners
-  window.addEventListener('mouseup', () => (isMouseDown = false));
+  window.addEventListener('mouseup', () => (isMouseDown = false), { signal: ctx.signal });
 
   function setTool(tool) {
     activeTool = tool;

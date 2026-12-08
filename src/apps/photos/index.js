@@ -577,20 +577,28 @@ export async function mount(container, ctx, args = {}) {
     }
   });
 
-  window.addEventListener('mousemove', (e) => {
-    if (isPanning) {
-      panX = e.clientX - startPanX;
-      panY = e.clientY - startPanY;
-      applyViewerTransform();
-    }
-  });
+  window.addEventListener(
+    'mousemove',
+    (e) => {
+      if (isPanning) {
+        panX = e.clientX - startPanX;
+        panY = e.clientY - startPanY;
+        applyViewerTransform();
+      }
+    },
+    { signal: ctx.signal },
+  );
 
-  window.addEventListener('mouseup', () => {
-    if (isPanning) {
-      isPanning = false;
-      viewport.classList.remove('is-dragging');
-    }
-  });
+  window.addEventListener(
+    'mouseup',
+    () => {
+      if (isPanning) {
+        isPanning = false;
+        viewport.classList.remove('is-dragging');
+      }
+    },
+    { signal: ctx.signal },
+  );
 
   btnZoomIn.onclick = () => {
     zoomLevel = Math.min(6.0, zoomLevel * 1.25);

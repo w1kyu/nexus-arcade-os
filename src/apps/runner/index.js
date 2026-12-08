@@ -274,9 +274,13 @@ export async function mount(container, ctx) {
   canvas.addEventListener('pointermove', (e) => {
     if (isPainting) paintTile(e);
   });
-  window.addEventListener('pointerup', () => {
-    isPainting = false;
-  });
+  window.addEventListener(
+    'pointerup',
+    () => {
+      isPainting = false;
+    },
+    { signal: ctx.signal },
+  );
 
   // Render Function
   function render() {

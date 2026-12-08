@@ -2,8 +2,9 @@
 
 ## Status
 
-- **Current phase:** 14 — UI/UX rework (`specs/14-ui-ux-rework.md`) — **Complete (`v1.1.0`)**.
-- **Next step:** Optional post-release items (dock folders/stacks `[P2]`, remaining P2/P3 polish items).
+- **Current phase:** 15 — Hardening (`specs/15-hardening.md`) — 15.0–15.3 partly done, `v1.1.1` versioned (not tagged).
+- **Next step:** Owner review of branch `phase-15-hardening`; then the open 15.x items (P3, W6–W8, L6–L9, the bugs found in the phase 8/9 check) or the `v1.2.0` feature wave.
+- **Phase 15 (`v1.1.1`) verification:** PHASE15_VERIFICATION
 - **Phase 14 (`v1.1.0`) verification:** 139 unit test files (1,169 tests) passing; `npm run lint` (0 missing i18n keys, token ratchet at target: colors `1,813 → 169` game art, app-local control classes `101 → 0`, literal font sizes `464 → 17`); `npm run ux:shots` 0 errors and **0 axe serious/critical findings across all 91 apps** (down from 68); CI green across Chromium, Firefox, and WebKit; live e2e (`test:live`) 56 passed; Live Lighthouse Desktop `100 / 100 / 100 / 100`, Mobile `95–98` Perf (`TBT 0 ms`); initial JS `163.0 kB` gzipped (≤ 200 KB); single-file Lite build `7.05 MB` (< 8.00 MB).
 - **Phase 14.1 verification:** 137 unit test files (1,096 tests) passing; `npm run lint` incl. the extended i18n check (0 missing, now also code→message keys); Playwright `web` + `web-mobile` + `lite` 47 passed / 38 skipped; `web-webkit` changed specs 12 passed / 4 skipped; Firefox not run locally (browser cannot start in the agent sandbox); CI run `43659186226` for `6fe46cb` green on Chromium, Firefox and WebKit.
 - **Phase 13 (v1.0.1) verification:** 135 unit test files (1,086 tests) passing; GitHub Actions CI run `43542236713` passing across Chromium (`web`, `web-mobile`, `lite`: 44 passed, 35 skipped), Firefox (`web-firefox`, `lite-firefox`: 38 passed, 2 skipped), and WebKit (`web-webkit`, `lite-webkit`: 38 passed, 2 skipped); live `test:live` against `https://nexus-arcade-os.onrender.com` 43 passed / 35 skipped; Live Lighthouse Mobile `99` Perf (`FCP 0.8 s`, `LCP 2.0 s`, `TBT 0 ms`, `CLS 0.006`) / `100` A11y / `100` Best Practices / `100` SEO, Desktop `100` / `100` / `100` / `100` (`TBT 0 ms`); initial JS `161.88 kB` gzipped (≤ 200 KB); single-file Lite build `7.00 MB` (< 8.00 MB).
@@ -108,6 +109,8 @@ Recorded per NEXUS_BRIEF.md §2.4. Newest last.
 | 2026-11-15 | **Phase 14 direction (owner):** variant D = variant C's HUD shell (amber, bevelled frames via `corner-shape: bevel`, mono titles, global app menu, new default theme _Nexus HUD_) + variant B's calm window interiors; top bar + dock kept, with a new _Dock style: Floating / Rail_ option at any edge; one release per sub-phase. Rules live in the project skill `.claude/skills/nexus-ui/`. | `specs/14-ui-ux-rework.md` §14.0; prototype `prototypes/phase-14-ui/`. |
 | 2026-11-15 | **Agent skills vendored in `.claude/skills/`** (MIT, LICENSE + SOURCE.md each): `fixing-accessibility`, `fixing-motion-performance` (ibelick/ui-skills), `review-animations`, `break-ui` (emilkowalski/skills), `web-design-guidelines` (Vercel, rules pinned locally instead of fetched per run). Excluded from Prettier to stay byte-identical. | Spec 14 §14.0 (5); dev-time agent instructions, not runtime code. |
 | 2026-11-11 | **Phase 10 Tier 2 Games & Local Multiplayer Lobby:** Implemented Solitaire Collection (Klondike, Spider, FreeCell), Nexus Chess (invariants, alpha-beta worker search, puzzle challenges, PGN), Connect Four (minimax AI, local 2P), Checkers (Standard & International, mandatory jumps), Battleships (fleet placement editor, hunt/target parity AI), Hexword (5-letter EN/DE curated dictionaries, hard mode, share emoji grid), Block Pusher (60+ verified solvable levels, undo, custom level editor), Nonogram (procedural & bundled picross, line check, error penalty), Grid Invaders (fixed shooter, shields, boss waves), Neon Glide (one-button flyer, ghost replay). Updated Arcade Hub with category filters (Cards, Board, Classic Arcade, Puzzle) and local 2P multiplayer lobby screen mapping shared keyboard and gamepads via `readLobbyArgs`. | Spec 10 (Tier 2 & Arcade-wide additions). |
+| 2026-12-08 | **Strict app context in dev and tests:** `createAppContext` returns a proxy that throws a `TypeError` naming any unknown `ctx` member or namespace member; production keeps the plain object. No `ctx.vfs` alias; ESLint `no-restricted-properties` names the fix for `ctx.vfs/params/intent/args`. | 23 apps used members that do not exist (L10); the calls failed silently in production and no test noticed. `specs/15-hardening.md` 15.3. |
+| 2026-12-08 | **`mount()` may return the instance or only its cleanup function** (`AppCleanup` in `types.d.ts`); the lifecycle runs either once on close and on crash. | 30 apps already returned a bare function that never ran (L1); accepting both shapes fixes them with one kernel change. `specs/15-hardening.md` 15.3. |
 
 ## Cuts
 
@@ -119,6 +122,8 @@ Recorded per NEXUS_BRIEF.md §2.4. Newest last.
 
 ## Known issues
 
+- 2048: the score is `NaN` after the first move (`res.score` vs `scoreGained`). Open in `specs/15-hardening.md`.
+- Reaction Trainer: the leaderboard keeps the slowest time for the millisecond tests (`GameScoreService` keeps the highest values). Open in `specs/15-hardening.md`.
 - `npm audit`: 3 high-severity advisories in `braces` (via `micromatch` ← `vite-plugin-singlefile`). Build-time only, patterns are our own; no patched `braces` exists and the suggested fix downgrades the plugin to 0.9. Re-check when the plugin updates.
 
 ## Checklist
@@ -185,7 +190,7 @@ Every item from every spec, grouped by phase. Untagged items inherit the priorit
 - [x] [P1] **Key-value API** for small app state (`ctx.storage.kv`).
 - [x] [P1] **Migrations:** per-store and per-app schema version; ordered migration functions; run at boot with progress shown in the boot log; failed migration → keep old data, report, never wipe.
 - [x] [P1] **Quota handling:** catch quota errors, notify the user with what is using space and how to free it.
-- [ ] [P2] **Corrupt-data quarantine:** records that fail validation are moved to a quarantine store and listed in Settings → Storage. — _open: quarantine works (storage layer, tests); listing it in Settings → Storage comes with the Settings app (phase 3)._
+- [x] [P2] **Corrupt-data quarantine:** records that fail validation are moved to a quarantine store and listed in Settings → Storage. — _storage layer + tests; listed in Settings → Storage (`src/apps/settings/pages/data.js`, phase 3)._
 
 **1.3 Virtual File System (VFS)**
 
@@ -269,7 +274,7 @@ Every item from every spec, grouped by phase. Untagged items inherit the priorit
 - [x] [P1] **Boot sequence:** animated Nexus logo, a progress bar tied to real init steps (storage, migrations, settings, theme, app registry, search index), a scrolling system log with real messages, and a smooth transition to the lock screen or desktop.
 - [x] [P1] Skippable with any key/click; "Fast boot" setting; much shorter on later visits.
 - [x] [P1] **Lock screen:** large clock and date, wallpaper with blur, profile picker, PIN/password field, "Switch profile", "Create profile". Lock with `Mod+L` and after an idle time (setting).
-- [ ] [P2] First-boot setup: name, avatar, language, theme, accent. Done in under 30 seconds.
+- [x] [P2] First-boot setup: name, avatar, language, theme, accent. Done in under 30 seconds. — _done in phase 14.4 as the Welcome window's first step (see Phase 14)._
 - [ ] [P3] A BIOS-style "boot menu" easter egg when holding a key during boot (safe mode = start without restoring windows).
 
 **2.2 Desktop**
@@ -740,160 +745,161 @@ Every item from every spec, grouped by phase. Untagged items inherit the priorit
 
 **8.0 Shared visualizer engine**
 
-- [ ] [P1] One reusable "step engine": algorithms are written as generators that `yield` steps (compare, swap, visit, highlight …); the UI provides play/pause, step forward/back, speed slider, restart, and shows counters (comparisons, swaps, visited nodes).
-- [ ] [P1] A pseudocode panel that highlights the current line, in English and German.
-- [ ] [P1] Every tool can save/load its state to the VFS and export the current view as PNG/SVG.
+- [x] [P1] One reusable "step engine": algorithms are written as generators that `yield` steps (compare, swap, visit, highlight …); the UI provides play/pause, step forward/back, speed slider, restart, and shows counters (comparisons, swaps, visited nodes). — _`src/ui/visualizer/engine.js` (`VisualizerEngine`, `renderVisualizerControls`); `cslab-engine.test.js`._
+- [x] [P1] A pseudocode panel that highlights the current line, in English and German. — _`renderPseudocodePanel` (EN/DE)._
+- [ ] [P1] Every tool can save/load its state to the VFS and export the current view as PNG/SVG. — _open (checked 2026-12-08): works in Sorting, Pathfinding, Graph Lab, Data Structures, Automata. Circuits and Arch Lab call save/load with the wrong arguments; PNG export of a `<div>` fails in Circuits, Arch Lab, Turing; Turing's SVG button exports PNG; Arch Lab has no SVG export; the Boolean tool has no save/export._
 
 **8.1 Sorting visualizer**
 
-- [ ] [P1] Algorithms: bubble, selection, insertion, shell, merge, quick (Lomuto and Hoare, pivot choices), heap, counting, radix (LSD), bucket.
-- [ ] [P1] Inputs: random, sorted, reversed, nearly sorted, few unique values, custom list; size 5–500.
-- [ ] [P1] Views: bars, dots, color wheel; synthesized sound per comparison (toggleable).
-- [ ] [P1] Side-by-side race of 2–4 algorithms on the same input.
-- [ ] [P2] Complexity panel: best/average/worst time, space, stable or not, in-place or not.
+- [ ] [P1] Algorithms: bubble, selection, insertion, shell, merge, quick (Lomuto and Hoare, pivot choices), heap, counting, radix (LSD), bucket. — _open (checked 2026-12-08): all 10 algorithms and the pivot choices exist in `sorting/algorithms.js`, but the UI always runs Lomuto with the last element as pivot (Hoare and pivot choice not reachable)._
+- [ ] [P1] Inputs: random, sorted, reversed, nearly sorted, few unique values, custom list; size 5–500. — _open (checked 2026-12-08): all input kinds exist; the size slider stops at 200, not 500._
+- [x] [P1] Views: bars, dots, color wheel; synthesized sound per comparison (toggleable). — _bars/dots/wheel; `SortingAudioSynthesizer` with toggle._
+- [ ] [P1] Side-by-side race of 2–4 algorithms on the same input. — _open (checked 2026-12-08): race runs a fixed set (quick, merge, heap, bubble); the user cannot pick 2–4 algorithms._
+- [x] [P2] Complexity panel: best/average/worst time, space, stable or not, in-place or not. — _per-algorithm `complexity` data and panel._
 
 **8.2 Pathfinding and maze lab**
 
-- [ ] [P1] Grid editor: walls, weights (e.g. mud = 5), start/goal, diagonal on/off.
-- [ ] [P1] Algorithms: BFS, DFS, Dijkstra, A* (Manhattan/Euclidean/Chebyshev heuristics), Greedy best-first, bidirectional BFS.
-- [ ] [P1] Maze generators: recursive backtracker, Prim, Kruskal, recursive division.
-- [ ] [P1] Stats: nodes visited, path length, path cost, time.
+- [x] [P1] Grid editor: walls, weights (e.g. mud = 5), start/goal, diagonal on/off. — _wall/mud (5)/erase/start/goal tools, diagonal toggle._
+- [x] [P1] Algorithms: BFS, DFS, Dijkstra, A* (Manhattan/Euclidean/Chebyshev heuristics), Greedy best-first, bidirectional BFS. — _`pathfinding/algorithms.js`, incl. bidirectional BFS and 3 heuristics._
+- [x] [P1] Maze generators: recursive backtracker, Prim, Kruskal, recursive division. — _`pathfinding/mazes.js`._
+- [ ] [P1] Stats: nodes visited, path length, path cost, time. — _open (checked 2026-12-08): visited, path length and path cost shown; time is missing._
 
 **8.3 Graph editor & algorithms**
 
-- [ ] [P1] Draw graphs: add/move/delete nodes and edges, directed/undirected, weighted, labels; auto-layout (force-directed, circular, grid).
-- [ ] [P1] Algorithms with step mode: BFS, DFS (with discovery/finish times), Dijkstra, Bellman-Ford (with negative-cycle detection), Floyd-Warshall (distance matrix), Prim, Kruskal (with union-find shown), topological sort, strongly connected components (Tarjan/Kosaraju), bipartite check, cycle detection.
-- [ ] [P2] Max flow (Edmonds-Karp) with residual graph; Euler path; graph coloring (greedy).
-- [ ] [P1] Import/export as adjacency list/matrix, edge list, and DOT; preset example graphs.
+- [ ] [P1] Draw graphs: add/move/delete nodes and edges, directed/undirected, weighted, labels; auto-layout (force-directed, circular, grid). — _open (checked 2026-12-08): add/move/delete, directed, weights, 3 layouts exist; node labels cannot be edited._
+- [ ] [P1] Algorithms with step mode: BFS, DFS (with discovery/finish times), Dijkstra, Bellman-Ford (with negative-cycle detection), Floyd-Warshall (distance matrix), Prim, Kruskal (with union-find shown), topological sort, strongly connected components (Tarjan), bipartite check, cycle detection. — _open (checked 2026-12-08): all listed algorithms exist except Kosaraju (split out below), but DFS discovery/finish times, the Bellman-Ford negative-cycle result and the union-find state are computed and not shown._
+- [ ] [P1] Strongly connected components with Kosaraju. — _open: not built (only Tarjan, checked 2026-12-08)._
+- [ ] [P2] Max flow (Edmonds-Karp) with residual graph; Euler path; graph coloring (greedy). — _open (checked 2026-12-08): Edmonds-Karp exists (residual graph not shown; the UI passes `isDirected` as the source id); Euler path and greedy coloring missing._
+- [ ] [P1] Import/export as adjacency list/matrix, edge list, and DOT; preset example graphs. — _open (checked 2026-12-08): DOT import/export, adjacency matrix export and presets work; edge list import/export and adjacency list/matrix import missing; adjacency list export not in the UI._
 
 **8.4 Data structures visualizer**
 
-- [ ] [P1] Array/dynamic array (with resizing), stack, queue, circular buffer, singly/doubly linked list, binary search tree, **AVL tree** (rotations animated), **binary heap** (array + tree view), hash table (chaining and open addressing with linear/quadratic probing, load factor and rehash), trie.
-- [ ] [P1] Operations via buttons and a mini command line (`insert 5`, `delete 3`, `search 7`), each animated with explanations.
-- [ ] [P2] Red-black tree, B-tree (order configurable), skip list, union-find, segment tree.
+- [ ] [P1] Array/dynamic array (with resizing), stack, queue, circular buffer, singly/doubly linked list, binary search tree, **AVL tree** (rotations animated), **binary heap** (array + tree view), hash table (chaining and open addressing with linear/quadratic probing, load factor and rehash), trie. — _open (checked 2026-12-08): all structures exist in `structures.js`, but the UI always uses chaining (linear/quadratic probing not reachable), rehash never runs and the load factor is not shown._
+- [x] [P1] Operations via buttons and a mini command line (`insert 5`, `delete 3`, `search 7`), each animated with explanations. — _buttons + mini command line, explained steps._
+- [ ] [P2] Red-black tree, B-tree (order configurable), skip list, union-find, segment tree. — _open (checked 2026-12-08): none of these is built (checked 2026-12-08)._
 
 **8.5 Automata lab**
 
-- [ ] [P1] Editor for **DFA and NFA (with ε)**: states, start, accepting, transitions; validation (e.g. DFA completeness).
-- [ ] [P1] Simulate a word step by step (with all active states for NFAs), batch test many words.
-- [ ] [P1] Conversions: NFA → DFA (subset construction, step-by-step), DFA minimization (table-filling or Hopcroft), regex → ε-NFA (Thompson), DFA → regex (state elimination, P2).
-- [ ] [P1] Set operations: complement, union, intersection, product construction.
-- [ ] [P2] Pushdown automata simulator; context-free grammar tools (CYK algorithm, first/follow sets, remove left recursion).
-- [ ] [P2] Equivalence check of two automata with a counterexample word.
+- [x] [P1] Editor for **DFA and NFA (with ε)**: states, start, accepting, transitions; validation (e.g. DFA completeness). — _DFA/NFA editor with ε, `validateAutomaton`._
+- [x] [P1] Simulate a word step by step (with all active states for NFAs), batch test many words. — _`simulateWord`, `batchTestWords`._
+- [ ] [P1] Conversions: NFA → DFA (subset construction, step-by-step), DFA minimization (table-filling or Hopcroft), regex → ε-NFA (Thompson), DFA → regex (state elimination, P2). — _open (checked 2026-12-08): subset construction (one shot, not step-by-step), table-filling minimization and Thompson exist; DFA → regex missing._
+- [ ] [P1] Set operations: complement, union, intersection, product construction. — _open (checked 2026-12-08): complement in the UI; `productAutomaton` (union/intersection) exists but is not wired into the UI._
+- [ ] [P2] Pushdown automata simulator; context-free grammar tools (CYK algorithm, first/follow sets, remove left recursion). — _open (checked 2026-12-08): not built (checked 2026-12-08)._
+- [ ] [P2] Equivalence check of two automata with a counterexample word. — _open (checked 2026-12-08): not built._
 
 **8.6 Turing machine simulator**
 
-- [ ] [P1] Single-tape TM editor (state table and diagram views), tape visualization with head movement, step/run/speed, step counter, halting detection with a step limit.
-- [ ] [P1] Example machines: binary increment, palindrome check, unary addition, copy, busy beaver (2–4 states).
-- [ ] [P2] Multi-tape machines.
+- [ ] [P1] Single-tape TM editor (state table and diagram views), tape visualization with head movement, step/run/speed, step counter, halting detection with a step limit. — _open (checked 2026-12-08): engine, tape view, step limit and read-only state table exist; no editor and no diagram view (presets only)._
+- [ ] [P1] Example machines: binary increment, palindrome check, unary addition, copy, busy beaver (2–4 states). — _open (checked 2026-12-08): binary increment, palindrome, unary addition, busy beaver 2–3 exist; copy and 4-state busy beaver missing._
+- [ ] [P2] Multi-tape machines. — _open (checked 2026-12-08): not built._
 
 **8.7 Logic circuit simulator**
 
-- [ ] [P1] Canvas editor: inputs (switches, clock), outputs (LEDs, 7-segment display), gates (AND, OR, NOT, NAND, NOR, XOR, XNOR, buffer), wires with routing and junctions.
-- [ ] [P1] Real-time simulation with signal colors; truth table generation for the whole circuit.
-- [ ] [P1] Presets: half adder, full adder, 4-bit ripple-carry adder, multiplexer, decoder, SR latch, D flip-flop.
-- [ ] [P2] Custom components (save a circuit as a reusable block with pins); JK/T flip-flops, counters, registers.
-- [ ] [P2] Timing diagram view.
+- [ ] [P1] Canvas editor: inputs (switches, clock), outputs (LEDs, 7-segment display), gates (AND, OR, NOT, NAND, NOR, XOR, XNOR, buffer), wires with routing and junctions. — _open (checked 2026-12-08): all gate types exist in the engine; XNOR, buffer and 7-segment cannot be added in the UI, the 7-segment display does not render, the clock never ticks, and wires/move/delete/routing are missing._
+- [x] [P1] Real-time simulation with signal colors; truth table generation for the whole circuit. — _`simulateCircuit`, signal colors, `generateTruthTable`._
+- [ ] [P1] Presets: half adder, full adder, 4-bit ripple-carry adder, multiplexer, decoder, SR latch, D flip-flop. — _open (checked 2026-12-08): half adder, full adder, SR latch exist; ripple-carry adder, multiplexer, decoder, D flip-flop missing._
+- [ ] [P2] Custom components (save a circuit as a reusable block with pins); JK/T flip-flops, counters, registers. — _open (checked 2026-12-08): not built._
+- [ ] [P2] Timing diagram view. — _open (checked 2026-12-08): not built._
 
 **8.8 Boolean algebra tool**
 
-- [ ] [P1] Parse expressions (`(A ∧ B) ∨ ¬C`, also `A&B|!C` and `AB + C'`), generate truth tables, check equivalence of two expressions, tautology/contradiction check.
-- [ ] [P1] **KV maps (Karnaugh)** for 2–4 variables (P2: 5–6) with interactive grouping and suggested optimal groups.
-- [ ] [P1] Minimization with Quine-McCluskey (prime implicant table shown), output as DNF and CNF.
-- [ ] [P2] Convert expressions to NAND-only/NOR-only and open the result in the circuit simulator.
+- [x] [P1] Parse expressions (`(A ∧ B) ∨ ¬C`, also `A&B|!C` and `AB + C'`), generate truth tables, check equivalence of two expressions, tautology/contradiction check. — _`circuits/boolean-engine.js` (3 syntaxes, equivalence, tautology/contradiction)._
+- [ ] [P1] **KV maps (Karnaugh)** for 2–4 variables (P2: 5–6) with interactive grouping and suggested optimal groups. — _open (checked 2026-12-08): `buildKarnaughMap` for 2–4 variables; no interactive grouping and no suggested groups._
+- [ ] [P1] Minimization with Quine-McCluskey (prime implicant table shown), output as DNF and CNF. — _open (checked 2026-12-08): prime implicants and DNF/CNF exist; no prime implicant chart and no essential-implicant selection, so the result may not be minimal._
+- [ ] [P2] Convert expressions to NAND-only/NOR-only and open the result in the circuit simulator. — _open (checked 2026-12-08): not built._
 
 **8.9 Number representation lab**
 
-- [ ] [P1] Integer formats: unsigned, sign-magnitude, one's complement, **two's complement**, with bit width 4–64; overflow demonstration in addition/subtraction.
-- [ ] [P1] **IEEE 754 inspector** (half, single, double): sign/exponent/mantissa bits clickable, special values (±0, ±∞, NaN, subnormals), decimal ↔ float with rounding error shown, "why is 0.1 + 0.2 ≠ 0.3".
-- [ ] [P1] Base conversions with the step-by-step division/multiplication method shown (exam style).
-- [ ] [P2] Fixed-point formats, BCD, Gray code, Hamming code (encode, flip a bit, detect/correct), parity, CRC step-by-step.
-- [ ] [P2] Character encodings: ASCII table, UTF-8/UTF-16 byte breakdown of any text.
+- [ ] [P1] Integer formats: unsigned, sign-magnitude, one's complement, **two's complement**, with bit width 4–64; overflow demonstration in addition/subtraction. — _open (checked 2026-12-08): all 4 formats exist; UI widths stop at 32 bits; no subtraction overflow demo; the 32-bit addition mask uses `1 << bits` and is wrong._
+- [ ] [P1] **IEEE 754 inspector** (half, single, double): sign/exponent/mantissa bits clickable, special values (±0, ±∞, NaN, subnormals), decimal ↔ float with rounding error shown, "why is 0.1 + 0.2 ≠ 0.3". — _open (checked 2026-12-08): encoding and special values exist; bits are not clickable, no rounding error for an arbitrary decimal, no bits → decimal._
+- [ ] [P1] Base conversions with the step-by-step division/multiplication method shown (exam style). — _open (checked 2026-12-08): only integer → binary division is shown; the fraction multiplication method and a target-base choice are missing._
+- [ ] [P2] Fixed-point formats, BCD, Gray code, Hamming code (encode, flip a bit, detect/correct), parity, CRC step-by-step. — _open (checked 2026-12-08): not built._
+- [ ] [P2] Character encodings: ASCII table, UTF-8/UTF-16 byte breakdown of any text. — _open (checked 2026-12-08): not built._
 
 **8.10 SQL playground**
 
-- [ ] [P1] SQLite in the browser via **sql.js (WASM, lazy-loaded and cached for offline; needs approval)**.
-- [ ] [P1] Editor with highlighting and autocomplete of table/column names, run query (`Mod+Enter`), results table, error messages, query history.
-- [ ] [P1] Schema browser; sample databases (university: students, courses, enrollments, professors; shop; movies) created from bundled SQL scripts.
-- [ ] [P1] Databases saved in the VFS (`.sqlite`), import/export `.sqlite` and `.sql`.
-- [ ] [P2] ER diagram generated from the schema; query plan (`EXPLAIN QUERY PLAN`) view.
-- [ ] [P2] Relational algebra → SQL translator for simple expressions (σ, π, ⋈, ∪, −).
+- [ ] [P1] SQLite in the browser via **sql.js (WASM, lazy-loaded and cached for offline; needs approval)**. — _open (checked 2026-12-08): no SQL app (`sql.js` is only used for the Flashcards Anki import)._
+- [ ] [P1] Editor with highlighting and autocomplete of table/column names, run query (`Mod+Enter`), results table, error messages, query history. — _open (checked 2026-12-08): no SQL app._
+- [ ] [P1] Schema browser; sample databases (university: students, courses, enrollments, professors; shop; movies) created from bundled SQL scripts. — _open (checked 2026-12-08): no SQL app._
+- [ ] [P1] Databases saved in the VFS (`.sqlite`), import/export `.sqlite` and `.sql`. — _open (checked 2026-12-08): no SQL app._
+- [ ] [P2] ER diagram generated from the schema; query plan (`EXPLAIN QUERY PLAN`) view. — _open (checked 2026-12-08): no SQL app._
+- [ ] [P2] Relational algebra → SQL translator for simple expressions (σ, π, ⋈, ∪, −). — _open (checked 2026-12-08): no SQL app._
 
 **8.11 Toy CPU / assembly simulator**
 
-- [ ] [P2] "Nexus-8": a small 8-bit CPU with a documented instruction set (load/store, ALU ops, jumps, stack, I/O), an assembler with error messages, memory and register view, step execution, breakpoints, a memory-mapped pixel display and keyboard input.
-- [ ] [P2] Example programs (counter, Fibonacci, bubble sort, a tiny Snake).
-- [ ] [P3] A MIPS or RISC-V subset mode for university courses.
+- [ ] [P2] "Nexus-8": a small 8-bit CPU with a documented instruction set (load/store, ALU ops, jumps, stack, I/O), an assembler with error messages, memory and register view, step execution, breakpoints, a memory-mapped pixel display and keyboard input. — _open (checked 2026-12-08): `archlab/cpu-engine.js` (Nexus-8 CPU, two-pass assembler, register/memory view, step mode); logic ALU ops, CALL/RET, IN/keyboard, assembler errors, breakpoints and the pixel display are missing._
+- [ ] [P2] Example programs (counter, Fibonacci, bubble sort, a tiny Snake). — _open (checked 2026-12-08): counter, Fibonacci, memory store exist; bubble sort and Snake missing._
+- [ ] [P3] A MIPS or RISC-V subset mode for university courses. — _open (checked 2026-12-08): not built._
 
 **8.12 Other CS tools**
 
-- [ ] [P2] **Big-O playground:** plot growth functions (1, log n, n, n log n, n², 2ⁿ, n!) and compare with measured run times of real JS implementations run in a worker.
-- [ ] [P2] **Scheduling simulator (OS course):** FCFS, SJF, SRTF, Round Robin, priority; Gantt chart, waiting/turnaround times.
-- [ ] [P2] **Page replacement simulator:** FIFO, LRU, Optimal, Clock; page fault count.
-- [ ] [P3] **Python playground** via Pyodide (large: lazy-loaded, cached on first use, with a size warning; needs approval).
-- [ ] [P3] **Network lab:** subnet calculator (IPv4/IPv6, CIDR), packet encapsulation visualizer.
+- [ ] [P2] **Big-O playground:** plot growth functions (1, log n, n, n log n, n², 2ⁿ, n!) and compare with measured run times of real JS implementations run in a worker. — _open (checked 2026-12-08): not built._
+- [ ] [P2] **Scheduling simulator (OS course):** FCFS, SJF, SRTF, Round Robin, priority; Gantt chart, waiting/turnaround times. — _open (checked 2026-12-08): not built._
+- [ ] [P2] **Page replacement simulator:** FIFO, LRU, Optimal, Clock; page fault count. — _open (checked 2026-12-08): not built._
+- [ ] [P3] **Python playground** via Pyodide (large: lazy-loaded, cached on first use, with a size warning; needs approval). — _open (checked 2026-12-08): not built._
+- [ ] [P3] **Network lab:** subnet calculator (IPv4/IPv6, CIDR), packet encapsulation visualizer. — _open (checked 2026-12-08): not built._
 
 ### Phase 9 — Game engine & Arcade — `specs/09-game-engine-and-arcade.md`
 
 **9.1 Game engine (`src/games/engine/`)**
 
-- [ ] [P1] **Loop:** fixed-timestep update (e.g. 60 Hz) with interpolated rendering, pause/resume, time scaling (slow motion), automatic pause when the window loses focus, is minimized, or the tab is hidden.
-- [ ] [P1] **Rendering:** Canvas 2D with high-DPI scaling, letterboxing for fixed-resolution games, a camera (position, zoom, shake), sprite drawing from generated or bundled sprites, text rendering with the OS fonts.
-- [ ] [P1] **Input:** keyboard, mouse, **touch** (virtual joystick/buttons, swipe gestures), **Gamepad API** (standard mapping, rumble where supported), rebindable controls stored per game; an input abstraction ("actions" like `left`, `jump`, `fire`).
-- [ ] [P1] **Scenes/states:** title, playing, paused, game over, with transitions.
-- [ ] [P1] **Helpers:** vector math, collision (AABB, circle, SAT for polygons), tweening/easing, timers, object pools, particle system, seeded random (for daily challenges and replays).
-- [ ] [P1] **Audio:** synthesized sound effects (jsfxr-like generator written by us: jump, coin, explosion, hit, power-up), chiptune music player for simple pattern-based songs, volume per channel.
-- [ ] [P1] **Common UI:** pause menu (resume, restart, settings, controls, quit), game-over screen with score and new-record celebration, settings (sound, music, difficulty, controls, colorblind palette).
-- [ ] [P1] **Services:** high scores (local leaderboard per mode/difficulty, top 10 with name and date), statistics per game, achievements (via the OS achievement service), XP awarded after each game.
-- [ ] [P2] **Replays:** record inputs + seed, play back deterministic replays, share as a file.
-- [ ] [P2] **Daily challenge:** a seed based on the date gives everyone the same level/board each day; separate leaderboard and streak.
+- [ ] [P1] **Loop:** fixed-timestep update (e.g. 60 Hz) with interpolated rendering, pause/resume, time scaling (slow motion), automatic pause when the window loses focus, is minimized, or the tab is hidden. — _open (checked 2026-12-08): `loop.js`: fixed step, interpolation, pause/resume, time scale, tab-hidden pause work; pause on window minimize is missing and the blur pause does not fire (Snake passes a non-focusable div)._
+- [ ] [P1] **Rendering:** Canvas 2D with high-DPI scaling, letterboxing for fixed-resolution games, a camera (position, zoom, shake), sprite drawing from generated or bundled sprites, text rendering with the OS fonts. — _open (checked 2026-12-08): `renderer.js`: high-DPI, letterbox, camera with shake, text; no sprite drawing._
+- [ ] [P1] **Input:** keyboard, mouse, **touch** (virtual joystick/buttons, swipe gestures), **Gamepad API** (standard mapping, rumble where supported), rebindable controls stored per game; an input abstraction ("actions" like `left`, `jump`, `fire`). — _open (checked 2026-12-08): `input.js`: actions, keyboard, mouse, touch joystick + swipe, gamepad with rumble API; no virtual touch buttons, rebinds are not stored per game and there is no rebind UI._
+- [ ] [P1] **Scenes/states:** title, playing, paused, game over, with transitions. — _open (checked 2026-12-08): `scene.js` `SceneManager` with fade transition exists; no game uses it and no standard title/pause/game-over scenes are defined._
+- [x] [P1] **Helpers:** vector math, collision (AABB, circle, SAT for polygons), tweening/easing, timers, object pools, particle system, seeded random (for daily challenges and replays). — _`math.js` (AABB, circle, SAT), `tween.js`, `timer.js`, `pool.js`, `particles.js`, `prng.js`; `game-engine.test.js`._
+- [ ] [P1] **Audio:** synthesized sound effects (jsfxr-like generator written by us: jump, coin, explosion, hit, power-up), chiptune music player for simple pattern-based songs, volume per channel. — _open (checked 2026-12-08): `audio.js`: synth presets and a pattern music player exist; no per-channel volume control after start, and no game uses `playMusic`._
+- [ ] [P1] **Common UI:** pause menu (resume, restart, settings, controls, quit), game-over screen with score and new-record celebration, settings (sound, music, difficulty, controls, colorblind palette). — _open (checked 2026-12-08): `ui.js` pause (resume/restart/mute/quit) and game-over with new-record badge exist; no settings/controls entries, no settings screen, no colorblind palette._
+- [x] [P1] **Services:** high scores (local leaderboard per mode/difficulty, top 10 with name and date), statistics per game, achievements (via the OS achievement service), XP awarded after each game. — _`scores.js` `GameScoreService` (top 10 per mode with name and date, stats, achievements, XP). Note: it always keeps the highest values, see Known issues._
+- [ ] [P2] **Replays:** record inputs + seed, play back deterministic replays, share as a file. — _open (checked 2026-12-08): not built in the engine (Racer/Glide/Drifter have their own replays)._
+- [ ] [P2] **Daily challenge:** a seed based on the date gives everyone the same level/board each day; separate leaderboard and streak. — _open (checked 2026-12-08): only a `dayKey()` helper; no daily seed, leaderboard or streak._
 
 **9.2 Arcade hub**
 
-- [ ] [P1] Library of all games with cover art (generated in-game screenshots or vector art), genre, best score, play time, achievements progress.
-- [ ] [P1] Player profile: level and XP bar, total play time, achievements gallery (locked/unlocked/secret), recent games.
-- [ ] [P1] Filters (genre, multiplayer, controller support), favorites, "continue" for games with saved state.
-- [ ] [P1] Gamepad navigation of the entire hub.
-- [ ] [P2] Daily challenges page with streaks.
-- [ ] [P2] "Arcade cabinet" mode: full-screen hub for TV/gamepad use.
+- [ ] [P1] Library of all games with cover art (generated in-game screenshots or vector art), genre, best score, play time, achievements progress. — _open (checked 2026-12-08): genre, best score and play count shown; cover art is an emoji tile; no play time or achievement progress per game._
+- [ ] [P1] Player profile: level and XP bar, total play time, achievements gallery (locked/unlocked/secret), recent games. — _open (checked 2026-12-08): level, XP bar and achievement gallery (locked/unlocked/secret) exist; no total play time, no recent games._
+- [ ] [P1] Filters (genre, multiplayer, controller support), favorites, "continue" for games with saved state. — _open (checked 2026-12-08): genre filter and favorites exist; no multiplayer/controller filters, no "continue"._
+- [ ] [P1] Gamepad navigation of the entire hub. — _open (checked 2026-12-08): gamepad moves left/right through the game cards only; filters, toolbar, lobby and modals are not reachable._
+- [ ] [P2] Daily challenges page with streaks. — _open (checked 2026-12-08): not built._
+- [ ] [P2] "Arcade cabinet" mode: full-screen hub for TV/gamepad use. — _open (checked 2026-12-08): not built._
 
 **9.3 Snake Evolution**
 
-- [ ] [P1] Smooth interpolated movement (not tile-jumping), responsive input buffering (queue turns so fast inputs aren't lost).
-- [ ] [P1] Maps: classic open, walls, maze, portals, moving obstacles, wrap-around (at least 6).
-- [ ] [P1] Difficulties (speed curves), modes: classic, time attack, survival, zen (no death).
-- [ ] [P1] Power-ups: speed boost, slow-mo, ghost (pass through self), shrink, magnet, double points, shield.
-- [ ] [P1] Achievements (e.g. length 50, no power-ups run, all maps), high scores per map/mode.
-- [ ] [P2] Local 2-player (same keyboard or two gamepads); AI snakes in a battle mode.
+- [x] [P1] Smooth interpolated movement (not tile-jumping), responsive input buffering (queue turns so fast inputs aren't lost). — _turn buffer of 2, interpolated body (`snake/game.js`)._
+- [x] [P1] Maps: classic open, walls, maze, portals, moving obstacles, wrap-around (at least 6). — _6 maps in `snake/maps.js`._
+- [ ] [P1] Difficulties (speed curves), modes: classic, time attack, survival, zen (no death). — _open (checked 2026-12-08): 4 modes exist; difficulty is a flat speed (normal/hard), no speed curves._
+- [x] [P1] Power-ups: speed boost, slow-mo, ghost (pass through self), shrink, magnet, double points, shield. — _all 7 power-ups in `snake/game.js`._
+- [ ] [P1] Achievements (e.g. length 50, no power-ups run, all maps), high scores per map/mode. — _open (checked 2026-12-08): length/no-power-up/score achievements exist; no "all maps" achievement; high scores are per mode, not per map._
+- [ ] [P2] Local 2-player (same keyboard or two gamepads); AI snakes in a battle mode. — _open (checked 2026-12-08): not built._
 
 **9.4 Breakout**
 
-- [ ] [P1] Ball physics with angle control depending on where the ball hits the paddle, speed increase, no tunneling at high speed (continuous collision).
-- [ ] [P1] Block types: normal, multi-hit (shows damage), unbreakable, explosive (chain reactions), moving, power-up carriers.
-- [ ] [P1] Power-ups: wide/narrow paddle, multi-ball, laser, sticky paddle, slow ball, extra life, fireball.
-- [ ] [P1] At least 30 handcrafted levels in level packs, progression, lives, score multipliers.
-- [ ] [P1] **Level editor**: place blocks on the grid, test play, save to VFS, share as a file.
-- [ ] [P2] Boss levels; endless random level mode.
+- [x] [P1] Ball physics with angle control depending on where the ball hits the paddle, speed increase, no tunneling at high speed (continuous collision). — _paddle angle, speed ramp, 4 sub-steps per frame against tunneling._
+- [ ] [P1] Block types: normal, multi-hit (shows damage), unbreakable, explosive (chain reactions), moving, power-up carriers. — _open (checked 2026-12-08): normal, multi-hit, unbreakable, explosive chain and power-up carriers exist; moving blocks missing._
+- [ ] [P1] Power-ups: wide/narrow paddle, multi-ball, laser, sticky paddle, slow ball, extra life, fireball. — _open (checked 2026-12-08): all effects are implemented, but "narrow" is not in the drop table, so it never drops._
+- [ ] [P1] At least 30 handcrafted levels in level packs, progression, lives, score multipliers. — _open (checked 2026-12-08): 30 levels with progression and lives; no level packs and no score multipliers._
+- [ ] [P1] **Level editor**: place blocks on the grid, test play, save to VFS, share as a file. — _open (checked 2026-12-08): editor with test play and save/load to the VFS; no share/export as a file._
+- [ ] [P2] Boss levels; endless random level mode. — _open (checked 2026-12-08): not built._
 
 **9.5 Memory Master**
 
-- [ ] [P1] Grid sizes (4×4 up to 8×8), themes for card faces (icons from the OS icon set, colors, numbers, emoji, CS terms), flip animation.
-- [ ] [P1] Timer, move counter, score with combo bonus, star rating.
-- [ ] [P1] Statistics: best times per size, average moves, games played.
-- [ ] [P2] Modes: classic, time attack, "triple" (match three), local 2-player alternating turns.
+- [ ] [P1] Grid sizes (4×4 up to 8×8), themes for card faces (icons from the OS icon set, colors, numbers, emoji, CS terms), flip animation. — _open (checked 2026-12-08): sizes 4×4–8×8, icon/color/number/CS-term themes, flip animation; emoji theme missing._
+- [x] [P1] Timer, move counter, score with combo bonus, star rating. — _timer, moves, combo score, 1–3 stars._
+- [ ] [P1] Statistics: best times per size, average moves, games played. — _open (checked 2026-12-08): top-10 scores per size only; no best time per size, no average moves, no statistics view._
+- [ ] [P2] Modes: classic, time attack, "triple" (match three), local 2-player alternating turns. — _open (checked 2026-12-08): classic mode only._
 
 **9.6 2048**
 
-- [ ] [P1] Correct merge rules (unit-tested: each tile merges once per move, direction order), smooth slide/merge/spawn animations, swipe and keyboard controls.
-- [ ] [P1] Undo (configurable number of steps), board sizes 3×3 to 8×8, continue after 2048.
-- [ ] [P1] High scores per board size, best tile statistics.
-- [ ] [P2] Variants: Fibonacci tiles, 3-in-a-row merges; a hint/AI solver (expectimax in a worker) that can suggest moves.
+- [ ] [P1] Correct merge rules (unit-tested: each tile merges once per move, direction order), smooth slide/merge/spawn animations, swipe and keyboard controls. — _open (checked 2026-12-08): merge rules unit-tested, keyboard and swipe work; no slide/merge/spawn animations (the board is rebuilt each move)._
+- [ ] [P1] Undo (configurable number of steps), board sizes 3×3 to 8×8, continue after 2048. — _open (checked 2026-12-08): undo, sizes 3–8 and play after 2048 exist; undo depth is fixed at 10._
+- [ ] [P1] High scores per board size, best tile statistics. — _open (checked 2026-12-08): leaderboard per board size; no best-tile statistic._
+- [ ] [P2] Variants: Fibonacci tiles, 3-in-a-row merges; a hint/AI solver (expectimax in a worker) that can suggest moves. — _open (checked 2026-12-08): not built._
 
 **9.7 Reaction Trainer**
 
-- [ ] [P1] Classic test: wait for green, click; detect false starts; average of 5 with min/max.
-- [ ] [P1] More tests: aim trainer (targets of varying size), sequence memory, number memory, visual memory grid, typing reaction, choice reaction (press the correct key for the color).
-- [ ] [P1] History graphs per test, personal records, percentile against bundled typical-human reference data.
+- [ ] [P1] Classic test: wait for green, click; detect false starts; average of 5 with min/max. — _open (checked 2026-12-08): wait-for-green, false starts and 5 rounds work; min/max are computed but only the average is shown._
+- [ ] [P1] More tests: aim trainer (targets of varying size), sequence memory, number memory, visual memory grid, typing reaction, choice reaction (press the correct key for the color). — _open (checked 2026-12-08): aim, sequence, number, visual memory and choice tests exist; typing reaction missing; aim targets have a fixed size._
+- [ ] [P1] History graphs per test, personal records, percentile against bundled typical-human reference data. — _open (checked 2026-12-08): percentile comes from a formula around a hard-coded median, not bundled reference data; no history graphs; personal records keep the slowest time (see Known issues)._
 
 ### Phase 10 — More games — `specs/10-more-games.md`
 
@@ -1178,3 +1184,42 @@ Every item from every spec, grouped by phase. Untagged items inherit the priorit
 - [x] [P1] B6 Mobile toasts covered the app bar. — _`.nx-toasts` sits above `--mbar-height`. e2e (mobile) in `shell.spec.js`._
 - [x] [P1] B7 Overview search/strip collided with what's behind. — _boxes never overlapped; the 55 % black backdrop let windows show through. Backdrop now `--bg` at 90 %. e2e at 1280×720 and 1440×900._
 - [x] [P1] B8 Sorting bars flat, pseudocode line 5 misaligned. — _hidden race grid kept `display: grid` and took the canvas's height (`[hidden]` rule added); line numbers are a fixed column, active line uses an inset bar. e2e in `cslab.spec.js`._
+
+### Phase 15 — Hardening (v1.1.1) — `specs/15-hardening.md`
+
+**15.0 Docs**
+
+- [x] [P1] Spec 15; `PROGRESS.md` corrected (phase 8/9 checked against the code, quarantine and first-boot setup ticked, current phase 15).
+
+**15.1 Data integrity**
+
+- [x] [P1] P1 backup merge maps folder ids, so merged files show in listings. — _`backup-conflicts.test.js`._
+- [x] [P1] P2 Sync Folder deletes a file deleted on the other side (VFS side to Trash). — _`sync-folder.test.js`._
+- [ ] [P1] P3 localStorage/memory engine half-commit on a quota error.
+- [ ] [P2] P4–P7: dock drag with pinned + folder, two tabs and the dock, deleted guest database, tab closed during the boot restore.
+- [ ] [P3] P8 "Ungroup" drops disabled apps.
+
+**15.2 Window manager and lifecycle**
+
+- [x] [P1] W1 restored windows keep the minimized state and the workspace. — _`window-manager.test.js`._
+- [x] [P1] W2 removing the current workspace resumes its windows. — _`window-manager.test.js`._
+- [x] [P1] W3 close during mount runs the cleanup. — _`lifecycle.test.js`._
+- [x] [P1] W4 window and app shortcuts do nothing while a shell modal has the focus. — _`shortcuts-modal.test.js`._
+- [ ] [P2] W6 minimize animation race; W7 launcher on the lock screen; W8 switcher with a closed window.
+- [ ] [P2] e2e for minimize/workspace across a reload.
+
+**15.3 Leaks and media**
+
+- [x] [P1] L1 lifecycle runs the cleanup that apps return from `mount()` (fixes L2–L4). — _`lifecycle.test.js`, `app-cleanup.test.js` (all 91 apps)._
+- [x] [P1] L5 Whiteboard and Mind Map remove their window listeners on close. — _`app-cleanup.test.js`._
+- [x] [P1] L10 media apps use `ctx.fs`; unknown `ctx` members throw in dev and tests. — _`app-context.test.js`._
+- [x] [P1] W5 Camera stops a stream that arrives after its window closed. — _`camera.test.js`._
+- [ ] [P2] Camera audio only in video mode + i18n error strings; late-stream check in Recorder and Screen Recorder.
+- [ ] [P2] L6 AudioContexts, L7 wallpaper slideshow interval; [P3] L8 object URLs, L9 window pointer listeners.
+- [ ] [P2] ESLint guard for listeners without `ctx.signal` and bare `setInterval` in apps.
+- [ ] [P1] Bugs found in the phase 8/9 check: 2048 `NaN` score, Reaction lower-is-better scores; [P2] Circuits/Arch Lab save/load and PNG export, Graph Lab max-flow source, Arch Lab 32-bit mask.
+
+**15.4 Release**
+
+- [x] [P1] `package.json` 1.1.1, `CHANGELOG.md` `[1.1.1]`. — _not tagged, not pushed._
+- [ ] [P1] Tag `v1.1.1` after the owner's OK and green CI on the pushed SHA.

@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-12-08 — Hardening
+
+### Fixed
+
+- Apps that return a cleanup function from `mount()` (2048, the engine games, Arcade, the CS Lab tools and 20 more) now clean up on close. Before, their key handlers, game loops and gamepad polling kept running: after 2048 closed, W/A/S/D did nothing in any text field. An app closed while it was still starting is cleaned up too.
+- Camera, Video, Photos, Music, Recorder, Screen Recorder, Synth, Beat Lab and Color Lab save to the file system again (they used `ctx.vfs`, which does not exist). In dev builds and tests, an unknown `ctx` member now throws an error that names it.
+- Backup restore in "merge" mode: merged files show in their folders again.
+- Sync Folder deletes a file that was deleted on the other side (the app side goes to Trash) instead of copying it back.
+- Whiteboard and Mind Map remove their key and resize handlers on close; Space works in editors again, and Ctrl+S no longer writes a closed board.
+- After a reload, minimized windows stay minimized and the saved workspace stays current. Removing the current workspace no longer freezes its windows.
+- Window and app shortcuts do nothing while the command palette or a dialog has the focus.
+- Camera turns off when its window closes during the permission prompt.
+
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 
 ### Added

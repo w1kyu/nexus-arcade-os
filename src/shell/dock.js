@@ -313,8 +313,11 @@ export function createDock(shell) {
           label: t('shell.ungroupFolder'),
           icon: 'pin',
           run: () => {
-            session.setFolders((session.data.dockFolders ?? []).filter((f) => f.id !== folder.id));
-            session.setPinned([...session.data.pinned, ...folder.apps]);
+            // `folder` only lists the enabled apps; the saved folder also keeps the disabled ones.
+            const all = session.data.dockFolders ?? [];
+            const apps = all.find((f) => f.id === folder.id)?.apps ?? folder.apps;
+            session.setFolders(all.filter((f) => f.id !== folder.id));
+            session.setPinned([...session.data.pinned, ...apps]);
           },
         },
         'separator',

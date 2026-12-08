@@ -361,7 +361,7 @@
     "syncConnected": "Connected: {folder}",
     "syncNow": "Sync Now",
     "syncDone": "Folder sync completed.",
-    "syncSummary": "{folder}: {pushed} pushed, {pulled} pulled, {conflicts} conflicts.",
+    "syncSummary": "{folder}: {pushed} pushed, {pulled} pulled, {deleted} deleted, {conflicts} conflicts.",
     "syncUnsupported": "Directory sync requires the File System Access API (available in Chromium-based browsers). Use .nexus-backup files on this browser.",
     "syncStrategy": "Sync conflict rule",
     "syncNewest": "Keep newer modification",

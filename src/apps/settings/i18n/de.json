@@ -361,7 +361,7 @@
     "syncConnected": "Verbunden: {folder}",
     "syncNow": "Jetzt synchronisieren",
     "syncDone": "Ordner-Synchronisierung abgeschlossen.",
-    "syncSummary": "{folder}: {pushed} hochgeladen, {pulled} geladen, {conflicts} Konflikte.",
+    "syncSummary": "{folder}: {pushed} hochgeladen, {pulled} geladen, {deleted} gelöscht, {conflicts} Konflikte.",
     "syncUnsupported": "Die Ordner-Synchronisierung erfordert die File System Access API (verfügbar in Chromium-Browsern). Nutze in diesem Browser .nexus-backup-Dateien.",
     "syncStrategy": "Konfliktregel",
     "syncNewest": "Neuere Änderung behalten",

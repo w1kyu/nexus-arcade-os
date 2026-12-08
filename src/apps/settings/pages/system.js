@@ -241,6 +241,7 @@ export const backup = {
             folder: s.folderName,
             pushed: s.pushed,
             pulled: s.pulled,
+            deleted: s.deleted,
             conflicts: s.conflicts.length,
           }),
         }),

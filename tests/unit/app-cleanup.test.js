@@ -43,6 +43,20 @@ describe('app cleanup on close', () => {
     expect(missed).toEqual([]);
     // Sanity: both cleanup shapes are in use, so both paths ran.
     expect(spies.size).toBeGreaterThan(50);
+    // No closed app still handles keys: none of these is taken from a plain element.
+    const other = document.createElement('div');
+    document.body.append(other);
+    const keys = ['Space', 'Enter', 'Tab', 'Backspace', 'ArrowUp', 'KeyW', 'KeyS', 'KeyZ'];
+    const taken = [];
+    for (const code of keys) {
+      for (const ctrlKey of [false, true]) {
+        const key = code === 'Space' ? ' ' : code.startsWith('Key') ? code.slice(3).toLowerCase() : code;
+        const event = new KeyboardEvent('keydown', { key, code, ctrlKey, bubbles: true, cancelable: true });
+        other.dispatchEvent(event);
+        if (event.defaultPrevented) taken.push(`${ctrlKey ? 'Ctrl+' : ''}${code}`);
+      }
+    }
+    expect(taken).toEqual([]);
   });
 
   it('2048 stops taking W, A, S, D after its window closes', { timeout: 20000 }, async () => {
@@ -58,5 +72,25 @@ describe('app cleanup on close', () => {
       input.dispatchEvent(event);
       expect(event.defaultPrevented, code).toBe(false);
     }
+  });
+
+  it.each(['nexus.whiteboard', 'nexus.mindmap'])('%s stops taking keys after its window closes', async (app) => {
+    stubBrowserGaps();
+    ({ system } = await bootAllApps());
+    const id = await system.lifecycle.launch(app);
+    await new Promise((r) => setTimeout(r, 10));
+    await system.lifecycle.close(id, { force: true });
+    const writes = vi.spyOn(system.vfs, 'writeFile');
+    // Focus sits on a plain element of another app, not on a text field.
+    const other = document.createElement('div');
+    document.body.append(other);
+    const keys = [{ key: ' ' }, { key: 'Enter' }, { key: 'Tab' }, { key: 'Backspace' }, { key: 's', ctrlKey: true }];
+    for (const init of [...keys, { key: 'z', ctrlKey: true }]) {
+      const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      other.dispatchEvent(event);
+      expect(event.defaultPrevented, JSON.stringify(init)).toBe(false);
+    }
+    await new Promise((r) => setTimeout(r, 10));
+    expect(writes).not.toHaveBeenCalled();
   });
 });

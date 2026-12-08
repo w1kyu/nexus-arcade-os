@@ -302,7 +302,8 @@ export async function mount(container, ctx, args) {
     render();
   }
 
-  window.addEventListener('resize', resizeCanvas);
+  // Window-level listeners end with the app (ctx.signal aborts on close).
+  window.addEventListener('resize', resizeCanvas, { signal: ctx.signal });
   setTimeout(resizeCanvas, 0);
 
   function updateZoomLabel() {
@@ -716,45 +717,49 @@ export async function mount(container, ctx, args) {
     });
   }
 
-  window.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      onAddChild();
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      onAddSibling();
-    } else if (e.key === 'Delete' || e.key === 'Backspace') {
-      e.preventDefault();
-      onDeleteSelected();
-    } else if (e.key === ' ') {
-      e.preventDefault();
-      onToggleCollapse();
-    } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-      const node = findNode(mapData.root, selectedId);
-      if (node && node.children.length > 0 && !node.collapsed) {
-        selectedId = node.children[0].id;
-        render();
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        onAddChild();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        onAddSibling();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        onDeleteSelected();
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        onToggleCollapse();
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        const node = findNode(mapData.root, selectedId);
+        if (node && node.children.length > 0 && !node.collapsed) {
+          selectedId = node.children[0].id;
+          render();
+        }
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        const parent = findParent(mapData.root, selectedId);
+        if (parent) {
+          selectedId = parent.id;
+          render();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redoAction();
+        else undoAction();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
+        e.preventDefault();
+        redoAction();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        saveMap();
       }
-    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-      const parent = findParent(mapData.root, selectedId);
-      if (parent) {
-        selectedId = parent.id;
-        render();
-      }
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
-      e.preventDefault();
-      if (e.shiftKey) redoAction();
-      else undoAction();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
-      e.preventDefault();
-      redoAction();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-      e.preventDefault();
-      saveMap();
-    }
-  });
+    },
+    { signal: ctx.signal },
+  );
 
   // ─── File Operations & Exports ──────────────────────────────────────────
   async function saveMap() {

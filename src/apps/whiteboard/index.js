@@ -409,7 +409,8 @@ export async function mount(container, ctx, args) {
     render();
   }
 
-  window.addEventListener('resize', resizeCanvas);
+  // Window-level listeners end with the app (ctx.signal aborts on close).
+  window.addEventListener('resize', resizeCanvas, { signal: ctx.signal });
   setTimeout(resizeCanvas, 0);
 
   function updateZoomLabel() {
@@ -957,48 +958,52 @@ export async function mount(container, ctx, args) {
     render();
   }
 
-  window.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
-    if (e.key === 'Delete' || e.key === 'Backspace') {
-      deleteSelected();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
-      e.preventDefault();
-      if (e.shiftKey) redoAction();
-      else undoAction();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
-      e.preventDefault();
-      redoAction();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'd') {
-      e.preventDefault();
-      duplicateSelected();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-      e.preventDefault();
-      saveBoard();
-    } else if (e.key === 'v' || e.key === 'V') {
-      setTool('select');
-    } else if (e.key === 'p' || e.key === 'P') {
-      setTool('pen');
-    } else if (e.key === 'h' || e.key === 'H') {
-      setTool('highlighter');
-    } else if (e.key === 'e' || e.key === 'E') {
-      setTool('eraser');
-    } else if (e.key === 'r' || e.key === 'R') {
-      setTool('rect');
-    } else if (e.key === 'o' || e.key === 'O') {
-      setTool('ellipse');
-    } else if (e.key === 'l' || e.key === 'L') {
-      setTool('line');
-    } else if (e.key === 'a' || e.key === 'A') {
-      setTool('arrow');
-    } else if (e.key === 's' || e.key === 'S') {
-      setTool('sticky');
-    } else if (e.key === 't' || e.key === 'T') {
-      setTool('text');
-    } else if (e.key === 'f' || e.key === 'F') {
-      setTool('frame');
-    }
-  });
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        deleteSelected();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redoAction();
+        else undoAction();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
+        e.preventDefault();
+        redoAction();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'd') {
+        e.preventDefault();
+        duplicateSelected();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        saveBoard();
+      } else if (e.key === 'v' || e.key === 'V') {
+        setTool('select');
+      } else if (e.key === 'p' || e.key === 'P') {
+        setTool('pen');
+      } else if (e.key === 'h' || e.key === 'H') {
+        setTool('highlighter');
+      } else if (e.key === 'e' || e.key === 'E') {
+        setTool('eraser');
+      } else if (e.key === 'r' || e.key === 'R') {
+        setTool('rect');
+      } else if (e.key === 'o' || e.key === 'O') {
+        setTool('ellipse');
+      } else if (e.key === 'l' || e.key === 'L') {
+        setTool('line');
+      } else if (e.key === 'a' || e.key === 'A') {
+        setTool('arrow');
+      } else if (e.key === 's' || e.key === 'S') {
+        setTool('sticky');
+      } else if (e.key === 't' || e.key === 'T') {
+        setTool('text');
+      } else if (e.key === 'f' || e.key === 'F') {
+        setTool('frame');
+      }
+    },
+    { signal: ctx.signal },
+  );
 
   // ─── File Operations & Exports ──────────────────────────────────────────
   async function saveBoard() {

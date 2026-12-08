@@ -606,8 +606,8 @@ export async function mount(container, ctx) {
     }
   };
 
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('keydown', onKeyDown, { signal: ctx.signal });
+  window.addEventListener('keyup', onKeyUp, { signal: ctx.signal });
 
   // Web MIDI API support
   /** @type {any} */

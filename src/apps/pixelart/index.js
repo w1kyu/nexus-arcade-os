@@ -385,6 +385,7 @@ export async function mount(container, ctx, args) {
     playBtn.append(icon('pause'), h('span', {}, t('timeline.pause', 'Pause')));
     const delay = Math.round(1000 / doc.fps);
     playTimer = /** @type {any} */ (
+      // eslint-disable-next-line no-restricted-syntax -- stopPlayback() clears it; the app cleanup calls stopPlayback()
       setInterval(() => {
         currentFrameIndex = (currentFrameIndex + 1) % doc.frames.length;
         renderCanvas();
@@ -1020,7 +1021,7 @@ export async function mount(container, ctx, args) {
     }
   }
 
-  window.addEventListener('keydown', handleKeyDown);
+  window.addEventListener('keydown', handleKeyDown, { signal: ctx.signal });
 
   // ─── Assembly & Initial Render ───────────────────────────────────────────
   const workspace = h('div', { class: 'nx-pixelart-workspace' }, [sidebar, viewport]);

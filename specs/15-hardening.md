@@ -84,7 +84,7 @@ How: a fresh clone with `npm ci`, all gates, a read of the window manager, the l
 - [x] [P3] L8 revoke object URLs on replace and in cleanup. — _Done: Music keeps one URL (the current track), Recorder revokes the player URL on the next pick and on close and the download URL after the click, Photos tracks its URLs and revokes them on close, the lock avatar revokes after load. Test: `object-urls.test.js`._
   _Found while fixing:_ Photos "Set as wallpaper" stored a blob URL, which the wallpaper does not read; it now stores `image:<path>`.
 - [x] [P3] L9 window pointer listeners get `{ signal: ctx.signal }`. — _Done: the 8 sites pass `{ signal: ctx.signal }`; the Breakout editor has its own AbortController that `destroy()` aborts (it opens many times per window). Test: `window-listeners.test.js`._
-- [ ] [P2] ESLint guard: `window`/`document.addEventListener` without options and bare `setInterval` in `src/apps/**`; the message names `ctx.signal` / `ctx.timers`.
+- [x] [P2] ESLint guard: `window`/`document.addEventListener` without options and bare `setInterval` in `src/apps/**`; the message names `ctx.signal` / `ctx.timers`. — _Done: `no-restricted-syntax` block in `eslint.config.js`. It flags the pre-L9 Photos listeners and the old Clock stopwatch. Of 49 hits: 24 listeners got `{ signal: ctx.signal }`; the Clock stopwatch and the Camera self-timer and QR scan moved to `ctx.timers` (the stopwatch ran on after close, the self-timer saved a photo after close); Reaction's choice test key handler was never removed (index.js now calls the test cleanup); the other 19 intervals carry a disable comment that names what clears them. Tests: `app-intervals.test.js`, `window-listeners.test.js` (Reaction)._
 
 ### Found during 15.0 (phase 8/9 check, not fixed)
 

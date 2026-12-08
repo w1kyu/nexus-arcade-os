@@ -1259,7 +1259,7 @@ export async function mount(container, ctx, args = {}) {
         window.removeEventListener('pointerdown', closeListener);
       }
     };
-    setTimeout(() => window.addEventListener('pointerdown', closeListener), 10);
+    setTimeout(() => window.addEventListener('pointerdown', closeListener, { signal: ctx.signal }), 10);
   }
 
   // ─── Inspector (Outline, Backlinks, Checklist -> Tasks) ────────────────

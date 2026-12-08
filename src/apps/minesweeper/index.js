@@ -81,6 +81,7 @@ export async function mount(container, ctx) {
   function startTimer() {
     if (timerRunning) return;
     timerRunning = true;
+    // eslint-disable-next-line no-restricted-syntax -- stopTimer() clears it; the app cleanup calls stopTimer()
     timerId = window.setInterval(() => {
       if (!isPaused) {
         secondsElapsed = Math.min(999, secondsElapsed + 1);
@@ -387,7 +388,7 @@ export async function mount(container, ctx) {
       }
     }
   };
-  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keydown', onKeyDown, { signal: ctx.signal });
 
   root.append(toolbar, header, boardWrap);
   container.append(root);

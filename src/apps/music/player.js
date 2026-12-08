@@ -494,6 +494,7 @@ export class AudioEngine {
       return;
     }
     this.sleepTimerRemaining = minutes * 60;
+    // eslint-disable-next-line no-restricted-syntax -- the sleep timer belongs to the shared player and outlives the window on purpose
     this._sleepTimer = setInterval(() => {
       this.sleepTimerRemaining--;
       if (this.sleepTimerRemaining <= 0) {

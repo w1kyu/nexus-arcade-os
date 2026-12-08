@@ -232,7 +232,7 @@ export async function mount(container, ctx) {
     }
   };
 
-  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keydown', onKeyDown, { signal: ctx.signal });
   boardEl.addEventListener('touchstart', onTouchStart, { passive: true });
   boardEl.addEventListener('touchend', onTouchEnd, { passive: true });
 

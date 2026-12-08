@@ -502,6 +502,7 @@ export async function mount(container, ctx) {
     let finishedCount = 0;
     if (raceTimer) clearInterval(raceTimer);
 
+    // eslint-disable-next-line no-restricted-syntax -- cleared in the app cleanup
     raceTimer = setInterval(() => {
       let anyActive = false;
       for (const racer of raceRacerStates) {

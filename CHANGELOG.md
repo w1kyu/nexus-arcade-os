@@ -39,6 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Photos: "Set as wallpaper" works (it saved a temporary link the desktop could not show).
 - Photos, Automata, Pathfinding, Graph Lab, Nonogram, Life, Runner and the Breakout level editor remove their window mouse handlers on close. Before, each closed window stayed in memory.
 - Recorder and Screen Recorder turn off the microphone and screen capture when their window closes during the permission prompt. A second click on Record while the prompt is open no longer asks twice.
+- Clock: the stopwatch stops when its window closes. Camera: closing the window during the self-timer no longer takes and saves a photo. Reaction Trainer: the choice test removes its key handler when it ends.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

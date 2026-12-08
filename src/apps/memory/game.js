@@ -60,6 +60,7 @@ export class MemoryGame {
 
   _startTimer() {
     this.timerId = /** @type {any} */ (
+      // eslint-disable-next-line no-restricted-syntax -- dispose() clears it; the app cleanup calls game.dispose()
       setInterval(() => {
         if (!this.isOver) {
           this.elapsedSeconds++;

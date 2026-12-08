@@ -138,6 +138,7 @@ export async function mount(container, ctx) {
   }
 
   function startTimer() {
+    // eslint-disable-next-line no-restricted-syntax -- cleared in shell.onDispose, which unmount runs
     timerInterval = window.setInterval(() => {
       if (shell.paused || answered) return;
 

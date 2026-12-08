@@ -437,6 +437,8 @@ export function runChoiceReaction(container, audio, onComplete) {
     }
   };
 
+  // No ctx here: index.js calls the returned cleanup when the test ends or the window closes.
+  // eslint-disable-next-line no-restricted-syntax
   window.addEventListener('keydown', onKey);
   startTrial();
 

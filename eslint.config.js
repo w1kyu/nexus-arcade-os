@@ -45,6 +45,28 @@ export default [
       ],
     },
   },
+  // Listeners and intervals that outlive their window (phase 15: W2, L9, the Clock stopwatch).
+  // A listener on window/document needs an AbortSignal; an interval should come from ctx.timers.
+  // Where neither fits, disable the line and say what clears it.
+  {
+    files: ['src/apps/**/*.js'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.object.name=/^(window|document)$/][callee.property.name='addEventListener'][arguments.length<3]",
+          message:
+            'Pass { signal: ctx.signal } so the listener ends with the window (removeEventListener alone misses early closes).',
+        },
+        {
+          selector:
+            "CallExpression[callee.name='setInterval'], CallExpression[callee.object.name='window'][callee.property.name='setInterval']",
+          message: 'Use ctx.timers.setInterval (it ends with the window), or disable this line and say what clears it.',
+        },
+      ],
+    },
+  },
   // App boundary (NEXUS_BRIEF.md §5.3): apps and games talk to the OS only through `ctx`.
   // They may import their own files, shared UI and styles, and (games) the game engine.
   {

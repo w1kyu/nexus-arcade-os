@@ -57,14 +57,18 @@ export async function mount(container, ctx) {
     viewWrap.append(menu);
   }
 
+  /** Cleanup of the running test (its timers and key handler); a no-op when none runs. */
+  let stopTest = () => {};
+
   /**
    * @param {string} testId
    */
   function startTest(testId) {
+    stopTest();
     viewWrap.innerHTML = '';
 
     if (testId === 'classic') {
-      runClassicTest(viewWrap, audio, async ({ average }) => {
+      stopTest = runClassicTest(viewWrap, audio, async ({ average }) => {
         scores.unlockAchievement('reaction_first_test');
         if (average < 200) scores.unlockAchievement('reaction_sub_200');
         await scores.submitScore(average, 'classic');
@@ -98,7 +102,7 @@ export async function mount(container, ctx) {
         renderResult('visual', `Level ${level}`, level);
       });
     } else if (testId === 'choice') {
-      runChoiceReaction(viewWrap, audio, async ({ average }) => {
+      stopTest = runChoiceReaction(viewWrap, audio, async ({ average }) => {
         scores.unlockAchievement('reaction_first_test');
         await scores.submitScore(average, 'choice');
         renderResult('choice', `${average} ms`, average);
@@ -112,6 +116,7 @@ export async function mount(container, ctx) {
    * @param {number} numericScore
    */
   function renderResult(testId, scoreDisplay, numericScore) {
+    stopTest();
     viewWrap.innerHTML = '';
     const { percentile, tier } = getBenchmarkPercentile(testId, numericScore);
 
@@ -153,6 +158,7 @@ export async function mount(container, ctx) {
   container.append(root);
 
   return () => {
+    stopTest();
     audio.dispose();
   };
 }

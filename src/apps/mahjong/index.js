@@ -255,6 +255,7 @@ export async function mount(container, ctx) {
   }
 
   // Timer loop
+  // eslint-disable-next-line no-restricted-syntax -- cleared in shell.onDispose, which unmount runs
   timerId = window.setInterval(() => {
     if (!shell.paused && tiles.some((t) => !t.matched)) {
       elapsed = (Date.now() - startTime) / 1000;

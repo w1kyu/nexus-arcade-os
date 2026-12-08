@@ -914,6 +914,7 @@ export async function mount(hostElement, ctx) {
     }
   });
 
+  // eslint-disable-next-line no-restricted-syntax -- cleared in unmount
   const timeUpdateInterval = setInterval(() => {
     if (engine.duration > 0) {
       progressBar.value = String((engine.currentTime / engine.duration) * 100);

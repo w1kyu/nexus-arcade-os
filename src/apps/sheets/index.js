@@ -250,7 +250,7 @@ export async function mount(container, ctx, args = {}) {
     updateFormulaBar();
   });
 
-  window.addEventListener('resize', onResize);
+  window.addEventListener('resize', onResize, { signal: ctx.signal });
 
   function onResize() {
     viewportWidth = viewport.clientWidth || 800;
@@ -634,8 +634,8 @@ export async function mount(container, ctx, args = {}) {
       window.removeEventListener('mouseup', onUp);
     };
 
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('mousemove', onMove, { signal: ctx.signal });
+    window.addEventListener('mouseup', onUp, { signal: ctx.signal });
   }
 
   function onFillHandleMouseDown(e) {
@@ -684,8 +684,8 @@ export async function mount(container, ctx, args = {}) {
       }
     };
 
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('mousemove', onMove, { signal: ctx.signal });
+    window.addEventListener('mouseup', onUp, { signal: ctx.signal });
   }
 
   function startInlineEdit(col, row) {

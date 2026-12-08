@@ -307,12 +307,13 @@ export async function mount(container, ctx) {
       countdownEl.style.display = 'block';
       countdownEl.textContent = String(countdownSec);
 
-      const interval = setInterval(async () => {
+      // ctx.timers ends the countdown with the window, so a closed Camera takes no photo.
+      const stopCountdown = ctx.timers.setInterval(async () => {
         countdownSec--;
         if (countdownSec > 0) {
           countdownEl.textContent = String(countdownSec);
         } else {
-          clearInterval(interval);
+          stopCountdown();
           countdownEl.style.display = 'none';
           await capturePhoto();
         }
@@ -402,7 +403,7 @@ export async function mount(container, ctx) {
     }
   }
 
-  const qrInterval = setInterval(checkQrCode, 1500);
+  ctx.timers.setInterval(checkQrCode, 1500);
 
   startCamera();
   renderFrame();
@@ -415,7 +416,6 @@ export async function mount(container, ctx) {
       stopStream(currentStream);
       currentStream = null;
       if (animId) cancelAnimationFrame(animId);
-      clearInterval(qrInterval);
     },
   };
 }

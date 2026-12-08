@@ -80,6 +80,8 @@ export async function mount(root, ctx) {
     }
   }, 1000);
 
+  /** Stops the stopwatch tick (ctx.timers ends it with the window too). */
+  /** @type {(() => void) | null} */
   let swInterval = null;
 
   function render() {
@@ -286,14 +288,14 @@ export async function mount(root, ctx) {
         swRunning = !swRunning;
         if (swRunning) {
           swLastTimestamp = Date.now();
-          swInterval = setInterval(() => {
+          swInterval = ctx.timers.setInterval(() => {
             const now = Date.now();
             swElapsed += now - swLastTimestamp;
             swLastTimestamp = now;
             timeDisplay.textContent = formatStopwatchTime(swElapsed);
           }, 50);
         } else {
-          if (swInterval) clearInterval(swInterval);
+          swInterval?.();
         }
         renderStopwatch(host);
       },
@@ -319,7 +321,7 @@ export async function mount(root, ctx) {
       variant: 'secondary',
       onClick: () => {
         swRunning = false;
-        if (swInterval) clearInterval(swInterval);
+        swInterval?.();
         swElapsed = 0;
         swLaps.length = 0;
         renderStopwatch(host);

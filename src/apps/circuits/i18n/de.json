@@ -31,7 +31,10 @@
     "save": "Zustand speichern",
     "load": "Zustand laden",
     "exportPng": "PNG exportieren",
-    "exportSvg": "SVG exportieren"
+    "exportSvg": "SVG exportieren",
+    "saved": "Gespeichert unter {path}",
+    "failed": "Die Datei konnte nicht gespeichert oder geöffnet werden",
+    "invalid": "Diese Datei ist keine gespeicherte Schaltung."
   },
   "info": {
     "circuitsTitle": "Schaltungsinformationen",

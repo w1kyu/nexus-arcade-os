@@ -459,87 +459,157 @@ export function renderPseudocodePanel(codeByLocale, getCurrentLine, opts = {}) {
 }
 
 /**
- * Exports an SVG element to a downloadable .svg file or saves to VFS if ctx provided.
- * @param {SVGElement} svgEl
+ * Writes an export to the user's Pictures folder, or downloads it when there is no file system
+ * or the write fails. Returns the VFS path, or null after a download.
+ * @param {string | Uint8Array} data
  * @param {string} filename
+ * @param {string} type
  * @param {import('../../kernel/types').VFS} [fs]
  */
-export async function exportSvg(svgEl, filename = 'visualizer.svg', fs = undefined) {
-  const serializer = new XMLSerializer();
-  let source = serializer.serializeToString(svgEl);
-  if (!source.match(/^<svg[^>]+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)) {
-    source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
-  }
-
+async function saveExport(data, filename, type, fs) {
   if (fs) {
     try {
-      await fs.writeFile(`/home/pictures/${filename}`, source);
-      return;
+      const path = `${fs.home}/Pictures/${filename}`;
+      await fs.writeFile(path, data, { createParents: true });
+      return path;
     } catch {
-      // fallback to browser download
+      // fall back to a browser download
     }
   }
-
-  const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+  const blob = new Blob([/** @type {BlobPart} */ (data)], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+  return null;
 }
 
 /**
- * Exports a Canvas or SVG element to a PNG image.
- * @param {HTMLCanvasElement | SVGElement} el
+ * Serializes an SVG element as a standalone document with its on-screen size.
+ * @param {SVGElement} svgEl
+ */
+function svgSource(svgEl) {
+  const clone = /** @type {SVGElement} */ (svgEl.cloneNode(true));
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  const rect = svgEl.getBoundingClientRect();
+  if (!clone.getAttribute('width') && rect.width) clone.setAttribute('width', String(Math.ceil(rect.width)));
+  if (!clone.getAttribute('height') && rect.height) clone.setAttribute('height', String(Math.ceil(rect.height)));
+  return new XMLSerializer().serializeToString(clone);
+}
+
+/** Computed properties copied inline for an HTML export: enough for layout, color and text. */
+const EXPORT_STYLE_PROPS = [
+  'display',
+  'box-sizing',
+  'position',
+  'top',
+  'left',
+  'width',
+  'height',
+  'min-height',
+  'margin',
+  'padding',
+  'border',
+  'border-radius',
+  'background-color',
+  'color',
+  'opacity',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'line-height',
+  'letter-spacing',
+  'text-align',
+  'text-decoration',
+  'white-space',
+  'overflow',
+  'flex-direction',
+  'flex-wrap',
+  'flex',
+  'align-items',
+  'justify-content',
+  'gap',
+  'grid-template-columns',
+  'grid-template-rows',
+  'grid-column',
+  'grid-row',
+  'vertical-align',
+  'border-collapse',
+];
+
+/**
+ * Wraps an HTML element in an SVG <foreignObject>. Stylesheets do not apply inside an image,
+ * so every element gets the computed values of EXPORT_STYLE_PROPS inline.
+ * @param {HTMLElement} el
+ */
+function htmlSvgSource(el) {
+  const clone = /** @type {HTMLElement} */ (el.cloneNode(true));
+  const from = [el, ...el.querySelectorAll('*')];
+  const to = [clone, ...clone.querySelectorAll('*')];
+  from.forEach((node, i) => {
+    const target = /** @type {HTMLElement} */ (to[i]);
+    const computed = getComputedStyle(node);
+    target.setAttribute('style', EXPORT_STYLE_PROPS.map((p) => `${p}:${computed.getPropertyValue(p)}`).join(';'));
+    // Form fields show their live value, not the attribute.
+    if (node instanceof HTMLTextAreaElement) target.textContent = node.value;
+    else if (node instanceof HTMLInputElement) target.setAttribute('value', node.value);
+  });
+  const rect = el.getBoundingClientRect();
+  const width = Math.ceil(rect.width) || 800;
+  const height = Math.ceil(rect.height) || 500;
+  clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+  const body = new XMLSerializer().serializeToString(clone);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${body}</foreignObject></svg>`;
+}
+
+/**
+ * Exports an SVG element (or an HTML element, wrapped in <foreignObject>) as an .svg file to the
+ * Pictures folder (or a download).
+ * @param {SVGElement | HTMLElement} el
  * @param {string} filename
  * @param {import('../../kernel/types').VFS} [fs]
+ * @returns {Promise<string | null>} the VFS path, or null after a download
+ */
+export async function exportSvg(el, filename = 'visualizer.svg', fs = undefined) {
+  const source = el instanceof SVGElement ? svgSource(el) : htmlSvgSource(el);
+  return saveExport(source, filename, 'image/svg+xml;charset=utf-8', fs);
+}
+
+/**
+ * Exports a canvas, an SVG element or any HTML element as a PNG image to the Pictures folder
+ * (or a download).
+ * @param {HTMLCanvasElement | SVGElement | HTMLElement} el
+ * @param {string} filename
+ * @param {import('../../kernel/types').VFS} [fs]
+ * @returns {Promise<string | null>} the VFS path, or null after a download
  */
 export async function exportPng(el, filename = 'visualizer.png', fs = undefined) {
   let canvas;
   if (el instanceof HTMLCanvasElement) {
     canvas = el;
   } else {
-    // Render SVG into canvas
-    canvas = document.createElement('canvas');
-    const rect = el.getBoundingClientRect();
-    canvas.width = rect.width || 800;
-    canvas.height = rect.height || 500;
-    const ctx = canvas.getContext('2d');
-    const serializer = new XMLSerializer();
-    const svgStr = serializer.serializeToString(el);
+    const source = el instanceof SVGElement ? svgSource(el) : htmlSvgSource(el);
     const img = new Image();
-    const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(svgBlob);
+    // A data: URL, not a blob: URL: Chromium and WebKit taint the canvas when a blob: SVG
+    // contains a <foreignObject>, and toDataURL() then throws.
     await new Promise((resolve, reject) => {
-      img.onload = () => {
-        if (ctx) ctx.drawImage(img, 0, 0);
-        URL.revokeObjectURL(url);
-        resolve(null);
-      };
-      img.onerror = reject;
-      img.src = url;
+      img.onload = resolve;
+      img.onerror = () => reject(new Error(`Cannot render ${filename}`));
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}`;
     });
+    canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth || img.width || 800;
+    canvas.height = img.naturalHeight || img.height || 500;
+    canvas.getContext('2d')?.drawImage(img, 0, 0);
   }
 
-  const dataUrl = canvas.toDataURL('image/png');
-  if (fs) {
-    try {
-      const base64 = dataUrl.split(',')[1];
-      const binary = atob(base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      await fs.writeFile(`/home/pictures/${filename}`, bytes);
-      return;
-    } catch {
-      // fallback
-    }
-  }
-
-  const a = document.createElement('a');
-  a.href = dataUrl;
-  a.download = filename;
-  a.click();
+  const binary = atob(canvas.toDataURL('image/png').split(',')[1]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return saveExport(bytes, filename, 'image/png', fs);
 }
 
 /**

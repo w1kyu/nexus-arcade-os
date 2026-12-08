@@ -72,4 +72,32 @@ test.describe('Phase 8 — CS Lab Educational Tools', () => {
 
     expect(errors).toEqual([]);
   });
+
+  // Regression: Circuits and Arch Lab passed a <div> to the PNG export, Turing its tape <div>;
+  // the image failed to load, so nothing was saved and the click threw.
+  test('exports Circuits, Arch Lab and Turing as PNG to Pictures', async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors = collectErrors(page);
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    const toast = (/** @type {string} */ file) =>
+      page.locator('.nx-toast', { hasText: new RegExp(`Saved to /home/[^/]+/Pictures/${file.replace('.', '\\.')}`) });
+
+    const circuitsWin = await openAppFromPalette(page, 'Logic Circuit', 'nexus.circuits');
+    await circuitsWin.getByRole('button', { name: 'Export PNG' }).click();
+    await expect(toast('circuit.png')).toBeVisible();
+
+    const archWin = await openAppFromPalette(page, 'Number & CPU', 'nexus.archlab');
+    await archWin.locator('.nx-archlab-header button', { hasText: /CPU/ }).first().click();
+    await archWin.getByRole('button', { name: 'Export PNG' }).click();
+    await expect(toast('cpu-state.png')).toBeVisible();
+
+    const turingWin = await openAppFromPalette(page, 'Turing', 'nexus.turing');
+    await turingWin.getByRole('button', { name: 'Export PNG' }).click();
+    await expect(toast('turing_tape.png')).toBeVisible();
+    await turingWin.getByRole('button', { name: 'Export SVG' }).click();
+    await expect(toast('turing_tape.svg')).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
 });

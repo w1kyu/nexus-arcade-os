@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The window switcher (Alt+`) no longer breaks when a window in its list closes, and it closes when the browser window loses focus.
 - Without IndexedDB (localStorage fallback), a full storage no longer saves half of a change. Before, a migration could save its data but not its new version and run again after a reload.
 - Dragging a dock icon works again when a pinned app is also in a dock folder.
+- With the same profile open in two tabs, a dock change in one tab shows in the other at once, and a save in one tab no longer drops dock folders or pinned apps changed in the other.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

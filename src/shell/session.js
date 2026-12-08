@@ -2,9 +2,16 @@
 // Shell state per profile: open windows (with their app's launch args and saved state),
 // workspaces, pinned dock apps, recent apps. Saved (debounced) whenever the layout changes and
 // when the page is hidden; restored on the next start.
+//
+// Two tabs of one profile share the saved record. The window layout is per tab (the last save
+// wins), but the dock and the recent apps are shared: a save writes only the shared keys this
+// tab changed or received and keeps the stored value of the others, and dock changes go to the
+// other tabs at once over the bus (`session:dock-changed`, relayed by the tab relay).
 
 const SAVE_DELAY_MS = 600;
 const RECENT_LIMIT = 12;
+/** Session keys shared by all tabs of a profile. */
+const SHARED_KEYS = /** @type {const} */ (['pinned', 'dockFolders', 'recentApps']);
 export const DEFAULT_PINNED = [
   'nexus.files',
   'nexus.notes',
@@ -42,8 +49,9 @@ export const DEFAULT_PINNED = [
 /**
  * @param {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void> }} store
  * @param {import('../kernel/logger.js').Logger} log
+ * @param {{ bus?: import('../kernel/bus.js').EventBus }} [options]
  */
-export function createSession(store, log) {
+export function createSession(store, log, { bus } = {}) {
   /** @type {SessionData} */
   let data = {
     version: 1,
@@ -60,17 +68,51 @@ export function createSession(store, log) {
   let collect = null;
   /** @type {Set<() => void>} */
   const pinnedListeners = new Set();
+  /** Shared keys whose value here is newer than the saved one (changed here or in another tab). */
+  const fresh = new Set();
+  const notifyPinned = () => {
+    for (const fn of pinnedListeners) fn();
+  };
 
   async function save() {
     clearTimeout(timer);
     timer = undefined;
     if (collect) Object.assign(data, collect());
     try {
+      const stored = /** @type {Partial<SessionData> | undefined} */ (await store.get('session'));
+      let dockChanged = false;
+      if (stored && typeof stored === 'object') {
+        // Another tab may have saved a shared key since: keep its value.
+        for (const key of SHARED_KEYS) {
+          if (fresh.has(key) || !Array.isArray(stored[key])) continue;
+          if (key !== 'recentApps' && JSON.stringify(stored[key]) !== JSON.stringify(data[key])) dockChanged = true;
+          /** @type {any} */ (data)[key] = stored[key];
+        }
+      }
+      const saving = [...fresh];
       await store.set('session', data);
+      for (const key of saving) fresh.delete(key);
+      if (dockChanged) notifyPinned();
     } catch (error) {
       log.warn('Could not save the desktop session', error);
     }
   }
+
+  /** Marks the dock changed here and tells the other tabs. */
+  function dockChanged() {
+    fresh.add('pinned');
+    fresh.add('dockFolders');
+    bus?.emit('session:dock-changed', { pinned: data.pinned, dockFolders: data.dockFolders });
+    notifyPinned();
+  }
+  bus?.on('session:dock-changed', (/** @type {any} */ e) => {
+    if (!e?.remote || !Array.isArray(e.pinned) || !Array.isArray(e.dockFolders)) return;
+    data.pinned = e.pinned;
+    data.dockFolders = e.dockFolders;
+    fresh.add('pinned');
+    fresh.add('dockFolders');
+    notifyPinned();
+  });
 
   return {
     async load() {
@@ -106,13 +148,13 @@ export function createSession(store, log) {
     setPinned(pinned) {
       data.pinned = [...new Set(pinned)];
       this.schedule();
-      for (const fn of pinnedListeners) fn();
+      dockChanged();
     },
     /** @param {DockFolder[]} folders */
     setFolders(folders) {
       data.dockFolders = folders.filter((f) => f.apps.length > 0);
       this.schedule();
-      for (const fn of pinnedListeners) fn();
+      dockChanged();
     },
     /** @param {() => void} fn @returns {() => void} unsubscribe */
     onPinned(fn) {
@@ -122,6 +164,7 @@ export function createSession(store, log) {
     /** @param {string} appId */
     noteLaunch(appId) {
       data.recentApps = [appId, ...data.recentApps.filter((id) => id !== appId)].slice(0, RECENT_LIMIT);
+      fresh.add('recentApps');
       this.schedule();
     },
   };

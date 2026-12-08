@@ -32,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - With the same profile open in two tabs, a dock change in one tab shows in the other at once, and a save in one tab no longer drops dock folders or pinned apps changed in the other.
 - Signing out of a guest profile no longer leaves its database behind: the session save on page hide can no longer re-create the deleted database.
 - Closing the tab while the desktop still reopens its windows no longer saves a session with only some of them.
+- "Ungroup" on a dock folder keeps the apps that are turned off in App Center; they come back pinned when you turn them on again.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

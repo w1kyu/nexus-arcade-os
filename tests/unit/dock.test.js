@@ -74,4 +74,19 @@ describe('dock', () => {
     expect(session.data.pinned.slice(0, 3)).toEqual(['b', 'c', 'a']);
     expect(session.data.pinned).toContain('f');
   });
+  it('"Ungroup" keeps the apps that are disabled', () => {
+    const { session } = setup({
+      pinned: ['a'],
+      dockFolders: [{ id: 'f1', name: 'Work', apps: ['x', 'off', 'y'] }],
+      disabled: ['off'],
+    });
+    const folder = /** @type {HTMLElement} */ (document.querySelector('[data-folder="f1"]'));
+    folder.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 }));
+    const ungroup = [...document.querySelectorAll('[role="menuitem"]')].find((el) =>
+      el.textContent?.includes('shell.ungroupFolder'),
+    );
+    /** @type {HTMLElement} */ (ungroup).click();
+    expect(session.data.dockFolders).toEqual([]);
+    expect(session.data.pinned).toEqual(['a', 'x', 'off', 'y']);
+  });
 });

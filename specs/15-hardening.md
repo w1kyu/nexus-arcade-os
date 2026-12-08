@@ -57,7 +57,7 @@ How: a fresh clone with `npm ci`, all gates, a read of the window manager, the l
 - [x] [P2] P5 two tabs: save only changed session keys; relay dock changes over the broadcast channel. — _Done: a save keeps the stored `pinned`/`dockFolders`/`recentApps` unless this tab changed or received them; `session:dock-changed` is relayed to the other tabs. Test: `session.test.js` (two tabs, shared store, fake BroadcastChannel)._
 - [x] [P2] P6 deleted guest database: mark the engine closed after `deleteDatabase`. — _Done: every engine (IndexedDB, localStorage, memory) closes its open handles for a database it deletes; a later write rejects with `InvalidStateError` instead of re-creating it. Test: `storage-engines.test.js` (all three engines)._
 - [x] [P2] P7 boot restore: pause session saves during the restore loop. — _Done: `session.pause()`/`resume()` around the restore loop in `shell.js`; a save asked for while paused runs after `resume()`. The restore queue was already cleared in `wm.endRestore()` (W1). Test: `session.test.js` (pagehide save during the loop writes nothing)._
-- [ ] [P3] P8 "Ungroup" keeps disabled apps.
+- [x] [P3] P8 "Ungroup" keeps disabled apps. — _Done: "Ungroup" pins the apps of the saved folder, not the filtered copy the dock shows. Test: `dock.test.js`._
 
 ## 15.2 Window manager and lifecycle
 

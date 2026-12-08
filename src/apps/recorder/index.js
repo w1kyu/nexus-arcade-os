@@ -232,6 +232,7 @@ export async function mount(container, ctx) {
       btnBookmark.style.display = 'inline-flex';
       playbackPanel.style.display = 'none';
 
+      // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
       timerInterval = setInterval(() => {
         elapsedSec += 0.1;
         timerLabel.textContent = formatRecorderTime(elapsedSec);
@@ -254,6 +255,7 @@ export async function mount(container, ctx) {
       mediaRecorder.resume();
       state = 'recording';
       btnPause.replaceChildren(icon('pause', { size: 22 }));
+      // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
       timerInterval = setInterval(() => {
         elapsedSec += 0.1;
         timerLabel.textContent = formatRecorderTime(elapsedSec);

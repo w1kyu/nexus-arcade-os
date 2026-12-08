@@ -205,6 +205,7 @@ export async function mount(container, ctx) {
       btnPause.style.display = 'inline-flex';
       badge.style.display = 'flex';
 
+      // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
       timerInterval = setInterval(() => {
         elapsedSec++;
         const timerText = badge.querySelector('.nx-screenrecorder-timer-text');
@@ -230,6 +231,7 @@ export async function mount(container, ctx) {
       mediaRecorder.resume();
       isPaused = false;
       btnPause.replaceChildren(icon('pause', { size: 18 }), h('span', { text: 'Pause' }));
+      // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
       timerInterval = setInterval(() => {
         elapsedSec++;
         const timerText = badge.querySelector('.nx-screenrecorder-timer-text');

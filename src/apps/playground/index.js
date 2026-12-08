@@ -203,7 +203,7 @@ export async function mount(container, ctx) {
       addConsoleLine(e.data.level || 'log', text);
     }
   };
-  window.addEventListener('message', messageHandler);
+  window.addEventListener('message', messageHandler, { signal: ctx.signal });
 
   function triggerPreview() {
     htmlCode = htmlTextarea.value;

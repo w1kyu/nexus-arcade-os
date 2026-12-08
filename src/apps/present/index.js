@@ -238,8 +238,8 @@ export async function mount(container, ctx, args) {
       overlay.remove();
     }
 
-    window.addEventListener('keydown', handleFullscreenKeys);
-    window.addEventListener('resize', updateFullscreenSlide);
+    window.addEventListener('keydown', handleFullscreenKeys, { signal: ctx.signal });
+    window.addEventListener('resize', updateFullscreenSlide, { signal: ctx.signal });
     updateFullscreenSlide();
 
     if (container.requestFullscreen) {
@@ -275,6 +275,7 @@ export async function mount(container, ctx, args) {
   function startTimer() {
     timerRunning = true;
     timerInterval = /** @type {any} */ (
+      // eslint-disable-next-line no-restricted-syntax -- stopTimer() clears it; the app cleanup calls stopTimer()
       setInterval(() => {
         timerSeconds += 1;
         const mins = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
@@ -564,7 +565,7 @@ export async function mount(container, ctx, args) {
     }
   }
 
-  window.addEventListener('keydown', handleKeyDown);
+  window.addEventListener('keydown', handleKeyDown, { signal: ctx.signal });
 
   // ─── Assembly & Initial Refresh ──────────────────────────────────────────
   const root = h('div', { class: 'nx-present' }, [

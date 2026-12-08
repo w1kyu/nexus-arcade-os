@@ -120,6 +120,7 @@ export async function mount(container, ctx) {
     startTime = Date.now();
     elapsedSeconds = 0;
     statTime.set('0:00');
+    // eslint-disable-next-line no-restricted-syntax -- cleared in unmount
     timerInterval = setInterval(() => {
       if (isGameOver) return;
       elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);

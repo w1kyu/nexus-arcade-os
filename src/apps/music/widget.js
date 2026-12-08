@@ -97,6 +97,7 @@ export default function mountMusicWidget(ctx) {
     }
   };
 
+  // eslint-disable-next-line no-restricted-syntax -- cleared in the widget unmount
   const timer = setInterval(timeUpdateUnsub, 500);
 
   update();

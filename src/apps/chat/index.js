@@ -1392,7 +1392,7 @@ export async function mount(container, ctx, args) {
         menu.remove();
         window.removeEventListener('click', listener);
       };
-      window.addEventListener('click', listener);
+      window.addEventListener('click', listener, { signal: ctx.signal });
     }, 10);
   }
 

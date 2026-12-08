@@ -79,3 +79,21 @@ describe('window listeners are removed on close', () => {
     expect(listeners.liveSince(from)).toEqual([]);
   });
 });
+
+/** The choice test is the last card in the Reaction Trainer menu. */
+const CHOICE_CARD = 5;
+
+describe('Reaction Trainer', () => {
+  it('the choice test removes its key handler when the window closes', { timeout: 20000 }, async () => {
+    stubBrowserGaps();
+    ({ system } = await bootAllApps());
+    const listeners = trackListeners();
+    const from = listeners.mark();
+    const id = await system.lifecycle.launch('nexus.reaction');
+    const cards = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.nx-reaction-card')]);
+    cards[CHOICE_CARD].click();
+    await new Promise((r) => setTimeout(r, 20));
+    await system.lifecycle.close(id, { force: true });
+    expect(listeners.liveSince(from)).toEqual([]);
+  });
+});

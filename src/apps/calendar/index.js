@@ -1008,8 +1008,8 @@ export async function mount(container, ctx, args = {}) {
           const curY = Math.max(0, Math.min(1152, me.clientY - rect.top));
           endQuarter = Math.max(startQuarter + 1, Math.round(curY / 12));
         };
-        window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointermove', onMove, { signal: ctx.signal });
+        window.addEventListener('pointerup', onUp, { signal: ctx.signal });
       });
 
       for (const occ of timedOccs) {
@@ -1059,8 +1059,8 @@ export async function mount(container, ctx, args = {}) {
               events = events.map((ev) => (ev.id === updated.id ? updated : ev));
               renderMain();
             };
-            window.addEventListener('pointermove', onMove);
-            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointermove', onMove, { signal: ctx.signal });
+            window.addEventListener('pointerup', onUp, { signal: ctx.signal });
           });
 
           // Drag event card to move start/end time
@@ -1095,8 +1095,8 @@ export async function mount(container, ctx, args = {}) {
               events = events.map((ev) => (ev.id === updated.id ? updated : ev));
               renderMain();
             };
-            window.addEventListener('pointermove', onMove);
-            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointermove', onMove, { signal: ctx.signal });
+            window.addEventListener('pointerup', onUp, { signal: ctx.signal });
           });
         }
 

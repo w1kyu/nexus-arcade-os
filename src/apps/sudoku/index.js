@@ -98,6 +98,7 @@ export async function mount(container, ctx) {
   function startTimer() {
     stopTimer();
     secondsElapsed = 0;
+    // eslint-disable-next-line no-restricted-syntax -- stopTimer() clears it; the app cleanup calls stopTimer()
     timerId = window.setInterval(() => {
       if (!isPaused && !isGameOver) {
         secondsElapsed++;
@@ -451,7 +452,7 @@ export async function mount(container, ctx) {
       }
     }
   };
-  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keydown', onKeyDown, { signal: ctx.signal });
 
   root.append(toolbar, statusEl, boardEl, actionsEl, keypadEl);
   container.append(root);

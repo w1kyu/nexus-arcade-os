@@ -680,7 +680,7 @@ export async function mount(container, ctx, args = {}) {
           consoleLogs.scrollTop = consoleLogs.scrollHeight;
         }
       };
-      window.addEventListener('message', msgHandler);
+      window.addEventListener('message', msgHandler, { signal: ctx.signal });
       iframe.src = `data:text/html;charset=utf-8,${encodeURIComponent(bundle.html)}`;
     } catch (err) {
       primaryPane.replaceChildren(

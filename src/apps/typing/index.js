@@ -166,6 +166,7 @@ export async function mount(container, ctx) {
   function startTimer() {
     if (timerId !== null) return;
     startTime = Date.now();
+    // eslint-disable-next-line no-restricted-syntax -- stopTimer() clears it; the app cleanup calls stopTimer()
     timerId = window.setInterval(() => {
       if (!isPaused && !isCompleted && startTime > 0) {
         elapsedSeconds = (Date.now() - startTime) / 1000;

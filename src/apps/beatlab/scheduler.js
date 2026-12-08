@@ -77,6 +77,7 @@ export class BeatScheduler {
     this.currentStep = 0;
     this.songChainIndex = 0;
     this.nextNoteTime = this.audioCtx.currentTime + 0.05;
+    // eslint-disable-next-line no-restricted-syntax -- stop() clears it; Beat Lab unmount calls scheduler.stop()
     this._timer = setInterval(() => this._schedulerLoop(), this.lookaheadMs);
   }
 

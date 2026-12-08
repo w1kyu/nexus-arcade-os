@@ -47,6 +47,7 @@ export class Arpeggiator {
     const intervalMs = (60000 / this.bpm) * (4 / this.rate);
 
     this.currentIndex = 0;
+    // eslint-disable-next-line no-restricted-syntax -- stop() clears it; Synth unmount calls arpeggiator.stop()
     this._timer = setInterval(() => this._step(), intervalMs);
     this._step();
   }

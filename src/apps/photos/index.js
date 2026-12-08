@@ -632,6 +632,7 @@ export async function mount(container, ctx, args = {}) {
     isSlideshow = !isSlideshow;
     if (isSlideshow) {
       btnSlideshow.replaceChildren(icon('pause', { size: 18 }));
+      // eslint-disable-next-line no-restricted-syntax -- closeViewer() clears it; unmount calls closeViewer()
       slideshowInterval = setInterval(() => {
         let nextIdx = activeViewerIndex + 1;
         if (nextIdx >= photos.length) nextIdx = 0;

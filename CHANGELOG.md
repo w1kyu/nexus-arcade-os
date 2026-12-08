@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Graph Lab: max flow starts at the selected start node and ends at the last other node. Before, a directed graph always gave 0. In an undirected graph each edge now carries flow both ways.
 - Number & CPU Lab: 32-bit binary addition gives the right sum and flags (it was always 0). Negative operands show their two's complement bits.
 - Save State in Automata, Data Structures, Pathfinding, Graph Lab, Turing Machine and Sorting works again: it wrote to `/home/documents`, which does not exist. Save As in Write, Paint, Whiteboard and Mind Map suggests your Documents folder.
+- A window that is restored, focused or closed while it minimizes no longer disappears afterwards or moves the focus.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

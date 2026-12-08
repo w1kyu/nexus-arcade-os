@@ -10,7 +10,7 @@ import { createWindowManager } from '../../src/shell/wm/window-manager.js';
 import { createFakeClock } from '../helpers/fake-clock.js';
 import { testManifest } from '../helpers/manifests.js';
 
-function setup() {
+function setup({ motion = 'off', dockIconRect = undefined, onChange = undefined } = {}) {
   const bus = createEventBus();
   const logger = createLogger();
   const registry = createRegistry({ bus, log: logger.child('registry') });
@@ -19,7 +19,7 @@ function setup() {
   let lifecycle;
   const sys = {
     bus,
-    theme: { motion: 'off' },
+    theme: { motion },
     i18n: { t: (_s, k) => k, locale: 'en' },
     localize: (n) => n.en ?? 'x',
     settings: { get: () => true },
@@ -29,7 +29,13 @@ function setup() {
   };
   const layer = document.createElement('div');
   document.body.append(layer);
-  const wm = createWindowManager({ layer, system: () => sys, workArea: () => ({ x: 0, y: 36, w: 1200, h: 800 }) });
+  const wm = createWindowManager({
+    layer,
+    system: () => sys,
+    workArea: () => ({ x: 0, y: 36, w: 1200, h: 800 }),
+    dockIconRect,
+    onChange,
+  });
   lifecycle = createLifecycle({
     registry,
     bus,
@@ -120,5 +126,87 @@ describe('window manager workspaces', () => {
     expect(lifecycle.get(a).suspendReasons).toEqual([]);
     expect(lifecycle.get(b).suspendReasons).toEqual([]);
     expect(events).toContainEqual({ index: 2, previous: 3 });
+  });
+});
+
+describe('window manager minimize animation', () => {
+  /** Fake Web Animations: each animate() call returns a handle whose finish the test controls. */
+  function fakeAnimate() {
+    /** @type {any[]} */
+    const anims = [];
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function () {
+      const anim = {
+        onfinish: /** @type {any} */ (null),
+        cancelled: false,
+        cancel() {
+          this.cancelled = true;
+        },
+        finish() {
+          if (!this.cancelled) this.onfinish?.();
+        },
+      };
+      anims.push(anim);
+      return /** @type {any} */ (anim);
+    };
+    return { anims, restore: () => (Element.prototype.animate = original) };
+  }
+  const dockIconRect = () => /** @type {DOMRect} */ ({ left: 500, top: 760, width: 40, height: 40 });
+
+  it('unminimize during the minimize animation keeps the window visible', async () => {
+    const fake = fakeAnimate();
+    try {
+      const { wm, lifecycle } = setup({ motion: 'full', dockIconRect });
+      const id = await lifecycle.launch('test.app');
+      wm.minimize(id);
+      const minimizing = fake.anims.at(-1);
+      wm.unminimize(id);
+      minimizing.finish();
+      expect(wm.get(id).minimized).toBe(false);
+      expect(lifecycle.get(id).suspendReasons).toEqual([]);
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('focus during the minimize animation keeps the window visible', async () => {
+    const fake = fakeAnimate();
+    try {
+      const { wm, lifecycle } = setup({ motion: 'full', dockIconRect });
+      const a = await lifecycle.launch('test.app');
+      const b = await lifecycle.launch('test.app');
+      wm.minimize(b);
+      const minimizing = fake.anims.at(-1);
+      wm.focus(a);
+      wm.focus(b);
+      minimizing.finish();
+      expect(wm.get(b).minimized).toBe(false);
+      expect(lifecycle.focusedId).toBe(b);
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('close during the minimize animation does not touch the closed window', async () => {
+    const fake = fakeAnimate();
+    try {
+      let changes = 0;
+      const { wm, lifecycle } = setup({ motion: 'full', dockIconRect, onChange: () => changes++ });
+      const a = await lifecycle.launch('test.app');
+      const b = await lifecycle.launch('test.app');
+      wm.minimize(b);
+      const minimizing = fake.anims.at(-1);
+      await lifecycle.close(b);
+      wm.focus(a);
+      changes = 0;
+      const before = wm.list().length;
+      minimizing.finish();
+      expect(minimizing.cancelled).toBe(true);
+      expect(wm.list().length).toBe(before);
+      expect(lifecycle.focusedId).toBe(a);
+      expect(changes).toBe(0);
+    } finally {
+      fake.restore();
+    }
   });
 });

@@ -65,7 +65,7 @@ How: a fresh clone with `npm ci`, all gates, a read of the window manager, the l
 - [x] [P1] W2 removing the current workspace. — _Done: `setWorkspaces()` reconciles suspend state for every window and emits `workspace:changed` when the current workspace changes. Test: `window-manager.test.js`._
 - [x] [P1] W3 close during mount. — _Done with L1: the lifecycle runs the cleanup when the window closed while `mount()` was pending. Test: `lifecycle.test.js`._
 - [x] [P1] W4 shortcuts under a shell modal. — _Done: `inShellModal()` in `shortcuts.js`; while the focus is in `[aria-modal="true"]` outside a window, only global shortcuts run, and `when` checks see no focused app (`commands.isAvailable(id, override)`). Test: `shortcuts-modal.test.js`._
-- [ ] [P2] W6 minimize animation race: keep the `Animation` on the window, cancel it on unminimize/focus/close.
+- [x] [P2] W6 minimize animation race: keep the `Animation` on the window, cancel it on unminimize/focus/close. — _Done: `w.minimizing` holds the animation; `cancelMinimize()` runs in unminimize, focus and close, and a second minimize during the animation does nothing. Test: `window-manager.test.js` (fake `animate`, unminimize/focus/close during the animation)._
 - [ ] [P2] W7 no launcher on the lock screen.
 - [ ] [P2] W8 switcher: filter closed windows, cancel on blur.
 - [ ] [P2] e2e: minimize, reload, still minimized; empty workspace 4 current, reload, workspace 4.

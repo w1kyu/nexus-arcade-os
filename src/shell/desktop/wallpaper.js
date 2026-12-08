@@ -34,6 +34,8 @@ export function createWallpaper(shell) {
   /** @type {ReturnType<typeof setInterval> | undefined} */
   let slideshow;
   let slideIndex = 0;
+  /** Bumped by every apply(): work that finishes after a newer apply() started is dropped. */
+  let generation = 0;
 
   const setting = (/** @type {string} */ key) => sys.settings.get('system', key);
   const stillOnly = () => !!setting('batterySaver') || sys.theme.motion !== 'full';
@@ -78,19 +80,31 @@ export function createWallpaper(shell) {
     }
   }
 
-  /** @param {string} path */
-  async function showImage(path) {
+  /** @param {string} path @param {number} gen the apply() that asked for it */
+  async function showImage(path, gen) {
     try {
       const blob = /** @type {Blob} */ (await sys.vfs.readFile(path, { as: 'blob' }));
+      if (gen !== generation) return;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       objectUrl = URL.createObjectURL(blob);
       image.style.backgroundImage = `url("${objectUrl}")`;
     } catch {
-      image.style.background = GRADIENTS.nebula;
+      if (gen === generation) image.style.background = GRADIENTS.nebula;
     }
   }
 
+  /** Fit, dim and blur: no reload of the image or the slideshow. */
+  function applyLook() {
+    const fit = FIT[String(setting('wallpaperFit'))] ?? FIT.fill;
+    image.style.backgroundSize = fit.size;
+    image.style.backgroundRepeat = fit.repeat;
+    image.style.backgroundPosition = 'center';
+    dim.style.background = `rgb(0 0 0 / ${setting('wallpaperDim')})`;
+    el.style.setProperty('--wp-blur', `${setting('wallpaperBlur')}px`);
+  }
+
   async function apply() {
+    const gen = ++generation;
     const value = String(setting('wallpaper'));
     const [kind, id = ''] = value.includes(':')
       ? [value.slice(0, value.indexOf(':')), value.slice(value.indexOf(':') + 1)]
@@ -107,25 +121,23 @@ export function createWallpaper(shell) {
     } else if (kind === 'gradient') {
       image.style.background = GRADIENTS[id] ?? GRADIENTS.nebula;
     } else if (kind === 'image') {
-      await showImage(id);
+      await showImage(id, gen);
     } else if (kind === 'slideshow') {
       const folder = String(setting('slideshowFolder'));
       const files = folder
         ? (await sys.vfs.list(folder).catch(() => [])).filter((n) => n.mime.startsWith('image/'))
         : [];
+      if (gen !== generation) return;
       if (!files.length) image.style.background = GRADIENTS.nebula;
       else {
-        const next = () => showImage(files[slideIndex++ % files.length].path);
-        await next();
+        const next = () => showImage(files[slideIndex++ % files.length].path, gen);
+        // The timer starts before the first image loads, so a newer apply() always finds it.
         slideshow = setInterval(next, Number(setting('slideshowMinutes')) * 60_000);
+        await next();
       }
     }
-    const fit = FIT[String(setting('wallpaperFit'))] ?? FIT.fill;
-    image.style.backgroundSize = fit.size;
-    image.style.backgroundRepeat = fit.repeat;
-    image.style.backgroundPosition = 'center';
-    dim.style.background = `rgb(0 0 0 / ${setting('wallpaperDim')})`;
-    el.style.setProperty('--wp-blur', `${setting('wallpaperBlur')}px`);
+    if (gen !== generation) return;
+    applyLook();
     updateLoop();
   }
 
@@ -138,7 +150,8 @@ export function createWallpaper(shell) {
   });
   sys.bus.on('theme:changed', () => void apply());
   sys.settings.onChange('system', '*', (_v, key) => {
-    if (/^(wallpaper|slideshow|batterySaver)/.test(key)) void apply();
+    if (/^(wallpaper|slideshowFolder|slideshowMinutes|batterySaver)$/.test(key)) void apply();
+    else if (/^wallpaper(Fit|Dim|Blur)$/.test(key)) applyLook();
   });
   const scheduleApply = globalThis.requestAnimationFrame ?? ((fn) => setTimeout(fn, 0));
   scheduleApply(() => void apply());

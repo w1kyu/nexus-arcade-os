@@ -34,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Closing the tab while the desktop still reopens its windows no longer saves a session with only some of them.
 - "Ungroup" on a dock folder keeps the apps that are turned off in App Center; they come back pinned when you turn them on again.
 - Synth and Screen Recorder close their audio contexts. Before, each Synth window and each recording with the microphone left one open, and the browser refuses new ones after a few.
+- Slideshow wallpaper: moving the Dim or Blur slider no longer starts extra slideshow timers (the pictures changed far too often), and a slow picture no longer replaces a newer one.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

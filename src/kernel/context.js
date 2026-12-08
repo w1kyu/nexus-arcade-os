@@ -185,7 +185,7 @@ export function createAppContext(manifest, services, extras = {}) {
   });
   const i18n = services.i18n.scoped(appId);
 
-  return /** @type {import('./types').AppContext} */ (
+  const ctx = /** @type {import('./types').AppContext} */ (
     /** @type {unknown} */ ({
       app: { id: appId, version: manifest.version, instanceId: extras.instanceId ?? `${appId}#headless` },
       env: {
@@ -316,4 +316,68 @@ export function createAppContext(manifest, services, extras = {}) {
       guard: runtime ? runtime.guard : (/** @type {any} */ fn) => fn,
     })
   );
+  return import.meta.env.DEV ? strictContext(ctx) : ctx;
+}
+
+/** ctx members whose own members are fixed too (the rest are host objects or plain values). */
+export const STRICT_NAMESPACES = [
+  'app',
+  'env',
+  'storage',
+  'fs',
+  'settings',
+  'dialog',
+  'notifications',
+  'commands',
+  'shortcuts',
+  'events',
+  'intents',
+  'clipboard',
+  'sound',
+  'i18n',
+  'theme',
+  'achievements',
+  'scheduler',
+  'crypto',
+];
+/** Names that generic code probes on any object (await, JSON, test matchers). */
+const PROBED = new Set(['then', 'toJSON', 'asymmetricMatch', '$$typeof', 'nodeType']);
+
+/**
+ * Dev builds and tests: reading a ctx member that does not exist throws instead of returning
+ * undefined, so a typo such as `ctx.vfs` (it is `ctx.fs`) fails loudly instead of silently
+ * doing nothing. Production builds return the plain object.
+ * @template {object} T
+ * @param {T} ctx
+ * @returns {T}
+ */
+export function strictContext(ctx) {
+  /** @type {Record<string, unknown>} */
+  const namespaces = {};
+  for (const name of STRICT_NAMESPACES) {
+    const value = /** @type {any} */ (ctx)[name];
+    if (value && typeof value === 'object') namespaces[name] = strict(value, `ctx.${name}`);
+  }
+  return strict(ctx, 'ctx', namespaces);
+}
+
+/**
+ * @template {object} T
+ * @param {T} target
+ * @param {string} label
+ * @param {Record<string, unknown>} [wrapped]  members to return in place of the target's own
+ * @returns {T}
+ */
+function strict(target, label, wrapped = {}) {
+  return new Proxy(target, {
+    get(obj, key, receiver) {
+      if (typeof key === 'string') {
+        if (key in wrapped) return wrapped[key];
+        if (!(key in obj) && !PROBED.has(key)) {
+          throw new TypeError(`${label}.${key} does not exist (see AppContext in src/kernel/types.d.ts)`);
+        }
+      }
+      return Reflect.get(obj, key, receiver);
+    },
+  });
 }

@@ -19,7 +19,7 @@ function formatVideoTime(sec) {
  * @param {HTMLElement} hostElement
  * @param {import('../../kernel/types').AppContext} ctx
  */
-export async function mount(hostElement, ctx) {
+export async function mount(hostElement, ctx, args = {}) {
   const t = (key, fallback) => ctx.i18n.t(key, fallback);
 
   /** @type {Array<{ id: string, name: string, url: string, path?: string, blob?: Blob }>} */
@@ -42,7 +42,7 @@ export async function mount(hostElement, ctx) {
   /** @type {Record<string, number>} */
   let resumePositions = {};
   try {
-    const saved = await ctx.storage.get('playback', 'positions');
+    const saved = await ctx.storage.kv.get('positions');
     if (saved) resumePositions = saved;
   } catch {
     /* storage optional */
@@ -376,7 +376,7 @@ export async function mount(hostElement, ctx) {
 
   async function savePositions() {
     try {
-      await ctx.storage.set('playback', 'positions', resumePositions);
+      await ctx.storage.kv.set('positions', resumePositions);
     } catch {
       /* storage optional */
     }
@@ -518,9 +518,9 @@ export async function mount(hostElement, ctx) {
     snapCanvas.toBlob(async (blob) => {
       if (!blob) return;
       const filename = `Screenshot_${Date.now()}.png`;
-      const targetPath = `/Pictures/${filename}`;
+      const targetPath = `${ctx.fs.home}/Pictures/${filename}`;
       try {
-        await ctx.vfs.write(targetPath, blob);
+        await ctx.fs.writeFile(targetPath, blob, { createParents: true });
         ctx.notifications.show({
           title: 'Screenshot Captured',
           body: `Saved frame to ${targetPath}`,
@@ -577,26 +577,17 @@ export async function mount(hostElement, ctx) {
   }
 
   // Check initial file opened via handle action (e.g. double click in Files)
-  if (ctx.params?.file) {
-    const file = ctx.params.file;
-    const url = URL.createObjectURL(file);
-    playlist.push({
-      id: `open-${Date.now()}`,
-      name: file.name || 'Video',
-      url,
-      blob: file,
-    });
-    playVideoIndex(0);
-  } else if (ctx.params?.path) {
+  const openPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
+  if (openPath) {
     // Read from VFS
     try {
-      const blob = await ctx.vfs.read(ctx.params.path);
+      const blob = /** @type {Blob} */ (await ctx.fs.readFile(openPath, { as: 'blob' }));
       const url = URL.createObjectURL(blob);
       playlist.push({
-        id: ctx.params.path,
-        name: ctx.params.path.split('/').pop() || 'Video',
+        id: openPath,
+        name: openPath.split('/').pop() || 'Video',
         url,
-        path: ctx.params.path,
+        path: openPath,
         blob,
       });
       playVideoIndex(0);
@@ -608,11 +599,11 @@ export async function mount(hostElement, ctx) {
   // Scan VFS /Videos folder for videos if playlist empty
   if (playlist.length === 0) {
     try {
-      const entries = await ctx.vfs.list('/Videos');
+      const entries = await ctx.fs.list(`${ctx.fs.home}/Videos`);
       for (const entry of entries) {
         if (entry.type === 'file' && /\.(mp4|webm|ogv|mov)$/i.test(entry.name)) {
-          const path = `/Videos/${entry.name}`;
-          const blob = await ctx.vfs.read(path);
+          const path = entry.path;
+          const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
           playlist.push({
             id: path,
             name: entry.name,

@@ -848,11 +848,11 @@ export async function mount(container, ctx, args = {}) {
       const minRow = Math.min(activeRow, selectStartRow);
       const maxRow = Math.max(activeRow, selectStartRow);
       const tsv = model.exportTSV(sheet.id, minCol, minRow, maxCol, maxRow);
-      if (ctx.clipboard) ctx.clipboard.write(tsv);
+      void ctx.clipboard.writeText(tsv);
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
       e.preventDefault();
-      if (ctx.clipboard) {
-        ctx.clipboard.read().then((text) => {
+      {
+        ctx.clipboard.readText().then((text) => {
           if (text) {
             model.importTSV(sheet.id, activeCol, activeRow, text);
             renderGrid();

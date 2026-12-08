@@ -274,7 +274,7 @@ export async function mount(container, ctx) {
   copyResBtn.addEventListener('click', async () => {
     if (resTextarea.value) {
       await navigator.clipboard.writeText(resTextarea.value);
-      ctx.notifications?.notify?.({ title: t('response.copied'), level: 'info' });
+      ctx.notify({ title: t('response.copied') });
     }
   });
 

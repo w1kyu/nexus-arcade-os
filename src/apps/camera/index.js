@@ -321,9 +321,9 @@ export async function mount(container, ctx) {
           if (!blob) return;
           const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
           const filename = `Photo_${timestamp}_${s + 1}.jpg`;
-          const path = `/Pictures/${filename}`;
+          const path = `${ctx.fs.home}/Pictures/${filename}`;
           try {
-            await ctx.vfs.write(path, blob);
+            await ctx.fs.writeFile(path, blob, { createParents: true });
             ctx.notifications.show({ title: 'Photo Captured', body: `Saved to ${path}` });
           } catch (err) {
             console.warn('Photo write error:', err);
@@ -356,9 +356,9 @@ export async function mount(container, ctx) {
         const blob = new Blob(recordedChunks, { type: 'video/webm' });
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         const filename = `VideoClip_${timestamp}.webm`;
-        const path = `/Videos/${filename}`;
+        const path = `${ctx.fs.home}/Videos/${filename}`;
         try {
-          await ctx.vfs.write(path, blob);
+          await ctx.fs.writeFile(path, blob, { createParents: true });
           ctx.notifications.show({ title: 'Video Clip Saved', body: `Saved to ${path}` });
         } catch {
           /* ignore */

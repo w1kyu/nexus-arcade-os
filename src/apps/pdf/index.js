@@ -149,12 +149,8 @@ export async function mount(container, ctx, args) {
 
   // ─── Actions ─────────────────────────────────────────────────────────────
   async function promptAddImages() {
-    const res = await ctx.dialog.showOpenDialog({
-      filters: [{ name: 'Images (*.png, *.jpg, *.jpeg, *.webp)', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
-    });
-    if (res && res.filePath) {
-      await importImageFile(res.filePath);
-    }
+    const path = await ctx.dialog.openFile({ accept: ['.png', '.jpg', '.jpeg', '.webp'] });
+    if (typeof path === 'string') await importImageFile(path);
   }
 
   async function importImageFile(filePath) {
@@ -190,12 +186,8 @@ export async function mount(container, ctx, args) {
   }
 
   async function openPdfFile() {
-    const res = await ctx.dialog.showOpenDialog({
-      filters: [{ name: 'PDF Documents (*.pdf)', extensions: ['pdf'] }],
-    });
-    if (res && res.filePath) {
-      await loadPdf(res.filePath);
-    }
+    const path = await ctx.dialog.openFile({ accept: ['.pdf'] });
+    if (typeof path === 'string') await loadPdf(path);
   }
 
   async function loadPdf(filePath) {
@@ -235,7 +227,7 @@ export async function mount(container, ctx, args) {
       doc.pdfBlobUrl = URL.createObjectURL(blob);
       pdfFrame.src = doc.pdfBlobUrl;
       setViewMode('viewer');
-      ctx.notify.success(t('dialog.generatedSuccess', 'PDF document generated successfully'));
+      ctx.notify({ title: t('dialog.generatedSuccess', 'PDF document generated successfully') });
     } catch (err) {
       ctx.dialog.alert(`PDF generation failed: ${err.message}`);
     }
@@ -250,13 +242,10 @@ export async function mount(container, ctx, args) {
         return;
       }
     }
-    const res = await ctx.dialog.showSaveDialog({
-      defaultPath: `/home/user/${doc.title || 'document'}.pdf`,
-      filters: [{ name: 'PDF Document (*.pdf)', extensions: ['pdf'] }],
-    });
-    if (res && res.filePath) {
-      await fs.writeFile(res.filePath, doc.pdfBytes);
-      ctx.notify.success('PDF saved successfully');
+    const path = await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'document'}.pdf` });
+    if (typeof path === 'string') {
+      await fs.writeFile(path, doc.pdfBytes);
+      ctx.notify({ title: 'PDF saved successfully' });
     }
   }
 

@@ -382,7 +382,7 @@ export async function mount(root, ctx) {
       'div',
       { style: { display: 'flex', gap: '16px', fontSize: '13px', color: 'var(--nx-text-secondary, #94a3b8)' } },
       h('span', { text: `📅 ${entry.date}` }),
-      h('span', { text: `${ctx.i18n.t('mood')}: ${m.emoji} ${m.label[ctx.i18n.lang] ?? m.label.en}` }),
+      h('span', { text: `${ctx.i18n.t('mood')}: ${m.emoji} ${m.label[ctx.i18n.locale] ?? m.label.en}` }),
     );
 
     // Markdown rendered content
@@ -472,7 +472,7 @@ export async function mount(root, ctx) {
     const moodButtons = [1, 2, 3, 4, 5].map((lvl) => {
       const m = MOOD_META[/** @type {MoodLevel} */ (lvl)];
       return button({
-        label: `${m.emoji} ${m.label[ctx.i18n.lang] ?? m.label.en}`,
+        label: `${m.emoji} ${m.label[ctx.i18n.locale] ?? m.label.en}`,
         size: 'small',
         variant: moodVal === lvl ? 'primary' : 'secondary',
         onClick: () => {
@@ -495,7 +495,7 @@ export async function mount(root, ctx) {
       });
     });
 
-    const prompts = WRITING_PROMPTS[ctx.i18n.lang === 'de' ? 'de' : 'en'];
+    const prompts = WRITING_PROMPTS[ctx.i18n.locale === 'de' ? 'de' : 'en'];
     const promptSelect = h(
       'select',
       { class: 'nx-select', style: { width: '100%' }, 'aria-label': ctx.i18n.t('writingPrompts') },

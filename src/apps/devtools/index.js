@@ -54,7 +54,7 @@ import {
 import './styles.css';
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args = {}) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
   const root = h('div', { class: 'nx-devtools-app' });
 
@@ -897,8 +897,8 @@ Mod Key: event.metaKey (macOS) || event.ctrlKey (Windows/Linux)`;
   toolPanes.cheatsheet.append(csLayout.root);
 
   // Check args or intent for deep linking
-  if (ctx.args?.tool) {
-    selectTool(ctx.args.tool);
+  if (typeof args.tool === 'string') {
+    selectTool(args.tool);
   }
 
   return () => {

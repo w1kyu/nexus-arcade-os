@@ -73,7 +73,7 @@ export const terminal = {
 /** @type {import('../../kernel/types').AppModule['mount']} */
 export async function mount(container, ctx, args = {}) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
-  const notify = (/** @type {any} */ n) => (ctx.notify || ctx.notifications?.notify)?.(n);
+  const notify = (/** @type {any} */ n) => ctx.notify(n);
   const fs = /** @type {any} */ (ctx.fs);
   const home = fs?.home || '/home';
   let projectPath = args.path || `${home}/Projects`;

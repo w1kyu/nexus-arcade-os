@@ -682,12 +682,8 @@ export async function mount(container, ctx, args) {
 
   const openBtn = h('button', { class: 'nx-btn is-xs' }, [icon('folder'), h('span', {}, t('toolbar.open', 'Open'))]);
   openBtn.addEventListener('click', async () => {
-    const res = await ctx.dialog.showOpenDialog({
-      filters: [{ name: 'Pixel Art (*.npixel)', extensions: ['npixel', 'json'] }],
-    });
-    if (res && res.filePath) {
-      loadFile(res.filePath);
-    }
+    const path = await ctx.dialog.openFile({ accept: ['.npixel', '.json'] });
+    if (typeof path === 'string') loadFile(path);
   });
 
   const saveBtn = h('button', { class: 'nx-btn is-xs' }, [icon('save'), h('span', {}, t('toolbar.save', 'Save'))]);
@@ -930,35 +926,30 @@ export async function mount(container, ctx, args) {
   }
 
   async function saveExportedBuffer(defaultFilename, uint8Array) {
-    const res = await ctx.dialog.showSaveDialog({
-      defaultPath: `/home/user/${defaultFilename}`,
-    });
-    if (res && res.filePath) {
-      await fs.writeFile(res.filePath, uint8Array);
-      ctx.notify.success(t('export.saved', 'Exported successfully'));
+    const path = await ctx.dialog.saveFile({ suggestedName: defaultFilename });
+    if (typeof path === 'string') {
+      await fs.writeFile(path, uint8Array);
+      ctx.notify({ title: t('export.saved', 'Exported successfully') });
     }
   }
 
   // ─── File Persistence ────────────────────────────────────────────────────
   async function saveFile() {
     if (!currentPath) {
-      const res = await ctx.dialog.showSaveDialog({
-        defaultPath: `/home/user/${doc.title || 'untitled'}.npixel`,
-        filters: [{ name: 'Pixel Art (*.npixel)', extensions: ['npixel'] }],
-      });
-      if (!res || !res.filePath) return;
-      currentPath = res.filePath;
+      const path = await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'untitled'}.npixel` });
+      if (typeof path !== 'string') return;
+      currentPath = path;
     }
     const jsonStr = serializePixelDoc(doc);
     await fs.writeFile(currentPath, jsonStr);
     isDirty = false;
     updateStatus();
-    ctx.notify.success('Saved');
+    ctx.notify({ title: 'Saved' });
   }
 
   async function loadFile(filePath) {
     try {
-      const content = await fs.readFile(filePath, { encoding: 'utf8' });
+      const content = await fs.readText(filePath);
       doc = parsePixelDoc(content);
       currentPath = filePath;
       isDirty = false;

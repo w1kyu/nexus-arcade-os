@@ -4,7 +4,7 @@ import { h, icon } from '../../ui/dom.js';
 import './styles.css';
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args = {}) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
   let oldText = 'function hello() {\n  console.log("Hello World");\n}\n';
   let newText = 'function hello(name = "World") {\n  console.log(`Hello ${name}!`);\n}\n';
@@ -67,33 +67,33 @@ export async function mount(container, ctx) {
   // Handle VFS file opens
   btnFileA.addEventListener('click', async () => {
     try {
-      const file = await ctx.dialog?.openFile?.({ filter: '*/*' });
-      if (file?.path) {
-        const content = await ctx.vfs?.readText?.(file.path);
+      const path = await ctx.dialog.openFile();
+      if (typeof path === 'string') {
+        const content = await ctx.fs.readText(path);
         if (content !== undefined) {
           oldText = content;
-          inputA.value = file.path;
+          inputA.value = path;
           diffViewer.setValues(oldText, newText);
         }
       }
     } catch (e) {
-      ctx.notifications?.notify?.({ title: t('messages.fileError', { name: String(e) }), level: 'error' });
+      ctx.notify({ title: t('messages.fileError', { name: String(e) }) });
     }
   });
 
   btnFileB.addEventListener('click', async () => {
     try {
-      const file = await ctx.dialog?.openFile?.({ filter: '*/*' });
-      if (file?.path) {
-        const content = await ctx.vfs?.readText?.(file.path);
+      const path = await ctx.dialog.openFile();
+      if (typeof path === 'string') {
+        const content = await ctx.fs.readText(path);
         if (content !== undefined) {
           newText = content;
-          inputB.value = file.path;
+          inputB.value = path;
           diffViewer.setValues(oldText, newText);
         }
       }
     } catch (e) {
-      ctx.notifications?.notify?.({ title: t('messages.fileError', { name: String(e) }), level: 'error' });
+      ctx.notify({ title: t('messages.fileError', { name: String(e) }) });
     }
   });
 
@@ -136,16 +136,17 @@ export async function mount(container, ctx) {
   });
 
   // Check intent or launch parameters
-  if (ctx.intent?.data?.fileA) {
+  const files = /** @type {{ fileA?: string, fileB?: string } | undefined} */ (args.intent?.data);
+  if (files?.fileA) {
     void (async () => {
       try {
-        const a = await ctx.vfs.readText(ctx.intent.data.fileA);
+        const a = await ctx.fs.readText(files.fileA);
         oldText = a;
-        inputA.value = ctx.intent.data.fileA;
-        if (ctx.intent.data.fileB) {
-          const b = await ctx.vfs.readText(ctx.intent.data.fileB);
+        inputA.value = files.fileA;
+        if (files.fileB) {
+          const b = await ctx.fs.readText(files.fileB);
           newText = b;
-          inputB.value = ctx.intent.data.fileB;
+          inputB.value = files.fileB;
         }
         diffViewer.setValues(oldText, newText);
       } catch {

@@ -34,7 +34,8 @@ import './styles.css';
  * @param {HTMLElement} container
  * @param {import('../../kernel/types').AppContext} ctx
  */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args = {}) {
+  const picturesDir = `${ctx.fs.home}/Pictures`;
   const t = (key, fallback) => ctx.i18n.t(key, fallback);
 
   /** @type {PhotoItem[]} */
@@ -73,7 +74,7 @@ export async function mount(container, ctx) {
   /** @type {string[]} */
   let favoriteIds = [];
   try {
-    const favs = await ctx.storage.get('photos', 'favorites');
+    const favs = await ctx.storage.kv.get('favorites');
     if (Array.isArray(favs)) favoriteIds = favs;
   } catch {
     /* storage optional */
@@ -247,13 +248,13 @@ export async function mount(container, ctx) {
   // Scan /Pictures in VFS
   async function scanVfsPictures() {
     try {
-      const entries = await ctx.vfs.list('/Pictures');
+      const entries = await ctx.fs.list(picturesDir);
       let added = 0;
       for (const entry of entries) {
         if (entry.type === 'file' && /\.(jpg|jpeg|png|webp|gif|svg|bmp)$/i.test(entry.name)) {
-          const path = `/Pictures/${entry.name}`;
+          const path = entry.path;
           if (!photos.some((p) => p.path === path)) {
-            const blob = await ctx.vfs.read(path);
+            const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
             const item = await createPhotoItem(blob, entry.name, path);
             photos.push(item);
             added++;
@@ -326,8 +327,8 @@ export async function mount(container, ctx) {
         photos.push(item);
         // Also copy to VFS /Pictures
         try {
-          await ctx.vfs.write(`/Pictures/${file.name}`, file);
-          item.path = `/Pictures/${file.name}`;
+          await ctx.fs.writeFile(`${picturesDir}/${file.name}`, file, { createParents: true });
+          item.path = `${picturesDir}/${file.name}`;
         } catch {
           /* ignore */
         }
@@ -409,7 +410,7 @@ export async function mount(container, ctx) {
 
   async function saveFavorites() {
     try {
-      await ctx.storage.set('photos', 'favorites', favoriteIds);
+      await ctx.storage.kv.set('favorites', favoriteIds);
     } catch {
       /* ignore */
     }
@@ -682,9 +683,9 @@ export async function mount(container, ctx) {
     const photo = photos[activeViewerIndex];
     const blob = await exportPhoto(editorCanvas, 'image/jpeg', 0.92, stripExifOnSave);
     const newName = `Edited_${photo.name}`;
-    const newPath = `/Pictures/${newName}`;
+    const newPath = `${picturesDir}/${newName}`;
     try {
-      await ctx.vfs.write(newPath, blob);
+      await ctx.fs.writeFile(newPath, blob, { createParents: true });
       const newItem = await createPhotoItem(blob, newName, newPath);
       photos.push(newItem);
       renderGallery();
@@ -701,7 +702,7 @@ export async function mount(container, ctx) {
     const blob = await exportPhoto(editorCanvas, 'image/jpeg', 0.92, stripExifOnSave);
     if (photo.path) {
       try {
-        await ctx.vfs.write(photo.path, blob);
+        await ctx.fs.writeFile(photo.path, blob);
         photo.blob = blob;
         photo.url = URL.createObjectURL(blob);
         mainImg.src = photo.url;
@@ -907,17 +908,12 @@ export async function mount(container, ctx) {
   }
 
   // Check params on boot (e.g. opened from Files or Wallpaper)
-  if (ctx.params?.file) {
-    createPhotoItem(ctx.params.file, ctx.params.file.name).then((item) => {
-      photos.push(item);
-      renderGallery();
-      openViewer(0);
-    });
-  } else if (ctx.params?.path) {
-    ctx.vfs
-      .read(ctx.params.path)
+  const openPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
+  if (openPath) {
+    ctx.fs
+      .readFile(openPath, { as: 'blob' })
       .then(async (blob) => {
-        const item = await createPhotoItem(blob, ctx.params.path.split('/').pop() || 'Photo', ctx.params.path);
+        const item = await createPhotoItem(/** @type {Blob} */ (blob), openPath.split('/').pop() || 'Photo', openPath);
         photos.push(item);
         renderGallery();
         openViewer(0);

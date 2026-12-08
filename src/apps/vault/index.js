@@ -679,7 +679,7 @@ export async function mount(root, ctx) {
 
     function refresh() {
       if (isPassphrase) {
-        pass = generatePassphrase(4, ctx.i18n.lang === 'de' ? 'de' : 'en');
+        pass = generatePassphrase(4, ctx.i18n.locale === 'de' ? 'de' : 'en');
       } else {
         pass = generatePassword({ length: len });
       }

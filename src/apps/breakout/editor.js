@@ -136,11 +136,17 @@ export class BreakoutEditor {
     this.container.append(this.root);
   }
 
+  /** The level file in the VFS, or null without a ctx (tests). */
+  get _levelPath() {
+    return this.ctx?.fs ? `${this.ctx.fs.home}/.config/breakout/custom-level.json` : null;
+  }
+
   async _saveToVfs() {
     try {
-      if (this.ctx?.fs?.write) {
-        await this.ctx.fs.write('/user/breakout/custom-level.json', JSON.stringify(this.layout, null, 2));
-        alert('Saved to /user/breakout/custom-level.json');
+      const path = this._levelPath;
+      if (path) {
+        await this.ctx.fs.writeFile(path, JSON.stringify(this.layout, null, 2), { createParents: true });
+        alert(`Saved to ${path}`);
       } else {
         localStorage.setItem('breakout:custom-level', JSON.stringify(this.layout));
         alert('Level saved locally!');
@@ -153,8 +159,9 @@ export class BreakoutEditor {
   async _loadFromVfs() {
     try {
       let data = null;
-      if (this.ctx?.fs?.read) {
-        data = await this.ctx.fs.read('/user/breakout/custom-level.json');
+      const path = this._levelPath;
+      if (path) {
+        if (await this.ctx.fs.exists(path)) data = await this.ctx.fs.readText(path);
       } else {
         data = localStorage.getItem('breakout:custom-level');
       }
@@ -171,7 +178,7 @@ export class BreakoutEditor {
           alert('Level loaded successfully!');
         }
       } else {
-        alert('No custom level found in /user/breakout/custom-level.json');
+        alert('No custom level saved yet');
       }
     } catch (err) {
       alert(`Load failed: ${err.message}`);

@@ -271,8 +271,8 @@ export async function mount(container, ctx) {
       const wavBlob = audioBufferToWav(renderedBuffer);
 
       const filename = `Beat_${Date.now()}.wav`;
-      const targetPath = `/Music/${filename}`;
-      await ctx.vfs.write(targetPath, wavBlob);
+      const targetPath = `${ctx.fs.home}/Music/${filename}`;
+      await ctx.fs.writeFile(targetPath, wavBlob, { createParents: true });
 
       // Trigger download
       const a = document.createElement('a');
@@ -297,9 +297,9 @@ export async function mount(container, ctx) {
     };
     const jsonStr = JSON.stringify(data, null, 2);
     const filename = `Project_${Date.now()}.nbeat`;
-    const path = `/Music/${filename}`;
+    const path = `${ctx.fs.home}/Music/${filename}`;
     try {
-      await ctx.vfs.write(path, new Blob([jsonStr], { type: 'application/json' }));
+      await ctx.fs.writeFile(path, jsonStr, { createParents: true, mime: 'application/json' });
       ctx.notifications.show({ title: 'Project Saved', body: `Saved to ${path}` });
     } catch (err) {
       console.warn('Save error:', err);

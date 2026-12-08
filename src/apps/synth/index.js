@@ -105,9 +105,9 @@ export async function mount(container, ctx) {
   const btnSavePreset = h('button', { class: 'nx-btn' }, icon('save'), 'Save');
   btnSavePreset.onclick = async () => {
     const filename = `Preset_${Date.now()}.nsynth`;
-    const path = `/Music/${filename}`;
+    const path = `${ctx.fs.home}/Music/${filename}`;
     try {
-      await ctx.vfs.write(path, JSON.stringify(engine.patch, null, 2));
+      await ctx.fs.writeFile(path, JSON.stringify(engine.patch, null, 2), { createParents: true });
       ctx.notifications.show({ title: 'Preset Saved', body: `Saved to ${path}` });
     } catch {
       /* ignore */
@@ -117,13 +117,13 @@ export async function mount(container, ctx) {
   const btnLoadPreset = h('button', { class: 'nx-btn' }, icon('folder'), 'Load');
   btnLoadPreset.onclick = async () => {
     try {
-      const files = await ctx.vfs.list('/Music');
+      const files = await ctx.fs.list(`${ctx.fs.home}/Music`);
       const nsynthFiles = files.filter((f) => f.name.endsWith('.nsynth'));
       if (nsynthFiles.length === 0) {
         ctx.notifications.show({ title: 'No Presets', body: 'No .nsynth files found in /Music' });
         return;
       }
-      const raw = await ctx.vfs.readText(nsynthFiles[0].path);
+      const raw = await ctx.fs.readText(nsynthFiles[0].path);
       const parsed = JSON.parse(raw);
       Object.assign(engine.patch, parsed);
       syncDashboard();

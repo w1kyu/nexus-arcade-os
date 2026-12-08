@@ -21,6 +21,74 @@ const FORMAT_VERSION = 1;
 const MANIFEST = 'nexus-backup.json';
 /** Never exported: transient or device-specific. */
 const SKIP_STORES = new Set(['quarantine']);
+const NODES = 'vfs-nodes';
+const CONTENT = 'vfs-content';
+
+/**
+ * Merges backed-up VFS nodes into the local tree. Nodes point at their parent by id, and two
+ * profiles give the same folder different ids, so the merge matches nodes by path and maps each
+ * backup id to the local id: a folder that exists here keeps its local id, its incoming
+ * children point at it, and local-only children stay in place. A new node keeps its backup id
+ * unless that id is already in use here (a renamed or trashed node), then it gets a fresh one.
+ * Content is stored under the node id, so it follows the same map.
+ * @param {import('../storage/types.js').Database} db
+ * @param {[any, any][]} nodes
+ * @param {[any, any][]} contents
+ * @param {'keep' | 'overwrite'} conflictStrategy
+ */
+async function mergeVfs(db, nodes, contents, conflictStrategy) {
+  /** @type {Map<string, any>} local nodes by path */
+  const localByPath = new Map();
+  /** @type {Set<string>} */
+  const localIds = new Set();
+  await db.iterate(NODES, undefined, (node) => {
+    if (node && typeof node.path === 'string') localByPath.set(node.path, node);
+    if (node?.id) localIds.add(node.id);
+  });
+  /** @type {Map<string, string>} backup id → local id, for nodes whose content is merged */
+  const contentIds = new Map();
+  /** @type {Map<string, string>} backup id → local id */
+  const idMap = new Map();
+  let merged = 0;
+  let skipped = 0;
+  // Parents before children, so every parent id is already mapped.
+  const ordered = nodes
+    .map(([, node]) => node)
+    .filter((node) => node && typeof node.path === 'string')
+    .sort((a, b) => depth(a.path) - depth(b.path));
+  for (const node of ordered) {
+    const parent = node.parent == null ? node.parent : (idMap.get(node.parent) ?? node.parent);
+    const local = localByPath.get(node.path);
+    if (local) {
+      idMap.set(node.id, local.id);
+      if (conflictStrategy === 'keep' || local.type !== node.type) {
+        skipped++;
+        continue;
+      }
+      await db.put(NODES, { ...node, id: local.id, parent });
+      contentIds.set(node.id, local.id);
+      merged++;
+      continue;
+    }
+    const id = localIds.has(node.id) ? crypto.randomUUID() : node.id;
+    idMap.set(node.id, id);
+    localIds.add(id);
+    await db.put(NODES, { ...node, id, parent });
+    contentIds.set(node.id, id);
+    merged++;
+  }
+  let content = 0;
+  for (const [key, value] of contents) {
+    const id = contentIds.get(key);
+    if (id === undefined) continue;
+    await db.put(CONTENT, value, id);
+    content++;
+  }
+  return { nodes: merged, content, skipped };
+}
+
+/** @param {string} path */
+const depth = (path) => (path === '/' ? 0 : path.split('/').length - 1);
 
 export class InvalidBackupError extends Error {
   name = 'InvalidBackupError';
@@ -285,44 +353,27 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
           }
         });
       } else {
-        /** @type {Map<string, unknown>} */
-        const existingVfsIdByPath = new Map();
-        if (known.has('vfs-nodes')) {
-          await db.iterate('vfs-nodes', undefined, (val, _k, pk) => {
-            if (val && typeof val === 'object' && typeof val.path === 'string') {
-              existingVfsIdByPath.set(val.path, pk);
-            }
-          });
+        if (data.has(NODES)) {
+          const vfs = await mergeVfs(db, data.get(NODES) ?? [], data.get(CONTENT) ?? [], conflictStrategy);
+          restored[NODES] = vfs.nodes;
+          if (data.has(CONTENT)) restored[CONTENT] = vfs.content;
+          skipped += vfs.skipped;
         }
         for (const [store, entries] of data) {
+          if (store === NODES || store === CONTENT) continue;
           restored[store] = 0;
-          const inline = db.keyPathOf(store) !== null;
           const keyPath = db.keyPathOf(store);
+          const inline = keyPath !== null;
           for (const [key, value] of entries) {
             if (conflictStrategy === 'keep') {
               const lookupKey = inline && typeof keyPath === 'string' ? value?.[keyPath] : key;
-              if (store === 'vfs-nodes' && value?.path && existingVfsIdByPath.has(value.path)) {
-                skipped++;
-                continue;
-              }
               if (lookupKey !== undefined && (await db.get(store, lookupKey)) !== undefined) {
                 skipped++;
                 continue;
               }
-            } else if (store === 'vfs-nodes' && value?.path && existingVfsIdByPath.has(value.path)) {
-              const oldPk = existingVfsIdByPath.get(value.path);
-              const newPk = inline && typeof keyPath === 'string' ? value?.[keyPath] : key;
-              if (oldPk !== undefined && oldPk !== newPk) {
-                await db.delete('vfs-nodes', /** @type {IDBValidKey} */ (oldPk)).catch(() => {});
-                existingVfsIdByPath.delete(value.path);
-              }
             }
             try {
               await db.put(store, value, inline ? undefined : key);
-              if (store === 'vfs-nodes' && value?.path) {
-                const pk = inline && typeof keyPath === 'string' ? value?.[keyPath] : key;
-                existingVfsIdByPath.set(value.path, pk);
-              }
               restored[store]++;
             } catch (error) {
               if (/** @type {Error} */ (error)?.name !== 'ConstraintError') throw error;

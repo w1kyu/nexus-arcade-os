@@ -95,7 +95,9 @@ export async function startShell(root, { onProgress, onLog, beforeLogin } = {}) 
   });
 
   // Session: workspaces, pinned apps, windows.
-  shell.session = createSession(createStore(system, 'system:shell'), system.logger.child('shell'));
+  shell.session = createSession(createStore(system, 'system:shell'), system.logger.child('shell'), {
+    bus: system.bus,
+  });
   const data = await shell.session.load();
   shell.wm.setWorkspaces(data.workspaces.count, data.workspaces.names);
   shell.wm.setCurrent(data.workspaces.current);

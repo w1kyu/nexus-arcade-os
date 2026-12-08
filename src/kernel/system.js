@@ -61,7 +61,15 @@ const PROFILE_BASE_SCHEMA = {
   ...ACHIEVEMENTS_STORE_SCHEMA,
 };
 /** Events mirrored to other tabs of the same profile. */
-const RELAYED = ['storage:', 'vfs:', 'settings:', 'notifications:history-changed', 'scheduler:changed', 'clipboard:'];
+const RELAYED = [
+  'storage:',
+  'vfs:',
+  'settings:',
+  'notifications:history-changed',
+  'scheduler:changed',
+  'clipboard:',
+  'session:dock-changed',
+];
 
 /**
  * @typedef {object} StartOptions

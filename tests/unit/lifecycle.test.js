@@ -222,6 +222,54 @@ describe('lifecycle', () => {
     expect(crashes[0].report).toMatchObject({ source: 'load', message: 'offline' });
   });
 
+  it('runs a cleanup function returned by mount on close and on crash', async () => {
+    const cleanup = vi.fn();
+    let ctxRef;
+    const { lifecycle, crashes } = setup({
+      manifests: [
+        testManifest({
+          load: async () => ({
+            mount: (container, ctx) => {
+              ctxRef = ctx;
+              return cleanup;
+            },
+          }),
+        }),
+      ],
+    });
+    const first = await lifecycle.launch('test.app');
+    await lifecycle.close(first);
+    expect(cleanup).toHaveBeenCalledTimes(1);
+
+    const second = await lifecycle.launch('test.app');
+    ctxRef.guard(() => {
+      throw new Error('bug');
+    })();
+    expect(lifecycle.get(second).state).toBe('crashed');
+    expect(cleanup).toHaveBeenCalledTimes(2);
+    crashes[0].actions.close();
+    await vi.waitFor(() => expect(lifecycle.list()).toEqual([]));
+    expect(cleanup).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['an instance', (fn) => ({ unmount: fn })],
+    ['a function', (fn) => fn],
+  ])('cleans up when the window closes while mount (returning %s) is pending', async (_shape, wrap) => {
+    let finish;
+    const cleanup = vi.fn();
+    const { lifecycle } = setup({
+      manifests: [testManifest({ load: async () => ({ mount: () => new Promise((r) => (finish = r)) }) })],
+    });
+    const launching = lifecycle.launch('test.app');
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+    await lifecycle.close('test.app#1');
+    finish(wrap(cleanup));
+    await launching;
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(lifecycle.list()).toEqual([]);
+  });
+
   it('closes even if unmount throws', async () => {
     const { lifecycle, logger } = setup({
       manifests: [

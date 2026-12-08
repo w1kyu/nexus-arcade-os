@@ -553,18 +553,21 @@ export function* cycleDetection(nodes, edges, directed = false) {
 }
 
 /**
- * Edmonds-Karp Max Flow generator
+ * Edmonds-Karp Max Flow generator. Same arguments as the other generators: the source is the
+ * start node; the sink is `sinkId` or the last node that is not the source.
+ * In an undirected graph each edge has its capacity in both directions.
  */
-export function* maxFlow(nodes, edges, sourceId, sinkId) {
+export function* maxFlow(nodes, edges, directed = true, sourceId, sinkId) {
   if (nodes.length < 2) return;
   const s = sourceId || nodes[0].id;
-  const t = sinkId || nodes[nodes.length - 1].id;
+  const t = sinkId || nodes.findLast((n) => n.id !== s).id;
 
   // Capacity matrix
   const cap = new Map();
+  const add = (from, to, amount) => cap.set(`${from},${to}`, (cap.get(`${from},${to}`) || 0) + amount);
   for (const e of edges) {
-    cap.set(`${e.from},${e.to}`, (cap.get(`${e.from},${e.to}`) || 0) + (e.weight || 1));
-    if (!cap.has(`${e.to},${e.from}`)) cap.set(`${e.to},${e.from}`, 0);
+    add(e.from, e.to, e.weight || 1);
+    add(e.to, e.from, directed ? 0 : e.weight || 1);
   }
 
   let totalFlow = 0;

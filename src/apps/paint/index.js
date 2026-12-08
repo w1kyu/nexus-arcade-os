@@ -1123,7 +1123,7 @@ export async function mount(container, ctx, args) {
     const defaultName = `${docTitle.toLowerCase().replace(/[^a-z0-9]/gi, '_') || 'painting'}.npaint`;
     const input = h('input', {
       type: 'text',
-      value: currentPath || `/home/documents/${defaultName}`,
+      value: currentPath || `${fs.home}/Documents/${defaultName}`,
       class: 'nx-input',
     });
 
@@ -1242,7 +1242,7 @@ export async function mount(container, ctx, args) {
   }
 
   async function promptOpenFile() {
-    const input = h('input', { type: 'text', placeholder: '/home/documents/art.npaint', class: 'nx-input' });
+    const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/art.npaint`, class: 'nx-input' });
     const ok = await openModal({
       title: t('file.open', 'Open Painting'),
       body: h('div', {}, h('label', {}, 'Enter file path in VFS:', input)),

@@ -262,13 +262,13 @@ export async function mount(container, ctx) {
   const saveBtn = h('button', { class: 'nx-cs-btn', title: t('controls.save') }, icon('download', { size: 14 }));
   saveBtn.addEventListener('click', async () => {
     const filename = `graph_${Date.now()}.csstate`;
-    await saveStateToVfs(ctx.fs, `/home/documents/${filename}`, { nodes, edges, isDirected });
+    await saveStateToVfs(ctx.fs, `${ctx.fs.home}/Documents/${filename}`, { nodes, edges, isDirected });
     ctx.notify({ title: t('app.title'), message: `Saved ${filename}` });
   });
 
   const loadBtn = h('button', { class: 'nx-cs-btn', title: t('controls.load') }, icon('folder-open', { size: 14 }));
   loadBtn.addEventListener('click', async () => {
-    const path = prompt('Enter VFS file path:', '/home/documents/graph_state.csstate');
+    const path = prompt('Enter VFS file path:', `${ctx.fs.home}/Documents/graph_state.csstate`);
     if (!path) return;
     try {
       const data = await loadStateFromVfs(ctx.fs, path);

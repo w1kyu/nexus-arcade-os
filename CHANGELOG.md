@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - 2048: the score no longer shows NaN after the first move, and merges play their sound again.
 - Reaction Trainer: the best time in the classic, aim and choice tests is the fastest one, not the slowest. A slower time no longer earns more XP.
 - Circuits and Number & CPU Lab: Save State and Load State work again (with the file dialogs). Export PNG works in Circuits, Number & CPU Lab and Turing Machine, and Turing's Export SVG saves an SVG. Exports from the CS Lab tools go to your Pictures folder and show where they were saved.
+- Graph Lab: max flow starts at the selected start node and ends at the last other node. Before, a directed graph always gave 0. In an undirected graph each edge now carries flow both ways.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

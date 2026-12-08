@@ -115,9 +115,28 @@ describe('Graph Algorithms & Formats', () => {
   });
 
   it('computes Edmonds-Karp Max Flow', () => {
-    const flowRes = runGen(maxFlow(dag.nodes, dag.edges, 'A', 'E'));
+    const flowRes = runGen(maxFlow(dag.nodes, dag.edges, true, 'A', 'E'));
     // Flow from A: cap(A->C)=3, cap(A->D)=2. cap(C->E)=1, cap(D->E)=5 => max flow = min(3,1) + min(2,5) = 1 + 2 = 3
     expect(flowRes.maxFlow).toBe(3);
+  });
+
+  // Regression: the app calls every generator as (nodes, edges, isDirected, startNodeId); max flow
+  // took the third argument as the source, so a directed graph gave 0 and the start node was the sink.
+  it('runs max flow from the start node, called the way the app calls it', () => {
+    const run = (directed, start) => runGen(GRAPH_ALGORITHMS.maxFlow.generator(dag.nodes, dag.edges, directed, start));
+    expect(run(true, 'A').maxFlow).toBe(3);
+    // From B only B->D->E: min(4, 5).
+    expect(run(true, 'B').maxFlow).toBe(4);
+    // Undirected: every edge carries flow both ways.
+    const line = {
+      nodes: [{ id: 'A' }, { id: 'B' }, { id: 'C' }],
+      edges: [
+        { from: 'B', to: 'A', weight: 4 },
+        { from: 'C', to: 'B', weight: 2 },
+      ],
+    };
+    expect(runGen(GRAPH_ALGORITHMS.maxFlow.generator(line.nodes, line.edges, false, 'A')).maxFlow).toBe(2);
+    expect(runGen(GRAPH_ALGORITHMS.maxFlow.generator(line.nodes, line.edges, true, 'A')).maxFlow).toBe(0);
   });
 
   it('exports and parses DOT and matrices correctly', () => {

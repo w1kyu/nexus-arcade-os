@@ -65,10 +65,13 @@ export function createCommands({ bus, log, context, localize, sourceEnabled = ()
     /** @param {string} id */
     get: (id) => commands.get(id),
 
-    /** @param {string} id */
-    isAvailable(id) {
+    /**
+     * @param {string} id
+     * @param {Record<string, unknown>} [override]  context keys to replace, e.g. { appFocused: false }
+     */
+    isAvailable(id, override) {
       const command = commands.get(id);
-      return !!command && usable(command) && evaluateWhen(command.when, context());
+      return !!command && usable(command) && evaluateWhen(command.when, { ...context(), ...override });
     },
 
     /**

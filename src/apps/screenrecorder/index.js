@@ -114,7 +114,21 @@ export async function mount(container, ctx) {
     }
   }
 
+  /** True while a permission prompt is open, so a second click does not ask again. */
+  let starting = false;
+
+  /** Stops the streams of a start that the closed window no longer wants. */
+  function releaseLateStart() {
+    displayStream?.getTracks().forEach((t) => t.stop());
+    micStream?.getTracks().forEach((t) => t.stop());
+    displayStream = null;
+    micStream = null;
+    mixer?.close().catch(() => {});
+    mixer = null;
+  }
+
   async function startRecording() {
+    if (starting) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
       ctx.notifications.show({
         title: 'Not Supported',
@@ -123,11 +137,14 @@ export async function mount(container, ctx) {
       return;
     }
 
+    starting = true;
     try {
       displayStream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { ideal: 30 } },
         audio: true,
       });
+      // The window can close while the browser prompt is open: release the late stream.
+      if (ctx.signal.aborted) return releaseLateStart();
 
       // Handle user clicking native "Stop sharing" button
       displayStream.getVideoTracks()[0].onended = () => {
@@ -157,6 +174,7 @@ export async function mount(container, ctx) {
         } catch {
           /* mic optional */
         }
+        if (ctx.signal.aborted) return releaseLateStart();
       }
 
       previewVideo.srcObject = displayStream;
@@ -196,6 +214,8 @@ export async function mount(container, ctx) {
       mixer?.close().catch(() => {});
       mixer = null;
       console.warn('Screen recording cancelled or failed:', err);
+    } finally {
+      starting = false;
     }
   }
 

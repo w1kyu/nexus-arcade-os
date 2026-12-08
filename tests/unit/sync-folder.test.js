@@ -87,6 +87,10 @@ function makeMockDir(name = 'SyncMirror') {
         children.set(fileName, fh);
         return fh;
       },
+      // Same contract as FileSystemDirectoryHandle.removeEntry: NotFoundError when missing.
+      async removeEntry(entryName) {
+        if (!children.delete(entryName)) throw new DOMException(`Missing ${entryName}`, 'NotFoundError');
+      },
       _putFile(fileName, content, mtime) {
         const fh = makeFileEntry(fileName, content, mtime);
         children.set(fileName, fh);
@@ -194,5 +198,50 @@ describe('sync-folder service', () => {
     const keepLocalRes = await syncer.sync({ conflictStrategy: 'keep-local' });
     expect(keepLocalRes.pushed).toBe(1);
     expect(await (await fh.getFile()).text()).toBe('local-wins');
+  });
+
+  it('a file deleted on one side is deleted on the other, not copied back', async () => {
+    const vfs = await setupVfs('sync-deletes');
+    await vfs.writeFile('/home/ada/Documents/gone-on-disk.txt', 'a');
+    await vfs.writeFile('/home/ada/Documents/gone-in-vfs.txt', 'b');
+    const rootDir = makeMockDir('DeleteMirror');
+    const syncer = createSyncFolder({ vfs, pickDirectory: async () => rootDir });
+    await syncer.chooseFolder();
+    await syncer.sync();
+    const docsDir = await rootDir.getDirectoryHandle('Documents');
+
+    await docsDir.removeEntry('gone-on-disk.txt');
+    await vfs.trash('/home/ada/Documents/gone-in-vfs.txt');
+    const summary = await syncer.sync();
+
+    expect(summary.pushed).toBe(0);
+    expect(summary.pulled).toBe(0);
+    expect(summary.deleted).toBe(2);
+    expect(await vfs.exists('/home/ada/Documents/gone-on-disk.txt')).toBe(false);
+    expect((await vfs.listTrash()).map((e) => e.trash?.originalPath).sort()).toEqual([
+      '/home/ada/Documents/gone-in-vfs.txt',
+      '/home/ada/Documents/gone-on-disk.txt',
+    ]);
+    expect(docsDir.children.has('gone-in-vfs.txt')).toBe(false);
+    // The deletions stick: the next sync does not bring either file back.
+    const again = await syncer.sync();
+    expect([again.pushed, again.pulled, again.deleted]).toEqual([0, 0, 0]);
+  });
+
+  it('an edit wins over a delete on the other side', async () => {
+    const vfs = await setupVfs('sync-edit-vs-delete');
+    await vfs.writeFile('/home/ada/Documents/edited.txt', 'v1');
+    const rootDir = makeMockDir('EditMirror');
+    const syncer = createSyncFolder({ vfs, pickDirectory: async () => rootDir });
+    await syncer.chooseFolder();
+    await syncer.sync();
+
+    await new Promise((r) => setTimeout(r, 5));
+    await vfs.writeFile('/home/ada/Documents/edited.txt', 'v2, edited');
+    await (await rootDir.getDirectoryHandle('Documents')).removeEntry('edited.txt');
+    const summary = await syncer.sync();
+    expect(summary.pushed).toBe(1);
+    expect(summary.deleted).toBe(0);
+    expect(await vfs.readText('/home/ada/Documents/edited.txt')).toBe('v2, edited');
   });
 });

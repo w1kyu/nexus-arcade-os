@@ -29,6 +29,23 @@ async function resolveFileHandle(rootDirHandle, relPath, create = false) {
 }
 
 /**
+ * Deletes one file from the folder; a file that is already gone is fine.
+ * @param {any} rootDirHandle
+ * @param {string} relPath
+ */
+async function removeFile(rootDirHandle, relPath) {
+  const parts = relPath.split('/').filter(Boolean);
+  const name = /** @type {string} */ (parts.pop());
+  try {
+    let dir = rootDirHandle;
+    for (const part of parts) dir = await dir.getDirectoryHandle(part);
+    await dir.removeEntry(name);
+  } catch (error) {
+    if (/** @type {Error} */ (error)?.name !== 'NotFoundError') throw error;
+  }
+}
+
+/**
  * Recursively lists files in a FileSystemDirectoryHandle (skipping hidden .nexus-* sync metadata).
  * @param {any} dirHandle
  * @param {string} [prefix]
@@ -84,7 +101,7 @@ async function writeSyncState(dirHandle, state) {
 export function createSyncFolder({ vfs, pickDirectory }) {
   /** @type {any} */
   let currentHandle = null;
-  /** @type {{ at: number, folderName: string, pushed: number, pulled: number, conflicts: { path: string, vfsModified: number, diskModified: number }[] } | null} */
+  /** @type {{ at: number, folderName: string, pushed: number, pulled: number, deleted: number, conflicts: { path: string, vfsModified: number, diskModified: number }[] } | null} */
   let lastSummary = null;
 
   const pick =
@@ -148,6 +165,7 @@ export function createSyncFolder({ vfs, pickDirectory }) {
       const allRel = new Set([...vfsFiles.keys(), ...diskFiles.keys()]);
       let pushed = 0;
       let pulled = 0;
+      let deleted = 0;
       /** @type {{ path: string, vfsModified: number, diskModified: number }[]} */
       const conflicts = [];
 
@@ -189,12 +207,24 @@ export function createSyncFolder({ vfs, pickDirectory }) {
         const df = diskFiles.get(rel);
         const prev = prevState[rel];
 
+        // A file on one side only is new there, or was deleted on the other side since the
+        // last sync (it has a state entry). A delete wins unless the file changed since then.
         if (vf && !df) {
-          await pushFile(rel, vf);
+          if (prev && vf.modifiedAt === prev.vfsModified && vf.size === prev.size) {
+            await vfs.trash(vf.path);
+            deleted++;
+          } else {
+            await pushFile(rel, vf);
+          }
           continue;
         }
         if (!vf && df) {
-          await pullFile(rel, df);
+          if (prev && df.lastModified === prev.diskModified && df.size === prev.size) {
+            await removeFile(target, rel);
+            deleted++;
+          } else {
+            await pullFile(rel, df);
+          }
           continue;
         }
         if (!vf || !df) continue;
@@ -240,6 +270,7 @@ export function createSyncFolder({ vfs, pickDirectory }) {
         folderName: String(target.name ?? 'Sync Folder'),
         pushed,
         pulled,
+        deleted,
         conflicts,
       };
       return lastSummary;

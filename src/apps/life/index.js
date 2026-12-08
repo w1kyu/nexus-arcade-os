@@ -190,9 +190,13 @@ export async function mount(container, ctx) {
     }
   });
 
-  window.addEventListener('pointerup', () => {
-    isDrawing = false;
-  });
+  window.addEventListener(
+    'pointerup',
+    () => {
+      isDrawing = false;
+    },
+    { signal: ctx.signal },
+  );
 
   // Render Loop
   function render() {

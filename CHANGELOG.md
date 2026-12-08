@@ -37,6 +37,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Slideshow wallpaper: moving the Dim or Blur slider no longer starts extra slideshow timers (the pictures changed far too often), and a slow picture no longer replaces a newer one.
 - Music, Recorder, Photos and the lock screen release the memory of pictures and recordings they no longer show.
 - Photos: "Set as wallpaper" works (it saved a temporary link the desktop could not show).
+- Photos, Automata, Pathfinding, Graph Lab, Nonogram, Life, Runner and the Breakout level editor remove their window mouse handlers on close. Before, each closed window stayed in memory.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

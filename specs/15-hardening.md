@@ -83,7 +83,7 @@ How: a fresh clone with `npm ci`, all gates, a read of the window manager, the l
 - [x] [P2] L7 wallpaper: generation counter in `apply()`, anchored settings regex, revoke the previous object URL. — _Done: `apply()` and `showImage()` drop results of an older generation (no object URL is created for them); the slideshow timer starts before the first image loads; the settings regex is anchored, and Fit/Dim/Blur only restyle (`applyLook()`). Test: `wallpaper.test.js`._
 - [x] [P3] L8 revoke object URLs on replace and in cleanup. — _Done: Music keeps one URL (the current track), Recorder revokes the player URL on the next pick and on close and the download URL after the click, Photos tracks its URLs and revokes them on close, the lock avatar revokes after load. Test: `object-urls.test.js`._
   _Found while fixing:_ Photos "Set as wallpaper" stored a blob URL, which the wallpaper does not read; it now stores `image:<path>`.
-- [ ] [P3] L9 window pointer listeners get `{ signal: ctx.signal }`.
+- [x] [P3] L9 window pointer listeners get `{ signal: ctx.signal }`. — _Done: the 8 sites pass `{ signal: ctx.signal }`; the Breakout editor has its own AbortController that `destroy()` aborts (it opens many times per window). Test: `window-listeners.test.js`._
 - [ ] [P2] ESLint guard: `window`/`document.addEventListener` without options and bare `setInterval` in `src/apps/**`; the message names `ctx.signal` / `ctx.timers`.
 
 ### Found during 15.0 (phase 8/9 check, not fixed)

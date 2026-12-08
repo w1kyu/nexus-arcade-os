@@ -454,9 +454,13 @@ export async function mount(container, ctx) {
     }
   });
 
-  window.addEventListener('mouseup', () => {
-    draggedState = null;
-  });
+  window.addEventListener(
+    'mouseup',
+    () => {
+      draggedState = null;
+    },
+    { signal: ctx.signal },
+  );
 
   svg.addEventListener('click', (e) => {
     if (activeTool === 'addState') {

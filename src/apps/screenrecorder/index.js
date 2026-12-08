@@ -24,6 +24,8 @@ export async function mount(container, ctx) {
   let displayStream = null;
   /** @type {MediaStream | null} */
   let micStream = null;
+  /** Mixes the mic into the recording; closed when the recording stops. @type {AudioContext | null} */
+  let mixer = null;
   /** @type {MediaRecorder | null} */
   let mediaRecorder = null;
   /** @type {Blob[]} */
@@ -140,6 +142,7 @@ export async function mount(container, ctx) {
           const AudioContextClass = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
           if (AudioContextClass) {
             const actx = new AudioContextClass();
+            mixer = actx;
             const dest = actx.createMediaStreamDestination();
             const micSource = actx.createMediaStreamSource(micStream);
             micSource.connect(dest);
@@ -190,6 +193,8 @@ export async function mount(container, ctx) {
         if (timerText) timerText.textContent = `REC ${formatDuration(elapsedSec)}`;
       }, 1000);
     } catch (err) {
+      mixer?.close().catch(() => {});
+      mixer = null;
       console.warn('Screen recording cancelled or failed:', err);
     }
   }
@@ -218,6 +223,8 @@ export async function mount(container, ctx) {
       mediaRecorder.stop();
       if (displayStream) displayStream.getTracks().forEach((t) => t.stop());
       if (micStream) micStream.getTracks().forEach((t) => t.stop());
+      mixer?.close().catch(() => {});
+      mixer = null;
       if (timerInterval) clearInterval(timerInterval);
 
       isRecording = false;

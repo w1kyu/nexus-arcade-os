@@ -644,6 +644,8 @@ export async function mount(container, ctx) {
       window.removeEventListener('keyup', onKeyUp);
       engine.allNotesOff();
       arpeggiator.stop();
+      // Browsers allow only a few live AudioContexts per page.
+      audioCtx?.close().catch(() => {});
       if (midiAccess) {
         for (const input of midiAccess.inputs.values()) {
           input.onmidimessage = null;

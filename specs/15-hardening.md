@@ -79,7 +79,7 @@ How: a fresh clone with `npm ci`, all gates, a read of the window manager, the l
 - [x] [P1] W5 Camera after close. — _Done: a start token; a stream that arrives after close or after a newer start is stopped. Test: `camera.test.js`._
 - [ ] [P2] Camera: request audio only in video mode; move the error strings to `i18n/{en,de}.json`.
 - [ ] [P2] Same late-stream check after `getUserMedia`/`getDisplayMedia` in Recorder and Screen Recorder.
-- [ ] [P2] L6 close `AudioContext`s (Synth unmount, Screen Recorder stop/unmount).
+- [x] [P2] L6 close `AudioContext`s (Synth unmount, Screen Recorder stop/unmount). — _Done: Synth closes its context on unmount; Screen Recorder keeps the mic mixer and closes it on stop, unmount and a failed start. Test: `audio-close.test.js`._
 - [ ] [P2] L7 wallpaper: generation counter in `apply()`, anchored settings regex, revoke the previous object URL.
 - [ ] [P3] L8 revoke object URLs on replace and in cleanup.
 - [ ] [P3] L9 window pointer listeners get `{ signal: ctx.signal }`.

@@ -56,6 +56,38 @@ describe('Number Representation Engine', () => {
     expect(resOver.flags.S).toBe(1);
   });
 
+  // Regression: the mask was (1 << bits) - 1, which is 0 for 32 bits (JS shifts count mod 32),
+  // so every 32-bit sum was 0. Operands are two's complement bit patterns of the chosen width.
+  it('adds 32-bit integers with wrap-around, carry and overflow', () => {
+    const res = simulateIntegerAddition(1000, 2345, 32);
+    expect(res.sum).toBe(3345);
+    expect(res.flags).toEqual({ C: 0, V: 0, Z: 0, S: 0 });
+
+    const intMax = simulateIntegerAddition(0x7fffffff, 1, 32);
+    expect(intMax.sum).toBe(0x80000000);
+    expect(intMax.flags).toEqual({ C: 0, V: 1, Z: 0, S: 1 });
+    expect(intMax.binarySum).toBe('1'.padEnd(32, '0'));
+
+    const wrap = simulateIntegerAddition(0xffffffff, 1, 32);
+    expect(wrap.sum).toBe(0);
+    expect(wrap.flags).toEqual({ C: 1, V: 0, Z: 1, S: 0 });
+
+    // -1 + -1 = -2: carry out, no signed overflow.
+    const negatives = simulateIntegerAddition(-1, -1, 32);
+    expect(negatives.sum).toBe(0xfffffffe);
+    expect(negatives.binaryA).toBe('1'.repeat(32));
+    expect(negatives.flags).toEqual({ C: 1, V: 0, Z: 0, S: 1 });
+    expect(negatives.bitSteps).toHaveLength(32);
+    expect(negatives.bitSteps[31]).toMatchObject({ bitA: 1, bitB: 1, carryOut: 1 });
+  });
+
+  it("shows a negative operand as its two's complement bit pattern", () => {
+    const res = simulateIntegerAddition(-5, 3, 8);
+    expect(res.binaryA).toBe('11111011');
+    expect(res.sum).toBe(0xfe);
+    expect(res.flags).toEqual({ C: 0, V: 0, Z: 0, S: 1 });
+  });
+
   it('performs step-by-step division and multiplication base conversion', () => {
     // 13 in binary: 13 / 2 = 6 r 1, 6 / 2 = 3 r 0, 3 / 2 = 1 r 1, 1 / 2 = 0 r 1
     const steps = getStepByStepDivision(13, 2);

@@ -82,33 +82,38 @@ export function formatInteger(num, bits = 8) {
 }
 
 /**
- * Simulates bitwise binary addition with flags (C, V, Z, S).
+ * Simulates bitwise binary addition with flags (C, V, Z, S) in a register of `bits` width
+ * (4 to 32). Operands are taken as two's complement bit patterns of that width, so -1 is all
+ * ones. All values stay unsigned 32-bit numbers (`>>> 0`): `1 << 32` is 1 in JS, so a mask
+ * built with a shift would be 0 for 32 bits.
  * @param {number} a
  * @param {number} b
  * @param {number} bits
  */
 export function simulateIntegerAddition(a, b, bits = 8) {
-  const mask = (1 << bits) - 1;
-  const signBit = 1 << (bits - 1);
+  const mask = bits >= 32 ? 0xffffffff : 2 ** bits - 1;
+  const signBit = 2 ** (bits - 1);
+  const ua = (a & mask) >>> 0;
+  const ub = (b & mask) >>> 0;
 
-  const rawSum = (a + b) & mask;
-  const carry = a + b > mask ? 1 : 0;
+  const full = ua + ub; // exact: at most 2^33 - 2
+  const rawSum = (full & mask) >>> 0;
+  const carry = full > mask ? 1 : 0;
   const zero = rawSum === 0 ? 1 : 0;
-  const sign = (rawSum & signBit) !== 0 ? 1 : 0;
+  const hasSign = (/** @type {number} */ x) => (x >= signBit ? 1 : 0);
+  const sign = hasSign(rawSum);
 
   // Overflow occurs in 2's complement when:
   // operands have same sign, but result has different sign
-  const aSign = (a & signBit) !== 0;
-  const bSign = (b & signBit) !== 0;
-  const resSign = (rawSum & signBit) !== 0;
-  const overflow = aSign === bSign && aSign !== resSign ? 1 : 0;
+  const aSign = hasSign(ua);
+  const overflow = aSign === hasSign(ub) && aSign !== sign ? 1 : 0;
 
   // Step-by-step bit additions
   const bitSteps = [];
   let c = 0;
   for (let i = 0; i < bits; i++) {
-    const bitA = (a >> i) & 1;
-    const bitB = (b >> i) & 1;
+    const bitA = (ua >>> i) & 1;
+    const bitB = (ub >>> i) & 1;
     const s = bitA ^ bitB ^ c;
     const nextC = (bitA & bitB) | (bitA & c) | (bitB & c);
     bitSteps.push({ bit: i, bitA, bitB, carryIn: c, sumBit: s, carryOut: nextC });
@@ -121,8 +126,8 @@ export function simulateIntegerAddition(a, b, bits = 8) {
     sum: rawSum,
     flags: { C: carry, V: overflow, Z: zero, S: sign },
     bitSteps,
-    binaryA: a.toString(2).padStart(bits, '0'),
-    binaryB: b.toString(2).padStart(bits, '0'),
+    binaryA: ua.toString(2).padStart(bits, '0'),
+    binaryB: ub.toString(2).padStart(bits, '0'),
     binarySum: rawSum.toString(2).padStart(bits, '0'),
   };
 }

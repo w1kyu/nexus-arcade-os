@@ -234,4 +234,23 @@ describe('localStorage engine quota', () => {
     expect(await db.get('kv', 'a')).toBe('small');
     expect(await db.get('kv', 'b')).toBeUndefined();
   });
+  it('a quota error in the second store leaves the first store unsaved too', async () => {
+    const storage = new FakeStorage({ quotaBytes: 900 });
+    const stores = { items: {}, meta: {} };
+    const db = await createLocalStorageEngine(storage).open('m', stores);
+    await db.put('items', 'old', 'a');
+    await db.put('meta', 1, 'version');
+    // A migration: rewrite the items, then bump the version. The version write hits the quota.
+    const error = await db
+      .transaction(['items', 'meta'], 'readwrite', async (tx) => {
+        await tx.put('items', 'new', 'a');
+        await tx.put('meta', 'x'.repeat(1000), 'version');
+      })
+      .catch((e) => e);
+    expect(isQuotaError(error)).toBe(true);
+    // A reload reads localStorage again: nothing of the failed transaction may be there.
+    const reloaded = await createLocalStorageEngine(storage).open('m', stores);
+    expect(await reloaded.get('items', 'a')).toBe('old');
+    expect(await reloaded.get('meta', 'version')).toBe(1);
+  });
 });

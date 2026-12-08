@@ -1,7 +1,9 @@
 // @ts-check
 // localStorage engine: the memory engine plus a persistence adapter that writes each changed
 // store as one JSON entry. Used only when IndexedDB is unavailable. localStorage holds ~5 MB,
-// so quota errors are likely; they surface from the failing write and nothing is half-saved.
+// so quota errors are likely. A transaction serializes every store it changed before it writes
+// any; when a write fails, the entries already written get their previous value back, and the
+// error surfaces from the transaction.
 import { createMemoryEngine } from './engine-memory.js';
 import { decode, encode } from './serialize.js';
 
@@ -40,8 +42,23 @@ export function createLocalStorageEngine(storage = globalThis.localStorage) {
         }
         return stores;
       },
-      async save(db, store, snapshot) {
-        storage.setItem(keyFor(db, store), JSON.stringify(await encode(snapshot)));
+      async saveAll(db, snapshots) {
+        /** @type {[string, string][]} */
+        const entries = [];
+        for (const [store, snapshot] of snapshots)
+          entries.push([keyFor(db, store), JSON.stringify(await encode(snapshot))]);
+        const previous = entries.map(([k]) => /** @type {const} */ ([k, storage.getItem(k)]));
+        let written = 0;
+        try {
+          for (const [k, v] of entries) {
+            storage.setItem(k, v);
+            written++;
+          }
+        } catch (error) {
+          // The old values fitted before this transaction, so putting them back fits too.
+          for (const [k, v] of previous.slice(0, written)) v === null ? storage.removeItem(k) : storage.setItem(k, v);
+          throw error;
+        }
       },
       async remove(db) {
         for (const k of keysOf(db).keys) storage.removeItem(k);

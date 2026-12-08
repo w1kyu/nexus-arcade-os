@@ -33,7 +33,8 @@ import {
  * @typedef {object} Persistence
  * @property {'localstorage'} kind
  * @property {(db: string) => Promise<Record<string, StoreSnapshot>>} load
- * @property {(db: string, store: string, snapshot: StoreSnapshot) => Promise<void>} save  may throw (e.g. quota)
+ * @property {(db: string, snapshots: [string, StoreSnapshot][]) => Promise<void>} saveAll  writes all stores or,
+ *   when it throws (e.g. quota), none of them
  * @property {(db: string) => Promise<void>} remove
  * @property {() => Promise<string[]>} list
  */
@@ -128,11 +129,10 @@ function createDatabase(name, state, persistence) {
       };
       const result = await fn(storeOps(store));
       if (working.size) {
-        if (persistence) {
-          for (const [storeName, s] of working) {
-            await persistence.save(name, storeName, { nextKey: s.nextKey, records: [...s.records.values()] });
-          }
-        }
+        await persistence?.saveAll(
+          name,
+          [...working].map(([storeName, s]) => [storeName, { nextKey: s.nextKey, records: [...s.records.values()] }]),
+        );
         for (const [storeName, s] of working) state.stores.set(storeName, s);
       }
       return result;

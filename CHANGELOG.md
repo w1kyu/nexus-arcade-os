@@ -28,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tapping Ctrl (⌘ on a Mac) on the lock screen no longer opens the launcher behind it.
 - The window switcher (Alt+`) no longer breaks when a window in its list closes, and it closes when the browser window loses focus.
 - Without IndexedDB (localStorage fallback), a full storage no longer saves half of a change. Before, a migration could save its data but not its new version and run again after a reload.
+- Dragging a dock icon works again when a pinned app is also in a dock folder.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

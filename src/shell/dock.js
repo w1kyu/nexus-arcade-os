@@ -393,7 +393,9 @@ export function createDock(shell) {
         // Suppress the click that follows the drag.
         btn.addEventListener('click', (c) => c.stopImmediatePropagation(), { capture: true, once: true });
         const horizontal = position() === 'bottom';
-        const pinned = session.data.pinned.filter((id) => sys.registry.isEnabled(id));
+        // Only the pinned apps with a button take part: disabled apps and apps inside a folder
+        // keep their place at the end of the list.
+        const pinned = session.data.pinned.filter((id) => sys.registry.isEnabled(id) && buttons.has(id));
         const centers = pinned.map((id) => {
           const r = /** @type {HTMLElement} */ (buttons.get(id)).getBoundingClientRect();
           return horizontal ? r.left + r.width / 2 : r.top + r.height / 2;

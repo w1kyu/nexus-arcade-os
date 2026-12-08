@@ -55,7 +55,7 @@ How: a fresh clone with `npm ci`, all gates, a read of the window manager, the l
 - [x] [P1] P3 quota half-commit: serialize every touched store first, restore all of them on `QuotaExceededError`. — _Done: the persistence adapter has `saveAll()`; the localStorage adapter serializes all stores, then writes, and puts back the previous entries when a write throws. Header comment corrected. Test: `storage-engines.test.js` (quota error in the second store of a migration)._
 - [x] [P2] P4 dock drag with a pinned app that is also in a folder. — _Done: the drop only measures pinned apps that have a dock button. Test: `dock.test.js`._
 - [x] [P2] P5 two tabs: save only changed session keys; relay dock changes over the broadcast channel. — _Done: a save keeps the stored `pinned`/`dockFolders`/`recentApps` unless this tab changed or received them; `session:dock-changed` is relayed to the other tabs. Test: `session.test.js` (two tabs, shared store, fake BroadcastChannel)._
-- [ ] [P2] P6 deleted guest database: mark the engine closed after `deleteDatabase`.
+- [x] [P2] P6 deleted guest database: mark the engine closed after `deleteDatabase`. — _Done: every engine (IndexedDB, localStorage, memory) closes its open handles for a database it deletes; a later write rejects with `InvalidStateError` instead of re-creating it. Test: `storage-engines.test.js` (all three engines)._
 - [ ] [P2] P7 boot restore: pause session saves during the restore loop.
 - [ ] [P3] P8 "Ungroup" keeps disabled apps.
 

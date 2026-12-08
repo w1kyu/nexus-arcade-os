@@ -31,6 +31,12 @@ function done(request) {
 export function createIdbEngine(env = {}) {
   const factory = env.indexedDB ?? globalThis.indexedDB;
   const KeyRange = env.IDBKeyRange ?? globalThis.IDBKeyRange;
+  /**
+   * Open handles per database. Deleting a database closes them: a handle whose connection went
+   * away would otherwise reconnect on its next write and create the database again.
+   * @type {Map<string, Set<import('./types.js').Database>>}
+   */
+  const handles = new Map();
 
   /** @param {KeyRange | undefined} range */
   function toIdbRange(range) {
@@ -266,7 +272,8 @@ export function createIdbEngine(env = {}) {
       const read = direct('readonly');
       const write = direct('readwrite');
 
-      return {
+      /** @type {import('./types.js').Database} */
+      const handle = {
         kind: 'indexeddb',
         name,
         storeNames: () => [...current.objectStoreNames],
@@ -284,11 +291,17 @@ export function createIdbEngine(env = {}) {
           closed = true;
           connection?.then((c) => c.close()).catch(() => {});
           connection = null;
+          handles.get(name)?.delete(handle);
         },
       };
+      if (!handles.has(name)) handles.set(name, new Set());
+      handles.get(name)?.add(handle);
+      return handle;
     },
 
     async deleteDatabase(name) {
+      for (const handle of [...(handles.get(name) ?? [])]) handle.close();
+      handles.delete(name);
       await new Promise((resolve, reject) => {
         const request = factory.deleteDatabase(name);
         request.onsuccess = () => resolve(undefined);

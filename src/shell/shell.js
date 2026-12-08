@@ -135,11 +135,13 @@ export async function startShell(root, { onProgress, onLog, beforeLogin } = {}) 
   // Restore windows in their saved order (oldest focus last so the top one ends up focused).
   const saved = [...data.windows].reverse().filter((w) => system.registry.isEnabled(w.appId));
   shell.wm.queueRestore(saved.map((w) => w.layout));
+  shell.wm.beginRestore();
   for (const w of saved) {
     await system.lifecycle
       .launch(w.appId, { ...w.args, ...(w.state === undefined ? {} : { restoredState: w.state }) })
       .catch(() => {});
   }
+  shell.wm.endRestore();
   addEventListener('pagehide', () => void shell.session.save());
   document.addEventListener('visibilitychange', () => document.hidden && void shell.session.save());
 

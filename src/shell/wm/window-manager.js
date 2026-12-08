@@ -68,6 +68,8 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
   let zTop = 10;
   /** @type {Map<string, SavedWindow[]>} saved layouts waiting for their app to open */
   const restoreQueue = new Map();
+  /** True while the shell reopens the saved windows after a reload (see beginRestore). */
+  let restoring = false;
   const preview = h('div', { class: 'nx-snap-preview', 'aria-hidden': 'true' });
   /** @type {HTMLElement[]} */
   let wsLayers = [];
@@ -148,12 +150,23 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
     wsLayers.forEach((l) => l.remove());
     wsLayers = workspaces.map((_, i) => h('div', { class: 'nx-workspace', dataset: { index: String(i) } }));
     layer.replaceChildren(...wsLayers, preview);
+    const previous = current;
     current = Math.min(current, workspaces.length - 1);
     for (const w of windows.values()) {
       w.workspace = Math.min(w.workspace, workspaces.length - 1);
       wsLayers[w.workspace].append(w.el);
     }
     layoutWorkspaces(false);
+    // Windows that moved onto the new current workspace were suspended on the way.
+    for (const w of windows.values()) syncWorkspaceSuspend(w);
+    if (current !== previous) emit('workspace:changed', { index: current, previous });
+  }
+
+  /** Suspends an app whose window is not on the current workspace, resumes it otherwise. @param {Win} w */
+  function syncWorkspaceSuspend(w) {
+    if (!sys().lifecycle.get(w.id)) return;
+    if (w.workspace === current) sys().lifecycle.resume(w.id, 'workspace');
+    else sys().lifecycle.suspend(w.id, 'workspace');
   }
 
   /** @param {boolean} animate */
@@ -690,7 +703,9 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
     if (queued?.minimized) {
       w.minimized = true;
       apply(w);
+      sys().lifecycle.get(id) && sys().lifecycle.suspend(id, 'minimized');
     } else if (motion() !== 'off') el.classList.add('is-opening');
+    if (w.workspace !== current) syncWorkspaceSuspend(w);
     el.addEventListener('animationend', () => el.classList.remove('is-opening'), { once: true });
     return w;
   }
@@ -784,6 +799,13 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
       changed();
     },
     focus(instanceId) {
+      const w = windows.get(instanceId);
+      // A restored window that is minimized or on another workspace only takes its place in
+      // the focus order: it must not unminimize itself or switch the workspace.
+      if (restoring && w && (w.minimized || w.workspace !== current)) {
+        mru = [instanceId, ...mru.filter((x) => x !== instanceId)];
+        return;
+      }
       if (mru[0] !== instanceId) focus(instanceId);
     },
     showCrash(instanceId, report, actions) {
@@ -888,6 +910,17 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
     /** Layouts to apply when these apps open again (in order). @param {SavedWindow[]} saved */
     queueRestore(saved) {
       for (const s of saved) restoreQueue.set(s.appId, [...(restoreQueue.get(s.appId) ?? []), s]);
+    },
+    /** The shell reopens the saved windows: keep their minimized state and workspace. */
+    beginRestore() {
+      restoring = true;
+    },
+    /** Restore is done: drop unused layouts and focus the top visible window. */
+    endRestore() {
+      restoring = false;
+      restoreQueue.clear();
+      focusTopmost();
+      changed();
     },
     /** @param {number} index */
     setCurrent(index) {

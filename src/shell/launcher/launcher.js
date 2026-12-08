@@ -290,14 +290,18 @@ export function createLauncher(shell) {
     session.schedule();
   });
 
-  // Tapping Mod alone (press and release with no other key) toggles the launcher.
+  // Tapping Mod alone (press and release with no other key) toggles the launcher. It is a
+  // shortcut too: off while the lock screen is up.
   /** @type {{ key: string, at: number } | null} */
   let modDown = null;
   const modKey = /mac|iphone|ipad/i.test(navigator.platform) ? 'Meta' : 'Control';
   addEventListener(
     'keydown',
     (e) => {
-      modDown = e.key === modKey && !e.repeat && !e.shiftKey && !e.altKey ? { key: e.key, at: Date.now() } : null;
+      modDown =
+        e.key === modKey && !e.repeat && !e.shiftKey && !e.altKey && sys.shortcuts.enabled
+          ? { key: e.key, at: Date.now() }
+          : null;
     },
     true,
   );

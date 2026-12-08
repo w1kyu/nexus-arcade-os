@@ -246,6 +246,11 @@ export function createShortcuts({ commands, log, store, activeScope, bus, apple 
 
     handle,
 
+    /** False while the lock screen is up. */
+    get enabled() {
+      return enabled;
+    },
+
     /** Turns all shortcuts off (lock screen) or back on. @param {boolean} on */
     setEnabled(on) {
       enabled = on;

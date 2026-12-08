@@ -31,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Dragging a dock icon works again when a pinned app is also in a dock folder.
 - With the same profile open in two tabs, a dock change in one tab shows in the other at once, and a save in one tab no longer drops dock folders or pinned apps changed in the other.
 - Signing out of a guest profile no longer leaves its database behind: the session save on page hide can no longer re-create the deleted database.
+- Closing the tab while the desktop still reopens its windows no longer saves a session with only some of them.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

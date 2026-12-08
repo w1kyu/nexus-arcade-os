@@ -39,6 +39,7 @@ import { createRuntime } from './runtime.js';
  * @property {import('./runtime.js').Runtime} runtime
  * @property {import('./error-boundary.js').Boundary} boundary
  * @property {AppInstance | undefined} app
+ * @property {boolean} unmounted  the app's own cleanup already ran
  * @property {HostFrame | undefined} frame
  */
 
@@ -103,6 +104,20 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
     if (typeof fn === 'function') i.boundary.wrap(() => /** @type {Function} */ (fn).apply(i.app, args), 'lifecycle')();
   }
 
+  /**
+   * Runs the app's own cleanup once; a failing or hanging cleanup is logged, never thrown.
+   * @param {InstanceRecord} i
+   */
+  async function unmountApp(i) {
+    if (i.unmounted || typeof i.app?.unmount !== 'function') return;
+    i.unmounted = true;
+    try {
+      await withTimeout(Promise.resolve(i.app.unmount()), 5000);
+    } catch (error) {
+      logger.log('warn', `app:${i.appId}`, 'unmount failed', error);
+    }
+  }
+
   /** @param {InstanceRecord} i */
   function teardown(i) {
     i.runtime.dispose();
@@ -125,12 +140,7 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
       recentLog: logger.entries({ limit: 30 }),
     });
     logger.log('error', `app:${i.appId}`, `Crashed during ${source}: ${report.message}`, error);
-    try {
-      const result = i.app?.unmount?.();
-      if (result && typeof result.then === 'function') result.catch(() => {});
-    } catch {
-      // A crashing app may fail to clean up; the runtime still clears everything we own.
-    }
+    void unmountApp(i);
     teardown(i);
     if (focusedId === i.id) focusedId = null;
     host.showCrash(i.id, report, { restart: () => void restart(i.id), close: () => void close(i.id) });
@@ -173,6 +183,7 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
       launchedAt: Date.now(),
       suspendReasons: new Set(),
       app: undefined,
+      unmounted: false,
       frame: undefined,
     });
     instance.boundary = createBoundary({ onCrash: (error, source) => crash(instance, error, source) });
@@ -198,9 +209,13 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
       () => loaded.value.mount(/** @type {HostFrame} */ (instance.frame).container, ctx, args),
       'mount',
     );
-    if (!mounted.ok || instance.state !== 'loading') return id;
-
-    instance.app = mounted.value ?? {};
+    if (!mounted.ok) return id;
+    instance.app = toInstance(mounted.value);
+    if (instance.state !== 'loading') {
+      // Closed (or crashed) while mount was pending: close() had nothing to clean up then.
+      await unmountApp(instance);
+      return id;
+    }
     instance.state = 'running';
     if (instance.suspendReasons.size) {
       instance.runtime.suspend();
@@ -234,13 +249,7 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
     if (/** @type {InstanceState} */ (i.state) === 'closing') return true;
     const wasCrashed = i.state === 'crashed';
     i.state = 'closing';
-    if (!wasCrashed && i.app?.unmount) {
-      try {
-        await withTimeout(Promise.resolve(i.app.unmount()), 5000);
-      } catch (error) {
-        logger.log('warn', `app:${i.appId}`, 'unmount failed', error);
-      }
-    }
+    if (!wasCrashed) await unmountApp(i);
     teardown(i);
     instances.delete(id);
     if (focusedId === id) {
@@ -343,6 +352,16 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
       if (i) i.boundary.report(error, 'callback');
     },
   };
+}
+
+/**
+ * `mount()` returns an instance object or, for apps with nothing but cleanup, a bare cleanup function.
+ * @param {unknown} value
+ * @returns {AppInstance}
+ */
+function toInstance(value) {
+  if (typeof value === 'function') return { unmount: /** @type {() => void} */ (value) };
+  return /** @type {AppInstance} */ (value ?? {});
 }
 
 /**

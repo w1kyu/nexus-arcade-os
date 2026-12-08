@@ -169,13 +169,23 @@ export interface Migration {
 // ─── App code ──────────────────────────────────────────────────────────────────────────────
 
 export interface AppModule {
-  /** Called once per window. Must not do work at import time (Lite evaluates every module on load). */
-  mount(container: HTMLElement, ctx: AppContext, args: LaunchArgs): AppInstance | Promise<AppInstance>;
+  /**
+   * Called once per window. Must not do work at import time (Lite evaluates every module on load).
+   * Returns the instance, or just its cleanup function (runs on close and on crash, like `unmount`).
+   */
+  mount(
+    container: HTMLElement,
+    ctx: AppContext,
+    args: LaunchArgs,
+  ): AppInstance | AppCleanup | void | Promise<AppInstance | AppCleanup | void>;
   /** Handlers for `manifest.commands`, run without a window (e.g. from the command palette). */
   commands?: Record<string, (ctx: HeadlessContext, args?: unknown) => unknown>;
   /** Handlers for `manifest.terminal`, keyed by name; resolve to the exit status (0 = success). */
   terminal?: Record<string, (ctx: HeadlessContext, io: TerminalIo) => number | void | Promise<number | void>>;
 }
+
+/** What `mount()` may return instead of an `AppInstance` when the app only needs cleanup. */
+export type AppCleanup = () => void | Promise<void>;
 
 /** One running window of an app. */
 export interface AppInstance {

@@ -48,6 +48,9 @@ const clone = (/** @type {any} */ value) => structuredClone(value);
 export function createMemoryEngine({ persistence } = {}) {
   /** @type {Map<string, DbState>} */
   const databases = new Map();
+  /** Open handles per database: deleting a database closes them, so they cannot write it back. */
+  /** @type {Map<string, Set<import('./types.js').Database>>} */
+  const handles = new Map();
 
   return {
     kind: persistence ? persistence.kind : 'memory',
@@ -71,10 +74,15 @@ export function createMemoryEngine({ persistence } = {}) {
         if (existing) existing.schema = storeSchema;
         else state.stores.set(storeName, { schema: storeSchema, records: new Map(), nextKey: 1 });
       }
-      return createDatabase(name, /** @type {DbState} */ (state), persistence);
+      const db = createDatabase(name, /** @type {DbState} */ (state), persistence);
+      if (!handles.has(name)) handles.set(name, new Set());
+      handles.get(name)?.add(db);
+      return db;
     },
 
     async deleteDatabase(name) {
+      for (const db of handles.get(name) ?? []) db.close();
+      handles.delete(name);
       databases.delete(name);
       await persistence?.remove(name);
     },

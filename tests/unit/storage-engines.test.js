@@ -222,6 +222,20 @@ describe.each(Object.keys(engines))('%s engine', (kind) => {
     const fresh = await engine.open('test', schema);
     expect(await fresh.count('notes')).toBe(0);
   });
+
+  it('a handle still open when its database is deleted does not bring the database back', async () => {
+    // Guest sign-out deletes the profile database while the shell still holds it; the
+    // pagehide session save must not re-create it.
+    const { engine, db } = await setup();
+    await db.put('notes', note('a'));
+    await engine.deleteDatabase('test');
+    const error = await db.put('kv', { saved: true }, 'session').catch((e) => e);
+    expect(error?.name).toBe('InvalidStateError');
+    expect(await engine.databases()).not.toContain('test');
+    const fresh = await engine.open('test', schema);
+    expect(await fresh.count('notes')).toBe(0);
+    expect(await fresh.count('kv')).toBe(0);
+  });
 });
 
 describe('localStorage engine quota', () => {

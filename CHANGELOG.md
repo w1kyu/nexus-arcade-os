@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - After a reload, minimized windows stay minimized and the saved workspace stays current. Removing the current workspace no longer freezes its windows.
 - Window and app shortcuts do nothing while the command palette or a dialog has the focus.
 - Camera turns off when its window closes during the permission prompt.
+- 2048: the score no longer shows NaN after the first move, and merges play their sound again.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

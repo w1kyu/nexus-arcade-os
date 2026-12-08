@@ -188,9 +188,19 @@ export async function mount(container, ctx) {
   }
 
   // Recording controls
+  /** True while the microphone prompt is open, so a second click does not ask again. */
+  let starting = false;
   async function startRecording() {
+    if (starting) return;
+    starting = true;
     try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // The window can close while the permission prompt is open: release the late stream.
+      if (ctx.signal.aborted) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      mediaStream = stream;
       audioCtx = new (window.AudioContext || /** @type {any} */ (window).webkitAudioContext)();
       const source = audioCtx.createMediaStreamSource(mediaStream);
       analyser = audioCtx.createAnalyser();
@@ -229,6 +239,8 @@ export async function mount(container, ctx) {
     } catch (err) {
       console.warn('Microphone permission error:', err);
       ctx.notifications.show({ title: 'Microphone Error', body: 'Could not access microphone.' });
+    } finally {
+      starting = false;
     }
   }
 

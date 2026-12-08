@@ -154,19 +154,35 @@ export async function mount(container, ctx) {
   }
 
   // Camera stream initialization
+  /** Counts startCamera calls: only the newest request may keep its stream. */
+  let startToken = 0;
+
+  /** @param {MediaStream | null} stream */
+  function stopStream(stream) {
+    stream?.getTracks().forEach((track) => track.stop());
+  }
+
   async function startCamera(deviceId = '') {
-    if (currentStream) {
-      currentStream.getTracks().forEach((track) => track.stop());
-    }
+    const token = ++startToken;
+    stopStream(currentStream);
+    currentStream = null;
 
     try {
       const constraints = {
         video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' },
         audio: true,
       };
-      currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      // The permission prompt can outlive the window, and a newer request can overtake this
+      // one: a stream nobody shows any more is stopped at once, so the camera light goes off.
+      if (ctx.signal.aborted || token !== startToken) {
+        stopStream(stream);
+        return;
+      }
+      currentStream = stream;
       video.srcObject = currentStream;
       await video.play();
+      if (ctx.signal.aborted || token !== startToken) return;
 
       // Populate device list if not yet done
       const devices = await navigator.mediaDevices.enumerateDevices();
@@ -395,9 +411,9 @@ export async function mount(container, ctx) {
 
   return {
     unmount() {
-      if (currentStream) {
-        currentStream.getTracks().forEach((t) => t.stop());
-      }
+      startToken++;
+      stopStream(currentStream);
+      currentStream = null;
       if (animId) cancelAnimationFrame(animId);
       clearInterval(qrInterval);
     },

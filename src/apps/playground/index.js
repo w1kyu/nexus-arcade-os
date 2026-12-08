@@ -270,15 +270,15 @@ export async function mount(container, ctx) {
     a.href = url;
     a.download = 'playground-export.html';
     a.click();
-    (ctx.notify || ctx.notifications?.notify)?.({ title: t('messages.exported'), level: 'success' });
+    ctx.notify({ title: t('messages.exported') });
   });
 
   // Import HTML
   importBtn.addEventListener('click', async () => {
     try {
-      const file = await ctx.dialog?.openFile?.({ filter: '.html' });
-      if (file?.path) {
-        const content = await ctx.vfs?.readText?.(file.path);
+      const path = await ctx.dialog.openFile({ accept: ['.html', '.htm'] });
+      if (typeof path === 'string') {
+        const content = await ctx.fs.readText(path);
         if (content) {
           // Extract style
           const styleMatch = content.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
@@ -304,11 +304,11 @@ export async function mount(container, ctx) {
   saveBtn.addEventListener('click', async () => {
     try {
       const name = prompt('Project name:', 'MyPlayground') || 'MyPlayground';
-      const dir = `/User/Projects/${name}`;
-      await ctx.vfs?.writeText?.(`${dir}/index.html`, htmlTextarea.value);
-      await ctx.vfs?.writeText?.(`${dir}/style.css`, cssTextarea.value);
-      await ctx.vfs?.writeText?.(`${dir}/script.js`, jsTextarea.value);
-      ctx.notifications?.notify?.({ title: t('messages.saved', { name }), level: 'success' });
+      const dir = `${ctx.fs.home}/Projects/${name}`;
+      await ctx.fs.writeFile(`${dir}/index.html`, htmlTextarea.value, { createParents: true });
+      await ctx.fs.writeFile(`${dir}/style.css`, cssTextarea.value);
+      await ctx.fs.writeFile(`${dir}/script.js`, jsTextarea.value);
+      ctx.notify({ title: t('messages.saved', { name }) });
     } catch {
       // ignore
     }
@@ -320,7 +320,7 @@ export async function mount(container, ctx) {
     const hash = encodeURIComponent(btoa(unescape(encodeURIComponent(payload))));
     const shareUrl = `${window.location.origin}${window.location.pathname}#playground=${hash}`;
     await navigator.clipboard.writeText(shareUrl);
-    ctx.notifications?.notify?.({ title: t('messages.copiedUrl'), level: 'info' });
+    ctx.notify({ title: t('messages.copiedUrl') });
   });
 
   // Initial run

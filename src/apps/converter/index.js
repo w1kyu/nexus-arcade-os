@@ -89,7 +89,7 @@ export async function mount(root, ctx) {
 
     // Category Selector
     const catOptions = CATEGORIES.map((c) =>
-      h('option', { value: c.id, selected: c.id === selectedCatId, text: c.name[ctx.i18n.lang] ?? c.name.en }),
+      h('option', { value: c.id, selected: c.id === selectedCatId, text: c.name[ctx.i18n.locale] ?? c.name.en }),
     );
     const catSelect = h(
       'select',
@@ -121,7 +121,7 @@ export async function mount(root, ctx) {
 
     // Left Panel
     const fromOptions = curCat.units.map((u) =>
-      h('option', { value: u.id, selected: u.id === fromUnitId, text: u.name[ctx.i18n.lang] ?? u.name.en }),
+      h('option', { value: u.id, selected: u.id === fromUnitId, text: u.name[ctx.i18n.locale] ?? u.name.en }),
     );
     const fromSelect = h('select', { class: 'nx-select', 'aria-label': ctx.i18n.t('fromUnit') }, ...fromOptions);
     const leftInput = h('input', {
@@ -134,7 +134,7 @@ export async function mount(root, ctx) {
 
     // Right Panel
     const toOptions = curCat.units.map((u) =>
-      h('option', { value: u.id, selected: u.id === toUnitId, text: u.name[ctx.i18n.lang] ?? u.name.en }),
+      h('option', { value: u.id, selected: u.id === toUnitId, text: u.name[ctx.i18n.locale] ?? u.name.en }),
     );
     const toSelect = h('select', { class: 'nx-select', 'aria-label': ctx.i18n.t('toUnit') }, ...toOptions);
     const rightInput = h('input', {

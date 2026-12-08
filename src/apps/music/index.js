@@ -28,6 +28,7 @@ function formatTime(sec) {
  * @param {import('../../kernel/types').AppContext} ctx
  */
 export async function mount(hostElement, ctx) {
+  const musicDir = `${ctx.fs.home}/Music`;
   const engine = getSharedAudioEngine();
   const t = (key, fallback) => ctx.i18n.t(key, fallback);
 
@@ -47,10 +48,9 @@ export async function mount(hostElement, ctx) {
 
   // Load playlists and library data from storage if available
   try {
-    const savedPlaylists = await ctx.storage.get('playlists', 'user');
+    // The library itself is not stored: /Music in the VFS is the source (Scan /Music).
+    const savedPlaylists = await ctx.storage.kv.get('playlists');
     if (savedPlaylists) playlists = { ...playlists, ...savedPlaylists };
-    const savedLib = await ctx.storage.get('library', 'tracks');
-    if (Array.isArray(savedLib)) library = savedLib;
   } catch {
     /* storage not available or empty */
   }
@@ -351,15 +351,7 @@ export async function mount(hostElement, ctx) {
 
   async function savePlaylists() {
     try {
-      await ctx.storage.set('playlists', 'user', playlists);
-    } catch {
-      /* ignore storage failure */
-    }
-  }
-
-  async function saveLibrary() {
-    try {
-      await ctx.storage.set('library', 'tracks', library);
+      await ctx.storage.kv.set('playlists', playlists);
     } catch {
       /* ignore storage failure */
     }
@@ -368,14 +360,14 @@ export async function mount(hostElement, ctx) {
   // Scanning VFS
   async function scanVfsMusicFolder() {
     try {
-      const musicEntries = await ctx.vfs.list('/Music');
+      const musicEntries = await ctx.fs.list(musicDir);
       let added = 0;
       for (const entry of musicEntries) {
         if (entry.type === 'file' && /\.(mp3|ogg|flac|wav|m4a|aac)$/i.test(entry.name)) {
-          const path = `/Music/${entry.name}`;
+          const path = entry.path;
           const existing = library.find((t) => t.path === path);
           if (!existing) {
-            const blob = await ctx.vfs.read(path);
+            const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
             const meta = await parseAudioMetadata(blob, entry.name);
             library.push({
               id: `vfs-${entry.name}`,
@@ -395,7 +387,6 @@ export async function mount(hostElement, ctx) {
         }
       }
       if (added > 0) {
-        await saveLibrary();
         renderContent();
         ctx.notifications.show({ title: 'Nexus Music', body: `Added ${added} new tracks from /Music` });
       } else {
@@ -432,12 +423,11 @@ export async function mount(hostElement, ctx) {
         library.push(track);
         // Also save to VFS /Music
         try {
-          await ctx.vfs.write(`/Music/${file.name}`, file);
+          await ctx.fs.writeFile(`${musicDir}/${file.name}`, file, { createParents: true });
         } catch {
           /* ignore vfs write error */
         }
       }
-      await saveLibrary();
       renderContent();
     };
     input.click();

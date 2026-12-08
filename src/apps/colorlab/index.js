@@ -172,7 +172,7 @@ export async function mount(container, ctx) {
     const copyBtn = h('button', { class: 'nx-btn is-sm is-ghost', title: 'Copy' }, icon('copy', { size: 14 }));
     copyBtn.addEventListener('click', async () => {
       await navigator.clipboard.writeText(inp.value);
-      ctx.notifications?.notify?.({ title: t('converter.copied'), level: 'info' });
+      ctx.notify({ title: t('converter.copied'), level: 'info' });
     });
 
     inp.addEventListener('change', () => {
@@ -250,7 +250,7 @@ export async function mount(container, ctx) {
       } else if (ctx.settings?.set) {
         await ctx.settings.set('system', 'accent', hex);
       }
-      ctx.notifications?.notify?.({ title: t('converter.accentSet'), level: 'success' });
+      ctx.notify({ title: t('converter.accentSet'), level: 'success' });
     } catch {
       // ignore
     }
@@ -362,19 +362,19 @@ export async function mount(container, ctx) {
   exportCssBtn.addEventListener('click', async () => {
     const css = `:root {\n${currentPalette.map((p, i) => `  --color-${i + 1}: ${p.hex};`).join('\n')}\n}`;
     await navigator.clipboard.writeText(css);
-    ctx.notifications?.notify?.({ title: t('converter.copied'), level: 'info' });
+    ctx.notify({ title: t('converter.copied'), level: 'info' });
   });
 
   exportJsonBtn.addEventListener('click', async () => {
     const json = JSON.stringify({ palette: currentPalette.map((p) => p.hex) }, null, 2);
     await navigator.clipboard.writeText(json);
-    ctx.notifications?.notify?.({ title: t('converter.copied'), level: 'info' });
+    ctx.notify({ title: t('converter.copied'), level: 'info' });
   });
 
   exportScssBtn.addEventListener('click', async () => {
     const scss = currentPalette.map((p, i) => `$color-${i + 1}: ${p.hex};`).join('\n');
     await navigator.clipboard.writeText(scss);
-    ctx.notifications?.notify?.({ title: t('converter.copied'), level: 'info' });
+    ctx.notify({ title: t('converter.copied'), level: 'info' });
   });
 
   createThemeBtn.addEventListener('click', () => {
@@ -393,8 +393,8 @@ export async function mount(container, ctx) {
         2,
       );
       const filename = `palette-${Date.now()}.json`;
-      await ctx.vfs?.writeText?.(`/User/Palettes/${filename}`, json);
-      ctx.notifications?.notify?.({ title: t('palette.saved'), level: 'success' });
+      await ctx.fs.writeFile(`${ctx.fs.home}/Documents/Palettes/${filename}`, json, { createParents: true });
+      ctx.notify({ title: t('palette.saved'), level: 'success' });
     } catch {
       // fallback
     }
@@ -629,7 +629,7 @@ export async function mount(container, ctx) {
   });
   copyCssBtn.addEventListener('click', async () => {
     await navigator.clipboard.writeText(cssCode.value);
-    ctx.notifications?.notify?.({ title: t('converter.copied'), level: 'info' });
+    ctx.notify({ title: t('converter.copied'), level: 'info' });
   });
   updateGradient();
 
@@ -654,9 +654,9 @@ export async function mount(container, ctx) {
 
   openImgBtn.addEventListener('click', async () => {
     try {
-      const file = await ctx.dialog?.openFile?.({ filter: 'image/*' });
-      if (file?.path) {
-        const bytes = await ctx.vfs?.readBinary?.(file.path);
+      const path = await ctx.dialog.openFile({ accept: ['image/*'] });
+      if (typeof path === 'string') {
+        const bytes = await ctx.fs.readFile(path, { as: 'blob' });
         if (bytes) {
           const blob = new Blob([bytes]);
           const img = new Image();
@@ -681,7 +681,7 @@ export async function mount(container, ctx) {
               });
               extractedSwatches.append(cell);
             }
-            ctx.notifications?.notify?.({ title: t('image.extracted', { count: colors.length }), level: 'success' });
+            ctx.notify({ title: t('image.extracted', { count: colors.length }), level: 'success' });
           }
         }
       }

@@ -384,12 +384,8 @@ export async function mount(container, ctx, args) {
 
   const openBtn = h('button', { class: 'nx-btn is-xs' }, [icon('folder'), h('span', {}, t('toolbar.open', 'Open'))]);
   openBtn.addEventListener('click', async () => {
-    const res = await ctx.dialog.showOpenDialog({
-      filters: [{ name: 'Presentation / Markdown (*.npresent, *.md)', extensions: ['npresent', 'md', 'markdown'] }],
-    });
-    if (res && res.filePath) {
-      loadFile(res.filePath);
-    }
+    const path = await ctx.dialog.openFile({ accept: ['.npresent', '.md', '.markdown'] });
+    if (typeof path === 'string') loadFile(path);
   });
 
   const saveBtn = h('button', { class: 'nx-btn is-xs' }, [icon('save'), h('span', {}, t('toolbar.save', 'Save'))]);
@@ -487,22 +483,19 @@ export async function mount(container, ctx, args) {
   // ─── File Persistence & Standalone HTML ──────────────────────────────────
   async function saveFile() {
     if (!currentPath) {
-      const res = await ctx.dialog.showSaveDialog({
-        defaultPath: `/home/user/${doc.title || 'presentation'}.npresent`,
-        filters: [{ name: 'Presentation (*.npresent)', extensions: ['npresent'] }],
-      });
-      if (!res || !res.filePath) return;
-      currentPath = res.filePath;
+      const path = await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'presentation'}.npresent` });
+      if (typeof path !== 'string') return;
+      currentPath = path;
     }
     const jsonStr = serializePresentDoc(doc);
     await fs.writeFile(currentPath, jsonStr);
     updateStatus(false);
-    ctx.notify.success(t('export.saved', 'Presentation saved successfully'));
+    ctx.notify({ title: t('export.saved', 'Presentation saved successfully') });
   }
 
   async function loadFile(filePath) {
     try {
-      const content = await fs.readFile(filePath, { encoding: 'utf8' });
+      const content = await fs.readText(filePath);
       doc = parsePresentDoc(content);
       currentPath = filePath;
       textarea.value = doc.source;
@@ -519,13 +512,10 @@ export async function mount(container, ctx, args) {
   async function exportStandaloneHtml() {
     try {
       const htmlContent = generateStandaloneHtml(doc, renderedSlidesHtml);
-      const res = await ctx.dialog.showSaveDialog({
-        defaultPath: `/home/user/${doc.title || 'presentation'}.html`,
-        filters: [{ name: 'HTML Document (*.html)', extensions: ['html'] }],
-      });
-      if (res && res.filePath) {
-        await fs.writeFile(res.filePath, htmlContent);
-        ctx.notify.success(t('export.htmlSaved', 'Standalone HTML presentation exported'));
+      const path = await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'presentation'}.html` });
+      if (typeof path === 'string') {
+        await fs.writeFile(path, htmlContent);
+        ctx.notify({ title: t('export.htmlSaved', 'Standalone HTML presentation exported') });
       }
     } catch (err) {
       ctx.dialog.alert(`HTML Export failed: ${err.message}`);

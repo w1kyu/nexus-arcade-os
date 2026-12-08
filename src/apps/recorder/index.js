@@ -17,6 +17,7 @@ function formatRecorderTime(sec) {
  * @param {import('../../kernel/types').AppContext} ctx
  */
 export async function mount(container, ctx) {
+  const recordingsDir = `${ctx.fs.home}/Music/Recordings`;
   const t = (key, fallback) => ctx.i18n.t(key, fallback);
 
   /** @type {'idle' | 'recording' | 'paused' | 'playback'} */
@@ -282,10 +283,10 @@ export async function mount(container, ctx) {
   async function saveRecording(blob) {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const filename = `Recording_${timestamp}.webm`;
-    const path = `/Music/Recordings/${filename}`;
+    const path = `${recordingsDir}/${filename}`;
 
     try {
-      await ctx.vfs.write(path, blob);
+      await ctx.fs.writeFile(path, blob, { createParents: true });
     } catch {
       /* ignore */
     }
@@ -307,12 +308,12 @@ export async function mount(container, ctx) {
   // Scan existing recordings in /Music/Recordings
   async function scanVfsRecordings() {
     try {
-      const entries = await ctx.vfs.list('/Music/Recordings');
+      const entries = await ctx.fs.list(recordingsDir);
       for (const entry of entries) {
         if (entry.type === 'file' && /\.(webm|wav|ogg|mp3)$/i.test(entry.name)) {
-          const path = `/Music/Recordings/${entry.name}`;
+          const path = entry.path;
           if (!recordings.some((r) => r.path === path)) {
-            const blob = await ctx.vfs.read(path);
+            const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
             recordings.push({
               id: path,
               name: entry.name,

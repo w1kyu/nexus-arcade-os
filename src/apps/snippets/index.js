@@ -231,7 +231,7 @@ export async function mount(container, ctx) {
 
     void store?.update?.(activeSnippet.id, activeSnippet);
     renderList();
-    ctx.notifications?.notify?.({ title: t('messages.saved'), level: 'success' });
+    ctx.notify({ title: t('messages.saved'), level: 'success' });
   }
 
   saveBtn.addEventListener('click', saveCurrent);
@@ -239,7 +239,7 @@ export async function mount(container, ctx) {
   copyBtn.addEventListener('click', async () => {
     if (codeTextarea.value) {
       await navigator.clipboard.writeText(codeTextarea.value);
-      ctx.notifications?.notify?.({ title: t('editor.copied'), level: 'info' });
+      ctx.notify({ title: t('editor.copied'), level: 'info' });
     }
   });
 
@@ -253,7 +253,7 @@ export async function mount(container, ctx) {
       activeSnippet = snippets[0] || null;
       loadActiveSnippet();
       renderList();
-      ctx.notifications?.notify?.({ title: t('messages.deleted'), level: 'info' });
+      ctx.notify({ title: t('messages.deleted'), level: 'info' });
     }
   });
 
@@ -289,9 +289,9 @@ export async function mount(container, ctx) {
 
   importBtn.addEventListener('click', async () => {
     try {
-      const file = await ctx.dialog?.openFile?.({ filter: '.json' });
-      if (file?.path) {
-        const content = await ctx.vfs?.readText?.(file.path);
+      const path = await ctx.dialog.openFile({ accept: ['.json'] });
+      if (typeof path === 'string') {
+        const content = await ctx.fs.readText(path);
         if (content) {
           const imported = JSON.parse(content);
           if (Array.isArray(imported)) {
@@ -305,7 +305,7 @@ export async function mount(container, ctx) {
             activeSnippet = snippets[0] || null;
             loadActiveSnippet();
             renderList();
-            ctx.notifications?.notify?.({ title: 'Snippets imported successfully', level: 'success' });
+            ctx.notify({ title: 'Snippets imported successfully', level: 'success' });
           }
         }
       }

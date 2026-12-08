@@ -23,6 +23,7 @@ const InertAudioContext = /** @type {any} */ (
 
 export function stubBrowserGaps() {
   vi.stubGlobal('AudioContext', InertAudioContext);
+  HTMLElement.prototype.scrollIntoView ??= () => {};
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => /** @type {any} */ (inert));
   vi.stubGlobal(
     'ResizeObserver',
@@ -36,7 +37,8 @@ export function stubBrowserGaps() {
 
 /**
  * @param {object} [options]
- * @param {(manifest: any, mountResult: unknown) => unknown} [options.onMount]  may replace the result
+ * @param {(manifest: any, mountResult: unknown, mountArgs: any[]) => unknown} [options.onMount]  may replace
+ *   the result; mountArgs are (host element, ctx, launch args)
  */
 export async function bootAllApps({ onMount } = {}) {
   const manifests = builtInApps.map((m) => ({
@@ -44,7 +46,7 @@ export async function bootAllApps({ onMount } = {}) {
     load: async () => {
       const mod = await m.load();
       if (!onMount) return mod;
-      return { ...mod, mount: async (...args) => onMount(m, await mod.mount(...args)) };
+      return { ...mod, mount: async (...args) => onMount(m, await mod.mount(...args), args) };
     },
   }));
   const root = document.createElement('div');

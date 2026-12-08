@@ -31,6 +31,20 @@ export default [
     files: ['*.config.js', 'scripts/**', 'tests/**'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
+  // AppContext members that never existed but were written anyway (phase 15). The strict ctx in
+  // dev and tests throws on any unknown member; this names the fix before the code runs.
+  {
+    files: ['src/apps/**/*.js', 'src/games/**/*.js'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'ctx', property: 'vfs', message: 'Use ctx.fs (paths start at ctx.fs.home).' },
+        { object: 'ctx', property: 'params', message: 'Launch args are the third mount() parameter.' },
+        { object: 'ctx', property: 'intent', message: 'Use args.intent (third mount() parameter).' },
+        { object: 'ctx', property: 'args', message: 'Launch args are the third mount() parameter.' },
+      ],
+    },
+  },
   // App boundary (NEXUS_BRIEF.md §5.3): apps and games talk to the OS only through `ctx`.
   // They may import their own files, shared UI and styles, and (games) the game engine.
   {

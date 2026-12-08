@@ -235,9 +235,9 @@ export async function mount(container, ctx) {
   async function saveRecording(blob) {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const filename = `ScreenRecording_${timestamp}.webm`;
-    const path = `/Videos/${filename}`;
+    const path = `${ctx.fs.home}/Videos/${filename}`;
     try {
-      await ctx.vfs.write(path, blob);
+      await ctx.fs.writeFile(path, blob, { createParents: true });
       ctx.notifications.show({
         title: 'Screen Recording Saved',
         body: `Saved ${filename} to /Videos`,

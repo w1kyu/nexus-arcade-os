@@ -33,6 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Signing out of a guest profile no longer leaves its database behind: the session save on page hide can no longer re-create the deleted database.
 - Closing the tab while the desktop still reopens its windows no longer saves a session with only some of them.
 - "Ungroup" on a dock folder keeps the apps that are turned off in App Center; they come back pinned when you turn them on again.
+- Synth and Screen Recorder close their audio contexts. Before, each Synth window and each recording with the microphone left one open, and the browser refuses new ones after a few.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

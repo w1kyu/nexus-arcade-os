@@ -143,13 +143,13 @@ export async function mount(container, ctx) {
   const saveBtn = h('button', { class: 'nx-cs-btn', title: t('controls.save') }, icon('download', { size: 14 }));
   saveBtn.addEventListener('click', async () => {
     const filename = `automaton_${Date.now()}.csstate`;
-    await saveStateToVfs(ctx.fs, `/home/documents/${filename}`, automaton);
+    await saveStateToVfs(ctx.fs, `${ctx.fs.home}/Documents/${filename}`, automaton);
     ctx.notify({ title: t('app.title'), message: `Saved ${filename}` });
   });
 
   const loadBtn = h('button', { class: 'nx-cs-btn', title: t('controls.load') }, icon('folder-open', { size: 14 }));
   loadBtn.addEventListener('click', async () => {
-    const path = prompt('Enter VFS path to load automaton:', '/home/documents/automaton_state.csstate');
+    const path = prompt('Enter VFS path to load automaton:', `${ctx.fs.home}/Documents/automaton_state.csstate`);
     if (!path) return;
     try {
       const data = await loadStateFromVfs(ctx.fs, path);

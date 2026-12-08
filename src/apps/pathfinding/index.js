@@ -199,7 +199,7 @@ export async function mount(container, ctx) {
   const saveBtn = h('button', { class: 'nx-cs-btn', title: t('controls.save') }, icon('download', { size: 14 }));
   saveBtn.addEventListener('click', async () => {
     const filename = `pathfinding_${Date.now()}.csstate`;
-    await saveStateToVfs(ctx.fs, `/home/documents/${filename}`, {
+    await saveStateToVfs(ctx.fs, `${ctx.fs.home}/Documents/${filename}`, {
       grid,
       start,
       goal,
@@ -210,7 +210,7 @@ export async function mount(container, ctx) {
 
   const loadBtn = h('button', { class: 'nx-cs-btn', title: t('controls.load') }, icon('folder-open', { size: 14 }));
   loadBtn.addEventListener('click', async () => {
-    const path = prompt('Enter VFS path to load:', '/home/documents/pathfinding_state.csstate');
+    const path = prompt('Enter VFS path to load:', `${ctx.fs.home}/Documents/pathfinding_state.csstate`);
     if (!path) return;
     try {
       const data = await loadStateFromVfs(ctx.fs, path);

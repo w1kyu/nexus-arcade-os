@@ -1022,7 +1022,7 @@ export async function mount(container, ctx, args) {
     const defaultName = `${board.title.toLowerCase().replace(/[^a-z0-9]/gi, '_') || 'whiteboard'}.nboard`;
     const input = h('input', {
       type: 'text',
-      value: currentPath || `/home/documents/${defaultName}`,
+      value: currentPath || `${fs.home}/Documents/${defaultName}`,
       class: 'nx-input',
     });
 
@@ -1131,7 +1131,7 @@ export async function mount(container, ctx, args) {
   }
 
   async function promptOpenBoard() {
-    const input = h('input', { type: 'text', placeholder: '/home/documents/board.nboard', class: 'nx-input' });
+    const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/board.nboard`, class: 'nx-input' });
     const ok = await openModal({
       title: t('file.open', 'Open Whiteboard'),
       body: h('div', {}, h('label', {}, 'Enter file path in VFS:', input)),

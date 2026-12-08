@@ -113,7 +113,7 @@ export async function mount(container, ctx) {
   const saveBtn = h('button', { class: 'nx-cs-btn', title: t('controls.save') }, icon('download', { size: 14 }));
   saveBtn.addEventListener('click', async () => {
     const filename = `ds_${currentStructureKey}_${Date.now()}.csstate`;
-    await saveStateToVfs(ctx.fs, `/home/documents/${filename}`, {
+    await saveStateToVfs(ctx.fs, `${ctx.fs.home}/Documents/${filename}`, {
       type: currentStructureKey,
       model: activeModel,
     });
@@ -122,7 +122,7 @@ export async function mount(container, ctx) {
 
   const loadBtn = h('button', { class: 'nx-cs-btn', title: t('controls.load') }, icon('folder-open', { size: 14 }));
   loadBtn.addEventListener('click', async () => {
-    const path = prompt('Enter VFS path to load state:', '/home/documents/ds_state.csstate');
+    const path = prompt('Enter VFS path to load state:', `${ctx.fs.home}/Documents/ds_state.csstate`);
     if (!path) return;
     try {
       const data = await loadStateFromVfs(ctx.fs, path);

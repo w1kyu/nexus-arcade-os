@@ -1,7 +1,7 @@
 // @ts-check
 import { GameAudio, GameScoreService } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
-import { getBenchmarkPercentile } from './benchmarks.js';
+import { getBenchmarkPercentile, LOWER_IS_BETTER } from './benchmarks.js';
 import './styles.css';
 import {
   runAimTrainer,
@@ -17,7 +17,7 @@ export async function mount(container, ctx) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
 
   const audio = new GameAudio({ output: ctx?.sound?.output?.('games') ?? null });
-  const scores = new GameScoreService('nexus.reaction', ctx);
+  const scores = new GameScoreService('nexus.reaction', ctx, { lowerIsBetter: LOWER_IS_BETTER });
 
   const root = h('div', { class: 'nx-reaction-app' });
   const viewWrap = h('div', {

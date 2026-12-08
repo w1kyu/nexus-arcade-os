@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Window and app shortcuts do nothing while the command palette or a dialog has the focus.
 - Camera turns off when its window closes during the permission prompt.
 - 2048: the score no longer shows NaN after the first move, and merges play their sound again.
+- Reaction Trainer: the best time in the classic, aim and choice tests is the fastest one, not the slowest. A slower time no longer earns more XP.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

@@ -88,7 +88,7 @@ How: a fresh clone with `npm ci`, all gates, a read of the window manager, the l
 ### Found during 15.0 (phase 8/9 check, not fixed)
 
 - [x] [P1] 2048: `handleMove` adds `res.score`, but `moveBoard` returns `scoreGained`, so the score is `NaN` after the first move and the merge sound never plays. — _Done: reads `scoreGained`. Test: `2048-app.test.js` (score stays numeric and grows on a merge)._
-- [ ] [P1] Reaction Trainer: `GameScoreService` keeps the highest values, so for the millisecond tests (classic, aim, choice) the "best" is the slowest time. Add a lower-is-better option.
+- [x] [P1] Reaction Trainer: `GameScoreService` keeps the highest values, so for the millisecond tests (classic, aim, choice) the "best" is the slowest time. Add a lower-is-better option. — _Done: `GameScoreService(appId, ctx, { lowerIsBetter })` sorts those modes ascending (also a list stored in the old order) and gives a time the minimum XP; Reaction passes `LOWER_IS_BETTER` from `benchmarks.js`. Arcade's card reads the stored order, so it shows the fastest time. Test: `reaction-scores.test.js`._
 - [ ] [P2] Circuits and Arch Lab call the VFS save/load helpers with `(ctx, name)` instead of `(fs, path)`; PNG export gets a `<div>` (also Turing, whose SVG button exports PNG).
 - [ ] [P2] Graph Lab max flow passes `isDirected` as the source node id.
 - [ ] [P2] Arch Lab 32-bit integer addition: the mask uses `1 << bits`.

@@ -52,7 +52,7 @@ How: a fresh clone with `npm ci`, all gates, a read of the window manager, the l
 
 - [x] [P1] P1 merge restore. — _Done: `mergeVfs()` handles VFS nodes by path depth and maps backup ids to local ids; a path that exists locally keeps its local id ("keep" skips it, "overwrite" replaces it); a new node whose id is in use gets a fresh id; content follows the id map. Test: `backup-conflicts.test.js` (listing after merge in both modes, restore into the same profile)._
 - [x] [P1] P2 Sync Folder deletes. — _Done: a file on one side only that is in the previous manifest and unchanged is deleted on the other side (VFS: to Trash; disk: `removeEntry`); a changed file is still copied. The summary shows the count (EN/DE). Test: `sync-folder.test.js`._
-- [ ] [P1] P3 quota half-commit: serialize every touched store first, restore all of them on `QuotaExceededError`.
+- [x] [P1] P3 quota half-commit: serialize every touched store first, restore all of them on `QuotaExceededError`. — _Done: the persistence adapter has `saveAll()`; the localStorage adapter serializes all stores, then writes, and puts back the previous entries when a write throws. Header comment corrected. Test: `storage-engines.test.js` (quota error in the second store of a migration)._
 - [ ] [P2] P4 dock drag with a pinned app that is also in a folder.
 - [ ] [P2] P5 two tabs: save only changed session keys; relay dock changes over the broadcast channel.
 - [ ] [P2] P6 deleted guest database: mark the engine closed after `deleteDatabase`.

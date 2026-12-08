@@ -138,12 +138,15 @@ export async function startShell(root, { onProgress, onLog, beforeLogin } = {}) 
   const saved = [...data.windows].reverse().filter((w) => system.registry.isEnabled(w.appId));
   shell.wm.queueRestore(saved.map((w) => w.layout));
   shell.wm.beginRestore();
+  // Each reopened window asks for a save; a tab closed mid-loop must keep the full saved session.
+  shell.session.pause();
   for (const w of saved) {
     await system.lifecycle
       .launch(w.appId, { ...w.args, ...(w.state === undefined ? {} : { restoredState: w.state }) })
       .catch(() => {});
   }
   shell.wm.endRestore();
+  shell.session.resume();
   addEventListener('pagehide', () => void shell.session.save());
   document.addEventListener('visibilitychange', () => document.hidden && void shell.session.save());
 

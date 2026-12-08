@@ -1,6 +1,6 @@
 // Two tabs of the same profile share one saved session record. A save in one tab must not drop
 // dock changes made in the other, and dock changes reach the other tab at once.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createEventBus } from '../../src/kernel/bus.js';
 import { createLogger } from '../../src/kernel/logger.js';
 import { createTabRelay } from '../../src/kernel/tab-relay.js';
@@ -82,5 +82,39 @@ describe('session in two tabs', () => {
     expect(b.data.pinned).toEqual(['nexus.files', 'nexus.notes']);
     expect(b.data.dockFolders).toEqual([{ id: 'f', name: 'Work', apps: ['nexus.tasks'] }]);
     expect(changes).toBe(2);
+  });
+});
+
+describe('session during the boot restore', () => {
+  it('does not save a half-restored layout while paused, and saves once resumed', async () => {
+    vi.useFakeTimers();
+    try {
+      const shared = new Map();
+      let writes = 0;
+      const store = {
+        get: async (key) => structuredClone(shared.get(key)),
+        set: async (key, value) => void (writes++, shared.set(key, structuredClone(value))),
+      };
+      const full = { workspaces: { count: 4, names: [], current: 1 }, windows: [{ appId: 'a' }, { appId: 'b' }] };
+      shared.set('session', full);
+      const session = createSession(store, createLogger().child('shell'));
+      await session.load();
+      /** @type {any[]} */
+      let open = [];
+      session.setCollector(() => ({ workspaces: full.workspaces, windows: open }));
+      session.pause();
+      open = [{ appId: 'a' }]; // the first window is back, the second is still loading
+      session.schedule();
+      await vi.advanceTimersByTimeAsync(1000);
+      await session.save(); // pagehide: the tab closes now
+      expect(writes).toBe(0);
+      open = [{ appId: 'a' }, { appId: 'b' }];
+      session.resume();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(writes).toBe(1);
+      expect(shared.get('session').windows).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

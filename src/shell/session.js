@@ -68,6 +68,9 @@ export function createSession(store, log, { bus } = {}) {
   let collect = null;
   /** @type {Set<() => void>} */
   const pinnedListeners = new Set();
+  /** While paused (the boot restore loop), saves wait; `pending` remembers that one was asked for. */
+  let paused = false;
+  let pending = false;
   /** Shared keys whose value here is newer than the saved one (changed here or in another tab). */
   const fresh = new Set();
   const notifyPinned = () => {
@@ -77,6 +80,10 @@ export function createSession(store, log, { bus } = {}) {
   async function save() {
     clearTimeout(timer);
     timer = undefined;
+    if (paused) {
+      pending = true;
+      return;
+    }
     if (collect) Object.assign(data, collect());
     try {
       const stored = /** @type {Partial<SessionData> | undefined} */ (await store.get('session'));
@@ -144,6 +151,15 @@ export function createSession(store, log, { bus } = {}) {
       timer = setTimeout(save, SAVE_DELAY_MS);
     },
     save,
+    /** Holds back saves until resume(): a half-restored layout must not replace the saved one. */
+    pause() {
+      paused = true;
+    },
+    resume() {
+      paused = false;
+      if (pending) this.schedule();
+      pending = false;
+    },
     /** @param {string[]} pinned */
     setPinned(pinned) {
       data.pinned = [...new Set(pinned)];

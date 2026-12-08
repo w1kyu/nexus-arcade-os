@@ -16,6 +16,17 @@ const CHORD_TIMEOUT_MS = 1500;
  * @property {boolean} allowInInputs
  */
 
+/**
+ * True when the key comes from a shell modal (dialog, palette, switcher). A modal inside an app
+ * window belongs to that app.
+ * @param {EventTarget | null} target
+ */
+export function inShellModal(target) {
+  const el = /** @type {Element | null} */ (target);
+  if (!el || typeof el.closest !== 'function') return false;
+  return !!el.closest('[aria-modal="true"]') && !el.closest('.nx-window');
+}
+
 /** @param {EventTarget | null} target */
 export function isEditable(target) {
   let el = /** @type {HTMLElement | null} */ (target);
@@ -78,9 +89,13 @@ export function createShortcuts({ commands, log, store, activeScope, bus, apple 
   /**
    * @param {string} combo
    * @param {boolean} chordStart
+   * @param {boolean} [inModal]
    */
-  function candidates(combo, chordStart) {
-    const scope = activeScope();
+  function candidates(combo, chordStart, inModal = false) {
+    // A shell modal (dialog, palette, switcher) has the keyboard: the window behind it only
+    // looks focused, so its app shortcuts and window commands must not run.
+    const scope = inModal ? null : activeScope();
+    const override = inModal ? { appFocused: false, focusedApp: null } : undefined;
     /** @type {{ kind: 'direct', s: DirectShortcut }[]} */
     const app = [];
     /** @type {{ kind: 'direct', s: DirectShortcut }[]} */
@@ -96,7 +111,7 @@ export function createShortcuts({ commands, log, store, activeScope, bus, apple 
       const combos = bindingOf(id);
       if (!combos) continue;
       if (key(combos) === combo || (chordStart && combos.length === 2 && combos[0] === combo)) {
-        if (commands.isAvailable(id)) cmds.push({ kind: 'command', id, combos });
+        if (commands.isAvailable(id, override)) cmds.push({ kind: 'command', id, combos });
       }
     }
     return [...app, ...cmds, ...global];
@@ -124,7 +139,7 @@ export function createShortcuts({ commands, log, store, activeScope, bus, apple 
     pendingChord = null;
 
     const allowed = (/** @type {boolean} */ allowInInputs) => !inInput || allowInInputs || strong;
-    const matches = candidates(full, chordStart).filter((m) =>
+    const matches = candidates(full, chordStart, inShellModal(event.target)).filter((m) =>
       allowed(m.kind === 'direct' ? m.s.allowInInputs : false),
     );
     const exact = matches.find((m) => (m.kind === 'direct' ? key(m.s.combos) : key(m.combos)) === full);

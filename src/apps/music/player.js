@@ -46,6 +46,8 @@ export class AudioEngine {
    */
   constructor(options = {}) {
     this.options = options;
+    /** Object URL of the current track's blob. @type {string | null} */
+    this._objectUrl = null;
     /** @type {Track[]} */
     this.queue = [];
     this.currentIndex = -1;
@@ -308,8 +310,11 @@ export class AudioEngine {
 
     if (this.audioEl) {
       let src = track.url || '';
+      // One object URL at a time: the previous track's URL is released when the next one loads.
+      if (this._objectUrl) URL.revokeObjectURL(this._objectUrl);
+      this._objectUrl = null;
       if (!src && track.blob) {
-        src = URL.createObjectURL(track.blob);
+        src = this._objectUrl = URL.createObjectURL(track.blob);
       }
       this.audioEl.src = src;
       this.audioEl.playbackRate = this.playbackRate;

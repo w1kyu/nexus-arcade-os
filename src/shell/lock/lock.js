@@ -52,10 +52,14 @@ export function translator(messages) {
 }
 
 /** @param {import('../../services/profiles/profiles.js').PublicProfile} p @param {number} size */
-function avatar(p, size) {
+export function avatar(p, size) {
   const el = h('span', { class: 'nx-lock-avatar', style: { width: `${size}px`, height: `${size}px` } });
-  if (p.avatar.kind === 'image') el.append(h('img', { src: URL.createObjectURL(p.avatar.image), alt: '' }));
-  else el.innerHTML = identiconSvg(p.avatar.seed, p.accent, '#0b0e1a');
+  if (p.avatar.kind === 'image') {
+    // Every lock makes a new avatar: release its object URL once the image has loaded.
+    const src = URL.createObjectURL(p.avatar.image);
+    const release = () => URL.revokeObjectURL(src);
+    el.append(h('img', { src, alt: '', onload: release, onerror: release }));
+  } else el.innerHTML = identiconSvg(p.avatar.seed, p.accent, '#0b0e1a');
   return el;
 }
 

@@ -40,6 +40,14 @@ export async function mount(container, ctx, args = {}) {
 
   /** @type {PhotoItem[]} */
   let photos = [];
+  /** Every object URL this window made; released on close. @type {Set<string>} */
+  const objectUrls = new Set();
+  /** @param {Blob} blob */
+  const objectUrl = (blob) => {
+    const url = URL.createObjectURL(blob);
+    objectUrls.add(url);
+    return url;
+  };
   /** @type {'all' | 'favorites'} */
   let activeFilter = 'all';
   /** @type {'date' | 'name' | 'size'} */
@@ -278,7 +286,7 @@ export async function mount(container, ctx, args = {}) {
    * @returns {Promise<PhotoItem>}
    */
   async function createPhotoItem(blob, name, path) {
-    const url = URL.createObjectURL(blob);
+    const url = objectUrl(blob);
     let exif = null;
     if (/\.(jpg|jpeg)$/i.test(name)) {
       try {
@@ -631,8 +639,9 @@ export async function mount(container, ctx, args = {}) {
   // Set as wallpaper intent
   btnWallpaper.onclick = async () => {
     const photo = photos[activeViewerIndex];
-    if (photo && ctx.system?.settings) {
-      ctx.system.settings.set('system', 'wallpaper', photo.url);
+    // The wallpaper reads the file by its path ('image:<path>'); a blob URL dies with this window.
+    if (photo?.path && ctx.system?.settings) {
+      ctx.system.settings.set('system', 'wallpaper', `image:${photo.path}`);
       ctx.notifications.show({ title: 'Wallpaper Updated', body: `Set "${photo.name}" as desktop wallpaper` });
     }
   };
@@ -704,7 +713,9 @@ export async function mount(container, ctx, args = {}) {
       try {
         await ctx.fs.writeFile(photo.path, blob);
         photo.blob = blob;
-        photo.url = URL.createObjectURL(blob);
+        URL.revokeObjectURL(photo.url);
+        objectUrls.delete(photo.url);
+        photo.url = objectUrl(blob);
         mainImg.src = photo.url;
         renderGallery();
         closeEditor();
@@ -929,6 +940,8 @@ export async function mount(container, ctx, args = {}) {
   return {
     unmount() {
       closeViewer();
+      for (const url of objectUrls) URL.revokeObjectURL(url);
+      objectUrls.clear();
     },
   };
 }

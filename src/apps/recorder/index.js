@@ -365,12 +365,16 @@ export async function mount(container, ctx) {
     );
   }
 
+  /** Object URL the player plays; released on the next selection and on close. @type {string | null} */
+  let playerUrl = null;
+
   function selectRecording(index) {
     if (index < 0 || index >= recordings.length || !player) return;
     selectedRecordingIndex = index;
     renderRecordingsList();
     const rec = recordings[index];
-    const url = URL.createObjectURL(rec.blob);
+    if (playerUrl) URL.revokeObjectURL(playerUrl);
+    const url = (playerUrl = URL.createObjectURL(rec.blob));
     player.src = url;
     player.playbackRate = playbackSpeed;
 
@@ -405,6 +409,8 @@ export async function mount(container, ctx) {
     a.href = URL.createObjectURL(rec.blob);
     a.download = rec.name;
     a.click();
+    // The download has started with the click; the URL is not needed after it.
+    setTimeout(() => URL.revokeObjectURL(a.href), 0);
   };
 
   btnTrim.onclick = async () => {
@@ -439,6 +445,7 @@ export async function mount(container, ctx) {
     unmount() {
       stopRecording();
       if (player) player.pause();
+      if (playerUrl) URL.revokeObjectURL(playerUrl);
       if (animFrameId) cancelAnimationFrame(animFrameId);
     },
   };

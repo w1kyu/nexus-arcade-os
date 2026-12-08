@@ -81,7 +81,8 @@ How: a fresh clone with `npm ci`, all gates, a read of the window manager, the l
 - [ ] [P2] Same late-stream check after `getUserMedia`/`getDisplayMedia` in Recorder and Screen Recorder.
 - [x] [P2] L6 close `AudioContext`s (Synth unmount, Screen Recorder stop/unmount). — _Done: Synth closes its context on unmount; Screen Recorder keeps the mic mixer and closes it on stop, unmount and a failed start. Test: `audio-close.test.js`._
 - [x] [P2] L7 wallpaper: generation counter in `apply()`, anchored settings regex, revoke the previous object URL. — _Done: `apply()` and `showImage()` drop results of an older generation (no object URL is created for them); the slideshow timer starts before the first image loads; the settings regex is anchored, and Fit/Dim/Blur only restyle (`applyLook()`). Test: `wallpaper.test.js`._
-- [ ] [P3] L8 revoke object URLs on replace and in cleanup.
+- [x] [P3] L8 revoke object URLs on replace and in cleanup. — _Done: Music keeps one URL (the current track), Recorder revokes the player URL on the next pick and on close and the download URL after the click, Photos tracks its URLs and revokes them on close, the lock avatar revokes after load. Test: `object-urls.test.js`._
+  _Found while fixing:_ Photos "Set as wallpaper" stored a blob URL, which the wallpaper does not read; it now stores `image:<path>`.
 - [ ] [P3] L9 window pointer listeners get `{ signal: ctx.signal }`.
 - [ ] [P2] ESLint guard: `window`/`document.addEventListener` without options and bare `setInterval` in `src/apps/**`; the message names `ctx.signal` / `ctx.timers`.
 

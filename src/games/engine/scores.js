@@ -14,10 +14,13 @@ export class GameScoreService {
   /**
    * @param {string} appId e.g. 'nexus.snake'
    * @param {import('../../kernel/types').AppContext} [ctx]
+   * @param {object} [options]
+   * @param {string[]} [options.lowerIsBetter] modes where the lowest score is best (times in ms)
    */
-  constructor(appId, ctx) {
+  constructor(appId, ctx, { lowerIsBetter = [] } = {}) {
     this.appId = appId;
     this.ctx = ctx;
+    this.lowerIsBetter = new Set(lowerIsBetter);
   }
 
   /**
@@ -29,7 +32,7 @@ export class GameScoreService {
   }
 
   /**
-   * Gets top 10 scores for a given mode
+   * Gets top 10 scores for a given mode, best first (submitScore stores them in that order)
    * @param {string} [mode]
    * @returns {Promise<HighScoreEntry[]>}
    */
@@ -50,7 +53,7 @@ export class GameScoreService {
   }
 
   /**
-   * Adds a new score entry, keeps top 10 sorted descending.
+   * Adds a new score entry, keeps the top 10 sorted best first.
    * Returns { rank: number, isNewHigh: boolean } (rank is 1-indexed, or 0 if not in top 10).
    * @param {number} score
    * @param {string} [mode]
@@ -59,9 +62,13 @@ export class GameScoreService {
    * @param {Record<string, any>} [options.details]
    */
   async submitScore(score, mode = 'classic', { name = 'Player', details } = {}) {
-    const list = await this.getLeaderboard(mode);
-    const prevBest = list.length > 0 ? list[0].score : 0;
-    const isNewHigh = score > prevBest;
+    const lower = this.lowerIsBetter.has(mode);
+    /** @param {HighScoreEntry} a @param {HighScoreEntry} b */
+    const bestFirst = (a, b) => (lower ? a.score - b.score : b.score - a.score);
+    // Sorting first also repairs a list stored in the wrong order by an older version.
+    const list = (await this.getLeaderboard(mode)).sort(bestFirst);
+    const best = list[0]?.score;
+    const isNewHigh = best === undefined ? score > 0 || lower : lower ? score < best : score > best;
 
     const entry = {
       score,
@@ -72,7 +79,7 @@ export class GameScoreService {
     };
 
     list.push(entry);
-    list.sort((a, b) => b.score - a.score);
+    list.sort(bestFirst);
     const top10 = list.slice(0, 10);
     const rank = top10.indexOf(entry) + 1;
 
@@ -87,9 +94,9 @@ export class GameScoreService {
       }
     }
 
-    // Award XP based on score (capped at 50 XP per run)
+    // Award XP based on score (capped at 50 XP per run); a time earns the minimum, as slower is not better
     if (this.ctx?.achievements?.award) {
-      const xpEarned = Math.min(50, Math.max(5, Math.floor(score / 50)));
+      const xpEarned = lower ? 5 : Math.min(50, Math.max(5, Math.floor(score / 50)));
       await this.ctx.achievements.award(xpEarned);
     }
 

@@ -1,6 +1,9 @@
 // @ts-check
 // Human benchmark percentile benchmarks and statistical distributions
 
+/** Tests scored in milliseconds, where the lowest score is the best. */
+export const LOWER_IS_BETTER = ['classic', 'aim', 'choice'];
+
 /**
  * Computes human population percentile (0 to 100) based on typical human cognitive data.
  * @param {'classic' | 'aim' | 'sequence' | 'number' | 'visual' | 'choice'} testType

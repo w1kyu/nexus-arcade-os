@@ -127,8 +127,8 @@ export async function mount(container, ctx) {
     if (history.length > 10) history.shift();
 
     board = res.board;
-    score += res.score;
-    if (res.score > 0) {
+    score += res.scoreGained;
+    if (res.scoreGained > 0) {
       audio.play('coin');
       scores.unlockAchievement('2048_first_merge');
     } else {

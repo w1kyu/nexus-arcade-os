@@ -70,6 +70,27 @@ test.describe('desktop', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
+  test('a minimized window and an empty current workspace survive a reload', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startNexus(page);
+    await expect(welcome(page)).toBeFocused();
+
+    // Phase 15 W1: the restore used to unminimize every window.
+    await pressMod(page, 'm');
+    await expect(windows(page).first()).toHaveClass(/is-minimized/);
+    await reloadDesktop(page);
+    await expect(windows(page)).toHaveCount(1);
+    await expect(windows(page).first()).toHaveClass(/is-minimized/);
+
+    // ... and moved the view to the workspace of the last restored window.
+    await pressMod(page, '4');
+    await expect(page.locator('.nx-workspace.is-current')).toHaveAttribute('data-index', '3');
+    await reloadDesktop(page);
+    await expect(page.locator('.nx-workspace.is-current')).toHaveAttribute('data-index', '3');
+    await expect(windows(page).first()).toHaveClass(/is-minimized/);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
   test('mouse: drag to snap, add a widget from the desktop menu; restored after reload', async ({ page }) => {
     const errors = collectErrors(page);
     await startNexus(page);

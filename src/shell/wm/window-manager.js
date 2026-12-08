@@ -30,6 +30,7 @@ import './wm.css';
  * @property {WindowState} state
  * @property {Zone | null} zone
  * @property {boolean} minimized
+ * @property {Animation | null} [minimizing]  running minimize animation (minimized is set when it ends)
  * @property {number} workspace
  * @property {number | null} badge
  * @property {import('../../kernel/types.js').AppMenu[] | null} menu  top-bar app menus (ctx.window.setMenu)
@@ -232,7 +233,7 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
     const w = windows.get(id);
     if (!w) return;
     if (w.workspace !== current) switchWorkspace(w.workspace);
-    if (w.minimized) unminimize(w);
+    if (w.minimized || w.minimizing) unminimize(w);
     raise(w);
     for (const other of windows.values()) other.el.classList.toggle('is-focused', other === w);
     mru = [id, ...mru.filter((x) => x !== id)];
@@ -281,9 +282,10 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
 
   /** @param {Win} w */
   function minimize(w) {
-    if (w.minimized) return;
+    if (w.minimized || w.minimizing) return;
     const target = dockIconRect(w.appId);
     const finish = () => {
+      w.minimizing = null;
       w.minimized = true;
       apply(w);
       sys().lifecycle.get(w.id) && sys().lifecycle.suspend(w.id, 'minimized');
@@ -303,11 +305,24 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
         { duration: tokenMs('--dur-med', 220) + 40, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' },
       );
       anim.onfinish = finish;
+      w.minimizing = anim;
     } else finish();
+  }
+
+  /** Stops a running minimize animation: the window stays where it is. @param {Win} w */
+  function cancelMinimize(w) {
+    const anim = w.minimizing;
+    if (!anim) return false;
+    w.minimizing = null;
+    anim.onfinish = null;
+    anim.cancel();
+    return true;
   }
 
   /** @param {Win} w */
   function unminimize(w) {
+    // Still animating towards the dock: the window was never hidden, so stopping is enough.
+    if (cancelMinimize(w)) return;
     if (!w.minimized) return;
     w.minimized = false;
     apply(w);
@@ -783,6 +798,7 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
       const w = windows.get(instanceId);
       if (!w) return;
       windows.delete(instanceId);
+      cancelMinimize(w);
       mru = mru.filter((x) => x !== instanceId);
       const remove = () => w.el.remove();
       if (motion() !== 'off' && !w.minimized && w.el.animate) {

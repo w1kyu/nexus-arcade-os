@@ -62,6 +62,19 @@ export async function mount(container, ctx) {
   // Initial boolean computation
   updateBooleanLab();
 
+  /**
+   * Runs a save, load or export. A returned path is shown as "Saved to", an error as a notification.
+   * @param {() => Promise<string | null | void>} run
+   */
+  async function fileAction(run) {
+    try {
+      const path = await run();
+      if (typeof path === 'string') ctx.notify({ title: t('controls.saved', { path }) });
+    } catch (err) {
+      ctx.notify({ title: t('controls.failed'), body: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
   function renderView() {
     contentArea.innerHTML = '';
     if (activeTab === 'circuits') {
@@ -155,32 +168,36 @@ export async function mount(container, ctx) {
     });
 
     const saveBtn = h('button', { class: 'nx-cs-btn' }, t('controls.save'));
-    saveBtn.addEventListener('click', async () => {
-      const path = await saveStateToVfs(ctx, 'circuits', { components, wires });
-      if (path) ctx.notify?.({ title: 'Saved Circuit', message: path });
-    });
+    saveBtn.addEventListener('click', () =>
+      fileAction(async () => {
+        const path = await ctx.dialog.saveFile({ suggestedName: 'circuit.csstate' });
+        if (typeof path !== 'string') return;
+        await saveStateToVfs(ctx.fs, path, { components, wires });
+        return path;
+      }),
+    );
 
     const loadBtn = h('button', { class: 'nx-cs-btn' }, t('controls.load'));
-    loadBtn.addEventListener('click', async () => {
-      const state = await loadStateFromVfs(ctx, 'circuits');
-      if (state?.components && state?.wires) {
+    loadBtn.addEventListener('click', () =>
+      fileAction(async () => {
+        const path = await ctx.dialog.openFile({ accept: ['.csstate'] });
+        if (typeof path !== 'string') return;
+        const state = await loadStateFromVfs(ctx.fs, path);
+        if (!Array.isArray(state?.components) || !Array.isArray(state?.wires)) throw new Error(t('controls.invalid'));
         components = state.components;
         wires = state.wires;
         truthTableResult = null;
         simulateCircuit(components, wires);
         renderCircuitCanvas();
         renderCircuitSidebar();
-      }
-    });
+      }),
+    );
 
     const pngBtn = h('button', { class: 'nx-cs-btn' }, t('controls.exportPng'));
-    pngBtn.addEventListener('click', () => exportPng(canvasWrap, 'circuit.png'));
+    pngBtn.addEventListener('click', () => fileAction(() => exportPng(svgEl, 'circuit.png', ctx.fs)));
 
     const svgBtn = h('button', { class: 'nx-cs-btn' }, t('controls.exportSvg'));
-    svgBtn.addEventListener('click', () => {
-      const svg = canvasWrap.querySelector('svg');
-      if (svg) exportSvg(svg, 'circuit.svg');
-    });
+    svgBtn.addEventListener('click', () => fileAction(() => exportSvg(svgEl, 'circuit.svg', ctx.fs)));
 
     toolbar.append(presetSelect, addSelect, tableBtn, clearBtn, saveBtn, loadBtn, pngBtn, svgBtn);
     canvasWrap.append(toolbar);

@@ -3,6 +3,7 @@ import { h, icon } from '../../ui/dom.js';
 import {
   VisualizerEngine,
   exportPng,
+  exportSvg,
   loadStateFromVfs,
   renderVisualizerControls,
   saveStateToVfs,
@@ -18,6 +19,19 @@ export async function mount(container, ctx) {
   let activeMachine = { ...TURING_PRESETS.binaryIncrement };
   let inputTapeStr = activeMachine.defaultInput;
   let stepLimit = 2000;
+
+  /**
+   * Runs a save, load or export. A returned path is shown as "Saved to", an error as a notification.
+   * @param {() => Promise<string | null | void>} run
+   */
+  async function fileAction(run) {
+    try {
+      const path = await run();
+      if (typeof path === 'string') ctx.notify({ title: t('controls.saved', { path }) });
+    } catch (err) {
+      ctx.notify({ title: t('controls.failed'), body: err instanceof Error ? err.message : String(err) });
+    }
+  }
 
   // Runtime State
   let currentHead = 0;
@@ -141,14 +155,10 @@ export async function mount(container, ctx) {
     { class: 'nx-cs-btn', title: t('controls.exportPng') },
     icon('camera', { size: 14 }),
   );
-  exportPngBtn.addEventListener('click', () => {
-    exportPng(tapePane, 'turing_tape.png', ctx.fs);
-  });
+  exportPngBtn.addEventListener('click', () => fileAction(() => exportPng(tapePane, 'turing_tape.png', ctx.fs)));
 
   const exportSvgBtn = h('button', { class: 'nx-cs-btn', title: t('controls.exportSvg') }, icon('image', { size: 14 }));
-  exportSvgBtn.addEventListener('click', () => {
-    exportPng(tapePane, 'turing_tape.png', ctx.fs);
-  });
+  exportSvgBtn.addEventListener('click', () => fileAction(() => exportSvg(tapePane, 'turing_tape.svg', ctx.fs)));
 
   controlsRow.append(presetSelect, inputLabel, tapeInput, resetBtn, saveBtn, loadBtn, exportPngBtn, exportSvgBtn);
   header.append(controlsRow);

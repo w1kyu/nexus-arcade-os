@@ -11,7 +11,9 @@
     "save": "Save State",
     "load": "Load State",
     "exportPng": "Export PNG",
-    "exportSvg": "Export SVG"
+    "exportSvg": "Export SVG",
+    "saved": "Saved to {path}",
+    "failed": "Could not save or open the file"
   },
   "info": {
     "title": "Machine State",

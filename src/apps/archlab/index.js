@@ -122,6 +122,19 @@ export async function mount(container, ctx) {
     renderCpuViews();
   }
 
+  /**
+   * Runs a save, load or export. A returned path is shown as "Saved to", an error as a notification.
+   * @param {() => Promise<string | null | void>} run
+   */
+  async function fileAction(run) {
+    try {
+      const path = await run();
+      if (typeof path === 'string') ctx.notify({ title: t('controls.saved', { path }) });
+    } catch (err) {
+      ctx.notify({ title: t('controls.failed'), body: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
   function renderView() {
     content.innerHTML = '';
     if (activeTab === 'numbers') {
@@ -455,26 +468,34 @@ export async function mount(container, ctx) {
     });
 
     const saveBtn = h('button', { class: 'nx-cs-btn' }, t('controls.save'));
-    saveBtn.addEventListener('click', async () => {
-      const path = await saveStateToVfs(ctx, 'archlab', {
-        asmCode,
-        registers: { A: cpu.A, B: cpu.B, C: cpu.C, PC: cpu.PC, SP: cpu.SP },
-      });
-      if (path) ctx.notify?.({ title: 'Saved State', message: path });
-    });
+    saveBtn.addEventListener('click', () =>
+      fileAction(async () => {
+        const path = await ctx.dialog.saveFile({ suggestedName: 'program.csstate' });
+        if (typeof path !== 'string') return;
+        if (editorTextarea) asmCode = editorTextarea.value;
+        await saveStateToVfs(ctx.fs, path, {
+          asmCode,
+          registers: { A: cpu.A, B: cpu.B, C: cpu.C, PC: cpu.PC, SP: cpu.SP },
+        });
+        return path;
+      }),
+    );
 
     const loadBtn = h('button', { class: 'nx-cs-btn' }, t('controls.load'));
-    loadBtn.addEventListener('click', async () => {
-      const state = await loadStateFromVfs(ctx, 'archlab');
-      if (state?.asmCode) {
+    loadBtn.addEventListener('click', () =>
+      fileAction(async () => {
+        const path = await ctx.dialog.openFile({ accept: ['.csstate'] });
+        if (typeof path !== 'string') return;
+        const state = await loadStateFromVfs(ctx.fs, path);
+        if (typeof state?.asmCode !== 'string') throw new Error(t('controls.invalid'));
         asmCode = state.asmCode;
         if (editorTextarea) editorTextarea.value = asmCode;
         resetCpuState();
-      }
-    });
+      }),
+    );
 
     const pngBtn = h('button', { class: 'nx-cs-btn' }, t('controls.exportPng'));
-    pngBtn.addEventListener('click', () => exportPng(wrap, 'cpu-state.png'));
+    pngBtn.addEventListener('click', () => fileAction(() => exportPng(split, 'cpu-state.png', ctx.fs)));
 
     controlsRow.append(presetSelect, assembleBtn, saveBtn, loadBtn, pngBtn);
     wrap.append(controlsRow);

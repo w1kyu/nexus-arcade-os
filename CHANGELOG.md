@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Save State in Automata, Data Structures, Pathfinding, Graph Lab, Turing Machine and Sorting works again: it wrote to `/home/documents`, which does not exist. Save As in Write, Paint, Whiteboard and Mind Map suggests your Documents folder.
 - A window that is restored, focused or closed while it minimizes no longer disappears afterwards or moves the focus.
 - Tapping Ctrl (⌘ on a Mac) on the lock screen no longer opens the launcher behind it.
+- The window switcher (Alt+`) no longer breaks when a window in its list closes, and it closes when the browser window loses focus.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

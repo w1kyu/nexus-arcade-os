@@ -67,7 +67,7 @@ How: a fresh clone with `npm ci`, all gates, a read of the window manager, the l
 - [x] [P1] W4 shortcuts under a shell modal. — _Done: `inShellModal()` in `shortcuts.js`; while the focus is in `[aria-modal="true"]` outside a window, only global shortcuts run, and `when` checks see no focused app (`commands.isAvailable(id, override)`). Test: `shortcuts-modal.test.js`._
 - [x] [P2] W6 minimize animation race: keep the `Animation` on the window, cancel it on unminimize/focus/close. — _Done: `w.minimizing` holds the animation; `cancelMinimize()` runs in unminimize, focus and close, and a second minimize during the animation does nothing. Test: `window-manager.test.js` (fake `animate`, unminimize/focus/close during the animation)._
 - [x] [P2] W7 no launcher on the lock screen. — _Done: `shortcuts.enabled` is readable; the Mod tap only counts while it is true. Test: `launcher-lock.test.js`._
-- [ ] [P2] W8 switcher: filter closed windows, cancel on blur.
+- [x] [P2] W8 switcher: filter closed windows, cancel on blur. — _Done: `render()` drops closed windows (and runs on `window:closed`); window `blur` cancels. Test: `switcher.test.js`._
 - [ ] [P2] e2e: minimize, reload, still minimized; empty workspace 4 current, reload, workspace 4.
 
 ## 15.3 Leaks and media

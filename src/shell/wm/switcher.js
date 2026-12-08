@@ -45,6 +45,10 @@ export function createSwitcher(shell) {
   }
 
   function render() {
+    // A window can close while the switcher is open (Alt+W, an app that quits itself).
+    order = order.filter((id) => wm.get(id));
+    if (!order.length) return cancel();
+    index = Math.min(index, order.length - 1);
     replace(
       list,
       ...order.map((id, i) => {
@@ -126,6 +130,9 @@ export function createSwitcher(shell) {
     },
     true,
   );
+  // Alt released outside the page never reaches the keyup handler: give up instead.
+  addEventListener('blur', () => isOpen() && cancel());
+  sys.bus.on('window:closed', () => isOpen() && render());
   backdrop.addEventListener('pointerdown', (e) => e.target === backdrop && cancel());
 
   registerCommand(sys, {

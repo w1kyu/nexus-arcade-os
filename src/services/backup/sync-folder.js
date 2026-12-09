@@ -46,7 +46,9 @@ async function removeFile(rootDirHandle, relPath) {
 }
 
 /**
- * Recursively lists files in a FileSystemDirectoryHandle (skipping hidden .nexus-* sync metadata).
+ * Recursively lists files in a FileSystemDirectoryHandle. It skips the sync metadata, .DS_Store
+ * and top-level dot entries: the VFS side skips those too, or a pulled dotfile would look
+ * deleted in the VFS on the next sync.
  * @param {any} dirHandle
  * @param {string} [prefix]
  * @returns {Promise<Map<string, { handle: any, lastModified: number, size: number }>>}
@@ -55,7 +57,7 @@ export async function scanDirectoryHandle(dirHandle, prefix = '') {
   /** @type {Map<string, { handle: any, lastModified: number, size: number }>} */
   const out = new Map();
   for await (const [name, entry] of dirHandle.entries()) {
-    if (name === SYNC_STATE_FILE || name === '.DS_Store') continue;
+    if (name === SYNC_STATE_FILE || name === '.DS_Store' || (!prefix && name.startsWith('.'))) continue;
     const rel = prefix ? `${prefix}/${name}` : name;
     if (entry.kind === 'directory') {
       const sub = await scanDirectoryHandle(entry, rel);
@@ -169,9 +171,7 @@ export function createSyncFolder({ vfs, pickDirectory }) {
         vfsFiles.set(rel, { path: n.path, modifiedAt: n.modified ?? n.created ?? 0, size: n.size ?? 0 });
       }
 
-      // Top-level dot entries are skipped on both sides (the VFS side above), or a pulled
-      // dotfile would look deleted in the VFS on the next sync.
-      const allRel = new Set([...vfsFiles.keys(), ...[...diskFiles.keys()].filter((rel) => !rel.startsWith('.'))]);
+      const allRel = new Set([...vfsFiles.keys(), ...diskFiles.keys()]);
       let pushed = 0;
       let pulled = 0;
       let deleted = 0;

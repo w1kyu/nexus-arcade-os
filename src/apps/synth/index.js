@@ -454,7 +454,8 @@ export async function mount(container, ctx) {
 
   function playNote(midi) {
     if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume();
+      // Rejects when the window closes (and closes the context) before the resume finishes; nothing to do then.
+      audioCtx.resume().catch(() => {});
     }
     if (arpeggiator.enabled) {
       arpeggiator.addNote(midi);

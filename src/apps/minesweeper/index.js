@@ -139,7 +139,7 @@ export async function mount(container, ctx) {
           () => {
             if (!board.gameOver) faceBtn.textContent = '🙂';
           },
-          { once: true },
+          { once: true, signal: ctx.signal },
         );
 
         // Click / Dig

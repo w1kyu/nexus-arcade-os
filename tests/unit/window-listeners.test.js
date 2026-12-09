@@ -52,6 +52,7 @@ const APPS = [
   'nexus.nonogram',
   'nexus.life',
   'nexus.runner',
+  'nexus.minesweeper',
 ];
 
 describe('window listeners are removed on close', () => {

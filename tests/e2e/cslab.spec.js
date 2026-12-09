@@ -80,23 +80,29 @@ test.describe('Phase 8 — CS Lab Educational Tools', () => {
     const errors = collectErrors(page);
     await startNexus(page);
     await page.keyboard.press('Escape');
-    const toast = (/** @type {string} */ file) =>
-      page.locator('.nx-toast', { hasText: new RegExp(`Saved to /home/[^/]+/Pictures/${file.replace('.', '\\.')}`) });
+    // At most two toasts show at once and the rest wait in a queue, so dismiss each one after checking it.
+    const expectSaved = async (/** @type {string} */ file) => {
+      const toast = page.locator('.nx-toast', {
+        hasText: new RegExp(`Saved to /home/[^/]+/Pictures/${file.replace('.', '\\.')}`),
+      });
+      await expect(toast).toBeVisible();
+      await toast.getByRole('button', { name: 'Dismiss' }).click();
+    };
 
     const circuitsWin = await openAppFromPalette(page, 'Logic Circuit', 'nexus.circuits');
     await circuitsWin.getByRole('button', { name: 'Export PNG' }).click();
-    await expect(toast('circuit.png')).toBeVisible();
+    await expectSaved('circuit.png');
 
     const archWin = await openAppFromPalette(page, 'Number & CPU', 'nexus.archlab');
     await archWin.locator('.nx-archlab-header button', { hasText: /CPU/ }).first().click();
     await archWin.getByRole('button', { name: 'Export PNG' }).click();
-    await expect(toast('cpu-state.png')).toBeVisible();
+    await expectSaved('cpu-state.png');
 
     const turingWin = await openAppFromPalette(page, 'Turing', 'nexus.turing');
     await turingWin.getByRole('button', { name: 'Export PNG' }).click();
-    await expect(toast('turing_tape.png')).toBeVisible();
+    await expectSaved('turing_tape.png');
     await turingWin.getByRole('button', { name: 'Export SVG' }).click();
-    await expect(toast('turing_tape.svg')).toBeVisible();
+    await expectSaved('turing_tape.svg');
 
     expect(errors).toEqual([]);
   });

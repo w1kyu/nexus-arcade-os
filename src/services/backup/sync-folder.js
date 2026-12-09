@@ -147,7 +147,12 @@ export function createSyncFolder({ vfs, pickDirectory }) {
       currentHandle = target;
 
       const base = vfs.home.endsWith('/') ? vfs.home : `${vfs.home}/`;
-      const prevState = await readSyncState(target);
+      // The state file lives in the folder, so another profile or browser may have written it.
+      // Its entries only prove a delete when they came from this VFS (same home folder id).
+      const owner = (await vfs.stat(vfs.home))?.id ?? null;
+      const saved = await readSyncState(target);
+      const sameOwner = owner !== null && saved.owner === owner;
+      const prevState = saved.files && typeof saved.files === 'object' ? saved.files : saved;
       const nextState = /** @type {Record<string, { vfsModified: number, diskModified: number, size: number }>} */ ({});
 
       const diskFiles = await scanDirectoryHandle(target);
@@ -210,7 +215,7 @@ export function createSyncFolder({ vfs, pickDirectory }) {
         // A file on one side only is new there, or was deleted on the other side since the
         // last sync (it has a state entry). A delete wins unless the file changed since then.
         if (vf && !df) {
-          if (prev && vf.modifiedAt === prev.vfsModified && vf.size === prev.size) {
+          if (sameOwner && prev && vf.modifiedAt === prev.vfsModified && vf.size === prev.size) {
             await vfs.trash(vf.path);
             deleted++;
           } else {
@@ -219,7 +224,7 @@ export function createSyncFolder({ vfs, pickDirectory }) {
           continue;
         }
         if (!vf && df) {
-          if (prev && df.lastModified === prev.diskModified && df.size === prev.size) {
+          if (sameOwner && prev && df.lastModified === prev.diskModified && df.size === prev.size) {
             await removeFile(target, rel);
             deleted++;
           } else {
@@ -264,7 +269,7 @@ export function createSyncFolder({ vfs, pickDirectory }) {
         }
       }
 
-      await writeSyncState(target, nextState);
+      await writeSyncState(target, { owner, files: nextState });
       lastSummary = {
         at: Date.now(),
         folderName: String(target.name ?? 'Sync Folder'),

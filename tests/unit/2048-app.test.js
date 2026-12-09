@@ -17,6 +17,9 @@ describe('2048 window', () => {
   it('keeps a numeric score that grows by the merged tiles', { timeout: 20000 }, async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
+    // The first merge unlocks an achievement; its writes must finish before afterEach closes the database.
+    const unlocked = [];
+    system.bus.on('achievement:unlocked', (e) => unlocked.push(e.id));
     await system.lifecycle.launch('nexus.2048');
     await vi.waitFor(() => expect(document.querySelector('.nx-2048-app .nx-val-score')).not.toBeNull());
     const scoreEl = /** @type {HTMLElement} */ (document.querySelector('.nx-2048-app .nx-val-score'));
@@ -40,5 +43,6 @@ describe('2048 window', () => {
       }
     }
     expect(merged).toBe(true);
+    await vi.waitFor(() => expect(unlocked).toContain('2048_first_merge'));
   });
 });

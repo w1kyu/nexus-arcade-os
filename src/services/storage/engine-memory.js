@@ -22,7 +22,7 @@ import {
 
 /** @typedef {{ key: Key, value: any }} Entry */
 /** @typedef {{ schema: StoreSchema, records: Map<string, Entry>, nextKey: number }} StoreState */
-/** @typedef {{ stores: Map<string, StoreState>, tail: Promise<unknown> }} DbState */
+/** @typedef {{ stores: Map<string, StoreState>, tail: Promise<unknown>, deleted?: boolean }} DbState */
 
 /**
  * Snapshot format used by persistence adapters.
@@ -83,7 +83,11 @@ export function createMemoryEngine({ persistence } = {}) {
     async deleteDatabase(name) {
       for (const db of handles.get(name) ?? []) db.close();
       handles.delete(name);
+      // Queued transactions see `deleted` and fail; the running one finishes before the removal.
+      const state = databases.get(name);
+      if (state) state.deleted = true;
       databases.delete(name);
+      await state?.tail;
       await persistence?.remove(name);
     },
 
@@ -120,6 +124,7 @@ function createDatabase(name, state, persistence) {
       if (!state.stores.has(s)) return Promise.reject(new StorageError('NotFoundError', `No object store "${s}"`));
     }
     const run = async () => {
+      if (state.deleted) throw new StorageError('InvalidStateError', `Database "${name}" was deleted`);
       /** @type {Map<string, StoreState>} */
       const working = new Map();
       /** @param {string} storeName @param {boolean} write */

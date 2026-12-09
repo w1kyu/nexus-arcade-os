@@ -236,6 +236,28 @@ describe.each(Object.keys(engines))('%s engine', (kind) => {
     expect(await fresh.count('notes')).toBe(0);
     expect(await fresh.count('kv')).toBe(0);
   });
+
+  it('writes in flight or queued when the database is deleted do not bring it back', async () => {
+    const { make, engine, db } = await setup();
+    await db.put('notes', note('a'));
+    /** @type {() => void} */
+    let release = () => {};
+    const gate = new Promise((resolve) => (release = () => resolve(undefined)));
+    const inFlight = db
+      .transaction('notes', 'readwrite', async (tx) => {
+        await gate;
+        await tx.put('notes', note('b'));
+      })
+      .catch((e) => e);
+    const queued = db.put('notes', note('c')).catch((e) => e);
+    const deleting = engine.deleteDatabase('test');
+    release();
+    await Promise.all([deleting, inFlight, queued]);
+    // A new engine reads the persisted state again (localStorage), like a reload.
+    expect(await make().databases()).not.toContain('test');
+    const fresh = await make().open('test', schema);
+    expect(await fresh.count('notes')).toBe(0);
+  });
 });
 
 describe('localStorage engine quota', () => {

@@ -630,6 +630,7 @@ export async function mount(hostElement, ctx, args = {}) {
       video.pause();
       savePositions();
       if (hideControlsTimer) clearTimeout(hideControlsTimer);
+      for (const entry of playlist) if (entry.blob) URL.revokeObjectURL(entry.url);
     },
   };
 }

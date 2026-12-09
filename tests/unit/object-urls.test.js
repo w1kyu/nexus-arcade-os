@@ -78,6 +78,21 @@ describe('object URLs are revoked', () => {
     expect(live.size).toBe(0);
   });
 
+  it('Video releases its playlist URLs on close', { timeout: 20000 }, async () => {
+    stubBrowserGaps();
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+    ({ system } = await bootAllApps());
+    const dir = `${system.vfs.home}/Videos`;
+    await system.vfs.writeFile(`${dir}/a.webm`, new Blob(['x'], { type: 'video/webm' }), { createParents: true });
+    const live = trackUrls();
+    const id = await system.lifecycle.launch('nexus.video');
+    await vi.waitFor(() => expect(live.size).toBeGreaterThan(0));
+    await system.lifecycle.close(id, { force: true });
+    expect(live.size).toBe(0);
+  });
+
   it('the lock screen avatar releases its URL once the image loaded', () => {
     const live = trackUrls();
     const el = avatar(

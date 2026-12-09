@@ -2,8 +2,9 @@
 
 ## Status
 
-- **Current phase:** 15 — Hardening (`specs/15-hardening.md`) — 15.0–15.3 partly done, `v1.1.1` versioned (not tagged).
-- **Next step:** Owner review of branch `phase-15-hardening`; then the open 15.x items (P3, W6–W8, L6–L9, the bugs found in the phase 8/9 check) or the `v1.2.0` feature wave.
+- **Current phase:** 15 — Hardening (`specs/15-hardening.md`) — done; `v1.1.1` released 2026-12-09 (tag `v1.1.1`, GitHub Release with `nexus-lite.html`).
+- **Next step:** The follow-ups under Known issues (Camera audio/i18n, review nits H5–H7, H11, H12, WebKit flake), then the `v1.2.0` feature wave.
+- **Phase 15 (`v1.1.1`) release verification (2026-12-09):** PR #1 rebase-merged to `main`; CI green on Chromium (158 unit test files, 1,257 tests; `web` + `web-mobile` + `lite` 60 passed / 51 skipped), Firefox and WebKit (`web` + `lite` 47 passed / 9 skipped each); fresh clone `npm ci` + lint + typecheck + unit tests + build green on the release commit; initial JS `166.2 kB` gzipped (≤ 200 KB); Lite `7.07 MB` (< 8.00 MB).
 - **Phase 15 (`v1.1.1`) verification (round 2, 2026-12-08):** after `npm ci`, 158 unit test files (1,247 tests) passing; `npm run lint` (with the new listener/interval guard) and `npm run typecheck` clean (0 missing i18n keys, token ratchet at baseline); Playwright `web` + `web-mobile` + `lite` 60 passed / 51 skipped (Chromium, local); Firefox/WebKit and CI not run (branch not pushed); initial JS `164.8 kB` gzipped (≤ 200 KB); single-file Lite build `7.07 MB` (< 8.00 MB). Open in spec 15: Camera audio-only-in-video-mode + i18n strings, and the tag/release.
 - **Phase 14 (`v1.1.0`) verification:** 139 unit test files (1,169 tests) passing; `npm run lint` (0 missing i18n keys, token ratchet at target: colors `1,813 → 169` game art, app-local control classes `101 → 0`, literal font sizes `464 → 17`); `npm run ux:shots` 0 errors and **0 axe serious/critical findings across all 91 apps** (down from 68); CI green across Chromium, Firefox, and WebKit; live e2e (`test:live`) 56 passed; Live Lighthouse Desktop `100 / 100 / 100 / 100`, Mobile `95–98` Perf (`TBT 0 ms`); initial JS `163.0 kB` gzipped (≤ 200 KB); single-file Lite build `7.05 MB` (< 8.00 MB).
 - **Phase 14.1 verification:** 137 unit test files (1,096 tests) passing; `npm run lint` incl. the extended i18n check (0 missing, now also code→message keys); Playwright `web` + `web-mobile` + `lite` 47 passed / 38 skipped; `web-webkit` changed specs 12 passed / 4 skipped; Firefox not run locally (browser cannot start in the agent sandbox); CI run `43659186226` for `6fe46cb` green on Chromium, Firefox and WebKit.
@@ -122,8 +123,9 @@ Recorded per NEXUS_BRIEF.md §2.4. Newest last.
 
 ## Known issues
 
-- 2048: the score is `NaN` after the first move (`res.score` vs `scoreGained`). Open in `specs/15-hardening.md`.
-- Reaction Trainer: the leaderboard keeps the slowest time for the millisecond tests (`GameScoreService` keeps the highest values). Open in `specs/15-hardening.md`.
+- Camera asks for the microphone in photo mode; its error strings are not in `i18n/`. Open in `specs/15-hardening.md` 15.3.
+- Review nits H5–H7, H11, H12 from the PR #1 review (phase 15) stay open.
+- WebKit e2e flake: `tests/e2e/phase13.spec.js:80` (theme editor) fails now and then; it also failed before phase 15.
 - `npm audit`: 3 high-severity advisories in `braces` (via `micromatch` ← `vite-plugin-singlefile`). Build-time only, patterns are our own; no patched `braces` exists and the suggested fix downgrades the plugin to 0.9. Re-check when the plugin updates.
 
 ## Checklist
@@ -1194,10 +1196,10 @@ Every item from every spec, grouped by phase. Untagged items inherit the priorit
 **15.1 Data integrity**
 
 - [x] [P1] P1 backup merge maps folder ids, so merged files show in listings. — _`backup-conflicts.test.js`._
-- [x] [P1] P2 Sync Folder deletes a file deleted on the other side (VFS side to Trash). — _`sync-folder.test.js`._
-- [ ] [P1] P3 localStorage/memory engine half-commit on a quota error.
-- [ ] [P2] P4–P7: dock drag with pinned + folder, two tabs and the dock, deleted guest database, tab closed during the boot restore.
-- [ ] [P3] P8 "Ungroup" drops disabled apps.
+- [x] [P1] P2 Sync Folder deletes a file deleted on the other side (VFS side to Trash); only for the same profile's sync state; disk dotfiles stay. — _`sync-folder.test.js`._
+- [x] [P1] P3 localStorage/memory engine half-commit on a quota error. — _`storage-engines.test.js`._
+- [x] [P2] P4–P7: dock drag with pinned + folder, two tabs and the dock, deleted guest database (also against queued writes), tab closed during the boot restore. — _`dock.test.js`, `session.test.js`, `storage-engines.test.js`._
+- [x] [P3] P8 "Ungroup" drops disabled apps. — _`dock.test.js`._
 
 **15.2 Window manager and lifecycle**
 
@@ -1205,8 +1207,8 @@ Every item from every spec, grouped by phase. Untagged items inherit the priorit
 - [x] [P1] W2 removing the current workspace resumes its windows. — _`window-manager.test.js`._
 - [x] [P1] W3 close during mount runs the cleanup. — _`lifecycle.test.js`._
 - [x] [P1] W4 window and app shortcuts do nothing while a shell modal has the focus. — _`shortcuts-modal.test.js`._
-- [ ] [P2] W6 minimize animation race; W7 launcher on the lock screen; W8 switcher with a closed window.
-- [ ] [P2] e2e for minimize/workspace across a reload.
+- [x] [P2] W6 minimize animation race; W7 launcher on the lock screen; W8 switcher with a closed window. — _`window-manager.test.js`, `launcher-lock.test.js`, `switcher.test.js`._
+- [x] [P2] e2e for minimize/workspace across a reload. — _`shell.spec.js`._
 
 **15.3 Leaks and media**
 
@@ -1214,12 +1216,13 @@ Every item from every spec, grouped by phase. Untagged items inherit the priorit
 - [x] [P1] L5 Whiteboard and Mind Map remove their window listeners on close. — _`app-cleanup.test.js`._
 - [x] [P1] L10 media apps use `ctx.fs`; unknown `ctx` members throw in dev and tests. — _`app-context.test.js`._
 - [x] [P1] W5 Camera stops a stream that arrives after its window closed. — _`camera.test.js`._
-- [ ] [P2] Camera audio only in video mode + i18n error strings; late-stream check in Recorder and Screen Recorder.
-- [ ] [P2] L6 AudioContexts, L7 wallpaper slideshow interval; [P3] L8 object URLs, L9 window pointer listeners.
-- [ ] [P2] ESLint guard for listeners without `ctx.signal` and bare `setInterval` in apps.
-- [ ] [P1] Bugs found in the phase 8/9 check: 2048 `NaN` score, Reaction lower-is-better scores; [P2] Circuits/Arch Lab save/load and PNG export, Graph Lab max-flow source, Arch Lab 32-bit mask.
+- [ ] [P2] Camera audio only in video mode + i18n error strings. — _open, moved past `v1.1.1`._
+- [x] [P2] Late-stream check in Recorder and Screen Recorder. — _`late-streams.test.js`._
+- [x] [P2] L6 AudioContexts, L7 wallpaper slideshow interval; [P3] L8 object URLs, L9 window pointer listeners. — _`audio-close.test.js`, `wallpaper.test.js`, `object-urls.test.js`, `window-listeners.test.js`._
+- [x] [P2] ESLint guard for listeners without `ctx.signal` and bare `setInterval` in apps. — _`eslint.config.js`; `app-intervals.test.js`._
+- [x] [P1] Bugs found in the phase 8/9 check: 2048 `NaN` score, Reaction lower-is-better scores; [P2] Circuits/Arch Lab save/load and PNG export, Graph Lab max-flow source, Arch Lab 32-bit mask, `/home/documents` paths. — _`2048-app.test.js`, `reaction-scores.test.js`, `cslab-files.test.js`, `graphlab.test.js`, `archlab.test.js`, `app-paths.test.js`._
 
 **15.4 Release**
 
-- [x] [P1] `package.json` 1.1.1, `CHANGELOG.md` `[1.1.1]`. — _not tagged, not pushed._
-- [ ] [P1] Tag `v1.1.1` after the owner's OK and green CI on the pushed SHA.
+- [x] [P1] `package.json` 1.1.1, `CHANGELOG.md` `[1.1.1]`.
+- [x] [P1] Tag `v1.1.1` and GitHub Release after the owner's OK and green CI on the pushed SHA. — _Done 2026-12-09._

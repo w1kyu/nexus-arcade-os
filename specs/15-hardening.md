@@ -2,7 +2,7 @@
 
 Goal: fix the bugs that lose data, leak listeners or leave the camera on, before any new feature. Each fix gets a regression test that fails before the fix. No new features in this phase.
 
-Status: **15.0–15.3 partly done 2026-12-08** (the High and the reproduced Medium findings). The Low findings and the rest of the Medium findings stay open below. `v1.1.1` is versioned, not tagged.
+Status: **Done; `v1.1.1` released 2026-12-09.** One item stays open and moves past this release: Camera audio only in video mode + i18n error strings (15.3).
 
 ---
 
@@ -97,8 +97,8 @@ How: a fresh clone with `npm ci`, all gates, a read of the window manager, the l
 
 ## 15.4 Release `v1.1.1`
 
-- [x] [P1] `package.json` 1.1.1; `CHANGELOG.md` `[1.1.1]` with a Fixed section. — _Done 2026-12-08; not tagged, not pushed._
-- [ ] [P1] Tag and release after the owner's OK and green CI on the pushed SHA.
+- [x] [P1] `package.json` 1.1.1; `CHANGELOG.md` `[1.1.1]` with a Fixed section. — _Done 2026-12-08._
+- [x] [P1] Tag and release after the owner's OK and green CI on the pushed SHA. — _Done 2026-12-09: tag `v1.1.1`, GitHub Release._
 
 ## Done when
 

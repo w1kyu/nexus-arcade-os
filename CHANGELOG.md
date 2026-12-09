@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [1.1.1] — 2026-12-08 — Hardening
+## [1.1.1] — 2026-12-09 — Hardening
 
 ### Fixed
 
@@ -40,6 +40,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Photos, Automata, Pathfinding, Graph Lab, Nonogram, Life, Runner and the Breakout level editor remove their window mouse handlers on close. Before, each closed window stayed in memory.
 - Recorder and Screen Recorder turn off the microphone and screen capture when their window closes during the permission prompt. A second click on Record while the prompt is open no longer asks twice.
 - Clock: the stopwatch stops when its window closes. Camera: closing the window during the self-timer no longer takes and saves a photo. Reaction Trainer: the choice test removes its key handler when it ends.
+
+### Known issues
+
+- Camera still asks for the microphone in photo mode, and its error messages are English only.
+- Small follow-ups from the code review of this release stay open (H5–H7, H11, H12).
+- One WebKit end-to-end test (`tests/e2e/phase13.spec.js:80`, theme editor) fails now and then; it also failed before this release.
 
 ## [1.1.0] — 2026-11-15 — UI/UX Rework & Design System v2
 

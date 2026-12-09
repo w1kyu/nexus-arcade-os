@@ -238,6 +238,12 @@ export async function mount(container, ctx) {
         timerLabel.textContent = formatRecorderTime(elapsedSec);
       }, 100);
     } catch (err) {
+      // The recorder may fail after the microphone stream arrived: release it, or the mic stays on.
+      mediaStream?.getTracks().forEach((track) => track.stop());
+      mediaStream = null;
+      audioCtx?.close().catch(() => {});
+      audioCtx = null;
+      mediaRecorder = null;
       console.warn('Microphone permission error:', err);
       ctx.notifications.show({ title: 'Microphone Error', body: 'Could not access microphone.' });
     } finally {

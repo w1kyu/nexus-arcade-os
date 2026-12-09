@@ -148,11 +148,13 @@ export function createSyncFolder({ vfs, pickDirectory }) {
 
       const base = vfs.home.endsWith('/') ? vfs.home : `${vfs.home}/`;
       // The state file lives in the folder, so another profile or browser may have written it.
-      // Its entries only prove a delete when they came from this VFS (same home folder id).
+      // Only state written by this VFS (same home folder id) proves a delete or an unchanged
+      // side; a state file from before owners were recorded still counts for changes only.
       const owner = (await vfs.stat(vfs.home))?.id ?? null;
       const saved = await readSyncState(target);
       const sameOwner = owner !== null && saved.owner === owner;
-      const prevState = saved.files && typeof saved.files === 'object' ? saved.files : saved;
+      const legacy = !('owner' in saved) && !('files' in saved);
+      const prevState = sameOwner ? (saved.files ?? {}) : legacy ? saved : {};
       const nextState = /** @type {Record<string, { vfsModified: number, diskModified: number, size: number }>} */ ({});
 
       const diskFiles = await scanDirectoryHandle(target);
@@ -167,7 +169,9 @@ export function createSyncFolder({ vfs, pickDirectory }) {
         vfsFiles.set(rel, { path: n.path, modifiedAt: n.modified ?? n.created ?? 0, size: n.size ?? 0 });
       }
 
-      const allRel = new Set([...vfsFiles.keys(), ...diskFiles.keys()]);
+      // Top-level dot entries are skipped on both sides (the VFS side above), or a pulled
+      // dotfile would look deleted in the VFS on the next sync.
+      const allRel = new Set([...vfsFiles.keys(), ...[...diskFiles.keys()].filter((rel) => !rel.startsWith('.'))]);
       let pushed = 0;
       let pulled = 0;
       let deleted = 0;

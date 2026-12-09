@@ -228,6 +228,23 @@ describe('sync-folder service', () => {
     expect([again.pushed, again.pulled, again.deleted]).toEqual([0, 0, 0]);
   });
 
+  it('another profile syncing the same folder pulls its files instead of deleting them', async () => {
+    const first = await setupVfs('sync-owner-a');
+    await first.writeFile('/home/ada/Documents/keep.txt', 'only copy');
+    const rootDir = makeMockDir('SharedMirror');
+    await createSyncFolder({ vfs: first, pickDirectory: async () => rootDir }).sync({ dirHandle: rootDir });
+
+    // A fresh profile (or a new browser) has none of the files the folder's sync state lists.
+    const second = await setupVfs('sync-owner-b');
+    const summary = await createSyncFolder({ vfs: second, pickDirectory: async () => rootDir }).sync({
+      dirHandle: rootDir,
+    });
+    expect(summary.deleted).toBe(0);
+    expect(summary.pulled).toBe(1);
+    expect((await rootDir.getDirectoryHandle('Documents')).children.has('keep.txt')).toBe(true);
+    expect(await second.readText('/home/ada/Documents/keep.txt')).toBe('only copy');
+  });
+
   it('an edit wins over a delete on the other side', async () => {
     const vfs = await setupVfs('sync-edit-vs-delete');
     await vfs.writeFile('/home/ada/Documents/edited.txt', 'v1');

@@ -80,6 +80,50 @@ describe('AudioContexts are closed', () => {
     expect(contexts.every((c) => c.closed)).toBe(true);
   });
 
+  it('Synth does not leave an unhandled rejection when it closes during resume()', { timeout: 20000 }, async () => {
+    // Firefox rejects a pending resume() with "Closed before resume completed" when close() runs first.
+    stubBrowserGaps();
+    const SuspendedContext = function () {
+      let closed = false;
+      /** @type {(e: Error) => void} */
+      let rejectResume = () => {};
+      return new Proxy(
+        {},
+        {
+          get: (_t, key) => {
+            if (key === 'state') return closed ? 'closed' : 'suspended';
+            if (key === 'resume') return () => new Promise((_res, rej) => (rejectResume = rej));
+            if (key === 'close')
+              return async () => {
+                closed = true;
+                rejectResume(new DOMException('Closed before resume completed', 'InvalidStateError'));
+              };
+            if (key === 'then') return undefined;
+            return inert;
+          },
+          set: () => true,
+        },
+      );
+    };
+    vi.stubGlobal('AudioContext', SuspendedContext);
+    /** @type {unknown[]} */
+    const unhandled = [];
+    const onUnhandled = (/** @type {unknown} */ reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      ({ system } = await bootAllApps());
+      const id = await system.lifecycle.launch('nexus.synth');
+      const key = /** @type {HTMLElement} */ (document.querySelector('.nx-synth-key-white'));
+      key.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
+      expect(key.classList.contains('is-active')).toBe(true);
+      await system.lifecycle.close(id, { force: true });
+      await new Promise((r) => setTimeout(r, 20));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
   it('Screen Recorder closes the mic mixer when the recording stops', { timeout: 20000 }, async () => {
     stubBrowserGaps();
     const contexts = stubAudioContext();

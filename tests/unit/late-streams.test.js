@@ -112,6 +112,36 @@ describe('late media streams', () => {
     },
   );
 
+  it('Recorder and Screen Recorder stop their streams when the recorder cannot start', { timeout: 20000 }, async () => {
+    stubBrowserGaps();
+    const pending = stubMediaDevices();
+    vi.stubGlobal(
+      'MediaRecorder',
+      class {
+        static isTypeSupported = () => true;
+        constructor() {
+          throw new DOMException('unsupported', 'NotSupportedError');
+        }
+      },
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    ({ system } = await bootAllApps());
+    await system.lifecycle.launch('nexus.recorder');
+    await system.lifecycle.launch('nexus.screenrecorder');
+    /** @type {HTMLButtonElement} */ (document.querySelector('.nx-recorder-record')).click();
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    const mic = fakeStream();
+    pending[0].resolve(mic);
+    await settle();
+    /** @type {HTMLButtonElement} */ (document.querySelector('.nx-screenrecorder-toolbar .is-primary')).click();
+    await vi.waitFor(() => expect(pending).toHaveLength(2));
+    const screen = fakeStream(['video', 'audio']);
+    pending[1].resolve(screen);
+    await settle();
+    expect(mic.tracks[0].stop, 'mic').toHaveBeenCalled();
+    for (const track of screen.tracks) expect(track.stop, track.kind).toHaveBeenCalled();
+  });
+
   it('a second Record click while the prompt is open does not ask twice', { timeout: 20000 }, async () => {
     stubBrowserGaps();
     const pending = stubMediaDevices();

@@ -212,8 +212,8 @@ export async function mount(container, ctx) {
         if (timerText) timerText.textContent = `REC ${formatDuration(elapsedSec)}`;
       }, 1000);
     } catch (err) {
-      mixer?.close().catch(() => {});
-      mixer = null;
+      // The recorder may fail after the streams arrived: release them, or capture stays on.
+      releaseLateStart();
       console.warn('Screen recording cancelled or failed:', err);
     } finally {
       starting = false;

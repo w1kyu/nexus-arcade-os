@@ -265,6 +265,8 @@ describe('sync-folder service', () => {
     const vfs = await setupVfs('sync-dotfiles');
     const rootDir = makeMockDir('DotMirror');
     rootDir._putFile('.gitignore', 'node_modules', 100);
+    (await rootDir.getDirectoryHandle('.git', { create: true }))._putFile('config', '[core]', 100);
+    expect([...(await scanDirectoryHandle(rootDir)).keys()]).toEqual([]);
     const syncer = createSyncFolder({ vfs });
     await syncer.sync({ dirHandle: rootDir });
     const again = await syncer.sync({ dirHandle: rootDir });

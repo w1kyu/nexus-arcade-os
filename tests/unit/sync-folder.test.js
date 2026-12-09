@@ -245,6 +245,33 @@ describe('sync-folder service', () => {
     expect(await second.readText('/home/ada/Documents/keep.txt')).toBe('only copy');
   });
 
+  it("another profile's different file at the same path is a conflict, not an overwrite", async () => {
+    const first = await setupVfs('sync-clash-a');
+    await first.writeFile('/home/ada/Documents/plan.txt', 'first profile');
+    const rootDir = makeMockDir('ClashMirror');
+    await createSyncFolder({ vfs: first }).sync({ dirHandle: rootDir });
+
+    const second = await setupVfs('sync-clash-b');
+    await new Promise((r) => setTimeout(r, 5));
+    await second.writeFile('/home/ada/Documents/plan.txt', 'second profile, longer');
+    const summary = await createSyncFolder({ vfs: second }).sync({ dirHandle: rootDir, conflictStrategy: 'skip' });
+    expect(summary.conflicts.map((c) => c.path)).toEqual(['/home/ada/Documents/plan.txt']);
+    expect(summary.pushed).toBe(0);
+    const disk = await (await rootDir.getDirectoryHandle('Documents')).getFileHandle('plan.txt');
+    expect(await (await disk.getFile()).text()).toBe('first profile');
+  });
+
+  it('leaves top-level dotfiles on disk alone (the VFS side skips them too)', async () => {
+    const vfs = await setupVfs('sync-dotfiles');
+    const rootDir = makeMockDir('DotMirror');
+    rootDir._putFile('.gitignore', 'node_modules', 100);
+    const syncer = createSyncFolder({ vfs });
+    await syncer.sync({ dirHandle: rootDir });
+    const again = await syncer.sync({ dirHandle: rootDir });
+    expect(again.deleted).toBe(0);
+    expect(rootDir.children.has('.gitignore')).toBe(true);
+  });
+
   it('an edit wins over a delete on the other side', async () => {
     const vfs = await setupVfs('sync-edit-vs-delete');
     await vfs.writeFile('/home/ada/Documents/edited.txt', 'v1');

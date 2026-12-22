@@ -49,8 +49,12 @@ async function mergeVfs(db, nodes, contents, conflictStrategy) {
   const contentIds = new Map();
   /** @type {Map<string, string>} backup id → local id */
   const idMap = new Map();
-  /** @type {Set<string>} backup ids that have no place here: a folder where a local file is, and its contents */
-  const blocked = new Set();
+  /**
+   * Backup ids whose children have no place here: every file (older versions could leave nodes under one),
+   * a folder where a local file is, and the contents of that folder.
+   * @type {Set<string>}
+   */
+  const blocked = new Set(nodes.filter(([, node]) => node?.type === 'file').map(([, node]) => node.id));
   let merged = 0;
   let skipped = 0;
   // Parents before children, so every parent id is already mapped.

@@ -180,6 +180,31 @@ describe('backup', () => {
     },
   );
 
+  it('merge: a node whose parent is a file in the backup is skipped', async () => {
+    const engine = createIdbEngine();
+    const source = await openProfile(engine, 'source');
+    await source.vfs.init();
+    await source.vfs.writeFile('/home/ada/Documents/work', 'a file');
+    const file = await source.vfs.stat('/home/ada/Documents/work');
+    // What a merge before the fix above left behind.
+    await source.db.put('vfs-nodes', {
+      ...file,
+      id: 'lost',
+      parent: file.id,
+      name: 'a.txt',
+      path: `${file.path}/a.txt`,
+    });
+    await source.db.put('vfs-content', 'lost text', 'lost');
+    const { blob } = await source.backup.export();
+    const target = await openProfile(engine, 'target');
+    await target.vfs.init();
+    await target.backup.restore(blob, { mode: 'merge' });
+    expect(await target.vfs.readFile('/home/ada/Documents/work')).toBe('a file');
+    const { 'vfs-nodes': nodes, 'vfs-content': content } = await dump(target.db);
+    expect(nodes.filter(([, n]) => n.path.endsWith('/a.txt'))).toEqual([]);
+    expect(content.filter(([key]) => key === 'lost')).toEqual([]);
+  });
+
   it('merge: a file that meets a local folder is skipped and the folder keeps its files', async () => {
     const engine = createIdbEngine();
     const source = await openProfile(engine, 'source');

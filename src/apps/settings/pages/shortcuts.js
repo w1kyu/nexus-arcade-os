@@ -123,6 +123,7 @@ export const shortcuts = {
       document.body.append(prompt);
       system.shortcuts.setEnabled(false);
       const done = () => {
+        if (!prompt.isConnected) return; // already ended: the window closed while a rebind was running
         system.shortcuts.setEnabled(true);
         removeEventListener('keydown', onKey, true);
         prompt.remove();
@@ -142,7 +143,8 @@ export const shortcuts = {
           );
         done();
       };
-      addEventListener('keydown', onKey, true);
+      addEventListener('keydown', onKey, { capture: true, signal: pc.ctx.signal });
+      pc.ctx.signal.addEventListener('abort', done, { once: true });
       prompt.focus();
     }
 

@@ -6,6 +6,7 @@ import { createEventBus } from '../../src/kernel/bus.js';
 import { createLifecycle } from '../../src/kernel/lifecycle.js';
 import { createLogger } from '../../src/kernel/logger.js';
 import { createRegistry } from '../../src/kernel/registry.js';
+import { registerShellCommands } from '../../src/shell/commands.js';
 import { createWindowManager } from '../../src/shell/wm/window-manager.js';
 import { createFakeClock } from '../helpers/fake-clock.js';
 import { testManifest } from '../helpers/manifests.js';
@@ -58,6 +59,19 @@ function setup({ motion = 'off', dockIconRect = undefined, onChange = undefined 
   const events = [];
   bus.on('workspace:changed', (e) => events.push(e));
   return { wm, lifecycle, events, handles };
+}
+
+/** Runs the "Remove workspace" command of the shell. */
+function removeWorkspace(wm) {
+  /** @type {Map<string, any>} */
+  const commands = new Map();
+  const sys = {
+    commands: { register: (c) => commands.set(c.id, c) },
+    shortcuts: { setDefault() {} },
+    i18n: { t: (_s, k) => k },
+  };
+  registerShellCommands(/** @type {any} */ ({ wm, system: () => sys, t: (k) => k }));
+  commands.get('workspace.remove').run();
 }
 
 const rect = { x: 0, y: 40, w: 400, h: 300 };
@@ -121,13 +135,7 @@ describe('window manager workspaces', () => {
     const b = await lifecycle.launch('test.app');
     wm.moveToWorkspace(a, 2);
     events.length = 0;
-    // The "Remove workspace" command (src/shell/commands.js): move its windows one left, drop it.
-    const last = wm.workspaces.length - 1;
-    for (const w of wm.list()) if (w.workspace === last) wm.moveToWorkspace(w.id, last - 1);
-    wm.setWorkspaces(
-      last,
-      wm.workspaces.map((w) => w.name),
-    );
+    removeWorkspace(wm);
 
     expect(wm.current).toBe(2);
     expect(wm.get(a).workspace).toBe(2);
@@ -147,6 +155,31 @@ describe('window manager workspaces', () => {
     expect(wm.current).toBe(2);
     expect(wm.focusedId()).toBe(a);
     expect(lifecycle.focusedId).toBe(a);
+  });
+
+  it('removing the current workspace keeps the focus on the window used last', async () => {
+    const { wm, lifecycle } = setup();
+    wm.switchWorkspace(3);
+    await lifecycle.launch('test.app');
+    await lifecycle.launch('test.app');
+    const last = await lifecycle.launch('test.app');
+    removeWorkspace(wm);
+    expect(wm.focusedId()).toBe(last);
+  });
+
+  it('removing another workspace gives the focus to the top window of the current one', async () => {
+    const { wm, lifecycle } = setup();
+    wm.switchWorkspace(3);
+    const a = await lifecycle.launch('test.app');
+    wm.switchWorkspace(2);
+    expect(wm.focusedId()).toBeNull();
+    removeWorkspace(wm); // the window moves to the current, empty workspace
+    expect(wm.focusedId()).toBe(a);
+    expect(wm.get(a).el.contains(document.activeElement)).toBe(true);
+    removeWorkspace(wm);
+    wm.setWorkspaces(3); // no window moves, but the layers are new
+    expect(wm.focusedId()).toBe(a);
+    expect(wm.get(a).el.contains(document.activeElement)).toBe(true);
   });
 });
 
@@ -220,6 +253,20 @@ describe('window manager minimize animation', () => {
       minimizing.finish();
       expect(wm.get(b).minimized).toBe(false);
       expect(lifecycle.focusedId).toBe(b);
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('minimizing every window at once (mobile Home) minimizes them all', async () => {
+    const fake = fakeAnimate();
+    try {
+      const { wm, lifecycle } = setup({ motion: 'full', dockIconRect });
+      const ids = [await lifecycle.launch('test.app'), await lifecycle.launch('test.app')];
+      const from = fake.anims.length;
+      for (const w of wm.list()) wm.minimize(w.id);
+      for (const anim of fake.anims.slice(from)) anim.finish();
+      expect(ids.map((id) => wm.get(id).minimized)).toEqual([true, true]);
     } finally {
       fake.restore();
     }

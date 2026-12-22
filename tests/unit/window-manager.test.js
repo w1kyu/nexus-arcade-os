@@ -36,11 +36,20 @@ function setup({ motion = 'off', dockIconRect = undefined, onChange = undefined 
     dockIconRect,
     onChange,
   });
+  /** @type {Map<string, any>} the `ctx.window` object of each instance */
+  const handles = new Map();
   lifecycle = createLifecycle({
     registry,
     bus,
     logger,
-    host: wm.host,
+    host: {
+      ...wm.host,
+      open(manifest, info) {
+        const frame = wm.host.open(manifest, info);
+        handles.set(info.instanceId, frame.window);
+        return frame;
+      },
+    },
     createContext: (_m, e) => ({ timers: e.runtime.timers, signal: e.runtime.signal }),
     os: 't',
     clock: createFakeClock(),
@@ -48,7 +57,7 @@ function setup({ motion = 'off', dockIconRect = undefined, onChange = undefined 
   /** @type {any[]} */
   const events = [];
   bus.on('workspace:changed', (e) => events.push(e));
-  return { wm, lifecycle, events };
+  return { wm, lifecycle, events, handles };
 }
 
 const rect = { x: 0, y: 40, w: 400, h: 300 };
@@ -127,6 +136,18 @@ describe('window manager workspaces', () => {
     expect(lifecycle.get(b).suspendReasons).toEqual([]);
     expect(events).toContainEqual({ index: 2, previous: 3 });
   });
+
+  it('removing the current, empty workspace focuses the top window of the new one', async () => {
+    const { wm, lifecycle } = setup();
+    wm.switchWorkspace(2);
+    const a = await lifecycle.launch('test.app');
+    wm.switchWorkspace(3);
+    expect(wm.focusedId()).toBeNull();
+    wm.setWorkspaces(3);
+    expect(wm.current).toBe(2);
+    expect(wm.focusedId()).toBe(a);
+    expect(lifecycle.focusedId).toBe(a);
+  });
 });
 
 describe('window manager minimize animation', () => {
@@ -164,6 +185,23 @@ describe('window manager minimize animation', () => {
       minimizing.finish();
       expect(wm.get(id).minimized).toBe(false);
       expect(lifecycle.get(id).suspendReasons).toEqual([]);
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('ctx.window.restore() during the minimize animation keeps the window visible and its state', async () => {
+    const fake = fakeAnimate();
+    try {
+      const { wm, lifecycle, handles } = setup({ motion: 'full', dockIconRect });
+      const id = await lifecycle.launch('test.app');
+      wm.snap(id, 'max');
+      wm.minimize(id);
+      const minimizing = fake.anims.at(-1);
+      handles.get(id).restore();
+      minimizing.finish();
+      expect(wm.get(id).minimized).toBe(false);
+      expect(wm.get(id).state).toBe('maximized');
     } finally {
       fake.restore();
     }

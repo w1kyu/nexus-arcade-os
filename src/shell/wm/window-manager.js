@@ -160,7 +160,9 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
     layoutWorkspaces(false);
     // Windows that moved onto the new current workspace were suspended on the way.
     for (const w of windows.values()) syncWorkspaceSuspend(w);
-    if (current !== previous) emit('workspace:changed', { index: current, previous });
+    if (current === previous) return;
+    emit('workspace:changed', { index: current, previous });
+    focusTopmost();
   }
 
   /** Suspends an app whose window is not on the current workspace, resumes it otherwise. @param {Win} w */
@@ -754,7 +756,7 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
       },
       minimize: () => minimize(w),
       maximize: () => snap(w, 'max'),
-      restore: () => (w.minimized ? unminimize(w) : snap(w, null)),
+      restore: () => (w.minimized || w.minimizing ? unminimize(w) : snap(w, null)),
       close: () => sys().lifecycle.close(w.id),
       focus: () => focus(w.id),
       /** @param {number} width @param {number} height */

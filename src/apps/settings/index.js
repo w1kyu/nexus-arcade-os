@@ -191,6 +191,8 @@ export function mount(container, ctx, args) {
       nodes = [h('p', { class: 'nx-set-error', role: 'alert', text: String(/** @type {Error} */ (error).message) })];
     }
     if (mine !== renderToken) return;
+    // Replacing a control between pointerdown and pointerup would lose its click.
+    if (!changedPage && !highlight && body.matches(':active')) return refreshSoon();
     // Keep keyboard focus on the same control when a page re-renders after a change.
     const focusedSetting = /** @type {HTMLElement | null} */ (document.activeElement?.closest?.('[data-setting]'));
     body.replaceChildren(
@@ -222,7 +224,10 @@ export function mount(container, ctx, args) {
   let refreshTimer = 0;
   const refreshSoon = () => {
     clearTimeout(refreshTimer);
-    refreshTimer = window.setTimeout(() => void show(current), 60);
+    refreshTimer = window.setTimeout(() => {
+      if (body.matches(':active')) refreshSoon();
+      else void show(current);
+    }, 60);
   };
 
   /** Deep link: a page, or a setting (scope + key). @param {Record<string, unknown>} a */

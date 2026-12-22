@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - On phones, Home minimizes every window. Before, one could stay open.
 - A dock change or app launch made while the session is being saved is no longer lost.
 - Backup restore in "merge" mode: when a backed-up folder meets a file with the same path, the folder and everything in it are skipped and counted. Before, its files were written where no folder showed them. Files that an older merge left in such a place are skipped too.
+- Settings: a page refresh no longer swallows a click. The refresh now waits until the mouse button is released.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

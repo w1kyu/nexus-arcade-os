@@ -49,6 +49,8 @@ async function mergeVfs(db, nodes, contents, conflictStrategy) {
   const contentIds = new Map();
   /** @type {Map<string, string>} backup id → local id */
   const idMap = new Map();
+  /** @type {Set<string>} backup ids that have no place here: a folder where a local file is, and its contents */
+  const blocked = new Set();
   let merged = 0;
   let skipped = 0;
   // Parents before children, so every parent id is already mapped.
@@ -57,11 +59,16 @@ async function mergeVfs(db, nodes, contents, conflictStrategy) {
     .filter((node) => node && typeof node.path === 'string')
     .sort((a, b) => depth(a.path) - depth(b.path));
   for (const node of ordered) {
-    const parent = node.parent == null ? node.parent : (idMap.get(node.parent) ?? node.parent);
     const local = localByPath.get(node.path);
+    if (blocked.has(node.parent) || (local && local.type !== node.type)) {
+      blocked.add(node.id);
+      skipped++;
+      continue;
+    }
+    const parent = node.parent == null ? node.parent : (idMap.get(node.parent) ?? node.parent);
     if (local) {
       idMap.set(node.id, local.id);
-      if (conflictStrategy === 'keep' || local.type !== node.type) {
+      if (conflictStrategy === 'keep') {
         skipped++;
         continue;
       }

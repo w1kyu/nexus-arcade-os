@@ -148,6 +148,53 @@ describe('backup', () => {
     expect(target.settings).toBeDefined();
   });
 
+  it.each(/** @type {const} */ (['keep', 'overwrite']))(
+    'merge (%s): a folder that meets a local file is skipped with everything in it',
+    async (conflictStrategy) => {
+      const engine = createIdbEngine();
+      const source = await openProfile(engine, 'source');
+      await source.vfs.init();
+      await source.vfs.mkdir('/home/ada/Documents/work');
+      await source.vfs.mkdir('/home/ada/Documents/work/deep');
+      await source.vfs.writeFile('/home/ada/Documents/work/a.txt', 'a');
+      await source.vfs.writeFile('/home/ada/Documents/work/deep/b.txt', 'b');
+      await source.vfs.writeFile('/home/ada/Documents/ok.txt', 'ok');
+      const { blob } = await source.backup.export();
+
+      const target = await openProfile(engine, 'target');
+      await target.vfs.init();
+      const baseline = await target.backup.restore(blob, { mode: 'merge', conflictStrategy: 'keep' });
+      const fresh = await openProfile(engine, 'fresh');
+      await fresh.vfs.init();
+      await fresh.vfs.writeFile('/home/ada/Documents/work', 'my local file');
+      const result = await fresh.backup.restore(blob, { mode: 'merge', conflictStrategy });
+
+      expect(await fresh.vfs.readFile('/home/ada/Documents/work')).toBe('my local file');
+      expect(await fresh.vfs.readFile('/home/ada/Documents/ok.txt')).toBe('ok');
+      const { 'vfs-nodes': nodes, 'vfs-content': content } = await dump(fresh.db);
+      expect(nodes.filter(([, n]) => n.path.startsWith('/home/ada/Documents/work/'))).toEqual([]);
+      const ids = new Set(nodes.map(([, n]) => n.id));
+      expect(content.filter(([key]) => !ids.has(key))).toEqual([]);
+      // work, work/deep, a.txt and b.txt: four more than a merge without the clash.
+      if (conflictStrategy === 'keep') expect(result.skipped).toBe(baseline.skipped + 4);
+    },
+  );
+
+  it('merge: a file that meets a local folder is skipped and the folder keeps its files', async () => {
+    const engine = createIdbEngine();
+    const source = await openProfile(engine, 'source');
+    await source.vfs.init();
+    await source.vfs.writeFile('/home/ada/Documents/work', 'a file here');
+    const { blob } = await source.backup.export();
+    const target = await openProfile(engine, 'target');
+    await target.vfs.init();
+    await target.vfs.mkdir('/home/ada/Documents/work');
+    await target.vfs.writeFile('/home/ada/Documents/work/mine.txt', 'mine');
+    await target.backup.restore(blob, { mode: 'merge', conflictStrategy: 'overwrite' });
+    expect((await target.vfs.list('/home/ada/Documents/work')).map((n) => n.name)).toEqual(['mine.txt']);
+    expect(await target.vfs.readFile('/home/ada/Documents/work/mine.txt')).toBe('mine');
+  });
+
   it('reports stores this version does not know', async () => {
     const engine = createIdbEngine();
     const newer = await engine.open('newer', { ...schema, 'app:future.app/items': { keyPath: 'id' } });

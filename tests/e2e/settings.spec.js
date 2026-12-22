@@ -115,6 +115,25 @@ test.describe('settings', () => {
     expect(errors).toEqual([]);
   });
 
+  // Regression (found while working on #7): a page refresh between pointerdown and pointerup replaced the pressed button.
+  test('a page refresh during a press keeps the click', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startNexus(page);
+    await openSettings(page);
+    await nav(page, 'themeEditor').click();
+    await settings(page).getByTestId('theme-generate').hover();
+    await page.mouse.down();
+    const trafficLights = row(page, 'system/titlebarStyle').getByRole('radio', { name: /Traffic lights/ });
+    await trafficLights.dispatchEvent('click');
+    await expect(page.locator('html')).toHaveAttribute('data-titlebar', 'macos');
+    await page.waitForTimeout(300); // longer than the 60-ms refresh delay
+    await page.mouse.up();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'custom');
+    // The delayed refresh still runs after the release.
+    await expect(trafficLights).toHaveAttribute('aria-checked', 'true');
+    expect(errors).toEqual([]);
+  });
+
   test('backup → change → restore brings the data back', async ({ page }) => {
     test.setTimeout(60_000);
     const errors = collectErrors(page);

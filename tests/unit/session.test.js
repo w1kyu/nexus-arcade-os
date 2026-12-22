@@ -85,6 +85,34 @@ describe('session in two tabs', () => {
   });
 });
 
+describe('session changed while a save is running', () => {
+  it('the next save keeps a dock change and a launch made during the write', async () => {
+    const shared = new Map();
+    /** @type {(() => void) | null} */
+    let duringWrite = null;
+    const store = {
+      get: async (key) => structuredClone(shared.get(key)),
+      set: async (key, value) => {
+        shared.set(key, structuredClone(value));
+        duringWrite?.();
+        duringWrite = null;
+      },
+    };
+    const session = createSession(store, createLogger().child('shell'));
+    await session.load();
+    session.setPinned(['nexus.files']);
+    session.noteLaunch('nexus.files');
+    duringWrite = () => {
+      session.setPinned(['nexus.files', 'nexus.notes']);
+      session.noteLaunch('nexus.notes');
+    };
+    await session.save();
+    await session.save();
+    expect(shared.get('session').pinned).toEqual(['nexus.files', 'nexus.notes']);
+    expect(shared.get('session').recentApps).toEqual(['nexus.notes', 'nexus.files']);
+  });
+});
+
 describe('session during the boot restore', () => {
   it('does not save a half-restored layout while paused, and saves once resumed', async () => {
     vi.useFakeTimers();

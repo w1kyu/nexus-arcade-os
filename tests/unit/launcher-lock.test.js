@@ -52,7 +52,7 @@ function tapMod() {
 describe('launcher Mod tap', () => {
   it('does nothing while the lock screen has turned shortcuts off', () => {
     const { launcher, shortcuts } = setup();
-    shortcuts.setEnabled(false);
+    shortcuts.setEnabled(false, 'lock');
     tapMod();
     expect(launcher.isOpen()).toBe(false);
   });

@@ -61,8 +61,8 @@ export function createShortcuts({ commands, log, store, activeScope, bus, apple 
   const direct = new Set();
   /** @type {{ first: string, until: number } | null} */
   let pendingChord = null;
-  /** Off while the screen is locked. */
-  let enabled = true;
+  /** @type {Set<string>} who keeps shortcuts off now ('lock', 'record'): each one ends only its own hold */
+  const offBy = new Set();
 
   /** @param {string} shortcut */
   const parse = (shortcut) => parseShortcut(shortcut, { apple });
@@ -122,7 +122,7 @@ export function createShortcuts({ commands, log, store, activeScope, bus, apple 
    * @param {KeyboardEvent} event
    */
   function handle(event) {
-    if (!enabled || event.isComposing || event.repeat) return false;
+    if (offBy.size || event.isComposing || event.repeat) return false;
     const combo = comboFromEvent(event);
     if (!combo) return false;
     const inInput = isEditable(event.target);
@@ -246,14 +246,19 @@ export function createShortcuts({ commands, log, store, activeScope, bus, apple 
 
     handle,
 
-    /** False while the lock screen is up. */
+    /** False while the lock screen is up or a new shortcut is recorded. */
     get enabled() {
-      return enabled;
+      return !offBy.size;
     },
 
-    /** Turns all shortcuts off (lock screen) or back on. @param {boolean} on */
-    setEnabled(on) {
-      enabled = on;
+    /**
+     * Turns all shortcuts off, or ends the hold of `by`. They are on when nobody keeps them off.
+     * @param {boolean} on
+     * @param {string} by
+     */
+    setEnabled(on, by) {
+      if (on) offBy.delete(by);
+      else offBy.add(by);
       pendingChord = null;
     },
 

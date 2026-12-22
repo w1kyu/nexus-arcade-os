@@ -306,7 +306,7 @@ export function createLockScreen(shell) {
 
   async function lock() {
     if (screen) return;
-    sys.shortcuts.setEnabled(false);
+    sys.shortcuts.setEnabled(false, 'lock');
     const profile = /** @type {any} */ (await sys.profiles.get(sys.profile.id)) ?? sys.profile;
     const time = clock(sys.i18n.locale);
     const panel = h(
@@ -329,7 +329,7 @@ export function createLockScreen(shell) {
       const el = screen;
       setTimeout(() => el?.remove(), 300);
       screen = null;
-      sys.shortcuts.setEnabled(true);
+      sys.shortcuts.setEnabled(true, 'lock');
       resetIdle();
     };
     if (profile.locked) {

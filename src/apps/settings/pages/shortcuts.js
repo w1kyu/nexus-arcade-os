@@ -126,6 +126,7 @@ export const shortcuts = {
         if (!prompt.isConnected) return; // already ended: the window closed while a rebind was running
         system.shortcuts.setEnabled(true);
         removeEventListener('keydown', onKey, true);
+        prompt.removeEventListener('blur', done); // removing the focused prompt fires it again
         prompt.remove();
         render();
       };
@@ -133,6 +134,7 @@ export const shortcuts = {
       const onKey = async (e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (e.repeat) return; // the key that started the recording, still held down
         if (e.key === 'Escape') return done();
         const combo = system.shortcuts.comboFromEvent(e);
         if (!combo) return; // only a modifier so far
@@ -146,6 +148,8 @@ export const shortcuts = {
       addEventListener('keydown', onKey, { capture: true, signal: pc.ctx.signal });
       pc.ctx.signal.addEventListener('abort', done, { once: true });
       prompt.focus();
+      // Something else has the keyboard now, such as the lock screen: its keys are not ours.
+      prompt.addEventListener('blur', done);
     }
 
     filter.addEventListener('input', render);

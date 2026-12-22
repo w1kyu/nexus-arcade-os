@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings → Shortcuts: closing Settings while it waits for a new key combination no longer leaves all shortcuts turned off.
+- An app that restores its window while the window still minimizes keeps it on screen.
+- Removing the current workspace focuses the top window of the workspace you land on.
+- A dock change or app launch made while the session is being saved is no longer lost.
+- Backup restore in "merge" mode: when a backed-up folder meets a file with the same path, the folder and everything in it are skipped and counted. Before, its files were written where no folder showed them.
+
 ## [1.1.1] — 2026-12-09 — Hardening
 
 ### Fixed

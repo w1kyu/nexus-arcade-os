@@ -96,9 +96,10 @@ export function createSession(store, log, { bus } = {}) {
           /** @type {any} */ (data)[key] = stored[key];
         }
       }
-      const saving = [...fresh];
+      const saving = [...fresh].map((key) => [key, data[key]]);
       await store.set('session', data);
-      for (const key of saving) fresh.delete(key);
+      // A key that changed during the write is still newer than the saved one.
+      for (const [key, value] of saving) if (data[key] === value) fresh.delete(key);
       if (dockChanged) notifyPinned();
     } catch (error) {
       log.warn('Could not save the desktop session', error);

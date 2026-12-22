@@ -98,3 +98,25 @@ describe('Reaction Trainer', () => {
     expect(listeners.liveSince(from)).toEqual([]);
   });
 });
+
+describe('Settings → Shortcuts', () => {
+  it('closing the window while it waits for a new shortcut ends the recording', { timeout: 20000 }, async () => {
+    stubBrowserGaps();
+    ({ system } = await bootAllApps());
+    const listeners = trackListeners();
+    const from = listeners.mark();
+    const id = await system.lifecycle.launch('nexus.settings', { page: 'shortcuts' });
+    const row = await vi.waitFor(() => {
+      const el = document.querySelector('.nx-set-row[data-command]');
+      expect(el).not.toBeNull();
+      return /** @type {HTMLElement} */ (el);
+    });
+    /** @type {HTMLElement} */ (row.querySelector('button.nx-btn')).click();
+    expect(document.querySelector('.nx-set-record')).not.toBeNull();
+    expect(system.shortcuts.enabled).toBe(false);
+    await system.lifecycle.close(id, { force: true });
+    expect(listeners.liveSince(from)).toEqual([]);
+    expect(document.querySelector('.nx-set-record')).toBeNull();
+    expect(system.shortcuts.enabled).toBe(true);
+  });
+});

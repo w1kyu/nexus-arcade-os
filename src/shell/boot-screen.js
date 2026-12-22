@@ -5,6 +5,7 @@
 import logo from '../ui/brand/logo.svg?raw';
 import { h } from '../ui/dom.js';
 import './boot-screen.css';
+import './crash-view.css';
 
 const FAST_BOOT_KEY = 'nexus:fastBoot';
 const BOOTED_KEY = 'nexus:booted';
@@ -104,4 +105,34 @@ export function showBootScreen(parent, text) {
     },
     hide,
   };
+}
+
+/**
+ * Storage does not answer: say so instead of showing an empty desktop. Closes itself when it answers.
+ * @param {HTMLElement} parent
+ * @param {{ stalledTitle: string, stalledBody: string, stalledEmpty: string, reload: string }} text
+ * @param {Promise<unknown>} answered
+ * @returns {Promise<void>} resolves when the user chooses to start without the stored data
+ */
+export function showStorageStalled(parent, text, answered) {
+  return new Promise((resolve) => {
+    const reload = h('button', { type: 'button', class: 'nx-crash-primary', text: text.reload });
+    const empty = h('button', { type: 'button', text: text.stalledEmpty });
+    const el = h(
+      'section',
+      { class: 'nx-boot nx-boot-stalled', role: 'alertdialog', 'aria-label': text.stalledTitle },
+      h('h1', { class: 'nx-crash-title', text: text.stalledTitle }),
+      h('p', { class: 'nx-crash-body', text: text.stalledBody }),
+      h('div', { class: 'nx-crash-actions' }, empty, reload),
+    );
+    const close = () => el.remove();
+    answered.then(close, close);
+    reload.addEventListener('click', () => location.reload());
+    empty.addEventListener('click', () => {
+      close();
+      resolve();
+    });
+    parent.append(el);
+    reload.focus();
+  });
 }

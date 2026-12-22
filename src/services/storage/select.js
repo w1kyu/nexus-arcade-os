@@ -19,6 +19,10 @@ import { createMemoryEngine } from './engine-memory.js';
  * @param {typeof IDBKeyRange} [env.IDBKeyRange]
  * @param {Storage} [env.localStorage]
  * @param {string} [env.probeName] database used to test IndexedDB (deleted again)
+ * @param {number} [env.stallMs]
+ * @param {(answered: Promise<unknown>) => Promise<void>} [env.onStalled] called when IndexedDB does not
+ *   answer. The user's data is probably still in there, so the fallback starts only when the returned
+ *   promise resolves; `answered` settles when IndexedDB answers after all. Without it: fall back at once.
  * @returns {Promise<SelectedEngine>}
  */
 export async function selectEngine(env = {}) {
@@ -27,12 +31,15 @@ export async function selectEngine(env = {}) {
   const idbFactory = env.indexedDB ?? safe(() => globalThis.indexedDB);
   if (idbFactory) {
     const engine = createIdbEngine({ indexedDB: idbFactory, IDBKeyRange: env.IDBKeyRange });
-    const probeName = env.probeName ?? 'nexus-probe';
+    const probing = probe(engine, env.probeName ?? 'nexus-probe');
     try {
-      const db = await withTimeout(engine.open(probeName, { probe: {} }), 5000);
-      await db.put('probe', 1, 'ok');
-      db.close();
-      await withTimeout(engine.deleteDatabase(probeName), 5000).catch(() => {});
+      await withTimeout(probing, env.stallMs ?? 5000).catch((error) => {
+        if (!(error instanceof StallError) || !env.onStalled) throw error;
+        const goOn = env.onStalled(probing).then(() => {
+          throw error;
+        });
+        return Promise.race([probing, goOn]);
+      });
       return { engine, warning: null, reasons };
     } catch (error) {
       reasons.push(`IndexedDB unavailable: ${describe(error)}`);
@@ -57,6 +64,16 @@ export async function selectEngine(env = {}) {
   return { engine: createMemoryEngine(), warning: 'memory', reasons };
 }
 
+/** @param {import('./types.js').Engine} engine @param {string} name */
+async function probe(engine, name) {
+  const db = await engine.open(name, { probe: {} });
+  await db.put('probe', 1, 'ok');
+  db.close();
+  await withTimeout(engine.deleteDatabase(name), 5000).catch(() => {});
+}
+
+class StallError extends Error {}
+
 /**
  * Accessing indexedDB/localStorage can itself throw (e.g. SecurityError on blocked cookies).
  * @template T
@@ -80,7 +97,7 @@ function safe(get) {
  */
 function withTimeout(promise, ms) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms);
+    const timer = setTimeout(() => reject(new StallError(`timed out after ${ms} ms`)), ms);
     promise.then(
       (v) => {
         clearTimeout(timer);

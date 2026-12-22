@@ -57,3 +57,43 @@ test('serves the web app manifest and icons', async ({ request }) => {
     expect((await request.get(`/${icon.src}`)).ok(), icon.src).toBe(true);
   }
 });
+
+test('storage that does not answer shows a message, not an empty desktop', async ({ page }) => {
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open;
+    const waiting = [];
+    let stalled = true;
+    IDBFactory.prototype.open = function (...args) {
+      if (!stalled) return open.apply(this, args);
+      const request = {};
+      waiting.push(() => {
+        const real = open.apply(this, args);
+        for (const type of ['onupgradeneeded', 'onsuccess', 'onerror', 'onblocked']) {
+          real[type] = (e) => {
+            for (const key of ['result', 'transaction', 'error']) {
+              try {
+                request[key] = real[key];
+              } catch {
+                // Not readable in this state.
+              }
+            }
+            request[type]?.(e);
+          };
+        }
+      });
+      return request;
+    };
+    window.answerStorage = () => {
+      stalled = false;
+      for (const run of waiting) run();
+    };
+  });
+  await page.goto('/');
+  const message = page.getByRole('alertdialog', { name: /storage does not answer|antwortet nicht/ });
+  await expect(message).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('html')).not.toHaveAttribute('data-kernel', 'ready');
+  await page.evaluate(() => window.answerStorage());
+  await expect(message).toBeHidden();
+  await expectDesktop(page);
+  await expect(page.locator('html')).toHaveAttribute('data-storage', 'indexeddb');
+});

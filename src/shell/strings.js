@@ -9,6 +9,10 @@ const en = {
   bootTitle: 'Nexus is starting',
   bootSkip: 'Press any key to skip (hold Shift for Safe Mode)',
   bootSafeMode: 'Safe mode active (plugins & custom CSS paused)',
+  stalledTitle: 'Your browser storage does not answer',
+  stalledBody:
+    'Nexus keeps trying. Your files are not deleted. Close other Nexus tabs or restart the browser if this takes long.',
+  stalledEmpty: 'Start without my files',
   bootSteps: {
     storage: 'Opening storage…',
     profile: 'Loading your profile…',
@@ -32,6 +36,10 @@ const de = {
   bootTitle: 'Nexus startet',
   bootSkip: 'Beliebige Taste zum Überspringen (Shift für abgesicherten Modus)',
   bootSafeMode: 'Abgesicherter Modus aktiv (Plugins & eigenes CSS pausiert)',
+  stalledTitle: 'Der Browser-Speicher antwortet nicht',
+  stalledBody:
+    'Nexus versucht es weiter. Deine Dateien sind nicht gelöscht. Schließe andere Nexus-Tabs oder starte den Browser neu, wenn es lange dauert.',
+  stalledEmpty: 'Ohne meine Dateien starten',
   bootSteps: {
     storage: 'Speicher wird geöffnet …',
     profile: 'Profil wird geladen …',

@@ -111,7 +111,7 @@ export async function startSystem(options) {
 
 /**
  * Stage 1: logging, storage and the profile list. Nothing profile-specific is opened yet.
- * @param {StartOptions & { onProgress?: (step: BootStep) => void, onLog?: (entry: import('./logger.js').LogEntry) => void }} options
+ * @param {StartOptions & { onProgress?: (step: BootStep) => void, onLog?: (entry: import('./logger.js').LogEntry) => void, onStorageStalled?: (answered: Promise<unknown>) => Promise<void> }} options
  */
 export async function bootKernel(options) {
   const { edition, version, dev } = options;
@@ -142,7 +142,9 @@ export async function bootKernel(options) {
   }
 
   // 2. Storage engine and the system database.
-  const selected = options.engine ? { engine: options.engine, warning: null, reasons: [] } : await selectEngine();
+  const selected = options.engine
+    ? { engine: options.engine, warning: null, reasons: [] }
+    : await selectEngine({ onStalled: options.onStorageStalled });
   for (const reason of selected.reasons) log.warn(reason);
   const { engine } = selected;
   systemDb = await engine.open(SYSTEM_DB, SYSTEM_DB_SCHEMA);

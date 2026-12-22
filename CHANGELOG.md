@@ -9,10 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Settings → Shortcuts: closing Settings while it waits for a new key combination no longer leaves all shortcuts turned off.
+- Security: a shortcut recording left open in Settings no longer weakens the lock screen. Before, it took the first key of the PIN and turned the shortcuts on again, so the command palette opened over the locked desktop.
+- A held-down key no longer counts as the new combination in Settings → Shortcuts.
 - An app that restores its window while the window still minimizes keeps it on screen.
-- Removing the current workspace focuses the top window of the workspace you land on.
+- Removing a workspace gives the keyboard to the window you used last on the workspace you see. Before, it could go to another window or to none.
+- On phones, Home minimizes every window. Before, one could stay open.
 - A dock change or app launch made while the session is being saved is no longer lost.
-- Backup restore in "merge" mode: when a backed-up folder meets a file with the same path, the folder and everything in it are skipped and counted. Before, its files were written where no folder showed them.
+- Backup restore in "merge" mode: when a backed-up folder meets a file with the same path, the folder and everything in it are skipped and counted. Before, its files were written where no folder showed them. Files that an older merge left in such a place are skipped too.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -3,6 +3,7 @@
 // Each listener an app adds to window or document must be gone, or have an aborted signal,
 // once its window has closed.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createLockScreen } from '../../src/shell/lock/lock.js';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 
 let system;
@@ -118,5 +119,32 @@ describe('Settings → Shortcuts', () => {
     expect(listeners.liveSince(from)).toEqual([]);
     expect(document.querySelector('.nx-set-record')).toBeNull();
     expect(system.shortcuts.enabled).toBe(true);
+  });
+
+  it('the lock screen ends a recording and gets the first key', { timeout: 20000 }, async () => {
+    stubBrowserGaps();
+    ({ system } = await bootAllApps());
+    await system.profiles.setLock(system.profile.id, { kind: 'pin', secret: '1234' });
+    await system.lifecycle.launch('nexus.settings', { page: 'shortcuts' });
+    const row = await vi.waitFor(() => {
+      const el = document.querySelector('.nx-set-row[data-command]');
+      expect(el).not.toBeNull();
+      return /** @type {HTMLElement} */ (el);
+    });
+    const command = /** @type {string} */ (row.dataset.command);
+    const before = system.shortcuts.bindingFor(command);
+    /** @type {HTMLElement} */ (row.querySelector('button.nx-btn')).click();
+    expect(document.querySelector('.nx-set-record')).not.toBeNull();
+
+    const shell = /** @type {any} */ ({ system: () => system, t: (/** @type {string} */ k) => k });
+    await createLockScreen(shell).lock();
+    expect(document.querySelector('.nx-set-record')).toBeNull();
+    const pin = /** @type {HTMLInputElement} */ (document.querySelector('.nx-lock input'));
+    expect(document.activeElement).toBe(pin);
+    const digit = new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true, cancelable: true });
+    pin.dispatchEvent(digit);
+    expect(digit.defaultPrevented).toBe(false);
+    expect(system.shortcuts.bindingFor(command)).toBe(before);
+    expect(system.shortcuts.enabled).toBe(false);
   });
 });

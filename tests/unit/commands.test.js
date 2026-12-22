@@ -237,9 +237,13 @@ describe('shortcut manager', () => {
     const { shortcuts, press } = setup();
     const fn = vi.fn();
     shortcuts.register('Mod+K', fn);
-    shortcuts.setEnabled(false);
+    shortcuts.setEnabled(false, 'record');
+    shortcuts.setEnabled(false, 'lock');
     expect(press('k', { ctrlKey: true }).handled).toBe(false);
-    shortcuts.setEnabled(true);
+    // A recording that ends behind the lock screen must not turn them on again.
+    shortcuts.setEnabled(true, 'record');
+    expect(press('k', { ctrlKey: true }).handled).toBe(false);
+    shortcuts.setEnabled(true, 'lock');
     press('k', { ctrlKey: true });
     expect(fn).toHaveBeenCalledTimes(1);
   });

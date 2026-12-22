@@ -178,7 +178,7 @@ export function createAdminApi(deps) {
     /** Shortcut as shown to the user ('⌘K' on a Mac). @param {string} combo */
     format: (combo) => formatShortcut(combo),
     /** While recording a new shortcut, other shortcuts must not fire. @param {boolean} on */
-    setEnabled: (on) => shortcuts.setEnabled(on),
+    setEnabled: (on) => shortcuts.setEnabled(on, 'record'),
   };
 
   const profileApi = {

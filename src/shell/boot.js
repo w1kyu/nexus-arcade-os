@@ -1,7 +1,7 @@
 // Boots the OS into its root element. Shared by both editions; edition-specific work
 // (Service Worker) lives in the entry files.
 import '../styles/base.css';
-import { rememberFastBoot, showBootScreen } from './boot-screen.js';
+import { rememberFastBoot, showBootScreen, showStorageStalled } from './boot-screen.js';
 import { registerShellCommands } from './commands.js';
 import { createNotificationCenter } from './center/center.js';
 import { createDialogs } from './dialogs/dialogs.js';
@@ -45,6 +45,7 @@ export function boot(root) {
     onProgress: bootScreen.progress,
     onLog: bootScreen.log,
     beforeLogin: bootScreen.hide,
+    onStorageStalled: (answered) => showStorageStalled(document.body, t, answered),
   })
     .then(async (shell) => {
       const sys = shell.system();

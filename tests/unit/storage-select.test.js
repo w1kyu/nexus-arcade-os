@@ -38,4 +38,61 @@ describe('engine selection', () => {
     expect(result.warning).toBe('memory');
     expect(result.reasons).toHaveLength(2);
   });
+
+  describe('IndexedDB does not answer', () => {
+    /** Opens only after `answer()`. */
+    function slowIdb() {
+      let answer = () => {};
+      const ready = new Promise((r) => (answer = r));
+      const factory = {
+        open(...args) {
+          const request = {};
+          void ready.then(() => {
+            const real = indexedDB.open(...args);
+            real.onupgradeneeded = (e) => {
+              Object.assign(request, { result: real.result, transaction: real.transaction });
+              request.onupgradeneeded?.(e);
+            };
+            real.onsuccess = (e) => {
+              request.result = real.result;
+              request.onsuccess?.(e);
+            };
+          });
+          return request;
+        },
+        deleteDatabase: (name) => indexedDB.deleteDatabase(name),
+      };
+      return { factory, answer };
+    }
+
+    it('keeps waiting and uses IndexedDB when it answers late', async () => {
+      const { factory, answer } = slowIdb();
+      const result = await selectEngine({
+        indexedDB: factory,
+        localStorage: new FakeStorage(),
+        stallMs: 5,
+        onStalled: () => {
+          answer();
+          return new Promise(() => {});
+        },
+      });
+      expect(result.engine.kind).toBe('indexeddb');
+      expect(result.warning).toBeNull();
+    });
+
+    it('falls back only when the user chooses it', async () => {
+      const { factory } = slowIdb();
+      let choose = () => {};
+      const picked = selectEngine({
+        indexedDB: factory,
+        localStorage: new FakeStorage(),
+        stallMs: 5,
+        onStalled: () => new Promise((r) => (choose = r)),
+      });
+      const early = await Promise.race([picked, new Promise((r) => setTimeout(r, 40, 'waiting'))]);
+      expect(early).toBe('waiting');
+      choose();
+      expect((await picked).warning).toBe('localstorage');
+    });
+  });
 });

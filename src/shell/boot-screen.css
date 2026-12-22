@@ -22,6 +22,11 @@
   }
 }
 
+.nx-boot-stalled {
+  z-index: calc(var(--z-toast) + 51);
+  text-align: center;
+}
+
 .nx-boot-logo svg {
   width: 112px;
   height: 112px;

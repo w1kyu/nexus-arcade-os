@@ -91,6 +91,24 @@ test.describe('desktop', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
+  test('removing a workspace puts the keyboard in the window that moves to the current one', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startNexus(page);
+    await expect(welcome(page)).toBeFocused();
+    for (let i = 0; i < 3; i++) await pressMod(page, 'Shift+ArrowRight');
+    await expect(page.locator('.nx-workspace.is-current')).toHaveAttribute('data-index', '3');
+    await pressMod(page, '3');
+    await expect(page.locator('.nx-workspace.is-current .nx-window')).toHaveCount(0);
+    await pressMod(page, 'k');
+    await page.keyboard.type('>Remove the last workspace');
+    await expect(page.getByRole('option', { name: /Remove the last workspace/ })).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.nx-workspace')).toHaveCount(3);
+    await expect(page.locator('.nx-workspace.is-current .nx-window')).toHaveCount(1);
+    await expect(welcome(page)).toBeFocused();
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
   test('mouse: drag to snap, add a widget from the desktop menu; restored after reload', async ({ page }) => {
     const errors = collectErrors(page);
     await startNexus(page);

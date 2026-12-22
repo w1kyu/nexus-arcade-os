@@ -143,11 +143,9 @@ export function registerShellCommands(shell) {
     icon: 'minus',
     run: () => {
       if (ws() <= 1) return;
-      // Windows of the removed (last) workspace move to the one before it.
-      const last = ws() - 1;
-      for (const w of wm.list()) if (w.workspace === last) wm.moveToWorkspace(w.id, last - 1);
+      // setWorkspaces moves the windows of the removed (last) workspace to the one before it.
       wm.setWorkspaces(
-        last,
+        ws() - 1,
         wm.workspaces.map((w) => w.name),
       );
     },

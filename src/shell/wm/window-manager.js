@@ -160,8 +160,8 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
     layoutWorkspaces(false);
     // Windows that moved onto the new current workspace were suspended on the way.
     for (const w of windows.values()) syncWorkspaceSuspend(w);
-    if (current === previous) return;
-    emit('workspace:changed', { index: current, previous });
+    if (current !== previous) emit('workspace:changed', { index: current, previous });
+    // Also when the index stays: the new layers dropped the DOM focus, and windows may have moved here.
     focusTopmost();
   }
 
@@ -241,7 +241,9 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
     mru = [id, ...mru.filter((x) => x !== id)];
     // Never pull focus out of an open modal (palette, launcher, dialog): a window that finishes
     // loading behind it would otherwise take the keystrokes meant for the modal.
-    const inModal = document.activeElement?.closest?.('[aria-modal="true"]');
+    // A modal that just closed keeps the active element for a moment, but it is hidden.
+    const modal = document.activeElement?.closest?.('[aria-modal="true"]');
+    const inModal = modal && !modal.closest('[hidden]');
     if (!w.el.contains(document.activeElement) && !inModal)
       (w.body.querySelector('[autofocus]') ?? w.el).focus({ preventScroll: true });
     emit('window:focused', { id });
@@ -250,9 +252,10 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
 
   /** Focus the next visible window after `id` went away. @param {string} [except] */
   function focusTopmost(except) {
-    const next = mru.find(
-      (id) => id !== except && windows.get(id)?.workspace === current && !windows.get(id)?.minimized,
-    );
+    const next = mru.find((id) => {
+      const w = windows.get(id);
+      return id !== except && w?.workspace === current && !w.minimized && !w.minimizing;
+    });
     if (next) focus(next);
     else for (const w of windows.values()) w.el.classList.remove('is-focused');
   }

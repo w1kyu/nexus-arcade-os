@@ -61,6 +61,21 @@ export async function mount(container, ctx) {
   let stopTest = () => {};
 
   /**
+   * A test ends once: a click while its score is saved must not end it, and save the score, again.
+   * @template T
+   * @param {(result: T) => Promise<void>} finish
+   */
+  const once = (finish) => {
+    let done = false;
+    return (/** @type {T} */ result) => {
+      if (done) return;
+      done = true;
+      stopTest();
+      void finish(result);
+    };
+  };
+
+  /**
    * @param {string} testId
    */
   function startTest(testId) {
@@ -71,62 +86,69 @@ export async function mount(container, ctx) {
       stopTest = runClassicTest(
         viewWrap,
         audio,
-        async ({ average }) => {
+        once(async ({ average }) => {
           scores.unlockAchievement('reaction_first_test');
           if (average < 200) scores.unlockAchievement('reaction_sub_200');
           await scores.submitScore(average, 'classic');
           renderResult('classic', `${average} ms`, average);
-        },
+        }),
         t,
       );
     } else if (testId === 'aim') {
-      runAimTrainer(viewWrap, audio, async ({ msPerTarget, accuracy }) => {
-        scores.unlockAchievement('reaction_first_test');
-        if (accuracy >= 95) scores.unlockAchievement('reaction_aim_master');
-        await scores.submitScore(msPerTarget, 'aim');
-        renderResult('aim', t('results.aim', { ms: msPerTarget, accuracy }), msPerTarget);
-      });
+      runAimTrainer(
+        viewWrap,
+        audio,
+        once(async ({ msPerTarget, accuracy }) => {
+          scores.unlockAchievement('reaction_first_test');
+          if (accuracy >= 95) scores.unlockAchievement('reaction_aim_master');
+          await scores.submitScore(msPerTarget, 'aim');
+          renderResult('aim', t('results.aim', { ms: msPerTarget, accuracy }), msPerTarget);
+        }),
+      );
     } else if (testId === 'sequence') {
       runSequenceMemory(
         viewWrap,
         audio,
-        async (level) => {
+        once(async (level) => {
           scores.unlockAchievement('reaction_first_test');
           if (level >= 10) scores.unlockAchievement('reaction_sequence_10');
           await scores.submitScore(level, 'sequence');
           renderResult('sequence', t('play.level', { level }), level);
-        },
+        }),
         t,
+        ctx.timers,
       );
     } else if (testId === 'number') {
       runNumberMemory(
         viewWrap,
         audio,
-        async (digits) => {
+        once(async (digits) => {
           scores.unlockAchievement('reaction_first_test');
           if (digits >= 8) scores.unlockAchievement('reaction_number_8');
           await scores.submitScore(digits, 'number');
           renderResult('number', t('results.digits', { digits }), digits);
-        },
+        }),
         t,
+        ctx.timers,
       );
     } else if (testId === 'visual') {
       runVisualMemory(
         viewWrap,
         audio,
-        async (level) => {
+        once(async (level) => {
           scores.unlockAchievement('reaction_first_test');
           await scores.submitScore(level, 'visual');
           renderResult('visual', t('play.level', { level }), level);
-        },
+        }),
         t,
+        ctx.timers,
       );
     } else if (testId === 'choice') {
-      const onComplete = async ({ average }) => {
+      const onComplete = once(async ({ average }) => {
         scores.unlockAchievement('reaction_first_test');
         await scores.submitScore(average, 'choice');
         renderResult('choice', `${average} ms`, average);
-      };
+      });
       stopTest = runChoiceReaction(viewWrap, audio, onComplete, t, ctx.i18n.locale);
     }
   }
@@ -137,7 +159,6 @@ export async function mount(container, ctx) {
    * @param {number} numericScore
    */
   function renderResult(testId, scoreDisplay, numericScore) {
-    stopTest();
     viewWrap.innerHTML = '';
     const { percentile, tier } = getBenchmarkPercentile(testId, numericScore);
 

@@ -16,7 +16,7 @@ afterEach(() => vi.useRealTimers());
 function start() {
   const done = vi.fn();
   const box = document.createElement('div');
-  runVisualMemory(box, /** @type {any} */ ({ play: () => {} }), done, t);
+  runVisualMemory(box, /** @type {any} */ ({ play: () => {} }), done, t, { setTimeout });
   const cells = () => /** @type {HTMLButtonElement[]} */ ([...box.querySelectorAll('.nx-visual-cell')]);
   /** Waits until the pattern is hidden and returns its cells. */
   const targets = () => {

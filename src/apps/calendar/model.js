@@ -3,6 +3,7 @@
 // recurrence expansion with single-instance / this-and-following exceptions,
 // German public holidays by federal state (including Hesse / Easter-based),
 // and natural-language quick event parsing.
+import { formatLocalDate } from '../../ui/dates.js';
 
 /**
  * @typedef {object} CalendarRecurrence
@@ -76,18 +77,6 @@
  */
 
 const DAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-
-/**
- * Formats a Date as local `YYYY-MM-DD`.
- * @param {Date} d
- * @returns {string}
- */
-export function formatLocalDate(d) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 
 /**
  * Parses `YYYY-MM-DD` into a local Date at noon.

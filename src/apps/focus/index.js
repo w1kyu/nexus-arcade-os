@@ -2,16 +2,11 @@
 // Nexus Focus (4.4): Pomodoro & Flow timer with ring UI, compact mini-window mode,
 // task linking & time logging, procedural 10-channel Web Audio ambient mixer with saved mixes,
 // automatic Do-Not-Disturb & window distraction blocking with override tracking, and stats.
+import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, replace } from '../../ui/dom.js';
 import { joinPath } from '../../ui/paths.js';
 import { AMBIENT_CHANNELS, createAmbientMixer } from './audio.js';
-import {
-  computeFocusStats,
-  formatLocalDate,
-  formatTimerMMSS,
-  getPhaseDurationSeconds,
-  nextPomodoroPhase,
-} from './model.js';
+import { computeFocusStats, formatTimerMMSS, getPhaseDurationSeconds, nextPomodoroPhase } from './model.js';
 import './styles.css';
 
 /** @typedef {import('./model.js').FocusPhase} FocusPhase */

@@ -1,6 +1,7 @@
 // @ts-check
 // Pure logic for Nexus Tasks (4.2): bilingual (EN + DE) natural-language quick-add parser,
 // recurrence helpers, task filtering/grouping, and productivity statistics.
+import { formatLocalDate } from '../../ui/dates.js';
 
 /**
  * @typedef {1 | 2 | 3 | 4} TaskPriority  1 = Urgent/Highest, 2 = High, 3 = Medium, 4 = Low/None
@@ -101,17 +102,6 @@ const WEEKDAYS_DE = /** @type {Record<string, number>} */ ({
   sa: 6,
   sonnabend: 6,
 });
-
-/**
- * Formats a local `Date` as `YYYY-MM-DD`.
- * @param {Date} d
- */
-export function formatLocalDate(d) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 
 /**
  * Adds `days` to a local date.

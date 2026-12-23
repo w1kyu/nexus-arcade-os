@@ -132,6 +132,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The lock and login screens show a message when the check of the password itself fails, and you can try again. Before, the Unlock button stayed off until a reload.
 - Terminal: a file that `mv` puts into a folder in the trash comes back without trash information when you restore that folder.
 - Launcher: Enter opens the match of the text you typed, also when you type fast. Before, it could open the first app of the older list.
+- The achievement "Data Guardian" unlocks after a backup, and "Desktop Curator" after you add, move, remove or set up a widget. Before, neither could unlock.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -21,6 +21,7 @@
 
 .nx-focus-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 

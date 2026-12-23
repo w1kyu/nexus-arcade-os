@@ -708,7 +708,7 @@ export async function mount(root, ctx) {
       class: 'nx-input',
       value: text.title,
       placeholder: ctx.i18n.t('titlePlaceholder'),
-      style: { flex: '1' },
+      style: { flex: '1 1 160px' },
     });
     titleInput.addEventListener('input', (e) => {
       text.title = /** @type {HTMLInputElement} */ (e.target).value;
@@ -793,7 +793,7 @@ export async function mount(root, ctx) {
     el.append(
       h(
         'div',
-        { style: { display: 'flex', gap: '12px', alignItems: 'center' } },
+        { style: { display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' } },
         dateInput,
         titleInput,
         saveBtn,

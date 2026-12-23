@@ -24,6 +24,7 @@
 
 .nx-pixelart-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
@@ -191,6 +192,7 @@
 
 .nx-pixelart-timeline-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
 }

@@ -22,6 +22,7 @@
 .nx-tt-toolbar-left,
 .nx-tt-toolbar-right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }

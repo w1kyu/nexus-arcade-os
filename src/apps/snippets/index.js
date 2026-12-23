@@ -128,8 +128,19 @@ export async function mount(container, ctx, args = {}) {
     t('editor.importJson'),
   );
 
-  const leftToolbar = h('div', { style: 'display: flex; gap: 6px; align-items: center;' }, copyBtn, saveBtn, delBtn);
-  const rightToolbar = h('div', { style: 'display: flex; gap: 6px; align-items: center;' }, exportBtn, importBtn);
+  const leftToolbar = h(
+    'div',
+    { style: 'display: flex; flex-wrap: wrap; gap: 6px; align-items: center;' },
+    copyBtn,
+    saveBtn,
+    delBtn,
+  );
+  const rightToolbar = h(
+    'div',
+    { style: 'display: flex; flex-wrap: wrap; gap: 6px; align-items: center;' },
+    exportBtn,
+    importBtn,
+  );
   toolbar.append(leftToolbar, rightToolbar);
 
   // Meta bar

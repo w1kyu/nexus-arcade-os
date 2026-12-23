@@ -59,14 +59,14 @@ export async function mount(container, ctx, args) {
 
   const leftToolbar = h(
     'div',
-    { style: 'display: flex; gap: 6px; align-items: center;' },
+    { style: 'display: flex; flex-wrap: wrap; gap: 6px; align-items: center;' },
     runBtn,
     templateSelect,
     layoutSelect,
   );
   const rightToolbar = h(
     'div',
-    { style: 'display: flex; gap: 6px; align-items: center;' },
+    { style: 'display: flex; flex-wrap: wrap; gap: 6px; align-items: center;' },
     exportBtn,
     importBtn,
     saveBtn,

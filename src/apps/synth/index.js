@@ -140,7 +140,7 @@ export async function mount(container, ctx, args = {}) {
     h('div', { style: 'display:flex;align-items:center;gap:8px;' }, icon('activity'), h('strong', {}, 'Synth')),
     h(
       'div',
-      { style: 'display:flex;align-items:center;gap:8px;' },
+      { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;' },
       presetSelect,
       btnSavePreset,
       btnLoadPreset,

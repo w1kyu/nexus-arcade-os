@@ -24,6 +24,7 @@
 
 .nx-present-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
@@ -201,7 +202,8 @@
 
 /* Slide Navigation Bar */
 .nx-present-nav-bar {
-  height: 48px;
+  min-height: 48px;
+  flex-wrap: wrap;
   background: var(--surface-1);
   border-top: 1px solid var(--border);
   display: flex;

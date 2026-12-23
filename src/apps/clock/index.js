@@ -135,7 +135,7 @@ export async function mount(root, ctx, args = {}) {
       { class: 'nx-clock-nav' },
       h(
         'div',
-        { style: { display: 'flex', gap: '6px' } },
+        { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } },
         button({
           label: ctx.i18n.t('tabWorld'),
           variant: activeTab === 'world' ? 'primary' : 'secondary',
@@ -407,7 +407,14 @@ export async function mount(root, ctx, args = {}) {
       ),
     );
 
-    const controls = h('div', { style: { display: 'flex', gap: '10px' } }, startBtn, lapBtn, resetBtn, exportBtn);
+    const controls = h(
+      'div',
+      { style: { display: 'flex', flexWrap: 'wrap', gap: '10px' } },
+      startBtn,
+      lapBtn,
+      resetBtn,
+      exportBtn,
+    );
 
     const wrap = h('div', { class: 'nx-stopwatch-wrap' }, timeDisplay, controls, lapsList);
     replace(host, wrap);

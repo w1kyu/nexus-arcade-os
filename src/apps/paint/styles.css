@@ -14,6 +14,7 @@
 /* Header */
 .nx-paint-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   padding: 6px 14px;
@@ -45,6 +46,7 @@
 
 .nx-paint-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
@@ -110,6 +112,7 @@
   padding: 6px 0;
   gap: 4px;
   flex-shrink: 0;
+  overflow-y: auto;
   z-index: 8;
 }
 

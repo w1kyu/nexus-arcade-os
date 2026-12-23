@@ -155,3 +155,49 @@ test('a phone held sideways keeps the phone layout and every key can be reached'
   }
   await expect(win.locator('.nx-window-body')).toContainText('42');
 });
+
+test('every button in the header and tool rows of an app is on the screen', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startNexus(page);
+  /** @type {Record<string, string[]>} */
+  const cut = {};
+  for (const id of [
+    'beatlab',
+    'bookmarks',
+    'budget',
+    'clock',
+    'devtools',
+    'journal',
+    'mindmap',
+    'music',
+    'paint',
+    'present',
+    'synth',
+    'video',
+    'whiteboard',
+    'write',
+  ]) {
+    const win = await openApp(page, `nexus.${id}`);
+    await expect(win.locator('.nx-window-body').locator('button:visible').first()).toBeVisible();
+    const names = await win.locator('.nx-window-body').evaluate((body) => {
+      const scrolls = (/** @type {Element | null} */ el) => {
+        for (; el && el !== body; el = el.parentElement)
+          if (/auto|scroll/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth) return true;
+        return false;
+      };
+      const hidden = (/** @type {Element | null} */ el) => {
+        for (; el && el !== body; el = el.parentElement) if (el.clientWidth === 0 && el.tagName === 'DIV') return true;
+        return false;
+      };
+      return [...body.querySelectorAll('button, select')]
+        .filter((el) => {
+          const box = el.getBoundingClientRect();
+          return box.width > 0 && box.right > innerWidth + 2 && !scrolls(el) && !hidden(el);
+        })
+        .map((el) => el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || el.className);
+    });
+    if (names.length) cut[id] = names;
+  }
+  expect(cut).toEqual({});
+});

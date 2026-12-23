@@ -85,6 +85,7 @@
 .nx-music-header {
   padding: 16px 20px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--border);
@@ -193,10 +194,11 @@
 
 /* Bottom Player Bar */
 .nx-music-player-bar {
-  height: 80px;
+  min-height: 80px;
   background: var(--surface-2);
   border-top: 1px solid var(--border);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   padding: 0 20px;
@@ -252,11 +254,13 @@
   align-items: center;
   gap: 6px;
   flex: 1;
+  min-width: min(280px, 100%);
   max-width: 560px;
 }
 
 .nx-music-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
 }
@@ -296,6 +300,7 @@
 
 .nx-music-bar-right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   width: 260px;

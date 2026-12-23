@@ -5,7 +5,7 @@
 import { h } from '../../ui/dom.js';
 import { GameAudio } from './audio.js';
 import { activeGamepads } from './input.js';
-import { GameScoreService } from './scores.js';
+import { alone, GameScoreService } from './scores.js';
 import { createGameOverModal, createPauseModal, engineLabels, openModal } from './ui.js';
 
 /**
@@ -77,6 +77,7 @@ export class GameStats {
   constructor(ctx, key = 'stats') {
     this.ctx = ctx;
     this.key = key;
+    this.stored = true; // false: read-only storage, the statistics stay in memory
     /** @type {Record<string, ModeStats>} */
     this.data = {};
   }
@@ -101,13 +102,16 @@ export class GameStats {
    * @param {{ won: boolean, time?: number, moves?: number, score?: number }} result
    */
   async record(mode, result) {
-    this.data[mode] = applyResult(this.data[mode], result);
-    try {
-      await this.ctx?.storage?.kv?.set(this.key, this.data);
-    } catch {
-      // read-only storage: statistics stay in memory
-    }
-    return this.data[mode];
+    return alone(`${this.ctx?.app?.id}:${this.key}`, async () => {
+      if (this.stored) await this.load(); // another browser tab may have finished a game
+      this.data[mode] = applyResult(this.data[mode], result);
+      try {
+        await this.ctx?.storage?.kv?.set(this.key, this.data);
+      } catch {
+        this.stored = false;
+      }
+      return this.data[mode];
+    });
   }
 }
 

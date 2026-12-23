@@ -10,6 +10,16 @@
  * @property {Record<string, any>} [details]
  */
 
+/**
+ * Runs `change`, which reads a record and writes it back, while no other game or browser tab changes it.
+ * @template T
+ * @param {string} name @param {() => Promise<T>} change @returns {Promise<T>}
+ */
+export function alone(name, change) {
+  const locks = globalThis.navigator?.locks; // missing on a page without HTTPS
+  return locks ? locks.request(`nexus-games:${name}`, change) : change();
+}
+
 export class GameScoreService {
   /**
    * @param {string} appId e.g. 'nexus.snake'
@@ -65,11 +75,6 @@ export class GameScoreService {
     const lower = this.lowerIsBetter.has(mode);
     /** @param {HighScoreEntry} a @param {HighScoreEntry} b */
     const bestFirst = (a, b) => (lower ? a.score - b.score : b.score - a.score);
-    // Sorting first also repairs a list stored in the wrong order by an older version.
-    const list = (await this.getLeaderboard(mode)).sort(bestFirst);
-    const best = list[0]?.score;
-    const isNewHigh = best === undefined ? score > 0 || lower : lower ? score < best : score > best;
-
     const entry = {
       score,
       name,
@@ -77,22 +82,25 @@ export class GameScoreService {
       mode,
       details,
     };
-
-    list.push(entry);
-    list.sort(bestFirst);
-    const top10 = list.slice(0, 10);
-    const rank = top10.indexOf(entry) + 1;
-
     const key = this._key(mode);
-    if (this.ctx?.storage?.kv) {
-      await this.ctx.storage.kv.set(key, top10);
-    } else if (typeof localStorage !== 'undefined') {
-      try {
-        localStorage.setItem(`${this.appId}:${key}`, JSON.stringify(top10));
-      } catch {
-        // Ignore quota
+    const { best, top10 } = await alone(`${this.appId}:${key}`, async () => {
+      // Sorting first also repairs a list stored in the wrong order by an older version.
+      const list = (await this.getLeaderboard(mode)).sort(bestFirst);
+      const best = list[0]?.score;
+      const top10 = [...list, entry].sort(bestFirst).slice(0, 10);
+      if (this.ctx?.storage?.kv) {
+        await this.ctx.storage.kv.set(key, top10);
+      } else if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem(`${this.appId}:${key}`, JSON.stringify(top10));
+        } catch {
+          // Ignore quota
+        }
       }
-    }
+      return { best, top10 };
+    });
+    const isNewHigh = best === undefined ? score > 0 || lower : lower ? score < best : score > best;
+    const rank = top10.indexOf(entry) + 1;
 
     // Award XP based on score (capped at 50 XP per run); a time earns the minimum, as slower is not better
     if (this.ctx?.achievements?.award) {

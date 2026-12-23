@@ -136,7 +136,7 @@ describe('opening files', () => {
     expect(system.intents.shareTargetsFor('text/plain').map((m) => m.id)).not.toContain('nexus.flashcards');
   });
 
-  it('Photos shows the opened picture, also when others are found first', async () => {
+  it('Photos shows the opened picture, and each picture once', async () => {
     const { vfs } = system;
     await vfs.writeFile(`${vfs.home}/Pictures/other.png`, new Blob(['x'], { type: 'image/png' }), {
       createParents: true,
@@ -155,9 +155,13 @@ describe('opening files', () => {
       return read(...args);
     });
     const title = () => host.querySelector('.nx-photos-viewer-topbar')?.textContent;
-    await open('nexus.photos', 'mine.png', new Blob(['y'], { type: 'image/png' }));
+    const path = `${vfs.home}/Pictures/mine.png`;
+    await vfs.writeFile(path, new Blob(['y'], { type: 'image/png' }));
+    await system.lifecycle.launch('nexus.photos', { intent: { action: 'open', path } });
     await vi.waitFor(() => expect(title()).toMatch(/\.png/));
     expect(title()).toContain('mine.png');
+    // The folder is read after that: one tile per picture.
+    await vi.waitFor(() => expect(host.querySelectorAll('.nx-photos-thumb-card')).toHaveLength(2));
   });
 
   it.each([

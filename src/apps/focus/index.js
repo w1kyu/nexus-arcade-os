@@ -415,6 +415,7 @@ export async function mount(container, ctx, args = {}) {
             state.selectedTaskId = taskSelect.value;
             const found = openTasks.find((tk) => tk.id === state.selectedTaskId);
             state.selectedTaskTitle = found?.title ?? '';
+            ctx.window?.stateChanged();
           },
         },
         h('option', { value: '', selected: !state.selectedTaskId, text: t('noTask') }),

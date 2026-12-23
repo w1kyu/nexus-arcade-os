@@ -112,7 +112,12 @@ export const commands = {
     if (!path.startsWith(`${root}/`) || !(await ctx.fs.exists(path))) throw new Error(`There is no note "${typed}"`);
     const text = await ctx.fs.readText(path);
     if (parseFrontMatter(text).meta.encrypted) throw new Error(`The note "${typed}" is encrypted`);
-    await ctx.fs.writeFile(path, `${text.trimEnd()}\n\n${content}\n`);
+    // Only this line of the header changes: it can hold fields that Notes does not know.
+    const dated = text.replace(
+      /^(---\r?\n(?:(?!---).*\r?\n)*?updated:).*/,
+      (_, before) => `${before} ${new Date().toISOString()}`,
+    );
+    await ctx.fs.writeFile(path, `${dated.trimEnd()}\n\n${content}\n`);
     return path;
   },
   async 'notes.daily'(ctx) {

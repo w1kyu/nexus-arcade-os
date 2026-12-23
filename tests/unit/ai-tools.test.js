@@ -149,6 +149,24 @@ describe('notes', () => {
     expect((await tool('search_notes', { query: 'ZINNIAS' })).data).toMatchObject([{ path }]);
   });
 
+  it('append_to_note gives the note a new change date and keeps the rest of its header', async () => {
+    const path = `${system.vfs.home}/Documents/Notes/Old.md`;
+    const header = (/** @type {string} */ updated) =>
+      `---\naliases: [ancient]\ncreated: 2020-01-01T00:00:00.000Z\nupdated: ${updated}\n---\n`;
+    const old = '2020-01-02T00:00:00.000Z';
+    await system.vfs.writeFile(path, `${header(old)}updated: my text\n`, { createParents: true });
+    const start = new Date().toISOString();
+    await tool('append_to_note', { path, content: 'More' });
+    const raw = await system.vfs.readFile(path, { as: 'text' });
+    const { updated } = parseFrontMatter(raw).meta;
+    expect(updated >= start).toBe(true);
+    expect(raw).toBe(`${header(updated)}updated: my text\n\nMore\n`);
+    // A note without a header has the date of its file, and stays without one.
+    await system.vfs.writeFile(path, 'updated: my text');
+    await tool('append_to_note', { path, content: 'More' });
+    expect(await system.vfs.readFile(path, { as: 'text' })).toBe('updated: my text\n\nMore\n');
+  });
+
   it('"Index Notes" in the settings indexes that folder', async () => {
     const indexFolder = vi.spyOn(chat.ai.rag, 'indexFolder').mockResolvedValue({ indexedDocs: 0, indexedChunks: 0 });
     await system.lifecycle.launch('nexus.settings', { page: 'ai' });

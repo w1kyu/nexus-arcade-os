@@ -190,6 +190,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Calendar: a reminder follows its event when you move, change or delete the event, and imported events remind too. Before, the old reminder still came, and each save added one more.
 - Calendar: an event that repeats without an end stays in the calendar. Before, a daily event disappeared after two years, and a weekly one on chosen weekdays after four.
 - Calendar: a monthly event on day 29, 30 or 31 and a yearly event on 29 February keep their day and skip the months without it, as other calendars do. Before, they moved to a wrong day for good (31 January, 3 March, 3 April).
+- Calendar: a change to "all events" or "this and following" of a repeating event keeps the earlier dates, the exceptions, the interval, the weekdays and the count. Before, a save from a later date deleted all earlier ones. An occurrence that was moved to another week is also shown there.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

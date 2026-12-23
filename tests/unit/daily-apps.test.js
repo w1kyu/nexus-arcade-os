@@ -73,6 +73,26 @@ describe('Calendar', () => {
     await system.lifecycle.launch('nexus.calendar');
     expect(await all('events')).toEqual([]);
   });
+
+  it('keeps what the form does not show when all occurrences of an event are changed', async () => {
+    const id = await system.lifecycle.launch('nexus.calendar');
+    const [sample] = await all('events');
+    const recurrence = { freq: 'weekly', interval: 2, byDay: ['MO', 'WE'], count: 9 };
+    const dates = { startDate: '2026-05-04', endDate: '2026-05-04' };
+    await ctx.storage.collection('events').put({ ...sample, ...dates, id: 'course', recurrence });
+    await system.lifecycle.close(id, { force: true });
+
+    // The occurrence of Wednesday 20 May.
+    await system.lifecycle.launch('nexus.calendar', { focusDate: '2026-05-20' });
+    /** @type {any} */ (host.querySelector('[data-date="2026-05-20"] [data-event-id="course"]')).click();
+    const title = /** @type {HTMLInputElement} */ (host.querySelector('[aria-label="Event title"]'));
+    title.value = 'Course';
+    button('Save').click();
+    await vi.waitFor(async () =>
+      expect(await ctx.storage.collection('events').get('course')).toMatchObject({ title: 'Course', ...dates }),
+    );
+    expect((await ctx.storage.collection('events').get('course')).recurrence).toEqual(recurrence);
+  });
 });
 
 describe('Calendar reminders', () => {

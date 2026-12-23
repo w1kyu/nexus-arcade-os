@@ -313,7 +313,7 @@
     "exportHint": "Eine .nexus-backup-Datei mit allen Dateien, Einstellungen und App-Daten. Bewahre sie sicher auf.",
     "password": "Passwort (optional)",
     "repeat": "Passwort wiederholen",
-    "passwordWarning": "Mit Passwort wird das Backup verschlüsselt. Wenn du das Passwort vergisst, kann niemand das Backup öffnen.",
+    "passwordWarning": "Mit Passwort wird das Backup verschlüsselt. Wenn du das Passwort vergisst, kann niemand das Backup öffnen. Ohne Passwort fehlen die API-Schlüssel deiner KI-Anbieter.",
     "includeLog": "Systemprotokoll beifügen (zur Fehlersuche)",
     "export": "Backup herunterladen",
     "exported": "Backup heruntergeladen ({size})",

@@ -53,6 +53,14 @@ describe('diff engine', () => {
     expect(patch).toContain('+three');
   });
 
+  it('writes the end of the file into the patch as git does', () => {
+    const body = (/** @type {string} */ a, /** @type {string} */ b) =>
+      createUnifiedPatch('t', a, b).split('\n').slice(2).join('\n');
+    expect(body('a\nb\n', 'a\nc\n')).toBe('@@ -1,2 +1,2 @@\n a\n-b\n+c\n');
+    expect(body('a', 'a\n')).toBe('@@ -1,1 +1,1 @@\n-a\n\\ No newline at end of file\n+a\n');
+    expect(body('', 'a\n')).toBe('@@ -0,0 +1,1 @@\n+a\n');
+  });
+
   it('renders diff viewer component', () => {
     const viewer = createDiffViewer({ oldText: 'abc\ndef', newText: 'abc\nxyz', mode: 'split' });
     expect(viewer.root).toBeInstanceOf(HTMLElement);

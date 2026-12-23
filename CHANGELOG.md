@@ -412,6 +412,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Edit: old Windows text dropped from the computer keeps its umlauts, and a picture dropped there gives a message. Before, both opened as damaged text.
 - Diff: large files and long lines are compared in a moment. Before, the page stood still for many seconds, or ran out of memory.
 - Diff: a changed word with umlauts is marked as one word, not in pieces.
+- Diff: an exported patch can be applied with `git apply` and `patch`. Before, it had one line too many at the end of the file.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -179,17 +179,16 @@ export function diffLines(textA, textB, options = {}) {
  * @param {string} [newHeader]
  */
 export function createUnifiedPatch(filename, oldText, newText, oldHeader = 'a/', newHeader = 'b/') {
-  const { diff, linesA, linesB } = diffLines(oldText, newText);
+  // With its line end: a last line without one is not the same line.
+  const lines = (/** @type {string} */ text) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const [linesA, linesB] = [lines(oldText), lines(newText)];
+  const range = (/** @type {string[]} */ { length }) => `${length && 1},${length}`;
   let patch = `--- ${oldHeader}${filename}\n+++ ${newHeader}${filename}\n`;
-  patch += `@@ -1,${linesA.length} +1,${linesB.length} @@\n`;
-  for (const item of diff) {
-    if (item.type === 'equal') {
-      patch += ` ${item.aItem}\n`;
-    } else if (item.type === 'delete') {
-      patch += `-${item.aItem}\n`;
-    } else if (item.type === 'insert') {
-      patch += `+${item.bItem}\n`;
-    }
+  patch += `@@ -${range(linesA)} +${range(linesB)} @@\n`;
+  for (const { type, aItem, bItem } of diffArrays(linesA, linesB)) {
+    const line = String(aItem ?? bItem);
+    patch += { equal: ' ', delete: '-', insert: '+' }[type] + line;
+    if (!line.endsWith('\n')) patch += '\n\\ No newline at end of file\n';
   }
   return patch;
 }

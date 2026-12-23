@@ -328,4 +328,24 @@ describe('Notes', () => {
     app.onLaunch({ path: `${dir}/A.md` });
     await vi.waitFor(() => expect(host.querySelector('.nx-markdown')?.innerHTML).toMatch(/blob:/));
   });
+
+  it('prints the note, and not the desktop, also when only the editor shows', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {
+      window.dispatchEvent(new Event('beforeprint'));
+      paper = document.querySelector('body > .nx-notes-print')?.textContent.trim();
+      window.dispatchEvent(new Event('afterprint'));
+    });
+    let paper;
+    const click = (label) =>
+      /** @type {HTMLElement} */ (
+        [...document.querySelectorAll('button, [role=menuitem]')].find((b) => b.textContent === label)
+      ).click();
+    click('Edit');
+    type(' **second**');
+    click('Export');
+    click('Print / Save as PDF');
+    await vi.waitFor(() => expect(print).toHaveBeenCalled());
+    expect(paper).toBe('first second');
+    expect(document.querySelector('.nx-notes-print')).toBeNull();
+  });
 });

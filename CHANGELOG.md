@@ -406,6 +406,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Notes: the menus Templates, Import and Export open again. Before, a click on them did nothing.
 - Notes: pictures in a note show in the preview. Before, only an empty place showed.
 - Notes: import takes .markdown and .MD files, old Windows text with umlauts, and the images of a folder. Before, such notes did not show, umlauts were lost and images were missing.
+- Notes: Print gives only the note, in black. Before, the paper showed the desktop with its windows and the dock.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

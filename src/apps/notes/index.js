@@ -469,6 +469,21 @@ export async function mount(container, ctx, args = {}) {
     }
   });
 
+  // The paper gets the note and nothing else of the desktop. The events also come for the browser's own print command.
+  const paper = h('div', { class: 'nx-notes-print' });
+  const fillPaper = () => {
+    const active = getActiveNote();
+    if (ctx.window?.isFocused === false || !active || active.locked || !previewPaneEl.firstChild) return;
+    const copy = /** @type {HTMLElement} */ (previewPaneEl.cloneNode(true));
+    copy.className = 'nx-markdown';
+    copy.hidden = false;
+    paper.replaceChildren(copy);
+    document.body.append(paper);
+  };
+  window.addEventListener('beforeprint', fillPaper, { signal: ctx.signal });
+  window.addEventListener('afterprint', () => paper.remove(), { signal: ctx.signal });
+  ctx.signal.addEventListener('abort', () => paper.remove());
+
   /** @returns {NoteEntry | null} */
   function getActiveNote() {
     return state.activePath ? (notesMap.get(state.activePath) ?? null) : null;
@@ -653,9 +668,11 @@ export async function mount(container, ctx, args = {}) {
     }, 80);
   }
 
-  async function renderPreview() {
+  /** @param {boolean} [force]  also when only the editor shows, for the paper */
+  async function renderPreview(force = false) {
     const active = getActiveNote();
-    if (!active || active.locked || state.mode === 'edit') return;
+    if (!active || active.locked) return;
+    if (state.mode === 'edit' && !force) return previewPaneEl.replaceChildren();
     const titlesLower = new Set([...notesMap.values()].map((n) => n.title.toLowerCase()));
     await renderMarkdownInto(previewPaneEl, active.body, {
       math: true,
@@ -1873,7 +1890,11 @@ export async function mount(container, ctx, args = {}) {
           label: t('exportPrint'),
           icon: 'file',
           disabled: !active || active.locked,
-          run: () => window.print(),
+          run: async () => {
+            await renderPreview(true);
+            await Promise.all([...previewPaneEl.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
+            window.print();
+          },
         },
         'separator',
         {

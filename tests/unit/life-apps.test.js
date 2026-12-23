@@ -220,6 +220,7 @@ it('Snippets: stores new, changed and deleted snippets, and the samples come onc
   expect(await terminal.snippet(ctx, { args: ['changed'], out, err: out })).toBe(0);
   expect(printed).toContain('fetchWithTimeout');
 
+  vi.stubGlobal('confirm', () => true);
   for (let left = 4; left; left--) {
     const shown = main().querySelector('input')?.value;
     await click('Delete');
@@ -262,6 +263,31 @@ it('Snippets: unsaved text is dropped only after a question', async () => {
   confirm.mockClear();
   await system.lifecycle.close(instance);
   expect(confirm).not.toHaveBeenCalled();
+});
+
+it('Snippets: unsaved text comes back after a reload, and Delete asks', async () => {
+  const instance = await open('snippets');
+  const main = () => /** @type {HTMLElement} */ (host.querySelector('.nx-snippets-main'));
+  const items = () => /** @type {HTMLElement[]} */ ([...host.querySelectorAll('.nx-snippet-item')]);
+  await vi.waitFor(() => expect(items()).toHaveLength(3));
+  items()[1].click();
+  await vi.waitFor(() => expect(items()[1].classList.contains('active')).toBe(true));
+  const title = main().querySelector('input')?.value;
+  await fill(3, 'typed', main);
+  const restoredState = structuredClone(system.lifecycle.appState(instance));
+  await close();
+  await open('snippets', { restoredState });
+  await vi.waitFor(() => expect(host.querySelector('textarea')?.value).toBe('typed'));
+  expect(main().querySelector('input')?.value).toBe(title);
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal('confirm', confirm);
+  await system.lifecycle.close(last); // it still counts as unsaved
+  expect(confirm).toHaveBeenCalledTimes(1);
+
+  await click('Delete');
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(await all('snippets')).toHaveLength(3);
 });
 
 it('Typing: the command opens it, and a pause does not count', async () => {

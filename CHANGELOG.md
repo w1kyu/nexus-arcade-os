@@ -158,6 +158,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Phone: side panels go below the main area in Paint, Pixel Art, Write, Present, Code, Focus, Dev Tools, Grid Defense and the CS labs, so the canvas or text keeps the full width.
 - Blockfall, Breakout, Void Drifter, Grid Invaders, Neon Pong, Neon Racer, Pixel Runner and Block Pusher show on-screen keys on touch devices. Before, they needed a keyboard.
 - Pixel Runner and Block Pusher show their editor tools only in the editor, and Tasks shows no empty undo bar.
+- Snippet Manager: unsaved text comes back after a reload, and Delete asks first. Before, the text was lost and the snippet was gone at once.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

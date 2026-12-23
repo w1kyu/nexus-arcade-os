@@ -28,6 +28,7 @@
     "deleted": "Snippet deleted",
     "saved": "Snippet saved",
     "imported": "{count} snippets imported",
+    "confirmDelete": "Are you sure you want to delete this snippet?",
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "importFailed": "This file has no snippets that can be imported."
   }

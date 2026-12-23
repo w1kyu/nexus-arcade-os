@@ -108,8 +108,8 @@ export async function mount(container, ctx, args = {}) {
     workedSeconds: 0,
     flowSecondsElapsed: 0,
     startedAt: 0,
-    selectedTaskId: /** @type {string} */ (args.taskId ?? restored.selectedTaskId ?? ''),
-    selectedTaskTitle: /** @type {string} */ (args.taskTitle ?? restored.selectedTaskTitle ?? ''),
+    selectedTaskId: /** @type {string} */ (restored.selectedTaskId ?? args.taskId ?? ''),
+    selectedTaskTitle: /** @type {string} */ (restored.selectedTaskTitle ?? args.taskTitle ?? ''),
     journalNote: '',
     compact: false,
     blockGames: /** @type {boolean} */ (restored.blockGames ?? true),
@@ -314,17 +314,6 @@ export async function mount(container, ctx, args = {}) {
     state.sessionOverrides += 1;
     state.totalOverrides += 1;
     if (state.tab === 'blocker' || state.tab === 'stats') renderBody();
-  });
-
-  // Listen for start-task intent from Tasks app
-  ctx.events.on('focus:start-task', (/** @type {any} */ payload) => {
-    if (payload?.taskId) {
-      state.selectedTaskId = payload.taskId;
-      state.selectedTaskTitle = payload.taskTitle || '';
-      state.tab = 'timer';
-      renderTop();
-      renderBody();
-    }
   });
 
   // DOM skeleton
@@ -902,6 +891,16 @@ export async function mount(container, ctx, args = {}) {
 
   return {
     onIntent,
+    /** "Focus" on a task in Tasks. */
+    onLaunch: async ({ taskId, taskTitle }) => {
+      if (!taskId) return;
+      await loadTasksSnapshot(); // the task can be newer than this window
+      state.selectedTaskId = String(taskId);
+      state.selectedTaskTitle = String(taskTitle ?? '');
+      state.tab = 'timer';
+      renderTop();
+      renderBody();
+    },
     saveState: () => ({
       tab: state.tab,
       mode: state.mode,

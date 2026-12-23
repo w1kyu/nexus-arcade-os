@@ -1511,7 +1511,17 @@ export async function mount(container, ctx, args = {}) {
   renderSidebar();
   renderMain();
   if (state.selectedId) selectTask(state.selectedId);
-  if (args.focusQuickAdd) setTimeout(() => quickInput.focus(), 50);
+  /** @param {import('../../kernel/types').LaunchArgs} launched */
+  function onLaunch({ focusQuickAdd }) {
+    if (!focusQuickAdd) return;
+    if (state.nav === 'stats') {
+      state.nav = 'inbox'; // the statistics have no box for a new task
+      renderSidebar();
+      renderMain();
+    }
+    setTimeout(() => quickInput.focus(), 50);
+  }
+  if (!args.restoredState) onLaunch(args);
 
   /** @param {import('../../kernel/types').Intent} intent */
   function onIntent(intent) {
@@ -1536,5 +1546,6 @@ export async function mount(container, ctx, args = {}) {
       selectedId: state.selectedId,
     }),
     onIntent,
+    onLaunch,
   };
 }

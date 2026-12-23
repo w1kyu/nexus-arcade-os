@@ -199,6 +199,8 @@ export interface AppInstance {
   onResume?(): void;
   /** A single-instance app received a new file or shared data. */
   onIntent?(intent: Intent): void;
+  /** A single-instance app was launched again while its window is open, with arguments other than an intent. */
+  onLaunch?(args: LaunchArgs): void;
   /** State to restore after a reload (structured-cloneable); returned as `args.restoredState`. */
   saveState?(): unknown;
 }

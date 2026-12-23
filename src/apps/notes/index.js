@@ -1974,6 +1974,9 @@ export async function mount(container, ctx, args = {}) {
       showInspector: state.showInspector,
     }),
     onIntent,
+    onLaunch: ({ path }) => {
+      if (path) onIntent({ action: 'open', type: 'text/markdown', path: String(path) });
+    },
     unmount() {
       drafts.close();
       cancelSave?.();

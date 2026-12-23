@@ -257,6 +257,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Blockfall: a hard drop that completes a line places the piece once, and the end of a Sprint is saved once and says that you won. Before, it said "Game over".
 - Invaders and Glide: one pause menu opens, and none after the end. A game of Invaders is saved once, and a new one starts with its first speed and direction.
 - Breakout: a ball lost after the level is won costs no life, and the power-up Slow Ball keeps the direction of the ball.
+- An app that is already open now does what you asked for: New calendar event, New task and New file from the command palette or a shortcut, a click on a reminder of the calendar, "Focus" on a task in Tasks, and `music scan` in the Terminal. Before, its window only came to the front. Unsaved text in Edit and Notes stays.
+- Calendar: a reload no longer creates another event after New calendar event. Before, each reload added one when Calendar had been started that way.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

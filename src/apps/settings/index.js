@@ -386,6 +386,7 @@ export function mount(container, ctx, args) {
   return {
     saveState: () => ({ page: current }),
     onIntent: (intent) => openLink(/** @type {Record<string, unknown>} */ (intent.data ?? {})),
+    onLaunch: openLink,
     unmount: () => clearTimeout(refreshTimer),
   };
 }

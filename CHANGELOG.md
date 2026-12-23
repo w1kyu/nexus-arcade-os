@@ -143,6 +143,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Exam & Study Planner: pressing "Generate Tasks Study Plan" again adds only the missing tasks and leaves the others as they are. Before, each press doubled every task.
 - Budget and Bookmarks: importing the same file again adds only the entries that are new. Before, every entry was there twice.
 - Snippet Manager: choosing or adding another snippet, an import and closing the window ask before unsaved text is lost. Before, the text was gone without a word.
+- Calculator: the keyboard works in the Standard and Scientific modes (Enter for "=", Escape for "C"). Before, only the buttons on the screen did.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

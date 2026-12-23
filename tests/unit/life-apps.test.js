@@ -499,6 +499,38 @@ it('Calculator: a digit after "=" or an error starts new, and AND takes a hex nu
   expect(host.textContent).toContain('255');
 });
 
+it('Calculator: the keyboard works in the Standard and Scientific modes', async () => {
+  await open('calculator');
+  const display = () => host.querySelector('.nx-calc-display')?.textContent;
+  const press = (/** @type {string} */ key, init = {}, target = document.body) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+  const type = (/** @type {string} */ keys) => [...keys].forEach((k) => press(k));
+  type('2');
+  press('*', { code: 'Digit8', shiftKey: true }); // US keyboard
+  press('(', { code: 'Digit8', shiftKey: true }); // German keyboard
+  type('1,5+2)');
+  expect(display()).toBe('2*(1.5+2)');
+  press('Enter');
+  expect(display()).toBe('7');
+  type('/2=');
+  expect(display()).toBe('3.5');
+  press('Escape');
+  expect(display()).toBe('0');
+  type('^'); // only a key of the Scientific mode
+  expect(display()).toBe('0');
+
+  // Enter on a button with the focus presses that button.
+  const scientific = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Scientific');
+  press('Enter', {}, scientific);
+  type('2^3=');
+  expect(display()).toBe('8');
+
+  await click('Graphing');
+  type('9');
+  await click('Standard');
+  expect(display()).toBe('8');
+});
+
 it('Grades: an edit keeps the partial grades, and deleted samples stay away', async () => {
   await open('grades');
   await vi.waitFor(() => expect(host.textContent).toContain('ECTS counted'));

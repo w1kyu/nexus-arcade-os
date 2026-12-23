@@ -11,11 +11,11 @@ import { createWindowManager } from '../../src/shell/wm/window-manager.js';
 import { createFakeClock } from '../helpers/fake-clock.js';
 import { testManifest } from '../helpers/manifests.js';
 
-function setup({ motion = 'off', dockIconRect = undefined, onChange = undefined } = {}) {
+function setup({ motion = 'off', dockIconRect = undefined, onChange = undefined, mount = (_id) => ({}) } = {}) {
   const bus = createEventBus();
   const logger = createLogger();
   const registry = createRegistry({ bus, log: logger.child('registry') });
-  registry.registerAll([testManifest({ load: async () => ({ mount: () => ({}) }) })]);
+  registry.registerAll([testManifest({ load: async () => ({ mount: (_el, ctx) => mount(ctx.instanceId) }) })]);
   /** @type {any} */
   let lifecycle;
   const sys = {
@@ -51,7 +51,7 @@ function setup({ motion = 'off', dockIconRect = undefined, onChange = undefined 
         return frame;
       },
     },
-    createContext: (_m, e) => ({ timers: e.runtime.timers, signal: e.runtime.signal }),
+    createContext: (_m, e) => ({ instanceId: e.instanceId, timers: e.runtime.timers, signal: e.runtime.signal }),
     os: 't',
     clock: createFakeClock(),
   });
@@ -124,6 +124,24 @@ describe('window manager restore after a reload', () => {
     const later = await lifecycle.launch('test.app');
     expect(wm.get(later).minimized).toBe(false);
     expect(lifecycle.focusedId).toBe(later);
+  });
+});
+
+describe('window manager focus', () => {
+  it('closing a window hands the focus to one that finished loading behind it', async () => {
+    /** @type {(() => void) | undefined} */
+    let finish;
+    const { wm, lifecycle } = setup({
+      mount: (id) => (id === 'test.app#1' ? new Promise((resolve) => (finish = () => resolve({}))) : {}),
+    });
+    const launching = lifecycle.launch('test.app');
+    const later = await lifecycle.launch('test.app');
+    finish?.();
+    const slow = await launching;
+    expect(wm.focusedId()).toBe(later);
+    await lifecycle.close(later);
+    expect(wm.focusedId()).toBe(slow);
+    expect(lifecycle.focusedId).toBe(slow);
   });
 });
 

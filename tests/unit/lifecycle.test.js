@@ -79,6 +79,24 @@ describe('lifecycle', () => {
     ]);
   });
 
+  it('an app that starts slowly does not take the focus from one opened later', async () => {
+    /** @type {(() => void) | undefined} */
+    let finish;
+    const slow = testManifest({
+      id: 'test.slow',
+      load: async () => ({ mount: () => new Promise((resolve) => (finish = () => resolve({}))) }),
+    });
+    const { lifecycle, host } = setup({ manifests: [slow, testManifest()] });
+    const launching = lifecycle.launch('test.slow');
+    const later = await lifecycle.launch('test.app');
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    finish?.();
+    const id = await launching;
+    expect(lifecycle.get(id)).toMatchObject({ state: 'running', focused: false });
+    expect(lifecycle.focusedId).toBe(later);
+    expect(host.focus).not.toHaveBeenCalledWith(id);
+  });
+
   it('single-instance apps refocus and receive the intent instead of launching twice', async () => {
     const calls = [];
     const { lifecycle } = setup({

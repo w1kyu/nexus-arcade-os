@@ -223,7 +223,9 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
     }
     log.info(`Launched ${id}`);
     bus.emit('app:launched', { id, appId });
-    focus(id);
+    // A slow start must not cover an app that was opened later and is already in use.
+    const opened = [...instances.keys()];
+    if (!focusedId || opened.indexOf(focusedId) <= opened.indexOf(id)) focus(id);
     return id;
   }
 

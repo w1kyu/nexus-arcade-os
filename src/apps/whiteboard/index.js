@@ -188,6 +188,10 @@ export async function mount(container, ctx, args) {
 
   function setTool(tool) {
     activeTool = tool;
+    if (tool === 'pen' || tool === 'highlighter') {
+      selectedIds = [];
+      render();
+    }
     Object.keys(toolButtons).forEach((k) => {
       toolButtons[k].setAttribute('aria-pressed', String(k === tool));
     });
@@ -892,7 +896,8 @@ export async function mount(container, ctx, args) {
       }
 
       board.elements.push(drawingElement);
-      selectedIds = [drawingElement.id];
+      // The next colour is for the next stroke, not for this one.
+      if (activeTool !== 'pen' && activeTool !== 'highlighter') selectedIds = [drawingElement.id];
       drawingElement = null;
       render();
     }

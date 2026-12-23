@@ -303,4 +303,21 @@ describe('office apps', () => {
     key($('.nx-whiteboard'), 'z', { ctrlKey: true });
     expect(board()).toMatchObject({ title: 'B', viewport: { y: -100 }, elements: [{ x: 0, y: 0 }] });
   });
+
+  it('Whiteboard draws the next stroke in a new color and leaves the others as they are', async () => {
+    await openFile('nexus.whiteboard', 'a.nboard', JSON.stringify({ title: 'A', elements: [box('a', 0, 0)] }));
+    const [root, view] = [$('.nx-whiteboard'), $('.nx-whiteboard-viewport')];
+    const color = (i) => root.querySelectorAll('.nx-whiteboard-color-swatch')[i].click();
+    drag(view, [[10, 10]]); // selects the box
+    key(root, 'p');
+    color(2);
+    const line = [
+      [100, 100],
+      [150, 150],
+    ];
+    drag(view, line);
+    color(3);
+    drag(view, line);
+    expect(board().elements.map((el) => el.stroke)).toEqual(['#000000', '#16a34a', '#dc2626']);
+  });
 });

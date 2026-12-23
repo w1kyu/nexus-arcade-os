@@ -210,3 +210,47 @@ describe('Calculator', () => {
     expect(field('.nx-calc-base-val').textContent).toBe(hex);
   });
 });
+
+describe('Focus', () => {
+  /** Starts the timer with a clock that the test moves. */
+  async function start() {
+    const id = await system.lifecycle.launch('nexus.focus');
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    button('Start').click();
+    return id;
+  }
+  const minutes = async () => (await all('sessions')).map((s) => s.durationMinutes);
+  const digits = () => host.querySelector('.nx-focus-digits').textContent;
+  afterEach(() => vi.useRealTimers());
+
+  it('logs only the minutes that passed when the user ends a phase early', async () => {
+    await start();
+    vi.advanceTimersByTime(7 * 60_000);
+    button('Finish / Next').click();
+    await vi.waitFor(async () => expect(await minutes()).toEqual([7]));
+    button('Focus Work').click();
+    button('Finish / Next').click(); // nothing passed: nothing to log
+    await vi.waitFor(() => expect(host.querySelector('.nx-focus-phase-badge').textContent).toBe('Short Break'));
+    expect(await minutes()).toEqual([7]);
+  });
+
+  it('goes on while the window is minimized', async () => {
+    const id = await start();
+    system.lifecycle.suspend(id, 'minimized');
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(digits()).toBe('15:00');
+    vi.advanceTimersByTime(15 * 60_000);
+    await vi.waitFor(async () => expect(await minutes()).toEqual([25]));
+    expect(globalThis.__nexusFocusBlocker.active).toBe(false);
+  });
+
+  it('counts the time in which the browser ran no timers', async () => {
+    await start();
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    vi.advanceTimersByTime(1000);
+    expect(digits()).toBe('19:59');
+    vi.setSystemTime(Date.now() + 60 * 60_000);
+    vi.advanceTimersByTime(1000);
+    await vi.waitFor(async () => expect(await minutes()).toEqual([25]));
+  });
+});

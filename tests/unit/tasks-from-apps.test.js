@@ -72,8 +72,12 @@ it('time from Focus is logged while Tasks is closed', async () => {
   await system.lifecycle.close(id, { force: true });
   const before = task.trackedMinutes;
   await system.lifecycle.launch('nexus.focus', { restoredState: { selectedTaskId: task.id } });
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  (await button('Start')).click();
+  vi.advanceTimersByTime(12 * 60_000);
   (await button('Finish / Next')).click(); // ends the work phase
+  vi.useRealTimers();
   await new Promise((r) => setTimeout(r, 300));
   const after = (await tasks(/./)).find((x) => x.id === task.id);
-  expect(after.trackedMinutes).toBe(before + 25);
+  expect(after.trackedMinutes).toBe(before + 12);
 });

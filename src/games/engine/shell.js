@@ -151,11 +151,24 @@ export function createGameShell(container, ctx, { appId, className }) {
   };
   root.addEventListener('pointerdown', () => queueMicrotask(focus));
 
+  /** @type {Element | null} */
+  let focusBefore = null;
+  /** Shuts off the game behind the pause menu, also for the keyboard. @param {boolean} paused */
+  function setPaused(paused) {
+    root.dataset.paused = String(paused);
+    if (paused) focusBefore = document.activeElement;
+    for (const el of root.children) if (el !== pauseModal) el.toggleAttribute('inert', paused);
+    // Not when the player works in another window
+    if (root.contains(focusBefore)) {
+      /** @type {HTMLElement} */ (paused ? root : focusBefore).focus({ preventScroll: true });
+    }
+  }
+
   function resume() {
     if (!pauseModal) return;
     pauseModal.remove();
     pauseModal = null;
-    root.dataset.paused = 'false';
+    setPaused(false);
     pauseHooks?.onResume?.();
     focus();
   }
@@ -165,19 +178,18 @@ export function createGameShell(container, ctx, { appId, className }) {
     if (pauseHooks.canPause && !pauseHooks.canPause()) return;
     const hooks = pauseHooks;
     hooks.onPause?.();
-    root.dataset.paused = 'true';
     pauseModal = createPauseModal({
       labels: labels(),
       audio,
       onResume: () => {
         pauseModal = null;
-        root.dataset.paused = 'false';
+        setPaused(false);
         hooks.onResume?.();
         focus();
       },
       onRestart: () => {
         pauseModal = null;
-        root.dataset.paused = 'false';
+        setPaused(false);
         hooks.onResume?.();
         hooks.onRestart();
         focus();
@@ -185,7 +197,7 @@ export function createGameShell(container, ctx, { appId, className }) {
       onQuit: hooks.onQuit
         ? () => {
             pauseModal = null;
-            root.dataset.paused = 'false';
+            setPaused(false);
             hooks.onResume?.();
             hooks.onQuit?.();
             focus();
@@ -193,6 +205,7 @@ export function createGameShell(container, ctx, { appId, className }) {
         : undefined,
     });
     root.append(pauseModal);
+    setPaused(true);
   }
 
   const onKeyDown = (/** @type {KeyboardEvent} */ e) => {

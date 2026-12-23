@@ -228,7 +228,7 @@ export async function mount(container, ctx) {
     audio.play('drop');
     renderBoard();
     updateHUD();
-    shell.toast('Tiles reshuffled!');
+    shell.toast(t('status.shuffled'));
   }
 
   function undoLastMatch() {

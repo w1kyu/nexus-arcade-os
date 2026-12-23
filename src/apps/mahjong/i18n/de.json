@@ -18,6 +18,7 @@
   },
   "status": {
     "cleared": "Brett abgeräumt! Sieg!",
-    "noMoves": "Keine Züge mehr möglich. Bitte mischen!"
+    "noMoves": "Keine Züge mehr möglich. Bitte mischen!",
+    "shuffled": "Steine neu gemischt!"
   }
 }

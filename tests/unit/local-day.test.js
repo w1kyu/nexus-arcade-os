@@ -63,6 +63,11 @@ describe('models', () => {
     expect(computeNowAndNext([course], new Date(2026, 9, 23, 0, 30), 'B').next).toBe(course);
   });
 
+  it('timetable: without a week, the week of the day counts', () => {
+    const course = /** @type {any} */ ({ dayOfWeek: 4, startTime: '08:00', endTime: '09:00', weekType: 'B' });
+    expect(computeNowAndNext([course], new Date(2026, 9, 8, 8, 30)).current).toBe(course); // a week B
+  });
+
   it('timetable: an export without a semester starts today', () => {
     const course = /** @type {any} */ ({ id: 'c', name: 'C', type: 'lecture', dayOfWeek: 6, startTime: '08:00' });
     expect(exportTimetableToICS([course])).toContain('DTSTART;TZID=Europe/Berlin:20260801T080000');

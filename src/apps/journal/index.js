@@ -2,7 +2,7 @@
 // Nexus Journal: daily Markdown entries, 5-point mood tracking,
 // "On this day" historical recall, VFS photos, writing prompts, and AES-GCM password encryption.
 import { formatLocalDate, onNewDay } from '../../ui/dates.js';
-import { button, h, icon, replace } from '../../ui/dom.js';
+import { button, h, icon, released, replace } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { openModal } from '../../ui/overlay.js';
@@ -249,7 +249,9 @@ export async function mount(root, ctx) {
     }
 
     const entries = await Promise.all((await entriesCol.all()).map(decrypted));
+    const waited = await released(container);
     if (run !== renders) return;
+    if (waited) return render();
     entries.sort(byNewest);
 
     if (!selectedEntryId && entries.length > 0) {

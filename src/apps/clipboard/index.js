@@ -1,6 +1,6 @@
 // @ts-check
 // Nexus Clipboard Manager: history of copied text, pinned clips, and snippets with dynamic templates.
-import { h, icon, replace } from '../../ui/dom.js';
+import { h, icon, released, replace } from '../../ui/dom.js';
 import { expandSnippet, filterEntries, formatClipPreview, formatRelativeTime } from './model.js';
 import './styles.css';
 
@@ -171,7 +171,9 @@ export async function mount(root, ctx, args) {
     const mine = ++renders;
     const pinnedItems = await pinnedCol.all();
     const snippetItems = await snippetsCol.all();
+    const waited = await released(container);
     if (mine !== renders) return; // a newer render is on its way
+    if (waited) return render();
     const historyItems = ctx.clipboard.history();
 
     const pinnedMap = new Map(pinnedItems.map((p) => [p.id, p]));

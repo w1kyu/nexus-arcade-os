@@ -96,6 +96,7 @@ Ask before adding anything else (brief §2.4).
 - `context.setOffline(true)` tests need `navigator.serviceWorker.ready` first; the reload is then SW-controlled.
 - E2E runs against the production build: `npm run build` before `npx playwright test`, or the tests exercise stale code.
 - Chain checks with `set -o pipefail` (`npm test | grep …` otherwise hides failures).
+- A redraw that the user did not start (storage change, timer, late save) calls `await released(el)` from `ui/dom.js` first: replacing a pressed control loses its click (`tests/e2e/press.spec.js`).
 - The overview's thumbnails are clones of `.nx-window`: scope window selectors (CSS and tests) to `.nx-windows .nx-window`.
 - Session saves are debounced (100 ms): tests wait a moment before a reload that must restore state. Apps call `ctx.window.stateChanged()` when their `saveState()` changes.
 - The Bash tool collapses backslashes in heredocs (`\\n` → newline, `\\d` → `d`): write files or patch scripts containing backslashes with the Write/Edit tools.

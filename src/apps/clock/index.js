@@ -1,7 +1,7 @@
 // @ts-check
 // Nexus Clock: World clock (analog + digital), multiple named timers,
 // stopwatch with lap recording and export, and time-zone meeting planner.
-import { button, h, replace } from '../../ui/dom.js';
+import { button, h, released, replace } from '../../ui/dom.js';
 import { DEFAULT_CITIES, exportLapsText, formatStopwatchTime, getCityTime, planMeetingOverlap } from './model.js';
 import './styles.css';
 
@@ -105,6 +105,7 @@ export async function mount(root, ctx, args = {}) {
   }
   timersCol.onChange(async () => {
     timers = await timersCol.all();
+    await released(container);
     if (activeTab === 'timers') render();
   });
 

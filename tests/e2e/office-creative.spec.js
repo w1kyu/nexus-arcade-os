@@ -48,6 +48,35 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Paint: undo, redo and unsaved work after a reload', async ({ page }) => {
+    test.setTimeout(60_000);
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    const win = await openAppFromPalette(page, 'Nexus Paint', 'nexus.paint');
+    const canvas = win.locator('.nx-paint-layer-canvas');
+    // The colour in the middle of the painting: white, or the blue of the brush.
+    const middle = () =>
+      canvas.evaluate((/** @type {HTMLCanvasElement} */ el) => [
+        ...el.getContext('2d').getImageData(el.width / 2, el.height / 2, 1, 1).data,
+      ]);
+    const blue = [37, 99, 235, 255];
+    await expect.poll(middle).toEqual([255, 255, 255, 255]);
+    const box = await canvas.boundingBox();
+    await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(middle).toEqual(blue);
+    await win.getByTitle(/^Undo/).click();
+    await expect.poll(middle).toEqual([255, 255, 255, 255]);
+    await win.getByTitle(/^Redo/).click();
+    await expect.poll(middle).toEqual(blue);
+    await page.waitForTimeout(1500); // encoded, then saved with the session
+    await page.reload();
+    await expect(canvas).toBeVisible();
+    await expect.poll(middle).toEqual(blue);
+  });
+
   test('launches Paint, Pixel Art Studio, Present, and PDF Tools', async ({ page }) => {
     test.setTimeout(60_000);
     const errors = collectErrors(page);

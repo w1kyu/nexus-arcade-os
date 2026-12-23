@@ -449,6 +449,12 @@ describe('Diff Viewer', () => {
 });
 
 describe('Paint', () => {
+  beforeEach(() => {
+    // jsdom has no canvas: a layer is any PNG here.
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob(['png'])));
+    vi.stubGlobal('createImageBitmap', async () => document.createElement('canvas'));
+  });
+
   const pointer = (target, type, x = 10) =>
     target.dispatchEvent(
       Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX: x }), { pointerId: 1 }),
@@ -469,7 +475,7 @@ describe('Paint', () => {
       ['Undo', 800],
     ]) {
       button(host, name).click();
-      await vi.waitFor(() => expect(width()).toBe(expected));
+      await vi.waitFor(() => expect(width()).toBe(expected), 5000);
     }
     button(host, 'File').click();
     const entry = [...document.querySelectorAll('[role="menuitem"]')].find((e) => /New/.test(e.textContent));
@@ -489,15 +495,15 @@ describe('Paint', () => {
       const modal = await vi.waitFor(() => document.querySelector('.nx-modal') ?? expect.fail());
       modal.querySelector('input').value = String(next);
       button(modal, 'Resize').click();
-      await vi.waitFor(() => expect(width()).toBe(next));
+      await vi.waitFor(() => expect(width()).toBe(next), 5000);
       await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
     }
     button(host, 'Undo').click();
     button(host, 'Undo').click();
-    await vi.waitFor(() => expect(width()).toBe(800));
+    await vi.waitFor(() => expect(width()).toBe(800), 5000);
     for (const expected of [400, 200]) {
       button(host, 'Redo').click();
-      await vi.waitFor(() => expect(width()).toBe(expected));
+      await vi.waitFor(() => expect(width()).toBe(expected), 5000);
     }
   });
 

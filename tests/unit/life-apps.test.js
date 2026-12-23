@@ -124,11 +124,20 @@ it('Vault: a new entry does not overwrite the first one, and the commands reach 
     // A search does not throw away what is typed.
     await fill(0, 'x', () => host.querySelector('.nx-vault-sidebar'));
     await fill(0, '', () => host.querySelector('.nx-vault-sidebar'));
+    void click('Save', main); // pressed twice: still one entry
     await click('Save', main);
     await vi.waitFor(() => expect(main().querySelector('h2')?.textContent).toBe(title));
   }
   expect((await all('credentials')).map((c) => c.title).sort()).toEqual(['GitHub', 'Zoom']);
   await vi.waitFor(() => expect(host.querySelector('.nx-vault-totp-token')?.textContent).toMatch(/^\d{6}$/));
+
+  // Another entry shows at once. While it was decrypted again, Delete still removed the entry before it.
+  await vi.waitFor(() => expect(host.querySelectorAll('.nx-vault-item')).toHaveLength(2));
+  const deriveKey = vi.spyOn(crypto.subtle, 'deriveKey');
+  host.querySelector('.nx-vault-item')?.dispatchEvent(new MouseEvent('click'));
+  await vi.waitFor(() => expect(main().querySelector('h2')?.textContent).toBe('GitHub'));
+  expect(deriveKey).not.toHaveBeenCalled();
+  deriveKey.mockRestore();
 
   await system.commands.execute('vault.generate');
   await vi.waitFor(() => expect(lastModal()?.textContent).toContain('bits entropy'));

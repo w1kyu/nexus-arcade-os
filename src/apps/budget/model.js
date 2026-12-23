@@ -6,6 +6,9 @@ import { parseCsv } from '../../ui/csv.js';
 
 const CSV_HEADER = 'date,type,category,amount,note';
 
+/** The export also has the accounts (by id). Files without these columns come from older versions. */
+const ACCOUNT_COLS = 'accountId,targetAccountId';
+
 /**
  * @typedef {'bank' | 'cash' | 'savings' | 'credit'} AccountType
  * @typedef {'income' | 'expense' | 'transfer'} TransactionType
@@ -235,14 +238,15 @@ export function computeExpenseSplit(payments, participants) {
  *   delimiter?: string,
  *   hasHeader?: boolean
  * }} mapping
- * @param {string} accountId
+ * @param {string} accountId  for the rows that name no known account
+ * @param {string[]} [knownIds]  the ids of all accounts
  * @returns {Transaction[]}
  */
-export function parseTransactionsCsv(csvText, mapping, accountId) {
+export function parseTransactionsCsv(csvText, mapping, accountId, knownIds = []) {
   const firstLine = csvText.split('\n', 1)[0];
   const rows = parseCsv(csvText, mapping.delimiter || (firstLine.includes(';') ? ';' : ','));
   // Our own export says what each column is, and the type: its amounts have no sign.
-  const own = rows[0]?.join() === CSV_HEADER;
+  const own = [CSV_HEADER, `${CSV_HEADER},${ACCOUNT_COLS}`].includes(rows[0]?.join());
   const cols = own ? { dateCol: 0, categoryCol: 2, amountCol: 3, descCol: 4 } : mapping;
   const result = [];
 
@@ -252,11 +256,14 @@ export function parseTransactionsCsv(csvText, mapping, accountId) {
     const date = parseDate(field(cols.dateCol));
     if (!amount || !date) continue;
 
-    const isExpense = own ? field(1) === 'expense' : amount < 0;
+    const ownType = ['expense', 'transfer'].includes(field(1)) ? field(1) : 'income';
+    const [source, target] = own ? [field(5), field(6)].map((id) => knownIds.includes(id) && id) : [];
     result.push({
       id: crypto.randomUUID(),
-      accountId,
-      type: /** @type {TransactionType} */ (isExpense ? 'expense' : 'income'),
+      accountId: source || accountId,
+      // A transfer moves money only when both of its accounts are here.
+      targetAccountId: (source && target) || undefined,
+      type: /** @type {TransactionType} */ (own ? ownType : amount < 0 ? 'expense' : 'income'),
       amount: Math.abs(amount),
       category: field(cols.categoryCol) || 'Uncategorized',
       date,
@@ -300,7 +307,7 @@ function parseDate(text) {
 export function exportTransactionsCsv(transactions) {
   const rows = transactions.map(
     (t) =>
-      `"${t.date}","${t.type}","${t.category.replace(/"/g, '""')}",${t.amount},"${(t.note || '').replace(/"/g, '""')}"`,
+      `"${t.date}","${t.type}","${t.category.replace(/"/g, '""')}",${t.amount},"${(t.note || '').replace(/"/g, '""')}",${t.accountId},${t.targetAccountId ?? ''}`,
   );
-  return [CSV_HEADER, ...rows].join('\n');
+  return [`${CSV_HEADER},${ACCOUNT_COLS}`, ...rows].join('\n');
 }

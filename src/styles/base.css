@@ -24,6 +24,11 @@
   box-sizing: border-box;
 }
 
+/* `hidden` also wins against a class that sets `display`. */
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;

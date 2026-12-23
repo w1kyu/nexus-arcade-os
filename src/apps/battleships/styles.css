@@ -40,6 +40,7 @@
 /* Phone: a board uses the whole width, so a finger can hit one cell */
 @container (max-width: 560px) {
   .nx-bs-content {
+    flex-direction: column;
     padding: 8px;
     justify-content: safe center;
   }

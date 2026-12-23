@@ -18,6 +18,13 @@ describe('Block Pusher (Sokoban) Rules and Solvability', () => {
     expect(formatLevel(parseLevel(text)).join('\n')).toBe(text);
   });
 
+  it('keeps the spaces at the end of the last row, and drops empty lines around the level', () => {
+    const rows = ['####', '#@ #', '##    ']; // only the last line has the full width
+    const wide = rows.map((row) => row.padEnd(6));
+    expect(formatLevel(parseLevel(rows.join('\n')))).toEqual(wide);
+    expect(formatLevel(parseLevel(`\r\n${rows.join('\r\n')}\r\n\r\n`))).toEqual(wide);
+  });
+
   it('BFS solver solves simple levels and identifies deadlocks', () => {
     // Solvable level
     const solvable = parseLevel(['#####', '#@$.#', '#####']);

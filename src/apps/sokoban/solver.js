@@ -38,8 +38,8 @@ export const PLAYER_ON_TARGET = '+';
  * @returns {SokobanLevel}
  */
 export function parseLevel(input, id = 1) {
-  // Only empty lines go: spaces at the start of the first row belong to the level
-  const lines = Array.isArray(input) ? input : input.replace(/^\s*\n|\s+$/g, '').split(/\r?\n/);
+  // Only empty lines go: spaces at the start of the first row and at the end of the last one belong to the level
+  const lines = Array.isArray(input) ? input : input.replace(/^\s*\n|\r?\n\s*$/g, '').split(/\r?\n/);
   const height = lines.length;
   const width = Math.max(...lines.map((l) => l.length));
 

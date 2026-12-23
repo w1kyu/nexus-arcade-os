@@ -180,4 +180,9 @@ describe('office apps', () => {
     await system.vfs.trash(path);
     expect(state().dirty).toBe(true);
   });
+
+  it('Write adds no empty lines to a text file from Windows', async () => {
+    const path = await openFile('nexus.write', 'a.txt', 'one\r\ntwo\r\n\r\nthree\r\n');
+    expect(await saved($('.nx-write-page'), path)).toBe('one\ntwo\n\nthree\n');
+  });
 });

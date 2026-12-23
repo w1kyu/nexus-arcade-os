@@ -100,7 +100,7 @@ export async function mount(container, ctx, args) {
       read = createDocument(title, markdownToHtml(body));
       read.frontMatter = frontMatter;
     } else if (format === 'html') read = createDocument(title, data);
-    else read = createDocument(name, `<p>${escapeHtml(data).replace(/\n/g, '<br>')}</p>`);
+    else read = createDocument(name, `<p>${escapeHtml(data).replace(/\r?\n/g, '<br>')}</p>`);
     read.content = await sanitizeHtml(read.content);
     return read;
   }

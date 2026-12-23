@@ -38,7 +38,8 @@
     "songCount": {
       "one": "{count} Song",
       "other": "{count} Songs"
-    }
+    },
+    "empty": "Noch keine Titel. Importiere zuerst Musikdateien."
   },
   "controls": {
     "shuffle": "Zufallswiedergabe",
@@ -78,5 +79,6 @@
     "electronic": "Elektronisch",
     "vocal": "Gesang",
     "acoustic": "Akustisch"
-  }
+  },
+  "playFailed": "„{name}“ kann nicht abgespielt werden. Die Datei ist beschädigt oder hat ein anderes Format."
 }

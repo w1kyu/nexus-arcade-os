@@ -90,6 +90,70 @@ describe('Audio Metadata Parser', () => {
     expect(meta.trackTotal).toBe(10);
   });
 
+  it('reads the song artist, not the album artist, and lyrics in UTF-16 and Latin-1', async () => {
+    const tag = (/** @type {[string, number[]][]} */ frames) => {
+      const data = frames.flatMap(([id, body]) => [
+        ...new TextEncoder().encode(id),
+        0,
+        0,
+        0,
+        body.length,
+        0,
+        0,
+        ...body,
+      ]);
+      return new Uint8Array([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, data.length >> 7, data.length & 0x7f, ...data]).buffer;
+    };
+    const latin = (/** @type {string} */ text) => [...text].map((c) => c.charCodeAt(0));
+    const wide = (/** @type {string} */ text) => [0xff, 0xfe, ...latin(text).flatMap((c) => [c, 0])];
+    const one = await parseAudioMetadata(
+      tag([
+        ['TPE2', [0, ...latin('Various')]],
+        ['TPE1', [0, ...latin('Jürgen')]],
+        ['USLT', [1, ...latin('deu'), ...wide(''), 0, 0, ...wide('Grüße')]],
+      ]),
+      'x.mp3',
+    );
+    expect([one.artist, one.lyrics]).toEqual(['Jürgen', 'Grüße']);
+    const two = await parseAudioMetadata(
+      tag([
+        ['TPE2', [0, ...latin('Various')]],
+        ['USLT', [0, ...latin('deu'), 0, ...latin('Öl')]],
+      ]),
+      'x.mp3',
+    );
+    expect([two.artist, two.lyrics]).toEqual(['Various', 'Öl']);
+  });
+
+  it('a hyphen inside a word does not divide the file name', () => {
+    expect(parseFromFilename('Hip-Hop.mp3')).toMatchObject({ artist: 'Unknown Artist', title: 'Hip-Hop' });
+  });
+
+  it.each(['vorbis', 'opus'])('reads Ogg comments that are longer than one page (%s)', async (codec) => {
+    const text = new TextEncoder();
+    const u32 = (/** @type {number} */ n) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, n >> 24];
+    const comments = [`COMMENT=${'x'.repeat(70000)}`, 'TITLE=Nach dem Bild', 'ARTIST=Ärzte'].map((c) => text.encode(c));
+    const packet = [
+      ...(codec === 'opus' ? text.encode('OpusTags') : [3, ...text.encode('vorbis')]),
+      ...u32(0),
+      ...u32(comments.length),
+      ...comments.flatMap((c) => [...u32(c.length), ...c]),
+    ];
+    const page = (/** @type {number[]} */ data, /** @type {number} */ position) => {
+      const segments = Array(Math.floor(data.length / 255)).fill(255);
+      if (data.length % 255) segments.push(data.length % 255);
+      return [...text.encode('OggS'), 0, 0, ...u32(position), ...u32(position), ...Array(12).fill(0)].concat(
+        segments.length,
+        segments,
+        data,
+      );
+    };
+    const cut = 255 * 255;
+    const bytes = [page([1, 2, 3], 0), page(packet.slice(0, cut), -1), page(packet.slice(cut), 0), page([9], 5)].flat();
+    const meta = await parseAudioMetadata(new Uint8Array(bytes).buffer, 'x.ogg');
+    expect([meta.title, meta.artist]).toEqual(['Nach dem Bild', 'Ärzte']);
+  });
+
   it('parses Vorbis Comments', () => {
     // Vendor length 4, "TEST", user comment count 4
     const encoder = new TextEncoder();

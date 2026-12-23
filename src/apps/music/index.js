@@ -1,10 +1,14 @@
 // @ts-check
+import { emptyState } from '../../ui/components.js';
 import { h, icon, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { parseAudioMetadata, parseLrcLyrics } from './metadata.js';
 import { EQ_PRESETS, getSharedAudioEngine } from './player.js';
 import './styles.css';
 import { MusicVisualizer } from './visualizer.js';
+
+/** The files of the Music folder that are songs. */
+const AUDIO_FILE = /\.(mp3|ogg|oga|opus|flac|wav|m4a|aac)$/i;
 
 /**
  * Formats seconds into mm:ss or hh:mm:ss
@@ -30,6 +34,18 @@ const control = (ctx, action) => {
   const engine = getSharedAudioEngine();
   return engine.queue.length ? engine[action]() : launch(ctx);
 };
+
+/** The length of a song in seconds, 0 if it cannot be read. @param {Blob} blob @returns {Promise<number>} */
+function readDuration(blob) {
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio();
+  audio.preload = 'metadata';
+  return new Promise((resolve) => {
+    audio.onloadedmetadata = () => resolve(Number.isFinite(audio.duration) ? audio.duration : 0);
+    audio.onerror = () => resolve(0);
+    audio.src = url;
+  }).finally(() => URL.revokeObjectURL(url));
+}
 
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
@@ -86,34 +102,11 @@ export async function mount(hostElement, ctx, args = {}) {
 
   // Load playlists and library data from storage if available
   try {
-    // The library itself is not stored: /Music in the VFS is the source (Scan /Music).
+    // The library itself is not stored: /Music in the VFS is the source, read at every start.
     const savedPlaylists = await ctx.storage.kv.get('playlists');
     if (savedPlaylists) playlists = { ...playlists, ...savedPlaylists };
   } catch {
     /* storage not available or empty */
-  }
-
-  // If library empty, seed bundled demo synthesized track or scan VFS
-  if (library.length === 0) {
-    library.push({
-      id: 'demo-synthwave',
-      title: 'Neon Odyssey',
-      artist: 'Nexus Audio Labs',
-      album: 'Arcade Dreams',
-      duration: 184,
-      year: '2026',
-      track: 1,
-      genre: 'Synthwave',
-      playCount: 12,
-      rating: 5,
-      lyrics: `[00:00.00]Instrumental Intro
-[00:15.00]Cruising through the electric night
-[00:30.00]Neon reflections in the rearview mirror
-[00:45.00]Synthesizers pulse through the digital air
-[01:10.00]Accelerating into the cyber horizon
-[01:40.00]Beat drops in cybernetic rhythm
-[02:10.00]The city lights fade into binary memory`,
-    });
   }
 
   const container = h('div', { class: 'nx-music' });
@@ -266,6 +259,8 @@ export async function mount(hostElement, ctx, args = {}) {
     h('option', { value: '1.5', text: '1.5x' }),
     h('option', { value: '2.0', text: '2.0x' }),
   );
+  // The player keeps its speed when the window is closed.
+  for (const option of speedSelect.options) option.selected = Number(option.value) === engine.playbackRate;
 
   const btnEq = h(
     'button',
@@ -404,8 +399,11 @@ export async function mount(hostElement, ctx, args = {}) {
     }
   }
 
-  /** Adds a file of the VFS to the library. @param {string} path */
+  /** Adds a file of the VFS to the library, if it is not there. @param {string} path */
   async function addTrack(path) {
+    const known = () => library.find((t) => t.path === path);
+    const existing = known();
+    if (existing) return existing;
     const name = path.split('/').pop() ?? '';
     const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
     const meta = await parseAudioMetadata(blob, name);
@@ -415,47 +413,85 @@ export async function mount(hostElement, ctx, args = {}) {
       title: meta.title,
       artist: meta.artist,
       album: meta.album,
-      duration: meta.duration || 0,
+      duration: meta.duration,
       year: meta.year,
       track: meta.track,
-      lyrics: meta.lyrics,
+      lyrics:
+        meta.lyrics ?? (await ctx.fs.readText(path.replace(/\.[^./]+$/, '.lrc')).catch(() => undefined)) ?? undefined,
       coverUrl: meta.coverUrl,
       path,
       blob,
     };
+    const added = known(); // by a scan at the same time
+    if (added) return added;
     library.push(track);
+    void measureTracks();
     return track;
+  }
+
+  /** The table cells that show the length of a song. @type {WeakMap<object, HTMLElement>} */
+  const durationCells = new WeakMap();
+  /** @param {import('./player').Track} track */
+  function durationCell(track) {
+    const cell = h('td', { text: formatTime(track.duration || 0) });
+    durationCells.set(track, cell);
+    return cell;
+  }
+
+  let measuring = false;
+  /** Reads the missing lengths, one song after the other. */
+  async function measureTracks() {
+    if (measuring) return;
+    measuring = true;
+    for (const track of library) {
+      if (ctx.signal.aborted) return;
+      if (track.duration !== undefined || !track.blob) continue;
+      track.duration = await readDuration(track.blob).catch(() => 0);
+      const cell = durationCells.get(track);
+      if (cell) cell.textContent = formatTime(track.duration);
+    }
+    measuring = false;
   }
 
   /** Plays a file opened from another app. @param {string} path */
   async function openTrack(path) {
     try {
-      const track = library.find((t) => t.path === path) ?? (await addTrack(path));
+      const track = await addTrack(path);
       renderContent();
       engine.setQueue(library, library.indexOf(track));
+      await scanned;
+      if (engine.currentTrack === track) engine.addToQueue(library.filter((t) => !engine.queue.includes(t)));
     } catch (error) {
       ctx.log.warn('Could not open the file', error);
       void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: path.split('/').pop() }));
     }
   }
 
+  /** Shows new songs, without a restart of the visualizer. */
+  function renderLibrary() {
+    if (['songs', 'albums', 'artists', 'playlists'].includes(activeView)) renderContent();
+  }
+
   // Scanning VFS
-  async function scanVfsMusicFolder() {
+  // shortcut: reads every file at every start, keep the tags in kv when large libraries start too slowly
+  async function scanVfsMusicFolder({ silent = false } = {}) {
     try {
-      const musicEntries = await ctx.fs.list(musicDir);
+      const musicEntries = (await ctx.fs.exists(musicDir)) ? await ctx.fs.list(musicDir) : [];
       let added = 0;
       for (const entry of musicEntries) {
-        if (entry.type === 'file' && /\.(mp3|ogg|flac|wav|m4a|aac)$/i.test(entry.name)) {
-          const path = entry.path;
-          const existing = library.find((t) => t.path === path);
-          if (!existing) {
-            await addTrack(path);
-            added++;
-          }
+        if (ctx.signal.aborted) return;
+        if (entry.type !== 'file' || !AUDIO_FILE.test(entry.name)) continue;
+        if (library.some((t) => t.path === entry.path)) continue;
+        try {
+          await addTrack(entry.path);
+          if (added++ % 20 === 0) renderLibrary();
+        } catch (error) {
+          ctx.log.warn('Could not read the song', error);
         }
       }
+      if (added > 0) renderLibrary();
+      if (silent) return;
       if (added > 0) {
-        renderContent();
         ctx.notifications.show({ title: 'Nexus Music', body: ctx.i18n.t('messages.added', { count: added }) });
       } else {
         ctx.notifications.show({ title: 'Nexus Music', body: ctx.i18n.t('messages.noNew') });
@@ -469,30 +505,21 @@ export async function mount(hostElement, ctx, args = {}) {
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
-    input.accept = 'audio/*,.mp3,.ogg,.flac,.wav,.m4a';
+    input.accept = 'audio/*,.mp3,.ogg,.opus,.flac,.wav,.m4a';
     input.onchange = async () => {
       const files = input.files;
       if (!files || files.length === 0) return;
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        const meta = await parseAudioMetadata(file, file.name);
-        const track = {
-          id: `file-${Date.now()}-${i}`,
-          title: meta.title,
-          artist: meta.artist,
-          album: meta.album,
-          year: meta.year,
-          track: meta.track,
-          coverUrl: meta.coverUrl,
-          lyrics: meta.lyrics,
-          blob: file,
-          duration: meta.duration || 0,
-        };
-        library.push(track);
-        // Also save to VFS /Music
+        if (!AUDIO_FILE.test(file.name)) {
+          void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: file.name }));
+          continue;
+        }
         try {
           // Another song may have the same name.
-          await ctx.fs.writeFile(await ctx.fs.uniquePath(`${musicDir}/${file.name}`), file, { createParents: true });
+          const path = await ctx.fs.uniquePath(`${musicDir}/${file.name}`);
+          await ctx.fs.writeFile(path, file, { createParents: true });
+          await addTrack(path);
         } catch (error) {
           ctx.log.warn('Could not save the song', error);
           void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: file.name }));
@@ -540,6 +567,10 @@ export async function mount(hostElement, ctx, args = {}) {
 
   function renderSongsView() {
     titleEl.textContent = t('music.songs', 'Songs');
+    if (library.length === 0) {
+      contentArea.replaceChildren(emptyState({ icon: 'music', title: t('music.empty') }));
+      return;
+    }
     const tracks = getFilteredTracks();
 
     const table = h(
@@ -576,7 +607,7 @@ export async function mount(hostElement, ctx, args = {}) {
             h('td', { style: 'font-weight: 600;' }, h('span', { text: track.title })),
             h('td', { text: shown(track.artist) }),
             h('td', { text: shown(track.album) }),
-            h('td', { text: formatTime(track.duration || 0) }),
+            durationCell(track),
             h(
               'td',
               {},
@@ -758,7 +789,7 @@ export async function mount(hostElement, ctx, args = {}) {
             h('td', { text: String(idx + 1) }),
             h('td', { style: 'font-weight: 600;', text: track.title }),
             h('td', { text: shown(track.artist) }),
-            h('td', { text: formatTime(track.duration || 0) }),
+            durationCell(track),
           ),
         ),
       ),
@@ -833,13 +864,18 @@ export async function mount(hostElement, ctx, args = {}) {
       ...Object.keys(EQ_PRESETS).map((preset) =>
         h('option', { value: preset, text: ctx.i18n.t(`eqPresets.${preset}`) }),
       ),
+      h('option', { value: '', text: '–', hidden: true }), // own settings
     );
+    const showPreset = () =>
+      (presetSelect.value =
+        Object.keys(EQ_PRESETS).find((p) => EQ_PRESETS[p].every((gain, i) => gain === engine.eqGains[i])) ?? '');
+    showPreset();
 
     const bandsContainer = h('div', { class: 'nx-music-eq-sliders' });
     const bands = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
     bands.forEach((freq, i) => {
-      const currentGain = engine.eqFilters[i]?.gain?.value || 0;
+      const currentGain = engine.eqGains[i];
       const gainLabel = h('span', { text: `${currentGain > 0 ? '+' : ''}${Math.round(currentGain)}dB` });
       const slider = h('input', {
         class: 'nx-music-eq-gain',
@@ -851,9 +887,8 @@ export async function mount(hostElement, ctx, args = {}) {
         value: String(currentGain),
         oninput: (e) => {
           const val = parseFloat(/** @type {HTMLInputElement} */ (e.target).value);
-          if (engine.eqFilters[i]) {
-            engine.eqFilters[i].gain.value = val;
-          }
+          engine.setEqualizer(engine.eqGains.map((gain, band) => (band === i ? val : gain)));
+          showPreset();
           gainLabel.textContent = `${val > 0 ? '+' : ''}${val}dB`;
         },
       });
@@ -891,6 +926,9 @@ export async function mount(hostElement, ctx, args = {}) {
 
     const parsedLyrics = parseLrcLyrics(track.lyrics);
     const lyricsContainer = h('div', { class: 'nx-music-lyrics-container' });
+    // Without times there is nothing to follow, only to read.
+    if (parsedLyrics.length === 0)
+      lyricsContainer.append(h('div', { style: 'white-space: pre-wrap;', text: track.lyrics }));
 
     parsedLyrics.forEach((line) => {
       const lineEl = h('div', {
@@ -974,13 +1012,20 @@ export async function mount(hostElement, ctx, args = {}) {
     }
   };
 
+  engine.options.onError = (track) =>
+    ctx.notifications.show({ title: 'Nexus Music', body: ctx.i18n.t('playFailed', { name: track.title }) });
+
+  let lyricsTrack = engine.currentTrack;
   const unsubEngine = engine.subscribe(() => {
     updatePlayerBar();
+    if (activeView === 'lyrics' && lyricsTrack !== engine.currentTrack) renderContent();
+    lyricsTrack = engine.currentTrack;
     if (activeView === 'songs') {
       // update active playing track row
       const rows = contentArea.querySelectorAll('.nx-music-row');
+      const tracks = getFilteredTracks();
       rows.forEach((r, idx) => {
-        const tr = library[idx];
+        const tr = tracks[idx];
         if (tr && tr.id === engine.currentTrack?.id) r.classList.add('is-playing');
         else r.classList.remove('is-playing');
       });
@@ -1026,8 +1071,8 @@ export async function mount(hostElement, ctx, args = {}) {
   const onLaunch = ({ scan }) => {
     if (scan) void scanVfsMusicFolder();
   };
+  const scanned = scanVfsMusicFolder({ silent: args.restoredState || !args.scan });
   if (!args.restoredState) {
-    onLaunch(args);
     if (args.intent?.path) void openTrack(args.intent.path);
   }
 
@@ -1040,6 +1085,9 @@ export async function mount(hostElement, ctx, args = {}) {
     saveState: () => ({}), // marks a reload, which must not start the opened file again
     unmount() {
       unsubEngine();
+      engine.options.onError = undefined;
+      // The player goes on after the window is closed and shows the covers of its queue.
+      for (const t of library) if (t.coverUrl && !engine.queue.includes(t)) URL.revokeObjectURL(t.coverUrl);
       clearInterval(timeUpdateInterval);
       if (visualizer) visualizer.stop();
     },

@@ -361,6 +361,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   later frame was open. A smaller palette no longer makes pixels disappear.
 - Pixel Art: a pencil stroke that leaves the picture no longer draws a line along its edge, and shortcuts such
   as Ctrl+C no longer change the tool.
+- Music: your songs are in the list again after a reload. An imported song is there once, stays a favourite,
+  and every song shows its length. The example song without sound is gone.
+- Music: a damaged song shows a message and the next one plays. If no song can be played, Music stops. Before,
+  it tried again without end.
+- Music: shuffle plays every song once, the equalizer also works when you set it before the first song, and
+  the lyrics view changes with the song.
+- Music: reads Opus files, Ogg files with a cover, German lyrics, lyrics without times and `.lrc` files next to
+  the song. It shows the artist of the song instead of the album artist.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

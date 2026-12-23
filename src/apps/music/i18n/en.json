@@ -38,7 +38,8 @@
     "songCount": {
       "one": "{count} song",
       "other": "{count} songs"
-    }
+    },
+    "empty": "No songs yet. Import music files to start."
   },
   "controls": {
     "shuffle": "Shuffle",
@@ -78,5 +79,6 @@
     "electronic": "Electronic",
     "vocal": "Vocal",
     "acoustic": "Acoustic"
-  }
+  },
+  "playFailed": "“{name}” cannot be played. The file is damaged or has another format."
 }

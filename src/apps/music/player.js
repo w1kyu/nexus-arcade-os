@@ -43,6 +43,7 @@ export class AudioEngine {
    * @param {(track: Track | null) => void} [options.onTrackChange]
    * @param {(state: { isPlaying: boolean, currentTime: number, duration: number }) => void} [options.onTimeUpdate]
    * @param {() => void} [options.onEnded]
+   * @param {(track: Track) => void} [options.onError] a track that cannot be played
    */
   constructor(options = {}) {
     this.options = options;
@@ -61,6 +62,9 @@ export class AudioEngine {
     this.volume = 0.8;
     this.playbackRate = 1.0;
     this.crossfadeSec = 0;
+    this.eqGains = [...EQ_PRESETS.flat];
+    /** Tracks in a row that could not be played. */
+    this._failed = 0;
 
     /** @type {Record<string, number>} */
     this.savedPositions = {};
@@ -105,12 +109,12 @@ export class AudioEngine {
 
       // Create 10-band equalizer peaking filters
       let lastNode = /** @type {AudioNode} */ (this.sourceNode);
-      this.eqFilters = EQ_FREQUENCIES.map((freq) => {
+      this.eqFilters = EQ_FREQUENCIES.map((freq, i) => {
         const filter = /** @type {AudioContext} */ (this.audioCtx).createBiquadFilter();
         filter.type = 'peaking';
         filter.frequency.value = freq;
         filter.Q.value = 1.4;
-        filter.gain.value = 0;
+        filter.gain.value = this.eqGains[i];
         lastNode.connect(filter);
         lastNode = filter;
         return filter;
@@ -146,6 +150,7 @@ export class AudioEngine {
       this._updateMediaSessionState();
       this._notify();
     });
+    this.audioEl.addEventListener('playing', () => (this._failed = 0));
     this.audioEl.addEventListener('timeupdate', () => {
       if (this.currentTrack) {
         this.savedPositions[this.currentTrack.id] = this.audioEl?.currentTime || 0;
@@ -157,12 +162,16 @@ export class AudioEngine {
       });
     });
     this.audioEl.addEventListener('ended', () => {
+      if (this.currentTrack) delete this.savedPositions[this.currentTrack.id];
       this.options.onEnded?.();
       this.handleTrackEnded();
     });
     this.audioEl.addEventListener('error', (e) => {
       console.warn('Audio playback error:', e);
-      this.next();
+      if (this.currentTrack) this.options.onError?.(this.currentTrack);
+      // Stops when no track of the queue can be played.
+      if (++this._failed < this.queue.length) this.next();
+      else this.stop();
     });
   }
 
@@ -205,6 +214,8 @@ export class AudioEngine {
    */
   setQueue(tracks, startIndex = 0) {
     this.queue = [...tracks];
+    this._failed = 0;
+    this.currentIndex = startIndex;
     this._rebuildShuffleOrder();
     if (startIndex >= 0 && startIndex < this.queue.length) {
       this.playIndex(startIndex);
@@ -270,6 +281,7 @@ export class AudioEngine {
     this._notify();
   }
 
+  /** Mixes the queue. The current track is the first one, so the others follow once each. */
   _rebuildShuffleOrder() {
     this.shuffleOrder = this.queue.map((_, i) => i);
     for (let i = this.shuffleOrder.length - 1; i > 0; i--) {
@@ -277,6 +289,11 @@ export class AudioEngine {
       [this.shuffleOrder[i], this.shuffleOrder[j]] = [this.shuffleOrder[j], this.shuffleOrder[i]];
     }
     this.shufflePointer = this.shuffleOrder.indexOf(this.currentIndex);
+    if (this.shufflePointer > 0) {
+      this.shuffleOrder.splice(this.shufflePointer, 1);
+      this.shuffleOrder.unshift(this.currentIndex);
+      this.shufflePointer = 0;
+    }
   }
 
   setShuffle(shuffled) {
@@ -396,7 +413,7 @@ export class AudioEngine {
       if (this.shufflePointer >= this.shuffleOrder.length) {
         if (this.repeatMode === 'all') {
           this._rebuildShuffleOrder();
-          this.shufflePointer = 0;
+          this.shufflePointer = Math.min(1, this.shuffleOrder.length - 1);
         } else {
           this.stop();
           return;
@@ -468,10 +485,8 @@ export class AudioEngine {
    * @param {number[]} gains
    */
   setEqualizer(gains) {
-    if (!this.eqFilters || this.eqFilters.length === 0) return;
-    for (let i = 0; i < Math.min(gains.length, this.eqFilters.length); i++) {
-      this.eqFilters[i].gain.value = gains[i];
-    }
+    this.eqGains = [...gains];
+    this.eqFilters.forEach((filter, i) => (filter.gain.value = gains[i]));
   }
 
   applyEqualizerPreset(presetName) {

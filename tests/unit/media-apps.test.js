@@ -178,3 +178,100 @@ it('Pixel Art: Export saves a file, Undo restores the size, and New can be drawn
   canvas.dispatchEvent(new MouseEvent('pointerdown', { clientX: 1, clientY: 1 }));
   expect(doc().frames[0].pixels[0]).toBe(0);
 });
+
+describe('Music', () => {
+  /** Media elements know the length of a song, or fail for a damaged one. */
+  const songs = async (/** @type {string[]} */ ...names) => {
+    for (const name of names)
+      await system.vfs.writeFile(`${home}/Music/${name}`, new Blob([name]), { createParents: true });
+  };
+  const rows = () => [...document.querySelectorAll('.nx-music-row')].map((r) => r.textContent);
+
+  it('shows the songs of the Music folder and their length at the start', async () => {
+    vi.stubGlobal(
+      'Audio',
+      class extends EventTarget {
+        duration = 65;
+        set src(_url) {
+          queueMicrotask(() => /** @type {any} */ (this).onloadedmetadata?.());
+        }
+      },
+    );
+    await songs('Anna - Eins.mp3', 'Zwei.opus', 'Notiz.txt');
+    await launch('nexus.music');
+    await vi.waitFor(() => expect(rows()).toHaveLength(2));
+    await vi.waitFor(() => expect(rows().every((text) => text?.includes('1:05'))).toBe(true));
+  });
+
+  it('an imported song is there once and stays a favourite after a restart', async () => {
+    await launch('nexus.music');
+    const input = document.createElement('input');
+    input.click = () => {};
+    const create = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag, options) =>
+      tag === 'input' ? input : create(tag, options),
+    );
+    (await find('.nx-music button', 'Import')).click();
+    vi.mocked(document.createElement).mockRestore();
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'Übung.mp3')] });
+    await /** @type {any} */ (input).onchange();
+    (await find('.nx-music button', 'Scan')).click();
+    (await find('.nx-music-row button')).click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(rows()).toHaveLength(1);
+
+    for (const { id } of system.lifecycle.list()) await system.lifecycle.close(id, { force: true });
+    mounted.clear();
+    await launch('nexus.music');
+    await find('.nx-music-row', 'Übung');
+    (await find('.nx-music-nav-item', 'Favorites')).click();
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('stops with a message when no song of the queue can be played', async () => {
+    const { AudioEngine } = await import('../../src/apps/music/player.js');
+    const onError = vi.fn();
+    const engine = new AudioEngine({ onError });
+    const track = (/** @type {string} */ id) => ({ id, title: id, artist: '', album: '', blob: new Blob(['x']) });
+    engine.setQueue([track('a'), track('b')]);
+    for (let i = 0; i < 5 && engine.queue.length; i++) {
+      const at = engine.currentIndex;
+      const plays = vi.spyOn(engine, 'playIndex');
+      engine.audioEl?.dispatchEvent(new Event('error'));
+      const moved = plays.mock.calls.length > 0;
+      plays.mockRestore();
+      if (!moved) return expect([at, i, onError.mock.calls.length]).toEqual([1, 1, 2]);
+    }
+    expect.unreachable('it tries again and again');
+  });
+
+  it('shuffle plays every song once, and equalizer settings made before the first song count', async () => {
+    const { AudioEngine } = await import('../../src/apps/music/player.js');
+    const queue = [...'abcdef'].map((id) => ({ id, title: id, artist: '', album: '', blob: new Blob(['x']) }));
+    for (let run = 0; run < 20; run++) {
+      const engine = new AudioEngine();
+      engine.setShuffle(true);
+      engine.setQueue(queue, 2);
+      const heard = [engine.currentIndex];
+      for (let i = 1; i < queue.length; i++) {
+        engine.next();
+        heard.push(engine.currentIndex);
+      }
+      expect(heard.toSorted()).toEqual([0, 1, 2, 3, 4, 5]);
+    }
+    const engine = new AudioEngine();
+    engine.applyEqualizerPreset('rock');
+    const node = () => ({ gain: { value: 0 }, frequency: {}, Q: {}, connect() {} });
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        createMediaElementSource = node;
+        createBiquadFilter = node;
+        createGain = node;
+        createAnalyser = node;
+      },
+    );
+    engine._initWebAudio();
+    expect(engine.eqFilters.map((f) => f.gain.value)).toEqual([4, 3, 1, -1, -2, -1, 2, 3, 4, 4]);
+  });
+});

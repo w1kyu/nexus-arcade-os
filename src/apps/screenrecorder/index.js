@@ -8,6 +8,25 @@ function formatDuration(sec) {
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 }
 
+/** Starts or stops the recording in the newest window. @type {(() => unknown) | null} */
+let toggleActive = null;
+
+/** @type {import('../../kernel/types').AppModule['commands']} */
+export const commands = {
+  'screenrecorder.toggle': async (ctx) => {
+    if (!toggleActive) await ctx.commands.execute('shell.launchApp', { appId: 'nexus.screenrecorder' });
+    return toggleActive?.();
+  },
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  screenrecord: async (ctx) => {
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.screenrecorder' });
+    return 0;
+  },
+};
+
 /**
  * Screen Recorder application.
  * @param {HTMLElement} container
@@ -277,9 +296,11 @@ export async function mount(container, ctx) {
   }
 
   container.append(root);
+  toggleActive = toggleScreenRecording;
 
   return {
     unmount() {
+      if (toggleActive === toggleScreenRecording) toggleActive = null;
       stopRecording();
     },
   };

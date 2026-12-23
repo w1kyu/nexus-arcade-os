@@ -516,15 +516,15 @@ export const terminal = {
       const expr = args.slice(1).join(' ') || 'A & B';
       const res = generateExpressionTruthTable(expr);
       if (!res) {
-        io.stderr?.(`Invalid expression: ${expr}\n`);
+        io.err(`Invalid expression: ${expr}\n`);
         return 1;
       }
-      io.stdout?.(`Expression: ${expr}\nVariables: ${res.variables.join(', ')}\nType: ${res.classification}\n`);
+      io.out(`Expression: ${expr}\nVariables: ${res.variables.join(', ')}\nType: ${res.classification}\n`);
       for (const r of res.rows) {
-        io.stdout?.(`${JSON.stringify(r.assignment)} => ${r.result}\n`);
+        io.out(`${JSON.stringify(r.assignment)} => ${r.result}\n`);
       }
       const min = quineMcCluskey(res.minterms, res.variables);
-      io.stdout?.(`Minimal DNF: ${min.dnf}\nMinimal CNF: ${min.cnf}\n`);
+      io.out(`Minimal DNF: ${min.dnf}\nMinimal CNF: ${min.cnf}\n`);
       return 0;
     }
 
@@ -534,16 +534,16 @@ export const terminal = {
       const comps = JSON.parse(JSON.stringify(preset.components));
       const wires = JSON.parse(JSON.stringify(preset.wires));
       const table = generateTruthTable(comps, wires);
-      io.stdout?.(
+      io.out(
         `Preset: ${preset.name.en}\nInputs: ${table?.inputLabels.join(', ')}\nOutputs: ${table?.outputLabels.join(', ')}\n`,
       );
       table?.rows.forEach((r) => {
-        io.stdout?.(`In: [${r.inputs.join(', ')}] -> Out: [${r.outputs.join(', ')}]\n`);
+        io.out(`In: [${r.inputs.join(', ')}] -> Out: [${r.outputs.join(', ')}]\n`);
       });
       return 0;
     }
 
-    io.stderr?.(`Unknown subcommand: ${sub}. Usage: circuits [eval <expr> | preset <name>]\n`);
+    io.err(`Unknown subcommand: ${sub}. Usage: circuits [eval <expr> | preset <name>]\n`);
     return 1;
   },
 };

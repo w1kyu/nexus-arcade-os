@@ -573,7 +573,7 @@ export const terminal = {
     if (sub === 'num') {
       const val = parseInt(args[1] || '42', 10);
       const rep = formatInteger(val, 8);
-      io.stdout?.(
+      io.out(
         `Integer Representation for ${val} (8-bit):\n` +
           `  Hex: ${rep.hex}\n` +
           `  Two's Complement: ${rep.twosComplement.binary}\n` +
@@ -587,7 +587,7 @@ export const terminal = {
     if (sub === 'ieee') {
       const val = parseFloat(args[1] || '0.15625');
       const ieee = encodeIEEE754(val, 'single');
-      io.stdout?.(
+      io.out(
         `IEEE-754 Single Precision (32-bit) for ${val}:\n` +
           `  Sign bit:     ${ieee.signBit}\n` +
           `  Exponent:     ${ieee.expBits} (biased ${parseInt(ieee.expBits, 2)}, unadjusted ${ieee.expVal})\n` +
@@ -604,17 +604,17 @@ export const terminal = {
       const bin = assembleNexus8(preset.code);
       cpu.memory.set(bin.binary);
 
-      io.stdout?.(`Running Nexus-8 preset: ${preset.name.en}...\n`);
+      io.out(`Running Nexus-8 preset: ${preset.name.en}...\n`);
       const runner = runCpu(cpu, 500);
       let step = runner.next();
       while (!step.done) {
         step = runner.next();
       }
-      io.stdout?.(`CPU Finished. Cycles: ${cpu.cycles}. Output: [${cpu.output.join(', ')}]\n`);
+      io.out(`CPU Finished. Cycles: ${cpu.cycles}. Output: [${cpu.output.join(', ')}]\n`);
       return 0;
     }
 
-    io.stderr?.(`Usage: archlab [num <val> | ieee <float> | cpu <preset>]\n`);
+    io.err(`Usage: archlab [num <val> | ieee <float> | cpu <preset>]\n`);
     return 1;
   },
 };

@@ -342,10 +342,10 @@ export const terminal = {
       (s) => s.title?.toLowerCase().includes(query) || s.tags?.some((t) => t.toLowerCase().includes(query)),
     );
     if (match) {
-      io.stdout?.(`// ${match.title} (${match.language})\n${match.code}\n`);
+      io.out(`// ${match.title} (${match.language})\n${match.code}\n`);
       return 0;
     }
-    io.stderr?.(`snippet: no snippet matching "${query}"\n`);
+    io.err(`snippet: no snippet matching "${query}"\n`);
     return 1;
   },
 };

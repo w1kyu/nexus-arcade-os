@@ -598,11 +598,11 @@ export const terminal = {
       return 0;
     }
 
-    const algoKey = GRAPH_ALGORITHMS[args[0].toLowerCase()] ? args[0].toLowerCase() : 'bfs';
+    const algoKey = Object.keys(GRAPH_ALGORITHMS).find((k) => k.toLowerCase() === args[0].toLowerCase()) ?? 'bfs';
     const preset = GRAPH_PRESETS.k5;
     const algo = GRAPH_ALGORITHMS[algoKey];
 
-    io.stdout?.(`Running ${algo.name.en} on complete graph K5...\n`);
+    io.out(`Running ${algo.name.en} on complete graph K5...\n`);
     const gen = algo.generator(preset.nodes, preset.edges, preset.directed, preset.nodes[0].id);
 
     let steps = 0;
@@ -612,7 +612,7 @@ export const terminal = {
       step = gen.next();
     }
 
-    io.stdout?.(`Completed in ${steps} steps.\n`);
+    io.out(`Completed in ${steps} steps.\n`);
     return 0;
   },
 };

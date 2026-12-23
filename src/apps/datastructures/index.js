@@ -633,27 +633,27 @@ export const terminal = {
     }
 
     const type = args[0].toLowerCase();
-    io.stdout?.(`Demonstrating ${type} operations...\n`);
+    io.out(`Demonstrating ${type} operations...\n`);
     if (type === 'avl' || type === 'tree') {
       const tree = new TreeModel(true);
       for (const x of [30, 20, 10]) {
         const g = tree.insert(x);
         let s = g.next();
         while (!s.done) {
-          if (s.value?.type === 'rotate') io.stdout?.(`  Rotated: ${s.value.message}\n`);
+          if (s.value?.type === 'rotate') io.out(`  Rotated: ${s.value.message}\n`);
           s = g.next();
         }
       }
-      io.stdout?.(`Root value after AVL balancing: ${tree.root?.val}\n`);
+      io.out(`Root value after AVL balancing: ${tree.root?.val}\n`);
     } else if (type === 'heap') {
       const heap = new BinaryHeapModel('max');
       for (const x of [10, 40, 20, 50]) {
         const g = heap.insert(x);
         while (!g.next().done);
       }
-      io.stdout?.(`Max heap contents: [${heap.heap.join(', ')}]\n`);
+      io.out(`Max heap contents: [${heap.heap.join(', ')}]\n`);
     } else {
-      io.stdout?.(`Type "${type}" supported in UI.\n`);
+      io.out(`Type "${type}" supported in UI.\n`);
     }
     return 0;
   },

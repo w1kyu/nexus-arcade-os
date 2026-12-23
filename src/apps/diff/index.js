@@ -1,6 +1,7 @@
 // @ts-check
 import { createDiffViewer } from '../../ui/diff.js';
 import { h, icon } from '../../ui/dom.js';
+import { resolvePath } from '../../ui/paths.js';
 import './styles.css';
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
@@ -170,23 +171,23 @@ export const terminal = {
   diff: async (ctx, io) => {
     const args = io.args || [];
     if (args.length < 2) {
-      io.stderr?.('Usage: diff <file1> <file2>\n');
+      io.err('Usage: diff <file1> <file2>\n');
       return 1;
     }
     try {
       const fs = /** @type {any} */ (ctx.fs);
-      const textA = await fs.readFile(args[0], { as: 'text' });
-      const textB = await fs.readFile(args[1], { as: 'text' });
+      const textA = await fs.readFile(resolvePath(args[0], io.cwd, fs.home), { as: 'text' });
+      const textB = await fs.readFile(resolvePath(args[1], io.cwd, fs.home), { as: 'text' });
       const { diffLines } = await import('../../ui/diff.js');
       const { diff } = diffLines(textA, textB);
       for (const item of diff) {
-        if (item.type === 'delete') io.stdout?.(`\x1b[31m-${item.aItem}\x1b[0m\n`);
-        else if (item.type === 'insert') io.stdout?.(`\x1b[32m+${item.bItem}\x1b[0m\n`);
-        else io.stdout?.(` ${item.aItem}\n`);
+        if (item.type === 'delete') io.out(`\x1b[31m-${item.aItem}\x1b[0m\n`);
+        else if (item.type === 'insert') io.out(`\x1b[32m+${item.bItem}\x1b[0m\n`);
+        else io.out(` ${item.aItem}\n`);
       }
       return 0;
     } catch (err) {
-      io.stderr?.(`diff: ${String(err.message || err)}\n`);
+      io.err(`diff: ${String(err.message || err)}\n`);
       return 1;
     }
   },

@@ -11,6 +11,25 @@ function formatRecorderTime(sec) {
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}.${ms}`;
 }
 
+/** Starts or stops the recording in the newest window. @type {(() => unknown) | null} */
+let toggleActive = null;
+
+/** @type {import('../../kernel/types').AppModule['commands']} */
+export const commands = {
+  'recorder.toggle': async (ctx) => {
+    if (!toggleActive) await ctx.commands.execute('shell.launchApp', { appId: 'nexus.recorder' });
+    return toggleActive?.();
+  },
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  record: async (ctx) => {
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.recorder' });
+    return 0;
+  },
+};
+
 /**
  * Voice Recorder Application.
  * @param {HTMLElement} container
@@ -287,10 +306,8 @@ export async function mount(container, ctx) {
     }
   }
 
-  btnRecord.onclick = () => {
-    if (state === 'idle') startRecording();
-    else stopRecording();
-  };
+  const toggle = () => (state === 'idle' ? startRecording() : stopRecording());
+  btnRecord.onclick = toggle;
   btnPause.onclick = () => pauseRecording();
   btnStop.onclick = () => stopRecording();
 
@@ -460,9 +477,11 @@ export async function mount(container, ctx) {
   scanVfsRecordings();
 
   container.append(root);
+  toggleActive = toggle;
 
   return {
     unmount() {
+      if (toggleActive === toggle) toggleActive = null;
       stopRecording();
       if (player) player.pause();
       if (playerUrl) URL.revokeObjectURL(playerUrl);

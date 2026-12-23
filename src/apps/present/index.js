@@ -2,6 +2,7 @@
 import { h, icon } from '../../ui/dom.js';
 import { renderMarkdown } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
+import { resolvePath } from '../../ui/paths.js';
 import { checkDocument, readUtf8 } from '../../ui/document.js';
 import {
   createPresentDoc,
@@ -20,6 +21,15 @@ import './styles.css';
  */
 export const commands = {
   'present.new': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.present', args: { newFile: true } }),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  present: async (ctx, io) => {
+    const args = io.args[0] ? { path: resolvePath(io.args[0], io.cwd, ctx.fs.home) } : {};
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.present', args });
+    return 0;
+  },
 };
 
 /**

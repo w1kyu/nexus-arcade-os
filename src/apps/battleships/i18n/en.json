@@ -21,7 +21,9 @@
     "sunk": "Enemy {ship} sunk!",
     "aiSunk": "Alert! Your {ship} was destroyed!",
     "victory": "★ Enemy Fleet Annihilated! ★",
-    "defeat": "Fleet Lost — Mission Failed"
+    "defeat": "Fleet Lost — Mission Failed",
+    "newGame": "New Game",
+    "confirmNew": "Start a new game? This battle will be lost."
   },
   "hud": {
     "shots": "Shots",

@@ -73,7 +73,7 @@ export async function mount(container, ctx) {
   });
   btnReady.hidden = true;
 
-  const btnNewGame = gsButton(t('placement.randomize'), () => resetGame(), { 'data-testid': 'bs-new' });
+  const btnNewGame = gsButton(t('battle.newGame'), () => askNewGame(), { 'data-testid': 'bs-new' });
   btnNewGame.hidden = true;
 
   topBar.append(btnRotate, btnRandom, btnReady, btnNewGame, statShots.el, statHits.el, statAcc.el);
@@ -139,8 +139,13 @@ export async function mount(container, ctx) {
     btnRotate.textContent = placingHorizontal ? t('placement.rotate') : t('placement.rotateVert');
   }
 
+  async function askNewGame() {
+    if (phase === 'over' || (await ctx.dialog.confirm(t('battle.confirmNew')))) resetGame();
+  }
+
   function resetGame() {
     clearTimeout(aiTimer);
+    root.querySelector('.nx-game-modal-overlay')?.remove(); // the battle can end behind the question
     phase = 'placement';
     placingShipIdx = 0;
     placingHorizontal = true;

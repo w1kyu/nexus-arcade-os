@@ -9,7 +9,8 @@
     "paste": "Einfügen",
     "swap": "Tauschen",
     "compare": "Vergleichen",
-    "clear": "Löschen"
+    "clear": "Löschen",
+    "path": "Pfad einer Datei"
   },
   "messages": {
     "selectFiles": "Wählen Sie Dateien aus oder fügen Sie Text auf beiden Seiten ein, um Unterschiede zu sehen.",

@@ -341,11 +341,12 @@ export async function mount(container, ctx, args = {}) {
             ? Array.from(new TextEncoder().encode(text))
                 .map((b) => b.toString(2).padStart(8, '0'))
                 .join(' ')
-            : text
-                .trim()
-                .split(/\s+/)
-                .map((b) => String.fromCharCode(parseInt(b, 2)))
-                .join('');
+            : new TextDecoder().decode(
+                Uint8Array.from(text.match(/\S+/g) ?? [], (byte) => {
+                  if (!/^[01]{1,8}$/.test(byte)) throw new Error(`Not a binary byte: ${byte}`);
+                  return parseInt(byte, 2);
+                }),
+              );
       } else if (cryptoOp === 'url') {
         out = cryptoAction === 'encode' ? encodeURIComponent(text) : decodeURIComponent(text);
       } else if (cryptoOp === 'html') {
@@ -376,6 +377,7 @@ export async function mount(container, ctx, args = {}) {
       cryptoLayout.setOutput(out);
       cryptoLayout.setStatus('Processed successfully', 'success', 2000);
     } catch (err) {
+      cryptoLayout.setOutput(''); // the old result does not belong to this input
       cryptoLayout.setStatus(String(err.message || err), 'error');
     }
   }
@@ -848,7 +850,7 @@ export async function mount(container, ctx, args = {}) {
   function runGenFaker() {
     // @ts-ignore
     const loc = fakerLocale.value;
-    const count = Number(fakerCount.value) || 5;
+    const count = Math.min(Math.max(Number(fakerCount.value) || 5, 1), 100);
     const users = generateFakeUsers(count, loc);
     fakerLayout.inputTextarea.value = JSON.stringify(users, null, 2);
     fakerLayout.updateStats();

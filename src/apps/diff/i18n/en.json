@@ -9,7 +9,8 @@
     "paste": "Paste",
     "swap": "Swap",
     "compare": "Compare",
-    "clear": "Clear"
+    "clear": "Clear",
+    "path": "Path of a file"
   },
   "messages": {
     "selectFiles": "Select or paste text into both sides to compare changes.",

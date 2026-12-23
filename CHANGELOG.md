@@ -74,6 +74,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - - Editing an exam no longer deletes its topics, and editing a calendar event no longer deletes its description. The text fields of Calendar, Exams, Journal, Vault, Chat, Assistant, Calculator and Code Playground were always empty at the start, and Save stored the empty text.
 - - Code Playground asks before changed code is replaced or closed and brings it back after a reload. A saved project loads its CSS and JavaScript, Import reads it completely, Cancel in the name dialog saves nothing, an existing project is not replaced without a question, and a failed save is reported. `playground <template>` opens the template.
 - - Recorder, Screen Recorder, Camera and Video say when a recording, photo or screenshot cannot be saved or a file cannot be opened. Two recordings or photos in the same second are two files, with the local time in the name. Camera no longer saves an empty photo when there is no camera picture. Recorder and Video show the length of recorded files and can seek in them.
+- - Color Lab: “Use as OS Accent” sets the accent color, wrong text in a color field goes back to the color, and a failed save says so. Diff Viewer opens the files it is started with and typed paths, says when a file cannot be read, and keeps both texts over a reload. Hexword: Enter submits the word when a letter key has the focus, and the keyboard works on after a guess. Developer Tools: binary text with umlauts is decoded correctly.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

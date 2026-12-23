@@ -348,3 +348,75 @@ describe('Recorder, Screen Recorder, Camera and Video', () => {
     await vi.waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringContaining('gone.webm')));
   });
 });
+
+describe('Color Lab', () => {
+  it('sets the accent color and says when a palette is not saved', async () => {
+    const { host } = await open('nexus.colorlab');
+    const field = host.querySelector('[aria-label="HEX"]');
+    const type = (text) => {
+      field.value = text;
+      field.dispatchEvent(new Event('change'));
+    };
+    type('#123456');
+    button(host, 'Use as OS Accent').click();
+    await vi.waitFor(() => expect(system.settings.get('system', 'accent')).toBe('#123456'));
+    type('no color');
+    expect(field.value.toLowerCase()).toBe('#123456');
+
+    const alert = vi.fn();
+    vi.stubGlobal('alert', alert);
+    vi.spyOn(system.vfs, 'writeFile').mockRejectedValue(new Error('disk full'));
+    const { host: other } = await open('nexus.colorlab');
+    button(other, 'Save to VFS').click();
+    await vi.waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringContaining('could not be saved')));
+  });
+});
+
+describe('Diff Viewer', () => {
+  it('shows the files it is started with and typed paths, and keeps both texts for a reload', async () => {
+    await system.vfs.writeFile(`${dir}/a.txt`, 'one');
+    await system.vfs.writeFile(`${dir}/b.txt`, 'two');
+    const { host, ctx, result } = await open('nexus.diff', { fileA: `${dir}/a.txt` });
+    await vi.waitFor(() => expect(host.textContent).toContain('one'));
+    const right = host.querySelectorAll('input')[1];
+    right.value = '~/Documents/b.txt';
+    right.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(host.textContent).toContain('two'));
+    const again = await open('nexus.diff', { restoredState: structuredClone(result.saveState()) });
+    expect(again.host.textContent).toMatch(/one[^]*two/);
+
+    const notify = vi.spyOn(ctx, 'notify');
+    right.value = `${dir}/gone.txt`;
+    right.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledWith({ title: expect.stringContaining('gone.txt') }));
+  });
+});
+
+describe('Hexword', () => {
+  it('Enter submits the word and does not also press the focused letter key', async () => {
+    const { host } = await open('nexus.hexword');
+    const key = host.querySelector('[data-key="A"]');
+    key.focus();
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    key.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+  });
+});
+
+describe('Developer Tools', () => {
+  it('decodes binary text with characters outside of ASCII', async () => {
+    const { host } = await open('nexus.devtools');
+    const [operation, action] = [...host.querySelectorAll('select')]
+      .find((s) => s.querySelector('[value="binary"]'))
+      .parentElement.querySelectorAll('select');
+    const [input, output] = operation.closest('.nx-tool-layout').querySelectorAll('textarea');
+    operation.value = 'binary';
+    action.value = 'decode';
+    input.value = '11000011 10100100';
+    input.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(output.value).toBe('ä'));
+    input.value = '11000011 xyz';
+    input.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(output.value).toBe(''));
+  });
+});

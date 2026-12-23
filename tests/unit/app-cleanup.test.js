@@ -119,4 +119,22 @@ describe('app cleanup on close', () => {
       expect(left.size).toBe(0);
     },
   );
+
+  it('Chat listens to the AI provider once, and not after its window closes', async () => {
+    stubBrowserGaps();
+    ({ system } = await bootAllApps());
+    let listening = 0;
+    const subscribe = system.ai.onAvailabilityChange;
+    system.ai.onAvailabilityChange = (fn) => {
+      const stop = subscribe(fn);
+      listening++;
+      return () => (listening--, stop());
+    };
+    const id = await system.lifecycle.launch('nexus.chat');
+    system.bus.emit('ai:availability-changed', { available: true });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(listening).toBe(1);
+    await system.lifecycle.close(id, { force: true });
+    expect(listening).toBe(0);
+  });
 });

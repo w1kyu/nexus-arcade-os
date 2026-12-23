@@ -518,20 +518,20 @@ export async function mount(container, ctx, args) {
     }
   }
 
-  canvas.addEventListener('mousedown', (e) => {
+  canvas.addEventListener('pointerdown', (e) => {
     isMouseDown = true;
     handleCellAction(e);
   });
 
   window.addEventListener(
-    'mouseup',
+    'pointerup',
     () => {
       isMouseDown = false;
     },
     { signal: ctx.signal },
   );
 
-  canvas.addEventListener('mousemove', (e) => {
+  canvas.addEventListener('pointermove', (e) => {
     if (isMouseDown && activeTool !== 'start' && activeTool !== 'goal') {
       handleCellAction(e);
     }

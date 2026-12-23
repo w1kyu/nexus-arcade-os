@@ -49,6 +49,7 @@
   height: 100%;
   cursor: default;
   user-select: none;
+  touch-action: none;
 }
 
 .nx-graphlab-sidebar {

@@ -49,4 +49,5 @@
   object-fit: contain;
   outline: none;
   cursor: crosshair;
+  touch-action: none;
 }

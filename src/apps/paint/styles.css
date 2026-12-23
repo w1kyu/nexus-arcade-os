@@ -141,6 +141,7 @@
   box-shadow: 0 8px 30px color-mix(in srgb, var(--shadow-ink) 40%, transparent);
   background: transparent;
   flex-shrink: 0;
+  touch-action: none; /* a finger draws here; the browser must not take the stroke for a scroll */
 }
 
 .nx-paint-layer-canvas {

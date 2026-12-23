@@ -175,6 +175,7 @@
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   cursor: crosshair;
+  touch-action: none; /* a finger draws here; the browser must not take the stroke for a scroll */
 }
 
 /* Bottom Animation Timeline Tray */

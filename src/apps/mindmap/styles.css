@@ -94,6 +94,7 @@
   background-image: radial-gradient(var(--surface-1) 1.2px, transparent 1.2px);
   background-size: 24px 24px;
   cursor: grab;
+  touch-action: none;
 }
 
 .nx-mindmap-viewport.panning {

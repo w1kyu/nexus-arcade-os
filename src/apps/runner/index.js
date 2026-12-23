@@ -251,6 +251,11 @@ export async function mount(container, ctx) {
     if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') input.jump = false;
   });
 
+  // A key that goes up elsewhere (pause menu, other window) sends no keyup here
+  canvas.addEventListener('blur', () => {
+    input.left = input.right = input.jump = false;
+  });
+
   // Editor Mouse Painting on Canvas
   let isPainting = false;
   function paintTile(e) {

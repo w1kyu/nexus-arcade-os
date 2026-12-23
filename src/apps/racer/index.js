@@ -129,6 +129,11 @@ export async function mount(container, ctx) {
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = false;
   });
 
+  // A key that goes up elsewhere (pause menu, other window) sends no keyup here
+  canvas.addEventListener('blur', () => {
+    input.throttle = input.brake = input.left = input.right = false;
+  });
+
   // Render Loop
   function render() {
     if (!ctx2d) return;

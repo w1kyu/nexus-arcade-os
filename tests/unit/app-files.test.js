@@ -136,6 +136,30 @@ describe('opening files', () => {
     expect(system.intents.shareTargetsFor('text/plain').map((m) => m.id)).not.toContain('nexus.flashcards');
   });
 
+  it('Photos shows the opened picture, also when others are found first', async () => {
+    const { vfs } = system;
+    await vfs.writeFile(`${vfs.home}/Pictures/other.png`, new Blob(['x'], { type: 'image/png' }), {
+      createParents: true,
+    });
+    vi.stubGlobal(
+      'Image',
+      class {
+        set src(_url) {
+          queueMicrotask(() => /** @type {any} */ (this).onload?.());
+        }
+      },
+    );
+    const read = vfs.readFile.bind(vfs);
+    vi.spyOn(vfs, 'readFile').mockImplementation(async (...args) => {
+      if (String(args[0]).endsWith('mine.png')) await new Promise((r) => setTimeout(r, 100)); // a big one
+      return read(...args);
+    });
+    const title = () => host.querySelector('.nx-photos-viewer-topbar')?.textContent;
+    await open('nexus.photos', 'mine.png', new Blob(['y'], { type: 'image/png' }));
+    await vi.waitFor(() => expect(title()).toMatch(/\.png/));
+    expect(title()).toContain('mine.png');
+  });
+
   it.each([
     ['nexus.tasks', async () => (await all('tasks')).map((x) => x.title)],
     ['nexus.notes', async () => (await system.vfs.list(`${system.vfs.home}/Documents/Notes`)).map((x) => x.name)],

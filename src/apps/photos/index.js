@@ -335,10 +335,12 @@ export async function mount(container, ctx, args = {}) {
         photos.push(item);
         // Also copy to VFS /Pictures
         try {
-          await ctx.fs.writeFile(`${picturesDir}/${file.name}`, file, { createParents: true });
-          item.path = `${picturesDir}/${file.name}`;
-        } catch {
-          /* ignore */
+          const path = await ctx.fs.uniquePath(`${picturesDir}/${file.name}`); // cameras use a name again and again
+          await ctx.fs.writeFile(path, file, { createParents: true });
+          item.path = path;
+        } catch (error) {
+          ctx.log.warn('Could not save the picture', error);
+          void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: file.name }));
         }
       }
       renderGallery();
@@ -936,7 +938,7 @@ export async function mount(container, ctx, args = {}) {
         const item = await createPhotoItem(/** @type {Blob} */ (blob), openPath.split('/').pop() || 'Photo', openPath);
         photos.push(item);
         renderGallery();
-        openViewer(0);
+        openViewer(photos.indexOf(item)); // the scan below may have added others first
       })
       .catch(() => {});
   }

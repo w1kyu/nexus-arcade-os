@@ -15,5 +15,6 @@
     "sort": "Sort",
     "preset": "Look",
     "mode": "Editing mode"
-  }
+  },
+  "saveFailed": "“{name}” could not be saved."
 }

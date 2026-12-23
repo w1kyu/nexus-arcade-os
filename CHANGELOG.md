@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write, Whiteboard, Mind Map and Paint use the normal Save dialog: they ask before replacing a file, and a failed save is reported instead of lost.
 - Notes: a note no longer comes back after it was moved to the trash or renamed, an encrypted note is saved before it locks, a failed save is shown, and two windows no longer overwrite each other. The Trash view of Notes shows the deleted notes again.
 - Tasks and Calendar take over changes made in another tab or by a terminal command, instead of writing their old copy back with the next save.
+- Importing files keeps every file and every byte: two files with the same name no longer replace each other, text that is not UTF-8 is not damaged, and a name with a backslash no longer stops the import.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

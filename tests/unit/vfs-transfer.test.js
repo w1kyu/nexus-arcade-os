@@ -42,6 +42,22 @@ describe('vfs import/export', () => {
     expect(await vfs.search({ content: 'hi', under: '/home/ada/Downloads' })).toHaveLength(1);
   });
 
+  it('keeps every file and every byte', async () => {
+    const vfs = await setup();
+    const latin1 = new Uint8Array([0x47, 0x72, 0xfc, 0xdf, 0x65]); // "Grüße" as Windows-1252
+    const entries = entriesFromFileList([
+      file('one', 'notes.txt', 'text/plain'),
+      file('two', 'notes.txt', 'text/plain'),
+      file('three', 'a\\b.txt', 'text/plain'),
+      file(latin1, 'old.csv', 'text/csv'),
+    ]);
+    const written = await importEntries(vfs, entries, '/home/ada/Downloads');
+    expect(written.map((p) => p.split('/').pop())).toEqual(['notes.txt', 'notes (2).txt', 'a_b.txt', 'old.csv']);
+    expect(await vfs.readText('/home/ada/Downloads/notes.txt')).toBe('one');
+    const blob = await vfs.readFile('/home/ada/Downloads/old.csv', { as: 'blob' });
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(latin1);
+  });
+
   it('walks dropped folders via webkitGetAsEntry', async () => {
     const fileEntry = (f) => ({ isFile: true, name: f.name, file: (ok) => ok(f) });
     const dirEntry = (name, children) => {

@@ -481,7 +481,7 @@ it('Clock: a timer counts down, is stored and reports its end', async () => {
 
   await click('Pause');
   await vi.waitFor(async () => expect(await ctx.scheduler.list()).toEqual([]));
-  expect((await all('timers'))[0].remSec).toBeLessThan(120);
+  await vi.waitFor(async () => expect((await all('timers'))[0].remSec).toBeLessThan(120));
 });
 
 it('Converter: a new category shows its converted value, and each number base changes the others', async () => {

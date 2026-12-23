@@ -271,6 +271,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Terminal: `beatlab`, `mindmap`, `music`, `photos`, `pixelart`, `sheets`, `synth`, `whiteboard` and `write` start their app, with the file you name. Before, they only showed an error.
 - Terminal: `code` and `photos` say so when the file or folder does not exist. Before, `code` said "Opened".
 - The Mini Player widget of Music shows the song and its buttons, and a click opens Music. Before, it could not start.
+- Tasks: an overdue recurring task gets its next date after today. Before, the next date could also lie in the past. A monthly task on the 31st goes to the last day of a short month and then back to the 31st. Before, it went to the 1st, 2nd or 3rd of the month after.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

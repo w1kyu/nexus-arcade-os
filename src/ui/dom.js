@@ -11,6 +11,14 @@ export const escapeHtml = (s) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
 /**
+ * True for a key typed in another window (an editor). It belongs to that window; for listeners on `window`.
+ * @param {KeyboardEvent} event
+ * @param {Element} container of the app that listens
+ */
+export const isForeignKey = (event, container) =>
+  event.target instanceof Element && event.target.closest('.nx-window')?.contains(container) === false;
+
+/**
  * Creates an element. Props: `class`, `text`, `html` (trusted markup only), `on*` listeners,
  * `style` (object), `dataset` (object), and any attribute (true → empty, false/null → skipped).
  * @template {keyof HTMLElementTagNameMap} K

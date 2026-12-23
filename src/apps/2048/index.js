@@ -1,6 +1,6 @@
 // @ts-check
 import { GameAudio, GameScoreService, SeededRng } from '../../games/engine/index.js';
-import { h } from '../../ui/dom.js';
+import { h, isForeignKey } from '../../ui/dom.js';
 import { cloneBoard, createEmptyBoard, getHighestTile, isGameOver, moveBoard, spawnTile } from './logic.js';
 import './styles.css';
 
@@ -172,8 +172,7 @@ export async function mount(container, ctx) {
 
   // Event Listeners
   const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
-    // Keys typed in another window (an editor) belong to that window.
-    if (e.target instanceof Element && e.target.closest('.nx-window')?.contains(container) === false) return;
+    if (isForeignKey(e, container)) return;
     switch (e.code) {
       case 'ArrowLeft':
       case 'KeyA':

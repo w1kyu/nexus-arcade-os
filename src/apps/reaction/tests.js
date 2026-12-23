@@ -1,7 +1,7 @@
 // @ts-check
 // Implementations of the 6 Reaction Trainer tests
 
-import { h } from '../../ui/dom.js';
+import { h, isForeignKey } from '../../ui/dom.js';
 
 /** @typedef {import('../../games/engine/index.js').GameAudio} GameAudio */
 
@@ -427,6 +427,7 @@ export function runChoiceReaction(container, audio, onComplete) {
   }
 
   const onKey = (/** @type {KeyboardEvent} */ e) => {
+    if (isForeignKey(e, container)) return;
     if (e.code === currentTarget.key) {
       const ms = Math.round(performance.now() - startTime);
       latencies.push(ms);

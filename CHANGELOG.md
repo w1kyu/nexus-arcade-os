@@ -175,6 +175,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Security: after you restore a backup, plugins ask for their permissions again. Before, a backup from somebody else could bring a plugin that already had every permission, or one that replaced a built-in app.
 - Security: a plugin cannot use the command id of Nexus or of another app. Before, a plugin with the command `shell.launchApp` stopped Nexus from starting, except in Safe Mode.
 - Removing a plugin stops its widgets at once, and "Also delete its data" is final. Before, a widget stayed on the desktop until the next start and could store data again.
+- Security: The dialogs of a plugin say which plugin asks. Before, a plugin could show a question that looked like one from Nexus.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

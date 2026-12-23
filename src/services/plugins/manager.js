@@ -50,7 +50,7 @@ const RESERVED_COMMANDS = /^(shell|wm|workspace|system|dev)\./;
  * @param {import('../settings/settings.js').Settings} deps.settings
  * @param {import('../i18n/i18n.js').I18nService} deps.i18n
  * @param {import('../theme/engine.js').ThemeService} deps.theme
- * @param {{ alert(m: string): Promise<void>, confirm(m: string): Promise<boolean>, prompt(m: string, v?: string): Promise<string | null> }} deps.dialogs
+ * @param {{ alert(m: string, o?: { title: string }): Promise<void>, confirm(m: string, o?: { title: string }): Promise<boolean>, prompt(m: string, v?: string, o?: { title: string }): Promise<string | null> }} deps.dialogs
  * @param {import('../../kernel/bus.js').EventBus} deps.bus
  * @param {import('../../kernel/logger.js').Logger} deps.log
  * @param {(text: import('../../kernel/types').L10n | string) => string} deps.localize
@@ -95,6 +95,7 @@ export function createPluginManager(deps) {
   function rpcFor(record, extras = {}) {
     const handle = createPluginRpcHandler({
       pluginId: record.id,
+      pluginName: localize(record.manifestData.name),
       permissions,
       kv: scopedKv(record.id),
       vfs,

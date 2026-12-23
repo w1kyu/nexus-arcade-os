@@ -71,6 +71,7 @@ export function preparePluginModuleCode(code) {
  *
  * @param {object} deps
  * @param {string} deps.pluginId
+ * @param {string} [deps.pluginName]  shown in its dialogs
  * @param {import('../permissions/permissions.js').Permissions} deps.permissions
  * @param {{ get(k: string, f?: unknown): Promise<unknown>, set(k: string, v: unknown): Promise<unknown>, delete(k: string): Promise<unknown>, keys(): Promise<string[]>, entries(): Promise<Record<string, unknown>>, clear(): Promise<unknown> }} deps.kv
  * @param {import('../vfs/vfs.js').Vfs} deps.vfs
@@ -80,7 +81,7 @@ export function preparePluginModuleCode(code) {
  * @param {import('../scheduler/scheduler.js').Scheduler} deps.scheduler
  * @param {import('../ai/ai.js').AiService} deps.ai
  * @param {import('../commands/commands.js').Commands} deps.commands
- * @param {{ alert(m: string): Promise<void>, confirm(m: string): Promise<boolean>, prompt(m: string, v?: string): Promise<string | null> }} deps.dialogs
+ * @param {{ alert(m: string, o?: { title: string }): Promise<void>, confirm(m: string, o?: { title: string }): Promise<boolean>, prompt(m: string, v?: string, o?: { title: string }): Promise<string | null> }} deps.dialogs
  * @param {import('../theme/engine.js').ThemeService} deps.theme
  * @param {any} [deps.windowHandle]
  * @param {{ get(k: string): unknown, set(k: string, v: unknown): void, size(): [number, number] }} [deps.widgetHandle]
@@ -90,6 +91,9 @@ export function preparePluginModuleCode(code) {
 export function createPluginRpcHandler(deps) {
   const { pluginId, permissions, kv, vfs, notifications, clipboard, intents, scheduler, ai, commands, dialogs, theme } =
     deps;
+
+  // Without this title a plugin's question looks like one from Nexus.
+  const from = { title: `Plugin: ${deps.pluginName ?? pluginId}` };
 
   /** @param {import('../../kernel/types').Permission} perm */
   async function requirePerm(perm) {
@@ -215,9 +219,9 @@ export function createPluginRpcHandler(deps) {
     },
 
     // Safe dialogs
-    'dialog.alert': (msg) => dialogs.alert(String(msg ?? '')),
-    'dialog.confirm': (msg) => dialogs.confirm(String(msg ?? '')),
-    'dialog.prompt': (msg, val) => dialogs.prompt(String(msg ?? ''), val === undefined ? '' : String(val)),
+    'dialog.alert': (msg) => dialogs.alert(String(msg ?? ''), from),
+    'dialog.confirm': (msg) => dialogs.confirm(String(msg ?? ''), from),
+    'dialog.prompt': (msg, val) => dialogs.prompt(String(msg ?? ''), val === undefined ? '' : String(val), from),
 
     // Commands (permission: 'commands'; free: its own ones, and opening an app without arguments)
     'commands.execute': async (id, args) => {

@@ -99,7 +99,7 @@ Inside `mount(root, ctx, args)`, headless `commands[id](ctx, args)`, and `termin
 | `ctx.intents`    | `'intents'`                      | `open(target, opts)`, `share(data, type, opts)`                                                                                                      |
 | `ctx.scheduler`  | `'scheduler'`, `'notifications'` | `schedule(job)`, `cancel(id)` (own jobs only), `list()`                                                                                              |
 | `ctx.ai`         | `'ai'`                           | `hasProvider()`, `chat(messages, opts)`                                                                                                              |
-| `ctx.dialog`     | Always allowed                   | `alert(msg)`, `confirm(msg)`, `prompt(msg, defaultVal)`                                                                                              |
+| `ctx.dialog`     | Always allowed                   | `alert(msg)`, `confirm(msg)`, `prompt(msg, defaultVal)`; the title is always `Plugin: <name>`                                                        |
 | `ctx.commands`   | `'commands'` (exceptions: below) | `execute(id, args)`                                                                                                                                  |
 | `ctx.window`     | Always allowed (window mode)     | `setTitle(t)`, `setBadge(n)`, `setProgress(v)`, `close()`, `focus()`                                                                                 |
 | `ctx.widget`     | Always allowed (widget mode)     | `id`, `size()`, `onResize(fn)`, `config.get(k)`, `config.set(k, v)`                                                                                  |

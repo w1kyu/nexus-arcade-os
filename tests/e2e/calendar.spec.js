@@ -42,9 +42,11 @@ test.describe('calendar', () => {
     await expect(win.locator('.nx-cal-timed-event', { hasText: 'Architecture Review' })).toBeVisible();
 
     // The date fields are next to each other, not one over the other
-    const dates = await win.locator('.nx-cal-field-row input[type="date"]').all();
-    const [startBox, endBox] = await Promise.all(dates.map((date) => date.boundingBox()));
-    expect((startBox?.x ?? 0) + (startBox?.width ?? 0)).toBeLessThan(endBox?.x ?? 0);
+    const dates = win.locator('.nx-cal-field-row input[type="date"]');
+    await expect(dates).toHaveCount(2);
+    // Both at once in the page: the form is drawn again when the new event is stored.
+    const [startBox, endBox] = await dates.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
+    expect(startBox.right).toBeLessThan(endBox.left);
 
     // Save changes in inspector
     await win

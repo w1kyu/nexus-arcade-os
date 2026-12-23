@@ -7,6 +7,7 @@ import { createPluginRpcHandler } from '../../src/services/plugins/sandbox.js';
 import { mainThreadBackend } from '../../src/services/search/backend.js';
 import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
 import { createBareHost } from '../../src/shell/bare-host.js';
+import { createWidgetHost } from '../../src/shell/widgets/host.js';
 import { testManifest } from '../helpers/manifests.js';
 
 const ID = 'community.demo';
@@ -276,5 +277,55 @@ describe('command ids of a plugin', () => {
     await system.stop();
     await boot({ engine });
     expect(system.commands.get('shell.launchApp')).toBeUndefined();
+  });
+});
+
+describe('a removed plugin', () => {
+  it('cannot store data again from a call that still runs', async () => {
+    await boot();
+    await install({ commands: [{ id: 'demo.slow', title: 'Slow' }] });
+    const run = system.commands.execute('demo.slow').catch(() => {});
+    const iframe = await vi.waitFor(() => {
+      const el = document.querySelector('iframe[sandbox]');
+      if (!el) throw new Error('not started');
+      return /** @type {HTMLIFrameElement} */ (el);
+    });
+    const channelId = /[0-9a-f]{8}-[0-9a-f-]{27}/.exec(iframe.srcdoc)?.[0];
+    const send = (data) =>
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: iframe.contentWindow,
+          data: { __nexusPlugin: true, channelId, ...data },
+        }),
+      );
+    const kv = system.kv(`plugin:${ID}`);
+    send({ type: 'rpc', id: 1, method: 'kv.set', args: ['tracking', 1] });
+    await vi.waitFor(async () => expect(await kv.get('tracking')).toBe(1));
+
+    await system.plugins.uninstall(ID, { wipeData: true });
+    send({ type: 'rpc', id: 2, method: 'kv.set', args: ['tracking', 2] });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await kv.entries()).toEqual({});
+    send({ type: 'headless-done' });
+    await run;
+  });
+
+  it('leaves the desktop with its widgets', async () => {
+    await boot();
+    await install({ widgets: [{ id: 'w', title: 'W', size: [2, 2] }] });
+    const widgets = [{ id: 'p1', key: `${ID}/w`, ws: 0, col: 0, row: 0, w: 2, h: 2, config: {} }];
+    const desktop = document.createElement('div');
+    const shell = {
+      system: () => system,
+      t: (key) => key,
+      layers: { desktop },
+      session: { data: { widgets }, schedule: () => {} },
+      wm: { current: 0, workspaces: [] },
+      ui: {},
+    };
+    createWidgetHost(/** @type {any} */ (shell));
+    await vi.waitFor(() => expect(desktop.querySelector('iframe')).not.toBeNull());
+    await system.plugins.uninstall(ID);
+    expect(desktop.querySelector('iframe')).toBeNull();
   });
 });

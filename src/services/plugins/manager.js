@@ -93,7 +93,7 @@ export function createPluginManager(deps) {
 
   /** @param {PluginRecord} record @param {any} [extras] */
   function rpcFor(record, extras = {}) {
-    return createPluginRpcHandler({
+    const handle = createPluginRpcHandler({
       pluginId: record.id,
       permissions,
       kv: scopedKv(record.id),
@@ -108,6 +108,11 @@ export function createPluginManager(deps) {
       theme,
       ...extras,
     });
+    // A command or a widget can still run when its plugin is removed. Its data must not come back.
+    return async (/** @type {string} */ method, /** @type {any[]} */ args = []) => {
+      if (!records.has(record.id)) throw new Error(`Plugin "${record.id}" is not installed`);
+      return handle(method, args);
+    };
   }
 
   /** @param {PluginRecord} record @returns {import('../../kernel/types').AppManifest} */

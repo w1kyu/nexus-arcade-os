@@ -334,6 +334,8 @@ export function createLockScreen(shell) {
     const previousFocus = focusedElement();
     document.body.append(screen);
     trapFocus(screen);
+    // Nobody sees the apps now: a game must not go on.
+    for (const { id } of sys.lifecycle.list()) sys.lifecycle.suspend(id, 'locked');
     const unlock = () => {
       time.stop();
       screen?.classList.add('is-leaving');
@@ -341,6 +343,7 @@ export function createLockScreen(shell) {
       setTimeout(() => el?.remove(), 300);
       screen = null;
       sys.shortcuts.setEnabled(true, 'lock');
+      for (const { id } of sys.lifecycle.list()) sys.lifecycle.resume(id, 'locked');
       previousFocus?.focus?.({ preventScroll: true });
       resetIdle();
     };

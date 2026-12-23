@@ -102,6 +102,26 @@ describe('launcher search', () => {
   });
 });
 
+describe('lock', () => {
+  it('suspends every app until the screen is unlocked', async () => {
+    const { shell, sys } = setup();
+    sys.profile = { id: 'p', name: 'Ada', accent: '#39f', avatar: { kind: 'identicon', seed: 'a' } };
+    sys.profiles = { get: async () => sys.profile };
+    sys.settings.onChange = () => {};
+    const suspended = new Set();
+    sys.lifecycle = {
+      list: () => [{ id: 'game' }, { id: 'music' }],
+      suspend: (id, reason) => suspended.add(`${id} ${reason}`),
+      resume: (id, reason) => suspended.delete(`${id} ${reason}`),
+    };
+    await createLockScreen(shell).lock();
+    expect([...suspended]).toEqual(['game locked', 'music locked']);
+    /** @type {HTMLElement} */ (document.querySelector('.nx-lock .is-primary')).click();
+    expect(suspended.size).toBe(0);
+    document.querySelector('.nx-lock').remove();
+  });
+});
+
 describe('unlock', () => {
   it('can be tried again after the check of the password failed', async () => {
     const { shell, sys } = setup();
@@ -109,6 +129,7 @@ describe('unlock', () => {
     const unlock = vi.fn().mockRejectedValueOnce(new Error('no storage')).mockResolvedValueOnce(true);
     sys.profile = profile;
     sys.profiles = { get: async () => profile, unlock };
+    sys.lifecycle = { list: () => [] };
     sys.settings.onChange = () => {};
     const screen = createLockScreen(shell);
     await screen.lock();

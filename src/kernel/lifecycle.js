@@ -10,7 +10,7 @@ import { createRuntime } from './runtime.js';
 /** @typedef {import('./types').AppManifest} AppManifest */
 /** @typedef {import('./types').AppInstance} AppInstance */
 /** @typedef {import('./types').LaunchArgs} LaunchArgs */
-/** @typedef {'minimized' | 'workspace' | 'hidden'} SuspendReason */
+/** @typedef {'minimized' | 'workspace' | 'hidden' | 'locked'} SuspendReason */
 /** @typedef {'loading' | 'running' | 'crashed' | 'closing'} InstanceState */
 
 /**

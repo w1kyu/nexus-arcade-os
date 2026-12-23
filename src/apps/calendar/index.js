@@ -919,6 +919,23 @@ export async function mount(container, ctx, args = {}) {
   }
 
   /**
+   * Follows a held pointer until its release. A cancelled one (a finger that scrolls the grid) must not change events.
+   * @param {(e: PointerEvent) => void} onMove @param {() => void} onUp @param {() => void} [onCancel]
+   */
+  function followPointer(onMove, onUp, onCancel) {
+    const end = (/** @type {PointerEvent} */ e) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (e.type === 'pointerup') onUp();
+      else onCancel?.();
+    };
+    window.addEventListener('pointermove', onMove, { signal: ctx.signal });
+    window.addEventListener('pointerup', end, { signal: ctx.signal });
+    window.addEventListener('pointercancel', end, { signal: ctx.signal });
+  }
+
+  /**
    * Renders the Day (`numDays = 1`) or Week (`numDays = 7`) 24-hour time grid with pointer drag-to-create,
    * drag-to-move, and drag-edge-to-resize.
    * @param {1 | 7} numDays
@@ -1000,8 +1017,6 @@ export async function mount(container, ctx, args = {}) {
         let endQuarter = startQuarter + 4; // default 1 hour
 
         const onUp = () => {
-          window.removeEventListener('pointermove', onMove);
-          window.removeEventListener('pointerup', onUp);
           const sMin = Math.min(startQuarter, endQuarter) * 15;
           const eMin = Math.max(sMin + 30, Math.max(startQuarter, endQuarter) * 15);
           const sTime = `${String(Math.floor(sMin / 60)).padStart(2, '0')}:${String(sMin % 60).padStart(2, '0')}`;
@@ -1018,8 +1033,7 @@ export async function mount(container, ctx, args = {}) {
           const curY = Math.max(0, Math.min(1152, me.clientY - rect.top));
           endQuarter = Math.max(startQuarter + 1, Math.round(curY / 12));
         };
-        window.addEventListener('pointermove', onMove, { signal: ctx.signal });
-        window.addEventListener('pointerup', onUp, { signal: ctx.signal });
+        followPointer(onMove, onUp);
       });
 
       for (const occ of timedOccs) {
@@ -1060,8 +1074,6 @@ export async function mount(container, ctx, args = {}) {
               cardEl.style.height = `${Math.max(22, ((newEndMins - startMins) / 60) * 48)}px`;
             };
             const onUp = async () => {
-              window.removeEventListener('pointermove', onMove);
-              window.removeEventListener('pointerup', onUp);
               const endTimeStr = `${String(Math.floor(newEndMins / 60)).padStart(2, '0')}:${String(newEndMins % 60).padStart(2, '0')}`;
               const rawEv = /** @type {CalendarEvent} */ (occ.rawEvent);
               const { updated } = applyRecurringEdit(rawEv, occ.occurrenceDate, { endTime: endTimeStr }, 'this');
@@ -1069,8 +1081,7 @@ export async function mount(container, ctx, args = {}) {
               events = events.map((ev) => (ev.id === updated.id ? updated : ev));
               renderMain();
             };
-            window.addEventListener('pointermove', onMove, { signal: ctx.signal });
-            window.addEventListener('pointerup', onUp, { signal: ctx.signal });
+            followPointer(onMove, onUp, () => (cardEl.style.height = `${heightPx}px`));
           });
 
           // Drag event card to move start/end time
@@ -1088,8 +1099,6 @@ export async function mount(container, ctx, args = {}) {
               cardEl.style.top = `${(movedStartMins / 60) * 48}px`;
             };
             const onUp = async () => {
-              window.removeEventListener('pointermove', onMove);
-              window.removeEventListener('pointerup', onUp);
               if (!didMove) return;
               const newEndMins = movedStartMins + durationMins;
               const sStr = `${String(Math.floor(movedStartMins / 60)).padStart(2, '0')}:${String(movedStartMins % 60).padStart(2, '0')}`;
@@ -1105,8 +1114,7 @@ export async function mount(container, ctx, args = {}) {
               events = events.map((ev) => (ev.id === updated.id ? updated : ev));
               renderMain();
             };
-            window.addEventListener('pointermove', onMove, { signal: ctx.signal });
-            window.addEventListener('pointerup', onUp, { signal: ctx.signal });
+            followPointer(onMove, onUp, () => (cardEl.style.top = `${topPx}px`));
           });
         }
 

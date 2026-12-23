@@ -201,7 +201,8 @@ export async function mount(container, ctx, args = {}) {
           ...item.tags.map((tag) => h('span', { class: 'nx-snippet-tag' }, `#${tag}`)),
         ),
       );
-      li.addEventListener('click', () => {
+      li.addEventListener('click', async () => {
+        if (!(await mayDiscard())) return;
         activeSnippet = item;
         loadActiveSnippet();
         renderList();
@@ -210,11 +211,18 @@ export async function mount(container, ctx, args = {}) {
     }
   }
 
+  const typed = () => JSON.stringify([titleInput.value, langSelect.value, tagsInput.value, codeTextarea.value]);
+  /** The editor as it was loaded or saved. */
+  let clean = typed();
+  /** Asks before unsaved changes are lost. */
+  const mayDiscard = async () => typed() === clean || ctx.dialog.confirm(t('messages.confirmUnsaved'));
+
   function loadActiveSnippet() {
     titleInput.value = activeSnippet?.title ?? '';
     langSelect.value = activeSnippet?.language ?? 'javascript';
     tagsInput.value = activeSnippet?.tags.join(', ') ?? '';
     codeTextarea.value = activeSnippet?.code ?? '';
+    clean = typed();
   }
 
   /** @returns {SnippetItem} */
@@ -228,6 +236,7 @@ export async function mount(container, ctx, args = {}) {
   });
 
   async function saveCurrent() {
+    const saving = typed();
     activeSnippet = {
       ...(activeSnippet ?? emptySnippet()),
       title: titleInput.value.trim() || t('sidebar.newSnippet'),
@@ -240,6 +249,7 @@ export async function mount(container, ctx, args = {}) {
       updated: Date.now(),
     };
     await store.put(activeSnippet);
+    clean = saving;
     ctx.notify({ title: t('messages.saved'), level: 'success' });
   }
 
@@ -264,6 +274,7 @@ export async function mount(container, ctx, args = {}) {
   });
 
   async function addNew() {
+    if (!(await mayDiscard())) return;
     activeSnippet = emptySnippet();
     loadActiveSnippet();
     await store.put(activeSnippet);
@@ -285,6 +296,7 @@ export async function mount(container, ctx, args = {}) {
   });
 
   importBtn.addEventListener('click', async () => {
+    if (!(await mayDiscard())) return;
     const path = await ctx.dialog.openFile({ accept: ['.json'] });
     if (typeof path !== 'string') return;
     let imported;
@@ -327,7 +339,7 @@ export async function mount(container, ctx, args = {}) {
   renderList();
   if (args.action === 'new' && !args.restoredState) await addNew(); // not again after a reload
 
-  return { unmount: () => root.remove(), saveState: () => ({}) };
+  return { canClose: mayDiscard, unmount: () => root.remove(), saveState: () => ({}) };
 }
 
 export const commands = {

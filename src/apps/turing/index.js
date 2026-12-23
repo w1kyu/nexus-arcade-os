@@ -294,11 +294,11 @@ export const terminal = {
       return 0;
     }
 
-    const presetKey = args[0].toLowerCase();
+    const presetKey = Object.keys(TURING_PRESETS).find((k) => k.toLowerCase() === args[0].toLowerCase());
     const inputStr = args[1] || '';
     const preset = TURING_PRESETS[presetKey] || TURING_PRESETS.binaryIncrement;
 
-    io.stdout?.(`Running Turing Machine "${preset.name.en}" with input "${inputStr}"...\n`);
+    io.out(`Running Turing Machine "${preset.name.en}" with input "${inputStr}"...\n`);
     const gen = runTuringMachine(preset, inputStr, 2000);
 
     let last = null;
@@ -308,7 +308,7 @@ export const terminal = {
       step = gen.next();
     }
 
-    io.stdout?.(`Result: ${last?.message}\n`);
+    io.out(`Result: ${last?.message}\n`);
     return 0;
   },
 };

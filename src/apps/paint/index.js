@@ -3,6 +3,7 @@ import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
+import { resolvePath } from '../../ui/paths.js';
 import {
   applyBlur,
   applyBrightnessContrast,
@@ -25,6 +26,15 @@ import './styles.css';
  */
 export const commands = {
   'paint.new': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.paint', args: { newFile: true } }),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  paint: async (ctx, io) => {
+    const args = io.args[0] ? { path: resolvePath(io.args[0], io.cwd, ctx.fs.home) } : {};
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.paint', args });
+    return 0;
+  },
 };
 
 /**

@@ -40,8 +40,8 @@ describe('CS Lab Hub Module', () => {
     let out = '';
     const io = {
       args: ['list'],
-      stdout: (msg) => (out += msg),
-      stderr: () => {},
+      out: (msg) => (out += msg),
+      err: () => {},
     };
 
     const code = await terminal.cslab({}, io);

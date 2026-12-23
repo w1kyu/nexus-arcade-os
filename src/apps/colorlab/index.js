@@ -714,7 +714,7 @@ export const terminal = {
     const raw = args.join(' ');
     const parsed = parseColor(raw);
     if (!parsed) {
-      io.stderr?.(`color: cannot parse color "${raw}"\n`);
+      io.err(`color: cannot parse color "${raw}"\n`);
       return 1;
     }
     const [r, g, b] = parsed;
@@ -723,11 +723,11 @@ export const terminal = {
     const [c, m, y, k] = rgbToCmyk(r, g, b);
     const [okL, okC, okH] = rgbToOklch(r, g, b);
 
-    io.stdout?.(`HEX:   ${hex}\n`);
-    io.stdout?.(`RGB:   rgb(${r}, ${g}, ${b})\n`);
-    io.stdout?.(`HSL:   hsl(${h}, ${s}%, ${l}%)\n`);
-    io.stdout?.(`CMYK:  cmyk(${c}%, ${m}%, ${y}%, ${k}%)\n`);
-    io.stdout?.(`OKLCH: oklch(${okL} ${okC} ${okH})\n`);
+    io.out(`HEX:   ${hex}\n`);
+    io.out(`RGB:   rgb(${r}, ${g}, ${b})\n`);
+    io.out(`HSL:   hsl(${h}, ${s}%, ${l}%)\n`);
+    io.out(`CMYK:  cmyk(${c}%, ${m}%, ${y}%, ${k}%)\n`);
+    io.out(`OKLCH: oklch(${okL} ${okC} ${okH})\n`);
     return 0;
   },
 };

@@ -1,5 +1,6 @@
 // @ts-check
 import { h, icon } from '../../ui/dom.js';
+import { resolvePath } from '../../ui/paths.js';
 import './styles.css';
 import { parseSubtitles } from './subtitles.js';
 
@@ -13,6 +14,26 @@ function formatVideoTime(sec) {
   }
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
+
+/** The controls of the newest window. @type {{ toggle: () => void, screenshot: () => unknown } | null} */
+let active = null;
+
+const launch = (/** @type {any} */ ctx, args = {}) =>
+  ctx.commands.execute('shell.launchApp', { appId: 'nexus.video', args });
+
+/** @type {import('../../kernel/types').AppModule['commands']} */
+export const commands = {
+  'video.toggle': (ctx) => (active ? active.toggle() : launch(ctx)),
+  'video.screenshot': (ctx) => (active ? active.screenshot() : launch(ctx)),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  video: async (ctx, io) => {
+    await launch(ctx, io.args[0] ? { path: resolvePath(io.args[0], io.cwd, ctx.fs.home) } : {});
+    return 0;
+  },
+};
 
 /**
  * Video Player Application.
@@ -624,9 +645,11 @@ export async function mount(hostElement, ctx, args = {}) {
   renderPlaylist();
 
   hostElement.append(root);
+  const own = (active = { toggle: togglePlay, screenshot: captureFrameScreenshot });
 
   return {
     unmount() {
+      if (active === own) active = null;
       video.pause();
       savePositions();
       if (hideControlsTimer) clearTimeout(hideControlsTimer);

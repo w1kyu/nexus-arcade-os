@@ -264,9 +264,9 @@ export const terminal = {
 
     const sub = args[0].toLowerCase();
     if (sub === 'list') {
-      io.stdout?.('Available CS Lab Tools:\n');
+      io.out('Available CS Lab Tools:\n');
       for (const t of CSLAB_TOOLS) {
-        io.stdout?.(`  - ${t.id.padEnd(22)}: ${t.name.en} [${t.badge}]\n`);
+        io.out(`  - ${t.id.padEnd(22)}: ${t.name.en} [${t.badge}]\n`);
       }
       return 0;
     }
@@ -274,7 +274,7 @@ export const terminal = {
     if (sub === 'open') {
       const target = args[1];
       if (!target) {
-        io.stderr?.('Usage: cslab open <appId>\n');
+        io.err('Usage: cslab open <appId>\n');
         return 1;
       }
       const fullId = target.startsWith('nexus.') ? target : `nexus.${target}`;
@@ -282,7 +282,7 @@ export const terminal = {
       return 0;
     }
 
-    io.stderr?.(`Unknown subcommand: ${sub}. Usage: cslab [list | open <appId>]\n`);
+    io.err(`Unknown subcommand: ${sub}. Usage: cslab [list | open <appId>]\n`);
     return 1;
   },
 };

@@ -2,6 +2,23 @@
 import { h, icon } from '../../ui/dom.js';
 import './styles.css';
 
+/** Takes a photo in the newest window. @type {(() => unknown) | null} */
+let captureActive = null;
+
+/** @type {import('../../kernel/types').AppModule['commands']} */
+export const commands = {
+  // Without a window there is no picture yet: the command opens the camera.
+  'camera.capture': (ctx) => captureActive?.() ?? ctx.commands.execute('shell.launchApp', { appId: 'nexus.camera' }),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  camera: async (ctx) => {
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.camera' });
+    return 0;
+  },
+};
+
 /**
  * Camera / Photo Booth application with live filters, burst, video clips, and QR detector.
  * @param {HTMLElement} container
@@ -409,9 +426,11 @@ export async function mount(container, ctx) {
   renderFrame();
 
   container.append(root);
+  captureActive = capturePhoto;
 
   return {
     unmount() {
+      if (captureActive === capturePhoto) captureActive = null;
       startToken++;
       stopStream(currentStream);
       currentStream = null;

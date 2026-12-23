@@ -4,6 +4,7 @@ import { createDiffViewer } from '../../ui/diff.js';
 import { readUtf8 } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
+import { resolvePath } from '../../ui/paths.js';
 import { createCodeEditor, languageFor } from './editor.js';
 import { loadSnapshots, takeSnapshot } from './history.js';
 import './styles.css';
@@ -66,9 +67,10 @@ document.getElementById('msg').textContent = 'Live scripts running smoothly!';`,
 /** @type {import('../../kernel/types').AppModule['terminal']} */
 export const terminal = {
   code: async (ctx, io) => {
-    const targetPath = io.args[0] || (ctx.fs ? `${/** @type {any} */ (ctx.fs).home}/Projects` : '/');
+    const home = /** @type {string} */ (ctx.fs?.home);
+    const targetPath = io.args[0] ? resolvePath(io.args[0], io.cwd, home) : `${home}/Projects`;
     await ctx.commands.execute('shell.launchApp', { appId: 'nexus.code', args: { path: targetPath } });
-    io.stdout(`Opened ${targetPath} in Nexus Code\n`);
+    io.out(`Opened ${targetPath} in Nexus Code\n`);
     return 0;
   },
 };

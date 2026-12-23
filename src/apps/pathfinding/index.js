@@ -567,7 +567,7 @@ export const terminal = {
     const goal = [9, 9];
     const algo = PATHFINDING_ALGORITHMS[algoKey];
 
-    io.stdout?.(`Running ${algo.name.en} on 10x10 grid from (0,0) to (9,9)...\n`);
+    io.out(`Running ${algo.name.en} on 10x10 grid from (0,0) to (9,9)...\n`);
     const gen = algo.generator(grid, start, goal, { diagonal: false });
     let visited = 0;
     let path = [];
@@ -583,7 +583,7 @@ export const terminal = {
       step = gen.next();
     }
 
-    io.stdout?.(`Path found with length ${path.length}, total cost ${cost}, visited ${visited} nodes.\n`);
+    io.out(`Path found with length ${path.length}, total cost ${cost}, visited ${visited} nodes.\n`);
     return 0;
   },
 };

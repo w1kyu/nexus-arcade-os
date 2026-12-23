@@ -65,6 +65,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Desktop: a rename goes on when another app or tab changes a file on the desktop. Before, the half-typed name was saved. Cut and paste in place no longer renames "a.txt" to "a (2).txt".
 - Clipboard: the history also shows what you copy in another tab, and no longer overwrites it. The search works (before, typing in it did nothing), and a snippet editor that is open stays open when something is copied.
 - PDF Tools asks before collected pages are lost, brings them back after a reload, and saves the pages as you see them. Before, Save wrote the old PDF when you had turned, moved or removed a page after Create PDF. Images can be dropped into the window, and a file that is not an image or a failed save is reported.
+- Terminal: the commands of the tool apps (`diff`, `uuid`, `color`, `turing`, `graph`, `cslab` and more) print their result; before, they printed nothing. `paint`, `present`, `pdf`, `video`, `record`, `screenrecord` and `camera` start their app with the file you typed; before, they failed, like the palette commands of Video, Camera and the recorders. A relative path counts from the current folder.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

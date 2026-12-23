@@ -601,7 +601,7 @@ export const terminal = {
     }
 
     const algo = SORTING_ALGORITHMS[algoKey];
-    io.stdout?.(`Sorting ${nums.length} elements with ${algo.name.en}...\n`);
+    io.out(`Sorting ${nums.length} elements with ${algo.name.en}...\n`);
     const copy = [...nums];
     const gen = algo.generator(copy);
     let comps = 0;
@@ -614,8 +614,8 @@ export const terminal = {
       step = gen.next();
     }
 
-    io.stdout?.(`Result: [${copy.join(', ')}]\n`);
-    io.stdout?.(`Comparisons: ${comps}, Swaps: ${swaps}\n`);
+    io.out(`Result: [${copy.join(', ')}]\n`);
+    io.out(`Comparisons: ${comps}, Swaps: ${swaps}\n`);
     return 0;
   },
 };

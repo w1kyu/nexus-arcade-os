@@ -494,11 +494,11 @@ export const terminal = {
       return 0;
     }
 
-    const presetKey = args[0].toLowerCase();
+    const presetKey = Object.keys(AUTOMATA_PRESETS).find((k) => k.toLowerCase() === args[0].toLowerCase());
     const word = args[1] || '110';
     const preset = AUTOMATA_PRESETS[presetKey] || AUTOMATA_PRESETS.div3;
 
-    io.stdout?.(`Simulating word "${word}" on ${preset.name.en}...\n`);
+    io.out(`Simulating word "${word}" on ${preset.name.en}...\n`);
     const gen = simulateWord(
       {
         isDfa: preset.isDfa,
@@ -511,7 +511,7 @@ export const terminal = {
 
     let step = gen.next();
     while (!step.done) {
-      if (step.value?.message) io.stdout?.(`  ${step.value.message}\n`);
+      if (step.value?.message) io.out(`  ${step.value.message}\n`);
       step = gen.next();
     }
 

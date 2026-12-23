@@ -391,7 +391,7 @@ export const terminal = {
   curl: async (_ctx, io) => {
     const args = io.args || [];
     if (args.length === 0) {
-      io.stderr?.('Usage: curl [-X METHOD] <url>\n');
+      io.err('Usage: curl [-X METHOD] <url>\n');
       return 1;
     }
     let method = 'GET';
@@ -405,19 +405,19 @@ export const terminal = {
       }
     }
     if (!url) {
-      io.stderr?.('curl: no URL specified\n');
+      io.err('curl: no URL specified\n');
       return 1;
     }
     try {
       const res = await executeHttpRequest({ method, url });
       if (res.error) {
-        io.stderr?.(`curl: (${res.error.type}) ${res.error.message}\n`);
+        io.err(`curl: (${res.error.type}) ${res.error.message}\n`);
         return 1;
       }
-      io.stdout?.(`${res.body}\n`);
+      io.out(`${res.body}\n`);
       return 0;
     } catch (err) {
-      io.stderr?.(`curl: ${String(err?.message || err)}\n`);
+      io.err(`curl: ${String(err?.message || err)}\n`);
       return 1;
     }
   },

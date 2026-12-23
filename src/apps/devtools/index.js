@@ -950,30 +950,30 @@ export const terminal = {
   base64: async (_ctx, io) => {
     const args = io.args || [];
     if (args.length === 0) {
-      io.stderr?.('Usage: base64 [-d] <text>\n');
+      io.err('Usage: base64 [-d] <text>\n');
       return 1;
     }
     if (args[0] === '-d') {
-      io.stdout?.(`${base64Decode(args.slice(1).join(' '))}\n`);
+      io.out(`${base64Decode(args.slice(1).join(' '))}\n`);
     } else {
-      io.stdout?.(`${base64Encode(args.join(' '))}\n`);
+      io.out(`${base64Encode(args.join(' '))}\n`);
     }
     return 0;
   },
   hash: async (_ctx, io) => {
     const args = io.args || [];
     if (args.length < 2) {
-      io.stderr?.('Usage: hash <md5|sha256|sha512|crc32> <text>\n');
+      io.err('Usage: hash <md5|sha256|sha512|crc32> <text>\n');
       return 1;
     }
     const algo = args[0].toLowerCase();
     const text = args.slice(1).join(' ');
-    if (algo === 'md5') io.stdout?.(`${md5(text)}\n`);
-    else if (algo === 'crc32') io.stdout?.(`${crc32(text)}\n`);
-    else if (algo === 'sha256') io.stdout?.(`${await cryptoHash('SHA-256', text)}\n`);
-    else if (algo === 'sha512') io.stdout?.(`${await cryptoHash('SHA-512', text)}\n`);
+    if (algo === 'md5') io.out(`${md5(text)}\n`);
+    else if (algo === 'crc32') io.out(`${crc32(text)}\n`);
+    else if (algo === 'sha256') io.out(`${await cryptoHash('SHA-256', text)}\n`);
+    else if (algo === 'sha512') io.out(`${await cryptoHash('SHA-512', text)}\n`);
     else {
-      io.stderr?.(`Unknown algorithm: ${algo}\n`);
+      io.err(`Unknown algorithm: ${algo}\n`);
       return 1;
     }
     return 0;
@@ -982,8 +982,12 @@ export const terminal = {
     const args = io.args || [];
     const v7 = args.includes('-v7');
     const count = Number(args.find((a) => !a.startsWith('-')) || 1);
+    if (!Number.isInteger(count) || count < 1) {
+      io.err('Usage: uuid [-v7] [count]\n');
+      return 1;
+    }
     for (let i = 0; i < count; i++) {
-      io.stdout?.(`${v7 ? generateUuidV7() : generateUuidV4()}\n`);
+      io.out(`${v7 ? generateUuidV7() : generateUuidV4()}\n`);
     }
     return 0;
   },

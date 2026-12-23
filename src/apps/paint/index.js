@@ -129,9 +129,9 @@ export async function mount(container, ctx, args) {
   let change = 0;
   let encodeTimer = 0;
   function encodeSoon() {
-    clearTimeout(encodeTimer);
     encodeTimer = window.setTimeout(() => (isDrawing ? encodeSoon() : void encodeForSession()), 300);
   }
+  ctx.signal.addEventListener('abort', () => clearTimeout(encodeTimer));
   async function encodeForSession() {
     const at = change;
     try {
@@ -151,6 +151,7 @@ export async function mount(container, ctx, args) {
     statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
     change++;
     // The session keeps the unsaved work for the next start.
+    clearTimeout(encodeTimer);
     if (dirty) encodeSoon();
     else sessionDoc = '';
   }
@@ -1422,8 +1423,8 @@ export async function mount(container, ctx, args) {
     canClose: mayDiscard,
     saveState() {
       if (!isDirty) return { path: currentPath, paintDoc: null };
-      // A newer state follows as soon as it is encoded; a hidden tab may not live that long.
-      const usable = sessionDoc && (sessionChange === change || !document.hidden);
+      // During a stroke the state from before it is enough: the new one follows. A hidden tab may not live that long.
+      const usable = sessionDoc && (sessionChange === change || (isDrawing && !document.hidden));
       return { path: currentPath, paintDoc: usable ? sessionDoc : serializePaintDoc(paintDoc()) };
     },
   };

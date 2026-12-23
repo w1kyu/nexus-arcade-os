@@ -130,3 +130,41 @@ describe('Tasks', () => {
     await vi.waitFor(() => expect(button('Delete section')).toBeTruthy());
   });
 });
+
+describe('Clipboard', () => {
+  const openPinned = async () => {
+    host.querySelectorAll('.nx-cb-tab')[1].click();
+    await vi.waitFor(() => expect(host.querySelectorAll('.nx-cb-tab')[1].className).toContain('is-active'));
+    await vi.waitFor(() => expect(button('Unpin')).toBeTruthy());
+  };
+
+  it('asks before an unpin that deletes the only copy of a text', async () => {
+    await system.lifecycle.launch('nexus.clipboard');
+    const pinned = ctx.storage.collection('pinned');
+    const clip = { id: 'old', text: 'IBAN DE00', kind: 'text', app: 'system', at: 1, pinnedAt: 1 };
+    await pinned.put(clip);
+    const confirm = answer('confirm', false);
+    await openPinned();
+    button('Unpin').click();
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(await pinned.get('old')).toEqual(clip);
+    confirm.mockResolvedValue(true);
+    button('Unpin').click();
+    await vi.waitFor(async () => expect(await all('pinned')).toEqual([]));
+  });
+
+  it('does not ask while the history still has the text', async () => {
+    await system.lifecycle.launch('nexus.clipboard');
+    document.execCommand = () => true; // jsdom has no clipboard
+    await ctx.clipboard.writeText('milk');
+    const confirm = answer('confirm', false);
+    host.querySelectorAll('.nx-cb-tab')[0].click();
+    await vi.waitFor(() => expect(button('Pin')).toBeTruthy());
+    button('Pin').click();
+    await vi.waitFor(async () => expect(await all('pinned')).toHaveLength(1));
+    await openPinned();
+    button('Unpin').click();
+    await vi.waitFor(async () => expect(await all('pinned')).toEqual([]));
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});

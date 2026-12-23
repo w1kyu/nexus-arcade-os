@@ -12,6 +12,7 @@
     "copied": "Kopiert!",
     "pin": "Anheften",
     "unpin": "Lösen",
+    "unpinConfirm": "Diesen Eintrag lösen? Er ist nicht mehr im Verlauf, sein Text wird also gelöscht.",
     "delete": "Löschen",
     "clear": "Verlauf leeren",
     "clearConfirm": "Möchtest du den Verlauf der Zwischenablage wirklich leeren? Angeheftete Einträge bleiben erhalten.",

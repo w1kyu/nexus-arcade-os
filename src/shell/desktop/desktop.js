@@ -233,7 +233,9 @@ export function createDesktop(shell) {
       }
       renaming = false;
       await render();
-      (icons.get([...selected][0])?.el ?? grid).focus();
+      // A click or Tab to another control also ends the rename: the focus stays there.
+      const now = document.activeElement;
+      if (now === document.body || grid.contains(now)) (icons.get([...selected][0])?.el ?? grid).focus();
     };
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();

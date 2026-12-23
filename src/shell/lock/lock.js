@@ -117,6 +117,7 @@ function unlockForm({ profile, t, verify, onSuccess }) {
       // The check itself failed: this is no wrong attempt.
       error.textContent = /** @type {Error} */ (err).message;
       submit.disabled = false;
+      input.focus(); // the disabled button dropped it
       return;
     }
     if (ok) return onSuccess();
@@ -135,6 +136,7 @@ function unlockForm({ profile, t, verify, onSuccess }) {
         error.textContent = '';
         input.focus();
       }, COOLDOWN_MS);
+      input.focus();
       return;
     }
     error.textContent = t(isPin ? 'lock.wrongPin' : 'lock.wrongPassword');

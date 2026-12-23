@@ -829,7 +829,8 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
         mru = [instanceId, ...mru.filter((x) => x !== instanceId)];
         return;
       }
-      if (mru[0] !== instanceId) focus(instanceId);
+      const hidden = w && (w.minimized || w.minimizing || w.workspace !== current);
+      if (mru[0] !== instanceId || hidden) focus(instanceId);
     },
     showCrash(instanceId, report, actions) {
       const w = windows.get(instanceId);

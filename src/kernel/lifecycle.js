@@ -36,6 +36,7 @@ import { createRuntime } from './runtime.js';
  * @property {LaunchArgs} args
  * @property {number} launchedAt
  * @property {Set<SuspendReason>} suspendReasons
+ * @property {import('./types').Intent[]} waitingIntents  sent while the app was still loading
  * @property {import('./runtime.js').Runtime} runtime
  * @property {import('./error-boundary.js').Boundary} boundary
  * @property {AppInstance | undefined} app
@@ -163,8 +164,13 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
         if (existing.state === 'crashed') {
           await close(existing.id);
         } else {
-          focus(existing.id);
-          if (args.intent) callHook(existing, 'onIntent', args.intent);
+          // The focused window may be minimized or on another workspace: the host shows it.
+          if (focusedId === existing.id) host.focus?.(existing.id);
+          else focus(existing.id);
+          if (args.intent) {
+            if (existing.state === 'loading') existing.waitingIntents.push(args.intent);
+            else callHook(existing, 'onIntent', args.intent);
+          }
           return existing.id;
         }
       }
@@ -182,6 +188,7 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
       args,
       launchedAt: Date.now(),
       suspendReasons: new Set(),
+      waitingIntents: [],
       app: undefined,
       unmounted: false,
       frame: undefined,
@@ -221,6 +228,7 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
       instance.runtime.suspend();
       callHook(instance, 'onSuspend');
     }
+    for (const intent of instance.waitingIntents) callHook(instance, 'onIntent', intent);
     log.info(`Launched ${id}`);
     bus.emit('app:launched', { id, appId });
     // A slow start must not cover an app that was opened later and is already in use.

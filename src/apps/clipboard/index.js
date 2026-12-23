@@ -154,7 +154,7 @@ export async function mount(root, ctx) {
           await ctx.clipboard.writeText(text());
           copied = key;
           render();
-          setTimeout(() => {
+          ctx.timers.setTimeout(() => {
             if (copied !== key) return;
             copied = '';
             render();

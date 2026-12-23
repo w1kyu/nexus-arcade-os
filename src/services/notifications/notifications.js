@@ -26,6 +26,8 @@ const DEFAULT_TIMEOUT_MS = 6000;
  * @property {boolean} [urgent]             shown even in Do-not-disturb (alarms)
  * @property {boolean} [transient]          not kept in history (e.g. "Copied")
  * @property {string} [group]                e.g. 'away' for the "While you were away" summary
+ * @property {string} [command]             runs on a click on the notification
+ * @property {unknown} [args]               of the command
  */
 
 /**
@@ -43,6 +45,8 @@ const DEFAULT_TIMEOUT_MS = 6000;
  * @property {boolean} read
  * @property {boolean} suppressed           not shown as a toast (DND or muted)
  * @property {string} [group]
+ * @property {string} [command]
+ * @property {unknown} [args]
  */
 
 /**
@@ -118,6 +122,7 @@ export function createNotifications({
       read: false,
       suppressed: !init.urgent && (dndActive() || muted.has(app)),
       ...(init.group ? { group: init.group } : {}),
+      ...(init.command ? { command: init.command, args: init.args } : {}),
     };
     if (record.actions.length) actionHandlers.set(record.id, new Set());
     if (!init.transient) {
@@ -133,7 +138,7 @@ export function createNotifications({
       if (!init.silent) sound?.play('notification', 'notifications');
       if (system.isHidden() && settings.get('system', 'browserNotifications') && system.permission() === 'granted') {
         try {
-          system.show(record, () => bus.emit('notification:clicked', { id: record.id }));
+          system.show(record, () => click(record));
         } catch (error) {
           log.warn('System notification failed', error);
         }
@@ -162,8 +167,12 @@ export function createNotifications({
     return handle;
   }
 
+  /** The user clicked it: as a toast, in the notification center or as a system notification. */
+  const click = (/** @type {NotificationRecord} */ record) => bus.emit('notification:clicked', record);
+
   return {
     notify,
+    click,
 
     /** Called by the shell when the user clicks a toast button. */
     triggerAction(/** @type {string} */ id, /** @type {string} */ actionId) {

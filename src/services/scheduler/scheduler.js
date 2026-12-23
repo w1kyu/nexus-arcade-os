@@ -22,6 +22,8 @@ const GRACE_MS = 2 * 60_000;
  * @property {number} at                                 first occurrence (timestamp)
  * @property {import('./recurrence.js').Rule} [rule]   omitted = once
  * @property {Record<string, unknown>} [data]           app data handed back when the job fires
+ * @property {string} [command]                          runs on a click on the reminder; omitted = opens the app
+ * @property {unknown} [args]                            of the command
  */
 
 /**
@@ -79,6 +81,8 @@ export function createScheduler({
         app: job.app,
         urgent: job.kind === 'alarm',
         timeoutMs: job.kind === 'alarm' ? 0 : undefined,
+        command: job.command,
+        args: job.args,
       })
       .catch((error) => log.warn('Reminder notification failed', error));
   }

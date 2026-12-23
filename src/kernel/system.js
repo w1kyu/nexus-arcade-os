@@ -426,7 +426,14 @@ async function openProfile(options, k, profile) {
     db,
     bus,
     log: logger.child('scheduler'),
-    notifications: { notify: async (init) => mayRemind(init.app) && notifications.notify(init) },
+    notifications: {
+      notify: async (init) => {
+        if (!mayRemind(init.app)) return;
+        const opensApp = !init.command && registry.has(init.app ?? '');
+        const target = opensApp ? { command: 'shell.launchApp', args: { appId: init.app } } : {};
+        await notifications.notify({ ...init, ...target });
+      },
+    },
     // One leader per profile: a tab only knows the jobs of its own.
     whenLeader: options.whenLeader ?? webLocksLeader(`nexus-scheduler:${profileDbName(profile.id)}`),
   });
@@ -634,6 +641,16 @@ async function openProfile(options, k, profile) {
   });
   await plugins.loadAll();
 
+  /**
+   * Runs the command of a clicked notification. A plugin chose its command and arguments itself.
+   * @param {import('../services/notifications/notifications.js').NotificationRecord} notification
+   */
+  async function openNotification({ app, command, args }) {
+    if (!command || !registry.has(app)) return; // e.g. of a plugin that was removed
+    if (plugins?.has(app)) await plugins.execute(app, command, args);
+    else await commands.execute(command, args);
+  }
+
   // Apps hidden in the App Center stay hidden (per profile).
   const appState = kv('system:apps');
   let loadingHidden = false;
@@ -831,6 +848,7 @@ async function openProfile(options, k, profile) {
     search,
     permissions,
     plugins,
+    openNotification,
     backup,
     migrationResults,
     localize,

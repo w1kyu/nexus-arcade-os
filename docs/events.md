@@ -59,7 +59,7 @@ Payloads are plain objects. Fields marked `?` are optional.
 | `notification:updated`            | `NotificationRecord`                             | Title, body or progress changed.                               |
 | `notification:closed`             | `{ id }`                                         | The toast should disappear.                                    |
 | `notification:action`             | `{ id, actionId }`                               | The user clicked a toast button.                               |
-| `notification:clicked`            | `{ id }`                                         | The user clicked a system (browser) notification.              |
+| `notification:clicked`            | `NotificationRecord`                             | The user clicked a toast, an entry or a system notification.   |
 | `notifications:history-changed` ↔ | `{}`                                             | History was added to, marked read or cleared.                  |
 | `notifications:dnd-changed`       | `{ active }`                                     | Focus mode toggled Do-not-disturb.                             |
 | `notifications:mute-changed`      | `{ app, muted }`                                 | Per-app mute changed.                                          |

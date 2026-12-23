@@ -197,6 +197,13 @@ export function createNotificationCenter(shell) {
   /** @param {string} title @param {string | null} app @param {any[]} list */
   function group(title, app, list) {
     const manifest = app ? sys.registry.get(app) : null;
+    /** The attributes that make the text of a notification a button. @param {any} n */
+    const opener = (n) => ({
+      class: 'nx-center-open',
+      type: 'button',
+      dataset: { key: `open:${n.id}` },
+      onclick: () => sys.notifications.click(n),
+    });
     return h(
       'section',
       { class: 'nx-center-group' },
@@ -224,8 +231,7 @@ export function createNotificationCenter(shell) {
           'article',
           { class: `nx-center-item${n.read ? '' : ' is-unread'}` },
           h(
-            'div',
-            {},
+            ...(n.command && sys.registry.has(n.app) ? ['button', opener(n)] : ['div', {}]),
             h('strong', { text: n.title }),
             n.body ? h('p', { text: n.body }) : null,
             h('time', { text: sys.i18n.format.ago(n.createdAt) }),

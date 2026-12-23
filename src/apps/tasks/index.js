@@ -1514,7 +1514,8 @@ export async function mount(container, ctx, args = {}) {
   renderMain();
   if (state.selectedId) selectTask(state.selectedId);
   /** @param {import('../../kernel/types').LaunchArgs} launched */
-  function onLaunch({ focusQuickAdd }) {
+  function onLaunch({ focusQuickAdd, selectTaskId }) {
+    if (selectTaskId) selectTask(String(selectTaskId));
     if (!focusQuickAdd) return;
     if (state.nav === 'stats') {
       state.nav = 'inbox'; // the statistics have no box for a new task

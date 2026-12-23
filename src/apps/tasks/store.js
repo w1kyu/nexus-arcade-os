@@ -54,7 +54,8 @@ export async function syncTaskReminder(ctx, task) {
         body: `${task.dueDate} ${timeStr}`,
         kind: 'task',
         at: fireAt,
-        data: { taskId: task.id },
+        command: 'shell.launchApp',
+        args: { appId: 'nexus.tasks', args: { selectTaskId: task.id } },
       });
     } catch {
       // Ignore if time already passed.

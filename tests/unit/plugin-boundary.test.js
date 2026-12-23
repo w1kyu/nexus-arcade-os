@@ -182,6 +182,46 @@ describe('reminders from a plugin', () => {
     expect(await shown()).toHaveLength(1);
   });
 
+  it('run on a click only a command the plugin may run itself', async () => {
+    await boot();
+    const deleteAll = vi.fn();
+    const opened = vi.fn();
+    system.commands.register({ id: 'notes.deleteAll', title: 'x', source: 'nexus.notes', run: deleteAll });
+    system.commands.register({ id: 'shell.launchApp', title: 'x', run: opened });
+    await install({ permissions: ['scheduler', 'notifications'] });
+    answer(true);
+    /** Fires a reminder with `job` and returns its entry in the notification center. */
+    const remind = async (job) => {
+      const before = (await shown()).length;
+      await rpcFor()('scheduler.schedule', [{ ...soon(), ...job }]);
+      return vi.waitFor(async () => {
+        const entries = await shown();
+        expect(entries).toHaveLength(before + 1);
+        return entries[0];
+      });
+    };
+
+    const attack = await remind({ command: 'notes.deleteAll', args: { all: true } });
+    await expect(system.openNotification(attack)).rejects.toThrow(/"commands" permission/);
+    expect(deleteAll).not.toHaveBeenCalled();
+    // The app would act on the arguments.
+    const text = await remind({
+      command: 'shell.launchApp',
+      args: { appId: 'nexus.notes', args: { text: 'x' } },
+      app: 'test.app',
+    });
+    await expect(system.openNotification(text)).rejects.toThrow(/"commands" permission/);
+    expect(opened).not.toHaveBeenCalled();
+
+    const plain = await remind({});
+    await system.openNotification(plain);
+    expect(opened).toHaveBeenCalledWith({ appId: ID });
+
+    await system.plugins.uninstall(ID);
+    await system.openNotification(plain); // the entry stays in the history
+    expect(opened).toHaveBeenCalledOnce();
+  });
+
   it('missed while closed are not listed without the permission', async () => {
     const engine = createIdbEngine();
     await boot({ engine });

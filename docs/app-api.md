@@ -139,7 +139,7 @@ export async function mount(container, ctx, args) {
 - **`ctx.intents`**: `open`, `share`, `openersFor`, `getDefault`, `setDefault`, `clearDefault`.
 - **`ctx.events`**: `on`, `once`, `off`, `emit` (wildcards supported; OS reserved prefixes listed in [docs/events.md](events.md) throw if emitted by apps).
 - **`ctx.achievements`**: `unlock`, `progress`, `stat`, `award`.
-- **`ctx.scheduler`**: Persistent reminders and recurring jobs surviving reloads (`schedule`, `cancel`, `list`).
+- **`ctx.scheduler`**: Persistent reminders and recurring jobs surviving reloads (`schedule`, `cancel`, `list`). A click on the reminder runs the `command` of the job with its `args`; without a `command` it opens the app.
 - **`ctx.crypto`**: OWASP 600k PBKDF2-SHA256 + AES-256-GCM encryption/hashing helpers.
 - **`ctx.ai`**: Provider-agnostic streaming chat, embeddings, and capability checks (`isAvailable()`).
 - **`ctx.clipboard`, `ctx.sound`, `ctx.notify`, `ctx.i18n`, `ctx.theme`, `ctx.log`, `ctx.signal`, `ctx.timers`, `ctx.guard`**.

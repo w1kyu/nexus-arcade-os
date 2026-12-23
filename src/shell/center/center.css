@@ -132,6 +132,14 @@
   }
 }
 
+.nx-center-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+
 .nx-center-actions {
   display: flex;
   flex-wrap: wrap;

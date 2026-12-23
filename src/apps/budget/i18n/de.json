@@ -64,5 +64,5 @@
   "categoryOther": "Sonstiges",
   "paidBy": "{person} hat bezahlt",
   "allSettled": "Alles ausgeglichen!",
-  "csvImported": "Importierte Buchungen: {count}"
+  "csvImported": "Importierte Buchungen: {count} · Schon vorhanden: {skipped}"
 }

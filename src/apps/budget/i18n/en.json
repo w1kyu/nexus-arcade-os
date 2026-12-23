@@ -64,5 +64,5 @@
   "categoryOther": "Other",
   "paidBy": "{person} paid",
   "allSettled": "All settled!",
-  "csvImported": "Transactions imported: {count}"
+  "csvImported": "Transactions imported: {count} · Already there: {skipped}"
 }

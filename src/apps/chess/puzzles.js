@@ -69,8 +69,8 @@ export const CHESS_PUZZLES = [
   {
     id: 'rook-invasion',
     title: { en: 'Rook Invasion', de: 'Turm-Invasion' },
-    fen: '5rk1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1',
-    moves: ['Re8', 'Rxe8'],
+    fen: '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1',
+    moves: ['Re8#'],
     hint: { en: 'Invade the back rank with your rook', de: 'Dringe mit dem Turm in die Grundreihe ein' },
   },
 ];

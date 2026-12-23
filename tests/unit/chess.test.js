@@ -101,6 +101,8 @@ describe('Nexus Chess Engine & Rules', () => {
         expect(parsed, `Move ${m} in puzzle ${p.id}`).toBeDefined();
         pos.make(parsed);
       }
+      // The player makes the last move; a puzzle that ends with a reply is never solved
+      expect(p.moves.length % 2, p.id).toBe(1);
     }
   });
 

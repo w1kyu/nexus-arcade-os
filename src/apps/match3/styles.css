@@ -8,6 +8,7 @@
   font-family: var(--nx-font-family, system-ui, sans-serif);
   user-select: none;
   overflow: hidden;
+  container-type: inline-size;
 }
 
 .nx-match3-bar {
@@ -45,7 +46,7 @@
 
 .nx-match3-grid {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 6px;
   background: var(--surface-sunken);
   padding: 8px;
@@ -54,12 +55,14 @@
   max-width: 480px;
   width: 100%;
   aspect-ratio: 1;
+  box-sizing: border-box;
 }
 
 .nx-match3-cell {
   background: var(--surface-1);
   border: 1px solid var(--border);
   border-radius: 8px;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -79,6 +82,17 @@
   outline: 3px solid var(--accent);
   box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 60%, transparent);
   transform: scale(1.1);
+}
+
+@container (max-width: 480px) {
+  .nx-match3-main {
+    padding: 8px;
+  }
+
+  .nx-match3-grid {
+    gap: 3px;
+    padding: 4px;
+  }
 }
 
 .nx-match3-cell[data-type='ruby'] {

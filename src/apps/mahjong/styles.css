@@ -39,20 +39,27 @@
   background: var(--bg);
   overflow: auto;
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
+  container-type: inline-size;
 }
 
 .nx-mahjong-board {
+  /* One unit of the layout: 1px, or less when the window is narrower than the board */
+  --u: min(1px, (100cqw - 24px) / var(--w));
   position: relative;
-  width: 780px;
-  height: 520px;
+  flex: none;
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
 }
 
 .nx-mahjong-tile {
   position: absolute;
-  width: 44px;
-  height: 56px;
+  left: calc(var(--x) * var(--u));
+  top: calc(var(--y) * var(--u));
+  width: calc(44 * var(--u));
+  height: calc(56 * var(--u));
+  padding: 0;
   background: linear-gradient(135deg, #f8fafc, #e2e8f0);
   border: 1px solid #cbd5e1;
   border-radius: 6px;
@@ -61,7 +68,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: var(--text-title);
+  font-size: min(var(--text-title), 20 * var(--u));
   font-weight: 700;
   cursor: pointer;
   color: #0f172a;

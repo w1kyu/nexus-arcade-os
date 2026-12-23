@@ -14,13 +14,21 @@
     system-ui,
     -apple-system,
     sans-serif;
+  container-type: inline-size;
 }
 
 .nx-sol-table {
+  --pad: 16px;
+  --gap: 12px;
+  /* All columns fit into the window; the scroll bar gets 12px */
+  --card-w: min(
+    clamp(56px, 9vw, 84px),
+    (100cqw - 2 * var(--pad) - 12px - (var(--cols, 7) - 1) * var(--gap)) / var(--cols, 7)
+  );
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 16px;
+  padding: var(--pad);
   gap: 20px;
   overflow: auto;
   min-height: 0;
@@ -30,17 +38,17 @@
 .nx-sol-top-row {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--gap);
   flex: none;
 }
 
 .nx-sol-area {
   display: flex;
-  gap: 12px;
+  gap: var(--gap);
 }
 
 .nx-sol-slot {
-  width: clamp(56px, 9vw, 84px);
+  width: var(--card-w);
   aspect-ratio: 2.5 / 3.5;
   border: 2px dashed color-mix(in srgb, var(--text-1) 20%, transparent);
   border-radius: 8px;
@@ -71,21 +79,21 @@
 .nx-sol-tableau {
   display: grid;
   grid-template-columns: repeat(var(--cols, 7), 1fr);
-  gap: 12px;
+  gap: var(--gap);
   flex: 1;
   min-height: 400px;
 }
 
 .nx-sol-col {
   position: relative;
-  width: clamp(56px, 9vw, 84px);
+  width: var(--card-w);
   min-height: 300px;
 }
 
 /* Card Visuals */
 .nx-card {
   position: absolute;
-  width: clamp(56px, 9vw, 84px);
+  width: var(--card-w);
   aspect-ratio: 2.5 / 3.5;
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
@@ -155,6 +163,36 @@
 
 .nx-card-bottom {
   transform: rotate(180deg);
+}
+
+/* Small cards: rank and suit in one line, so a covered card can be read too */
+@container (max-width: 560px) {
+  .nx-sol-table {
+    --pad: 6px;
+    --gap: 3px;
+  }
+
+  .nx-sol-slot-icon {
+    font-size: var(--text-xs);
+  }
+
+  .nx-card.face-up {
+    padding: 2px;
+  }
+
+  .nx-card-corner {
+    flex-direction: row;
+    justify-content: center;
+    letter-spacing: -0.05em;
+  }
+
+  .nx-card-bottom {
+    display: none;
+  }
+
+  .nx-card-center {
+    margin: auto;
+  }
 }
 
 .nx-sol-btn-auto {

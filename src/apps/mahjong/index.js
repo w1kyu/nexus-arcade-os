@@ -111,6 +111,14 @@ export async function mount(container, ctx) {
     boardEl.innerHTML = '';
     const active = tiles.filter((t) => !t.matched);
 
+    // The board is as large as its layout, also when tiles are gone
+    const left = (tile) => tile.x * 24 + tile.z * 5;
+    const top = (tile) => tile.y * 32 - tile.z * 5;
+    const minX = Math.min(...tiles.map(left));
+    const minY = Math.min(...tiles.map(top));
+    boardEl.style.setProperty('--w', String(Math.max(...tiles.map(left)) + 44 - minX));
+    boardEl.style.setProperty('--h', String(Math.max(...tiles.map(top)) + 56 - minY));
+
     // Sort by layer z, then y, then x for natural stacking
     active.sort((a, b) => {
       if (a.z !== b.z) return a.z - b.z;
@@ -127,7 +135,7 @@ export async function mount(container, ctx) {
         {
           type: 'button',
           class: `nx-mahjong-tile ${isSel ? 'selected' : ''} ${!free && highlightFree ? 'dimmed' : ''}`,
-          style: `left: ${tile.x * 24 + tile.z * 5}px; top: ${tile.y * 32 - tile.z * 5}px; z-index: ${tile.z * 100 + tile.y};`,
+          style: `--x: ${left(tile) - minX}; --y: ${top(tile) - minY}; z-index: ${tile.z * 100 + tile.y};`,
           'data-id': String(tile.id),
           onclick: () => onTileClick(tile),
         },

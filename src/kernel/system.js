@@ -577,6 +577,7 @@ async function openProfile(options, k, profile) {
         icon: decl.icon,
         category: m.name,
         when: decl.when,
+        hidden: decl.hidden,
         source: m.id,
         run: async (args) => {
           const [mod] = await Promise.all([registry.load(m.id), i18n.load(m.id)]);

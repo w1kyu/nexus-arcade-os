@@ -81,6 +81,8 @@ export interface CommandDecl {
   shortcut?: string;
   /** Context condition, e.g. 'appFocused'. Grammar defined by the command service (phase 1). */
   when?: string;
+  /** Not listed in the palette: for other apps, which run it with arguments. */
+  hidden?: boolean;
 }
 
 interface SettingBase {

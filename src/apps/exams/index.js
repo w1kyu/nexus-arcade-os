@@ -223,7 +223,7 @@ export async function mount(container, ctx, args = {}) {
             }
             for (const day of plan) {
               for (const topic of day.topics) {
-                ctx.events.emit('tasks:create-from-note', {
+                await ctx.commands.execute('tasks.create', {
                   title: `[${ex.moduleName}] ${topic.title}`,
                   dueDate: day.date,
                 });

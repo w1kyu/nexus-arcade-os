@@ -1403,12 +1403,9 @@ export async function mount(container, ctx, args = {}) {
     );
   }
 
-  /** Sends a checklist item to Nexus Tasks via event bus + intent. @param {NoteEntry} note @param {string} title */
+  /** Adds a checklist item to Nexus Tasks. @param {NoteEntry} note @param {string} title */
   async function sendChecklistItemToTasks(note, title) {
-    ctx.events.emit('tasks:create-from-note', { title, notePath: note.path, noteTitle: note.title });
-    await ctx.intents
-      .share({ title, notePath: note.path, noteTitle: note.title }, 'application/vnd.nexus.task')
-      .catch(() => {});
+    await ctx.commands.execute('tasks.create', { title, notePath: note.path });
     ctx.notify({ title: t('taskSent', { title }) });
   }
 

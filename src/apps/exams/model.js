@@ -94,8 +94,8 @@ export function generateStudyPlan(exam, now = new Date()) {
 
   let topicIndex = 0;
   for (let d = 0; d < studyDaysCount && topicIndex < openTopics.length; d++) {
-    const curDate = new Date(now.getTime() + d * 86400000);
-    const dateStr = curDate.toISOString().split('T')[0];
+    // 'sv' writes YYYY-MM-DD, in local time: with UTC, a plan made after midnight began yesterday.
+    const dateStr = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d).toLocaleDateString('sv');
     const dayTopics = openTopics.slice(topicIndex, topicIndex + topicsPerDay);
     topicIndex += topicsPerDay;
     plan.push({ date: dateStr, topics: dayTopics });

@@ -44,15 +44,61 @@ async function writeSharedTasksSnapshot(fs, tasks, projects) {
 }
 
 /**
+ * Adds a task to the inbox, also while the Tasks window is closed.
+ * @param {import('../../kernel/types').HeadlessContext} ctx
+ * @param {Partial<TaskItem> & { title: string }} fields
+ */
+async function addTask(ctx, fields) {
+  const now = Date.now();
+  /** @type {TaskItem} */
+  const item = {
+    id: crypto.randomUUID(),
+    description: '',
+    projectId: 'inbox',
+    sectionId: '',
+    status: 'todo',
+    priority: 3,
+    dueDate: null,
+    dueTime: null,
+    startDate: null,
+    tags: [],
+    subtasks: [],
+    estimateMinutes: 0,
+    trackedMinutes: 0,
+    attachments: [],
+    noteLinks: [],
+    recurrence: null,
+    reminderMinutesBefore: null,
+    schedulerJobId: null,
+    completed: false,
+    completedAt: null,
+    createdAt: now,
+    updatedAt: now,
+    order: now,
+    ...fields,
+  };
+  await putTask(ctx, item);
+  return item;
+}
+
+/** @param {import('../../kernel/types').HeadlessContext} ctx @param {TaskItem} item */
+async function putTask(ctx, item) {
+  const tasksCol = /** @type {import('../../kernel/types').Collection<TaskItem>} */ (ctx.storage.collection('tasks'));
+  const projectsCol = /** @type {import('../../kernel/types').Collection<TaskProject>} */ (
+    ctx.storage.collection('projects')
+  );
+  await tasksCol.put(item);
+  await writeSharedTasksSnapshot(ctx.fs, await tasksCol.all(), await projectsCol.all());
+  ctx.events.emit('tasks:changed', {});
+}
+
+/**
  * Terminal command handler: `tasks [list | add <text> | done <id>]`.
  * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, io: import('../../kernel/types').TerminalIo) => Promise<number>>}
  */
 export const terminal = {
   async tasks(ctx, io) {
     const tasksCol = /** @type {import('../../kernel/types').Collection<TaskItem>} */ (ctx.storage.collection('tasks'));
-    const projectsCol = /** @type {import('../../kernel/types').Collection<TaskProject>} */ (
-      ctx.storage.collection('projects')
-    );
     const sub = io.args[0] ?? 'list';
     if (sub === 'add') {
       const raw = io.args.slice(1).join(' ');
@@ -61,37 +107,15 @@ export const terminal = {
         return 1;
       }
       const parsed = parseQuickAdd(raw);
-      const now = Date.now();
-      /** @type {TaskItem} */
-      const item = {
-        id: crypto.randomUUID(),
+      const item = await addTask(ctx, {
         title: parsed.title,
-        description: '',
-        projectId: 'inbox',
-        sectionId: '',
-        status: 'todo',
         priority: parsed.priority,
         dueDate: parsed.dueDate,
         dueTime: parsed.dueTime,
-        startDate: null,
         tags: parsed.tags,
-        subtasks: [],
         estimateMinutes: parsed.estimateMinutes,
-        trackedMinutes: 0,
-        attachments: [],
-        noteLinks: [],
         recurrence: parsed.recurrence,
-        reminderMinutesBefore: null,
-        schedulerJobId: null,
-        completed: false,
-        completedAt: null,
-        createdAt: now,
-        updatedAt: now,
-        order: now,
-      };
-      await tasksCol.put(item);
-      await writeSharedTasksSnapshot(ctx.fs, await tasksCol.all(), await projectsCol.all());
-      ctx.events.emit('tasks:changed', {});
+      });
       io.out(`Added: ${item.title} (${item.id.slice(0, 6)})\n`);
       return 0;
     }
@@ -107,9 +131,7 @@ export const terminal = {
       target.completedAt = Date.now();
       target.status = 'done';
       target.updatedAt = Date.now();
-      await tasksCol.put(target);
-      await writeSharedTasksSnapshot(ctx.fs, await tasksCol.all(), await projectsCol.all());
-      ctx.events.emit('tasks:changed', {});
+      await putTask(ctx, target);
       io.out(`Completed: ${target.title}\n`);
       return 0;
     }
@@ -125,6 +147,21 @@ export const terminal = {
 export const commands = {
   'tasks.new': (ctx) =>
     ctx.commands.execute('shell.launchApp', { appId: 'nexus.tasks', args: { focusQuickAdd: true } }),
+  'tasks.create': (ctx, args) => {
+    const { title, dueDate, priority, notePath } = /** @type {any} */ (args);
+    return addTask(ctx, {
+      title: String(title),
+      priority: /** @type {const} */ ({ high: 2, low: 4 })[priority] ?? 3,
+      dueDate: dueDate || formatLocalDate(new Date()),
+      noteLinks: notePath ? [String(notePath)] : [],
+    });
+  },
+  'tasks.track': async (ctx, args) => {
+    const { taskId, minutes } = /** @type {any} */ (args);
+    const item = /** @type {TaskItem | undefined} */ (await ctx.storage.collection('tasks').get(taskId));
+    if (!item) return;
+    await putTask(ctx, { ...item, trackedMinutes: (item.trackedMinutes || 0) + minutes, updatedAt: Date.now() });
+  },
 };
 
 /**
@@ -1425,51 +1462,6 @@ export async function mount(container, ctx, args = {}) {
     savedFilters.push(sf);
     renderSidebar();
   }
-
-  // Listen for cross-app events: Notes checklist → Task, Focus session → log tracked time
-  ctx.events.on('tasks:create-from-note', async (/** @type {any} */ payload) => {
-    if (!payload?.title) return;
-    const now = Date.now();
-    /** @type {TaskItem} */
-    const item = {
-      id: crypto.randomUUID(),
-      title: String(payload.title),
-      description: '',
-      projectId: 'inbox',
-      sectionId: '',
-      status: 'todo',
-      priority: 3,
-      dueDate: formatLocalDate(new Date()),
-      dueTime: null,
-      startDate: null,
-      tags: [],
-      subtasks: [],
-      estimateMinutes: 0,
-      trackedMinutes: 0,
-      attachments: [],
-      noteLinks: payload.notePath ? [String(payload.notePath)] : [],
-      recurrence: null,
-      reminderMinutesBefore: null,
-      schedulerJobId: null,
-      completed: false,
-      completedAt: null,
-      createdAt: now,
-      updatedAt: now,
-      order: now,
-    };
-    await saveTask(item);
-    renderSidebar();
-    renderMain();
-  });
-
-  ctx.events.on('focus:logged', async (/** @type {any} */ payload) => {
-    const item = tasks.find((x) => x.id === payload?.taskId);
-    if (!item) return;
-    item.trackedMinutes = (item.trackedMinutes || 0) + (Number(payload.minutes) || 0);
-    await saveTask(item);
-    renderBody();
-    renderDetail();
-  });
 
   ctx.i18n.onChange(() => {
     quickInput.placeholder = t('quickAddPlaceholder');

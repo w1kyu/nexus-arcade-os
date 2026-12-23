@@ -4,11 +4,10 @@ import {
   VisualizerEngine,
   exportPng,
   exportSvg,
-  loadStateFromVfs,
   renderPseudocodePanel,
   renderVisualizerControls,
-  saveStateToVfs,
 } from '../../ui/visualizer/engine.js';
+import { createLabDocument } from '../../ui/visualizer/lab-document.js';
 import { PATHFINDING_ALGORITHMS } from './algorithms.js';
 import {
   createEmptyGrid,
@@ -21,7 +20,7 @@ import {
 import './styles.css';
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
 
   const rows = 23;
@@ -90,6 +89,31 @@ export async function mount(container, ctx) {
     },
   });
 
+  engine.subscribe(() => {
+    if (engine.isDone && searchStatus === 'searching') {
+      searchStatus = 'noPath';
+      updateStats();
+    }
+  });
+
+  const doc = createLabDocument(ctx, {
+    suggestedName: () => 'pathfinding.csstate',
+    get: () => ({ grid, start, goal, algorithm: currentAlgoKey }),
+    set: (data) => {
+      const isCell = (cell) => Array.isArray(cell) && data.grid[cell[0]]?.[cell[1]] !== undefined;
+      if (!Array.isArray(data?.grid) || data.grid.length !== rows) return false;
+      if (!data.grid.every((row) => Array.isArray(row) && row.length === cols)) return false;
+      if (!isCell(data.start) || !isCell(data.goal)) return false;
+      grid = data.grid.map((row) => row.map((cost) => cost ?? Infinity)); // JSON has no Infinity
+      start = data.start;
+      goal = data.goal;
+      if (Object.hasOwn(PATHFINDING_ALGORITHMS, data.algorithm)) currentAlgoKey = data.algorithm;
+      algoSelect.value = currentAlgoKey;
+      heuristicSelect.hidden = currentAlgoKey !== 'astar' && currentAlgoKey !== 'greedy';
+      resetAlgorithm();
+    },
+  });
+
   // UI Setup
   const root = h('div', { class: 'nx-pathfinding-app' });
   const header = h('div', { class: 'nx-pathfinding-header' });
@@ -106,9 +130,11 @@ export async function mount(container, ctx) {
     ),
   ]);
   algoSelect.addEventListener('change', () => {
+    const wasDirty = doc.isDirty();
     currentAlgoKey = algoSelect.value;
     heuristicSelect.hidden = currentAlgoKey !== 'astar' && currentAlgoKey !== 'greedy';
     resetAlgorithm();
+    if (!wasDirty) doc.markSaved(); // another algorithm is no change of the map
   });
 
   // Heuristic select
@@ -147,8 +173,10 @@ export async function mount(container, ctx) {
     h('option', { value: 'division' }, t('mazes.division')),
     h('option', { value: 'terrain' }, t('mazes.terrain')),
   ]);
-  mazeSelect.addEventListener('change', () => {
+  mazeSelect.addEventListener('change', async () => {
     const val = mazeSelect.value;
+    mazeSelect.selectedIndex = 0;
+    if (!(await doc.mayDiscard())) return;
     if (val === 'backtracker') grid = generateRecursiveBacktracker(rows, cols);
     else if (val === 'prim') grid = generatePrimMaze(rows, cols);
     else if (val === 'kruskal') grid = generateKruskalMaze(rows, cols);
@@ -158,8 +186,8 @@ export async function mount(container, ctx) {
     // Keep start and goal clear
     grid[start[0]][start[1]] = 1;
     grid[goal[0]][goal[1]] = 1;
-    mazeSelect.selectedIndex = 0;
     resetAlgorithm();
+    doc.markSaved();
   });
 
   // Tool Select (Wall, Mud, Erase, Start, Goal)
@@ -180,9 +208,11 @@ export async function mount(container, ctx) {
     { class: 'nx-cs-btn', title: t('controls.clearWalls') },
     h('span', {}, t('controls.clearWalls')),
   );
-  clearWallsBtn.addEventListener('click', () => {
+  clearWallsBtn.addEventListener('click', async () => {
+    if (!(await doc.mayDiscard())) return;
     grid = createEmptyGrid(rows, cols);
     resetAlgorithm();
+    doc.markSaved();
   });
 
   // Clear Path
@@ -197,46 +227,17 @@ export async function mount(container, ctx) {
 
   // Save / Load / Export
   const saveBtn = h('button', { class: 'nx-cs-btn', title: t('controls.save') }, icon('download', { size: 14 }));
-  saveBtn.addEventListener('click', async () => {
-    const filename = `pathfinding_${Date.now()}.csstate`;
-    await saveStateToVfs(ctx.fs, `${ctx.fs.home}/Documents/${filename}`, {
-      grid,
-      start,
-      goal,
-      algorithm: currentAlgoKey,
-    });
-    ctx.notify({ title: t('app.title'), message: `Saved ${filename}` });
-  });
+  saveBtn.addEventListener('click', () => doc.save());
 
   const loadBtn = h('button', { class: 'nx-cs-btn', title: t('controls.load') }, icon('folder-open', { size: 14 }));
-  loadBtn.addEventListener('click', async () => {
-    const path = prompt('Enter VFS path to load:', `${ctx.fs.home}/Documents/pathfinding_state.csstate`);
-    if (!path) return;
-    try {
-      const data = await loadStateFromVfs(ctx.fs, path);
-      if (data && data.grid) {
-        grid = data.grid;
-        if (data.start) start = data.start;
-        if (data.goal) goal = data.goal;
-        if (data.algorithm) {
-          currentAlgoKey = data.algorithm;
-          algoSelect.value = currentAlgoKey;
-        }
-        resetAlgorithm();
-      }
-    } catch (err) {
-      alert(`Load failed: ${err}`);
-    }
-  });
+  loadBtn.addEventListener('click', () => doc.load());
 
   const exportPngBtn = h(
     'button',
     { class: 'nx-cs-btn', title: t('controls.exportPng') },
     icon('camera', { size: 14 }),
   );
-  exportPngBtn.addEventListener('click', () => {
-    exportPng(canvas, 'pathfinding.png', ctx.fs);
-  });
+  exportPngBtn.addEventListener('click', () => doc.run(() => exportPng(canvas, 'pathfinding.png', ctx.fs)));
 
   const exportSvgBtn = h('button', { class: 'nx-cs-btn', title: t('controls.exportSvg') }, icon('image', { size: 14 }));
   exportSvgBtn.addEventListener('click', () => {
@@ -273,7 +274,7 @@ export async function mount(container, ctx) {
         }
       }
     }
-    exportSvg(svg, 'pathfinding.svg', ctx.fs);
+    doc.run(() => exportSvg(svg, 'pathfinding.svg', ctx.fs));
   });
 
   controlsRow.append(
@@ -359,7 +360,7 @@ export async function mount(container, ctx) {
 
   // Pseudocode panel
   const pseudoPanel = renderPseudocodePanel(
-    PATHFINDING_ALGORITHMS[currentAlgoKey].pseudocode,
+    () => PATHFINDING_ALGORITHMS[currentAlgoKey].pseudocode,
     () => {
       const step = engine.getCurrentStep();
       return step ? step.line || -1 : -1;
@@ -406,6 +407,7 @@ export async function mount(container, ctx) {
     updateStats();
     pseudoPanel.setLocale(ctx.i18n.locale);
     draw();
+    doc.changed();
   }
 
   // Canvas Drawing
@@ -509,15 +511,10 @@ export async function mount(container, ctx) {
     } else {
       if ((r === start[0] && c === start[1]) || (r === goal[0] && c === goal[1])) return;
 
-      if (activeTool === 'wall') {
-        grid[r][c] = Infinity;
-      } else if (activeTool === 'mud') {
-        grid[r][c] = 5;
-      } else if (activeTool === 'erase') {
-        grid[r][c] = 1;
-      }
-      clearPathOnly();
-      draw();
+      const cost = { wall: Infinity, mud: 5, erase: 1 }[activeTool];
+      if (grid[r][c] === cost) return;
+      grid[r][c] = cost;
+      resetAlgorithm(); // Play and Reset must know the new cell
     }
   }
 
@@ -541,10 +538,9 @@ export async function mount(container, ctx) {
   });
 
   resetAlgorithm();
+  doc.restore(args?.restoredState);
 
-  return () => {
-    engine.pause();
-  };
+  return { canClose: doc.mayDiscard, saveState: doc.saveState, unmount: () => engine.pause() };
 }
 
 export const commands = {

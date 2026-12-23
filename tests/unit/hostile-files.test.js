@@ -49,14 +49,18 @@ describe('hostile files', () => {
 
   it('Automata escapes the symbols of a loaded state file', { timeout: 20000 }, async () => {
     stubBrowserGaps();
-    ({ system } = await bootAllApps());
+    ({ system } = await bootAllApps({
+      onMount(_manifest, result, args) {
+        args[1].dialog.openFile = async () => path;
+        return result;
+      },
+    }));
     const path = `${system.vfs.home}/Documents/a.csstate`;
     const states = [{ id: 'q0', label: 'q0', x: 0, y: 0, isStart: true, isFinal: true }];
     await system.vfs.writeFile(
       path,
       JSON.stringify({ isDfa: true, alphabet: [], states, transitions: [{ from: 'q0', to: 'q0', symbol: EVIL }] }),
     );
-    vi.stubGlobal('prompt', () => path);
     await system.lifecycle.launch('nexus.automata');
     const load = await vi.waitFor(() => {
       const el = document.querySelector('button[title="Load State"]');

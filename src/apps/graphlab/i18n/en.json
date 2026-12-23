@@ -23,7 +23,8 @@
     "save": "Save State",
     "load": "Load State",
     "exportPng": "Export PNG",
-    "exportSvg": "Export SVG"
+    "exportSvg": "Export SVG",
+    "invalidDot": "This text is not a DOT graph with edges such as A -- B. The graph was not changed."
   },
   "info": {
     "title": "Graph Information",

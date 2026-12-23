@@ -32,9 +32,8 @@
     "load": "Load State",
     "exportPng": "Export PNG",
     "exportSvg": "Export SVG",
-    "saved": "Saved to {path}",
-    "failed": "Could not save or open the file",
-    "invalid": "This file is not a saved circuit."
+    "invalid": "This file is not a saved circuit.",
+    "invalidExpression": "An expression has an error. Use up to 10 variables (A, B, C1), 0, 1, &, |, ^, ! and brackets."
   },
   "info": {
     "circuitsTitle": "Circuit Information",

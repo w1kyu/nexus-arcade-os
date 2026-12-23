@@ -133,3 +133,80 @@ describe('Code', () => {
     await vi.waitFor(() => expect(alert).toHaveBeenCalledWith('“b.js” could not be saved.'));
   });
 });
+
+describe('CS labs', () => {
+  const press = (host, name) => {
+    const found = [...host.querySelectorAll('button')].find((b) => b.title === name || b.textContent.trim() === name);
+    if (!found) throw new Error(`No button "${name}"`);
+    found.click();
+  };
+
+  it('Data Structures: Clear empties, Load brings the values back, a new command keeps the one before', async () => {
+    const { host, ctx, result } = await open('nexus.datastructures');
+    const command = (line) => {
+      const input = host.querySelector('.nx-ds-cli');
+      input.value = line;
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    };
+    const pick = (type) => {
+      host.querySelector('select').value = type;
+      host.querySelector('select').dispatchEvent(new Event('change'));
+    };
+    const values = () => result.saveState().work.model;
+    const log = () => host.querySelector('.nx-ds-info').textContent;
+
+    pick('stack');
+    press(host, 'Clear');
+    expect(values().items).toEqual([]);
+    command('push 1');
+    expect(values().items).toEqual([]); // still plays
+    command('push 2');
+    expect(values().items).toEqual([1]);
+    command('search 1');
+    expect(values().items).toEqual([1, 2].slice(0, values().items.length));
+    expect(log()).toContain('“search” does not work with this structure.');
+    command('push');
+    expect(log()).toContain('“push” needs a value');
+
+    const saved = structuredClone(values().items);
+    expect(saved).toContain(1);
+    ctx.dialog.saveFile = ctx.dialog.openFile = async () => `${dir}/stack.csstate`;
+    press(host, 'Save State');
+    await vi.waitFor(async () => expect(await system.vfs.exists(`${dir}/stack.csstate`)).toBe(true));
+    pick('trie');
+    press(host, 'Load State');
+    await vi.waitFor(() => expect(values().items).toEqual(saved));
+    expect(host.querySelector('select').value).toBe('stack');
+  });
+
+  it('Arch Lab asks before it closes with a changed program and has it after a reload', async () => {
+    const { id, host, result } = await open('nexus.archlab');
+    press(host, 'Nexus-8 CPU Simulator');
+    expect(await result.canClose()).toBe(true);
+    const editor = host.querySelector('textarea');
+    editor.value = 'HLT';
+    editor.dispatchEvent(new Event('input'));
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    expect(await system.lifecycle.close(id)).toBe(false);
+    expect(confirm).toHaveBeenCalledOnce();
+
+    const again = await open('nexus.archlab', { restoredState: structuredClone(result.saveState()) });
+    press(again.host, 'Nexus-8 CPU Simulator');
+    expect(again.host.querySelector('textarea').value).toBe('HLT');
+    expect(await again.result.canClose()).toBe(false);
+  });
+
+  it('Graph Lab says that a DOT text is not a graph and keeps the graph', async () => {
+    const { host, result } = await open('nexus.graphlab');
+    const before = JSON.stringify(result.saveState().work);
+    expect(result.saveState().work.nodes.length).toBeGreaterThan(0);
+    vi.stubGlobal('prompt', vi.fn().mockReturnValueOnce('import').mockReturnValueOnce('not a graph'));
+    vi.stubGlobal('confirm', () => true);
+    const alert = vi.fn();
+    vi.stubGlobal('alert', alert);
+    press(host, 'Import / Export');
+    await vi.waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(JSON.stringify(result.saveState().work)).toBe(before);
+  });
+});

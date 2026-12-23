@@ -23,7 +23,8 @@
     "save": "Zustand speichern",
     "load": "Zustand laden",
     "exportPng": "PNG exportieren",
-    "exportSvg": "SVG exportieren"
+    "exportSvg": "SVG exportieren",
+    "invalidDot": "Dieser Text ist kein DOT-Graph mit Kanten wie A -- B. Der Graph wurde nicht geändert."
   },
   "info": {
     "title": "Graphen-Informationen",

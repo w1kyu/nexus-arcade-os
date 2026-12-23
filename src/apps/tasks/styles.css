@@ -337,6 +337,11 @@
   padding: 4px;
 }
 
+.nx-tasks-group-head > :first-child,
+.nx-tasks-col-head > :first-child {
+  flex: 1;
+}
+
 .nx-tasks-col-cards {
   display: flex;
   flex-direction: column;

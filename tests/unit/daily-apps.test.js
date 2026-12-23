@@ -102,4 +102,31 @@ describe('Tasks', () => {
     expect(column('todo').textContent).not.toContain('Book the hall');
     expect(column('review').textContent).toContain('Book the hall');
   });
+
+  it('deletes a section and an own column; their tasks stay', async () => {
+    await clubProject();
+    nav('Club').click();
+    const confirm = answer('confirm', false);
+    button('Delete section').click();
+    expect(confirm.mock.calls[0][0]).toBe('Delete the section "Games"? Its tasks stay in the project: 1');
+    confirm.mockResolvedValue(true);
+    button('Delete section').click();
+    const project = () => ctx.storage.collection('projects').get('club');
+    await vi.waitFor(async () => expect((await project()).sections).toEqual([]));
+    expect(host.textContent).toContain('Book the hall');
+
+    button('Kanban').click();
+    expect(button('Delete column', column('todo'))).toBeUndefined();
+    button('Delete column', column('review')).click();
+    await vi.waitFor(() => expect(column('todo').textContent).toContain('Book the hall'));
+    expect((await project()).columns.map((c) => c.id)).toEqual(['todo', 'doing', 'done']);
+    expect(await ctx.storage.collection('tasks').get('own')).toMatchObject({ sectionId: '', status: 'todo' });
+  });
+
+  it('shows the sections of a project without tasks', async () => {
+    await clubProject();
+    await ctx.storage.collection('tasks').delete('own');
+    nav('Club').click();
+    await vi.waitFor(() => expect(button('Delete section')).toBeTruthy());
+  });
 });

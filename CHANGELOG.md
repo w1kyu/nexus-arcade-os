@@ -182,6 +182,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Calendar: you can rename each calendar and delete all but the first one. The events of a deleted calendar move to the first one. Before, a calendar that you had added stayed forever.
 - Calendar: the sample events are made only once. Before, they came back each time you opened a calendar without events.
 - Tasks: the Kanban board of Today, Upcoming and Overdue shows a task from a project's own column in "To do". Before, such a task was missing from the board.
+- Tasks: you can delete a section and a column that you added. The tasks stay in the project. A project without tasks shows its sections. Before, a section or a column stayed forever.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

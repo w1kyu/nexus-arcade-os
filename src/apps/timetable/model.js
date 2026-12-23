@@ -64,7 +64,9 @@ export const COURSE_COLORS = /** @type {const} */ (['cyan', 'emerald', 'amber', 
 export function getBiweeklyWeekType(date, referenceDateStr = '2026-10-01', referenceWeek = 'A') {
   const [ry, rm, rd] = referenceDateStr.split('-').map((n) => Number.parseInt(n, 10));
   const ref = new Date(ry, (rm || 1) - 1, rd || 1, 12, 0, 0);
-  const diffDays = Math.floor((date.getTime() - ref.getTime()) / (24 * 60 * 60 * 1000));
+  // Noon to noon: every time of a day is in the same week, also after a clock change.
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0);
+  const diffDays = Math.round((day.getTime() - ref.getTime()) / (24 * 60 * 60 * 1000));
   const diffWeeks = Math.floor(diffDays / 7);
   const isAlt = Math.abs(diffWeeks) % 2 === 1;
   if (!isAlt) return referenceWeek;
@@ -127,7 +129,7 @@ export function computeNowAndNext(courses, now = new Date(), currentWeekType = '
   if (!next) {
     for (let offset = 1; offset <= 7; offset++) {
       const targetDow = (currentDow + offset) % 7;
-      const targetWeek = getBiweeklyWeekType(new Date(now.getTime() + offset * 86400000));
+      const targetWeek = getBiweeklyWeekType(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset));
       const candidates = courses
         .filter((c) => c.dayOfWeek === targetDow && isCourseActiveThisWeek(c, targetWeek))
         .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));

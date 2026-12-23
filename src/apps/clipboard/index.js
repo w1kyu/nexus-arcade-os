@@ -139,12 +139,13 @@ export async function mount(root, ctx) {
   const container = h('div', { class: 'nx-clipboard' });
   replace(root, container);
 
+  let renders = 0;
   async function render() {
-    replace(container);
-
+    const mine = ++renders;
     const historyItems = ctx.clipboard.history();
     const pinnedItems = await pinnedCol.all();
     const snippetItems = await snippetsCol.all();
+    if (mine !== renders) return; // a newer render is on its way
 
     const pinnedMap = new Map(pinnedItems.map((p) => [p.id, p]));
 
@@ -198,7 +199,7 @@ export async function mount(root, ctx) {
         class: 'nx-input is-sm',
         placeholder: t('search.placeholder'),
         value: searchQuery,
-        onInput: (/** @type {InputEvent} */ e) => {
+        oninput: (/** @type {InputEvent} */ e) => {
           searchQuery = /** @type {HTMLInputElement} */ (e.target).value;
           renderList();
         },
@@ -534,12 +535,12 @@ export async function mount(root, ctx) {
     }
 
     renderList();
-    container.append(header, subbar, listContainer);
+    replace(container, header, subbar, listContainer);
   }
 
   function renderModal() {
     if (!editingSnippet) return;
-    const existing = container.querySelector('.nx-cb-modal');
+    const existing = root.querySelector('.nx-cb-modal');
     if (existing) existing.remove();
 
     const titleInput = /** @type {HTMLInputElement} */ (
@@ -646,7 +647,7 @@ export async function mount(root, ctx) {
       ),
     );
 
-    container.append(modal);
+    root.append(modal); // outside the container: a copy anywhere renders that again
     titleInput.focus();
   }
 

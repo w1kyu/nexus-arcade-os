@@ -70,6 +70,29 @@ describe('clipboard', () => {
   });
 });
 
+describe('clipboard in two tabs', () => {
+  it('takes over what another tab copied or cleared', async () => {
+    const store = kvStore();
+    const busB = createEventBus();
+    const tab = (bus) => createClipboard({ store, bus, api: { writeText: async () => {} } });
+    const a = tab(createEventBus());
+    const b = tab(busB);
+    const seen = [];
+    busB.on('clipboard:changed', () => seen.push(b.history().map((h) => h.text)));
+    await a.writeText('from A');
+    busB.emit('clipboard:changed', { remote: true });
+    await vi.waitFor(() => expect(seen.at(-1)).toEqual(['from A']));
+    await b.writeText('from B');
+    expect(store.map.get('history').map((h) => h.text)).toEqual(['from B', 'from A']);
+
+    await a.clearHistory();
+    busB.emit('clipboard:changed', { remote: true });
+    await vi.waitFor(() => expect(b.history()).toEqual([]));
+    await b.writeText('new');
+    expect(store.map.get('history').map((h) => h.text)).toEqual(['new']);
+  });
+});
+
 describe('XP and levels', () => {
   it('follows the documented formula', () => {
     expect([1, 2, 3, 4, 5].map(xpForLevel)).toEqual([0, 100, 300, 600, 1000]);

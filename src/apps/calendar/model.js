@@ -100,6 +100,13 @@ export function addDays(d, days) {
   return next;
 }
 
+/** Moves `YYYY-MM-DD` by `days`. @param {string} date @param {number} days */
+const shiftDate = (date, days) => formatLocalDate(addDays(parseLocalDate(date), days));
+
+/** Days from one `YYYY-MM-DD` to another. @param {string} from @param {string} to */
+const daysBetween = (from, to) =>
+  Math.round((parseLocalDate(to).getTime() - parseLocalDate(from).getTime()) / 86400000);
+
 /**
  * Returns the start of the week for `d`.
  * @param {Date} d
@@ -278,9 +285,7 @@ export function expandEventsInRange(events, rangeStartStr, rangeEndStr, calendar
     const exdateSet = new Set(ev.exdates ?? []);
     const overrides = ev.overrides ?? {};
 
-    const startD = parseLocalDate(ev.startDate);
-    const endD = parseLocalDate(ev.endDate || ev.startDate);
-    const durationDays = Math.max(0, Math.round((endD.getTime() - startD.getTime()) / 86400000));
+    const durationDays = Math.max(0, daysBetween(ev.startDate, ev.endDate || ev.startDate));
 
     if (!ev.recurrence) {
       if (ev.endDate >= rangeStartStr && ev.startDate <= rangeEndStr && !exdateSet.has(ev.startDate)) {
@@ -306,12 +311,21 @@ export function expandEventsInRange(events, rangeStartStr, rangeEndStr, calendar
       continue;
     }
 
-    for (const occDateStr of recurrenceDates(ev, addDays(parseLocalDate(rangeStartStr), -durationDays), rangeEndStr)) {
+    const effective = (/** @type {string} */ date) => {
+      const start = overrides[date]?.startDate ?? date;
+      return { start, end: overrides[date]?.endDate ?? shiftDate(start, durationDays) };
+    };
+    const inRange = (/** @type {string} */ date) =>
+      effective(date).end >= rangeStartStr && effective(date).start <= rangeEndStr;
+    // An occurrence can be moved into the range from a date outside of it.
+    const moved = Object.keys(overrides).filter(inRange).sort();
+    const from = [shiftDate(rangeStartStr, -durationDays), ...moved].sort()[0];
+    const to = [rangeEndStr, ...moved].sort().at(-1) ?? rangeEndStr;
+    for (const occDateStr of recurrenceDates(ev, parseLocalDate(from), to)) {
       if (exdateSet.has(occDateStr)) continue;
       const ov = overrides[occDateStr] ?? {};
-      const effStart = ov.startDate ?? occDateStr;
-      const effEnd = ov.endDate ?? formatLocalDate(addDays(parseLocalDate(effStart), durationDays));
-      if (effEnd >= rangeStartStr && effStart <= rangeEndStr) {
+      const { start: effStart, end: effEnd } = effective(occDateStr);
+      if (inRange(occDateStr)) {
         out.push({
           occurrenceId: `${ev.id}@${occDateStr}`,
           eventId: ev.id,
@@ -342,72 +356,126 @@ export function expandEventsInRange(events, rangeStartStr, rangeEndStr, calendar
 }
 
 /**
- * Applies a scoped edit to a recurring event:
- * - `'this'`: stores an override for `occurrenceDate` on `event.overrides[occurrenceDate]`
- * - `'following'`: truncates `event.recurrence.until` to the day before `occurrenceDate` and returns a new event starting at `occurrenceDate`
- * - `'all'`: updates `event` in-place
- *
+ * The fields of `after` that differ from `before`.
+ * @template {object} T
+ * @param {Record<string, any>} before
+ * @param {T} after
+ * @returns {Partial<T>}
+ */
+export function changedFields(before, after) {
+  return /** @type {Partial<T>} */ (
+    Object.fromEntries(Object.entries(after).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k])))
+  );
+}
+
+/**
+ * Changes a whole series, seen from its occurrence on `occurrenceDate`: a new date for this one moves all
+ * the others by as many days, together with the exceptions.
  * @param {CalendarEvent} event
  * @param {string} occurrenceDate
  * @param {Partial<CalendarEvent>} patch
+ * @returns {CalendarEvent}
+ */
+function editSeries(event, occurrenceDate, patch) {
+  const { startDate, endDate, ...fields } = patch;
+  const { [occurrenceDate]: own = {}, ...others } = event.overrides ?? {};
+  const duration = daysBetween(event.startDate, event.endDate || event.startDate);
+  const shownStart = own.startDate ?? occurrenceDate;
+  const shownEnd = own.endDate ?? shiftDate(shownStart, duration);
+  if (patch.recurrence === null) {
+    const single = { ...event, ...own, startDate: shownStart, endDate: shownEnd, ...patch };
+    return { ...single, exdates: [], overrides: {} };
+  }
+
+  const redated = startDate !== undefined || endDate !== undefined;
+  // shortcut: days, not months; a monthly event moved over the end of a month (30 April to 1 May) needs its own rule.
+  const days = startDate ? daysBetween(occurrenceDate, startDate) : 0;
+  const move = (/** @type {string} */ date) => shiftDate(date, days);
+  // The new values are for this occurrence too, also where it had its own.
+  const kept = Object.entries(own).filter(([k]) => !(k in patch) && !(redated && /Date$/.test(k)));
+  const overrides = Object.entries({
+    ...others,
+    ...(kept.length ? { [occurrenceDate]: Object.fromEntries(kept) } : {}),
+  });
+  const old = /** @type {CalendarRecurrence} */ (event.recurrence);
+  const recurrence = { ...(patch.recurrence ?? { ...old, ...(old.until ? { until: move(old.until) } : {}) }) };
+  if (recurrence.byDay) {
+    recurrence.byDay = recurrence.byDay.map((d) => DAY_CODES[(DAY_CODES.indexOf(d) + (days % 7) + 7) % 7]);
+  }
+  return {
+    ...event,
+    ...fields,
+    startDate: move(event.startDate),
+    endDate: shiftDate(
+      move(event.startDate),
+      redated ? daysBetween(startDate ?? shownStart, endDate ?? shownEnd) : duration,
+    ),
+    recurrence,
+    exdates: (event.exdates ?? []).map(move),
+    overrides: Object.fromEntries(overrides.map(([date, ov]) => [move(date), ov])),
+  };
+}
+
+/**
+ * Cuts a series in two: before `occurrenceDate`, and from it on. The first part is null when it would be empty.
+ * @param {CalendarEvent} event
+ * @param {string} occurrenceDate
+ * @returns {{ before: CalendarEvent | null, after: CalendarEvent }}
+ */
+function splitSeries(event, occurrenceDate) {
+  const { count, ...rule } = /** @type {CalendarRecurrence} */ (event.recurrence);
+  const until = shiftDate(occurrenceDate, -1);
+  const past = [...recurrenceDates(event, parseLocalDate(event.startDate), until)].length;
+  const later = (/** @type {string} */ date) => date >= occurrenceDate;
+  return {
+    before: past ? { ...event, recurrence: { ...rule, until } } : null,
+    after: {
+      ...event,
+      startDate: occurrenceDate,
+      endDate: shiftDate(occurrenceDate, daysBetween(event.startDate, event.endDate || event.startDate)),
+      recurrence: count ? { ...rule, count: count - past } : rule,
+      exdates: (event.exdates ?? []).filter(later),
+      overrides: Object.fromEntries(Object.entries(event.overrides ?? {}).filter(([date]) => later(date))),
+    },
+  };
+}
+
+/**
+ * Applies a scoped edit to a recurring event:
+ * - `'this'`: stores an override for `occurrenceDate` on `event.overrides[occurrenceDate]`
+ * - `'following'`: ends `event` before `occurrenceDate` and returns the rest as a new event
+ * - `'all'`: changes the series
+ *
+ * @param {CalendarEvent} event
+ * @param {string} occurrenceDate
+ * @param {Partial<CalendarEvent>} patch  only what changed for this occurrence
  * @param {'this' | 'following' | 'all'} scope
  * @returns {{ updated: CalendarEvent, created: CalendarEvent | null }}
  */
 export function applyRecurringEdit(event, occurrenceDate, patch, scope) {
-  const now = Date.now();
-  if (!event.recurrence || scope === 'all') {
-    return {
-      updated: {
-        ...event,
-        ...patch,
-        updatedAt: now,
-      },
-      created: null,
-    };
-  }
+  const updatedAt = Date.now();
+  if (!event.recurrence) return { updated: { ...event, ...patch, updatedAt }, created: null };
 
   if (scope === 'this') {
+    const { title, location, description, startDate, endDate, startTime, endTime, allDay } = patch;
+    const own = { title, location, description, startDate, endDate, startTime, endTime, allDay };
     const overrides = { ...(event.overrides ?? {}) };
     overrides[occurrenceDate] = {
       ...(overrides[occurrenceDate] ?? {}),
-      ...(patch.title !== undefined ? { title: patch.title } : {}),
-      ...(patch.location !== undefined ? { location: patch.location } : {}),
-      ...(patch.description !== undefined ? { description: patch.description } : {}),
-      ...(patch.startDate !== undefined ? { startDate: patch.startDate } : {}),
-      ...(patch.endDate !== undefined ? { endDate: patch.endDate } : {}),
-      ...(patch.startTime !== undefined ? { startTime: patch.startTime } : {}),
-      ...(patch.endTime !== undefined ? { endTime: patch.endTime } : {}),
-      ...(patch.allDay !== undefined ? { allDay: patch.allDay } : {}),
+      ...Object.fromEntries(Object.entries(own).filter(([, value]) => value !== undefined)),
     };
-    return {
-      updated: { ...event, overrides, updatedAt: now },
-      created: null,
-    };
+    return { updated: { ...event, overrides, updatedAt }, created: null };
   }
 
-  // scope === 'following'
-  const prevDay = formatLocalDate(addDays(parseLocalDate(occurrenceDate), -1));
-  const updated = {
-    ...event,
-    recurrence: {
-      ...event.recurrence,
-      until: prevDay,
-    },
-    updatedAt: now,
+  const { before, after } = splitSeries(event, occurrenceDate);
+  if (scope === 'all' || !before) {
+    return { updated: { ...editSeries(event, occurrenceDate, patch), updatedAt }, created: null };
+  }
+  const created = editSeries(after, occurrenceDate, patch);
+  return {
+    updated: { ...before, updatedAt },
+    created: { ...created, id: crypto.randomUUID(), createdAt: updatedAt, updatedAt },
   };
-  /** @type {CalendarEvent} */
-  const created = {
-    ...event,
-    ...patch,
-    id: crypto.randomUUID(),
-    startDate: patch.startDate ?? occurrenceDate,
-    endDate: patch.endDate ?? occurrenceDate,
-    exdates: [],
-    overrides: {},
-    createdAt: now,
-    updatedAt: now,
-  };
-  return { updated, created };
 }
 
 /**
@@ -415,23 +483,16 @@ export function applyRecurringEdit(event, occurrenceDate, patch, scope) {
  * @param {CalendarEvent} event
  * @param {string} occurrenceDate
  * @param {'this' | 'following'} scope
- * @returns {CalendarEvent}
+ * @returns {CalendarEvent | null}  null when no occurrence is left
  */
 export function deleteRecurringOccurrence(event, occurrenceDate, scope) {
-  const now = Date.now();
+  const updatedAt = Date.now();
   if (scope === 'this' || !event.recurrence) {
     const exdates = Array.from(new Set([...(event.exdates ?? []), occurrenceDate]));
-    return { ...event, exdates, updatedAt: now };
+    return { ...event, exdates, updatedAt };
   }
-  const prevDay = formatLocalDate(addDays(parseLocalDate(occurrenceDate), -1));
-  return {
-    ...event,
-    recurrence: {
-      ...event.recurrence,
-      until: prevDay,
-    },
-    updatedAt: now,
-  };
+  const { before } = splitSeries(event, occurrenceDate);
+  return before && { ...before, updatedAt };
 }
 
 /**

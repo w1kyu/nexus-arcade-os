@@ -213,4 +213,53 @@ describe('Calendar model', () => {
     ]);
     expect(dates('yearly', '2024-02-29', '2032-12-31')).toEqual(['2024-02-29', '2028-02-29', '2032-02-29']);
   });
+
+  /** What a user sees between two dates, for example `2026-05-04 10:00 Series`. */
+  const seen = (events, from = '2026-05-01', to = '2026-06-30') =>
+    expandEventsInRange(events.filter(Boolean), from, to).map((o) => `${o.startDate} ${o.startTime} ${o.title}`);
+
+  it('changes all occurrences from a later one and keeps the earlier ones and the exceptions', () => {
+    const event = series({
+      recurrence: { freq: 'weekly', interval: 1, byDay: ['MO'], count: 5 },
+      exdates: ['2026-05-11'],
+      overrides: { '2026-05-18': { title: 'Guest' }, '2026-05-25': { title: 'Holiday', startTime: '08:00' } },
+    });
+    // Monday 25 May becomes Tuesday 26 May, at 12:00.
+    const patch = { startDate: '2026-05-26', endDate: '2026-05-26', startTime: '12:00' };
+    expect(seen([applyRecurringEdit(event, '2026-05-25', patch, 'all').updated])).toEqual([
+      '2026-05-05 12:00 Series',
+      '2026-05-19 12:00 Guest',
+      '2026-05-26 12:00 Holiday',
+      '2026-06-02 12:00 Series',
+    ]);
+    const once = applyRecurringEdit(event, '2026-05-25', { recurrence: null }, 'all').updated;
+    expect(seen([once])).toEqual(['2026-05-25 08:00 Holiday']);
+  });
+
+  it('splits a series and keeps its count, later exceptions and length', () => {
+    const event = series({
+      endDate: '2026-05-05',
+      recurrence: { freq: 'weekly', interval: 1, count: 6 },
+      exdates: ['2026-05-25'],
+      overrides: { '2026-06-01': { title: 'Guest' } },
+    });
+    const { updated, created } = applyRecurringEdit(event, '2026-05-18', { startTime: '12:00' }, 'following');
+    expect(seen([updated])).toEqual(['2026-05-04 10:00 Series', '2026-05-11 10:00 Series']);
+    expect(seen([created])).toEqual(['2026-05-18 12:00 Series', '2026-06-01 12:00 Guest', '2026-06-08 12:00 Series']);
+    expect(created?.endDate).toBe('2026-05-19');
+
+    const rest = deleteRecurringOccurrence(event, '2026-05-18', 'following');
+    expect(seen([rest])).toEqual(['2026-05-04 10:00 Series', '2026-05-11 10:00 Series']);
+    // UNTIL and COUNT must not be in one rule (RFC 5545).
+    expect([updated, rest].map((e) => e?.recurrence?.count)).toEqual([undefined, undefined]);
+    expect(deleteRecurringOccurrence(event, '2026-05-04', 'following')).toBeNull();
+  });
+
+  it('shows an occurrence that was moved into the visible dates from outside', () => {
+    const moved = (startDate) => ({ '2026-05-18': { startDate, endDate: startDate } });
+    const week = ['2026-05-06', '2026-05-10'];
+    expect(seen([series({ overrides: moved('2026-05-08') })], ...week)).toEqual(['2026-05-08 10:00 Series']);
+    const later = ['2026-06-23', '2026-06-28'];
+    expect(seen([series({ overrides: moved('2026-06-25') })], ...later)).toEqual(['2026-06-25 10:00 Series']);
+  });
 });

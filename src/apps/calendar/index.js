@@ -10,6 +10,7 @@ import { joinPath } from '../../ui/paths.js';
 import {
   addDays,
   applyRecurringEdit,
+  changedFields,
   computeGermanHolidays,
   deleteRecurringOccurrence,
   expandEventsInRange,
@@ -1446,16 +1447,21 @@ export async function mount(container, ctx, args = {}) {
           icon: 'check',
           variant: 'primary',
           onClick: async () => {
-            const recVal = recSelect.value;
-            const recurrence =
-              recVal === 'none'
-                ? null
-                : {
-                    freq: /** @type {'daily' | 'weekly' | 'monthly' | 'yearly'} */ (recVal),
-                    interval: 1,
-                    ...(untilInput.value ? { until: untilInput.value } : {}),
-                  };
-            const patch = {
+            const freq = /** @type {'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'} */ (recSelect.value);
+            const until = untilInput.value;
+            let recurrence = rawEv.recurrence;
+            if (freq === 'none') {
+              recurrence = null;
+            } else if (freq !== recurrence?.freq || until !== (recurrence.until ?? '')) {
+              // The form does not show the interval, the weekdays and the count of an imported event.
+              const {
+                until: _until,
+                count,
+                ...rule
+              } = freq === recurrence?.freq ? recurrence : { freq, interval: 1, until, count: undefined };
+              recurrence = until ? { ...rule, until } : count ? { ...rule, count } : rule;
+            }
+            const form = {
               title: titleInput.value.trim() || 'Untitled',
               calendarId: calSelect.value,
               allDay: allDayCheck.checked,
@@ -1468,6 +1474,7 @@ export async function mount(container, ctx, args = {}) {
               recurrence,
               reminders,
             };
+            const patch = changedFields({ ...rawEv, ...occ }, form);
             const scope = /** @type {'this' | 'following' | 'all'} */ (rawEv.recurrence ? scopeSelect.value : 'all');
             const { updated, created } = applyRecurringEdit(current(), occ.occurrenceDate, patch, scope);
             await eventsCol.put(updated);
@@ -1489,12 +1496,15 @@ export async function mount(container, ctx, args = {}) {
           onClick: async () => {
             if (!(await ctx.dialog.confirm(t('confirmDelete', { title: rawEv.title })))) return;
             const scope = /** @type {'this' | 'following' | 'all'} */ (rawEv.recurrence ? scopeSelect.value : 'all');
-            if (!rawEv.recurrence || scope === 'all') {
+            const updated =
+              rawEv.recurrence && scope !== 'all'
+                ? deleteRecurringOccurrence(current(), occ.occurrenceDate, scope)
+                : null;
+            if (!updated) {
               await eventsCol.delete(rawEv.id);
               events = events.filter((e) => e.id !== rawEv.id);
               await cancelEventReminders(rawEv.id);
             } else {
-              const updated = deleteRecurringOccurrence(current(), occ.occurrenceDate, scope);
               await eventsCol.put(updated);
               events = events.map((e) => (e.id === updated.id ? updated : e));
               await syncEventReminders(updated);

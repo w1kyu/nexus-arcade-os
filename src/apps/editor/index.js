@@ -171,6 +171,7 @@ export async function mount(container, ctx, args) {
     el.append(h('div', { class: 'nx-edit-cm' }, tab.editor.dom), preview);
     body.append(el);
     tabs.push(tab);
+    keepDraft(tab); // shared or dropped text is unsaved from the start
     watch(tab);
     void tab.editor.setLanguage(name).then(() => tab === active && renderStatus());
     select(tab);
@@ -650,16 +651,22 @@ export async function mount(container, ctx, args) {
     } else if (draft) tab = addTab({ text: draft.text, saved: '', untitled: s.untitled, eol: draft.eol });
     if (s.id === saved?.active) again = tab;
   }
-  tabs.forEach(keepDraft);
   drafts.flush();
   for (const d of left) void drafts.drop(d.id);
   if (saved) void ctx.storage.kv.delete('drafts');
   if (again) select(again);
   const launchPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
   if (launchPath) await openPath(launchPath);
+  if (args.intent?.action === 'share' && !args.restoredState) onIntent(args.intent); // not again after a reload
   if (!tabs.length) {
     if (args.newFile || !saved) newTab();
     else showEmpty();
+  }
+
+  /** @param {import('../../kernel/types').Intent} intent */
+  function onIntent(intent) {
+    if (intent.path) void openPath(intent.path);
+    else if (intent.action === 'share' && typeof intent.data === 'string') addTab({ text: intent.data, saved: '' });
   }
 
   return {
@@ -675,10 +682,7 @@ export async function mount(container, ctx, args) {
       tabs: tabs.map((x) => ({ id: x.id, path: x.path, untitled: x.untitled, eol: x.eol })),
       active: active?.id ?? null,
     }),
-    onIntent(intent) {
-      if (intent.path) void openPath(intent.path);
-      else if (intent.action === 'share' && typeof intent.data === 'string') addTab({ text: intent.data, saved: '' });
-    },
+    onIntent,
     unmount() {
       drafts.close();
       clearTimeout(previewTimer);

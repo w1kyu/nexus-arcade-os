@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Undo and Redo count as a change in Write, Whiteboard and Mind Map. Before, a document that you changed with Undo after the last save closed without a question, and the undone state was lost.
 - Tasks that come from another app are always saved: a study plan from Exams, a task from the AI assistant and the time from Focus were lost when Tasks was closed, although a message said they were saved. The due date of a study plan and the date and priority from the assistant are kept, and a checklist item from Notes no longer becomes two tasks when Tasks is open.
 - Beat Lab, Synth and Music tell you when a project, an export, a preset or an imported song could not be saved. An imported song no longer replaces another one with the same file name.
+- Text that is shared with Tasks, Notes or Edit arrives also when the app was closed. Before, the app only opened. Edit now also keeps shared text and a file dropped from your computer after a reload; before, they were gone if you had not typed in them.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

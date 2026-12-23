@@ -1504,6 +1504,20 @@ export async function mount(container, ctx, args = {}) {
   if (state.selectedId) selectTask(state.selectedId);
   if (args.focusQuickAdd) setTimeout(() => quickInput.focus(), 50);
 
+  /** @param {import('../../kernel/types').Intent} intent */
+  function onIntent(intent) {
+    if (intent.action === 'share') {
+      const data = /** @type {any} */ (intent.data);
+      const text = typeof data === 'string' ? data : data?.title;
+      if (text) {
+        quickInput.value = text;
+        state.quickAddText = text;
+        void submitQuickAdd();
+      }
+    }
+  }
+  if (args.intent?.action === 'share' && !args.restoredState) onIntent(args.intent); // not again after a reload
+
   return {
     saveState: () => ({
       nav: state.nav,
@@ -1512,16 +1526,6 @@ export async function mount(container, ctx, args = {}) {
       query: state.query,
       selectedId: state.selectedId,
     }),
-    onIntent(intent) {
-      if (intent.action === 'share') {
-        const data = /** @type {any} */ (intent.data);
-        const text = typeof data === 'string' ? data : data?.title;
-        if (text) {
-          quickInput.value = text;
-          state.quickAddText = text;
-          void submitQuickAdd();
-        }
-      }
-    },
+    onIntent,
   };
 }

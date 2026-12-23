@@ -700,7 +700,7 @@ export async function mount(container, ctx, args) {
   openBtn.addEventListener('click', async () => {
     if (!(await mayDiscard())) return;
     const path = await ctx.dialog.openFile({ accept: ['.npixel', '.json'] });
-    if (typeof path === 'string') loadFile(path);
+    if (typeof path === 'string') await loadFile(path);
   });
 
   const saveBtn = h('button', { class: 'nx-btn is-xs' }, [icon('save'), h('span', {}, t('toolbar.save', 'Save'))]);
@@ -1059,7 +1059,7 @@ export async function mount(container, ctx, args) {
   if (restored?.dirty) {
     sizeSelect.value = String(doc.width);
     markDirty();
-  } else if (currentPath) loadFile(currentPath);
+  } else if (currentPath) await loadFile(currentPath);
 
   return {
     canClose: mayDiscard,

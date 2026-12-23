@@ -2,7 +2,7 @@
 // Notification center + quick settings: a slide-out panel with quick tiles, the "While you
 // were away" summary from the scheduler, and notifications grouped by app (clear one/all,
 // actions). Opens from the bell, with Alt+N, or by swiping down on phones.
-import { focusedElement, h, icon, replace } from '../../ui/dom.js';
+import { focusedElement, h, icon, replace, replaceKeepFocus } from '../../ui/dom.js';
 import { closeMenus } from '../../ui/menu.js';
 import { trapFocus } from '../../ui/overlay.js';
 import { appIcon } from '../app-icon.js';
@@ -77,21 +77,10 @@ export function createNotificationCenter(shell) {
       h('span', { text: label }),
     );
 
-  /** Replaces buttons and keeps the keyboard focus: on the same button, or on the one in its place. */
-  function refresh(/** @type {HTMLElement} */ el, /** @type {Node[]} */ ...children) {
-    const buttons = () => /** @type {HTMLElement[]} */ ([...el.querySelectorAll('button')]);
-    const old = buttons();
-    const index = old.indexOf(/** @type {HTMLElement} */ (document.activeElement));
-    replace(el, .../** @type {HTMLElement[]} */ (children));
-    if (index === -1) return;
-    const now = buttons();
-    (now.find((b) => b.dataset.key === old[index].dataset.key) ?? now[index] ?? now.at(-1) ?? panel).focus();
-  }
-
   function renderTiles() {
     const dark = sys.theme.scheme === 'dark';
     const focusLeft = Math.max(0, Math.ceil((focusEndsAt - Date.now()) / 60_000));
-    refresh(
+    replaceKeepFocus(
       tiles,
       tile({
         id: 'dnd',
@@ -181,15 +170,16 @@ export function createNotificationCenter(shell) {
     heading.textContent = t('center.title');
     clearAll.textContent = t('center.clearAll');
     const history = await sys.notifications.history({ limit: 200 });
-    if (!history.length && document.activeElement === clearAll) panel.focus();
-    clearAll.hidden = history.length === 0;
     if (!history.length) {
-      refresh(
+      if (clearAll === document.activeElement || content.contains(document.activeElement)) panel.focus();
+      clearAll.hidden = true;
+      replace(
         content,
         h('div', { class: 'nx-empty' }, icon('bell', { size: 28 }), h('span', { text: t('center.empty') })),
       );
       return;
     }
+    clearAll.hidden = false;
     const away = history.filter((n) => n.group === 'away');
     /** @type {Map<string, any[]>} */
     const byApp = new Map();
@@ -201,7 +191,7 @@ export function createNotificationCenter(shell) {
     if (away.length) sections.push(group(t('center.away'), null, away));
     for (const [app, list] of byApp)
       sections.push(group(app === 'system' ? t('center.system') : appName(sys, app), app, list));
-    refresh(content, ...sections);
+    replaceKeepFocus(content, ...sections);
   }
 
   /** @param {string} title @param {string | null} app @param {any[]} list */

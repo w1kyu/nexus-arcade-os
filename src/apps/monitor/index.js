@@ -81,7 +81,8 @@ export function mount(container, ctx, args) {
     frames = 0;
     frameSum = 0;
     worstFrame = 0;
-    if (tab === 'processes' || tab === 'performance') render();
+    // Replacing a button between pointerdown and pointerup would lose its click.
+    if ((tab === 'processes' || tab === 'performance') && !panel.matches(':active')) render();
   }, 1000);
 
   // ─── Tabs ──────────────────────────────────────────────────────────────

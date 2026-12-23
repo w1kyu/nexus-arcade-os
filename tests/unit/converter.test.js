@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { arabicToRoman, convertBase, convertUnit, romanToArabic } from '../../src/apps/converter/model.js';
+import {
+  arabicToRoman,
+  CATEGORIES,
+  convertBase,
+  convertUnit,
+  findUnit,
+  romanToArabic,
+} from '../../src/apps/converter/model.js';
 
 describe('Unit Converter Model', () => {
   it('converts lengths accurately', () => {
@@ -53,5 +60,20 @@ describe('Unit Converter Model', () => {
     expect(convertBase('42', 10, 16)).toBe('2A');
     expect(convertBase('42', 10, 8)).toBe('52');
     expect(convertBase('2A', 16, 10)).toBe('42');
+    expect(convertBase('-0x2a', 16, 10)).toBe('-42');
+    expect(convertBase('12', 2, 10)).toBe(''); // 2 is no binary digit
+    expect(convertBase('FFFFFFFFFFFFFFFF', 16, 10)).toBe('18446744073709551615');
+  });
+
+  it('keeps small results and finds the unit a person types', () => {
+    expect(convertUnit(1, 'mm', 'nmi', 'length')).toBeCloseTo(5.39957e-7, 11);
+    const find = (/** @type {string} */ cat, /** @type {string} */ text) =>
+      findUnit(/** @type {any} */ (CATEGORIES.find((c) => c.id === cat)), text)?.id;
+    expect(find('length', 'm')).toBe('m');
+    expect(find('length', 'meter')).toBe('m');
+    expect(find('mass', 'g')).toBe('g');
+    expect(find('datasize', 'MB')).toBe('MB');
+    expect(find('volume', 'gallon')).toBe('gal_us');
+    expect(find('length', 'x')).toBeUndefined();
   });
 });

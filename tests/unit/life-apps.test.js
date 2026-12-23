@@ -215,3 +215,22 @@ it('Clock: a timer counts down, is stored and reports its end', async () => {
   await vi.waitFor(async () => expect(await ctx.scheduler.list()).toEqual([]));
   expect((await all('timers'))[0].remSec).toBeLessThan(120);
 });
+
+it('Converter: a new category shows its converted value, and each number base changes the others', async () => {
+  await open('converter');
+  const value = (/** @type {number} */ nth) => host.querySelectorAll('input')[nth].value;
+  await fill(0, 'datasize', () => host); // 1000 B = 1 kB
+  expect([value(0), value(1)]).toEqual(['1000', '1']);
+  await fill(0, 'time', () => host); // 1000 ms = 1 s
+  expect([value(0), value(1)]).toEqual(['1000', '1']);
+  await fill(0, 'temperature', () => host); // 1000 °C
+  expect([value(0), value(1)]).toEqual(['1000', '1832']);
+  await fill(6, '17', () => host); // OCT
+  expect([value(2), value(4), value(5)]).toEqual(['1111', '15', 'F']);
+
+  let text = '';
+  const out = (/** @type {string} */ t) => (text += t);
+  const { terminal } = await import('../../src/apps/converter/index.js');
+  for (const args of ['5 m to cm', '100 C to F']) await terminal.convert(ctx, { args: args.split(' '), out, err: out });
+  expect(text).toBe('5 m = 500 cm\n100 C = 212 F\n');
+});

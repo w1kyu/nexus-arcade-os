@@ -583,8 +583,11 @@ export const terminal = {
     }
 
     if (sub === 'cpu') {
-      const presetKey = args[1] || 'counter';
-      const preset = CPU_PRESETS[presetKey] || CPU_PRESETS.counter;
+      const preset = CPU_PRESETS[args[1] || 'counter'];
+      if (!preset) {
+        io.err(`Usage: archlab cpu <${Object.keys(CPU_PRESETS).join('|')}>\n`);
+        return 1;
+      }
       const cpu = new Nexus8Cpu();
       const bin = assembleNexus8(preset.code);
       cpu.memory.set(bin.binary);

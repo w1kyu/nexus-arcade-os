@@ -153,3 +153,18 @@ it('the Tasks widget makes the next recurring task and keeps the snapshot readab
   const snapshot = JSON.parse(await os.fs.readText(`${system.vfs.home}/.config/tasks-snapshot.json`));
   expect(snapshot.tasks.filter((x) => x.title === 'Backup' && !x.completed)).toHaveLength(1);
 });
+
+it('a word that a command does not know is an error, not a list with success', async () => {
+  for (const [app, name, ...args] of [
+    ['nexus.tasks', 'tasks', 'delete', 'x'],
+    ['nexus.notes', 'notes', 'delete', 'x'],
+    ['nexus.notes', 'notes', 'search'],
+    ['nexus.focus', 'focus', 'stop'],
+    ['nexus.calendar', 'cal-events', 'delete', 'x'],
+    ['nexus.clipboard', 'clipboard', 'delete', 'x'],
+    ['nexus.grades', 'grades', 'whatif', '2,0'],
+  ]) {
+    const { status, out } = await run(app, name, ...args);
+    expect([name, status, out]).toEqual([name, 1, expect.stringContaining(`Usage: ${name} `)]);
+  }
+});

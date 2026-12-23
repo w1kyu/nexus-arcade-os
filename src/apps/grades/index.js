@@ -40,7 +40,11 @@ export const terminal = {
     }
 
     if (sub === 'whatif') {
-      const target = Number(io.args[1]) || profile.targetGrade || 2.0;
+      const target = Number(io.args[1] ?? (profile.targetGrade || 2.0));
+      if (!(target > 0)) {
+        io.err('Usage: grades whatif <target> (for example 2.0)\n');
+        return 1;
+      }
       const whatif = computeWhatIfTarget(modules, target, profile.requiredEcts, gradingScale(ctx).scale);
       io.out(`Target Grade: ${target}\n`);
       io.out(`Remaining ECTS: ${whatif.remainingEcts}\n`);

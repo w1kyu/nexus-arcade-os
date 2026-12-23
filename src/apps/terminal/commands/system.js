@@ -236,9 +236,10 @@ export const systemCommands = {
       /** @type {string[]} */
       const list = io.shell.ui.history?.() ?? [];
       const n = rest[0] ? Number(rest[0]) : list.length;
+      if (!Number.isInteger(n) || n < 0) throw new UsageError(io.shell.t('err.badNumber', { value: rest[0] }));
       const width = String(list.length).length;
       list
-        .slice(-n)
+        .slice(n ? -n : list.length)
         .forEach((line, i) =>
           io.out(`${String(list.length - Math.min(n, list.length) + i + 1).padStart(width + 2)}  ${line}\n`),
         );

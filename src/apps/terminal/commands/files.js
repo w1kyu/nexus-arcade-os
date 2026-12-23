@@ -176,8 +176,9 @@ export const fileCommands = {
   touch: {
     complete: 'path',
     async run(io) {
-      if (!io.args.length) throw fail(io, 'missingOperand');
-      for (const arg of io.args) {
+      const { rest } = parseArgs(io.args);
+      if (!rest.length) throw fail(io, 'missingOperand');
+      for (const arg of rest) {
         const path = io.shell.resolve(arg);
         const node = await io.shell.fs.stat(path);
         if (node) await io.shell.fs.setMeta(path, {});
@@ -284,9 +285,10 @@ export const fileCommands = {
     complete: 'folder',
     async run(io) {
       const { opts, rest } = parseArgs(io.args, { flags: { a: 'all', d: 'dirs' }, values: { L: 'level' } });
+      const maxDepth = opts.level === undefined ? Infinity : Number(opts.level);
+      if (!(maxDepth >= 1)) throw new UsageError(io.shell.t('err.badNumber', { value: opts.level }));
       const root = await mustStat(io, rest[0] ?? '.');
       if (root.type !== 'folder') throw fail(io, 'notFolder', { path: rest[0] });
-      const maxDepth = opts.level ? Number(opts.level) : Infinity;
       let folders = 0;
       let files = 0;
       io.out(`${io.tty ? ansi.bold(ansi.blue(rest[0] ?? '.')) : (rest[0] ?? '.')}\n`);

@@ -281,6 +281,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Terminal: `curl` sends the method (`-X`), the headers (`-H`) and the data (`-d`) that you type, and says so when it does not know an option. Before, it left them out without a word and could even take the data for the address.
 - HTTP Client and `curl`: an address without http:// or https://, or with a variable that has no value, is an error. Before, the start page of Nexus came back as the answer.
 - Assistant: when an OpenAI-compatible server or Ollama reports an error in the middle of an answer, you see the error; before, the answer only looked complete. Several actions that Ollama asks for in one answer all arrive; before, only the last one did.
+- Terminal: a word that a command does not know is an error. Before, `tasks delete x`, `notes delete x`, `focus stop` and others printed their list as if it had worked, `graph mst` and `turing add` ran something else, and `convert 1,5 km to m` converted 1 km. The usage texts name what really exists. `touch -x`, `tree -L abc`, `history abc`, `uuid -v9` and `cslab open` with an unknown app are errors too.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

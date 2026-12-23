@@ -39,7 +39,7 @@ export default {
         en: 'Inspect graph algorithms or open graph lab',
         de: 'Graphen-Algorithmen untersuchen oder Labor öffnen',
       },
-      usage: 'graph [bfs|dfs|dijkstra|mst]',
+      usage: 'graph [bfs|dfs|dijkstra|bellmanFord|floydWarshall|prim|kruskal|topological|scc|bipartite|cycle|maxFlow]',
     },
   ],
   messages: { en: () => import('./i18n/en.json'), de: () => import('./i18n/de.json') },

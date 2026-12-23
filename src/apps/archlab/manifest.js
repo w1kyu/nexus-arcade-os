@@ -39,7 +39,7 @@ export default {
         en: 'Inspect number formats or run Nexus-8 CPU programs',
         de: 'Zahlenformate untersuchen oder Nexus-8 CPU-Programme ausführen',
       },
-      usage: 'archlab [num <val> | ieee <float> | cpu <preset>]',
+      usage: 'archlab [num <val> | ieee <float> | cpu <counter|fibonacci|memoryStore>]',
     },
   ],
   messages: { en: () => import('./i18n/en.json'), de: () => import('./i18n/de.json') },

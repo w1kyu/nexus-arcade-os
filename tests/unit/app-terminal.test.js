@@ -87,6 +87,42 @@ describe('terminal commands', () => {
     expect(execute).toHaveBeenCalledWith(`${app}.open`);
   });
 
+  // Every name that the usage text promises runs, and another name is refused: nothing else runs instead.
+  it.each([
+    ['turing', 'turing', []],
+    ['automata', 'automata', []],
+    ['graphlab', 'graph', []],
+    ['pathfinding', 'pathfind', []],
+    ['datastructures', 'ds', []],
+    ['circuits', 'circuits', ['preset']],
+    ['archlab', 'archlab', ['cpu']],
+  ])('%s runs what was typed', async (app, name, before) => {
+    const { default: manifest } = await import(`../../src/apps/${app}/manifest.js`);
+    const { usage } = manifest.terminal.find((c) => c.name === name);
+    const list = usage.slice(usage.indexOf(before[0] ?? name)).match(/[[<]([\w|]+)/);
+    const names = /** @type {RegExpMatchArray} */ (list)[1].split('|');
+    const titles = new Set();
+    for (const typed of names) {
+      const { status, out } = await run(app, name, [...before, typed]);
+      expect([typed, status]).toEqual([typed, 0]);
+      titles.add(out.split('\n')[0]);
+    }
+    expect(titles.size).toBe(names.length);
+    const { status, out, err } = await run(app, name, [...before, 'nothing']);
+    expect([status, out]).toEqual([1, '']);
+    expect(err).toContain(names[0]);
+  });
+
+  it.each([
+    ['converter', 'convert', ['1,5', 'km', 'to', 'm']],
+    ['converter', 'convert', ['10x', 'km', 'to', 'm']],
+    ['devtools', 'uuid', ['-v9']],
+    ['cslab', 'cslab', ['open', 'nothing']],
+  ])('%s: %s refuses %j', async (app, name, args) => {
+    const { status, out } = await run(app, name, args);
+    expect([status, out]).toEqual([1, '']);
+  });
+
   it.each(['code', 'photos'])('%s says so when the path does not exist', async (app) => {
     const { status, out, err, execute } = await run(app, app, ['nothing.txt']);
     expect([status, out]).toEqual([1, '']);

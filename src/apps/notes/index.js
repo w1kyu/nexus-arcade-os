@@ -81,6 +81,10 @@ export const terminal = {
     const files = nodes.filter((n) => n.type === 'file' && n.name.endsWith('.md'));
     if (sub === 'search') {
       const q = io.args.slice(1).join(' ').toLowerCase();
+      if (!q) {
+        io.err('Usage: notes search <query>\n');
+        return 1;
+      }
       for (const f of files) {
         const raw = /** @type {string} */ (await ctx.fs.readFile(f.path, { as: 'text' }));
         if (f.name.toLowerCase().includes(q) || raw.toLowerCase().includes(q)) {
@@ -88,6 +92,10 @@ export const terminal = {
         }
       }
       return 0;
+    }
+    if (sub !== 'list') {
+      io.err('Usage: notes [list | new <title> | search <query>]\n');
+      return 1;
     }
     for (const f of files) {
       io.out(`${f.path.slice(root.length + 1)}\n`);

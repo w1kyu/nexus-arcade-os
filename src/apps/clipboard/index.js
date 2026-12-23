@@ -98,8 +98,8 @@ export const terminal = {
       return 0;
     }
 
-    io.out('Usage: clipboard [list | clear | copy <id|index> | snippet <title>]\n');
-    return 0;
+    io.err('Usage: clipboard [list | clear | copy <id|index> | snippet <title>]\n');
+    return 1;
   },
 };
 

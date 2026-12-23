@@ -984,7 +984,7 @@ export const terminal = {
     const args = io.args || [];
     const v7 = args.includes('-v7');
     const count = Number(args.find((a) => !a.startsWith('-')) || 1);
-    if (!Number.isInteger(count) || count < 1) {
+    if (!Number.isInteger(count) || count < 1 || args.some((a) => /^-(?!v[47]$)/.test(a))) {
       io.err('Usage: uuid [-v7] [count]\n');
       return 1;
     }

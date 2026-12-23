@@ -587,7 +587,11 @@ export const terminal = {
       return 0;
     }
 
-    const algoKey = Object.keys(GRAPH_ALGORITHMS).find((k) => k.toLowerCase() === args[0].toLowerCase()) ?? 'bfs';
+    const algoKey = Object.keys(GRAPH_ALGORITHMS).find((k) => k.toLowerCase() === args[0].toLowerCase());
+    if (!algoKey) {
+      io.err(`Usage: graph [${Object.keys(GRAPH_ALGORITHMS).join('|')}]\n`);
+      return 1;
+    }
     const preset = GRAPH_PRESETS.k5;
     const algo = GRAPH_ALGORITHMS[algoKey];
 

@@ -180,6 +180,16 @@ describe('shell interpreter', () => {
     expect((await run('bad')).status).toBe(2);
   });
 
+  it('refuses an option or a number that it cannot use', async () => {
+    const { run } = await setup();
+    for (const line of ['touch -x', 'tree -L abc', 'history abc']) {
+      const { status, out, err } = await run(line);
+      expect([line, status, out]).toEqual([line, 1, '']);
+      expect(err).not.toBe('');
+    }
+    expect((await run('ls -a')).out).not.toContain('-x');
+  });
+
   it('manages files: mkdir -p, touch, cp -r, mv, rm (to trash), find, tree', async () => {
     const { run, vfs } = await setup();
     await run('mkdir -p a/b/c && touch a/b/c/x.txt');

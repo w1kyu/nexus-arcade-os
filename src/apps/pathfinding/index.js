@@ -557,7 +557,11 @@ export const terminal = {
       return 0;
     }
 
-    const algoKey = PATHFINDING_ALGORITHMS[args[0].toLowerCase()] ? args[0].toLowerCase() : 'astar';
+    const algoKey = Object.keys(PATHFINDING_ALGORITHMS).find((k) => k.toLowerCase() === args[0].toLowerCase());
+    if (!algoKey) {
+      io.err(`Usage: pathfind [${Object.keys(PATHFINDING_ALGORITHMS).join('|')}]\n`);
+      return 1;
+    }
     const grid = createEmptyGrid(10, 10);
     const start = [0, 0];
     const goal = [9, 9];

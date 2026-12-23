@@ -60,6 +60,7 @@
   },
   "dialog": {
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
-    "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed."
+    "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed.",
+    "saveFailed": "“{name}” could not be saved."
   }
 }

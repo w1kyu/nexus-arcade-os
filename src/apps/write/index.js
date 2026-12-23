@@ -1039,16 +1039,17 @@ export async function mount(container, ctx, args) {
   }
 
   // ─── File Operations ────────────────────────────────────────────────────
-  async function saveFile() {
-    if (!currentPath) {
+  async function saveFile(path = currentPath) {
+    if (!path) {
       await saveAsFile();
       return;
     }
 
     if (fs) {
+      isDirty = false; // a change during the save sets it again
       try {
         let serialized = '';
-        const format = formatOf(currentPath);
+        const format = formatOf(path);
         if (format === 'markdown') {
           serialized = htmlToMarkdown(pageEl);
         } else if (format === 'html') {
@@ -1060,37 +1061,26 @@ export async function mount(container, ctx, args) {
           doc.metadata.modified = Date.now();
           serialized = serializeDocument(doc);
         }
-
-        await fs.writeFile(currentPath, serialized);
-        updateStatus(false);
-      } catch (e) {
-        console.error('Save failed:', e);
+        await fs.writeFile(path, serialized);
+      } catch (error) {
+        ctx.log.warn('Could not save the file', error);
+        updateStatus(true);
+        void ctx.dialog.alert(t('dialog.saveFailed', { name: path.split('/').pop() }));
+        return;
       }
+      currentPath = path;
+      updateStatus(isDirty);
     }
   }
 
   async function saveAsFile() {
     const defaultName = `${doc.title.toLowerCase().replace(/[^a-z0-9]/gi, '_') || 'document'}.ndoc`;
-    const input = h('input', {
-      type: 'text',
-      value: currentPath || `${fs.home}/Documents/${defaultName}`,
-      class: 'nx-input',
-    });
-
-    const ok = await openModal({
+    const path = await ctx.dialog.saveFile({
       title: t('file.saveAs', 'Save As...'),
-      body: h('div', {}, h('label', {}, 'Destination path:', input)),
-      actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Save', value: true, variant: 'primary' },
-      ],
-      dismissValue: false,
+      suggestedName: currentPath?.split('/').pop() ?? defaultName,
+      startIn: currentPath?.split('/').slice(0, -1).join('/'),
     });
-
-    if (ok && input.value.trim()) {
-      currentPath = input.value.trim();
-      await saveFile();
-    }
+    if (path) await saveFile(path);
   }
 
   function fileMenuEntries() {

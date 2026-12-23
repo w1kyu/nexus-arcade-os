@@ -1197,48 +1197,36 @@ export async function mount(container, ctx, args) {
     metadata: { created: Date.now(), modified: Date.now() },
   });
 
-  async function savePainting() {
-    if (!currentPath) {
+  async function savePainting(path = currentPath) {
+    if (!path) {
       await saveAsPainting();
       return;
     }
+
     if (fs) {
-      const type = imageTypeOf(currentPath);
-      isDirty = false; // a stroke during the save sets it again
+      isDirty = false; // a change during the save sets it again
       try {
-        await fs.writeFile(currentPath, type ? await compositeBlob(type) : serializePaintDoc(paintDoc()));
+        const type = imageTypeOf(path);
+        await fs.writeFile(path, type ? await compositeBlob(type) : serializePaintDoc(paintDoc()));
       } catch (error) {
         ctx.log.warn('Could not save the file', error);
         updateStatus(true);
-        void ctx.dialog.alert(t('dialog.saveFailed', { name: currentPath.split('/').pop() }));
+        void ctx.dialog.alert(t('dialog.saveFailed', { name: path.split('/').pop() }));
         return;
       }
+      currentPath = path;
       updateStatus(isDirty);
     }
   }
 
   async function saveAsPainting() {
     const defaultName = `${docTitle.toLowerCase().replace(/[^a-z0-9]/gi, '_') || 'painting'}.npaint`;
-    const input = h('input', {
-      type: 'text',
-      value: currentPath || `${fs.home}/Documents/${defaultName}`,
-      class: 'nx-input',
-    });
-
-    const ok = await openModal({
+    const path = await ctx.dialog.saveFile({
       title: t('file.saveAs', 'Save As...'),
-      body: h('div', {}, h('label', {}, 'Destination path:', input)),
-      actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Save', value: true, variant: 'primary' },
-      ],
-      dismissValue: false,
+      suggestedName: currentPath?.split('/').pop() ?? defaultName,
+      startIn: currentPath?.split('/').slice(0, -1).join('/'),
     });
-
-    if (ok && input.value.trim()) {
-      currentPath = input.value.trim();
-      await savePainting();
-    }
+    if (path) await savePainting(path);
   }
 
   function fileMenuEntries() {

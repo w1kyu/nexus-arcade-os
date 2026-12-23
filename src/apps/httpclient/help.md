@@ -9,3 +9,4 @@ The Nexus HTTP Client lets you test, debug, and save REST API requests right ins
 - **Response Inspector:** Inspect HTTP status codes, round-trip latency, payload size, response headers, and formatted JSON/HTML bodies.
 - **Diagnostics:** If a request fails due to browser CORS policies or being offline, an informative diagnostic card is shown alongside an auto-generated `curl` command.
 - **Code Export:** Export any configured request directly as a `curl` shell command or JavaScript `fetch()` snippet.
+- **Terminal:** `curl -X POST -H "Accept: application/json" -d "a=1" https://api.example.com/items` sends a request from the Terminal. `-d` sends a POST request with form data unless `-X` and `-H` say something else.

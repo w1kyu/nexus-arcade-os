@@ -113,6 +113,20 @@ export async function executeHttpRequest(req, envVars = {}) {
   }
   const resolvedBody = req.body ? interpolateVariables(req.body, envVars) : undefined;
 
+  // Without this, "example.com" is a path of Nexus, and its own start page comes back as the answer.
+  if (!/^https?:\/\//i.test(resolvedUrl)) {
+    return {
+      ok: false,
+      status: 0,
+      statusText: 'Invalid URL',
+      timeMs: 0,
+      sizeBytes: 0,
+      headers: {},
+      body: '',
+      error: { type: 'url', message: `The URL "${resolvedUrl}" must start with http:// or https://` },
+    };
+  }
+
   const startTime = performance.now();
 
   // Offline check

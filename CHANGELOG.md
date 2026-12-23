@@ -278,6 +278,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The AI assistant can use its tools with Claude models: notes, tasks, events and more. Before, only OpenAI-compatible servers and Ollama could, and Claude models got a temperature setting that they refuse. An error in the middle of an answer is shown.
 - Chat tells the model what became of the actions it proposed (done, failed, denied or still open). Before, the model saw an empty message.
 - AI settings: the Anthropic provider starts with a current Claude model. Before, it named models that Anthropic has switched off.
+- Terminal: `curl` sends the method (`-X`), the headers (`-H`) and the data (`-d`) that you type, and says so when it does not know an option. Before, it left them out without a word and could even take the data for the address.
+- HTTP Client and `curl`: an address without http:// or https://, or with a variable that has no value, is an error. Before, the start page of Nexus came back as the answer.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

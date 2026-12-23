@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Calendar: text in the event form is no longer lost when you open another event, make a new one or close the window: Calendar saves it first. If it cannot be saved, the form stays open and you get a message. A reload brings unsaved input back, and the X asks before it drops it.
 - An app that starts slowly no longer jumps in front of an app you opened after it, and neither does a new Terminal. When you close the newer one, the slow one gets the keyboard.
 - Security: the AI provider switch in Settings no longer stores the API key as plain text. A key that was stored that way is encrypted at the next start.
 - Settings → Shortcuts: closing Settings while it waits for a new key combination no longer leaves all shortcuts turned off.

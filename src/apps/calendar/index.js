@@ -473,8 +473,12 @@ export async function mount(container, ctx, args = {}) {
   // DOM skeleton
   const sidebarEl = h('aside', { class: 'nx-cal-sidebar' });
   const mainEl = h('main', { class: 'nx-cal-main' });
-  let formTouched = false; // the inspector form has input that is not saved yet
-  const inspectorEl = h('aside', { class: 'nx-cal-inspector', oninput: () => (formTouched = true) });
+  /**
+   * The open form. `save` returns the ids of the stored events (two when it cut a series), or null when that failed.
+   * @type {{ occ: ExpandedOccurrence, isDirty(): boolean, save(): Promise<string[] | null>, draft(): object } | null}
+   */
+  let form = null;
+  const inspectorEl = h('aside', { class: 'nx-cal-inspector', oninput: () => ctx.window?.stateChanged() });
   // App frame (phase 14.5): the sidebar becomes a sheet in narrow windows and on phones.
   const frame = createAppFrame({
     label: ctx.i18n.t('appTitle'),
@@ -499,8 +503,7 @@ export async function mount(container, ctx, args = {}) {
           onkeydown: (/** @type {KeyboardEvent} */ e) => {
             if (e.key !== 'Enter' && e.key !== ' ') return;
             e.preventDefault();
-            selectOccurrence(occ);
-            inspectorEl.querySelector('input')?.focus();
+            void openOccurrence(occ, true);
           },
         }
       : {};
@@ -510,18 +513,53 @@ export async function mount(container, ctx, args = {}) {
   const focusOccurrence = (id) =>
     id && /** @type {HTMLElement | null} */ (mainEl.querySelector(`[data-occurrence="${CSS.escape(id)}"]`))?.focus();
 
-  function selectOccurrence(/** @type {ExpandedOccurrence | null} */ occ) {
+  /**
+   * Shows an event in the form at once; input in the form is lost. @see openOccurrence
+   * @param {ExpandedOccurrence | null} occ @param {Record<string, any>} [draft]  input from before a reload
+   */
+  function selectOccurrence(occ, draft) {
     const closed = inspectorEl.contains(document.activeElement) ? state.selectedOccurrence : null;
     state.selectedOccurrence = occ;
+    form = null;
+    ctx.window?.stateChanged();
     if (occ && occ.kind === 'event') {
       rootEl.classList.add('has-inspector');
       if (!inspectorEl.parentElement) rootEl.append(inspectorEl);
-      renderInspector();
+      renderInspector(draft);
     } else {
       rootEl.classList.remove('has-inspector');
       inspectorEl.remove();
       focusOccurrence(closed?.occurrenceId);
     }
+  }
+
+  /**
+   * An occurrence as it is stored now.
+   * @param {Pick<ExpandedOccurrence, 'occurrenceDate' | 'startDate' | 'endDate'>} occ
+   * @param {string[]} ids  the event, or both parts of a series that was cut
+   */
+  const findOccurrence = ({ occurrenceDate, startDate, endDate }, ids) =>
+    expandEventsInRange(
+      events.filter((e) => ids.includes(e.id)),
+      startDate,
+      endDate,
+    ).find((o) => o.occurrenceDate === occurrenceDate);
+
+  /** Opens an event. Stores the input of the form before. @param {ExpandedOccurrence} occ @param {boolean} [focus] */
+  async function openOccurrence(occ, focus) {
+    if (form?.isDirty()) {
+      if (form.occ.occurrenceId !== occ.occurrenceId) {
+        const { eventId } = form.occ;
+        const saved = await form.save();
+        if (!saved) return;
+        selectOccurrence(
+          occ.kind === 'event' ? (findOccurrence(occ, occ.eventId === eventId ? saved : [occ.eventId]) ?? null) : occ,
+        );
+      }
+    } else {
+      selectOccurrence(occ);
+    }
+    if (focus) inspectorEl.querySelector('input')?.focus();
   }
 
   /**
@@ -538,7 +576,7 @@ export async function mount(container, ctx, args = {}) {
     events = [...events.filter((e) => e.id !== ev.id), ev]; // a reload may have it already
     renderMain();
     const occs = expandEventsInRange([ev], ev.startDate, ev.endDate);
-    if (occs[0]) selectOccurrence(occs[0]);
+    if (occs[0]) await openOccurrence(occs[0]);
   }
 
   function renderMiniMonth() {
@@ -634,6 +672,7 @@ export async function mount(container, ctx, args = {}) {
     const target = calendars.find((c) => c.id === 'personal')?.name ?? '';
     const question = t('confirmDeleteCalendar', { name: cal.name, target, count: own().length });
     if (!(await ctx.dialog.confirm(question))) return;
+    if (form?.isDirty() && !(await form.save())) return;
     for (const ev of own()) {
       ev.calendarId = 'personal';
       ev.updatedAt = Date.now();
@@ -1033,7 +1072,7 @@ export async function mount(container, ctx, args = {}) {
               text: `${o.allDay ? '' : `${o.startTime} `}${o.title}`,
               onclick: (e) => {
                 e.stopPropagation();
-                selectOccurrence(o);
+                void openOccurrence(o);
               },
             }),
           ),
@@ -1119,7 +1158,7 @@ export async function mount(container, ctx, args = {}) {
               ...keyboardButton(o),
               dataset: { color: o.color },
               text: o.title,
-              onclick: () => selectOccurrence(o),
+              onclick: () => void openOccurrence(o),
             }),
           ),
         );
@@ -1183,7 +1222,7 @@ export async function mount(container, ctx, args = {}) {
             style: { top: `${topPx}px`, height: `${heightPx}px` },
             onclick: (e) => {
               e.stopPropagation();
-              selectOccurrence(occ);
+              void openOccurrence(occ);
             },
           },
           h('div', { class: 'nx-cal-timed-event-title', text: occ.title }),
@@ -1196,10 +1235,17 @@ export async function mount(container, ctx, args = {}) {
           const [startDate, startTime] = fromClock(midnight + newStart);
           const [endDate, endTime] = fromClock(midnight + newEnd);
           const patch = changedFields(occ, { startDate, startTime, endDate, endTime });
-          const rawEv = /** @type {CalendarEvent} */ (occ.rawEvent);
+          const rawEv = events.find((ev) => ev.id === occ.eventId) ?? /** @type {CalendarEvent} */ (occ.rawEvent);
           const { updated } = applyRecurringEdit(rawEv, occ.occurrenceDate, patch, 'this');
-          await eventsCol.put(updated);
+          // Before the wait: the click after a drag can store the form of the same series.
           events = events.map((ev) => (ev.id === updated.id ? updated : ev));
+          try {
+            await eventsCol.put(updated);
+          } catch (error) {
+            ctx.log.warn('Could not save the event', error);
+            void ctx.dialog.alert(t('saveFailed', { name: occ.title }));
+            return reload();
+          }
           await syncEventReminders(ctx, updated);
           renderMain();
         };
@@ -1345,7 +1391,7 @@ export async function mount(container, ctx, args = {}) {
               {
                 class: 'nx-cal-agenda-row',
                 ...keyboardButton(o),
-                onclick: () => selectOccurrence(o),
+                onclick: () => void openOccurrence(o),
               },
               h('span', { class: 'nx-cal-dot', dataset: { color: o.color } }),
               h('span', {
@@ -1363,13 +1409,13 @@ export async function mount(container, ctx, args = {}) {
     return h('div', { class: 'nx-cal-agenda' }, ...groups);
   }
 
-  function renderInspector() {
+  /** @param {Record<string, any>} [draft] */
+  function renderInspector(draft) {
     const occ = state.selectedOccurrence;
     if (!occ || occ.kind !== 'event' || !occ.rawEvent) return;
     const rawEv = occ.rawEvent;
     /** The event as it is now: it may have changed elsewhere since the form was opened. */
     const current = () => events.find((e) => e.id === rawEv.id) ?? rawEv;
-    formTouched = false;
 
     const titleInput = /** @type {HTMLInputElement} */ (
       h('input', { class: 'nx-input', type: 'text', value: occ.title, 'aria-label': t('eventTitle') })
@@ -1395,7 +1441,7 @@ export async function mount(container, ctx, args = {}) {
       h('input', { class: 'nx-input', type: 'time', value: occ.endTime })
     );
     /** Moves the end together with the start, so that the event keeps its length. */
-    let shownStart = toClock(occ.startDate, occ.startTime);
+    let shownStart = toClock(draft?.startDate || occ.startDate, draft?.startTime || occ.startTime);
     const moveEnd = () => {
       if (![startDateInput, startTimeInput, endDateInput, endTimeInput].every((input) => input.value)) return;
       const start = toClock(startDateInput.value, startTimeInput.value);
@@ -1464,13 +1510,102 @@ export async function mount(container, ctx, args = {}) {
               onClick: () => {
                 reminders = reminders.filter((x) => x !== m);
                 renderRemindersList();
+                ctx.window?.stateChanged();
               },
             }),
           ),
         ),
       );
     }
+
+    const inputs = {
+      title: titleInput,
+      calendarId: calSelect,
+      startDate: startDateInput,
+      endDate: endDateInput,
+      startTime: startTimeInput,
+      endTime: endTimeInput,
+      location: locInput,
+      description: descArea,
+      freq: recSelect,
+      until: untilInput,
+    };
+    const values = () => ({
+      ...Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value])),
+      allDay: allDayCheck.checked,
+      reminders,
+    });
+    const opened = JSON.stringify(values());
+    if (draft) {
+      for (const [key, input] of Object.entries(inputs)) input.value = draft[key];
+      allDayCheck.checked = draft.allDay;
+      reminders = draft.reminders;
+      scopeSelect.value = draft.scope;
+    }
     renderRemindersList();
+
+    /** @type {Promise<string[] | null> | null} */
+    let saving = null;
+    // Two clicks must not cut a series twice.
+    const save = () => (saving ??= store().finally(() => (saving = null)));
+    form = {
+      occ,
+      isDirty: () => JSON.stringify(values()) !== opened,
+      save,
+      draft: () => ({ ...values(), scope: scopeSelect.value }),
+    };
+
+    const closeForm = async () => {
+      if (!form?.isDirty() || (await ctx.dialog.confirm(t('confirmUnsaved')))) selectOccurrence(null);
+    };
+
+    async function store() {
+      const freq = /** @type {'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'} */ (recSelect.value);
+      const until = untilInput.value;
+      let recurrence = rawEv.recurrence;
+      if (freq === 'none') {
+        recurrence = null;
+      } else if (freq !== recurrence?.freq || until !== (recurrence.until ?? '')) {
+        // The form does not show the interval, the weekdays and the count of an imported event.
+        const {
+          until: _until,
+          count,
+          ...rule
+        } = freq === recurrence?.freq ? recurrence : { freq, interval: 1, until, count: undefined };
+        recurrence = until ? { ...rule, until } : count ? { ...rule, count } : rule;
+      }
+      const input = withValidEnd({
+        title: titleInput.value.trim() || 'Untitled',
+        calendarId: calSelect.value,
+        allDay: allDayCheck.checked,
+        startDate: startDateInput.value || occ.startDate,
+        endDate: endDateInput.value || startDateInput.value || occ.endDate,
+        startTime: startTimeInput.value || occ.startTime,
+        endTime: endTimeInput.value || occ.endTime,
+        location: locInput.value.trim(),
+        description: descArea.value,
+        recurrence,
+        reminders,
+      });
+      const patch = changedFields({ ...rawEv, ...occ }, input);
+      const scope = /** @type {'this' | 'following' | 'all'} */ (rawEv.recurrence ? scopeSelect.value : 'all');
+      const { updated, created } = applyRecurringEdit(current(), occ.occurrenceDate, patch, scope);
+      try {
+        if (created) await eventsCol.put(created);
+        await eventsCol.put(updated);
+      } catch (error) {
+        ctx.log.warn('Could not save the event', error);
+        if (created) await eventsCol.delete(created.id).catch(() => {});
+        void ctx.dialog.alert(t('saveFailed', { name: input.title }));
+        return null;
+      }
+      const stored = [updated, ...(created ? [created] : [])];
+      events = [...events.filter((e) => !stored.some(({ id }) => id === e.id)), ...stored];
+      selectOccurrence(null);
+      renderMain();
+      for (const ev of stored) await syncEventReminders(ctx, ev);
+      return stored.map((e) => e.id);
+    }
 
     replace(
       inspectorEl,
@@ -1478,7 +1613,7 @@ export async function mount(container, ctx, args = {}) {
         'div',
         { class: 'nx-cal-inspector-head' },
         h('strong', { text: t('eventTitle') }),
-        iconButton({ icon: 'x', label: t('close'), onClick: () => selectOccurrence(null) }),
+        iconButton({ icon: 'x', label: t('close'), onClick: () => void closeForm() }),
       ),
       titleInput,
       h('label', { class: 'nx-field' }, h('span', { text: t('calendar') }), calSelect),
@@ -1516,6 +1651,7 @@ export async function mount(container, ctx, args = {}) {
               if (!reminders.includes(val)) {
                 reminders.push(val);
                 renderRemindersList();
+                ctx.window?.stateChanged();
               }
             },
           }),
@@ -1531,48 +1667,7 @@ export async function mount(container, ctx, args = {}) {
           label: t('save'),
           icon: 'check',
           variant: 'primary',
-          onClick: async () => {
-            const freq = /** @type {'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'} */ (recSelect.value);
-            const until = untilInput.value;
-            let recurrence = rawEv.recurrence;
-            if (freq === 'none') {
-              recurrence = null;
-            } else if (freq !== recurrence?.freq || until !== (recurrence.until ?? '')) {
-              // The form does not show the interval, the weekdays and the count of an imported event.
-              const {
-                until: _until,
-                count,
-                ...rule
-              } = freq === recurrence?.freq ? recurrence : { freq, interval: 1, until, count: undefined };
-              recurrence = until ? { ...rule, until } : count ? { ...rule, count } : rule;
-            }
-            const form = withValidEnd({
-              title: titleInput.value.trim() || 'Untitled',
-              calendarId: calSelect.value,
-              allDay: allDayCheck.checked,
-              startDate: startDateInput.value || occ.startDate,
-              endDate: endDateInput.value || startDateInput.value || occ.endDate,
-              startTime: startTimeInput.value || occ.startTime,
-              endTime: endTimeInput.value || occ.endTime,
-              location: locInput.value.trim(),
-              description: descArea.value,
-              recurrence,
-              reminders,
-            });
-            const patch = changedFields({ ...rawEv, ...occ }, form);
-            const scope = /** @type {'this' | 'following' | 'all'} */ (rawEv.recurrence ? scopeSelect.value : 'all');
-            const { updated, created } = applyRecurringEdit(current(), occ.occurrenceDate, patch, scope);
-            await eventsCol.put(updated);
-            events = events.map((e) => (e.id === updated.id ? updated : e));
-            if (created) {
-              await eventsCol.put(created);
-              events.push(created);
-              await syncEventReminders(ctx, created);
-            }
-            await syncEventReminders(ctx, updated);
-            selectOccurrence(null);
-            renderMain();
-          },
+          onClick: () => void save(),
         }),
         button({
           label: t('delete'),
@@ -1628,13 +1723,8 @@ export async function mount(container, ctx, args = {}) {
     if (bodyEl) renderViewBody(bodyEl); // null while the app still starts
     focusOccurrence(focused);
     const occ = state.selectedOccurrence;
-    if (occ?.kind !== 'event' || formTouched || inspectorEl.contains(document.activeElement)) return;
-    const fresh = expandEventsInRange(
-      events.filter((e) => e.id === occ.rawEvent?.id),
-      occ.startDate,
-      occ.endDate,
-    );
-    selectOccurrence(fresh.find((o) => o.occurrenceDate === occ.occurrenceDate) ?? null);
+    if (occ?.kind !== 'event' || form?.isDirty() || inspectorEl.contains(document.activeElement)) return;
+    selectOccurrence(findOccurrence(occ, [occ.eventId]) ?? null);
   };
   const reloadSoon = () => {
     cancelReload?.();
@@ -1678,10 +1768,12 @@ export async function mount(container, ctx, args = {}) {
       const found = events.find((e) => e.id === selectEventId);
       if (found) {
         const occs = expandEventsInRange([found], found.startDate, found.endDate);
-        if (occs[0]) selectOccurrence(occs[0]);
+        if (occs[0]) await openOccurrence(occs[0]);
       }
     }
   }
+  const unsaved = restored.form && findOccurrence(restored.form.occurrence, [restored.form.occurrence.eventId]);
+  if (unsaved) selectOccurrence(unsaved, restored.form.input);
   // Not again after a reload.
   if (!args.restoredState) {
     await onLaunch(args);
@@ -1693,6 +1785,7 @@ export async function mount(container, ctx, args = {}) {
     onIntent: (intent) => {
       if (intent.path) void importICS(intent.path);
     },
+    canClose: async () => !form?.isDirty() || (await form.save()) !== null,
     saveState: () => ({
       view: state.view,
       cursorDate: state.cursorDate,
@@ -1701,6 +1794,7 @@ export async function mount(container, ctx, args = {}) {
       showTasksOverlay: state.showTasksOverlay,
       showTimetableOverlay: state.showTimetableOverlay,
       showHolidaysOverlay: state.showHolidaysOverlay,
+      ...(form?.isDirty() ? { form: { occurrence: { ...form.occ, rawEvent: undefined }, input: form.draft() } } : {}),
     }),
   };
 }

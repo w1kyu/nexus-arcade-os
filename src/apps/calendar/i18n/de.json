@@ -55,6 +55,7 @@
   "save": "Speichern",
   "delete": "Löschen",
   "confirmDelete": "Termin „{title}“ löschen?",
+  "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
   "close": "Schließen",
   "noEvents": "Keine Termine in diesem Zeitraum.",
   "weekPrefix": "KW",

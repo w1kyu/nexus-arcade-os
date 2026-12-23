@@ -68,4 +68,15 @@ describe('diff engine', () => {
     viewer.setValues('hello', 'world');
     expect(viewer.exportPatch()).toContain('+world');
   });
+
+  it('shows the lines of a changed block side by side', () => {
+    const { root } = createDiffViewer({ oldText: 'x\na1\na2\na3\ny', newText: 'x\nb1\nb2\ny', mode: 'split' });
+    const [left, right] = [...root.querySelectorAll('.nx-diff-split-side')].map((side) =>
+      [...side.querySelectorAll('.nx-diff-line')].map((line) =>
+        [...line.children].map((el) => el.textContent?.trim()).join(''),
+      ),
+    );
+    expect(left).toEqual(['1x', '2-a1', '3-a2', '4-a3', '5y']);
+    expect(right).toEqual(['1x', '2+b1', '3+b2', '', '4y']);
+  });
 });

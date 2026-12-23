@@ -194,6 +194,28 @@ export function createUnifiedPatch(filename, oldText, newText, oldHeader = 'a/',
 }
 
 /**
+ * Puts the first deleted line of a changed block next to the first inserted one, the second next to the second, …
+ * @param {ReturnType<typeof diffLines>['diff']} diff
+ */
+function pairChanges(diff) {
+  /** @type {typeof diff} */
+  const result = [];
+  for (let i = 0; i < diff.length;) {
+    let mid = i;
+    while (diff[mid]?.type === 'delete') mid++;
+    let end = mid;
+    while (diff[end]?.type === 'insert') end++;
+    if (end === i) result.push(diff[i++]);
+    for (let k = 0; i + k < mid || mid + k < end; k++) {
+      if (i + k < mid) result.push(diff[i + k]);
+      if (mid + k < end) result.push(diff[mid + k]);
+    }
+    i = Math.max(i, end);
+  }
+  return result;
+}
+
+/**
  * Creates an interactive Diff Viewer component.
  * @param {object} opts
  * @param {string} [opts.oldText]
@@ -296,7 +318,7 @@ export function createDiffViewer(opts = {}) {
     currentChangeIndex = -1;
 
     if (mode === 'split') {
-      renderSplit(diff);
+      renderSplit(pairChanges(diff));
     } else {
       renderInline(diff);
     }

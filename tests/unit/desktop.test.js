@@ -65,6 +65,14 @@ describe('desktop icons', () => {
     expect(session.data.desktopPositions).toEqual({ 'a.txt': { col: 0, row: 0 }, 'c.txt': { col: 5, row: 3 } });
   });
 
+  it('keep their places when a new file comes before them in the list', async () => {
+    const places = structuredClone(session.data.desktopPositions);
+    names.unshift('A new file.txt');
+    sys.bus.emit('session:positions-changed', { remote: true, positions: places });
+    await vi.waitFor(() => expect(icon('A new file.txt')).toBeTruthy());
+    expect(session.data.desktopPositions).toEqual({ 'A new file.txt': { col: 1, row: 0 }, ...places });
+  });
+
   it('a slow redraw does not remove what a newer one shows', async () => {
     const { list } = sys.vfs;
     const redraw = () =>

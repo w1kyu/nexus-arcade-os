@@ -171,8 +171,17 @@ export function getElementBounds(el) {
     };
   }
 
-  const w = el.width || 100;
-  const h = el.height || 100;
+  let w = el.width || 100;
+  let h = el.height || 100;
+  if (el.type === 'text') {
+    const [lines, size] = [(el.text || '').split('\n'), el.fontSize || 18];
+    // An estimate, a little wide: letters of East Asia and emoji are as wide as they are high.
+    w = Math.max(
+      ...lines.map((line) => [...line].reduce((sum, c) => sum + (c > '\u2e80' ? size : size * 0.65), 0)),
+      size,
+    );
+    h = lines.length * size * 1.3;
+  }
   return {
     minX: el.x,
     minY: el.y,

@@ -71,6 +71,15 @@ describe('Nexus Whiteboard Model', () => {
       expect(bounds.height).toBe(80);
     });
 
+    it('computes bounds for text from what is written', () => {
+      const text = (/** @type {string} */ value) =>
+        getElementBounds({ id: 't', type: 'text', x: 10, y: 20, fontSize: 20, text: value });
+      expect(text('A sentence that is much longer than a small box').width).toBeGreaterThan(400);
+      expect(text('Hi').width).toBeLessThan(40);
+      expect(text('1\n2\n3\n4\n5\n6').maxY).toBeGreaterThan(20 + 6 * 20);
+      expect(text('漢字漢字').width).toBe(80);
+    });
+
     it('computes bounds for pen strokes', () => {
       const stroke = {
         id: 'p1',

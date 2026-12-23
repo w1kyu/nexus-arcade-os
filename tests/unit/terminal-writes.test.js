@@ -56,13 +56,12 @@ describe('tasks', () => {
   const idOf = (out) => /** @type {RegExpMatchArray} */ (out.match(/\((\w{6})\)/))[1];
 
   it('done makes the next recurring task and moves the reminder', async () => {
-    const day = inDays(2);
+    const [day, next] = [inDays(2), inDays(9)]; // before the first command: midnight can come in between
     const added = await run('nexus.tasks', 'tasks', 'add', 'Water plants', day, '10:00', 'every week');
     expect(await jobs('nexus.tasks')).toMatchObject([
       { title: 'Water plants', nextAt: new Date(`${day}T10:00`).getTime() },
     ]);
     expect((await run('nexus.tasks', 'tasks', 'done', idOf(added.out))).status).toBe(0);
-    const next = inDays(9);
     expect((await mine('Water plants')).sort((a, b) => a.dueDate.localeCompare(b.dueDate))).toMatchObject([
       { dueDate: day, completed: true, status: 'done' },
       { dueDate: next, completed: false, status: 'todo' },
@@ -129,7 +128,8 @@ it('a finished task that is dropped on Done again keeps its completion time', as
 });
 
 it('the Tasks widget makes the next recurring task and keeps the snapshot readable for other apps', async () => {
-  const added = await run('nexus.tasks', 'tasks', 'add', 'Backup', inDays(0), 'every day');
+  const [today, tomorrow] = [inDays(0), inDays(1)]; // before the first command: midnight can come in between
+  const added = await run('nexus.tasks', 'tasks', 'add', 'Backup', today, 'every day');
   expect(added.status).toBe(0);
   const { mount } = await import('../../src/apps/tasks/widget.js');
   const box = document.createElement('div');
@@ -145,8 +145,8 @@ it('the Tasks widget makes the next recurring task and keeps the snapshot readab
   await vi.waitFor(async () => {
     const all = (await (await records('nexus.tasks', 'tasks')).all()).filter((x) => x.title === 'Backup');
     expect(all.map((x) => [x.dueDate, x.completed]).sort()).toEqual([
-      [inDays(0), true],
-      [inDays(1), false],
+      [today, true],
+      [tomorrow, false],
     ]);
   });
   await new Promise((r) => setTimeout(r, 200));

@@ -2,7 +2,7 @@
 // Overview: thumbnails of the current workspace's windows, a strip of workspaces (click to
 // switch, drop windows onto them, add, rename), and type-to-search apps. Opens with
 // Mod+Shift+Space (or Mod+Tab where the browser passes it) and from the top-left hot corner.
-import { focusedElement, h, icon, replace } from '../../ui/dom.js';
+import { focusedElement, h, icon, replace, replaceKeepFocus } from '../../ui/dom.js';
 import { closeMenus } from '../../ui/menu.js';
 import { openModal, trapFocus } from '../../ui/overlay.js';
 import { appIcon } from '../app-icon.js';
@@ -14,10 +14,10 @@ import { windowThumb } from './thumb.js';
 export function createOverview(shell) {
   const sys = shell.system();
   const { t, wm } = shell;
-  const strip = h('div', { class: 'nx-ov-strip', role: 'list' });
+  const strip = h('div', { class: 'nx-ov-strip' });
   const search = h('input', { class: 'nx-input nx-ov-search', type: 'search', autocomplete: 'off' });
-  const grid = h('div', { class: 'nx-ov-grid', role: 'list' });
-  const apps = h('div', { class: 'nx-ov-apps', role: 'list' });
+  const grid = h('div', { class: 'nx-ov-grid' });
+  const apps = h('div', { class: 'nx-ov-apps' });
   const root = h(
     'div',
     { class: 'nx-overview', role: 'dialog', 'aria-modal': 'true', hidden: true },
@@ -53,6 +53,9 @@ export function createOverview(shell) {
     if (!isOpen()) return;
     root.hidden = true;
     previousFocus?.focus?.({ preventScroll: true });
+    // That element is gone when its window was closed from here.
+    const id = wm.focusedId();
+    if (id && document.activeElement !== previousFocus) wm.focus(id);
   }
 
   function render() {
@@ -62,7 +65,7 @@ export function createOverview(shell) {
   }
 
   function renderStrip() {
-    replace(
+    replaceKeepFocus(
       strip,
       ...wm.workspaces.map((ws) => {
         const card = h(
@@ -70,7 +73,6 @@ export function createOverview(shell) {
           {
             class: `nx-ov-ws${ws.current ? ' is-current' : ''}`,
             type: 'button',
-            role: 'listitem',
             'aria-current': ws.current ? 'true' : undefined,
             onclick: () => {
               wm.switchWorkspace(ws.index, { animate: false });
@@ -147,10 +149,11 @@ export function createOverview(shell) {
   function renderWindows() {
     const wins = wm.list().filter((w) => w.workspace === wm.current);
     if (!wins.length) {
+      if (grid.contains(document.activeElement)) search.focus(); // the last window was closed from here
       replace(grid, h('p', { class: 'nx-empty', text: t('overview.empty') }));
       return;
     }
-    replace(
+    replaceKeepFocus(
       grid,
       ...wins.map((w) => {
         const card = h(
@@ -158,7 +161,6 @@ export function createOverview(shell) {
           {
             class: 'nx-ov-win',
             type: 'button',
-            role: 'listitem',
             draggable: 'true',
             onclick: () => {
               close();
@@ -201,7 +203,6 @@ export function createOverview(shell) {
             {
               class: 'nx-launcher-tile',
               type: 'button',
-              role: 'listitem',
               onclick: () => (close(), void shell.launch(r.data.appId)),
             },
             appIcon(/** @type {any} */ (sys.registry.get(r.data.appId)), 44),

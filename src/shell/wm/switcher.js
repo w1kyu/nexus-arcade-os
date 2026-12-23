@@ -1,7 +1,7 @@
 // @ts-check
 // Window switcher: Alt+` (and Alt+Tab where the browser passes it). Hold Alt, press ` or Tab
 // to move (Shift = back), release Alt to switch. Arrow keys and clicks work too.
-import { h, replace } from '../../ui/dom.js';
+import { focusedElement, h, replace } from '../../ui/dom.js';
 import { appIcon } from '../app-icon.js';
 import { registerCommand } from '../util.js';
 import './overview.css';
@@ -27,6 +27,9 @@ export function createSwitcher(shell) {
   /** The key press that opened the switcher reaches our own handler too: skip it once. */
   let skipNext = false;
 
+  /** @type {HTMLElement | null} */
+  let previousFocus = null;
+
   const isOpen = () => !backdrop.hidden;
 
   /** @param {number} dir */
@@ -38,6 +41,8 @@ export function createSwitcher(shell) {
     backdrop.hidden = false;
     root.hidden = false;
     root.setAttribute('aria-label', t('switcher.title'));
+    list.setAttribute('aria-label', t('switcher.title'));
+    previousFocus = focusedElement();
     index = order.length > 1 ? (dir > 0 ? 1 : order.length - 1) : 0;
     skipNext = true;
     setTimeout(() => (skipNext = false));
@@ -75,10 +80,10 @@ export function createSwitcher(shell) {
         ? w.title
         : t('switcher.onWorkspace', { title: w.title, n: w.workspace + 1 })
       : '';
-    /** @type {HTMLElement | undefined} */ (list.children[index])?.scrollIntoView({
-      block: 'nearest',
-      inline: 'nearest',
-    });
+    // The focus follows the choice: that is what a screen reader reads out.
+    const item = /** @type {HTMLElement} */ (list.children[index]);
+    item.focus({ preventScroll: true });
+    item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   /** @param {number} dir */
@@ -96,6 +101,7 @@ export function createSwitcher(shell) {
   function cancel() {
     backdrop.hidden = true;
     root.hidden = true;
+    previousFocus?.focus?.({ preventScroll: true });
   }
 
   addEventListener(

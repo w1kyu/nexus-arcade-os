@@ -583,7 +583,7 @@ export class PongGame {
   }
 
   dispose() {
-    this.loop.stop();
+    this.loop.dispose();
     this.input.dispose();
   }
 }

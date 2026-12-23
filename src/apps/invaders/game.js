@@ -442,7 +442,7 @@ export class InvadersGame {
   }
 
   dispose() {
-    this.loop.stop();
+    this.loop.dispose();
     this.input.dispose();
     this.audio.dispose();
   }

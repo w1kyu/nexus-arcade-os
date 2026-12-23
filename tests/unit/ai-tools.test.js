@@ -285,6 +285,24 @@ describe('the tool card in Chat', () => {
     expect(titles.filter((x) => x === 'one' || x === 'two').sort()).toEqual(['one', 'two']);
   });
 
+  it('Regenerate removes every card of the answer', async () => {
+    await answerWith([task('one'), task('two')]);
+    vi.spyOn(chat.ai, 'chat').mockResolvedValue({ text: 'new answer' });
+    const regenerate = /** @type {HTMLButtonElement[]} */ ([
+      ...document.querySelectorAll('.nx-chat-btn-action'),
+    ]).filter((b) => b.textContent === 'Regenerate');
+    expect(regenerate).toHaveLength(1);
+    regenerate[0].click();
+    await vi.waitFor(async () => {
+      const { conversationId } = (await chat.storage.collection('messages').all()).find(
+        (m) => m.content === 'new answer',
+      );
+      const left = (await chat.storage.collection('messages').all()).filter((m) => m.conversationId === conversationId);
+      expect(left.map((m) => m.role).sort()).toEqual(['assistant', 'user']);
+    });
+    expect(cards()).toHaveLength(0);
+  });
+
   it('does not show a failed, denied or unreadable call as done', async () => {
     await answerWith([
       task('bad', { dueDate: 'tomorrow' }),

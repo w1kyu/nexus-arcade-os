@@ -167,6 +167,19 @@ test.describe('settings', () => {
       await page.keyboard.press('Escape');
     }
 
+    // "Open in Settings" ends the preview too.
+    await pressMod(page, 'k');
+    await page.keyboard.type('@Theme');
+    await page
+      .getByRole('option', { name: /^Theme/ })
+      .first()
+      .click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(html).not.toHaveAttribute('data-theme', 'custom');
+    await page.getByRole('option', { name: 'Open in Settings' }).click();
+    await expect(html).toHaveAttribute('data-theme', 'custom');
+
     await pressMod(page, 'k');
     await page.keyboard.type('Change theme');
     await page.locator('.nx-palette-item, [role="option"]').filter({ hasText: 'Change theme' }).first().click();

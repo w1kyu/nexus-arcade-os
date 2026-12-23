@@ -6,6 +6,7 @@ import { h, isForeignKey } from '../../ui/dom.js';
 
 /** @typedef {import('../../games/engine/index.js').GameAudio} GameAudio */
 /** @typedef {(key: string, values?: Record<string, unknown>) => string} Translate */
+/** @typedef {Pick<import('../../kernel/types').AppContext['timers'], 'setTimeout'>} Timers They end with the window */
 
 /**
  * 1. Classic Wait-For-Green Reaction Test
@@ -177,8 +178,9 @@ export function runAimTrainer(container, audio, onComplete) {
  * @param {GameAudio} audio
  * @param {(level: number) => void} onComplete
  * @param {Translate} t
+ * @param {Timers} timers
  */
-export function runSequenceMemory(container, audio, onComplete, t) {
+export function runSequenceMemory(container, audio, onComplete, t, timers) {
   container.innerHTML = '';
   const root = h('div', { class: 'nx-reaction-screen nx-sequence-screen' });
 
@@ -212,14 +214,14 @@ export function runSequenceMemory(container, audio, onComplete, t) {
 
   async function playSequence() {
     isPlayingSeq = true;
-    await new Promise((r) => setTimeout(r, 600));
+    await new Promise((r) => timers.setTimeout(r, 600));
 
     for (const idx of sequence) {
       pads[idx].classList.add('flash');
       audio.play('coin');
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((r) => timers.setTimeout(r, 400));
       pads[idx].classList.remove('flash');
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => timers.setTimeout(r, 200));
     }
 
     isPlayingSeq = false;
@@ -229,7 +231,7 @@ export function runSequenceMemory(container, audio, onComplete, t) {
     if (isPlayingSeq) return;
 
     pads[idx].classList.add('flash');
-    setTimeout(() => pads[idx].classList.remove('flash'), 200);
+    timers.setTimeout(() => pads[idx].classList.remove('flash'), 200);
 
     if (idx === sequence[playerStep]) {
       audio.play('blip');
@@ -253,8 +255,9 @@ export function runSequenceMemory(container, audio, onComplete, t) {
  * @param {GameAudio} audio
  * @param {(digits: number) => void} onComplete
  * @param {Translate} t
+ * @param {Timers} timers
  */
-export function runNumberMemory(container, audio, onComplete, t) {
+export function runNumberMemory(container, audio, onComplete, t, timers) {
   container.innerHTML = '';
   const root = h('div', { class: 'nx-reaction-screen' });
   container.append(root);
@@ -276,7 +279,7 @@ export function runNumberMemory(container, audio, onComplete, t) {
     `;
 
     const displayMs = 1200 + digits * 500;
-    setTimeout(() => {
+    timers.setTimeout(() => {
       promptInput(numStr);
     }, displayMs);
   }
@@ -321,8 +324,9 @@ export function runNumberMemory(container, audio, onComplete, t) {
  * @param {GameAudio} audio
  * @param {(level: number) => void} onComplete
  * @param {Translate} t
+ * @param {Timers} timers
  */
-export function runVisualMemory(container, audio, onComplete, t) {
+export function runVisualMemory(container, audio, onComplete, t, timers) {
   container.innerHTML = '';
   const root = h('div', { class: 'nx-reaction-screen nx-visual-screen' });
   container.append(root);
@@ -368,7 +372,7 @@ export function runVisualMemory(container, audio, onComplete, t) {
           if (clicked.size === targets.size) {
             canClick = false;
             level++;
-            setTimeout(startRound, 600);
+            timers.setTimeout(startRound, 600);
           }
         } else {
           canClick = false; // one mistake ends the round
@@ -378,7 +382,7 @@ export function runVisualMemory(container, audio, onComplete, t) {
           if (lives <= 0) {
             onComplete(level);
           } else {
-            setTimeout(startRound, 800);
+            timers.setTimeout(startRound, 800);
           }
         }
       });
@@ -391,7 +395,7 @@ export function runVisualMemory(container, audio, onComplete, t) {
       cells[idx].classList.add('flash');
     }
 
-    setTimeout(() => {
+    timers.setTimeout(() => {
       for (const idx of targets) {
         cells[idx].classList.remove('flash');
       }

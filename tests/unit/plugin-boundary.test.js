@@ -247,6 +247,8 @@ describe('plugins from a restored backup', () => {
     ['under another id', { id: 'other.app' }],
     ['with the system permission', { manifestData: { ...evil, permissions: ['system'] } }],
     ['with another id in the manifest', { manifestData: { ...evil, id: 'other.app' } }],
+    ['without a source', { source: undefined }],
+    ['without themes', { themes: undefined }],
   ])('do not start %s', async (_name, fields) => {
     await restoreCrafted(async (plugins) => {
       const record = await plugins.get('evil.app');

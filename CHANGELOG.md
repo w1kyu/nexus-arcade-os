@@ -58,6 +58,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - "Today" is the day on your clock in Journal, Habits, Budget, Notes (daily note), Exams, Timetable, Sudoku (daily puzzle), Chess (PGN) and `date --iso` in the Terminal. Before, it was the UTC day: in Germany, what you wrote between 0:00 and 1:00 (2:00 in summer) was stored under the day before. Entries that you have keep their date.
 - Timetable: week A or B changes at midnight, also after a clock change. Before, it changed at noon, so the "next course" could come from the wrong week. `timetable next` in the Terminal and in the palette also uses the right week. Before, it always used week A.
 - Sheets: YEAR, MONTH and DAY give the right day west of Greenwich (before, the day before), and NOW() in a cell with the date format shows the same day as TODAY().
+- Files: Undo of a new file, a new folder or a copy moves it to the trash. Before, it was deleted for good, with everything you had put into it since.
+- Terminal: an empty argument, for example `rm -r "$UNSET"`, is an error. Before, it meant the current folder. A file that `mv` or `cp` should overwrite comes back when the command fails; before, it stayed in the trash. `>>` keeps the content of a file that is not UTF-8 text.
+- Terminal: `mv` into or out of the trash works like the trash in Files. Before, a file that you moved out could not be opened or renamed in Files, and a file that you moved in could not be restored.
+- Files: a folder with ":" in its name, such as "Uni: Mathe", works like every other folder. Before, New, Paste, Up and the search did not work in it.
+- Desktop: a rename goes on when another app or tab changes a file on the desktop. Before, the half-typed name was saved. Cut and paste in place no longer renames "a.txt" to "a (2).txt".
+- Clipboard: the history also shows what you copy in another tab, and no longer overwrites it. The search works (before, typing in it did nothing), and a snippet editor that is open stays open when something is copied.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

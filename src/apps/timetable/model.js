@@ -64,6 +64,7 @@ export const COURSE_COLORS = /** @type {const} */ (['cyan', 'emerald', 'amber', 
 export function getBiweeklyWeekType(date, referenceDateStr = '2026-10-01', referenceWeek = 'A') {
   const [ry, rm, rd] = referenceDateStr.split('-').map((n) => Number.parseInt(n, 10));
   const ref = new Date(ry, (rm || 1) - 1, rd || 1, 12, 0, 0);
+  ref.setDate(ref.getDate() - ((ref.getDay() + 6) % 7)); // the Monday of that week
   // Noon to noon: every time of a day is in the same week, also after a clock change.
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0);
   const diffDays = Math.round((day.getTime() - ref.getTime()) / (24 * 60 * 60 * 1000));

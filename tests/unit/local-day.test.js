@@ -52,9 +52,9 @@ describe('models', () => {
 
   it('timetable: a day is in one week from its first to its last minute', () => {
     const week = (/** @type {number[]} */ ...d) => getBiweeklyWeekType(new Date(2026, d[0] - 1, d[1], d[2], d[3]));
-    // Thursday 8 October starts week B; the clocks go back on 25 October.
-    expect([week(10, 7, 23, 59), week(10, 8, 0, 0), week(10, 8, 23, 59)]).toEqual(['A', 'B', 'B']);
-    expect([week(10, 28, 23, 59), week(10, 29, 0, 0), week(10, 29, 23, 59)]).toEqual(['B', 'A', 'A']);
+    // Monday 5 October starts week B; the clocks go back on 25 October.
+    expect([week(10, 4, 23, 59), week(10, 5, 0, 0), week(10, 5, 23, 59)]).toEqual(['A', 'B', 'B']);
+    expect([week(10, 25, 23, 59), week(10, 26, 0, 0), week(10, 26, 23, 59)]).toEqual(['B', 'A', 'A']);
   });
 
   it('timetable: the next course is looked up on the right day around a clock change', () => {

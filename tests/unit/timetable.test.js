@@ -18,6 +18,11 @@ describe('Timetable Model', () => {
     expect(getBiweeklyWeekType(weekB, refDate, 'A')).toBe('B');
   });
 
+  it('changes the week on Monday, not on the weekday of the reference date', () => {
+    const weeks = [4, 5, 6, 7, 8, 9, 10, 11, 12].map((day) => getBiweeklyWeekType(new Date(2026, 9, day)));
+    expect(weeks.join('')).toBe('ABBBBBBBA'); // Sunday 4 to Monday 12 October
+  });
+
   it('checks course activity based on week type', () => {
     /** @type {any} */
     const courseAll = { weekType: 'all' };
@@ -139,7 +144,7 @@ describe('Timetable Model', () => {
     const ics = exportTimetableToICS(
       [
         { ...course, dayOfWeek: 2, weekType: 'all' },
-        { ...course, dayOfWeek: 2, weekType: 'B' },
+        { ...course, dayOfWeek: 2, weekType: 'A' },
       ],
       sem,
     );

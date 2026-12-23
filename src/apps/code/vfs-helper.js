@@ -139,18 +139,25 @@ export async function searchFiles(fs, rootPath, query, options = {}) {
   return results;
 }
 
+/** @param {Blob} blob */
+async function dataUrl(blob) {
+  let binary = '';
+  for (const byte of new Uint8Array(await blob.arrayBuffer())) binary += String.fromCharCode(byte);
+  return `data:${blob.type};base64,${btoa(binary)}`;
+}
+
 /**
- * Bundles a web project from VFS into an executable HTML document with Blob URLs.
+ * Bundles a web project from VFS into one executable HTML document.
  * @param {any} fs
  * @param {string} rootPath
- * @returns {Promise<{ html: string, blobUrls: string[] }>}
+ * @returns {Promise<string>}
  */
 export async function bundleWebProject(fs, rootPath) {
-  const blobUrls = [];
   const tree = await buildTree(fs, rootPath);
   const files = flattenFilePaths(tree);
 
-  const indexPath = files.find((f) => f.endsWith('/index.html') || f === `${rootPath}/index.html`);
+  const rootIndex = `${rootPath}/index.html`;
+  const indexPath = files.includes(rootIndex) ? rootIndex : files.find((f) => f.endsWith('/index.html'));
   if (!indexPath) {
     throw new Error('No index.html found in project folder');
   }
@@ -160,46 +167,22 @@ export async function bundleWebProject(fs, rootPath) {
     indexContent = '';
   }
 
-  // Create mapping from relative path to Blob URL
-  /** @type {Record<string, string>} */
-  const assetMap = {};
+  // Links count from the folder of the page.
+  const baseDir = indexPath.slice(0, -'index.html'.length);
 
+  // The preview frame has its own origin, which may not load blob: URLs of this page: the assets
+  // go into the document as data: URLs.
   for (const file of files) {
-    if (file === indexPath) continue;
-    const rel = file.startsWith(rootPath) ? file.slice(rootPath.length).replace(/^\/+/, '') : file;
-
+    if (file === indexPath || !file.startsWith(baseDir)) continue;
+    const rel = file.slice(baseDir.length).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const link = new RegExp(`(src|href)=["'](?:\\./)?${rel}["']`, 'g');
+    if (!link.test(indexContent)) continue;
     try {
-      let blob;
-      if (/\.(html|css|js|json|svg|txt|md)$/i.test(file)) {
-        const text = await fs.readFile(file, { as: 'text' });
-        let type = 'text/plain';
-        if (file.endsWith('.css')) type = 'text/css';
-        else if (file.endsWith('.js')) type = 'application/javascript';
-        else if (file.endsWith('.json')) type = 'application/json';
-        else if (file.endsWith('.html')) type = 'text/html';
-        else if (file.endsWith('.svg')) type = 'image/svg+xml';
-        blob = new Blob([text], { type });
-      } else {
-        const bin = await fs.readFile(file, { as: 'binary' });
-        let type = 'application/octet-stream';
-        if (/\.png$/i.test(file)) type = 'image/png';
-        else if (/\.jpe?g$/i.test(file)) type = 'image/jpeg';
-        else if (/\.gif$/i.test(file)) type = 'image/gif';
-        blob = new Blob([bin], { type });
-      }
-      const url = URL.createObjectURL(blob);
-      blobUrls.push(url);
-      assetMap[rel] = url;
-      assetMap[`./${rel}`] = url;
+      const url = await dataUrl(await fs.readFile(file, { as: 'blob' }));
+      indexContent = indexContent.replace(link, `$1="${url}"`);
     } catch {
       // Ignore unreadable assets
     }
-  }
-
-  // Replace links, scripts and img sources with blob URLs
-  for (const [rel, url] of Object.entries(assetMap)) {
-    const escapedRel = rel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    indexContent = indexContent.replace(new RegExp(`(src|href)=["']${escapedRel}["']`, 'g'), `$1="${url}"`);
   }
 
   // Inject console interceptor
@@ -233,5 +216,5 @@ export async function bundleWebProject(fs, rootPath) {
     indexContent = `${interceptor}\n${indexContent}`;
   }
 
-  return { html: indexContent, blobUrls };
+  return indexContent;
 }

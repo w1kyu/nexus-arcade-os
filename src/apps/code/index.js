@@ -25,9 +25,9 @@ export const commands = {
   'code.open': (ctx, args) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.code', args }),
   'code.newProject': async (ctx) => {
     const fs = /** @type {any} */ (ctx.fs);
-    const home = fs?.home || '/home';
-    const projectDir = `${home}/Projects/web-project`;
-    await fs.mkdir(projectDir).catch(() => {});
+    await fs.mkdir(`${fs.home}/Projects`, { recursive: true });
+    const projectDir = await fs.uniquePath(`${fs.home}/Projects/web-project`);
+    await fs.mkdir(projectDir);
     await fs.writeFile(
       `${projectDir}/index.html`,
       `<!DOCTYPE html>
@@ -84,7 +84,7 @@ export async function mount(container, ctx, args = {}) {
   let projectPath = args.path || `${home}/Projects`;
 
   // Ensure project path exists
-  await fs.mkdir(projectPath).catch(() => {});
+  await fs.mkdir(projectPath, { recursive: true }).catch(() => {});
 
   const root = h('div', { class: 'nx-code-app' });
 
@@ -95,8 +95,6 @@ export async function mount(container, ctx, args = {}) {
   /** @type {OpenTab | null} */
   let activeTab = null;
   const drafts = createDrafts(ctx);
-  /** @type {string[]} */
-  let activeBlobUrls = [];
   let isSplit = false;
   let cursorInfo = { line: 1, col: 1 };
 
@@ -132,14 +130,14 @@ export async function mount(container, ctx, args = {}) {
   // ─── Status Bar Updating ───────────────────────────────────────────
   function updateStatusBar() {
     statusLeft.replaceChildren(
-      h('span', icon('folder', { size: 12 }), ` ${projectPath.split('/').pop() || projectPath}`),
-      h('span', t('status.lineCol', { line: cursorInfo.line, col: cursorInfo.col })),
+      h('span', {}, icon('folder', { size: 12 }), ` ${projectPath.split('/').pop() || projectPath}`),
+      h('span', {}, t('status.lineCol', { line: cursorInfo.line, col: cursorInfo.col })),
     );
     const langDesc = activeTab ? languageFor(activeTab.name) : null;
     statusRight.replaceChildren(
-      h('span', t('status.spaces', { count: 2 })),
-      h('span', t('status.encoding')),
-      h('span', langDesc ? langDesc.name : t('status.plainText')),
+      h('span', {}, t('status.spaces', { count: 2 })),
+      h('span', {}, t('status.encoding')),
+      h('span', {}, langDesc ? langDesc.name : t('status.plainText')),
     );
   }
 
@@ -251,7 +249,7 @@ export async function mount(container, ctx, args = {}) {
           title: tab.path,
           onclick: () => selectTab(tab),
         },
-        h('span', tab.name),
+        h('span', {}, tab.name),
         tab.isDirty ? h('span', { class: 'nx-code-tab-dirty' }) : null,
         h(
           'button',
@@ -302,7 +300,12 @@ export async function mount(container, ctx, args = {}) {
     const tab = activeTab;
     if (!tab) return;
     const currentText = tab.editor.text;
-    await fs.writeFile(tab.path, currentText, { createParents: true });
+    try {
+      await fs.writeFile(tab.path, currentText, { createParents: true });
+    } catch {
+      await ctx.dialog.alert(t('dialog.saveFailed', { name: tab.name }));
+      return;
+    }
     tab.content = currentText;
     tab.isDirty = tab.editor.text !== currentText; // typed while the file was written
     keepDraft(tab);
@@ -420,8 +423,9 @@ export async function mount(container, ctx, args = {}) {
     /**
      * @param {import('./vfs-helper.js').TreeNode} node
      * @param {number} depth
+     * @param {HTMLElement} parent
      */
-    function renderTreeNode(node, depth = 0) {
+    function renderTreeNode(node, depth, parent) {
       let isExpanded = true;
       const itemEl = h(
         'div',
@@ -451,7 +455,7 @@ export async function mount(container, ctx, args = {}) {
           : h('span', { style: 'width: 12px; display: inline-block;' });
 
       const nodeIcon = icon(node.type === 'folder' ? 'folder' : 'file-code', { size: 14 });
-      itemEl.append(arrowIcon, nodeIcon, h('span', node.name));
+      itemEl.append(arrowIcon, nodeIcon, h('span', {}, node.name));
 
       // Right action buttons (delete)
       const delBtn = h(
@@ -463,7 +467,12 @@ export async function mount(container, ctx, args = {}) {
           onclick: async (/** @type {MouseEvent} */ e) => {
             e.stopPropagation();
             if (confirm(t('explorer.confirmDelete', { name: node.name }))) {
-              await fs.delete(node.path).catch(() => {});
+              await fs.trash(node.path).catch((/** @type {Error} */ err) => ctx.dialog.alert(String(err.message)));
+              if (!(await fs.exists(node.path))) {
+                // Unsaved text stays open: saving it brings the file back.
+                const gone = tabs.filter((tab) => !tab.isDirty && `${tab.path}/`.startsWith(`${node.path}/`));
+                for (const tab of gone) await closeTab(tab);
+              }
               renderExplorerView();
             }
           },
@@ -472,39 +481,53 @@ export async function mount(container, ctx, args = {}) {
       );
       itemEl.append(delBtn);
 
-      sidebarContent.append(itemEl);
+      parent.append(itemEl);
 
       let childContainer = /** @type {HTMLElement | null} */ (null);
       if (node.type === 'folder' && node.children) {
         childContainer = h('div');
         for (const child of node.children) {
-          childContainer.append(renderTreeNode(child, depth + 1));
+          renderTreeNode(child, depth + 1, childContainer);
         }
-        sidebarContent.append(childContainer);
+        parent.append(childContainer);
       }
-
-      return itemEl;
     }
 
     for (const child of tree.children) {
-      renderTreeNode(child, 0);
+      renderTreeNode(child, 0, sidebarContent);
     }
   }
 
+  /** Asks for a name in the project; returns its path, or null when cancelled or taken. */
+  async function promptNewPath(/** @type {string} */ question, /** @type {string} */ suggested) {
+    const name = prompt(question, suggested);
+    if (!name) return null;
+    const newPath = resolvePath(name.replace(/^\/+/, ''), projectPath, home);
+    if (!(await fs.exists(newPath))) return newPath;
+    await ctx.dialog.alert(t('dialog.exists', { name }));
+    return null;
+  }
+
   async function promptNewFile() {
-    const name = prompt(t('explorer.newFilePrompt'), 'index.js');
-    if (!name) return;
-    const newPath = `${projectPath}/${name.replace(/^\/+/, '')}`;
-    await fs.writeFile(newPath, '');
+    const newPath = await promptNewPath(t('explorer.newFilePrompt'), 'index.js');
+    if (!newPath) return;
+    try {
+      await fs.writeFile(newPath, '', { createParents: true });
+    } catch (err) {
+      return ctx.dialog.alert(String(err.message));
+    }
     await renderExplorerView();
     await openFile(newPath);
   }
 
   async function promptNewFolder() {
-    const name = prompt(t('explorer.newFolderPrompt'), 'src');
-    if (!name) return;
-    const newPath = `${projectPath}/${name.replace(/^\/+/, '')}`;
-    await fs.mkdir(newPath);
+    const newPath = await promptNewPath(t('explorer.newFolderPrompt'), 'src');
+    if (!newPath) return;
+    try {
+      await fs.mkdir(newPath, { recursive: true });
+    } catch (err) {
+      return ctx.dialog.alert(String(err.message));
+    }
     await renderExplorerView();
   }
 
@@ -670,14 +693,8 @@ export async function mount(container, ctx, args = {}) {
   }
 
   async function triggerWebPreview() {
-    for (const url of activeBlobUrls) {
-      URL.revokeObjectURL(url);
-    }
-    activeBlobUrls = [];
-
     try {
-      const bundle = await bundleWebProject(fs, projectPath);
-      activeBlobUrls = bundle.blobUrls;
+      const html = await bundleWebProject(fs, projectPath);
 
       const previewPane = h('div', { class: 'nx-code-preview-pane' });
       const iframe = h('iframe', {
@@ -691,7 +708,7 @@ export async function mount(container, ctx, args = {}) {
       const consoleHeader = h(
         'div',
         { class: 'nx-code-console-header' },
-        h('span', 'Preview Console'),
+        h('span', {}, 'Preview Console'),
         h('button', { class: 'nx-btn is-sm is-ghost', onclick: () => consoleLogs.replaceChildren() }, 'Clear'),
       );
       const consoleLogs = h('div', { class: 'nx-code-console-logs' });
@@ -702,19 +719,19 @@ export async function mount(container, ctx, args = {}) {
 
       // Listen for console messages from iframe
       const msgHandler = (/** @type {MessageEvent} */ e) => {
-        if (e.data && e.data.source === 'nexus-preview') {
+        if (e.source === iframe.contentWindow && e.data?.source === 'nexus-preview') {
           const logEl = h(
             'div',
             { class: `nx-code-log-entry ${e.data.type}` },
-            h('span', `[${e.data.type.toUpperCase()}]`),
-            h('span', (e.data.args || []).join(' ')),
+            h('span', {}, `[${e.data.type.toUpperCase()}]`),
+            h('span', {}, (e.data.args || []).join(' ')),
           );
           consoleLogs.append(logEl);
           consoleLogs.scrollTop = consoleLogs.scrollHeight;
         }
       };
       window.addEventListener('message', msgHandler, { signal: ctx.signal });
-      iframe.src = `data:text/html;charset=utf-8,${encodeURIComponent(bundle.html)}`;
+      iframe.src = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
     } catch (err) {
       primaryPane.replaceChildren(
         h(
@@ -781,8 +798,8 @@ export async function mount(container, ctx, args = {}) {
             h(
               'div',
               { class: `nx-code-log-entry ${log.level}` },
-              h('span', `[${log.level.toUpperCase()}]`),
-              h('span', log.message),
+              h('span', {}, `[${log.level.toUpperCase()}]`),
+              h('span', {}, log.message),
             ),
           );
         }
@@ -832,7 +849,7 @@ export async function mount(container, ctx, args = {}) {
               openFile(file);
             },
           },
-          h('span', file.split('/').pop() || file),
+          h('span', {}, file.split('/').pop() || file),
           h('span', { style: 'font-size: 11px; color: var(--text-3);' }, file.replace(projectPath, '')),
         );
         list.append(item);
@@ -926,9 +943,6 @@ export async function mount(container, ctx, args = {}) {
     unmount() {
       drafts.close();
       root.removeEventListener('keydown', keyHandler);
-      for (const url of activeBlobUrls) {
-        URL.revokeObjectURL(url);
-      }
       for (const tab of tabs) {
         tab.editor?.destroy?.();
       }

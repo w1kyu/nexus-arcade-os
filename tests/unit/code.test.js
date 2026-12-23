@@ -41,8 +41,8 @@ describe('Nexus Code - vfs-helper and history', () => {
     },
     async readFile(path, { as } = {}) {
       if (this.files[path] !== undefined) {
-        if (as === 'binary') {
-          return new TextEncoder().encode(this.files[path]);
+        if (as === 'blob') {
+          return new Blob([this.files[path]], { type: path.endsWith('.css') ? 'text/css' : 'text/javascript' });
         }
         return this.files[path];
       }
@@ -79,19 +79,14 @@ describe('Nexus Code - vfs-helper and history', () => {
     expect(regexResults[0].fileName).toBe('utils.js');
   });
 
-  it('bundleWebProject builds HTML document with blob asset replacements and console interceptor', async () => {
-    const originalCreate = URL.createObjectURL;
-    let urlCounter = 0;
-    URL.createObjectURL = (_blob) => `blob:fake-url-${++urlCounter}`;
-
-    try {
-      const bundle = await bundleWebProject(fakeFs, '/home/ada/Projects/my-app');
-      expect(bundle.html).toContain('nexus-preview');
-      expect(bundle.html).toContain('blob:fake-url-');
-      expect(bundle.blobUrls.length).toBeGreaterThan(0);
-    } finally {
-      URL.createObjectURL = originalCreate;
-    }
+  it('bundleWebProject puts the assets of the page into the document', async () => {
+    const root = '/home/ada/Projects/my-app';
+    const files = { ...fakeFs.files, [`${root}/docs/index.html`]: 'other page' };
+    const html = await bundleWebProject({ ...fakeFs, files }, root);
+    expect(html).toContain('nexus-preview');
+    expect(html).toContain('<h1>Hello</h1>');
+    expect(html).toContain(`href="data:text/css;base64,${btoa('body { color: red; }')}"`);
+    expect(html).toContain(`src="data:text/javascript;base64,${btoa("console.log('App running');")}"`);
   });
 
   it('local history manages snapshots', async () => {

@@ -291,6 +291,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Top bar: while a Focus timer runs, the app name keeps the keyboard focus. Before, it lost it every second.
 - Focus: Pause or Skip that is pressed while the phase ends does not start or skip the next phase.
 - Desktop: a new file goes to a free place. Before, it could push an icon away from its place.
+- Security: a password for a note also encrypts the text that another window or a closed browser tab kept for that note. Before, that text stayed readable in the storage, and Notes wrote it into a readable copy at the next start.
+- Notes: a note that gets a password in another browser tab asks for it here, too. Before, its text stayed on the screen, and what you typed there was lost without a word.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

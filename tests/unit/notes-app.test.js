@@ -5,7 +5,7 @@ import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 import { mount } from '../../src/apps/notes/index.js';
-import { parseFrontMatter } from '../../src/apps/notes/model.js';
+import { parseFrontMatter, serializeFrontMatter } from '../../src/apps/notes/model.js';
 
 let system;
 /** @type {any} */
@@ -45,6 +45,7 @@ const editor = () => {
 const type = (text) => editor().dispatch({ changes: { from: editor().state.doc.length, insert: text } });
 const press = (label) => /** @type {HTMLElement} */ (host.querySelector(`[aria-label="${label}"]`)).click();
 const body = async (p = path) => parseFrontMatter(await system.vfs.readText(p)).body;
+const stored = async () => JSON.stringify(await ctx.storage.kv.entries());
 const settle = (ms = 1100) => new Promise((r) => setTimeout(r, ms)); // longer than the autosave
 const notes = async () => (await system.vfs.list(`${system.vfs.home}/Documents/Notes`)).map((n) => n.name).sort();
 
@@ -208,7 +209,33 @@ describe('Notes', () => {
     expect(JSON.stringify(await ctx.storage.kv.entries())).toContain('second');
     const write = vi.spyOn(ctx.fs, 'writeFile').mockRejectedValue(new Error('No space left'));
     press('Lock note with password');
-    await vi.waitFor(() => expect(write).toHaveBeenCalled(), 5000);
-    expect(JSON.stringify(await ctx.storage.kv.entries())).not.toContain('second');
+    // The autosave can come before the password: then the first save that fails is still readable.
+    await vi.waitFor(() => expect(write.mock.lastCall?.[1]).toMatch(/^encrypted:/m), 5000);
+    expect(await stored()).not.toContain('second');
+  }, 15000);
+
+  it('locks the text that a closed window left behind with the password of its note', async () => {
+    ctx.dialog.prompt = async () => 'secret';
+    const id = `closed:${path}`;
+    const draft = { id, owner: 'a closed window', path, text: 'typed elsewhere', at: Date.now() };
+    await ctx.storage.kv.set(`draft:${id}`, draft);
+    press('Lock note with password');
+    await vi.waitFor(() => expect(host.querySelector('[aria-label="Lock now"]')).toBeTruthy(), 5000);
+    expect(await stored()).not.toContain('typed elsewhere');
+
+    const open = await system.lifecycle.launch('nexus.notes');
+    await system.lifecycle.close(open, { force: true });
+    await system.lifecycle.launch('nexus.notes'); // the next start brings it back
+    await vi.waitFor(async () => expect((await notes()).filter((n) => n.startsWith('Plan'))).toHaveLength(2), 5000);
+    const copy = (await notes()).find((n) => n.startsWith('Plan') && n !== 'Plan.md');
+    const text = await system.vfs.readText(path.replace('Plan.md', copy));
+    expect(text).not.toContain('typed elsewhere');
+    expect(await ctx.crypto.decryptText(parseFrontMatter(text).meta.encrypted, 'secret')).toBe('typed elsewhere');
+  }, 15000);
+
+  it('hides the text when another window gives the note a password', async () => {
+    const meta = { ...parseFrontMatter('').meta, encrypted: await ctx.crypto.encrypt('first', 'secret') };
+    await system.vfs.writeFile(path, serializeFrontMatter(meta, ''));
+    await vi.waitFor(() => expect(host.querySelector('input[type=password]')).toBeTruthy(), 5000);
   }, 15000);
 });

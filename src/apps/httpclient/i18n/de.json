@@ -34,6 +34,16 @@
     "corsTitle": "CORS / Browser-Netzwerk-Einschränkung",
     "corsDesc": "Der Browser hat diese Cross-Origin-Anfrage blockiert, da der Server keine CORS-Header geliefert hat. Mit curl ausführen:",
     "offlineTitle": "Offline",
-    "offlineDesc": "Sie arbeiten derzeit offline. Stellen Sie eine Internetverbindung her, um HTTP-Anfragen zu senden."
+    "offlineDesc": "Sie arbeiten derzeit offline. Stellen Sie eine Internetverbindung her, um HTTP-Anfragen zu senden.",
+    "url": "Die URL muss mit http:// oder https:// beginnen. Eine Variable wie {{baseUrl}} braucht einen Wert in der Umgebung."
+  },
+  "terminal": {
+    "unknownOption": "unbekannte Option {option}. curl kennt hier -X, -H und -d.",
+    "missingValue": "Option {option} braucht einen Wert",
+    "badHeader": "\"{header}\" ist kein Header wie \"Name: Wert\"",
+    "forbiddenHeader": "der Browser lässt den Header \"{header}\" aus einer App nicht zu",
+    "noFile": "-d kann hier keine Datei (@) lesen. Gib die Daten selbst ein.",
+    "noBody": "eine {method}-Anfrage kann im Browser keine Daten (-d) haben",
+    "oneUrl": "nur eine URL auf einmal"
   }
 }

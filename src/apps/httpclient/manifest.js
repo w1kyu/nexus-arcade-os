@@ -29,7 +29,7 @@ export default {
     {
       name: 'curl',
       description: { en: 'Send HTTP request via browser fetch', de: 'HTTP-Anfrage über Browser-Fetch senden' },
-      usage: 'curl [-X METHOD] [url]',
+      usage: 'curl [-X METHOD] [-H "Name: value"] [-d DATA] <url>',
     },
   ],
   messages: { en: () => import('./i18n/en.json'), de: () => import('./i18n/de.json') },

@@ -34,6 +34,16 @@
     "corsTitle": "CORS / Browser Network Restriction",
     "corsDesc": "The browser blocked this cross-origin request because the target server did not return CORS headers. Run with curl:",
     "offlineTitle": "Offline",
-    "offlineDesc": "You are currently working offline. Connect to the internet to send HTTP requests."
+    "offlineDesc": "You are currently working offline. Connect to the internet to send HTTP requests.",
+    "url": "The URL must start with http:// or https://. A variable such as {{baseUrl}} needs a value in the environment."
+  },
+  "terminal": {
+    "unknownOption": "unknown option {option}. curl knows -X, -H and -d here.",
+    "missingValue": "option {option} needs a value",
+    "badHeader": "\"{header}\" is not a header like \"Name: value\"",
+    "forbiddenHeader": "the browser does not let an app send the header \"{header}\"",
+    "noFile": "-d cannot read a file (@) here. Type the data itself.",
+    "noBody": "a {method} request cannot have data (-d) in a browser",
+    "oneUrl": "only one URL at a time"
   }
 }

@@ -346,7 +346,7 @@ export async function mount(container, ctx) {
       const descEl = h(
         'div',
         { class: 'nx-http-diag-desc' },
-        isCors ? t('error.corsDesc') : isOffline ? t('error.offlineDesc') : res.error.message,
+        isCors ? t('error.corsDesc') : isOffline ? t('error.offlineDesc') : errorText(res.error, t),
       );
       diagCard.append(titleEl, descEl);
 
@@ -399,31 +399,71 @@ export const commands = {
   'httpclient.new': (ctx) => ctx.commands?.execute?.('shell.launchApp', { appId: 'nexus.httpclient' }),
 };
 
+/** @param {{ type: string, message: string }} error @param {(key: string) => string} t */
+const errorText = ({ type, message }, t) => (type === 'url' ? t('error.url') : message);
+
+/** The options of curl that work here. @type {Record<string, string>} */
+const CURL_OPTIONS = { '-X': '-X', '--request': '-X', '-H': '-H', '--header': '-H', '-d': '-d', '--data': '-d' };
+
+/**
+ * Reads the arguments of curl. Throws an error with a readable text.
+ * @param {string[]} args
+ * @param {(key: string, vars?: Record<string, unknown>) => string} t
+ */
+function parseCurl(args, t) {
+  let method = '';
+  let url = '';
+  const headers = new Headers();
+  /** @type {string[]} */
+  const data = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (!arg.startsWith('-')) {
+      if (url) throw new Error(t('terminal.oneUrl'));
+      url = arg;
+      continue;
+    }
+    // "-XPOST" is the same as "-X POST".
+    const isLong = arg.startsWith('--');
+    const name = isLong ? arg : arg.slice(0, 2);
+    const option = CURL_OPTIONS[name];
+    if (!option) throw new Error(t('terminal.unknownOption', { option: arg }));
+    const value = !isLong && arg.length > 2 ? arg.slice(2) : args[++i];
+    if (value === undefined) throw new Error(t('terminal.missingValue', { option: name }));
+    if (option === '-X') {
+      method = value.toUpperCase();
+    } else if (option === '-H') {
+      const [, key, text] = /^([^:]+):\s*(.+)$/.exec(value) ?? [];
+      if (!key) throw new Error(t('terminal.badHeader', { header: value }));
+      headers.append(key, text);
+      // The browser drops some headers, such as Cookie and Host, without an error.
+      if (!new Request('http://localhost', { headers: { [key]: text } }).headers.has(key))
+        throw new Error(t('terminal.forbiddenHeader', { header: key }));
+    } else {
+      if (value.startsWith('@')) throw new Error(t('terminal.noFile'));
+      data.push(value);
+    }
+  }
+  if (!url) throw new Error('no URL specified');
+  if (data.length) {
+    method ||= 'POST';
+    if (method === 'GET' || method === 'HEAD') throw new Error(t('terminal.noBody', { method }));
+    if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/x-www-form-urlencoded');
+  }
+  return { method: method || 'GET', url, headers: Object.fromEntries(headers), body: data.join('&') };
+}
+
 export const terminal = {
-  curl: async (_ctx, io) => {
+  curl: async (ctx, io) => {
     const args = io.args || [];
     if (args.length === 0) {
-      io.err('Usage: curl [-X METHOD] <url>\n');
-      return 1;
-    }
-    let method = 'GET';
-    let url = '';
-    for (let i = 0; i < args.length; i++) {
-      if (args[i] === '-X' && args[i + 1]) {
-        method = args[i + 1].toUpperCase();
-        i++;
-      } else if (!args[i].startsWith('-')) {
-        url = args[i];
-      }
-    }
-    if (!url) {
-      io.err('curl: no URL specified\n');
+      io.err('Usage: curl [-X METHOD] [-H "Name: value"] [-d DATA] <url>\n');
       return 1;
     }
     try {
-      const res = await executeHttpRequest({ method, url });
+      const res = await executeHttpRequest(parseCurl(args, ctx.i18n.t));
       if (res.error) {
-        io.err(`curl: (${res.error.type}) ${res.error.message}\n`);
+        io.err(`curl: (${res.error.type}) ${errorText(res.error, ctx.i18n.t)}\n`);
         return 1;
       }
       io.out(`${res.body}\n`);

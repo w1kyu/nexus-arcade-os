@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Each command and terminal command that a manifest declares needs a handler, and what a terminal
 // command prints must reach the Terminal.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { builtInApps } from '../../src/apps/index.js';
 import { resolvePath } from '../../src/ui/paths.js';
 
@@ -92,5 +92,59 @@ describe('terminal commands', () => {
     expect([status, out]).toEqual([1, '']);
     expect(err).toContain('notFound');
     expect(execute).not.toHaveBeenCalled();
+  });
+});
+
+describe('curl', () => {
+  /** @type {import('vitest').Mock} */
+  let fetch;
+  beforeEach(() => vi.stubGlobal('fetch', (fetch = vi.fn(async () => new Response('answer')))));
+  afterEach(() => vi.unstubAllGlobals());
+  const url = 'https://api.example.com/items';
+  /** Runs curl and gives back what was sent. */
+  const sent = async (/** @type {string[]} */ ...args) => {
+    fetch.mockClear();
+    expect(await run('httpclient', 'curl', args)).toMatchObject({ status: 0, out: 'answer\n', err: '' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [to, { method, headers, body }] = fetch.mock.calls[0];
+    expect(to).toBe(url);
+    return { method, headers, body };
+  };
+  const form = { 'content-type': 'application/x-www-form-urlencoded' };
+
+  it('sends the method, the headers and the data', async () => {
+    expect(await sent(url)).toEqual({ method: 'GET', headers: {} });
+    expect(await sent('-X', 'delete', url)).toEqual({ method: 'DELETE', headers: {} });
+    expect(await sent('-XPUT', url)).toEqual({ method: 'PUT', headers: {} });
+    expect(await sent(url, '-d', 'a=1', '--data', 'b=2')).toEqual({ method: 'POST', headers: form, body: 'a=1&b=2' });
+    expect(await sent('-X', 'PATCH', '-H', 'Content-Type: application/json', '-H', 'X-Id:7', '-d', '{}', url)).toEqual({
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'x-id': '7' },
+      body: '{}',
+    });
+    expect(await sent('--request', 'PUT', '--header', 'Accept: text/plain', '-d-1', url)).toEqual({
+      method: 'PUT',
+      headers: { ...form, accept: 'text/plain' },
+      body: '-1',
+    });
+  });
+
+  it.each([
+    [['--compressed', url], 'terminal.unknownOption'],
+    [['-sX', 'POST', url], 'terminal.unknownOption'],
+    [[url, '-d'], 'terminal.missingValue'],
+    [['-H', 'no colon', url], 'terminal.badHeader'],
+    [['-X', 'GET', '-d', 'a=1', url], 'terminal.noBody'],
+    [['-d', '@data.json', url], 'terminal.noFile'],
+    [[url, url], 'terminal.oneUrl'],
+    [['-X', 'POST'], 'no URL'],
+    [['example.com'], 'error.url'],
+    [['/index.html'], 'error.url'],
+  ])('refuses %j and sends nothing', async (args, message) => {
+    const { status, out, err } = await run('httpclient', 'curl', args);
+    expect(status).toBe(1);
+    expect(out).toBe('');
+    expect(err).toContain(message);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

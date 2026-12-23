@@ -1139,12 +1139,22 @@ export async function mount(container, ctx, args) {
       // Format payload messages
       const chatMessages = [
         ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
-        ...messages.slice(0, -1).map((m) => {
+        ...messages.slice(0, -1).flatMap((m) => {
           let content = m.content;
           if (m.attachments && m.attachments.length > 0) {
             content += '\n\n' + m.attachments.map((a) => `[Attached File: ${a.name}]\n${a.content}`).join('\n\n');
           }
-          return { role: m.role, content };
+          if (!m.toolCall) return [{ role: m.role, content }];
+          // The model must see its own call and what became of it, or it does the same again.
+          const { id = m.id, name, args } = m.toolCall;
+          return [
+            {
+              role: m.role,
+              content,
+              tool_calls: [{ id, type: 'function', function: { name, arguments: JSON.stringify(args) } }],
+            },
+            { role: 'tool', tool_call_id: id, content: m.toolOutput ?? 'The user has not confirmed this action yet.' },
+          ];
         }),
       ];
 
@@ -1173,7 +1183,7 @@ export async function mount(container, ctx, args) {
 
       // Each tool call gets its own message with a card: the first one this message, the others a new one.
       const { conversationId, model } = assistantMsg;
-      for (const [i, { function: fn }] of (result.toolCalls ?? []).entries()) {
+      for (const [i, { id, function: fn }] of (result.toolCalls ?? []).entries()) {
         /** @type {MessageRecord} */
         const msg = i
           ? {
@@ -1188,13 +1198,13 @@ export async function mount(container, ctx, args) {
         if (i) messages.push(msg);
         try {
           // OpenAI sends the arguments as JSON text, Ollama as an object.
-          const args = typeof fn.arguments === 'string' ? JSON.parse(fn.arguments || '{}') : (fn.arguments ?? {});
-          msg.toolCall = { name: fn.name, args };
+          const args = (typeof fn.arguments === 'string' ? JSON.parse(fn.arguments || '{}') : fn.arguments) ?? {};
+          msg.toolCall = { id, name: fn.name, args };
           // Auto-execute if user selected "always allow read-only tools" and tool is read-only
           const decl = ctx.ai.tools.declarations.find((d) => d.name === fn.name);
           if (activeConv.allowReadOnlyTools && decl?.isReadOnly) await runTool(msg);
         } catch {
-          msg.toolCall = { name: fn.name, args: {} };
+          msg.toolCall = { id, name: fn.name, args: {} };
           Object.assign(msg, { toolFailed: true, toolOutput: t('tools.badArguments') });
         }
         if (i) await msgCollection.put(msg);

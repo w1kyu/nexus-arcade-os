@@ -326,6 +326,39 @@ describe('the tool card in Chat', () => {
     expect(titles.filter((x) => x === 'one' || x === 'two').sort()).toEqual(['one', 'two']);
   });
 
+  it('tells the model with the next message what became of its calls', async () => {
+    await answerWith([
+      { id: 'call_a', ...task('one') },
+      { function: { name: 'create_task', arguments: { title: 'two' } } },
+      task('three'),
+    ]);
+    button('Confirm')[0].click();
+    await vi.waitFor(() => expect(button('Confirm')).toHaveLength(2));
+    button('Deny')[0].click();
+    await vi.waitFor(() => expect(button('Confirm')).toHaveLength(1));
+    const model = vi.spyOn(chat.ai, 'chat').mockResolvedValue({ text: 'fine' });
+    model.mockClear();
+    const input = /** @type {HTMLTextAreaElement} */ (document.querySelector('.nx-chat-composer-field'));
+    input.value = 'and now?';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await vi.waitFor(() => expect(model).toHaveBeenCalled());
+    const history = /** @type {any[]} */ (model.mock.calls[0][0]).filter((m) => m.role !== 'system');
+    expect(history.map((m) => m.role).join(' ')).toBe('user assistant tool assistant tool assistant tool user');
+    const calls = history.filter((m) => m.tool_calls).map((m) => m.tool_calls[0]);
+    expect(calls[0]).toEqual({
+      id: 'call_a',
+      type: 'function',
+      function: { name: 'create_task', arguments: '{"title":"one"}' },
+    });
+    const results = history.filter((m) => m.role === 'tool');
+    expect(results.map((m) => m.tool_call_id)).toEqual(calls.map((c) => c.id));
+    expect(results.map((m) => m.content)).toEqual([
+      expect.stringContaining('Task "one" created'),
+      expect.stringContaining('denied'),
+      expect.stringContaining('not confirmed'),
+    ]);
+  });
+
   it('Regenerate removes every card of the answer', async () => {
     await answerWith([task('one'), task('two')]);
     vi.spyOn(chat.ai, 'chat').mockResolvedValue({ text: 'new answer' });

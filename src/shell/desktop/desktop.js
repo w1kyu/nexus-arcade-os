@@ -49,7 +49,9 @@ export function createDesktop(shell) {
     return { col: 0, row: 0 };
   }
 
+  let renaming = false; // a redraw would remove the input, and its blur would save the half-typed name
   async function render() {
+    if (renaming) return;
     const nodes = await sys.vfs.list(dir, { hidden: false }).catch(() => []);
     thumbUrls.forEach((u) => URL.revokeObjectURL(u));
     thumbUrls = [];
@@ -61,6 +63,7 @@ export function createDesktop(shell) {
       taken.add(key(pos));
       next.set(node.path, { el: await iconElement(node, pos), node });
     }
+    if (renaming) return;
     for (const name of Object.keys(positions)) if (!nodes.some((n) => n.name === name)) delete positions[name];
     icons = next;
     selected = new Set([...selected].filter((p) => icons.has(p)));
@@ -181,6 +184,7 @@ export function createDesktop(shell) {
     const input = h('textarea', { class: 'nx-desk-rename', rows: '2', 'aria-label': t('desktop.rename') });
     const name = entry.node.name;
     input.value = name;
+    renaming = true;
     label.replaceWith(input);
     input.focus();
     const dot = entry.node.type === 'file' && !name.endsWith(SHORTCUT_EXT) ? name.lastIndexOf('.') : -1;
@@ -202,6 +206,7 @@ export function createDesktop(shell) {
           });
         }
       }
+      renaming = false;
       await render();
       grid.focus();
     };
@@ -235,6 +240,7 @@ export function createDesktop(shell) {
   async function paste() {
     const { paths, cut } = clip.files();
     for (const from of paths) {
+      if (cut && from.slice(0, from.lastIndexOf('/')) === dir) continue; // it is here already
       const target = await sys.vfs.uniquePath(`${dir}/${from.split('/').pop()}`);
       try {
         if (cut) await sys.vfs.move(from, target);

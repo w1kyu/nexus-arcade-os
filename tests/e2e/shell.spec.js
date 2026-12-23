@@ -132,6 +132,36 @@ test.describe('desktop', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
+  test('icons: cut and paste in place keeps the name, and a new file does not end a rename', async ({ page }) => {
+    await startNexus(page);
+    await pressMod(page, 'k');
+    await page.keyboard.type('Terminal');
+    await expect(page.getByRole('option', { name: /Terminal/ }).first()).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.nx-windows .nx-window[data-app="nexus.terminal"] :focus')).toHaveCount(1);
+    const names = page.locator('.nx-desk-icon .nx-desk-label');
+    await page.keyboard.type('echo 1 > ~/Desktop/a.txt; sleep 4; echo 2 > ~/Desktop/b.txt');
+    await page.keyboard.press('Enter');
+    await expect(names).toHaveText(['a.txt']);
+    await pressMod(page, 'm');
+    await expect(welcome(page)).toBeFocused(); // the end of the minimize animation moves the focus
+
+    await page.locator('.nx-desk-icon', { hasText: 'a.txt' }).click();
+    await page.keyboard.press('F2');
+    const input = page.locator('.nx-desk-rename');
+    await input.fill('half');
+    await page.waitForTimeout(4500); // b.txt is written now
+    await expect(input).toHaveValue('half');
+    await page.keyboard.press('Escape');
+    await expect(names).toHaveText(['a.txt', 'b.txt']);
+
+    await page.locator('.nx-desk-icon', { hasText: 'a.txt' }).click();
+    await pressMod(page, 'x');
+    await pressMod(page, 'v');
+    await page.waitForTimeout(500);
+    await expect(names).toHaveText(['a.txt', 'b.txt']);
+  });
+
   for (const viewport of [
     { width: 1280, height: 720 },
     { width: 1440, height: 900 },

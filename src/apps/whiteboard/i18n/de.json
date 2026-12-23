@@ -59,6 +59,7 @@
     "use": "Vorlage verwenden"
   },
   "dialog": {
-    "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?"
+    "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
+    "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert."
   }
 }

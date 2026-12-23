@@ -1,4 +1,5 @@
 // @ts-check
+import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
@@ -35,7 +36,10 @@ export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>=} */ vars) => ctx.i18n.t(key, vars);
   const fs = /** @type {any} */ (ctx.fs);
 
-  let currentPath = /** @type {string | null} */ (args.path ?? null);
+  const restored = args.restoredState;
+  let currentPath = /** @type {string | null} */ (
+    restored ? (restored.path ?? null) : (args.intent?.path ?? args.path ?? null)
+  );
 
   let mapData = createMindmap(t('app.untitled', 'Untitled Mind Map'));
   let selectedId = 'root';
@@ -58,25 +62,29 @@ export async function mount(container, ctx, args) {
   const redoStack = [];
   const MAX_HISTORY = 100;
 
-  // Load existing file or restored state
-  if (currentPath && fs) {
+  /** @param {string} path */
+  async function readMap(path) {
+    const data = await fs.readText(path);
+    if (!/\.md$/i.test(path)) return parseMindmap(checkDocument(data, 'root'));
+    const root = importFromMarkdown(data);
+    return { ...createMindmap(root.text), root };
+  }
+
+  /** @param {string} path @param {unknown} error */
+  function openFailed(path, error) {
+    ctx.log.warn('Could not open the file', error);
+    void ctx.dialog.alert(t('dialog.openFailed', { name: path.split('/').pop() }));
+  }
+
+  // Load restored state or an existing file
+  if (restored) {
+    mapData = parseMindmap(restored.mapData);
+  } else if (currentPath) {
     try {
-      const data = await fs.readFile(currentPath);
-      if (currentPath.endsWith('.md')) {
-        mapData.root = importFromMarkdown(data);
-        mapData.title = mapData.root.text;
-      } else {
-        mapData = parseMindmap(data);
-      }
+      mapData = await readMap(currentPath);
     } catch (e) {
-      console.warn('Failed to load mindmap file:', e);
-    }
-  } else if (args.restoredState) {
-    try {
-      mapData = parseMindmap(args.restoredState.mapData);
-      currentPath = args.restoredState.path ?? null;
-    } catch {
-      mapData = createMindmap();
+      openFailed(currentPath, e);
+      currentPath = null;
     }
   }
 
@@ -769,7 +777,7 @@ export async function mount(container, ctx, args) {
     }
     if (fs) {
       mapData.metadata.modified = Date.now();
-      const content = currentPath.endsWith('.md') ? exportToMarkdown(mapData.root) : serializeMindmap(mapData);
+      const content = /\.md$/i.test(currentPath) ? exportToMarkdown(mapData.root) : serializeMindmap(mapData);
       await fs.writeFile(currentPath, content);
       updateStatus(false);
     }
@@ -914,14 +922,13 @@ export async function mount(container, ctx, args) {
     });
 
     if (ok && input.value.trim() && fs) {
-      currentPath = input.value.trim();
-      const data = await fs.readFile(currentPath);
-      if (currentPath.endsWith('.md')) {
-        mapData.root = importFromMarkdown(data);
-        mapData.title = mapData.root.text;
-      } else {
-        mapData = parseMindmap(data);
+      const path = input.value.trim();
+      try {
+        mapData = await readMap(path);
+      } catch (e) {
+        return openFailed(path, e);
       }
+      currentPath = path;
       titleInput.value = mapData.title;
       selectedId = 'root';
       updateStatus(false);

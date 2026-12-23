@@ -44,5 +44,8 @@
   "formula": {
     "fx": "fx",
     "placeholder": "Enter value or formula (e.g. =SUM(A1:B10))"
+  },
+  "dialog": {
+    "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed."
   }
 }

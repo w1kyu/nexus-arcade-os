@@ -3,7 +3,8 @@
 // KaTeX math, GFM tables/tasklists/footnotes, wiki links + backlinks, image paste/drop,
 // per-note AES-GCM encryption + auto-lock, nested folders, search/filter/sort, and import/export.
 import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, icon, iconButton, replace, replaceLong } from '../../ui/dom.js';
+import { readAnyText } from '../../ui/document.js';
+import { button, escapeHtml, h, icon, iconButton, replace, replaceLong } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdown, renderMarkdownInto } from '../../ui/markdown.js';
@@ -264,7 +265,8 @@ export async function mount(container, ctx, args = {}) {
    * @param {number} [modified]
    */
   async function readNoteEntry(path, modified) {
-    const raw = /** @type {string} */ (await fs.readFile(path, { as: 'text' }));
+    let raw = /** @type {string} */ (await fs.readFile(path, { as: 'text' }));
+    if (raw.includes('\uFFFD')) raw = await readAnyText(await fs.readFile(path, { as: 'blob' }));
     const stat = modified ? { modified } : await fs.stat(path);
     const { meta, body: diskBody } = parseFrontMatter(raw, stat?.modified ?? Date.now());
     const rel = path.slice(notesRoot.length + 1);
@@ -478,7 +480,13 @@ export async function mount(container, ctx, args = {}) {
     const active = getActiveNote();
     const baseDir = active ? parentOf(active.path) : notesRoot;
     const full = src.startsWith('/') ? src : joinPath(baseDir, src.replace(/^\.\//, ''));
-    return imageBlobUrls.get(full) ?? src;
+    let decoded = full; // other note apps write a space as %20
+    try {
+      decoded = decodeURIComponent(full);
+    } catch {
+      // A "%" that is part of the name.
+    }
+    return imageBlobUrls.get(full) ?? imageBlobUrls.get(decoded) ?? src;
   }
 
   /**
@@ -1796,12 +1804,19 @@ export async function mount(container, ctx, args = {}) {
       if (!input.files?.length) return;
       const targetDir =
         state.view === 'folder' && state.selectedFolder ? joinPath(notesRoot, state.selectedFolder) : notesRoot;
-      const files = [...input.files].filter((f) => /\.(md|markdown|txt)$/i.test(f.name));
+      // The images of a folder come along: its notes show them.
+      const files = [...input.files].filter(
+        (f) => /\.(md|markdown|txt)$/i.test(f.name) || (directory && f.type.startsWith('image/')),
+      );
       let lastPath = null;
       for (const file of files) {
-        const text = await file.text();
         const rel = file.webkitRelativePath || file.name;
-        const mdRel = rel.replace(/\.txt$/i, '.md');
+        if (file.type.startsWith('image/')) {
+          await fs.writeFile(await fs.uniquePath(joinPath(targetDir, rel)), file, { createParents: true });
+          continue;
+        }
+        const text = await readAnyText(file);
+        const mdRel = rel.replace(/\.(md|markdown|txt)$/i, '.md');
         const dest = await fs.uniquePath(joinPath(targetDir, mdRel));
         const { meta, body } = parseFrontMatter(text);
         await fs.writeFile(dest, serializeFrontMatter(meta, body), { createParents: true });
@@ -1850,7 +1865,7 @@ export async function mount(container, ctx, args = {}) {
           run: async () => {
             if (!active) return;
             const bodyHtml = await renderMarkdown(active.body, { math: true, footnotes: true, wikiLinks: true });
-            const doc = `<!doctype html>\n<html lang="${ctx.i18n.locale}"><head><meta charset="utf-8"><title>${active.title}</title></head><body>${bodyHtml}</body></html>`;
+            const doc = `<!doctype html>\n<html lang="${ctx.i18n.locale}"><head><meta charset="utf-8"><title>${escapeHtml(active.title)}</title></head><body>${bodyHtml}</body></html>`;
             fs.downloadBlob(new Blob([doc], { type: 'text/html;charset=utf-8' }), `${active.title}.html`);
           },
         },

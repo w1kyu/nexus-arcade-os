@@ -25,6 +25,11 @@ export async function readUtf8(blob) {
   }
 }
 
+/** The text of a file; one that is not UTF-8 is read as an old Windows file. @param {Blob} blob */
+export async function readAnyText(blob) {
+  return (await readUtf8(blob)) ?? new TextDecoder('windows-1252').decode(await blob.arrayBuffer());
+}
+
 /**
  * Keeps the window of a document and its file together: the window follows a rename (also of a folder
  * above the file), an unchanged document follows a change by another window, a document whose file was

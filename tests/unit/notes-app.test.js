@@ -303,4 +303,29 @@ describe('Notes', () => {
       expect(document.querySelector('.nx-menu')?.textContent).toContain(entry);
     }
   });
+
+  it('imports a folder with its images, all extensions and old Windows text', async () => {
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+    const open = (label) =>
+      [...document.querySelectorAll('button, [role=menuitem]')].find((b) => b.textContent === label);
+    open('Import').click();
+    open('Import Markdown folder').click();
+    const input = click.mock.contexts[0];
+    const file = (name, data, type = '') =>
+      Object.defineProperty(new File([data], name, { type }), 'webkitRelativePath', { value: `Trip/${name}` });
+    const files = [
+      file('A.markdown', '![](my%20pic.png)'),
+      file('B.MD', 'b'),
+      file('C.txt', new Uint8Array([0x47, 0x72, 0xfc, 0xdf, 0x65])),
+      file('my pic.png', 'png', 'image/png'),
+    ];
+    Object.defineProperty(input, 'files', { value: files });
+    input.dispatchEvent(new Event('change'));
+    const dir = `${system.vfs.home}/Documents/Notes/Trip`;
+    await vi.waitFor(() => expect(app.saveState().activePath).toBe(`${dir}/C.md`));
+    expect((await system.vfs.list(dir)).map((n) => n.name).sort()).toEqual(['A.md', 'B.md', 'C.md', 'my pic.png']);
+    expect(await body(`${dir}/C.md`)).toBe('Grüße');
+    app.onLaunch({ path: `${dir}/A.md` });
+    await vi.waitFor(() => expect(host.querySelector('.nx-markdown')?.innerHTML).toMatch(/blob:/));
+  });
 });

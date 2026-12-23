@@ -504,3 +504,23 @@ describe('Developer Tools', () => {
     await vi.waitFor(() => expect(output.value).toBe(''));
   });
 });
+
+describe('Terminal', () => {
+  it('leaves the focus in the window that a command opened', async () => {
+    const { host } = await open('nexus.terminal');
+    const other = document.body.appendChild(document.createElement('input'));
+    const input = await vi.waitFor(() => host.querySelector('[data-testid="term-input"]') ?? expect.fail());
+    const run = (line) => {
+      input.focus();
+      input.value = line;
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    };
+    run('echo first');
+    await vi.waitFor(() => expect(document.activeElement).toBe(input));
+    run('echo second');
+    other.focus();
+    await vi.waitFor(() => expect(host.textContent.match(/second/g)).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.activeElement).toBe(other);
+  });
+});

@@ -198,7 +198,8 @@ export function createSession(host, { cwd } = {}) {
       host.onTitle();
       host.stateChanged();
     }
-    focus();
+    // The command may have opened a window, or the user works in another one: leave the focus there.
+    if (el.contains(document.activeElement)) focus();
     scrollDown();
   }
 

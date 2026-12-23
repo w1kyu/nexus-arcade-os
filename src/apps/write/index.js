@@ -287,7 +287,6 @@ export async function mount(container, ctx, args) {
     h('option', { value: 'A4' }, 'A4'),
     h('option', { value: 'Letter' }, 'Letter'),
   );
-  pageSizeSelect.value = doc.settings.pageSize;
   pageSizeSelect.onchange = () => {
     doc.settings.pageSize = pageSizeSelect.value === 'Letter' ? 'Letter' : 'A4';
     applyPageSettings();
@@ -300,7 +299,6 @@ export async function mount(container, ctx, args) {
     h('option', { value: 'portrait' }, t('page.portrait', 'Portrait')),
     h('option', { value: 'landscape' }, t('page.landscape', 'Landscape')),
   );
-  orientationSelect.value = doc.settings.orientation;
   orientationSelect.onchange = () => {
     doc.settings.orientation = orientationSelect.value === 'landscape' ? 'landscape' : 'portrait';
     applyPageSettings();
@@ -314,7 +312,6 @@ export async function mount(container, ctx, args) {
     h('option', { value: 'narrow' }, t('page.narrow', 'Narrow (12.7 mm)')),
     h('option', { value: 'wide' }, t('page.wide', 'Wide (38 mm)')),
   );
-  marginsSelect.value = doc.settings.margins;
   marginsSelect.onchange = () => {
     const val = marginsSelect.value;
     doc.settings.margins = val === 'narrow' || val === 'wide' ? val : 'normal';
@@ -330,7 +327,6 @@ export async function mount(container, ctx, args) {
     h('option', { value: 'serif' }, t('page.serif')),
     h('option', { value: 'mono' }, t('page.mono')),
   );
-  fontSelect.value = doc.settings.fontFamily || 'sans';
   fontSelect.onchange = () => {
     doc.settings.fontFamily = fontSelect.value;
     applyPageSettings();
@@ -741,6 +737,10 @@ export async function mount(container, ctx, args) {
   const viewport = h('div', { class: 'nx-write-viewport' }, pageEl);
 
   function applyPageSettings() {
+    pageSizeSelect.value = doc.settings.pageSize;
+    orientationSelect.value = doc.settings.orientation;
+    marginsSelect.value = doc.settings.margins;
+    fontSelect.value = doc.settings.fontFamily || 'sans';
     pageEl.className = `nx-write-page size-${doc.settings.pageSize.toLowerCase()} ${doc.settings.orientation} margins-${doc.settings.margins} font-${doc.settings.fontFamily || 'sans'}`;
   }
   applyPageSettings();

@@ -185,4 +185,16 @@ describe('office apps', () => {
     const path = await openFile('nexus.write', 'a.txt', 'one\r\ntwo\r\n\r\nthree\r\n');
     expect(await saved($('.nx-write-page'), path)).toBe('one\ntwo\n\nthree\n');
   });
+
+  it('Write shows the page setup of the document that was opened', async () => {
+    const settings = { pageSize: 'Letter', orientation: 'landscape', margins: 'wide', fontFamily: 'mono' };
+    await openFile('nexus.write', 'a.ndoc', '{"title":"A","content":"<p>a</p>"}');
+    await system.vfs.writeFile(`${dir}/b.ndoc`, JSON.stringify({ title: 'B', content: '<p>b</p>', settings }));
+    dialog.openFile = vi.fn(async () => `${dir}/b.ndoc`);
+    $('[title=File]').click();
+    [...document.querySelectorAll('[role=menuitem]')].find((item) => item.textContent?.startsWith('Open')).click();
+    await vi.waitFor(() => expect($('.nx-write-page').textContent).toBe('b'));
+    const shown = ['Page Size', 'Orientation', 'Margins', 'Font'].map((title) => $(`select[title="${title}"]`).value);
+    expect(shown).toEqual(Object.values(settings));
+  });
 });

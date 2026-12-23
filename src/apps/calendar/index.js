@@ -256,26 +256,65 @@ export async function mount(container, ctx, args = {}) {
   }
 
   /**
-   * Sets the reminders of an event for its next occurrence, in place of those set before.
+   * Sets the reminders of an event, in place of those set before. The occurrences between two exceptions share
+   * one repeating job, so that they ring also when Calendar is closed.
    * @param {CalendarEvent} ev
    */
   async function syncEventReminders(ev) {
     await cancelEventReminders(ev.id);
-    const upcoming = expandEventsInRange([ev], formatLocalDate(), formatLocalDate(addDays(new Date(), 3660))).filter(
-      (occ) => !occ.allDay,
-    );
+    const rec = ev.recurrence;
+    const exceptions = [...(ev.exdates ?? []), ...Object.keys(ev.overrides ?? {})];
+    // shortcut: rings for 10 years, or 24 times where `sameDay` fails; opening Calendar after that sets new jobs.
+    const end = rec ? formatLocalDate(addDays(new Date(), 3660)) : '9999-12-31';
+    const upcoming = expandEventsInRange([ev], formatLocalDate(), end);
     for (const mins of ev.reminders ?? []) {
-      const fireAt = (/** @type {ExpandedOccurrence} */ occ) =>
-        new Date(`${occ.startDate}T${occ.startTime}`).getTime() - mins * 60_000;
-      const next = upcoming.find((occ) => fireAt(occ) > Date.now());
-      if (!next) continue;
-      await ctx.scheduler.schedule({
-        at: fireAt(next),
-        title: next.title,
-        body: `${next.startDate} ${next.startTime}${next.location ? ` · ${next.location}` : ''}`,
-        command: 'shell.launchApp',
-        args: { appId: 'nexus.calendar', args: { focusDate: next.startDate, selectEventId: ev.id } },
-      });
+      const fireAt = (/** @type {ExpandedOccurrence} */ occ) => {
+        const at = new Date(`${occ.startDate}T${occ.startTime}`);
+        return at.setMinutes(at.getMinutes() - mins); // on the clock, as the rules of the scheduler
+      };
+      /** The scheduler rings on the last day of a month without the 31st; those months have no event. */
+      const sameDay = (/** @type {ExpandedOccurrence} */ occ) => {
+        const day = parseLocalDate(occ.startDate);
+        const month = new Date(fireAt(occ)).getMonth();
+        return (
+          rec?.freq === 'daily' ||
+          rec?.freq === 'weekly' ||
+          (month === day.getMonth() && day.getDate() <= 28) ||
+          (rec?.freq === 'yearly' && month !== 1)
+        );
+      };
+      /** @type {Map<string, ExpandedOccurrence[]>} */
+      const groups = new Map();
+      for (const occ of upcoming) {
+        if (occ.allDay || !(fireAt(occ) > Date.now())) continue;
+        const date = occ.occurrenceDate;
+        const single = !rec || (rec.interval ?? 1) > 1000 || ev.overrides?.[date] || !sameDay(occ);
+        if (single && rec && !ev.overrides?.[date] && groups.size >= 24) continue;
+        const weekday = rec?.freq === 'weekly' ? parseLocalDate(date).getDay() : '';
+        const key = single ? date : `${exceptions.filter((d) => d < date).length}/${weekday}`;
+        if (!groups.get(key)?.push(occ)) groups.set(key, [occ]);
+      }
+      for (const occs of groups.values()) {
+        const next = occs[0];
+        const at = fireAt(next);
+        const days = Math.round(
+          (+parseLocalDate(next.startDate) - +parseLocalDate(formatLocalDate(new Date(at)))) / 86400000,
+        );
+        const day =
+          occs.length > 1
+            ? new Intl.RelativeTimeFormat(ctx.i18n.locale, { numeric: 'auto' }).format(days, 'day')
+            : next.startDate;
+        await ctx.scheduler.schedule({
+          at,
+          title: next.title,
+          body: `${day} ${next.startTime}${next.location ? ` · ${next.location}` : ''}`,
+          ...(rec && occs.length > 1
+            ? { rule: { freq: rec.freq, interval: rec.interval ?? 1, until: fireAt(occs[occs.length - 1]) } }
+            : {}),
+          command: 'shell.launchApp',
+          args: { appId: 'nexus.calendar', args: { focusDate: next.startDate, selectEventId: ev.id } },
+        });
+      }
     }
   }
 
@@ -743,7 +782,7 @@ export async function mount(container, ctx, args = {}) {
       const imported = parseICS(await ctx.fs.readText(path), 'personal');
       for (const ev of imported) {
         await eventsCol.put(ev);
-        if (ev.reminders.length) await syncEventReminders(ev);
+        await syncEventReminders(ev);
       }
       events = await eventsCol.all();
       ctx.notify({ title: t('appTitle'), body: t('importedCount', { count: imported.length }) });
@@ -1536,7 +1575,8 @@ export async function mount(container, ctx, args = {}) {
     events = await eventsCol.all();
     renderSidebar();
     // Not the header: it holds the quick-add and search boxes, and text typed there would be lost.
-    renderViewBody(/** @type {HTMLElement} */ (mainEl.querySelector('.nx-cal-body')));
+    const bodyEl = /** @type {HTMLElement | null} */ (mainEl.querySelector('.nx-cal-body'));
+    if (bodyEl) renderViewBody(bodyEl); // null while the app still starts
     const occ = state.selectedOccurrence;
     if (occ?.kind !== 'event' || formTouched || inspectorEl.contains(document.activeElement)) return;
     const fresh = expandEventsInRange(
@@ -1552,6 +1592,18 @@ export async function mount(container, ctx, args = {}) {
   };
   eventsCol.onChange(reloadSoon);
   calendarsCol.onChange(reloadSoon);
+  await loadData();
+  // Earlier versions set only one reminder for a repeating event.
+  const jobs = /** @type {any[]} */ (await ctx.scheduler.list());
+  for (const ev of events) {
+    const isSample = ev.calendarId === 'uni' && ev.createdAt === ev.updatedAt; // must not ring for a new user
+    const isOver = (ev.recurrence?.until ?? '9999') < formatLocalDate();
+    if (!ev.recurrence || !ev.reminders?.length || isSample || isOver) continue;
+    if (!jobs.some((job) => job.rule && job.args?.args?.selectEventId === ev.id)) await syncEventReminders(ev);
+  }
+  renderSidebar();
+  renderMain();
+  // Not before the first render: these need its boxes.
   onNewDay(ctx, (before) => {
     if (state.cursorDate === before) state.cursorDate = state.miniMonthDate = formatLocalDate();
     renderSidebar();
@@ -1562,10 +1614,6 @@ export async function mount(container, ctx, args = {}) {
     quickBox().value = value;
     if (typing) quickBox().focus();
   });
-
-  await loadData();
-  renderSidebar();
-  renderMain();
 
   if (args.createNew) {
     await createAndSelectEvent();

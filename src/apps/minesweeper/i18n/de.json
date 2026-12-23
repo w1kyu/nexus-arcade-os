@@ -19,9 +19,26 @@
   },
   "actions": {
     "dig": "Graben",
-    "flag": "Flagge"
+    "flag": "Flagge",
+    "new": "Neues Spiel"
   },
   "result": {
     "time": "ZEIT (SEKUNDEN)"
+  },
+  "status": {
+    "mines": "Übrige Minen",
+    "time": "Zeit in Sekunden"
+  },
+  "cell": {
+    "label": "Zeile {row}, Spalte {col}: {state}",
+    "none": "verdeckt",
+    "flag": "Flagge",
+    "question": "Fragezeichen",
+    "mine": "Mine",
+    "near": {
+      "=0": "leer",
+      "one": "{count} Mine daneben",
+      "other": "{count} Minen daneben"
+    }
   }
 }

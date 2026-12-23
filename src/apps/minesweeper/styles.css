@@ -103,8 +103,14 @@
   border-left: 2px solid var(--border);
   border-bottom: 2px solid var(--border);
   border-right: 2px solid var(--border);
+  padding: 0;
+  color: inherit;
   cursor: pointer;
   user-select: none;
+}
+
+.nx-minesweeper-cell:focus-visible {
+  z-index: 1; /* the ring lies over the next cells */
 }
 
 .nx-minesweeper-cell.revealed {

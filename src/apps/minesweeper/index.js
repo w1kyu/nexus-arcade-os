@@ -6,6 +6,7 @@ import {
   createPauseModal,
   engineLabels,
   openModal,
+  xpForScore,
 } from '../../games/engine/index.js';
 import { h, isForeignKey } from '../../ui/dom.js';
 import { DIFFICULTIES, MinesweeperBoard } from './logic.js';
@@ -32,9 +33,9 @@ export async function mount(container, ctx) {
   let isPaused = false;
 
   // Header Elements
-  const lcdMines = h('div', { class: 'nx-minesweeper-lcd' }, '010');
-  const faceBtn = h('button', { class: 'nx-minesweeper-face' }, '🙂');
-  const lcdTimer = h('div', { class: 'nx-minesweeper-lcd' }, '000');
+  const lcdMines = h('div', { class: 'nx-minesweeper-lcd', role: 'group', 'aria-label': t('status.mines') }, '010');
+  const faceBtn = h('button', { class: 'nx-minesweeper-face', 'aria-label': t('actions.new') }, '🙂');
+  const lcdTimer = h('div', { class: 'nx-minesweeper-lcd', role: 'group', 'aria-label': t('status.time') }, '000');
 
   const header = h('div', { class: 'nx-minesweeper-header' }, lcdMines, faceBtn, lcdTimer);
 
@@ -81,6 +82,27 @@ export async function mount(container, ctx) {
   const boardEl = h('div', { class: 'nx-minesweeper-board' });
   boardWrap.append(boardEl);
 
+  boardEl.addEventListener('keydown', (e) => {
+    const { row, col } = /** @type {HTMLElement} */ (e.target).dataset;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+    if (step) {
+      e.preventDefault();
+      cellAt(Number(row) + step[0], Number(col) + step[1])?.focus();
+    } else if (e.key.toLowerCase() === 'f' && !e.repeat) {
+      handleRightClick(Number(row), Number(col));
+    }
+  });
+  // Tab goes to one cell only, the last one used; the arrow keys go to the others
+  boardEl.addEventListener('focusin', (e) => {
+    for (const cell of boardEl.querySelectorAll('[tabindex="0"]')) cell.setAttribute('tabindex', '-1');
+    /** @type {HTMLElement} */ (e.target).tabIndex = 0;
+  });
+  window.addEventListener('mouseup', () => !board.gameOver && (faceBtn.textContent = '🙂'), { signal: ctx.signal });
+
+  const cellAt = (/** @type {number} */ r, /** @type {number} */ c) =>
+    /** @type {HTMLElement | null} */ (boardEl.querySelector(`[data-row="${r}"][data-col="${c}"]`));
+
   faceBtn.addEventListener('click', () => {
     startNewGame();
   });
@@ -116,9 +138,12 @@ export async function mount(container, ctx) {
     faceBtn.textContent = '🙂';
 
     const cfg = currentDiffKey === 'custom' ? customConfig : DIFFICULTIES[currentDiffKey];
+    const old = board;
     board = new MinesweeperBoard(cfg.rows, cfg.cols, cfg.mines);
     updateLcdMines();
-    renderBoard();
+    // The same cells stay, so the keyboard focus does too
+    if (old?.rows === board.rows && old.cols === board.cols) updateCellElements();
+    else renderBoard();
   }
 
   function renderBoard() {
@@ -128,7 +153,9 @@ export async function mount(container, ctx) {
 
     for (let r = 0; r < board.rows; r++) {
       for (let c = 0; c < board.cols; c++) {
-        const cellEl = h('div', {
+        const cellEl = h('button', {
+          type: 'button',
+          tabindex: r || c ? '-1' : '0',
           class: 'nx-minesweeper-cell',
           'data-row': String(r),
           'data-col': String(c),
@@ -140,13 +167,6 @@ export async function mount(container, ctx) {
             faceBtn.textContent = '😮';
           }
         });
-        window.addEventListener(
-          'mouseup',
-          () => {
-            if (!board.gameOver) faceBtn.textContent = '🙂';
-          },
-          { once: true, signal: ctx.signal },
-        );
 
         // Click / Dig
         cellEl.addEventListener('click', () => {
@@ -270,16 +290,19 @@ export async function mount(container, ctx) {
         el.className = 'nx-minesweeper-cell';
         el.removeAttribute('data-count');
         el.textContent = '';
+        let state = t(`cell.${cell.mark}`);
 
         if (cell.revealed) {
           el.classList.add('revealed');
           if (cell.mine) {
             el.textContent = '💣';
             if (cell.exploded) el.classList.add('exploded');
+            state = t('cell.mine');
           } else if (cell.adjacentMines > 0) {
             el.textContent = String(cell.adjacentMines);
             el.setAttribute('data-count', String(cell.adjacentMines));
           }
+          if (!cell.mine) state = t('cell.near', { count: cell.adjacentMines });
         } else {
           if (cell.mark === 'flag') {
             el.textContent = '🚩';
@@ -287,30 +310,42 @@ export async function mount(container, ctx) {
             el.textContent = '?';
           }
         }
+        el.setAttribute('aria-label', t('cell.label', { row: r + 1, col: c + 1, state }));
       }
     }
   }
 
-  function showGameOver(won) {
-    const finalScore = won ? Math.max(1, 1000 - secondsElapsed) : 0;
-    scores.submitScore(finalScore, currentDiffKey, { details: { time: secondsElapsed } }).then((res) => {
-      const modal = createGameOverModal({
-        labels: won ? { ...engineLabels(ctx), finalScore: t('result.time') } : engineLabels(ctx),
-        won,
-        score: won ? secondsElapsed : 0,
-        isNewHigh: res.isNewHigh,
-        rank: res.rank,
-        xpEarned: won ? (currentDiffKey === 'expert' ? 40 : currentDiffKey === 'intermediate' ? 25 : 15) : 5,
-        onRestart: () => startNewGame(),
-      });
-      openModal(root, modal);
-    });
-
+  /** @param {boolean} won */
+  async function showGameOver(won) {
     if (won && ctx?.achievements?.unlock) {
       if (currentDiffKey === 'beginner') ctx.achievements.unlock('minesweeper_win_beginner');
       if (currentDiffKey === 'intermediate') ctx.achievements.unlock('minesweeper_win_intermediate');
       if (currentDiffKey === 'expert') ctx.achievements.unlock('minesweeper_win_expert');
     }
+
+    const game = board;
+    const time = secondsElapsed;
+    const score = won ? Math.max(1, 1000 - time) : 0;
+    /** @type {{ rank?: number, isNewHigh?: boolean }} */
+    let res = {};
+    if (won) {
+      res = await scores.submitScore(score, currentDiffKey, { details: { time } });
+    } else {
+      // A lost game counts and earns XP, but it is no score
+      void ctx.achievements?.award(xpForScore(score));
+      void ctx.achievements?.stat('gamesPlayed', 1);
+    }
+    if (game !== board) return; // a new game has started since
+    const modal = createGameOverModal({
+      labels: won ? { ...engineLabels(ctx), finalScore: t('result.time') } : engineLabels(ctx),
+      won,
+      score: won ? time : 0,
+      isNewHigh: res.isNewHigh,
+      rank: res.rank,
+      xpEarned: xpForScore(score),
+      onRestart: () => startNewGame(),
+    });
+    openModal(root, modal);
   }
 
   function openCustomPrompt() {

@@ -19,9 +19,26 @@
   },
   "actions": {
     "dig": "Dig",
-    "flag": "Flag"
+    "flag": "Flag",
+    "new": "New game"
   },
   "result": {
     "time": "TIME (SECONDS)"
+  },
+  "status": {
+    "mines": "Mines left",
+    "time": "Time in seconds"
+  },
+  "cell": {
+    "label": "Row {row}, column {col}: {state}",
+    "none": "covered",
+    "flag": "flag",
+    "question": "question mark",
+    "mine": "mine",
+    "near": {
+      "=0": "empty",
+      "one": "{count} mine nearby",
+      "other": "{count} mines nearby"
+    }
   }
 }

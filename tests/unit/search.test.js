@@ -259,6 +259,15 @@ describe('search sources', () => {
     await vfs.trash('/home/ada/Desktop/tasks.txt');
     await vi.waitFor(async () => expect(await ids(search, 'dentist')).toEqual([]));
 
+    // A neighbour whose name starts the same stays findable.
+    await vfs.mkdir('/home/ada/Plan');
+    await vfs.writeFile('/home/ada/Plan/inside.txt', 'zebra');
+    await vfs.writeFile('/home/ada/Plan 2.md', 'giraffe');
+    await vi.waitFor(async () => expect(await ids(search, 'giraffe')).toEqual(['file:/home/ada/Plan 2.md']));
+    await vfs.trash('/home/ada/Plan');
+    await vi.waitFor(async () => expect(await ids(search, 'zebra')).toEqual([]));
+    expect(await ids(search, 'giraffe')).toEqual(['file:/home/ada/Plan 2.md']);
+
     registry.setEnabled('nexus.notes', false);
     await vi.waitFor(async () => expect(await ids(search, 'notes')).toEqual([]));
     sources.stop();

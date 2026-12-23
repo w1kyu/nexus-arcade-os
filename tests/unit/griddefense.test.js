@@ -138,4 +138,27 @@ describe('Grid Defense Logic', () => {
     expect(state.creeps.length).toBeGreaterThan(0);
     expect(state.creeps[0].x).toBeGreaterThan(0);
   });
+
+  it('a splash hit also reaches the creeps after one that it kills', () => {
+    const state = createGameState(0, 500, 20);
+    const creep = () => ({
+      type: 'scout',
+      x: 100,
+      y: 100,
+      hp: 1,
+      shieldHp: 0,
+      speed: 0,
+      bounty: 5,
+      score: 10,
+      pathIndex: 0,
+      waypointIndex: 1,
+    });
+    state.creeps = /** @type {any} */ ([creep(), creep(), creep()]);
+    state.projectiles = /** @type {any} */ ([
+      { x: 100, y: 100, targetX: 100, targetY: 100, speed: 400, damage: 40, splashRadius: 65, life: 1 },
+    ]);
+    stepSimulation(state, 0.001);
+    expect(state.score).toBe(30);
+    expect(state.lives).toBe(20);
+  });
 });

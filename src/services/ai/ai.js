@@ -90,7 +90,7 @@ export function createAi({ bus, store, network, log }) {
     try {
       deviceKey = await getDeviceKey(store);
       const data = /** @type {any} */ (await store.get('profiles_config'));
-      if (data && Array.isArray(data.profiles) && data.profiles.length > 0) {
+      if (data && Array.isArray(data.profiles)) {
         profiles = data.profiles;
         activeProfileId = data.activeProfileId || null;
       } else {
@@ -119,6 +119,14 @@ export function createAi({ bus, store, network, log }) {
         profiles,
         activeProfileId,
       });
+    } catch (err) {
+      log?.error('Failed to save AI configuration', err);
+    }
+  }
+
+  async function saveStats() {
+    if (!store) return;
+    try {
       await store.set('aggregate_stats', {
         totalRequests,
         totalTokensIn,
@@ -126,7 +134,7 @@ export function createAi({ bus, store, network, log }) {
         totalLatencyMs,
       });
     } catch (err) {
-      log?.error('Failed to save AI configuration', err);
+      log?.error('Failed to save AI statistics', err);
     }
   }
 
@@ -357,7 +365,7 @@ export function createAi({ bus, store, network, log }) {
         totalTokensIn += result.usage?.promptTokens || 0;
         totalTokensOut += result.usage?.completionTokens || 0;
         totalLatencyMs += result.stats?.latencyMs || 0;
-        void save();
+        void saveStats();
 
         networkTracker?.done({ status: 200 });
         return result;

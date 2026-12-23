@@ -33,6 +33,16 @@ describe('recent files', () => {
     expect(recent.list()).toEqual([]);
   });
 
+  it('leaves a change of another tab to that tab', () => {
+    const bus = createEventBus();
+    const store = memoryStore();
+    const recent = createRecentFiles({ store, bus });
+    recent.add('/home/u/a.txt');
+    store.set = vi.fn();
+    bus.emit('vfs:changed', { type: 'deleted', path: '/home/u/a.txt', nodeType: 'file', remote: true });
+    expect(store.set).not.toHaveBeenCalled();
+  });
+
   it('survives a reload', async () => {
     const store = memoryStore();
     const a = createRecentFiles({ store, bus: createEventBus() });

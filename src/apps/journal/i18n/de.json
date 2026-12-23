@@ -40,5 +40,10 @@
   "delete": "Löschen",
   "confirmDelete": "Möchtest du diesen Tagebucheintrag wirklich löschen?",
   "noEntriesYet": "Noch keine Tagebucheinträge vorhanden. Beginne mit deinem ersten Eintrag!",
-  "openApp": "Tagebuch öffnen"
+  "openApp": "Tagebuch öffnen",
+  "discard": "Verwerfen",
+  "unsavedTitle": "Diesen Eintrag speichern?",
+  "unsavedBody": "Deine letzten Änderungen sind noch nicht gespeichert.",
+  "saveFailed": "Der Eintrag konnte nicht gespeichert werden",
+  "conflictCopy": "Der Eintrag wurde anderswo geändert, daher ist dein Text jetzt ein eigener Eintrag"
 }

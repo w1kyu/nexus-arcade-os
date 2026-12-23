@@ -65,6 +65,31 @@ const entry = (id, date, content, more = {}) => ({
   updatedAt: 1,
   ...more,
 });
+/** Clicks a button of the open dialog. */
+const answer = async (label) => press(label, await find('.nx-modal', '', document));
+/** The window goes away as in a reload: nobody is asked. */
+const reload = async () => {
+  await settle();
+  await system.lifecycle.close(id, { force: true });
+  await open();
+};
+/** Everything that is stored for the Journal. */
+const stored = async () => JSON.stringify([await entries.all(), await ctx.storage.kv.entries()]);
+const encryptWith = async (password) => {
+  await press('Set Journal Password');
+  const dialog = await find('.nx-modal', '', document);
+  for (const input of dialog.querySelectorAll('input')) {
+    input.value = password;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  await press('Save', dialog);
+  await find('button', 'Lock Journal');
+};
+const unlock = async (password) => {
+  await fill('.nx-journal-lock-screen input', password);
+  await press('Unlock');
+  await find('.nx-journal-toolbar');
+};
 const contents = async () => (await entries.all()).map((e) => e.content).sort();
 
 describe('Journal', () => {
@@ -98,4 +123,86 @@ describe('Journal', () => {
     await terminal.journal(ctx, /** @type {any} */ (io('mood', '4')));
     expect(await contents()).toEqual(['', 'moved to August']);
   });
+
+  it('New Entry is empty and never replaces another entry, not even one of the same day', async () => {
+    const { formatLocalDate } = await import('../../src/ui/dates.js');
+    await entries.put(entry(formatLocalDate(), formatLocalDate(), 'first'));
+    await find('.nx-journal-markdown', 'first');
+    await press('New Entry');
+    await find('textarea');
+    expect(text()).toBe('');
+    await write('second');
+    await press('Save');
+    await find('.nx-journal-markdown', 'second');
+    expect(await contents()).toEqual(['first', 'second']);
+  });
+
+  it('typed text stays while the journal changes around it, and leaving it asks', async () => {
+    await entries.put(entry('a', '2026-08-01', 'old text'));
+    await find('.nx-journal-markdown', 'old text');
+    await press('New Entry');
+    await write('typed');
+    await entries.put(entry('b', '2026-08-02', 'from the terminal'));
+    await find('.nx-journal-entry-item', 'Title b');
+    expect(text()).toBe('typed');
+    await fill('.nx-journal-sidebar-search input', 'Title a');
+    await vi.waitFor(() => expect(host.querySelectorAll('.nx-journal-entry-item')).toHaveLength(1));
+    expect(text()).toBe('typed');
+
+    (await find('.nx-journal-entry-item', 'Title a')).click();
+    await answer('Cancel');
+    await settle();
+    expect(text()).toBe('typed');
+    const closing = app.canClose();
+    await answer('Save');
+    expect(await closing).toBe(true);
+    expect(await contents()).toEqual(['from the terminal', 'old text', 'typed']);
+  });
+
+  it('typed text comes back after a reload', async () => {
+    await entries.put(entry('a', '2026-08-01', 'old text'));
+    await find('.nx-journal-markdown', 'old text');
+    await press('Edit Entry');
+    await write('longer text');
+    await reload();
+    await vi.waitFor(() => expect(text()).toBe('longer text'));
+    await press('Save');
+    await find('.nx-journal-markdown', 'longer text');
+    expect(await contents()).toEqual(['longer text']);
+    await reload();
+    await find('.nx-journal-markdown', 'longer text');
+  });
+
+  it('keeps both texts when the entry was changed elsewhere, and a mood set elsewhere', async () => {
+    await entries.put(entry('a', '2026-08-01', 'old text'));
+    await find('.nx-journal-markdown', 'old text');
+    await press('Edit Entry');
+    await write('mine');
+    await entries.update('a', { mood: 5 });
+    await press('Save');
+    await find('.nx-journal-markdown', 'mine');
+    expect(await entries.get('a')).toMatchObject({ content: 'mine', mood: 5 });
+    await press('Edit Entry');
+    await write('mine again');
+    await entries.update('a', { content: 'theirs' });
+    await press('Save');
+    await find('.nx-journal-markdown', 'mine again');
+    expect(await contents()).toEqual(['mine again', 'theirs']);
+  });
+
+  it('with a password, typed text is never readable in the storage and comes back after unlocking', async () => {
+    await find('textarea');
+    await encryptWith('geheim');
+    await write('my secret');
+    await vi.waitFor(async () => expect(await stored()).toContain('"secret"'), 5000);
+    expect(await stored()).not.toContain('my secret');
+    await reload();
+    await unlock('geheim');
+    await vi.waitFor(() => expect(text()).toBe('my secret'));
+    await press('Lock Journal');
+    await find('.nx-journal-lock-screen');
+    expect(await stored()).not.toContain('my secret');
+    await unlock('geheim');
+    await find('.nx-journal-markdown', 'my secret');
+  }, 20000);
 });

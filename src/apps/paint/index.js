@@ -37,6 +37,21 @@ export const terminal = {
   },
 };
 
+/** The pixels of a canvas as they are now, as a PNG. @param {HTMLCanvasElement} canvas @returns {Promise<Blob>} */
+const canvasPng = (canvas) =>
+  new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Cannot encode the layer')))),
+  );
+
+/** @param {Blob} blob @returns {Promise<string>} */
+const blobToDataUrl = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(/** @type {string} */ (reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
 /**
  * Main application mount for Nexus Paint.
  * @type {import('../../kernel/types').AppModule['mount']}
@@ -88,9 +103,9 @@ export async function mount(container, ctx, args) {
   let shapeStartY = 0;
 
   // History Stack (Undo/Redo)
-  /** @type {string[]} */
+  /** @type {ReturnType<typeof snapshot>[]} */
   const undoStack = [];
-  /** @type {string[]} */
+  /** @type {ReturnType<typeof snapshot>[]} */
   const redoStack = [];
   const MAX_HISTORY = 50;
 
@@ -108,12 +123,36 @@ export async function mount(container, ctx, args) {
 
   const statusLabel = h('span', { class: 'nx-paint-status' }, '');
 
+  /** The painting for the session, and the change it belongs to. Encoding a photo takes 0.2 s, so it runs beside the drawing. */
+  let sessionDoc = '';
+  let sessionChange = 0;
+  let change = 0;
+  let encodeTimer = 0;
+  function encodeSoon() {
+    clearTimeout(encodeTimer);
+    encodeTimer = window.setTimeout(() => (isDrawing ? encodeSoon() : void encodeForSession()), 300);
+  }
+  async function encodeForSession() {
+    const at = change;
+    try {
+      const pngs = await Promise.all(layers.map(async (l) => blobToDataUrl(await canvasPng(l.canvas))));
+      if (at !== change || ctx.signal.aborted) return;
+      sessionDoc = serializePaintDoc(paintDoc(pngs));
+      sessionChange = at;
+      ctx.window?.stateChanged();
+    } catch (error) {
+      ctx.log.warn('Could not keep the painting for the next start', error);
+    }
+  }
+
   function updateStatus(dirty) {
     isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
     statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
+    change++;
     // The session keeps the unsaved work for the next start.
-    if (dirty) ctx.window?.stateChanged();
+    if (dirty) encodeSoon();
+    else sessionDoc = '';
   }
 
   /** Asks before unsaved changes are lost. */
@@ -867,19 +906,18 @@ export async function mount(container, ctx, args) {
   }
 
   // ─── History Stack ───────────────────────────────────────────────────────
-  const snapshot = () =>
-    JSON.stringify({
-      width: docWidth,
-      height: docHeight,
-      layers: layers.map((l) => ({
-        id: l.id,
-        name: l.name,
-        visible: l.visible,
-        opacity: l.opacity,
-        blendMode: l.blendMode,
-        dataUrl: l.canvas.toDataURL(),
-      })),
-    });
+  const snapshot = () => ({
+    width: docWidth,
+    height: docHeight,
+    layers: layers.map((l) => ({
+      id: l.id,
+      name: l.name,
+      visible: l.visible,
+      opacity: l.opacity,
+      blendMode: l.blendMode,
+      png: canvasPng(l.canvas).catch(() => null), // reported when the step is used
+    })),
+  });
 
   function saveHistory() {
     undoStack.push(snapshot());
@@ -890,7 +928,7 @@ export async function mount(container, ctx, args) {
 
   /** The step that still loads its images: the next one starts from its result. */
   let historyStep = Promise.resolve();
-  /** @param {string[]} from @param {string[]} to */
+  /** @param {typeof undoStack} from @param {typeof undoStack} to */
   function stepHistory(from, to) {
     historyStep = historyStep.then(async () => {
       const state = from.pop();
@@ -925,11 +963,12 @@ export async function mount(container, ctx, args) {
 
   /**
    * Shows the layers of a document. All images load first: a half loaded painting must not be saved.
-   * @param {{ width: number, height: number, layers: import('./model.js').SerializedLayer[] }} data
+   * @param {{ width: number, height: number, layers: (Omit<import('./model.js').SerializedLayer, 'dataUrl'> & { dataUrl?: string, png?: Promise<Blob | null> })[] }} data
    */
   async function restoreState(data) {
     const images = await Promise.all(
-      data.layers.map(({ dataUrl }) => {
+      data.layers.map(async ({ dataUrl, png }) => {
+        if (png) return createImageBitmap(/** @type {Blob} */ (await png));
         if (dataUrl && !dataUrl.startsWith('data:image/')) throw new Error('Not an embedded image');
         return dataUrl ? loadImage(dataUrl) : null;
       }),
@@ -950,9 +989,9 @@ export async function mount(container, ctx, args) {
     renderLayersUi();
   }
 
-  /** @param {string} json */
-  async function restoreHistory(json) {
-    await restoreState(JSON.parse(json)).catch((error) => ctx.log.warn('Could not restore the history state', error));
+  /** @param {Parameters<typeof restoreState>[0]} state */
+  async function restoreHistory(state) {
+    await restoreState(state).catch((error) => ctx.log.warn('Could not restore the history state', error));
     updateStatus(true);
   }
 
@@ -1006,7 +1045,7 @@ export async function mount(container, ctx, args) {
     const doc = parsePaintDoc(restored.paintDoc);
     docTitle = doc.title;
     titleInput.value = docTitle;
-    await restoreHistory(restored.paintDoc);
+    await restoreHistory(doc);
   } else if (currentPath) await openFile(currentPath);
 
   // ─── Adjustments / Filters ───────────────────────────────────────────────
@@ -1189,18 +1228,18 @@ export async function mount(container, ctx, args) {
       ),
     );
 
-  const paintDoc = () => ({
+  const paintDoc = (pngs = layers.map((l) => l.canvas.toDataURL())) => ({
     version: 1,
     title: docTitle,
     width: docWidth,
     height: docHeight,
-    layers: layers.map((l) => ({
+    layers: layers.map((l, i) => ({
       id: l.id,
       name: l.name,
       visible: l.visible,
       opacity: l.opacity,
       blendMode: l.blendMode,
-      dataUrl: l.canvas.toDataURL(),
+      dataUrl: pngs[i],
     })),
     metadata: { created: Date.now(), modified: Date.now() },
   });
@@ -1381,6 +1420,11 @@ export async function mount(container, ctx, args) {
 
   return {
     canClose: mayDiscard,
-    saveState: () => ({ path: currentPath, paintDoc: isDirty ? serializePaintDoc(paintDoc()) : null }),
+    saveState() {
+      if (!isDirty) return { path: currentPath, paintDoc: null };
+      // A newer state follows as soon as it is encoded; a hidden tab may not live that long.
+      const usable = sessionDoc && (sessionChange === change || !document.hidden);
+      return { path: currentPath, paintDoc: usable ? sessionDoc : serializePaintDoc(paintDoc()) };
+    },
   };
 }

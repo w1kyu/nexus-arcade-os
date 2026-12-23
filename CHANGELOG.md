@@ -220,6 +220,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Mahjong: the right wing of the Turtle layout lies next to the board. Before, one of its tiles covered half of two other tiles.
 - Notes with thousands of notes reacts at once to a click, a filter and the search. Before, each click and key drew every note of the list again (with 2,000 notes: 0.15 seconds, on a slow computer over half a second). The list now loads more notes while you scroll.
 - Budget with thousands of transactions opens and changes the account without a pause. Before, each click built the row of every transaction again. The table now loads more rows while you scroll.
+- Paint no longer stops three times per stroke on a large photo, and the undo steps no longer fill the memory (about 25 MB per stroke with a 12-megapixel photo).
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

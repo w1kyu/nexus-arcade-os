@@ -6,6 +6,7 @@
 
 export const CANVAS_W = 800;
 export const CANVAS_H = 600;
+const OFF_ROAD_SPEED = 60;
 
 /**
  * @typedef {object} TrackPoint
@@ -165,7 +166,7 @@ export function createCar(id, name, color, isAI, x, y, angle) {
     accel: isAI ? 200 : 230,
     brake: 350,
     turnRate: 3.2,
-    currentWaypoint: 0,
+    currentWaypoint: 1, // the grid is at waypoint 0, which is the finish line
     lap: 1,
     lapStartTime: 0,
     bestLap: Infinity,
@@ -245,7 +246,7 @@ export function stepRacer(state, dt, playerInput) {
 
   // 1. Update Player Car
   updatePlayerCar(state.player, dt, playerInput);
-  checkCarTrackBounds(state.player, state.track);
+  checkCarTrackBounds(state.player, dt, state.track);
   checkWaypointsAndLaps(state, state.player);
 
   // Record ghost samples for player
@@ -264,7 +265,7 @@ export function stepRacer(state, dt, playerInput) {
   for (const ai of state.aiCars) {
     if (!ai.finished) {
       updateAICar(ai, dt, state.track);
-      checkCarTrackBounds(ai, state.track);
+      checkCarTrackBounds(ai, dt, state.track);
       checkWaypointsAndLaps(state, ai);
     }
   }
@@ -342,19 +343,15 @@ function updateAICar(car, dt, track) {
   car.speed = Math.min(car.maxSpeed, car.speed + car.accel * dt);
   car.x += Math.cos(car.angle) * car.speed * dt;
   car.y += Math.sin(car.angle) * car.speed * dt;
-
-  // Advance waypoint if close
-  if (Math.hypot(dx, dy) < track.roadWidth * 0.8) {
-    car.currentWaypoint = (car.currentWaypoint + 1) % track.waypoints.length;
-  }
 }
 
 /**
  * Checks distance from centerline of track and slows car if off-road
  * @param {Car} car
+ * @param {number} dt
  * @param {TrackDef} track
  */
-function checkCarTrackBounds(car, track) {
+function checkCarTrackBounds(car, dt, track) {
   let minDist = Infinity;
   const wps = track.waypoints;
   const len = wps.length;
@@ -366,9 +363,9 @@ function checkCarTrackBounds(car, track) {
     if (d < minDist) minDist = d;
   }
 
-  // Off-road penalty
-  if (minDist > track.roadWidth) {
-    car.speed = Math.max(0, car.speed - 300 * 0.05);
+  // Off-road penalty; the car keeps enough speed to steer back
+  if (minDist > track.roadWidth && car.speed > OFF_ROAD_SPEED) {
+    car.speed = Math.max(OFF_ROAD_SPEED, car.speed - 900 * dt);
   }
 }
 
@@ -378,6 +375,15 @@ function distToSegment(px, py, x1, y1, x2, y2) {
   let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
   t = Math.max(0, Math.min(1, t));
   return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+}
+
+/**
+ * The cars from first to last
+ * @param {ReturnType<typeof createRacerState>} state
+ */
+export function rankCars(state) {
+  const gate = (/** @type {Car} */ car) => car.currentWaypoint || state.track.waypoints.length;
+  return [...state.allCars].sort((a, b) => b.lap - a.lap || gate(b) - gate(a) || a.lapStartTime - b.lapStartTime);
 }
 
 /**

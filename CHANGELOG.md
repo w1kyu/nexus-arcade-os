@@ -115,6 +115,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Pixel Runner: every level can be finished (Ascension, Double Decker and three more could not), the player stops at the edge of the level, and a finished level counts once. Before, walking off the left edge won the level, and each finish wrote about 60 scores per second.
 - Grid Defense: after a wave without a loss, "Next Wave" works at once and the credits and the score are right. Before, the button stayed off until you clicked something else. A splash shot also hits every enemy in its range.
 - Games stop while their window is minimized or on another desktop: Runner, Racer, Grid Defense, Bubbles, the arcade games, and the clocks of Sudoku, Minesweeper, Solitaire, Mahjong, Nonogram, Memory, Quiz and Typing. Before, they ran on. The time in Solitaire, Mahjong, Nonogram and Typing also no longer counts a pause.
+- Racer: a race has 3 full laps, the best lap time is real, and a car that leaves the road can drive back. Before, the first lap counted after one frame, a car off the road stood still for good, and the penalty was larger on 120 and 144 Hz screens. The place is also right on the last part of a lap.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

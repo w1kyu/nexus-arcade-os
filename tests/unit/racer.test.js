@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TRACKS, createCar, createRacerState, stepRacer } from '../../src/apps/racer/logic.js';
+import { TRACKS, createCar, createRacerState, rankCars, stepRacer } from '../../src/apps/racer/logic.js';
 
 describe('Neon Racer Logic & Vehicle Dynamics', () => {
   it('defines 5 neon racing circuits with waypoints and start grids', () => {
@@ -76,5 +76,39 @@ describe('Neon Racer Logic & Vehicle Dynamics', () => {
     expect(sample.x).toBeDefined();
     expect(sample.y).toBeDefined();
     expect(sample.angle).toBeDefined();
+  });
+
+  it.each(TRACKS.map((track, i) => [track.id, i]))('counts a lap of "%s" only after a full lap', (_id, index) => {
+    const state = createRacerState(index);
+    state.started = true;
+    while (state.raceTime < 120 && state.aiCars.some((ai) => ai.lap < 3)) {
+      stepRacer(state, 1 / 60, { throttle: false, brake: false, left: false, right: false });
+    }
+    expect(state.player.lap).toBe(1);
+    for (const ai of state.aiCars) {
+      expect(ai.lap).toBeGreaterThanOrEqual(3);
+      expect(ai.bestLap).toBeGreaterThan(5);
+    }
+  });
+
+  it('lets a car drive back from off the road, at every frame rate', () => {
+    const distance = (hz) => {
+      const state = createRacerState(0);
+      state.started = true;
+      Object.assign(state.player, { x: 300, y: 300 }); // the middle of the oval
+      for (let i = 0; i < hz * 2; i++) {
+        stepRacer(state, 1 / hz, { throttle: true, brake: false, left: false, right: false });
+      }
+      return state.player.x - 300;
+    };
+    expect(distance(60)).toBeGreaterThan(80);
+    expect(distance(144)).toBeCloseTo(distance(60), -1);
+  });
+
+  it('ranks a car on the last leg of a lap before the cars behind it', () => {
+    const state = createRacerState(0);
+    state.player.currentWaypoint = 0; // the finish line is next
+    state.aiCars[0].currentWaypoint = 9;
+    expect(rankCars(state)[0]).toBe(state.player);
   });
 });

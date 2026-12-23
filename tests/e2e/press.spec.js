@@ -73,9 +73,10 @@ async function expectClick(
 ) {
   await control.hover();
   await page.waitForTimeout(600); // redraws of the start are over
+  await page.mouse.down();
+  // Only now: a widget that redraws every second could replace the control before the press.
   const el = await control.elementHandle();
   await el?.evaluate((node) => node.addEventListener('click', () => node.setAttribute('data-clicked', '')));
-  await page.mouse.down();
   await redraw();
   await page.waitForTimeout(700); // longer than the longest delay (400 ms, Files)
   await page.mouse.up();

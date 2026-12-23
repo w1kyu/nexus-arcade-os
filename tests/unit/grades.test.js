@@ -53,15 +53,15 @@ describe('Grade Tracker Model', () => {
     expect(stats.passedEcts).toBe(18);
   });
 
-  it('leaves failed and planned modules out of the average, but simulates them', () => {
+  it('leaves failed modules out of the average, but simulates them', () => {
     const base = { profileId: 'p1', semester: 1, countsTowardsFinal: true, attempt: 1, ects: 10 };
     const modules = /** @type {import('../../src/apps/grades/model.js').ModuleItem[]} */ ([
       { ...base, id: '1', name: 'A', grade: 2.0, status: 'passed' },
       { ...base, id: '2', name: 'B', grade: 5.0, status: 'failed' },
-      { ...base, id: '3', name: 'C', grade: 1.0, status: 'planned' },
+      { ...base, id: '3', name: 'C', grade: 3.0, status: 'planned' }, // the status a new module starts with
     ]);
-    expect(computeDegreeStats(modules)).toMatchObject({ average: 2, gradedEcts: 10, totalEcts: 30 });
-    expect(simulateGradeForModule(modules, '3', 1.0)).toBe(1.5);
+    expect(computeDegreeStats(modules)).toMatchObject({ average: 2.5, gradedEcts: 20, totalEcts: 30 });
+    expect(simulateGradeForModule(modules, '2', 1.0)).toBe(2);
   });
 
   it('computes module grade from partial components', () => {

@@ -85,8 +85,8 @@ export function computeModuleGradeFromPartials(partials) {
 }
 
 /**
- * Computes ECTS-weighted average for graded modules that count towards final degree. Failed and planned
- * modules do not count.
+ * Computes ECTS-weighted average for graded modules that count towards final degree. Failed modules
+ * do not count.
  * @param {ModuleItem[]} modules
  * @returns {{ average: number | null, gradedEcts: number, totalEcts: number, passedEcts: number }}
  */
@@ -101,8 +101,7 @@ export function computeDegreeStats(modules) {
     if (m.status === 'passed') {
       passedEcts += m.ects || 0;
     }
-    const isOpen = m.status === 'failed' || m.status === 'planned';
-    if (!isOpen && m.countsTowardsFinal && m.grade !== null && Number.isFinite(m.grade)) {
+    if (m.status !== 'failed' && m.countsTowardsFinal && m.grade !== null && Number.isFinite(m.grade)) {
       weightedSum += m.grade * (m.ects || 0);
       gradedEcts += m.ects || 0;
     }

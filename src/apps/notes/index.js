@@ -206,6 +206,7 @@ export async function mount(container, ctx, args = {}) {
     foldersSet.clear();
     foldersSet.add('');
 
+    const reads = []; // side by side: one after the other took a second for 2,000 notes
     for (const node of nodes.slice(1)) {
       const rel = node.path.slice(notesRoot.length + 1);
       if (node.type === 'folder') {
@@ -215,7 +216,7 @@ export async function mount(container, ctx, args = {}) {
       if (node.type === 'file' && node.name.endsWith('.md')) {
         const dirRel = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
         if (dirRel) foldersSet.add(dirRel);
-        await readNoteEntry(node.path, node.modified);
+        reads.push(readNoteEntry(node.path, node.modified));
       } else if (node.type === 'file' && node.mime?.startsWith('image/') && !imageBlobUrls.has(node.path)) {
         try {
           const blob = /** @type {Blob} */ (await fs.readFile(node.path, { as: 'blob' }));
@@ -225,6 +226,8 @@ export async function mount(container, ctx, args = {}) {
         }
       }
     }
+
+    await Promise.all(reads);
 
     for (const [path, note] of unsaved) notesMap.set(path, note); // could not be saved: keep the text
 

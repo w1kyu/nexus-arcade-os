@@ -36,8 +36,6 @@ export async function mount(container, ctx) {
   let state = createRunnerState(currentLevelIdx);
   let isEditor = false;
   let selectedEditorTile = TILE.SOLID;
-  let animId = 0;
-  let lastTime = performance.now();
   let jumpPressedThisFrame = false;
 
   const input = {
@@ -385,11 +383,11 @@ export async function mount(container, ctx) {
     }
   }
 
-  function loop(now) {
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
+  // ctx.timers pauses the loop while the window is minimized
+  ctx.timers.loop((ms) => {
+    const dt = Math.min(0.05, ms / 1000);
 
-    if (!shell.paused && !isEditor) {
+    if (!shell.paused && !isEditor && !state.player.finished) {
       input.jumpPressed = jumpPressedThisFrame;
       jumpPressedThisFrame = false;
 
@@ -428,21 +426,13 @@ export async function mount(container, ctx) {
     }
 
     render();
-    animId = requestAnimationFrame(loop);
-  }
-
-  animId = requestAnimationFrame(loop);
+  });
 
   shell.enablePause({
     onRestart: () => loadLevel(currentLevelIdx),
     onResume: () => {
-      lastTime = performance.now();
       canvas.focus();
     },
-  });
-
-  shell.onDispose(() => {
-    cancelAnimationFrame(animId);
   });
 
   loadLevel(0);

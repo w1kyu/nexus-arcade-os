@@ -3,6 +3,7 @@ import {
   BUILTIN_LEVELS,
   TILE,
   TILE_SIZE,
+  LEVEL_COLS,
   createRunnerState,
   stepRunner,
   respawnPlayer,
@@ -108,5 +109,49 @@ describe('Pixel Runner Logic & Physics', () => {
     respawnPlayer(state);
     expect(state.player.dead).toBe(false);
     expect(state.player.x).toBe(state.player.checkpoint.x);
+  });
+
+  it('stops the player at the left and right edge', () => {
+    const state = createRunnerState(0);
+    for (let i = 0; i < 60; i++) {
+      stepRunner(state, 0.02, { left: true, right: false, jump: false, jumpPressed: false });
+    }
+    expect(state.player).toMatchObject({ x: 0, finished: false, dead: false });
+    state.player.x = LEVEL_COLS * TILE_SIZE - state.player.width;
+    stepRunner(state, 0.02, { left: false, right: true, jump: false, jumpPressed: false });
+    expect(state.player.x).toBe(LEVEL_COLS * TILE_SIZE - state.player.width);
+  });
+
+  // Searches the real physics (key choices held for 5 frames) until the portal is reached
+  it.each(BUILTIN_LEVELS.map((level, i) => [level.name, i]))('level "%s" can be finished', (_name, index) => {
+    const seen = new Set();
+    let open = [createRunnerState(index)];
+    let finished = false;
+    while (open.length && !finished && seen.size < 30_000) {
+      const next = [];
+      for (const from of open) {
+        for (const [dir, jump] of [0, -1, 1].flatMap((d) => [false, true].map((j) => /** @type {const} */ ([d, j])))) {
+          const state = {
+            ...from,
+            grid: from.grid.slice(),
+            crumbling: new Map(from.crumbling),
+            player: { ...from.player },
+          };
+          const p = state.player;
+          for (let f = 0; f < 5; f++) {
+            const jumpPressed = jump && f === 0 && p.coyoteTimer > 0;
+            stepRunner(state, 1 / 60, { left: dir < 0, right: dir > 0, jump, jumpPressed });
+          }
+          finished ||= p.finished;
+          if (p.dead) continue;
+          const key = [p.x / 6, p.y / 6, p.vy / 40].map(Math.trunc).join() + p.hasKey + (p.coyoteTimer > 0);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          next.push(state);
+        }
+      }
+      open = next;
+    }
+    expect(finished).toBe(true);
   });
 });

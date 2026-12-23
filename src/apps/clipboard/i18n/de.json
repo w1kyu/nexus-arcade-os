@@ -36,7 +36,8 @@
     "titlePlaceholder": "z. B. E-Mail-Signatur",
     "shortcutPlaceholder": "z. B. ;sig",
     "bodyPlaceholder": "Vorlage mit {{date}}, {{time}} oder {{clipboard}}",
-    "untitled": "Ohne Titel"
+    "untitled": "Ohne Titel",
+    "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?"
   },
   "chars": "{count} Zeichen",
   "terminal": {

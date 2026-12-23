@@ -13,6 +13,10 @@ const en = {
   stalledBody:
     'Nexus keeps trying. Your files are not deleted. Close other Nexus tabs or restart the browser if this takes long.',
   stalledEmpty: 'Start without my files',
+  lostTitle: 'Your browser storage was closed',
+  lostBody:
+    'Nexus can no longer save changes. The browser closed its storage, for example because its data was deleted or the disk has a problem. Copy text you have not saved, then reload.',
+  lostStay: 'Stay here',
   bootSteps: {
     storage: 'Opening storage…',
     profile: 'Loading your profile…',
@@ -40,6 +44,10 @@ const de = {
   stalledBody:
     'Nexus versucht es weiter. Deine Dateien sind nicht gelöscht. Schließe andere Nexus-Tabs oder starte den Browser neu, wenn es lange dauert.',
   stalledEmpty: 'Ohne meine Dateien starten',
+  lostTitle: 'Der Browser-Speicher wurde geschlossen',
+  lostBody:
+    'Nexus kann keine Änderungen mehr speichern. Der Browser hat seinen Speicher geschlossen, zum Beispiel weil seine Daten gelöscht wurden oder der Datenträger ein Problem hat. Kopiere nicht gespeicherten Text und lade dann neu.',
+  lostStay: 'Hier bleiben',
   bootSteps: {
     storage: 'Speicher wird geöffnet …',
     profile: 'Profil wird geladen …',

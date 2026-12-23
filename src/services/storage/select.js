@@ -95,7 +95,7 @@ function safe(get) {
  * @param {number} ms
  * @returns {Promise<T>}
  */
-function withTimeout(promise, ms) {
+export function withTimeout(promise, ms) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new StallError(`timed out after ${ms} ms`)), ms);
     promise.then(

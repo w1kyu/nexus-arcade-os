@@ -46,6 +46,15 @@ export function boot(root) {
     onLog: bootScreen.log,
     beforeLogin: bootScreen.hide,
     onStorageStalled: (answered) => showStorageStalled(document.body, t, answered),
+    onStorageLost(reopened) {
+      const text = { ...t, stalledTitle: t.lostTitle, stalledBody: t.lostBody, stalledEmpty: t.lostStay };
+      // The message goes away when the storage works again, but not when it is gone for good.
+      void showStorageStalled(
+        document.body,
+        text,
+        reopened.catch(() => new Promise(() => {})),
+      );
+    },
   })
     .then(async (shell) => {
       const sys = shell.system();

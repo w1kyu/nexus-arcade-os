@@ -97,3 +97,18 @@ test('storage that does not answer shows a message, not an empty desktop', async
   await expectDesktop(page);
   await expect(page.locator('html')).toHaveAttribute('data-storage', 'indexeddb');
 });
+
+test('says so when the browser deletes its data while Nexus runs', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'needs the DevTools protocol');
+  await startNexus(page);
+  const devtools = await page.context().newCDPSession(page);
+  const origin = await page.evaluate(() => location.origin);
+  await devtools.send('Storage.clearDataForOrigin', { origin, storageTypes: 'indexeddb' });
+  const message = page.getByRole('alertdialog', { name: /storage was closed|wurde geschlossen/ });
+  await expect(message).toHaveCount(1);
+  await message.getByRole('button', { name: /Stay here|Hier bleiben/ }).click();
+  await expect(message).toBeHidden();
+
+  await page.reload();
+  await expectDesktop(page);
+});

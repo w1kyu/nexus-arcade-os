@@ -70,7 +70,8 @@ instance.unmount() + ctx.signal aborted + timers/listeners cleared
 2. Storage engine: IndexedDB → localStorage → memory (`services/storage/select.js`); a fallback
    is announced to the user. Every engine passes the same contract tests.
    When IndexedDB does not answer within 5 s, a message says so and Nexus waits; it falls back only
-   if the user chooses it.
+   if the user chooses it. When the browser closes an open database, Nexus reconnects; if that fails,
+   a message says that changes can no longer be saved.
 3. Profile: last used (or a new default profile). Each profile has its own database
    `nexus-profile-<id>`; the profile list, last profile and log live in `nexus-system`.
 4. Registry validates manifests; the profile database is opened with the stores of all services

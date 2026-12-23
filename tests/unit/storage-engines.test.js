@@ -1,5 +1,6 @@
 // One contract, three engines: IndexedDB (fake-indexeddb), localStorage (FakeStorage), memory.
-import { describe, expect, it } from 'vitest';
+import { forceCloseDatabase } from 'fake-indexeddb';
+import { describe, expect, it, vi } from 'vitest';
 import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
 import { createLocalStorageEngine } from '../../src/services/storage/engine-localstorage.js';
 import { createMemoryEngine } from '../../src/services/storage/engine-memory.js';
@@ -257,6 +258,52 @@ describe.each(Object.keys(engines))('%s engine', (kind) => {
     expect(await make().databases()).not.toContain('test');
     const fresh = await make().open('test', schema);
     expect(await fresh.count('notes')).toBe(0);
+  });
+});
+
+describe('the browser closes the IndexedDB connection', () => {
+  async function openAndLoseIt({ deleted }) {
+    /** @type {IDBDatabase[]} */
+    const connections = [];
+    const factory = {
+      open(...args) {
+        const request = indexedDB.open(...args);
+        request.addEventListener('success', () => connections.push(request.result));
+        return request;
+      },
+      deleteDatabase: (name) => indexedDB.deleteDatabase(name),
+      databases: () => indexedDB.databases(),
+    };
+    const engine = createIdbEngine({ indexedDB: factory });
+    const onClose = vi.fn((reopened) => reopened.catch(() => {}));
+    const db = await engine.open(`lost-${deleted}`, { kv: {} }, { onClose });
+    await db.put('kv', 1, 'a');
+    const connection = connections.at(-1);
+    const closed = new Promise((r) => connection.addEventListener('close', r));
+    // With the data cleared, the database is gone before the page hears of it.
+    if (deleted) {
+      connection.onversionchange = () => connection.close();
+      await createIdbEngine().deleteDatabase(db.name);
+    }
+    forceCloseDatabase(connection);
+    await closed;
+    return { engine, db, onClose };
+  }
+
+  it('connects again when the data is still there', async () => {
+    const { db, onClose } = await openAndLoseIt({ deleted: false });
+    expect(onClose).toHaveBeenCalledOnce();
+    await expect(onClose.mock.calls[0][0]).resolves.toBeTruthy();
+    await db.put('kv', 2, 'b');
+    expect(await db.getAll('kv')).toEqual([1, 2]);
+  });
+
+  it('says so when the data is gone, and does not write into a new empty database', async () => {
+    const { engine, db, onClose } = await openAndLoseIt({ deleted: true });
+    expect(onClose).toHaveBeenCalledOnce();
+    await expect(onClose.mock.calls[0][0]).rejects.toThrow();
+    await expect(db.put('kv', 2, 'b')).rejects.toThrow();
+    expect(await engine.databases()).not.toContain(db.name);
   });
 });
 

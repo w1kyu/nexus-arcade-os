@@ -34,7 +34,7 @@
     "htmlSaved": "Eigenständige HTML-Präsentation exportiert"
   },
   "dialog": {
-    "confirmNew": "Neue Präsentation erstellen? Nicht gespeicherte Änderungen gehen verloren."
+    "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?"
   },
   "editor": {
     "source": "Folien (Markdown)"

@@ -56,7 +56,7 @@
     "saved": "Exported successfully"
   },
   "dialog": {
-    "confirmNew": "Create new sprite? Any unsaved changes will be lost.",
+    "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "deleteFrameConfirm": "Delete this frame?",
     "cannotDeleteLastFrame": "You cannot delete the only frame in the animation.",
     "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed."

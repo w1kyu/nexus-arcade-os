@@ -20,23 +20,52 @@ export async function mount(container, ctx, args = {}) {
   const t = (key, fallback = '') => ctx.i18n.t(key) || fallback;
 
   let model = new SpreadsheetModel();
-  const currentFilePath = args.intent?.path ?? args.path ?? null;
+  const dialog = /** @type {any} */ (ctx.dialog);
+  const restored = args.restoredState;
+  let currentFilePath = /** @type {string | null} */ (
+    restored ? (restored.path ?? null) : (args.intent?.path ?? args.path ?? null)
+  );
+  /** The content without the open tab: what a save would change. */
+  const content = () => JSON.stringify([model.title, model.sheets]);
 
-  // Load from file if path provided
-  if (currentFilePath && ctx.fs) {
+  if (restored?.dirty) model.loadJSON(JSON.parse(restored.doc));
+  else if (currentFilePath && ctx.fs) {
     try {
-      const content = await /** @type {any} */ (ctx.fs).readText(currentFilePath);
-      if (/\.csv$/i.test(currentFilePath)) model.importCSV(model.activeSheetId, content);
-      else if (/\.tsv$/i.test(currentFilePath)) model.importTSV(model.activeSheetId, 0, 0, content);
-      else if (checkDocument(content, 'sheets').trim()) model.loadJSON(JSON.parse(content));
+      const text = await /** @type {any} */ (ctx.fs).readText(currentFilePath);
+      if (/\.csv$/i.test(currentFilePath)) model.importCSV(model.activeSheetId, text);
+      else if (/\.tsv$/i.test(currentFilePath)) model.importTSV(model.activeSheetId, 0, 0, text);
+      else if (checkDocument(text, 'sheets').trim()) model.loadJSON(JSON.parse(text));
     } catch (e) {
       ctx.log.warn('Could not open the file', e);
-      void (
-        /** @type {any} */ (ctx.dialog).alert(
-          ctx.i18n.t('dialog.openFailed', { name: currentFilePath.split('/').pop() }),
-        )
-      );
+      void dialog.alert(ctx.i18n.t('dialog.openFailed', { name: currentFilePath.split('/').pop() }));
+      currentFilePath = null;
     }
+  }
+  let savedContent = restored?.dirty ? '' : content();
+
+  function commitEdits() {
+    commitInlineEdit();
+    if (document.activeElement === formulaInput) commitFormula(formulaInput.value);
+  }
+
+  async function saveFile() {
+    commitEdits();
+    // Only .nsheet keeps formulas, formats, charts and all sheets.
+    const path = /\.nsheet$/i.test(currentFilePath ?? '')
+      ? currentFilePath
+      : await dialog.saveFile({ suggestedName: `${model.title}.nsheet` });
+    if (!path) return;
+    const saving = content();
+    try {
+      await /** @type {any} */ (ctx.fs).writeFile(path, JSON.stringify(model.toJSON()));
+    } catch (error) {
+      ctx.log.warn('Could not save the file', error);
+      void dialog.alert(ctx.i18n.t('dialog.saveFailed', { name: path.split('/').pop() }));
+      return;
+    }
+    currentFilePath = path;
+    savedContent = saving;
+    ctx.notify({ title: ctx.i18n.t('file.saved') });
   }
 
   // Active UI state
@@ -55,6 +84,11 @@ export async function mount(container, ctx, args = {}) {
 
   // Build UI
   const root = h('div', { class: 'nx-sheets', 'data-testid': 'sheets-app' });
+  root.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
+    e.preventDefault();
+    void saveFile();
+  });
 
   // 1. Toolbar
   const formatSelect = h(
@@ -75,6 +109,11 @@ export async function mount(container, ctx, args = {}) {
   const toolbar = h(
     'div',
     { class: 'nx-sheets-toolbar' },
+    h(
+      'button',
+      { class: 'nx-btn is-xs is-ghost', title: t('toolbar.save', 'Save'), onclick: () => void saveFile() },
+      icon('save'),
+    ),
     h(
       'button',
       {
@@ -321,6 +360,8 @@ export async function mount(container, ctx, args = {}) {
   }
 
   function renderGrid() {
+    // Every change ends here: the session keeps the unsaved work for the next start.
+    ctx.window?.stateChanged();
     grid.innerHTML = '';
     const sheet = model.getActiveSheet();
 
@@ -897,6 +938,15 @@ export async function mount(container, ctx, args = {}) {
   }
 
   return {
+    async canClose() {
+      commitEdits();
+      return content() === savedContent || dialog.confirm(ctx.i18n.t('dialog.confirmUnsaved'));
+    },
+    saveState: () => ({
+      doc: JSON.stringify(model.toJSON()),
+      path: currentFilePath,
+      dirty: content() !== savedContent,
+    }),
     unmount() {
       window.removeEventListener('resize', onResize);
       root.remove();

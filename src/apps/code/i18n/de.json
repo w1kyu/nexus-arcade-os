@@ -84,5 +84,8 @@
     "projectCreated": "Web-Beispielprojekt erstellt in {path}",
     "cannotReadBinary": "Binärdateien können nicht im Texteditor geöffnet werden",
     "fileDeleted": "{name} gelöscht"
+  },
+  "dialog": {
+    "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?"
   }
 }

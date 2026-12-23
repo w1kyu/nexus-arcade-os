@@ -192,8 +192,13 @@ export async function mount(container, ctx, args = {}) {
     updateStatusBar();
   }
 
+  /** Asks before unsaved changes are lost. @param {OpenTab[]} closing */
+  const mayDiscard = async (closing) =>
+    !closing.some((tab) => tab.isDirty) || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
+
   /** @param {OpenTab} tab */
-  function closeTab(tab) {
+  async function closeTab(tab) {
+    if (!(await mayDiscard([tab]))) return;
     const idx = tabs.indexOf(tab);
     if (idx === -1) return;
     tab.editor?.destroy?.();
@@ -879,6 +884,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   return {
+    canClose: () => mayDiscard(tabs),
     destroy() {
       root.removeEventListener('keydown', keyHandler);
       for (const url of activeBlobUrls) {

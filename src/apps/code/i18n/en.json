@@ -84,5 +84,8 @@
     "projectCreated": "Sample web project created in {path}",
     "cannotReadBinary": "Binary files cannot be opened in text editor",
     "fileDeleted": "Deleted {name}"
+  },
+  "dialog": {
+    "confirmUnsaved": "You have unsaved changes. Continue anyway?"
   }
 }

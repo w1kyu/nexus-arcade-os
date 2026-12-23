@@ -93,13 +93,28 @@ export function createDesktop(shell) {
       urls.forEach((u) => URL.revokeObjectURL(u));
       return renaming ? undefined : drawing;
     }
-    // Moved while the icons were made: they go where they are now.
-    for (const { el, node } of next.values()) place(el, positions[node.name]);
+    // Moved while the icons were made: they go where they are now. An icon whose place is outside of a
+    // window that became smaller shows in a free one; it goes back when the window is large again.
+    const inside = (/** @type {{ col: number, row: number }} */ p) => p.col < columns() && p.row < rows();
+    const used = new Set(
+      nodes
+        .map((n) => positions[n.name])
+        .filter(inside)
+        .map(key),
+    );
+    for (const { el, node } of next.values()) {
+      const at = inside(positions[node.name]) ? positions[node.name] : freeCell(used);
+      used.add(key(at));
+      place(el, at);
+    }
     thumbUrls.forEach((u) => URL.revokeObjectURL(u));
     thumbUrls = urls;
     icons = next;
     selected = new Set([...selected].filter((p) => icons.has(p)));
+    const focused = /** @type {HTMLElement} */ (document.activeElement);
+    const hadFocus = focused !== grid && grid.contains(focused);
     grid.replaceChildren(...[...icons.values()].map((i) => i.el));
+    if (hadFocus) (icons.get(focused.dataset.path ?? '') ?? [...icons.values()][0])?.el.focus({ preventScroll: true });
     paintSelection();
     session.schedule();
   }
@@ -323,7 +338,7 @@ export function createDesktop(shell) {
 
   // ─── Pointer: select, drag icons, marquee ───────────────────────────────
   grid.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || /** @type {HTMLElement} */ (e.target).closest('.nx-desk-rename')) return;
     const iconEl = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('.nx-desk-icon'));
     const origin = layer.getBoundingClientRect();
     if (!iconEl) {
@@ -366,10 +381,12 @@ export function createDesktop(shell) {
         marquee.hidden = true;
         grid.removeEventListener('pointermove', move);
         grid.removeEventListener('pointerup', up);
+        grid.removeEventListener('pointercancel', up);
         paintSelection();
       };
       grid.addEventListener('pointermove', move);
       grid.addEventListener('pointerup', up);
+      grid.addEventListener('pointercancel', up);
       paintSelection();
       return;
     }
@@ -400,10 +417,12 @@ export function createDesktop(shell) {
         m.el.style.top = `${startPos[i].top + dy}px`;
       });
     };
-    const up = () => {
+    const up = (/** @type {PointerEvent} */ ev) => {
       iconEl.removeEventListener('pointermove', move);
       iconEl.removeEventListener('pointerup', up);
+      iconEl.removeEventListener('pointercancel', up);
       if (!dragging) return;
+      if (ev.type === 'pointercancel') return void render(); // the system took the finger away: back to its place
       const others = new Set(
         [...icons.values()]
           .filter((i) => !selected.has(i.node.path))
@@ -421,6 +440,7 @@ export function createDesktop(shell) {
     };
     iconEl.addEventListener('pointermove', move);
     iconEl.addEventListener('pointerup', up);
+    iconEl.addEventListener('pointercancel', up);
   });
 
   /** @param {{ col: number, row: number }} cell @param {Set<string>} taken */
@@ -437,6 +457,7 @@ export function createDesktop(shell) {
   }
 
   grid.addEventListener('dblclick', (e) => {
+    if (/** @type {HTMLElement} */ (e.target).closest('.nx-desk-rename')) return;
     const iconEl = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('.nx-desk-icon'));
     if (iconEl?.dataset.path) void open(iconEl.dataset.path);
   });

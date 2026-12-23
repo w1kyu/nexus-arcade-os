@@ -91,4 +91,54 @@ describe('desktop icons', () => {
     expect(icon('new.txt')).toBeTruthy();
     expect(Object.keys(session.data.desktopPositions)).toEqual(['a.txt', 'b.txt', 'new.txt']);
   });
+
+  const redraw = () =>
+    sys.bus.emit('session:positions-changed', { remote: true, positions: { ...session.data.desktopPositions } });
+  const pointer = (/** @type {Element} */ el, /** @type {string} */ type, x = 0) =>
+    el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 0 }));
+
+  it('keep the keyboard focus when files come and go', async () => {
+    icon('b.txt').focus();
+    names.unshift('new.txt');
+    redraw();
+    await vi.waitFor(() => expect(icon('new.txt')).toBeTruthy());
+    expect(document.activeElement).toBe(icon('b.txt'));
+
+    names = names.filter((n) => n !== 'b.txt');
+    redraw();
+    await vi.waitFor(() => expect(icon('b.txt')).toBeNull());
+    expect(document.activeElement).toBe(icon('new.txt'));
+    expect(document.querySelector('.is-selected')).toBeNull(); // a held Delete key does not take the next one
+  });
+
+  it('a click in the rename field does not end the rename or open the file', () => {
+    sys.intents.open = vi.fn(async () => {});
+    icon('a.txt').focus();
+    press(icon('a.txt'), 'F2');
+    const input = /** @type {HTMLElement} */ (document.querySelector('.nx-desk-rename'));
+    for (const type of ['pointerdown', 'pointerup', 'dblclick']) pointer(input, type);
+    expect(document.activeElement).toBe(input);
+    expect(sys.intents.open).not.toHaveBeenCalled();
+  });
+
+  it('a drag that the system cancels puts the icon back', async () => {
+    const el = icon('a.txt');
+    const { left } = el.style;
+    pointer(el, 'pointerdown');
+    pointer(el, 'pointermove', 300);
+    expect(el.style.left).not.toBe(left);
+    pointer(el, 'pointercancel');
+    await vi.waitFor(() => expect(icon('a.txt').style.left).toBe(left));
+    expect(document.querySelector('.is-dragging')).toBeNull();
+  });
+
+  it('stay reachable in a small window and keep their place for a large one', async () => {
+    const layer = /** @type {HTMLElement} */ (document.body.lastElementChild);
+    const left = () => icon('b.txt').style.left;
+    expect(left()).toBe('104px'); // jsdom: a window for one column, column 5 is outside
+    Object.defineProperty(layer, 'clientWidth', { value: 1200, configurable: true });
+    Object.defineProperty(layer, 'clientHeight', { value: 900 });
+    dispatchEvent(new Event('resize'));
+    await vi.waitFor(() => expect(left()).toBe('472px'));
+  });
 });

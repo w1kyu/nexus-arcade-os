@@ -1,7 +1,7 @@
 // @ts-check
 // Habits desktop widget: quick daily check-ins and streaks overview.
 import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, icon, replace } from '../../ui/dom.js';
+import { button, h, icon, released, replace } from '../../ui/dom.js';
 import { computeHabitStreaks } from './model.js';
 
 /** @typedef {import('./model.js').HabitItem} HabitItem */
@@ -20,6 +20,7 @@ export async function mount(root, ctx) {
   async function render() {
     const habits = await habitsCol.all();
     const logs = await logsCol.all();
+    if (await released(root)) return render();
     const today = formatLocalDate();
 
     if (habits.length === 0) {

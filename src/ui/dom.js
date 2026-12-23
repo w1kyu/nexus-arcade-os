@@ -134,6 +134,18 @@ export function replace(el, ...children) {
 }
 
 /**
+ * Waits until nothing in `el` is pressed. A redraw the user did not start calls this first: when a control
+ * is replaced between pointerdown and pointerup, the browser sends no click.
+ * @param {Element} el @returns {Promise<boolean>} true if it had to wait: data read before may be old now
+ */
+export async function released(el) {
+  if (!el.matches(':active')) return false;
+  do await new Promise((resolve) => setTimeout(resolve, 50));
+  while (el.matches(':active'));
+  return true;
+}
+
+/**
  * Like `replace` for a list that can have thousands of rows: shows the first 200 (or `shown`), and as many
  * again each time `scroller` comes near its end.
  * @template T

@@ -1,7 +1,7 @@
 // @ts-check
 // Nexus Bookmarks & Reading List: collections, tags, offline letter avatars,
 // read/unread states, and standard Netscape Bookmarks HTML import/export.
-import { button, h, icon, replace } from '../../ui/dom.js';
+import { button, h, icon, released, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { notStored } from '../../ui/import.js';
 import { openModal } from '../../ui/overlay.js';
@@ -150,6 +150,7 @@ export async function mount(root, ctx, args = {}) {
 
   async function render() {
     const all = await col.all();
+    if (await released(container)) return render();
 
     // Unique collections
     const collections = Array.from(new Set(all.map((b) => b.collection || 'Default')));

@@ -1,5 +1,5 @@
 // @ts-check
-import { h, icon } from '../../ui/dom.js';
+import { h, icon, released } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import './styles.css';
 
@@ -350,6 +350,7 @@ export async function mount(container, ctx, args = {}) {
   // Also changes from another window: the list follows, the text in the editor stays.
   store.onChange(async () => {
     await load();
+    await released(listEl);
     renderList();
   });
 

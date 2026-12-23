@@ -140,7 +140,8 @@ export function mount(container, ctx, shell) {
     const s = read();
     if (s.endAt !== null && s.endAt <= Date.now())
       next(s); // the scheduler job sends the notification
-    else if (s.endAt !== null) render();
+    // A redraw between pointerdown and pointerup would swallow the click.
+    else if (s.endAt !== null && !container.matches(':active')) render();
   }, 1000);
   ctx.widget.config.onChange((key) => key !== 'state' && render());
   render();

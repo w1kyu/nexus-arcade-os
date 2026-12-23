@@ -1,6 +1,6 @@
 // @ts-check
 // Profile & Achievements: central XP/level tracker, cross-app milestones, stats, and Nexus Wrapped.
-import { h, icon } from '../../ui/dom.js';
+import { h, icon, released } from '../../ui/dom.js';
 import './styles.css';
 
 export const commands = {
@@ -34,6 +34,7 @@ export function mount(container, ctx) {
     const allAchievements = (await ctx.achievements?.listAll?.().catch(() => [])) ?? [];
     const allStats = ctx.achievements?.allStats?.() ?? {};
     const vfsWalk = /** @type {any[]} */ (await /** @type {any} */ (ctx.fs).walk(ctx.fs.home).catch(() => []));
+    if (await released(container)) return render();
     const fileCount = vfsWalk.filter((n) => n.type === 'file').length;
     const unlockedTotal = allAchievements.filter((a) => !!a.unlockedAt).length;
     const pct = Math.min(100, Math.round((levelInfo.current / Math.max(1, levelInfo.needed)) * 100));

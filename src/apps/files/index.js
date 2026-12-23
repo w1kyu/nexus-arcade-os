@@ -1,7 +1,7 @@
 // File Explorer: browse the VFS with icons/list/details/column views, a sidebar of places and
 // tags, a preview pane, and every file operation (with undo for the last one). Nothing runs at
 // import time.
-import { capturePointer, h, icon, iconButton } from '../../ui/dom.js';
+import { capturePointer, h, icon, iconButton, released } from '../../ui/dom.js';
 import { draggedPaths, PATHS_MIME, SHORTCUT_EXT } from '../../ui/file-icons.js';
 import { attachContextMenu } from '../../ui/menu.js';
 import { resolvePath } from '../../ui/paths.js';
@@ -269,6 +269,7 @@ export async function mount(container, ctx, args) {
       notifyError(String(/** @type {Error} */ (error).message));
       next = [];
     }
+    await released(view);
     if (mine !== loadToken) return latestLoad;
     state.readOnly = readOnly || inTrash();
     items = sortItems(visible(next), state.sort, ctx.i18n.locale);

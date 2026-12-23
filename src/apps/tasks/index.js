@@ -3,7 +3,7 @@
 // nested subtasks, priority levels, recurring tasks & reminders, List/Kanban/Today/Upcoming/
 // Overdue/Calendar views, saved filters, completion sound & undo, and productivity statistics.
 import { formatLocalDate, onNewDay } from '../../ui/dates.js';
-import { button, h, icon, iconButton, replace } from '../../ui/dom.js';
+import { button, h, icon, iconButton, released, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdownInto } from '../../ui/markdown.js';
 import { attachContextMenu } from '../../ui/menu.js';
@@ -382,6 +382,7 @@ export async function mount(container, ctx, args = {}) {
     state.quickAddText = '';
     renderQuickPreview();
     await saveTask(item);
+    await released(rootEl);
     selectTask(item.id);
     renderSidebar();
     renderMain();
@@ -1036,6 +1037,7 @@ export async function mount(container, ctx, args = {}) {
       lastUndo = null;
     }
 
+    await released(rootEl);
     renderSidebar();
     renderMain();
     renderDetail();
@@ -1053,6 +1055,7 @@ export async function mount(container, ctx, args = {}) {
       await tasksCol.delete(createdNextId);
       tasks = tasks.filter((x) => x.id !== createdNextId);
     }
+    await released(rootEl);
     renderSidebar();
     renderMain();
     renderDetail();
@@ -1487,6 +1490,7 @@ export async function mount(container, ctx, args = {}) {
       });
     projects = merge(projects, await projectsCol.all());
     tasks = merge(tasks, await tasksCol.all());
+    await released(rootEl);
     // Deleted in another tab: a new task would go into a project that no longer exists.
     if (state.nav.startsWith('project:') && !getActiveProject()) state.nav = 'inbox';
     updateDockBadge();

@@ -2,7 +2,7 @@
 // Nexus Budget: personal accounts, transactions, category budgets, reports,
 // CSV bank import/export with column mapping, and expense splitting.
 import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, icon, replace, replaceLong } from '../../ui/dom.js';
+import { button, h, icon, released, replace, replaceLong } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { notStored } from '../../ui/import.js';
 import { openModal } from '../../ui/overlay.js';
@@ -144,6 +144,7 @@ export async function mount(root, ctx, args = {}) {
     const accounts = await accountsCol.all();
     const transactions = await transCol.all();
     const budgets = await budgetsCol.all();
+    if (await released(container)) return render();
     const curMonth = formatLocalDate().slice(0, 7);
     if (!accounts.some((a) => a.id === selectedAccountId)) selectedAccountId = null;
 

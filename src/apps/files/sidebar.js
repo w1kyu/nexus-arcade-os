@@ -1,7 +1,7 @@
 // @ts-check
 // Sidebar: favorites (the default home folders), recent files, trash, tags and a storage bar.
 // Places are drop targets (drop on Trash = move to trash).
-import { h, icon } from '../../ui/dom.js';
+import { h, icon, released } from '../../ui/dom.js';
 import { formatSize, isSpecialPlace, TRASH } from './model.js';
 
 export const FAVORITES = /** @type {const} */ ([
@@ -49,6 +49,7 @@ export function createSidebar(ctx, { go, dropTarget }) {
   async function render() {
     const tags = /** @type {{ tag: string, count: number }[]} */ (await ctx.fs.tags().catch(() => []));
     const usage = await storageBar();
+    if (await released(el)) return render();
     el.replaceChildren(
       h('h3', { text: t('places.favorites') }),
       h(

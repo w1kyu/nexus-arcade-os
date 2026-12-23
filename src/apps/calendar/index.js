@@ -4,7 +4,7 @@
 // recurring events with single-instance & this-and-following exceptions;
 // overlays for Tasks, Timetable, and German public holidays; RFC 5545 .ics import/export.
 import { formatLocalDate, onNewDay } from '../../ui/dates.js';
-import { button, h, iconButton, replace } from '../../ui/dom.js';
+import { button, h, iconButton, released, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { joinPath } from '../../ui/paths.js';
 import {
@@ -1605,6 +1605,7 @@ export async function mount(container, ctx, args = {}) {
   // Watch tasks & timetable snapshots in VFS so overlays update live
   ctx.fs.watch(joinPath(String(ctx.fs.home), '.config'), async () => {
     await loadExternalOverlays();
+    await released(container);
     renderMain();
   });
 
@@ -1619,6 +1620,7 @@ export async function mount(container, ctx, args = {}) {
   const reload = async () => {
     calendars = await calendarsCol.all();
     events = await eventsCol.all();
+    await released(container);
     renderSidebar();
     // Not the header: it holds the quick-add and search boxes, and text typed there would be lost.
     const bodyEl = /** @type {HTMLElement | null} */ (mainEl.querySelector('.nx-cal-body'));

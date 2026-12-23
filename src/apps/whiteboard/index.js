@@ -68,6 +68,7 @@ export async function mount(container, ctx, args) {
   // Interaction State
   let isPointerDown = false;
   let isPanning = false;
+  let spaceDown = false;
   let panStartX = 0;
   let panStartY = 0;
   let dragStartX = 0;
@@ -706,7 +707,7 @@ export async function mount(container, ctx, args) {
     const sy = e.clientY - rect.top;
 
     // Pan with Space or middle click or right click
-    if (e.spaceKey || e.button === 1 || e.button === 2) {
+    if (spaceDown || e.button === 1 || e.button === 2) {
       isPanning = true;
       panStartX = sx - board.viewport.x;
       panStartY = sy - board.viewport.y;
@@ -1011,9 +1012,11 @@ export async function mount(container, ctx, args) {
     (/** @type {any} */ e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
-      if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (e.key === ' ') {
+        spaceDown = true;
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
         deleteSelected();
-      } else if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) redoAction();
         else undoAction();
@@ -1026,6 +1029,8 @@ export async function mount(container, ctx, args) {
       } else if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
         saveBoard();
+      } else if (e.ctrlKey || e.metaKey || e.altKey) {
+        return; // a shortcut of the browser or the desktop, not a tool
       } else if (e.key === 'v' || e.key === 'V') {
         setTool('select');
       } else if (e.key === 'p' || e.key === 'P') {
@@ -1052,6 +1057,9 @@ export async function mount(container, ctx, args) {
     },
     { signal: ctx.signal },
   );
+
+  for (const type of ['keyup', 'blur'])
+    window.addEventListener(type, () => (spaceDown = false), { signal: ctx.signal });
 
   // ─── File Operations & Exports ──────────────────────────────────────────
   async function saveBoard(path = currentPath) {

@@ -422,6 +422,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Mind Map: a long topic stays inside its box. Before, white text ran out of the box over the light page.
 - Whiteboard: a moved element is an unsaved change that Undo takes back. Before, the move was lost when you closed the window, without a question. Undo no longer changes the title or the view.
 - Whiteboard: a new color or width for the pen no longer changes the stroke that you drew before.
+- Whiteboard: hold Space and drag to move the view, as the help says. Ctrl+Shift+Z brings a step back, and Ctrl+A, Ctrl+P and others no longer change the tool.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

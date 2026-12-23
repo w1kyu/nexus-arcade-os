@@ -320,4 +320,26 @@ describe('office apps', () => {
     drag(view, line);
     expect(board().elements.map((el) => el.stroke)).toEqual(['#000000', '#16a34a', '#dc2626']);
   });
+
+  it('Whiteboard moves the view with Space, redoes with Ctrl+Shift+Z and leaves Ctrl+A alone', async () => {
+    await openFile('nexus.whiteboard', 'a.nboard', JSON.stringify({ title: 'A', elements: [box('a', 0, 0)] }));
+    const [root, view] = [$('.nx-whiteboard'), $('.nx-whiteboard-viewport')];
+    const way = [
+      [10, 10],
+      [30, 40],
+    ];
+    key(root, 'a', { ctrlKey: true });
+    key(root, ' ');
+    drag(view, way);
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }));
+    expect(board()).toMatchObject({ viewport: { x: 20, y: 30 }, elements: [{ x: 0 }] });
+    drag(view, [
+      [40, 40],
+      [50, 40],
+    ]);
+    expect(board().elements).toMatchObject([{ id: 'a', x: 10 }]); // the select tool is still active
+    key(root, 'z', { ctrlKey: true });
+    key(root, 'Z', { ctrlKey: true, shiftKey: true });
+    expect(board().elements[0].x).toBe(10);
+  });
 });

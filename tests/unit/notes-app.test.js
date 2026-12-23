@@ -65,6 +65,11 @@ describe('Notes', () => {
     await vi.waitFor(async () => expect(await body()).toBe('first second'));
   });
 
+  it('drops a note that another window moves to the trash', async () => {
+    await system.vfs.trash(path);
+    await vi.waitFor(() => expect(app.saveState().activePath).not.toBe(path));
+  });
+
   it('keeps both texts when another window changes the note while it is typed in', async () => {
     await settle(300);
     type(' here');
@@ -82,6 +87,24 @@ describe('Notes', () => {
     type(' second');
     press('Lock now');
     await vi.waitFor(() => expect(host.querySelector('input[type=password]')).toBeTruthy(), 5000);
+    const { meta } = parseFrontMatter(await system.vfs.readText(path));
+    expect(await ctx.crypto.decryptText(meta.encrypted, 'secret')).toBe('first second');
+  }, 15000);
+
+  it('does not lock an encrypted note while a save runs that then fails', async () => {
+    ctx.dialog.prompt = async () => 'secret';
+    press('Lock note with password');
+    await vi.waitFor(() => expect(host.querySelector('[aria-label="Lock now"]')).toBeTruthy(), 5000);
+    let fail = /** @type {(e: Error) => void} */ (() => {});
+    const write = vi.spyOn(ctx.fs, 'writeFile').mockRejectedValue(new Error('No space left'));
+    write.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    type(' second');
+    await vi.waitFor(() => expect(write).toHaveBeenCalled(), 5000);
+    press('Lock now');
+    fail(new Error('No space left'));
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2), 5000);
+    write.mockRestore();
+    expect(await app.canClose()).toBe(true);
     const { meta } = parseFrontMatter(await system.vfs.readText(path));
     expect(await ctx.crypto.decryptText(meta.encrypted, 'secret')).toBe('first second');
   }, 15000);

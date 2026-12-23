@@ -2,6 +2,7 @@
 import { h, icon } from '../../ui/dom.js';
 import { renderMarkdown } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
+import { checkDocument, readUtf8 } from '../../ui/document.js';
 import {
   createPresentDoc,
   generateStandaloneHtml,
@@ -509,8 +510,9 @@ export async function mount(container, ctx, args) {
 
   async function loadFile(filePath) {
     try {
-      const content = await fs.readText(filePath);
-      doc = parsePresentDoc(content);
+      const content = await readUtf8(await fs.readFile(filePath, { as: 'blob' }));
+      if (content === null) throw new Error('Not UTF-8 text');
+      doc = parsePresentDoc(/\.(md|markdown)$/i.test(filePath) ? content : checkDocument(content, 'source'));
       currentPath = filePath;
       textarea.value = doc.source;
       themeSelect.value = doc.theme;
@@ -518,9 +520,10 @@ export async function mount(container, ctx, args) {
       currentSlideIndex = 0;
       updateStatus(false);
       await refreshRenderedSlides();
-    } catch {
+    } catch (error) {
+      ctx.log.warn('Could not open the file', error);
       if (currentPath === filePath) currentPath = null;
-      ctx.dialog.alert('Failed to open presentation file');
+      void ctx.dialog.alert(t('dialog.openFailed', { name: filePath.split('/').pop() }));
     }
   }
 
@@ -591,7 +594,7 @@ export async function mount(container, ctx, args) {
   await refreshRenderedSlides();
 
   if (restored?.dirty) updateStatus(true);
-  else if (currentPath) loadFile(currentPath);
+  else if (currentPath) await loadFile(currentPath);
 
   return {
     canClose: mayDiscard,

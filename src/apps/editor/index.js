@@ -682,8 +682,7 @@ export async function mount(container, ctx, args) {
   return {
     async canClose() {
       const dirty = tabs.filter(isDirty);
-      if (!dirty.length) return true;
-      const choice = await askSave(dirty);
+      const choice = dirty.length ? await askSave(dirty) : 'none';
       if (choice === 'cancel') return false;
       if (choice === 'save') for (const tab of dirty) if (!(await save(tab))) return false;
       clearTimeout(draftTimer); // a late write would bring the drafts back

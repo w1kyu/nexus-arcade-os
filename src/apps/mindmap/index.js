@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument } from '../../ui/document.js';
+import { checkDocument, readUtf8 } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
@@ -65,7 +65,8 @@ export async function mount(container, ctx, args) {
 
   /** @param {string} path */
   async function readMap(path) {
-    const data = await fs.readText(path);
+    const data = await readUtf8(await fs.readFile(path, { as: 'blob' }));
+    if (data === null) throw new Error('Not UTF-8 text');
     if (!/\.md$/i.test(path)) return parseMindmap(checkDocument(data, 'root'));
     const root = importFromMarkdown(data);
     return { ...createMindmap(root.text), root };

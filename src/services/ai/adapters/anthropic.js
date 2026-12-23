@@ -4,10 +4,9 @@
 import { createMetricsTracker, estimateTokens, parseSseStream } from './base.js';
 
 const KNOWN_MODELS = [
-  { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet' },
-  { id: 'claude-3-5-haiku-20241022', name: 'Claude 3.5 Haiku' },
-  { id: 'claude-3-opus-20240229', name: 'Claude 3 Opus' },
-  { id: 'claude-3-haiku-20240307', name: 'Claude 3 Haiku' },
+  { id: 'claude-opus-5-6', name: 'Claude Opus 5.6' },
+  { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6' },
+  { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
 ];
 
 /** The API refuses other characters in the id of a tool call; an id can come from another provider. @param {string} id */
@@ -102,7 +101,7 @@ export function createAnthropicAdapter(config) {
      */
     async chat(messages, options) {
       const metrics = createMetricsTracker();
-      const model = options.model || 'claude-3-5-sonnet-20241022';
+      const model = options.model || 'claude-sonnet-5-6';
 
       // Extract system messages to top-level system parameter
       let systemPrompt = '';

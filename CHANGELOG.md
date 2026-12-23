@@ -277,6 +277,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The AI assistant accepts a number that the model sends as text, for example a duration of "90". Before, it refused the action.
 - The AI assistant can use its tools with Claude models: notes, tasks, events and more. Before, only OpenAI-compatible servers and Ollama could, and Claude models got a temperature setting that they refuse. An error in the middle of an answer is shown.
 - Chat tells the model what became of the actions it proposed (done, failed, denied or still open). Before, the model saw an empty message.
+- AI settings: the Anthropic provider starts with a current Claude model. Before, it named models that Anthropic has switched off.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

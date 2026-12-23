@@ -87,3 +87,35 @@ for (const [id, selector] of [
     expect(strokes).not.toContain('pointercancel');
     expect(strokes.at(-1)).toBe('pointerup');
   });
+
+test('arcade games scale to the phone and follow its rotation', async ({ page }) => {
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.pong');
+  await win.getByRole('button', { name: 'Start Match' }).tap();
+  const canvas = win.locator('canvas');
+  // The opponent's pink paddle is at the right edge of the 800 px court.
+  const pink = () =>
+    canvas.evaluate((/** @type {HTMLCanvasElement} */ el) => {
+      const from = Math.floor(el.width * 0.8);
+      const { data } = /** @type {CanvasRenderingContext2D} */ (el.getContext('2d')).getImageData(
+        from,
+        0,
+        el.width - from,
+        el.height,
+      );
+      for (let i = 0; i < data.length; i += 4) if (data[i] > 200 && data[i + 1] < 90 && data[i + 2] > 100) return true;
+      return false;
+    });
+  await expect.poll(pink).toBe(true);
+
+  const fits = () =>
+    canvas.evaluate((el) => {
+      const [a, b] = [el, /** @type {Element} */ (el.closest('.nx-window-body'))].map((e) => e.getBoundingClientRect());
+      return Math.abs(a.width - b.width) < 3 && a.bottom <= b.bottom + 1;
+    });
+  await expect.poll(fits).toBe(true);
+  await page.setViewportSize({ width: 700, height: 360 });
+  await expect.poll(fits).toBe(true);
+  await page.setViewportSize({ width: 412, height: 839 });
+  await expect.poll(fits).toBe(true);
+});

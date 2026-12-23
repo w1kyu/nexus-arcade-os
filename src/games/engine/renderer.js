@@ -99,6 +99,8 @@ export class GameRenderer {
     this.canvas.height = Math.max(1, Math.floor(height * this.dpr));
     this.canvas.style.width = `${width}px`;
     this.canvas.style.height = `${height}px`;
+    this.width = width;
+    this.height = height;
 
     if (this.letterbox) {
       const scaleX = width / this.virtualWidth;
@@ -135,11 +137,19 @@ export class GameRenderer {
     return new Vec2(canvasX, canvasY);
   }
 
+  /** Follows the size of the window (a turned phone, a resized window). */
+  _fit() {
+    const parent = this.canvas.parentElement;
+    if (!parent?.clientWidth || !parent.clientHeight) return; // hidden: keep the last size
+    if (parent.clientWidth !== this.width || parent.clientHeight !== this.height) this.resize();
+  }
+
   /**
    * Begins frame: clears canvas, clips to letterbox viewport, and prepares transform.
    * @param {string} [clearColor]
    */
   beginFrame(clearColor = '#05060d') {
+    this._fit();
     const ctx = this.ctx;
     ctx.save();
 
@@ -174,6 +184,7 @@ export class GameRenderer {
    * @param {string} [color]
    */
   clear(color = '#05060d') {
+    this._fit();
     const ctx = this.ctx;
     ctx.setTransform(
       this.dpr * this.viewport.scale,

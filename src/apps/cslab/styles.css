@@ -117,3 +117,7 @@
 .nx-checklist-item input {
   cursor: pointer;
 }
+
+:root[data-mobile] :is(.nx-cslab-card button, .nx-checklist-item) {
+  min-height: var(--control-h-md);
+}

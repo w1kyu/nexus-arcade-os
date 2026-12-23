@@ -91,3 +91,18 @@
   color: var(--accent);
   font-weight: bold;
 }
+
+/* On a phone the tools are above the circuit instead of on it. */
+@media (max-width: 600px) {
+  .nx-circuits-canvas-wrap {
+    flex-direction: column;
+  }
+  .nx-circuits-tools {
+    position: static !important;
+    flex: none;
+  }
+  .nx-circuits-svg {
+    flex: 1;
+    min-height: 0;
+  }
+}

@@ -304,6 +304,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Menus and popovers stay inside the window: the calendar in the top bar was cut off at the right edge. In the notification center, the time of a notification without text no longer sticks to its title.
 - On phones, a new window gets the keyboard. Before, a screen reader or a connected keyboard stayed on the app bar.
 - Sheets: a finger selects a range (drag from the selected cell) and fills cells (drag the handle at its corner, which is bigger on phones). Everywhere else a finger scrolls as before.
+- Data Structures, Automata, Graph Lab, Circuits, Pathfinding, Sorting, Turing Machine and CS Lab: the buttons are big enough for a finger on phones. On a small phone the app scrolls, so the drawing keeps its room, and the tools of Circuits no longer cover the circuit.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

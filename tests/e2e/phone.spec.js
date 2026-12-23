@@ -460,6 +460,33 @@ test('a new window takes the keyboard focus, and only one window is on the scree
   await expect(page.locator('.nx-windows .nx-window').filter({ visible: true })).toHaveCount(1);
 });
 
+test('CS labs: every button is big enough for a finger', async ({ page }) => {
+  test.setTimeout(90_000);
+  await startNexus(page);
+  for (const id of [
+    'automata',
+    'circuits',
+    'cslab',
+    'datastructures',
+    'graphlab',
+    'pathfinding',
+    'sorting',
+    'turing',
+  ]) {
+    const win = await openApp(page, `nexus.${id}`);
+    const buttons = win.locator('.nx-cs-btn').filter({ visible: true });
+    await expect(buttons.first()).toBeVisible();
+    const small = await buttons.evaluateAll((els) =>
+      els
+        .filter((el) => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height) < 43.9)
+        .map((el) => el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent),
+    );
+    expect.soft(small, id).toEqual([]);
+    // The tools do not cover the first input.
+    if (id === 'circuits') await win.locator('.nx-circuits-svg g', { hasText: /^A: 1$/ }).tap({ trial: true });
+  }
+});
+
 test('Sheets: a finger selects a range, fills cells with the handle, and still scrolls', async ({ page }) => {
   await startNexus(page);
   const win = await openApp(page, 'nexus.sheets');

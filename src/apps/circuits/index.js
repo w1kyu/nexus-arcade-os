@@ -98,6 +98,7 @@ export async function mount(container, ctx, args) {
 
     // Toolbar
     const toolbar = h('div', {
+      class: 'nx-circuits-tools',
       style:
         'position:absolute;top:10px;left:10px;display:flex;flex-wrap:wrap;gap:6px;z-index:10;background:var(--surface-2);padding:6px;border-radius:6px;border:1px solid var(--border)',
     });

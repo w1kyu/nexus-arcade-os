@@ -441,8 +441,10 @@ export function renderPseudocodePanel(codeByLocale, getCurrentLine, opts = {}) {
         h('span', { class: 'nx-cs-pseudo-line-code' }, lineText),
       );
       linesContainer.append(lineEl);
+      // Scrolls this box only: scrollIntoView() would also scroll the app on a phone, away from its drawing.
       if (isCurrent) {
-        lineEl.scrollIntoView?.({ block: 'nearest' });
+        const below = lineEl.getBoundingClientRect().bottom - linesContainer.getBoundingClientRect().bottom;
+        linesContainer.scrollTop += Math.max(0, below);
       }
     });
   }

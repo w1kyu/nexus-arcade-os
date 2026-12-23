@@ -149,4 +149,25 @@
     width: auto;
     max-width: 100%;
   }
+  /* Finger-sized buttons take room: the app scrolls instead of squeezing its drawing. */
+  :is(.nx-automata-app, .nx-ds-app, .nx-graphlab-app, .nx-pathfinding-app, .nx-sorting-app, .nx-turing-app) {
+    --sheet-min-height: 740px;
+  }
+  .nx-circuits-app {
+    --sheet-min-height: 860px;
+  }
+  /* The side panel scrolls: its boxes keep their height. */
+  .nx-side-panel > .nx-cs-pseudo-panel {
+    flex: none;
+  }
+}
+
+:root[data-mobile] {
+  & .nx-cs-btn {
+    min-width: var(--control-h-md);
+    min-height: var(--control-h-md);
+  }
+  & .nx-cs-engine-speed input[type='range'] {
+    height: var(--control-h-md);
+  }
 }

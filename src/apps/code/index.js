@@ -903,8 +903,8 @@ export async function mount(container, ctx, args = {}) {
   const keyHandler = (/** @type {KeyboardEvent} */ e) => {
     if (e.metaKey || e.ctrlKey) {
       if (e.key === 's') {
+        if (!e.defaultPrevented) saveActiveFile(); // the editor has saved it already
         e.preventDefault();
-        saveActiveFile();
       } else if (e.key === 'p') {
         e.preventDefault();
         showQuickOpen();

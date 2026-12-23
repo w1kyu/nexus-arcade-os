@@ -115,6 +115,21 @@ describe('Code', () => {
     expect(await system.vfs.readText(`${project}/a.js`)).toBe('mine');
   });
 
+  it('Ctrl+S in the editor saves once', async () => {
+    const write = vi.spyOn(system.vfs, 'writeFile');
+    const { host } = await open('nexus.code', { path: `${project}/a.js` });
+    const shadow = [...host.querySelectorAll('*')].find((el) => el.shadowRoot?.querySelector('.cm-content')).shadowRoot;
+    write.mockClear();
+    shadow
+      .querySelector('.cm-content')
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
+      );
+    await vi.waitFor(() => expect(write).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 30));
+    expect(write.mock.calls.filter(([path]) => path === `${project}/a.js`)).toHaveLength(1);
+  });
+
   it('deletes a file and closes its tab', async () => {
     const { host } = await open('nexus.code', { path: project });
     vi.stubGlobal('confirm', () => true);

@@ -7,9 +7,11 @@ import {
   computeGermanHolidays,
   deleteRecurringOccurrence,
   expandEventsInRange,
+  occursOn,
   parseEventQuickAdd,
   parseICS,
   serializeICS,
+  toClock,
 } from '../../src/apps/calendar/model.js';
 
 /** A repeating event. @param {object} [changes] @returns {import('../../src/apps/calendar/model.js').CalendarEvent} */
@@ -261,5 +263,45 @@ describe('Calendar model', () => {
     expect(seen([series({ overrides: moved('2026-05-08') })], ...week)).toEqual(['2026-05-08 10:00 Series']);
     const later = ['2026-06-23', '2026-06-28'];
     expect(seen([series({ overrides: moved('2026-06-25') })], ...later)).toEqual(['2026-06-25 10:00 Series']);
+  });
+
+  it('ends an event of the last hour on the next day', () => {
+    const now = new Date(2026, 4, 11, 9);
+    const nextDay = { startDate: '2026-05-11', endDate: '2026-05-12' };
+    expect(parseEventQuickAdd('Party 23:30', now)).toMatchObject({ ...nextDay, startTime: '23:30', endTime: '00:30' });
+    expect(parseEventQuickAdd('Party 22:00-01:00', now)).toMatchObject({ ...nextDay, endTime: '01:00' });
+
+    // Earlier versions stored 24:00, an end before the start, or an end date before the start date.
+    const late = { startTime: '23:00', recurrence: null };
+    const old = [
+      series({ ...late, endTime: '24:00' }),
+      series({ ...late, endTime: '00:30' }),
+      series({ ...late, startTime: '09:00', endDate: '2026-05-01' }),
+      series({ overrides: { '2026-05-04': { startTime: '23:00', endTime: '24:00' } } }),
+    ];
+    const ends = old.map((event) => expandEventsInRange([event], '2026-05-04', '2026-05-05')[0]);
+    expect(ends.map((o) => `${o.endDate} ${o.endTime}`)).toEqual([
+      '2026-05-05 00:00',
+      '2026-05-05 00:30',
+      '2026-05-04 11:00',
+      '2026-05-05 00:00',
+    ]);
+    expect(serializeICS([old[0]])).toContain('DTEND:20260505T000000');
+    expect(['2026-05-03', '2026-05-04', '2026-05-05'].map((day) => occursOn(ends[0], day))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(occursOn(ends[1], '2026-05-05')).toBe(true);
+  });
+
+  it('keeps the time and the length in the nights when the clock changes', () => {
+    for (const night of ['2026-03-28', '2026-10-24']) {
+      const event = series({ startDate: night, endDate: night, startTime: '23:00', endTime: '04:00' });
+      const [first, second] = expandEventsInRange([event], night, '2026-12-31');
+      expect(first).toMatchObject({ startTime: '23:00', endTime: '04:00' });
+      expect(second).toMatchObject({ startTime: '23:00', endTime: '04:00' });
+      expect(toClock(first.endDate, first.endTime) - toClock(night, '23:00')).toBe(300);
+    }
   });
 });

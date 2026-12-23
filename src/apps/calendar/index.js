@@ -14,12 +14,16 @@ import {
   computeGermanHolidays,
   deleteRecurringOccurrence,
   expandEventsInRange,
+  fromClock,
   getISOWeekNumber,
+  occursOn,
   parseEventQuickAdd,
   parseICS,
   parseLocalDate,
   serializeICS,
   startOfWeek,
+  toClock,
+  withValidEnd,
 } from './model.js';
 import './styles.css';
 
@@ -968,7 +972,7 @@ export async function mount(container, ctx, args = {}) {
     for (let i = 0; i < 42; i++) {
       const d = addDays(gridStart, i);
       const dStr = formatLocalDate(d);
-      const dayOccs = occs.filter((o) => o.startDate <= dStr && o.endDate >= dStr);
+      const dayOccs = occs.filter((o) => occursOn(o, dStr));
       cells.push(
         h(
           'div',
@@ -1092,8 +1096,9 @@ export async function mount(container, ctx, args = {}) {
 
     const dayColumns = days.map((d) => {
       const dStr = formatLocalDate(d);
-      const timedOccs = occs.filter((o) => !o.allDay && o.startDate === dStr);
+      const timedOccs = occs.filter((o) => !o.allDay && occursOn(o, dStr));
 
+      const midnight = toClock(dStr, '00:00');
       const colEl = h('div', { class: 'nx-cal-day-col', dataset: { date: dStr } });
 
       // Pointer drag on empty column space to create a timed event
@@ -1101,21 +1106,15 @@ export async function mount(container, ctx, args = {}) {
         if (e.target !== colEl || e.button !== 0) return;
         const rect = colEl.getBoundingClientRect();
         const startY = Math.max(0, Math.min(1152, e.clientY - rect.top));
-        const startQuarter = Math.floor(startY / 12); // 12px = 15 min
+        const startQuarter = Math.min(95, Math.floor(startY / 12)); // 12px = 15 min
         let endQuarter = startQuarter + 4; // default 1 hour
 
         const onUp = () => {
           const sMin = Math.min(startQuarter, endQuarter) * 15;
           const eMin = Math.max(sMin + 30, Math.max(startQuarter, endQuarter) * 15);
-          const sTime = `${String(Math.floor(sMin / 60)).padStart(2, '0')}:${String(sMin % 60).padStart(2, '0')}`;
-          const eTime = `${String(Math.min(23, Math.floor(eMin / 60))).padStart(2, '0')}:${String(eMin % 60).padStart(2, '0')}`;
-          void createAndSelectEvent({
-            startDate: dStr,
-            endDate: dStr,
-            startTime: sTime,
-            endTime: eTime,
-            allDay: false,
-          });
+          const [startDate, startTime] = fromClock(midnight + sMin);
+          const [endDate, endTime] = fromClock(midnight + eMin);
+          void createAndSelectEvent({ startDate, endDate, startTime, endTime, allDay: false });
         };
         const onMove = (/** @type {PointerEvent} */ me) => {
           const curY = Math.max(0, Math.min(1152, me.clientY - rect.top));
@@ -1125,10 +1124,12 @@ export async function mount(container, ctx, args = {}) {
       });
 
       for (const occ of timedOccs) {
-        const [sh, sm] = (occ.startTime || '09:00').split(':').map((n) => Number.parseInt(n, 10));
-        const [eh, em] = (occ.endTime || '10:00').split(':').map((n) => Number.parseInt(n, 10));
-        const startMins = (sh || 0) * 60 + (sm || 0);
-        const endMins = Math.max(startMins + 30, (eh || 0) * 60 + (em || 0));
+        // An event over midnight has a card on each of its days: in minutes of this one.
+        const start = toClock(occ.startDate, occ.startTime) - midnight;
+        const end = toClock(occ.endDate, occ.endTime) - midnight;
+        const startMins = Math.max(0, start);
+        const endMins = Math.min(1440, Math.max(startMins + 30, end));
+        const isMine = occ.kind === 'event' && occ.rawEvent;
         const topPx = (startMins / 60) * 48;
         const heightPx = Math.max(22, ((endMins - startMins) / 60) * 48);
 
@@ -1146,62 +1147,54 @@ export async function mount(container, ctx, args = {}) {
           },
           h('div', { class: 'nx-cal-timed-event-title', text: occ.title }),
           h('div', { class: 'nx-cal-timed-event-time', text: `${occ.startTime} – ${occ.endTime}` }),
-          occ.kind === 'event' ? resizeHandle : null,
+          isMine && end <= 1440 ? resizeHandle : null,
         );
 
-        if (occ.kind === 'event' && occ.rawEvent) {
+        /** Saves the new times of the event. @param {number} newStart @param {number} newEnd */
+        const saveTimes = async (newStart, newEnd) => {
+          const [startDate, startTime] = fromClock(midnight + newStart);
+          const [endDate, endTime] = fromClock(midnight + newEnd);
+          const patch = changedFields(occ, { startDate, startTime, endDate, endTime });
+          const rawEv = /** @type {CalendarEvent} */ (occ.rawEvent);
+          const { updated } = applyRecurringEdit(rawEv, occ.occurrenceDate, patch, 'this');
+          await eventsCol.put(updated);
+          events = events.map((ev) => (ev.id === updated.id ? updated : ev));
+          await syncEventReminders(updated);
+          renderMain();
+        };
+        const quarters = (/** @type {number} */ px) => Math.round(((px / 48) * 60) / 15) * 15;
+
+        if (isMine) {
           // Drag bottom edge to resize duration
           resizeHandle.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
-            const startClientY = e.clientY;
-            const origDurationMins = endMins - startMins;
-            let newEndMins = endMins;
+            let newEnd = end;
             const onMove = (/** @type {PointerEvent} */ me) => {
-              const deltaMins = Math.round((((me.clientY - startClientY) / 48) * 60) / 15) * 15;
-              newEndMins = Math.min(23 * 60 + 45, Math.max(startMins + 15, startMins + origDurationMins + deltaMins));
-              cardEl.style.height = `${Math.max(22, ((newEndMins - startMins) / 60) * 48)}px`;
+              newEnd = Math.min(1440, Math.max(start + 15, 0, end + quarters(me.clientY - e.clientY)));
+              cardEl.style.height = `${Math.max(22, ((newEnd - startMins) / 60) * 48)}px`;
             };
-            const onUp = async () => {
-              const endTimeStr = `${String(Math.floor(newEndMins / 60)).padStart(2, '0')}:${String(newEndMins % 60).padStart(2, '0')}`;
-              const rawEv = /** @type {CalendarEvent} */ (occ.rawEvent);
-              const { updated } = applyRecurringEdit(rawEv, occ.occurrenceDate, { endTime: endTimeStr }, 'this');
-              await eventsCol.put(updated);
-              events = events.map((ev) => (ev.id === updated.id ? updated : ev));
-              renderMain();
+            const onUp = () => {
+              if (newEnd !== end) void saveTimes(start, newEnd);
             };
             followPointer(onMove, onUp, () => (cardEl.style.height = `${heightPx}px`));
           });
+        }
 
+        if (isMine && start >= 0) {
           // Drag event card to move start/end time
           cardEl.addEventListener('pointerdown', (e) => {
             if (e.target === resizeHandle || e.button !== 0) return;
             e.stopPropagation();
-            const startClientY = e.clientY;
-            const durationMins = endMins - startMins;
-            let movedStartMins = startMins;
+            const latest = Math.min(1425, end <= 1440 ? 1440 - (end - start) : 1425);
+            let newStart = start;
             let didMove = false;
             const onMove = (/** @type {PointerEvent} */ me) => {
-              if (Math.abs(me.clientY - startClientY) > 4) didMove = true;
-              const deltaMins = Math.round((((me.clientY - startClientY) / 48) * 60) / 15) * 15;
-              movedStartMins = Math.max(0, Math.min(24 * 60 - durationMins, startMins + deltaMins));
-              cardEl.style.top = `${(movedStartMins / 60) * 48}px`;
+              if (Math.abs(me.clientY - e.clientY) > 4) didMove = true;
+              newStart = Math.max(0, Math.min(latest, start + quarters(me.clientY - e.clientY)));
+              cardEl.style.top = `${(newStart / 60) * 48}px`;
             };
-            const onUp = async () => {
-              if (!didMove) return;
-              const newEndMins = movedStartMins + durationMins;
-              const sStr = `${String(Math.floor(movedStartMins / 60)).padStart(2, '0')}:${String(movedStartMins % 60).padStart(2, '0')}`;
-              const eStr = `${String(Math.floor(newEndMins / 60)).padStart(2, '0')}:${String(newEndMins % 60).padStart(2, '0')}`;
-              const rawEv = /** @type {CalendarEvent} */ (occ.rawEvent);
-              const { updated } = applyRecurringEdit(
-                rawEv,
-                occ.occurrenceDate,
-                { startTime: sStr, endTime: eStr },
-                'this',
-              );
-              await eventsCol.put(updated);
-              events = events.map((ev) => (ev.id === updated.id ? updated : ev));
-              await syncEventReminders(updated);
-              renderMain();
+            const onUp = () => {
+              if (didMove) void saveTimes(newStart, newStart + end - start);
             };
             followPointer(onMove, onUp, () => (cardEl.style.top = `${topPx}px`));
           });
@@ -1359,6 +1352,17 @@ export async function mount(container, ctx, args = {}) {
     const endTimeInput = /** @type {HTMLInputElement} */ (
       h('input', { class: 'nx-input', type: 'time', value: occ.endTime })
     );
+    /** Moves the end together with the start, so that the event keeps its length. */
+    let shownStart = toClock(occ.startDate, occ.startTime);
+    const moveEnd = () => {
+      if (![startDateInput, startTimeInput, endDateInput, endTimeInput].every((input) => input.value)) return;
+      const start = toClock(startDateInput.value, startTimeInput.value);
+      const end = toClock(endDateInput.value, endTimeInput.value) + start - shownStart;
+      [endDateInput.value, endTimeInput.value] = fromClock(end);
+      shownStart = start;
+    };
+    startDateInput.addEventListener('change', moveEnd);
+    startTimeInput.addEventListener('change', moveEnd);
     const locInput = /** @type {HTMLInputElement} */ (
       h('input', { class: 'nx-input', type: 'text', value: occ.location })
     );
@@ -1500,19 +1504,19 @@ export async function mount(container, ctx, args = {}) {
               } = freq === recurrence?.freq ? recurrence : { freq, interval: 1, until, count: undefined };
               recurrence = until ? { ...rule, until } : count ? { ...rule, count } : rule;
             }
-            const form = {
+            const form = withValidEnd({
               title: titleInput.value.trim() || 'Untitled',
               calendarId: calSelect.value,
               allDay: allDayCheck.checked,
               startDate: startDateInput.value || occ.startDate,
               endDate: endDateInput.value || startDateInput.value || occ.endDate,
-              startTime: startTimeInput.value || '09:00',
-              endTime: endTimeInput.value || '10:00',
+              startTime: startTimeInput.value || occ.startTime,
+              endTime: endTimeInput.value || occ.endTime,
               location: locInput.value.trim(),
               description: descArea.value,
               recurrence,
               reminders,
-            };
+            });
             const patch = changedFields({ ...rawEv, ...occ }, form);
             const scope = /** @type {'this' | 'following' | 'all'} */ (rawEv.recurrence ? scopeSelect.value : 'all');
             const { updated, created } = applyRecurringEdit(current(), occ.occurrenceDate, patch, scope);

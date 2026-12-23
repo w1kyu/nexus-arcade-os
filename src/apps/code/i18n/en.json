@@ -83,7 +83,8 @@
     "saved": "File saved: {name}",
     "projectCreated": "Sample web project created in {path}",
     "cannotReadBinary": "Binary files cannot be opened in text editor",
-    "fileDeleted": "Deleted {name}"
+    "fileDeleted": "Deleted {name}",
+    "changedSince": "“{name}” has changed since you typed this unsaved text. Saving replaces the newer file."
   },
   "dialog": {
     "confirmUnsaved": "You have unsaved changes. Continue anyway?"

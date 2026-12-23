@@ -1,4 +1,5 @@
 // @ts-check
+import { formatLocalDate } from '../../ui/dates.js';
 import { evaluateFormula, extractDependencies, DependencyGraph, ERRORS } from './engine.js';
 
 /**
@@ -29,12 +30,12 @@ export function formatValue(val, format = 'general') {
     case 'percent':
       return isNum ? `${(num * 100).toFixed(1)}%` : String(val);
     case 'date':
-      if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)) return val.slice(0, 10);
-      if (isNum) {
-        // Serial date approximation or timestamp
-        const d = new Date(num);
-        if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+      // A point in time (NOW(), a timestamp) shows its local day, like TODAY() and DAY().
+      if (isNum || /^\d{4}-\d{2}-\d{2}T.*Z$/.test(val)) {
+        const d = new Date(isNum ? num : val);
+        if (!isNaN(d.getTime())) return formatLocalDate(d);
       }
+      if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)) return val.slice(0, 10);
       return String(val);
     default:
       if (isNum && !Number.isInteger(num)) {

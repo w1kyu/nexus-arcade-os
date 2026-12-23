@@ -613,6 +613,14 @@ export function evaluateAST(node, ctx, currentSheet) {
 }
 
 /**
+ * Reads a cell value as a Date. `new Date('YYYY-MM-DD')` alone is midnight in UTC: the day before in America.
+ * @param {any} value
+ */
+function toDate(value) {
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00` : value);
+}
+
+/**
  * Compares two values for spreadsheet relational operators.
  * @param {any} a
  * @param {any} b
@@ -982,19 +990,19 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
 
     case 'YEAR': {
       if (args.length < 1) return ERRORS.NA;
-      const dt = new Date(args[0]);
+      const dt = toDate(args[0]);
       return isNaN(dt.getTime()) ? ERRORS.VALUE : dt.getFullYear();
     }
 
     case 'MONTH': {
       if (args.length < 1) return ERRORS.NA;
-      const dt = new Date(args[0]);
+      const dt = toDate(args[0]);
       return isNaN(dt.getTime()) ? ERRORS.VALUE : dt.getMonth() + 1;
     }
 
     case 'DAY': {
       if (args.length < 1) return ERRORS.NA;
-      const dt = new Date(args[0]);
+      const dt = toDate(args[0]);
       return isNaN(dt.getTime()) ? ERRORS.VALUE : dt.getDate();
     }
 

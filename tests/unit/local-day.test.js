@@ -11,6 +11,8 @@ import * as habitsWidget from '../../src/apps/habits/widget.js';
 import * as journal from '../../src/apps/journal/index.js';
 import { computeMoodStats } from '../../src/apps/journal/model.js';
 import * as journalWidget from '../../src/apps/journal/widget.js';
+import { evaluateFormula } from '../../src/apps/sheets/engine.js';
+import { formatValue } from '../../src/apps/sheets/model.js';
 import { systemCommands } from '../../src/apps/terminal/commands/system.js';
 import { computeNowAndNext, exportTimetableToICS, getBiweeklyWeekType } from '../../src/apps/timetable/model.js';
 
@@ -64,6 +66,19 @@ describe('models', () => {
   it('timetable: an export without a semester starts today', () => {
     const course = /** @type {any} */ ({ id: 'c', name: 'C', type: 'lecture', dayOfWeek: 6, startTime: '08:00' });
     expect(exportTimetableToICS([course])).toContain('DTSTART;TZID=Europe/Berlin:20260801T080000');
+  });
+
+  it('sheets: a date is the same day in every time zone, a point in time is its local day', () => {
+    const ctx = /** @type {any} */ ({});
+    const parts = () => ['YEAR', 'MONTH', 'DAY'].map((fn) => evaluateFormula(`=${fn}(DATE(2026, 8, 1))`, ctx));
+    const now = () => ['=NOW()', '=TODAY()'].map((f) => formatValue(evaluateFormula(f, ctx), 'date'));
+    expect(parts()).toEqual([2026, 8, 1]);
+    expect(now()).toEqual([TODAY, TODAY]);
+    expect(formatValue(Date.now(), 'date')).toBe(TODAY);
+    process.env.TZ = 'America/New_York';
+    expect(parts()).toEqual([2026, 8, 1]);
+    expect(now()).toEqual(['2026-07-31', '2026-07-31']);
+    expect(formatValue('2026-08-01', 'date')).toBe('2026-08-01');
   });
 
   it('terminal: date --iso is local, with -u it is UTC', () => {

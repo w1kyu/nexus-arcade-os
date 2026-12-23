@@ -4,11 +4,9 @@
 
 import { h } from '../../ui/dom.js';
 import { GameAudio } from './audio.js';
-import de from './i18n/de.json';
-import en from './i18n/en.json';
 import { activeGamepads } from './input.js';
 import { GameScoreService } from './scores.js';
-import { createGameOverModal, createPauseModal } from './ui.js';
+import { createGameOverModal, createPauseModal, engineLabels, openModal } from './ui.js';
 
 /**
  * @typedef {object} ModeStats
@@ -131,7 +129,7 @@ export class GameStats {
 export function createGameShell(container, ctx, { appId, className }) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>} */ vars = {}) => ctx.i18n.t(key, vars);
   /** Shared engine texts in the OS language. */
-  const labels = () => (ctx?.i18n?.locale === 'de' ? de : en);
+  const labels = () => engineLabels(ctx);
   const root = h('div', { class: `nx-gs ${className}`, tabindex: '-1', 'data-testid': `${appId}.root` });
   const audio = new GameAudio({ output: /** @type {any} */ (ctx)?.sound?.output?.('games') ?? null });
   const scores = new GameScoreService(appId, ctx);
@@ -401,7 +399,7 @@ export function createGameShell(container, ctx, { appId, className }) {
       onLeaderboard: ranked ? () => void leaderboardDialog(mode) : undefined,
     });
     modal.dataset.result = won ? 'won' : draw ? 'draw' : 'lost';
-    root.append(modal);
+    openModal(root, modal);
     return res;
   }
 

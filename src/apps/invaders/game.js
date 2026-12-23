@@ -9,6 +9,8 @@ import {
   SeededRng,
   createGameOverModal,
   createPauseModal,
+  engineLabels,
+  openModal,
 } from '../../games/engine/index.js';
 import {
   BunkerShield,
@@ -313,12 +315,14 @@ export class InvadersGame {
   }
 
   _endGame() {
+    if (this.gameOver) return; // a shot and a landed alien can both end it in one frame
     this.gameOver = true;
     if (this.score >= 10000) {
       this.ctx.achievements?.unlock('invaders_score_10k');
     }
     this.scores.submitScore(this.score, 'arcade', { details: { wave: this.wave } }).then((res) => {
       const modal = createGameOverModal({
+        labels: engineLabels(this.ctx),
         score: this.score,
         rank: res.rank,
         isNewHigh: res.isNewHigh,
@@ -326,13 +330,15 @@ export class InvadersGame {
         onRestart: () => this.restart(),
         onQuit: this.onQuit,
       });
-      this.container.append(modal);
+      openModal(this.container, modal);
     });
   }
 
   pause() {
+    if (this.isPaused || this.gameOver) return;
     this.isPaused = true;
     const modal = createPauseModal({
+      labels: engineLabels(this.ctx),
       audio: this.audio,
       onResume: () => {
         this.isPaused = false;
@@ -340,12 +346,15 @@ export class InvadersGame {
       onRestart: () => this.restart(),
       onQuit: this.onQuit,
     });
-    this.container.append(modal);
+    openModal(this.container, modal);
   }
 
   restart() {
     this.score = 0;
     this.lives = 3;
+    this.elapsedTime = 0;
+    this.swarmDir = 1;
+    this.alienShootTimer = 1.2;
     this.gameOver = false;
     this.isPaused = false;
     this.player = new InvaderPlayer(ARENA_W / 2, 540);
@@ -434,11 +443,12 @@ export class InvadersGame {
     this.particles.render(ctx);
 
     // HUD
+    const { t } = this.ctx.i18n;
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 16px ui-monospace, monospace';
-    ctx.fillText(`SCORE: ${this.score}`, 20, 30);
-    ctx.fillText(`WAVE: ${this.wave}`, ARENA_W / 2 - 40, 30);
-    ctx.fillText(`LIVES: ${'▲'.repeat(Math.max(0, this.lives))}`, ARENA_W - 130, 30);
+    ctx.fillText(`${t('hud.score')}: ${this.score}`, 20, 30);
+    ctx.fillText(`${t('hud.wave')}: ${this.wave}`, ARENA_W / 2 - 40, 30);
+    ctx.fillText(`${t('hud.lives')}: ${'▲'.repeat(Math.max(0, this.lives))}`, ARENA_W - 130, 30);
   }
 
   dispose() {

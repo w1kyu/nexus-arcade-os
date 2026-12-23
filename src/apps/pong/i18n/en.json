@@ -15,6 +15,15 @@
   "menu": {
     "powerups": "Power-ups",
     "play": "Start Match",
-    "controls": "Controls: Player 1 uses W / S (or Arrows vs AI). Player 2 uses Up / Down. Esc to Pause."
+    "controls": "Controls: Player 1 uses W / S (or Arrows vs AI). Player 2 uses Up / Down. Esc to Pause.",
+    "powerupsOn": "Power-ups: ON",
+    "powerupsOff": "Power-ups: OFF"
+  },
+  "hud": {
+    "rally": "RALLY"
+  },
+  "result": {
+    "won": "VICTORY!",
+    "lost": "MATCH DEFEAT"
   }
 }

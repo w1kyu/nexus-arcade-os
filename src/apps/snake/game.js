@@ -11,6 +11,8 @@ import {
   SeededRng,
   createGameOverModal,
   createPauseModal,
+  engineLabels,
+  openModal,
 } from '../../games/engine/index.js';
 import { SNAKE_MAPS } from './maps.js';
 
@@ -21,13 +23,13 @@ export const GRID_SIZE = 20;
  */
 
 export const POWER_UPS = {
-  speed: { color: '#ffff00', duration: 8, label: 'Speed 2x' },
-  slow: { color: '#00ffff', duration: 10, label: 'Slow-Mo' },
-  ghost: { color: '#bf55ec', duration: 8, label: 'Ghost' },
-  shrink: { color: '#2ecc71', duration: 0, label: 'Shrink' },
-  magnet: { color: '#e67e22', duration: 10, label: 'Magnet' },
-  double: { color: '#f1c40f', duration: 12, label: 'Double Points' },
-  shield: { color: '#3498db', duration: 15, label: 'Shield' },
+  speed: { color: '#ffff00', duration: 8 },
+  slow: { color: '#00ffff', duration: 10 },
+  ghost: { color: '#bf55ec', duration: 8 },
+  shrink: { color: '#2ecc71', duration: 0 },
+  magnet: { color: '#e67e22', duration: 10 },
+  double: { color: '#f1c40f', duration: 12 },
+  shield: { color: '#3498db', duration: 15 },
 };
 
 export class SnakeGame {
@@ -203,6 +205,7 @@ export class SnakeGame {
     if (this.input.justPressed('pause')) {
       this.loop.pause();
       const modal = createPauseModal({
+        labels: engineLabels(this.ctx),
         onResume: () => this.loop.resume(),
         onRestart: () => this.restart(),
         onQuit: () => {
@@ -211,7 +214,7 @@ export class SnakeGame {
         },
         audio: this.audio,
       });
-      this.container.append(modal);
+      openModal(this.container, modal);
       return;
     }
 
@@ -465,6 +468,7 @@ export class SnakeGame {
     const xpEarned = Math.min(50, Math.max(10, Math.floor(this.score / 50)));
 
     const modal = createGameOverModal({
+      labels: engineLabels(this.ctx),
       score: this.score,
       isNewHigh,
       rank,
@@ -475,7 +479,7 @@ export class SnakeGame {
         this.onQuit?.();
       },
     });
-    this.container.append(modal);
+    openModal(this.container, modal);
   }
 
   /**
@@ -619,9 +623,10 @@ export class SnakeGame {
     this.particles.render(ctx);
 
     // Draw HUD
-    this.renderer.drawText(`Score: ${this.score}`, 16, 24, { size: 18, bold: true, color: '#ffffff' });
+    const { t } = this.ctx.i18n;
+    this.renderer.drawText(`${t('hud.score')}: ${this.score}`, 16, 24, { size: 18, bold: true, color: '#ffffff' });
     if (this.mode === 'timeAttack') {
-      this.renderer.drawText(`Time: ${Math.ceil(this.timeRemaining)}s`, 300, 24, {
+      this.renderer.drawText(`${t('hud.time')}: ${Math.ceil(this.timeRemaining)}s`, 300, 24, {
         size: 18,
         bold: true,
         align: 'center',
@@ -632,7 +637,7 @@ export class SnakeGame {
     // Active power-up indicators
     let badgeX = 580;
     for (const [key, time] of Object.entries(this.activePowerUps)) {
-      const label = `${POWER_UPS[key].label} (${Math.ceil(time)}s)`;
+      const label = `${t(`powerUps.${key}`)} (${Math.ceil(time)}s)`;
       this.renderer.drawText(label, badgeX, 24, {
         size: 13,
         bold: true,

@@ -2,5 +2,10 @@
   "app": {
     "title": "Grid Invaders",
     "description": "Shoot down waves of descending aliens from behind your shields"
+  },
+  "hud": {
+    "score": "SCORE",
+    "wave": "WAVE",
+    "lives": "LIVES"
   }
 }

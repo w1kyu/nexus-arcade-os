@@ -11,6 +11,7 @@
   overflow: auto;
   z-index: 100;
   animation: nx-game-fade-in 0.2s ease-out;
+  outline: none;
 }
 
 .nx-game-modal {

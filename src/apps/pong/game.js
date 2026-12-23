@@ -13,6 +13,8 @@ import {
   circleIntersects,
   createGameOverModal,
   createPauseModal,
+  engineLabels,
+  openModal,
 } from '../../games/engine/index.js';
 import {
   ARENA_HEIGHT,
@@ -413,7 +415,11 @@ export class PongGame {
     this.scores
       .submitScore(finalScore, this.mode, { details: { scoreP1: this.scoreP1, scoreP2: this.scoreP2 } })
       .then((res) => {
+        const { t } = this.ctx.i18n;
         const modal = createGameOverModal({
+          title: p1Won ? t('result.won') : t('result.lost'),
+          won: p1Won,
+          labels: engineLabels(this.ctx),
           score: finalScore,
           isNewHigh: res.isNewHigh,
           rank: res.rank,
@@ -421,9 +427,7 @@ export class PongGame {
           onRestart: () => this.restart(),
           onQuit: () => this.onQuit?.(),
         });
-        const title = modal.querySelector('.nx-game-modal-title');
-        if (title) title.textContent = p1Won ? 'VICTORY!' : 'MATCH DEFEAT';
-        this.container.append(modal);
+        openModal(this.container, modal);
       });
 
     if (this.ctx?.achievements?.unlock) {
@@ -439,6 +443,7 @@ export class PongGame {
     if (this.isPaused) {
       this.loop.pause();
       const modal = createPauseModal({
+        labels: engineLabels(this.ctx),
         onResume: () => this.togglePause(),
         onRestart: () => {
           this.isPaused = false;
@@ -449,9 +454,8 @@ export class PongGame {
           this.onQuit?.();
         },
         audio: this.audio,
-        title: 'NEON PONG PAUSED',
       });
-      this.container.append(modal);
+      openModal(this.container, modal);
     } else {
       this.loop.resume();
     }
@@ -587,7 +591,7 @@ export class PongGame {
     if (this.rally > 1) {
       ctx.font = 'bold 16px sans-serif';
       ctx.fillStyle = '#ffdd00';
-      ctx.fillText(`RALLY: ${this.rally}`, ARENA_WIDTH / 2, 30);
+      ctx.fillText(`${this.ctx.i18n.t('hud.rally')}: ${this.rally}`, ARENA_WIDTH / 2, 30);
     }
   }
 

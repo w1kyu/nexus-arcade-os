@@ -93,6 +93,8 @@ export class GameLoop {
   start() {
     if (this.running) return;
     this.running = true;
+    this.paused = false; // Restart in the pause menu starts a running game
+    this.autoPaused = false;
     this.lastTime = performance.now();
     this.accumulator = 0;
     this.input?.update();

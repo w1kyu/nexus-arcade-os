@@ -12,6 +12,8 @@ import { SnakeGame } from '../../src/apps/snake/game.js';
 
 const GAMES = { BlockfallGame, BreakoutGame, DrifterGame, GlideGame, InvadersGame, PongGame, SnakeGame };
 
+const at = (id) => /** @type {any} */ (document.querySelector(`[data-testid="${id}"]`));
+
 /** @type {((now: number) => void) | undefined} */
 let nextFrame;
 let now = 0;
@@ -29,7 +31,7 @@ const press = (code) => {
   window.dispatchEvent(new KeyboardEvent('keyup', { code }));
 };
 
-const start = (Game) => {
+const start = (Game, locale = 'en') => {
   const canvas = document.createElement('canvas');
   const container = document.createElement('div');
   container.append(canvas);
@@ -39,7 +41,11 @@ const start = (Game) => {
     nextFrame = next;
     return () => (nextFrame = undefined);
   };
-  game = new Game(canvas, container, { achievements: { unlock() {} }, timers: { loop } });
+  game = new Game(canvas, container, {
+    achievements: { unlock() {} },
+    i18n: { t: (k) => k, locale },
+    timers: { loop },
+  });
   return game;
 };
 
@@ -72,6 +78,34 @@ describe('arcade games: one key press acts once', () => {
     expect(document.querySelector('[data-testid="game-pause"]')).toBeNull();
   });
 
+  it.each(Object.keys(GAMES))('%s runs after Restart in the pause menu, which is in German too', async (name) => {
+    start(GAMES[name], 'de');
+    await vi.waitFor(() => expect(nextFrame).toBeDefined());
+    press('Escape');
+    frame();
+    expect(at('game-resume').textContent).toBe('Weiter');
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Neustart')?.click();
+    const update = vi.spyOn(game, 'update');
+    for (let i = 0; i < 5; i++) frame();
+    expect(update).toHaveBeenCalled();
+    expect(game.isPaused ?? false).toBe(false);
+    expect(at('game-pause')).toBeNull();
+  });
+
+  it.each([
+    ['Invaders', InvadersGame],
+    ['Glide', GlideGame],
+  ])('%s opens one pause menu, and none after the end', (_, Game) => {
+    start(Game);
+    game.pause();
+    game.pause();
+    expect(document.querySelectorAll('[data-testid="game-pause"]')).toHaveLength(1);
+    at('game-resume').click();
+    game.gameOver = true;
+    game.pause();
+    expect(at('game-pause')).toBeNull();
+  });
+
   it('Blockfall drops one piece per press of Space', () => {
     start(BlockfallGame);
     press('Space');
@@ -102,6 +136,63 @@ describe('arcade games: a timer of the old game leaves the new one alone', () =>
     expect([game.p1.h, game.p1.hasShield]).toEqual([game.p2.h, false]);
     vi.advanceTimersByTime(1000);
     expect(game.balls[0]).toBe(ball);
+  });
+});
+
+describe('arcade games: the end', () => {
+  it('Invaders ends once, and a new game starts with its first values', async () => {
+    start(InvadersGame);
+    const submit = vi.spyOn(game.scores, 'submitScore');
+    Object.assign(game, { elapsedTime: 90, swarmDir: -1, alienShootTimer: 0 });
+    game._endGame();
+    game._endGame();
+    await vi.waitFor(() => expect(at('game-over')).not.toBeNull());
+    expect(submit).toHaveBeenCalledOnce();
+    at('game-again').click();
+    expect(game).toMatchObject({ elapsedTime: 0, swarmDir: 1, alienShootTimer: 1.2 });
+  });
+
+  it('Blockfall Sprint ends once, as a win, when line 40 fills the board', async () => {
+    start(BlockfallGame);
+    const submit = vi.spyOn(game.scores, 'submitScore');
+    Object.assign(game, { mode: 'sprint', linesCleared: 39, elapsedTime: 100 });
+    for (const row of game.grid) row.fill('#fff', 0, 9);
+    game.clearingLines = { rows: [game.grid.length - 1], timer: 0 };
+    frame();
+    frame();
+    await vi.waitFor(() => expect(at('game-over')).not.toBeNull());
+    expect(submit).toHaveBeenCalledOnce();
+    expect(at('game-over').textContent).toMatch(/you win/i);
+  });
+
+  it('a Blockfall hard drop that completes a line locks the piece once', () => {
+    start(BlockfallGame);
+    game.grid.at(-1).fill('#fff');
+    game.grid.at(-1).fill(null, 3, 7);
+    game.currentPiece = { type: 'I', rot: 0, x: 3, y: 2 };
+    game.lockTimer = game.lockDelay;
+    const lock = vi.spyOn(game, '_lockPiece');
+    press('Space');
+    frame();
+    expect(game.clearingLines).not.toBeNull();
+    expect(lock).toHaveBeenCalledOnce();
+  });
+
+  it('Breakout takes no life when the last ball falls after the level is won', () => {
+    start(BreakoutGame);
+    game._winLevel();
+    game.balls = [];
+    frame();
+    expect(game.lives).toBe(3);
+  });
+
+  it('the Breakout power-up Slow Ball keeps the direction', () => {
+    start(BreakoutGame);
+    Object.assign(game.balls[0], { vx: 600, vy: -800, stuck: false });
+    game._collectPowerUp('slow');
+    const [{ vx, vy }] = game.balls;
+    expect(vx / vy).toBeCloseTo(-0.75);
+    expect(Math.hypot(vx, vy)).toBeCloseTo(game.baseBallSpeed);
   });
 });
 

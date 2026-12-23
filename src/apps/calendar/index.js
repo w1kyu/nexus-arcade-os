@@ -1620,7 +1620,7 @@ export async function mount(container, ctx, args = {}) {
   const reload = async () => {
     calendars = await calendarsCol.all();
     events = await eventsCol.all();
-    await released(container);
+    if (await released(container)) return reload();
     renderSidebar();
     // Not the header: it holds the quick-add and search boxes, and text typed there would be lost.
     const bodyEl = /** @type {HTMLElement | null} */ (mainEl.querySelector('.nx-cal-body'));

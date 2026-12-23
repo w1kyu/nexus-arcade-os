@@ -382,8 +382,7 @@ export async function mount(container, ctx, args = {}) {
     state.quickAddText = '';
     renderQuickPreview();
     await saveTask(item);
-    await released(rootEl);
-    selectTask(item.id);
+    if (!(await released(rootEl))) selectTask(item.id); // a click during the save has chosen something else
     renderSidebar();
     renderMain();
   }

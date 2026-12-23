@@ -26,6 +26,9 @@
     "placeholder": "JSON eines Quizpakets einfügen ...",
     "load": "Laden",
     "loaded": "Quizpaket geladen!",
-    "invalid": "Ungültiges Quizpaket"
+    "invalid": "Ungültiges Quizpaket",
+    "delete": "Paket löschen",
+    "deleted": "Quizpaket gelöscht. Die eingebauten Fragen sind zurück.",
+    "confirmDelete": "Das geladene Paket „{title}“ löschen?"
   }
 }

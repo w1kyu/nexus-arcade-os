@@ -32,7 +32,9 @@ export async function mount(container, ctx) {
 
   /** The bundled questions have a text per language, an imported pack has plain text. @param {any} value */
   const loc = (value) => value?.[ctx.i18n.locale] ?? value?.en ?? value ?? '';
-  let questions = [...BUNDLED_QUESTIONS];
+  /** The imported pack; it stays until another one takes its place or the user deletes it. */
+  let pack = /** @type {any} */ (await ctx.storage.kv.get('pack'));
+  let questions = pack ? questionsFromPack(pack) : [...BUNDLED_QUESTIONS];
   let currentQIdx = 0;
   let score = 0;
   let streak = 0;
@@ -242,6 +244,18 @@ export async function mount(container, ctx) {
     audio.play('blip');
   }
 
+  /** Loads a pack, or the bundled questions with `null`; asks before the imported pack goes. @param {any} next */
+  async function changePack(next) {
+    if (pack && !(await ctx.dialog.confirm(t('pack.confirmDelete', { title: pack.title })))) return false;
+    if (next) await ctx.storage.kv.set('pack', next);
+    else await ctx.storage.kv.delete('pack');
+    pack = next;
+    questions = pack ? questionsFromPack(pack) : [...BUNDLED_QUESTIONS];
+    resetGame();
+    shell.toast(t(pack ? 'pack.loaded' : 'pack.deleted'));
+    return true;
+  }
+
   function showImportPackDialog() {
     const area = /** @type {HTMLTextAreaElement} */ (
       h('textarea', {
@@ -249,7 +263,10 @@ export async function mount(container, ctx) {
         style: 'width: 100%; height: 160px; font-family: monospace; font-size: 11px;',
       })
     );
-    shell.dialog(
+    const closeAfter = async (/** @type {any} */ next) => {
+      if (await changePack(next)) dialog.close();
+    };
+    const dialog = shell.dialog(
       t('actions.customPack'),
       [area],
       [
@@ -258,12 +275,10 @@ export async function mount(container, ctx) {
           primary: true,
           onClick: () => {
             try {
-              const pack = JSON.parse(area.value);
-              if (validateQuizPack(pack)) {
-                questions = questionsFromPack(pack);
-                resetGame();
-                shell.toast(t('pack.loaded'));
-                return true;
+              const next = JSON.parse(area.value);
+              if (validateQuizPack(next)) {
+                void closeAfter(next);
+                return false;
               }
             } catch {
               // Ignore
@@ -272,6 +287,9 @@ export async function mount(container, ctx) {
             return false;
           },
         },
+        ...(pack
+          ? [{ label: t('pack.delete'), onClick: () => (void closeAfter(null), /** @type {const} */ (false)) }]
+          : []),
         { label: shell.labels().close },
       ],
     );

@@ -913,3 +913,33 @@ it('Quiz: an imported pack can be played, the time waits for the dialog, the bes
   }
   await vi.waitFor(() => expect(document.body.textContent).toContain('best streak: 2'));
 });
+
+it('Quiz: an imported pack is still there after the window closes, and can be deleted after a question', async () => {
+  const pack = (text) =>
+    JSON.stringify({ title: `Pack ${text}`, questions: [{ text, options: ['1', '2', '3', '4'], correct: 1 }] });
+  const ask = vi.fn(() => false);
+  vi.stubGlobal('confirm', ask);
+  await open('quiz');
+  await click('Import Pack');
+  await fill(0, pack('One?'), () => host);
+  await click('Load Pack');
+  await vi.waitFor(() => expect(host.textContent).toContain('One?'));
+  await close();
+
+  await open('quiz');
+  await vi.waitFor(() => expect(host.textContent).toContain('One?'));
+  // Another pack takes its place, but not without a question
+  await click('Import Pack');
+  await fill(0, pack('Two?'), () => host);
+  await click('Load Pack');
+  await vi.waitFor(() => expect(ask).toHaveBeenCalledWith(expect.stringContaining('Pack One?')));
+  expect(host.textContent).not.toContain('Two?');
+  ask.mockReturnValue(true);
+  await click('Delete Pack');
+  await vi.waitFor(() => expect(host.textContent).not.toContain('One?'));
+  await close();
+
+  await open('quiz');
+  expect(host.textContent).toContain('/');
+  expect(host.textContent).not.toContain('One?');
+});

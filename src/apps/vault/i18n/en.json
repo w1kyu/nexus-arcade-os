@@ -6,6 +6,7 @@
   "deleteEntry": "Delete Entry",
   "title": "Title",
   "username": "Username / Email",
+  "noUsername": "No username",
   "password": "Password",
   "url": "Website URL",
   "notes": "Notes",

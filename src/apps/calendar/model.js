@@ -409,6 +409,31 @@ export function expandEventsInRange(events, rangeStartStr, rangeEndStr, calendar
 }
 
 /**
+ * Columns for cards that overlap in time, so that none covers another: in input order, for each card its column
+ * and how many columns share the width.
+ * @param {{ start: number, end: number }[]} spans
+ * @returns {{ column: number, columns: number }[]}
+ */
+export function sideBySide(spans) {
+  const places = spans.map(() => ({ column: 0, columns: 1 }));
+  /** The end of the last card in each column. @type {number[]} */
+  let ends = [];
+  /** @type {typeof places} */
+  let group = [];
+  const order = spans.map((_, i) => i).sort((a, b) => spans[a].start - spans[b].start || spans[b].end - spans[a].end);
+  for (const i of order) {
+    const { start, end } = spans[i];
+    if (ends.every((last) => last <= start)) [ends, group] = [[], []];
+    const free = ends.findIndex((last) => last <= start);
+    places[i].column = free < 0 ? ends.length : free;
+    ends[places[i].column] = end;
+    group.push(places[i]);
+    for (const place of group) place.columns = ends.length;
+  }
+  return places;
+}
+
+/**
  * The fields of `after` that differ from `before`.
  * @template {object} T
  * @param {Record<string, any>} before

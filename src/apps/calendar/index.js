@@ -21,6 +21,7 @@ import {
   parseICS,
   parseLocalDate,
   serializeICS,
+  sideBySide,
   startOfWeek,
   toClock,
   withValidEnd,
@@ -1232,12 +1233,18 @@ export async function mount(container, ctx, args = {}) {
         followPointer(onMove, onUp);
       });
 
-      for (const occ of timedOccs) {
-        // An event over midnight has a card on each of its days: in minutes of this one.
+      // An event over midnight has a card on each of its days: in minutes of this one.
+      const spans = timedOccs.map((occ) => {
         const start = toClock(occ.startDate, occ.startTime) - midnight;
         const end = toClock(occ.endDate, occ.endTime) - midnight;
         const startMins = Math.max(0, start);
-        const endMins = Math.min(1440, Math.max(startMins + 30, end));
+        return { start, end, startMins, endMins: Math.min(1440, Math.max(startMins + 30, end)) };
+      });
+      const places = sideBySide(spans.map(({ startMins, endMins }) => ({ start: startMins, end: endMins })));
+
+      for (const [i, occ] of timedOccs.entries()) {
+        const { start, end, startMins, endMins } = spans[i];
+        const { column, columns } = places[i];
         const isMine = occ.kind === 'event' && occ.rawEvent;
         const topPx = (startMins / 60) * 48;
         const heightPx = Math.max(22, ((endMins - startMins) / 60) * 48);
@@ -1249,7 +1256,12 @@ export async function mount(container, ctx, args = {}) {
             class: 'nx-cal-timed-event',
             ...keyboardButton(occ),
             dataset: { color: occ.color, eventId: occ.eventId },
-            style: { top: `${topPx}px`, height: `${heightPx}px` },
+            style: {
+              top: `${topPx}px`,
+              height: `${heightPx}px`,
+              left: `calc(3px + ${(column / columns) * 100}%)`,
+              right: `calc(3px + ${((columns - column - 1) / columns) * 100}%)`,
+            },
             onclick: (e) => {
               e.stopPropagation();
               void openOccurrence(occ);

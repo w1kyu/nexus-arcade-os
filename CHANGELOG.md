@@ -161,6 +161,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Snippet Manager: unsaved text comes back after a reload, and Delete asks first. Before, the text was lost and the snippet was gone at once.
 - Budget: the CSV export can be imported again. Transfers stay transfers, and each row goes back to its account. Before, transfers counted as income, and all rows went to one account.
 - Budget: accounts and monthly budgets can be edited and deleted. Before, a wrong one stayed forever.
+- Flashcards: a deck can be deleted with its cards. Before, a deck stayed forever.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

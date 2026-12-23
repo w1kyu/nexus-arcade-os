@@ -124,16 +124,7 @@ export async function mount(container, ctx, args = {}) {
     studied = await ctx.storage.kv.get('studied', studied);
 
     if (!decks.length) {
-      const defaultDeck = {
-        id: crypto.randomUUID(),
-        name: 'Informatik::Betriebssysteme',
-        color: 'cyan',
-        newLimit: 20,
-        reviewLimit: 100,
-        createdAt: Date.now(),
-      };
-      await decksCol.put(defaultDeck);
-      decks = [defaultDeck];
+      await addDeck('Informatik::Betriebssysteme');
     }
     const lastDeck = /** @type {{ selectedDeckId?: string } | undefined} */ (args.restoredState)?.selectedDeckId;
     selectedDeckId = (decks.find((d) => d.id === lastDeck) ?? decks[0]).id;
@@ -296,6 +287,11 @@ export async function mount(container, ctx, args = {}) {
             const csv = exportCardsToCSV(deckCards);
             ctx.fs.downloadBlob(new Blob([csv], { type: 'text/csv' }), `${curDeck.name.replace(/::/g, '_')}.csv`);
           },
+        }),
+        button({
+          icon: 'trash',
+          title: t('deleteDeck'),
+          onClick: () => void deleteDeck(curDeck),
         }),
       ),
     );
@@ -555,13 +551,24 @@ export async function mount(container, ctx, args = {}) {
       id: crypto.randomUUID(),
       name,
       color: 'cyan',
-      newLimit: 20,
-      reviewLimit: 100,
       createdAt: Date.now(),
     };
     await decksCol.put(d);
     decks.push(d);
     selectedDeckId = d.id;
+  }
+
+  /** @param {Deck} deck */
+  async function deleteDeck(deck) {
+    if (!(await ctx.dialog.confirm(t('confirmDelete')))) return;
+    for (const c of cards.filter((c) => c.deckId === deck.id)) await cardsCol.delete(c.id);
+    await decksCol.delete(deck.id);
+    cards = cards.filter((c) => c.deckId !== deck.id);
+    decks = decks.filter((d) => d.id !== deck.id);
+    lastUndo = null; // an undo would store its card again
+    if (decks.length) selectedDeckId = decks[0].id;
+    else await addDeck(t('newDeck')); // new cards need a deck
+    render();
   }
 
   /** Imports an .apkg or .csv file from the VFS into a new deck. @param {string} path */

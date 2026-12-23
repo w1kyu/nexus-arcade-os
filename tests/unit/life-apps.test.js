@@ -634,6 +634,35 @@ it('Clipboard: Copy says so, search finds a snippet, and a new clip leaves the s
   expect(/** @type {any} */ (host.querySelector('.nx-cb-modal input'))?.value).toBe('Greeting');
 });
 
+it('Flashcards: a deck is deleted with its cards, after a question', async () => {
+  await open('flashcards');
+  await vi.waitFor(async () => expect(await all('cards')).toHaveLength(3));
+  const [sample] = await all('decks');
+  // A deck from an older version, with fields that nothing reads.
+  const old = { id: 'old', name: 'Old', color: 'cyan', newLimit: 20, reviewLimit: 100, createdAt: 1 };
+  await ctx.storage.collection('decks').put(old);
+  const [card] = await all('cards');
+  await ctx.storage.collection('cards').put({ ...card, id: 'kept', deckId: 'old' });
+  await close();
+  await open('flashcards', { restoredState: { selectedDeckId: sample.id } });
+  await vi.waitFor(() => expect(host.textContent).toContain('Old'));
+
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal('confirm', confirm);
+  await click('Delete Deck');
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+  expect(await all('cards')).toHaveLength(4);
+  confirm.mockReturnValue(true);
+  await click('Delete Deck');
+  await vi.waitFor(async () => expect(await all('decks')).toEqual([old]));
+  expect((await all('cards')).map((c) => c.id)).toEqual(['kept']);
+  await vi.waitFor(() => expect(host.querySelector('.nx-fc-toolbar')?.textContent).toContain('Old'));
+  // The app always has a deck for the next card.
+  await click('Delete Deck');
+  await vi.waitFor(async () => expect(await all('decks')).toMatchObject([{ name: 'New Deck' }]));
+  expect(await all('cards')).toEqual([]);
+});
+
 it('Calculator: a digit after "=" or an error starts new, and AND takes a hex number', async () => {
   await open('calculator');
   const display = () => host.querySelector('.nx-calc-display')?.textContent;

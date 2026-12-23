@@ -6,6 +6,7 @@ import {
   findFloatingBubbles,
   calculateTrajectory,
   createLevelGrid,
+  levelColors,
   BUBBLE_RADIUS,
 } from '../../src/apps/bubbles/logic.js';
 
@@ -74,5 +75,11 @@ describe('Bubble Shooter Physics & Hex Grid', () => {
     const grid = createLevelGrid(0);
     expect(grid.size).toBeGreaterThan(30);
     expect(grid.has('0,0')).toBe(true);
+  });
+
+  it('gives every level the colors that its shots have', () => {
+    for (let level = 0; level < 10; level++) {
+      expect(new Set([...createLevelGrid(level).values()].map((b) => b.color))).toEqual(new Set(levelColors(level)));
+    }
   });
 });

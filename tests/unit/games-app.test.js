@@ -10,6 +10,19 @@ vi.mock('../../src/apps/griddefense/logic.js', async (original) => {
   return { ...logic, stepSimulation: (state, dt) => (grid.step ?? logic.stepSimulation)(state, dt) };
 });
 
+const bubbles = vi.hoisted(() => ({ aim: 0 }));
+vi.mock('../../src/apps/bubbles/logic.js', async (original) => {
+  const logic = await original();
+  return {
+    ...logic,
+    levelColors: () => ['#123456'],
+    calculateTrajectory: (x, y, angle, bounces) => {
+      bubbles.aim = angle;
+      return logic.calculateTrajectory(x, y, angle, bounces);
+    },
+  };
+});
+
 let system;
 beforeEach(async () => {
   stubBrowserGaps();
@@ -53,6 +66,34 @@ it('Grid Defense shows the credits and allows the next wave when a wave ends wit
   ended = true;
   await vi.waitFor(() => expect(document.body.textContent).toContain('777'));
   expect(buttons('Start Wave')[0].disabled).toBe(false);
+});
+
+describe('Bubble Shooter', () => {
+  const context = new Proxy({}, { get: (t, key) => t[key] ?? (() => ({ addColorStop() {}, width: 0 })) });
+  const fills = new Set();
+  beforeEach(async () => {
+    fills.clear();
+    Object.defineProperty(context, 'fillStyle', {
+      get: () => '',
+      set(v) {
+        fills.add(v);
+      },
+      configurable: true,
+    });
+    HTMLCanvasElement.prototype.getContext.mockReturnValue(context);
+    await system.lifecycle.launch('nexus.bubbles');
+  });
+
+  it('shoots with the colors of the level', async () => {
+    await vi.waitFor(() => expect([...fills]).toContain('#123456'));
+  });
+
+  it('aims a tap at the point of the tap', async () => {
+    const canvas = document.querySelector('[data-testid="bubbles-canvas"]');
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: canvas.width, height: canvas.height });
+    canvas.dispatchEvent(new MouseEvent('pointerdown', { clientX: 0, clientY: canvas.height - 24 - canvas.width / 2 }));
+    await vi.waitFor(() => expect(bubbles.aim).toBeCloseTo((-3 * Math.PI) / 4));
+  });
 });
 
 describe('games stop while their window is minimized', () => {

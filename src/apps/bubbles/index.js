@@ -4,7 +4,6 @@ import { h } from '../../ui/dom.js';
 import {
   ARENA_H,
   ARENA_W,
-  BUBBLE_COLORS,
   BUBBLE_RADIUS,
   GRID_COLS,
   GRID_ROWS,
@@ -13,6 +12,7 @@ import {
   findConnectedCluster,
   findFloatingBubbles,
   getBubbleCenter,
+  levelColors,
 } from './logic.js';
 import './styles.css';
 
@@ -48,7 +48,8 @@ export async function mount(container, ctx) {
   let projectile = null;
 
   function getRandomColor() {
-    return BUBBLE_COLORS[Math.floor(Math.random() * 4)];
+    const colors = levelColors(levelIdx);
+    return colors[Math.floor(Math.random() * colors.length)];
   }
 
   // Top Bar HUD
@@ -124,7 +125,7 @@ export async function mount(container, ctx) {
   }
 
   // Aiming & Shooting Events
-  canvas.addEventListener('pointermove', (e) => {
+  function aim(/** @type {PointerEvent} */ e) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
@@ -140,10 +141,12 @@ export async function mount(container, ctx) {
     if (angle < -0.15 && angle > -Math.PI + 0.15) {
       aimAngle = angle;
     }
-  });
+  }
+  canvas.addEventListener('pointermove', aim);
 
-  canvas.addEventListener('pointerdown', () => {
+  canvas.addEventListener('pointerdown', (e) => {
     if (projectile || gameOver || shell.paused) return;
+    aim(e); // a tap has no pointermove before it
 
     // Launch bubble
     const speed = 750;

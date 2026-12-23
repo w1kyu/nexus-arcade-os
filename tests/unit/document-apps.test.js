@@ -109,6 +109,30 @@ describe('opening files', () => {
     expect(await system.vfs.readText(path)).toBe('# Talk');
   });
 
+  it('Present prints every slide, also what was typed a moment ago', async () => {
+    await openFile('nexus.present', 'talk.md', '# One\n\n---\n\n# Two');
+    const text = await vi.waitFor(() => {
+      const el = /** @type {HTMLTextAreaElement | null} */ (document.querySelector('.nx-present textarea'));
+      if (!el?.value.includes('Two')) throw new Error('not loaded');
+      return el;
+    });
+    text.value += '\n\n---\n\n# Three';
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    const paper = () => [...document.querySelectorAll('body > .nx-present-print h1')].map((el) => el.textContent);
+    /** @type {any[]} */
+    const printed = [];
+    // As a browser does it: both events come from print() itself.
+    vi.stubGlobal('print', () => {
+      window.dispatchEvent(new Event('beforeprint'));
+      printed.push(paper());
+      window.dispatchEvent(new Event('afterprint'));
+    });
+    const button = [...document.querySelectorAll('.nx-present button')].find((b) => b.textContent === 'Print / PDF');
+    /** @type {HTMLElement} */ (button).click();
+    await vi.waitFor(() => expect(printed).toEqual([['One', 'Two', 'Three']]));
+    expect(paper()).toEqual([]);
+  });
+
   it('Write keeps the format and the line breaks of text files', () => {
     expect(['a.ndoc', 'A.MD', 'a.HTM', 'a.log'].map(formatOf)).toEqual(['ndoc', 'markdown', 'html', 'text']);
     const page = document.createElement('div');

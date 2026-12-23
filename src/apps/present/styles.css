@@ -354,23 +354,41 @@
   opacity: 1;
 }
 
-/* Print Styles */
+/* Print: one slide per page, from the copy that index.js puts in <body> while the browser prints */
+.nx-present-print {
+  display: none;
+}
+
+@page nx-present {
+  size: landscape;
+  margin: 0;
+}
+
 @media print {
-  body * {
-    visibility: hidden;
+  :is(html, body):has(> .nx-present-print, > body > .nx-present-print) {
+    height: auto;
+    overflow: visible;
   }
-  .nx-present-slide-frame,
-  .nx-present-slide-frame * {
-    visibility: visible;
+
+  body:has(> .nx-present-print) > :not(.nx-present-print) {
+    display: none !important;
   }
-  .nx-present-slide-frame {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100% !important;
-    height: 100% !important;
-    box-shadow: none !important;
-    page-break-after: always;
+
+  .nx-present-print {
+    display: block;
+    page: nx-present;
+  }
+
+  .nx-present-print .nx-present-slide-frame {
+    width: 100%;
+    height: 100vh;
+    border-radius: 0;
+    box-shadow: none;
+    break-after: page;
+  }
+
+  .nx-present-print .nx-present-slide-frame:last-child {
+    break-after: auto;
   }
 }
 

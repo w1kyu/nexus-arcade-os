@@ -419,7 +419,29 @@ export async function mount(container, ctx, args) {
     icon('printer'),
     h('span', {}, t('toolbar.print', 'Print / PDF')),
   ]);
-  printBtn.addEventListener('click', () => window.print());
+  printBtn.addEventListener('click', async () => {
+    await refreshRenderedSlides(); // the text typed in the last moment
+    window.print();
+  });
+
+  // The paper gets every slide; the window shows only one. The events also come for the browser's own print command.
+  const paper = h('div', { class: 'nx-present-print' });
+  const fillPaper = () => {
+    if (ctx.window?.isFocused === false) return;
+    const slides = renderedSlidesHtml.map((html, i) => {
+      const body = h('div', { class: 'nx-present-slide-body' });
+      body.innerHTML = html;
+      const counter = h('span', {}, `${i + 1} / ${renderedSlidesHtml.length}`);
+      const footer = h('div', { class: 'nx-present-slide-footer' }, h('span', {}, doc.title), counter);
+      const frame = h('div', { class: 'nx-present-slide-frame' }, body, footer);
+      applySlideTheme(frame);
+      return frame;
+    });
+    paper.replaceChildren(...slides);
+    document.body.append(paper);
+  };
+  window.addEventListener('beforeprint', fillPaper, { signal: ctx.signal });
+  window.addEventListener('afterprint', () => paper.remove(), { signal: ctx.signal });
 
   // Present & Presenter mode buttons
   const presentBtn = h('button', { class: 'nx-btn is-xs is-primary' }, [
@@ -611,6 +633,7 @@ export async function mount(container, ctx, args) {
     saveState: () => ({ doc: serializePresentDoc(doc), path: currentPath, dirty: isDirty }),
     unmount() {
       stopTimer();
+      paper.remove();
       window.removeEventListener('keydown', handleKeyDown);
     },
   };

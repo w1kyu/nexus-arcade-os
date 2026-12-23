@@ -23,6 +23,15 @@ async function start(page) {
   await expect(page.locator('.nx-windows .nx-window')).toHaveCount(0);
 }
 
+/** @param {Page} page @param {string} id */
+async function settingsPage(page, id) {
+  await pressMod(page, 'Comma');
+  await page.locator(`[data-testid="settings-nav"][data-page="${id}"]`).press('Enter');
+  await expect(page.locator(`[data-page="${id}"][aria-current="page"]`)).toBeVisible();
+  // Settings opens on Personalization: only another page moves the focus to its heading.
+  if (id !== 'personalization') await expect(page.locator('.nx-set-heading')).toBeFocused();
+}
+
 test('Shift+Tab stays in the notification center, and menus move from the end and back to the parent', async ({
   page,
 }) => {
@@ -99,4 +108,39 @@ test('the overview keeps the keyboard, and the switcher names the chosen window'
   await page.keyboard.press('Escape');
   await page.keyboard.up('Alt');
   expect(await page.evaluate(() => !!document.activeElement?.closest('.nx-window'))).toBe(true);
+});
+
+test('the lock screen keeps the focus, also after five wrong PINs, and gives it back', async ({ page }) => {
+  await start(page);
+  await settingsPage(page, 'profiles');
+  await page.getByRole('button', { name: 'Set a PIN or password' }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Set a PIN or password' });
+  await dialog.getByLabel('New PIN or password').fill('2468');
+  await dialog.getByLabel('Repeat').fill('2468');
+  await dialog.getByRole('button', { name: 'Save' }).press('Enter');
+  await expect(dialog).toHaveCount(0);
+
+  const search = page.getByTestId('settings-search');
+  await search.focus();
+  await pressMod(page, 'l');
+  const pin = page.locator('.nx-lock-secret');
+  await pin.fill('2468');
+  await page.keyboard.press('Enter');
+  await expect(search).toBeFocused();
+  await expect(page.locator('.nx-lock')).toHaveCount(0); // the old screen fades out
+
+  await pressMod(page, 'l');
+  await expect(pin).toBeFocused();
+  await page.mouse.click(20, 400); // the background: Shift+Tab from there must not reach the desktop
+  await page.keyboard.press('Shift+Tab');
+  expect(await page.evaluate(() => !!document.activeElement?.closest('.nx-lock'))).toBe(true);
+  for (let i = 1; i <= 5; i++) {
+    await pin.fill('1111');
+    await page.keyboard.press('Enter');
+    await expect(pin).toHaveValue('');
+  }
+  await expect(page.locator('.nx-lock-error')).toContainText('30');
+  await expect(pin).toBeFocused();
+  await page.keyboard.type('2468');
+  await expect(pin).toHaveValue('');
 });

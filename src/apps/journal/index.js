@@ -105,11 +105,20 @@ export const terminal = {
   },
 };
 
+/**
+ * Opens the Journal and tells it what to do: an event also reaches a window that is open already.
+ * @param {import('../../kernel/types').AppContext} ctx
+ * @param {'new' | 'lock'} action
+ */
+async function launchWith(ctx, action) {
+  await ctx.commands.execute('shell.launchApp', { appId: 'nexus.journal' });
+  ctx.events.emit('journal:action', action);
+}
+
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
-  'journal.new': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.journal', args: { action: 'new' } }),
-  'journal.lock': (ctx) =>
-    ctx.commands.execute('shell.launchApp', { appId: 'nexus.journal', args: { action: 'lock' } }),
+  'journal.new': (ctx) => launchWith(ctx, 'new'),
+  'journal.lock': (ctx) => launchWith(ctx, 'lock'),
 };
 
 /**
@@ -133,6 +142,7 @@ export async function mount(root, ctx) {
   /** Decrypted texts by their encrypted data: a decryption takes about 0.2 s. @type {Map<string, string>} */
   const texts = new Map();
   let renders = 0;
+  let newAfterUnlock = false;
   const drafts = createDrafts(ctx);
   // ctx.timers.setTimeout returns the function that cancels the timer.
   let cancelSeal = /** @type {(() => void) | null} */ (null);
@@ -396,6 +406,8 @@ export async function mount(root, ctx) {
   }
 
   async function newEntry() {
+    newAfterUnlock = isProtected && !activePassword;
+    if (newAfterUnlock) return;
     if (!(await leaveEditor())) return;
     editor = createEditor(null);
     render();
@@ -495,6 +507,7 @@ export async function mount(root, ctx) {
         await encryptStored();
         await restoreDraft();
         keepDraft(); // text that waited behind the lock screen
+        if (newAfterUnlock) await newEntry();
         render();
       } else {
         errorMsg.textContent = ctx.i18n.t('wrongPassword');
@@ -939,6 +952,11 @@ export async function mount(root, ctx) {
 
   entriesCol.onChange(() => void render());
   configCol.onChange(() => void render());
+  ctx.events.on('journal:action', (action) => {
+    if (action === 'new') void newEntry();
+    else if (isProtected) void lock();
+    else showEncryptionSetupModal(); // nothing to lock with yet
+  });
   await loadSecurity();
   if (!isProtected) await restoreDraft();
   await render();

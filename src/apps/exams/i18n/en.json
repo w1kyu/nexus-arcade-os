@@ -33,5 +33,8 @@
   "close": "Close",
   "delete": "Delete",
   "confirmDelete": "Are you sure you want to delete this exam?",
-  "noExamsYet": "No exams scheduled. Add your first exam!"
+  "noExamsYet": "No exams scheduled. Add your first exam!",
+  "namePlaceholder": "e.g. Theoretical Computer Science",
+  "roomPlaceholder": "e.g. H1",
+  "topicsPlaceholder": "One topic per line"
 }

@@ -33,5 +33,8 @@
   "close": "Schließen",
   "delete": "Löschen",
   "confirmDelete": "Möchtest du diese Prüfung wirklich löschen?",
-  "noExamsYet": "Noch keine Prüfungen eingetragen. Füge deine erste Prüfung hinzu!"
+  "noExamsYet": "Noch keine Prüfungen eingetragen. Füge deine erste Prüfung hinzu!",
+  "namePlaceholder": "z. B. Theoretische Informatik",
+  "roomPlaceholder": "z. B. H1",
+  "topicsPlaceholder": "Ein Thema pro Zeile"
 }

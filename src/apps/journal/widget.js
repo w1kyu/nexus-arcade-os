@@ -2,7 +2,7 @@
 // Journal desktop widget: today's mood and quick journal entry status.
 import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, replace } from '../../ui/dom.js';
-import { MOOD_META } from './model.js';
+import { entryOfDay, MOOD_META, recordMood } from './model.js';
 
 /** @typedef {import('./model.js').JournalEntry} JournalEntry */
 
@@ -18,7 +18,7 @@ export async function mount(root, ctx) {
   async function render() {
     const today = formatLocalDate();
     const entries = await entriesCol.all();
-    const todayEntry = entries.find((e) => e.date === today);
+    const todayEntry = entryOfDay(entries, today);
 
     const moodButtons = [1, 2, 3, 4, 5].map((lvl) => {
       const m = MOOD_META[/** @type {import('./model.js').MoodLevel} */ (lvl)];
@@ -27,25 +27,7 @@ export async function mount(root, ctx) {
         label: m.emoji,
         size: 'small',
         variant: isSelected ? 'primary' : 'secondary',
-        onClick: async () => {
-          if (todayEntry) {
-            await entriesCol.put({
-              ...todayEntry,
-              mood: /** @type {import('./model.js').MoodLevel} */ (lvl),
-              updatedAt: Date.now(),
-            });
-          } else {
-            await entriesCol.put({
-              id: today,
-              date: today,
-              title: '',
-              content: '',
-              mood: /** @type {import('./model.js').MoodLevel} */ (lvl),
-              createdAt: Date.now(),
-              updatedAt: Date.now(),
-            });
-          }
-        },
+        onClick: () => void recordMood(entriesCol, /** @type {import('./model.js').MoodLevel} */ (lvl)),
       });
     });
 

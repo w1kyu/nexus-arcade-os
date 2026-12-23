@@ -175,6 +175,27 @@ describe('Calendar', () => {
     expect(free('alone')).toEqual([0, 0]);
   });
 
+  it('shows in the month view that a day has more events, and opens the day', async () => {
+    const id = await system.lifecycle.launch('nexus.calendar');
+    const [event] = await all('events');
+    const date = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-15`;
+    const own = { startDate: date, endDate: date, allDay: true, recurrence: null };
+    for (let i = 0; i < 6; i++)
+      await ctx.storage.collection('events').put({ ...event, ...own, id: `e${i}`, title: `e${i}` });
+    await system.lifecycle.close(id, { force: true });
+    await system.lifecycle.launch('nexus.calendar');
+    button('Month').click();
+    const cell = () => host.querySelector(`.nx-cal-day-cell[data-date="${date}"]`);
+    await vi.waitFor(() => expect(cell()?.querySelectorAll('.nx-cal-pill')).toHaveLength(4));
+    const more = cell().querySelector('button');
+    const hidden = Number(more.textContent.match(/^\+(\d+) more$/)?.[1]);
+    more.click();
+    expect(host.querySelector('.nx-cal-timegrid-wrap')).toBeTruthy();
+    const shown = [...host.querySelectorAll('.nx-cal-pill, .nx-cal-timed-event')].map((el) => el.textContent);
+    expect(shown).toEqual(expect.arrayContaining(['e0', 'e1', 'e2', 'e3', 'e4', 'e5']));
+    expect(shown).toHaveLength(4 + hidden);
+  });
+
   it('exports nothing when the save dialog is cancelled, and reports a failed save', async () => {
     await system.lifecycle.launch('nexus.calendar');
     const download = vi.fn(() => 'blob:ics');

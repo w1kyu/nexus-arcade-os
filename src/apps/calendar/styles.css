@@ -246,12 +246,13 @@
   flex: 1;
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  grid-auto-rows: minmax(92px, 1fr);
+  grid-auto-rows: minmax(min-content, 1fr);
 }
 
 .nx-cal-day-cell {
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
+  min-height: 92px;
   padding: 4px 6px;
   display: flex;
   flex-direction: column;
@@ -290,6 +291,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
+}
+
+/* "+2 more": on a phone the end of the word is cut off, not the number. */
+.nx-cal-day-cell .nx-btn {
+  justify-content: start;
+  padding: 0;
 }
 
 /* Week & Day Time Grid */

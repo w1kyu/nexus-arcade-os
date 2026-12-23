@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Calendar: a day with more than four events says so in the month view ("+2 more"), and a click on it opens that day. Before, the others were missing without a hint.
 - Calendar: events at the same time are side by side in the day and week view. Before, one covered the other.
 - Calendar: the .ics import understands more: several days of a month, the last day of a month, "the last workday", additional dates (`RDATE`), Windows time zone names from Outlook and reminders at a fixed time. Cancelled events are no longer added. A message lists what Calendar cannot take over, such as a repeat rule it does not support. Before, such events got wrong dates or times without a word.
 - Calendar: "This event only" also changes the reminders and the calendar of that one event. Before, it ignored them. The repeat rule belongs to the whole series, so the form no longer lets you change it for one event.

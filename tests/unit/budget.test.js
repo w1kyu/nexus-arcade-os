@@ -122,6 +122,23 @@ describe('Budget Model', () => {
     ]);
   });
 
+  it('reads transfers and the accounts back from its own export', () => {
+    const cols = { dateCol: 0, amountCol: 1, descCol: 2 };
+    const csv = exportTransactionsCsv(transactions);
+    const read = (/** @type {string} */ text, /** @type {string[]} */ ...ids) =>
+      parseTransactionsCsv(text, cols, ids[0], ids).map((t) => [t.type, t.accountId, t.targetAccountId]);
+    expect(read(csv, 'a2', 'a1')).toEqual([
+      ['income', 'a1', undefined],
+      ['expense', 'a1', undefined],
+      ['transfer', 'a1', 'a2'],
+    ]);
+    // Unknown accounts, or a file from before the account columns: the chosen account, and no money moves.
+    expect(read(csv, 'new', 'a2')[2]).toEqual(['transfer', 'new', undefined]);
+    const old = csv.replace(/,[^,]*,[^,]*$/gm, '');
+    expect(old).toMatch(/^date,type,category,amount,note\n/);
+    expect(read(old, 'a1', 'a2')[2]).toEqual(['transfer', 'a1', undefined]);
+  });
+
   it('formats currency correctly via Intl', () => {
     const formatted = formatCurrency(42.5, 'EUR', 'en-US');
     expect(formatted).toContain('42.50');

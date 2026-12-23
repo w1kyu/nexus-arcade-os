@@ -933,7 +933,9 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (!csvText.trim()) return false;
-            const rows = parseTransactionsCsv(csvText, { dateCol: dCol, amountCol: aCol, descCol }, targetAcc);
+            const cols = { dateCol: dCol, amountCol: aCol, descCol };
+            const ids = accounts.map((a) => a.id);
+            const rows = parseTransactionsCsv(csvText, cols, targetAcc, ids);
             // Not the category: a person sorts the imported rows into categories.
             const imported = notStored(rows, await transCol.all(), (t) =>
               JSON.stringify([t.accountId, t.date, t.type, t.amount, t.note ?? '']),

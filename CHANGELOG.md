@@ -159,6 +159,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Blockfall, Breakout, Void Drifter, Grid Invaders, Neon Pong, Neon Racer, Pixel Runner and Block Pusher show on-screen keys on touch devices. Before, they needed a keyboard.
 - Pixel Runner and Block Pusher show their editor tools only in the editor, and Tasks shows no empty undo bar.
 - Snippet Manager: unsaved text comes back after a reload, and Delete asks first. Before, the text was lost and the snippet was gone at once.
+- Budget: the CSV export can be imported again. Transfers stay transfers, and each row goes back to its account. Before, transfers counted as income, and all rows went to one account.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -72,6 +72,7 @@ export async function mount(container, ctx, args) {
   let panStartY = 0;
   let dragStartX = 0;
   let dragStartY = 0;
+  let hasMoved = false;
   /** @type {import('./model.js').BoardElement | null} */
   let drawingElement = null;
 
@@ -488,7 +489,7 @@ export async function mount(container, ctx, args) {
 
   // ─── History Management ─────────────────────────────────────────────────
   function saveHistory() {
-    undoStack.push(serializeBoard(board));
+    undoStack.push(JSON.stringify(board.elements)); // not the title and the view
     if (undoStack.length > MAX_HISTORY) undoStack.shift();
     redoStack.length = 0;
     updateStatus(true);
@@ -496,10 +497,10 @@ export async function mount(container, ctx, args) {
 
   function undoAction() {
     if (undoStack.length === 0) return;
-    redoStack.push(serializeBoard(board));
+    redoStack.push(JSON.stringify(board.elements));
     const prev = undoStack.pop();
     if (prev) {
-      board = parseBoard(prev);
+      board.elements = JSON.parse(prev);
       selectedIds = [];
       render();
       updateStatus(true);
@@ -508,10 +509,10 @@ export async function mount(container, ctx, args) {
 
   function redoAction() {
     if (redoStack.length === 0) return;
-    undoStack.push(serializeBoard(board));
+    undoStack.push(JSON.stringify(board.elements));
     const next = redoStack.pop();
     if (next) {
-      board = parseBoard(next);
+      board.elements = JSON.parse(next);
       selectedIds = [];
       render();
       updateStatus(true);
@@ -712,6 +713,7 @@ export async function mount(container, ctx, args) {
     const { x, y } = screenToWorld(sx, sy);
     dragStartX = x;
     dragStartY = y;
+    hasMoved = false;
 
     if (activeTool === 'select') {
       // Find element clicked (reverse order to pick top element)
@@ -830,6 +832,9 @@ export async function mount(container, ctx, args) {
     if (activeTool === 'select' && selectedIds.length > 0) {
       const dx = x - dragStartX;
       const dy = y - dragStartY;
+      if (!dx && !dy) return;
+      if (!hasMoved) saveHistory(); // one undo step for the entire move
+      hasMoved = true;
       dragStartX = x;
       dragStartY = y;
 

@@ -35,6 +35,17 @@ async function openFile(appId, name, data) {
 const $ = (selector) => document.querySelector(selector);
 const key = (el, name, init = {}) =>
   el.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
+/** Presses at the first point, moves over the others and lets go at the last one. */
+function drag(el, points, init = {}) {
+  const fire = (type, [clientX, clientY]) =>
+    el.dispatchEvent(new MouseEvent(type, { clientX, clientY, bubbles: true, cancelable: true, ...init }));
+  fire('pointerdown', points[0]);
+  for (const point of points.slice(1)) fire('pointermove', point);
+  fire('pointerup', points[points.length - 1]);
+}
+const board = () => JSON.parse(mounted.get('nexus.whiteboard').saveState().board);
+const box = (id, x, y) => ({ id, type: 'rect', x, y, width: 50, height: 50, stroke: '#000000' });
+
 /** Saves with Ctrl+S and gives the text that is then in the file. */
 async function saved(el, path) {
   const changed = new Promise((done) => system.vfs.watch(path, done));
@@ -271,5 +282,25 @@ describe('office apps', () => {
     expect(state()).toBe('B right 0 B right');
     key(map, 'Tab'); // the topic that was selected is gone, the main topic is selected again
     expect(state()).toBe('B right 1 B right');
+  });
+
+  it('Whiteboard keeps a move as a change that Undo takes back, without the title and the view', async () => {
+    await openFile('nexus.whiteboard', 'a.nboard', JSON.stringify({ title: 'A', elements: [box('a', 0, 0)] }));
+    const view = $('.nx-whiteboard-viewport');
+    drag(view, [[10, 10]]); // only a click
+    expect(mounted.get('nexus.whiteboard').saveState().dirty).toBe(false);
+    drag(view, [
+      [10, 10],
+      [20, 15],
+      [40, 30],
+    ]);
+    expect(mounted.get('nexus.whiteboard').saveState().dirty).toBe(true);
+    expect(board().elements[0]).toMatchObject({ x: 30, y: 20 });
+    const title = $('.nx-whiteboard-title-area input');
+    title.value = 'B';
+    title.dispatchEvent(new Event('input'));
+    view.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true }));
+    key($('.nx-whiteboard'), 'z', { ctrlKey: true });
+    expect(board()).toMatchObject({ title: 'B', viewport: { y: -100 }, elements: [{ x: 0, y: 0 }] });
   });
 });

@@ -420,6 +420,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Mind Map: the SVG of an org chart connects the topics as the screen does.
 - Mind Map: the radial layout shows all levels. Before, the third level and deeper were missing, also in the exported picture.
 - Mind Map: a long topic stays inside its box. Before, white text ran out of the box over the light page.
+- Whiteboard: a moved element is an unsaved change that Undo takes back. Before, the move was lost when you closed the window, without a question. Undo no longer changes the title or the view.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

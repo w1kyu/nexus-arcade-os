@@ -63,6 +63,21 @@ export async function mount(root, ctx) {
   const container = h('div', { class: 'nx-calculator' });
   replace(root, container);
 
+  /** Keys that have another label on the pad. @type {Record<string, string>} */
+  const PAD_LABELS = { '/': '÷', '*': '×', ',': '.', Enter: '=', Escape: 'C' };
+  /** Presses a button of the pad by its label; set while a mode with a pad is open. @type {((label: string) => void) | null} */
+  let pressPad = null;
+  /** @param {KeyboardEvent} event */
+  function onKey(event) {
+    const focused = /** @type {HTMLElement} */ (event.target).closest?.('button');
+    if (event.key === 'Enter' && focused) focused.click();
+    else pressPad?.(PAD_LABELS[event.key] ?? event.key);
+  }
+  // Shift+digit is a symbol, and which one depends on the keyboard layout: onKey looks at the typed character.
+  const digits = [...'0123456789'];
+  for (const key of [...digits, ...digits.map((d) => `Shift+${d}`), ...'+-*/%^().,=', 'Enter', 'Escape'])
+    ctx.shortcuts.register(key, onKey);
+
   function render() {
     // Nav bar with mode selector
     const nav = h(
@@ -129,6 +144,7 @@ export async function mount(root, ctx) {
     );
 
     const body = h('div', { class: 'nx-calc-body' });
+    pressPad = null;
 
     if (activeMode === 'standard' || activeMode === 'scientific') {
       renderStandardOrScientific(body, activeMode === 'scientific');
@@ -234,6 +250,9 @@ export async function mount(root, ctx) {
       { label: 'e', action: () => pushChar('e') },
       { label: 'fact', action: () => pushChar('fact(') },
     ];
+
+    pressPad = (label) =>
+      [...basicButtons, ...(isScientific ? sciButtons : [])].find((b) => b.label === label)?.action();
 
     if (isScientific) {
       for (const btn of sciButtons) {

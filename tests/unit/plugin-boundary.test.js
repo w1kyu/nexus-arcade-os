@@ -149,19 +149,22 @@ describe('commands from a plugin', () => {
 });
 
 describe('reminders from a plugin', () => {
-  const soon = () => ({ title: 'Buy now', at: Date.now() + 40 });
+  const later = () => ({ title: 'Buy now', at: Date.now() + 3_600_000 });
   const shown = async () => (await system.notifications.history()).filter((n) => n.title === 'Buy now');
-  const fired = () => {
-    const spy = vi.fn();
-    system.bus.on('scheduler:fired', spy);
-    return () => vi.waitFor(() => expect(spy).toHaveBeenCalled(), { timeout: 3000 });
+  /** Makes the reminder due now, as another tab would. The scheduler removes it after its notification. */
+  const ring = async () => {
+    const [job] = await system.scheduler.list(ID);
+    const now = Date.now();
+    await system.db.put('jobs', { ...job, at: now, nextAt: now });
+    system.bus.emit('scheduler:changed', { app: ID, remote: true });
+    await vi.waitFor(async () => expect(await system.scheduler.list(ID)).toEqual([]));
   };
 
   it('need the notifications permission too', async () => {
     await boot();
     await install({ permissions: ['scheduler', 'notifications'] });
     answer((permission) => permission === 'scheduler');
-    await expect(rpcFor()('scheduler.schedule', [soon()])).rejects.toThrow(/"notifications" permission/);
+    await expect(rpcFor()('scheduler.schedule', [later()])).rejects.toThrow(/"notifications" permission/);
     expect(await system.scheduler.list(ID)).toEqual([]);
   });
 
@@ -169,16 +172,13 @@ describe('reminders from a plugin', () => {
     await boot();
     await install({ permissions: ['scheduler', 'notifications'] });
     answer(true);
-    let done = fired();
-    await rpcFor()('scheduler.schedule', [soon()]);
-    await done();
-    await vi.waitFor(async () => expect(await shown()).toHaveLength(1));
+    await rpcFor()('scheduler.schedule', [later()]);
+    await ring();
+    expect(await shown()).toHaveLength(1);
 
-    await rpcFor()('scheduler.schedule', [soon()]);
+    await rpcFor()('scheduler.schedule', [later()]);
     await system.permissions.revoke(ID, 'notifications');
-    done = fired();
-    await done();
-    await new Promise((r) => setTimeout(r, 50));
+    await ring();
     expect(await shown()).toHaveLength(1);
   });
 
@@ -193,12 +193,11 @@ describe('reminders from a plugin', () => {
     /** Fires a reminder with `job` and returns its entry in the notification center. */
     const remind = async (job) => {
       const before = (await shown()).length;
-      await rpcFor()('scheduler.schedule', [{ ...soon(), ...job }]);
-      return vi.waitFor(async () => {
-        const entries = await shown();
-        expect(entries).toHaveLength(before + 1);
-        return entries[0];
-      });
+      await rpcFor()('scheduler.schedule', [{ ...later(), ...job }]);
+      await ring();
+      const entries = await shown();
+      expect(entries).toHaveLength(before + 1);
+      return entries[0];
     };
 
     const attack = await remind({ command: 'notes.deleteAll', args: { all: true } });

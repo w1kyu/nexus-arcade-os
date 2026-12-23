@@ -556,6 +556,22 @@ describe('HTTP Client', () => {
     expect(headers.value).not.toContain('X-Secret');
     expect(token.value).not.toBe('my-token');
   });
+
+  it('the browser asks before a reload drops a typed request, and nothing of it is stored', async () => {
+    const { host, ctx, result } = await open('nexus.httpclient');
+    const asks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    expect(asks()).toBe(false);
+    host.querySelector('.nx-http-request-item:nth-child(2)').click(); // a saved request is not typed text
+    expect(asks()).toBe(false);
+    host.querySelector('input[placeholder^="Bearer"]').value = 'my-token';
+    expect(asks()).toBe(true);
+    host.querySelector('.nx-http-request-item').click(); // keeps the token
+    expect(asks()).toBe(true);
+    expect(result.saveState).toBeUndefined();
+    expect(await ctx.storage.kv.entries()).toEqual({});
+    button(host, 'New Request').click();
+    expect(asks()).toBe(false);
+  });
 });
 
 describe('Hexword', () => {

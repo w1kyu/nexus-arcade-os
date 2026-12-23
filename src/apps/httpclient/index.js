@@ -59,10 +59,12 @@ export async function mount(container, ctx) {
         h('span', { style: 'flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;' }, item.name),
       );
       li.addEventListener('click', () => {
+        const typed = isTyped();
         currentRequest.method = item.method;
         currentRequest.url = item.url;
         methodSelect.value = item.method;
         urlInput.value = item.url;
+        if (!typed) untouched = formText();
         renderSavedRequests();
       });
       requestsList.append(li);
@@ -225,6 +227,16 @@ export async function mount(container, ctx) {
     );
   };
 
+  // A request can hold a secret in every field, also in the path of the URL. So nothing is stored for the
+  // next start: the browser asks before a reload drops what was typed.
+  const formText = () =>
+    JSON.stringify(
+      [methodSelect, urlInput, paramsText, headersText, bodyText, authSelect, tokenInput].map((field) => field.value),
+    );
+  let untouched = formText();
+  const isTyped = () => formText() !== untouched;
+  window.addEventListener('beforeunload', (event) => isTyped() && event.preventDefault(), { signal: ctx.signal });
+
   function newRequest() {
     methodSelect.value = currentRequest.method = 'GET';
     urlInput.value = currentRequest.url = '';
@@ -233,6 +245,7 @@ export async function mount(container, ctx) {
     bodyText.value = '';
     authSelect.value = 'none';
     tokenInput.value = '{{token}}';
+    untouched = formText();
     updateSnippets();
     renderSavedRequests();
     urlInput.focus();

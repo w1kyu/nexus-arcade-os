@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   estimateEntropy,
@@ -86,5 +87,10 @@ describe('Vault Generator & Model', () => {
     expect(imported[0].title).toBe('GitHub');
     expect(imported[0].password).toBe('SecretPassword123!');
     expect(imported[0].totpSecret).toBe('JBSWY3DPEHPK3PXP');
+  });
+
+  it('promises CSV import and export in the help only when the app offers them', () => {
+    const read = (/** @type {string} */ file) => readFileSync(`src/apps/vault/${file}`, 'utf8');
+    expect(read('help.md').includes('CSV')).toBe(/VaultCsv/.test(read('index.js')));
   });
 });

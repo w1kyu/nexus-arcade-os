@@ -9,4 +9,3 @@ Master-password AES-GCM encrypted vault, password and passphrase generator, RFC 
 - **Password & Passphrase Generator**: Generate random high-entropy passwords or memorable 4-word passphrases in English and German.
 - **RFC 6238 TOTP Authenticator**: Built-in two-factor authentication (2FA) with live 30-second token refresh and countdown timers.
 - **Local Security Health Audit**: Detects reused, weak, and stale (> 180 days) passwords entirely within your browser without sending data over the network.
-- **CSV Import & Export**: Import from other password managers or export with security warnings.

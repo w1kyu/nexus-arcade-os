@@ -1494,7 +1494,9 @@ export async function mount(container, ctx, args = {}) {
     tasks = merge(tasks, await tasksCol.all());
     updateDockBadge();
     renderSidebar();
-    renderMain();
+    // A redraw of the header takes the focus out of these boxes, and the next typed letters are lost.
+    if (document.activeElement === quickInput || document.activeElement === searchInput) renderBody();
+    else renderMain();
     if (!detailEl.contains(document.activeElement)) renderDetail();
   };
   const reloadSoon = () => {

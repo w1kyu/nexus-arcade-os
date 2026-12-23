@@ -322,3 +322,41 @@ test('hidden parts of an app are not drawn', async ({ page }) => {
   ])
     await expect((await openApp(page, `nexus.${id}`)).locator(part)).toBeHidden();
 });
+
+for (const [width, height] of [
+  [390, 844],
+  [360, 640],
+])
+  test(`board games fit the width of a ${width}x${height} phone`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await startNexus(page);
+    for (const { id, part, variants = [''] } of [
+      { id: 'match3', part: '.nx-match3-cell' },
+      { id: 'solitaire', part: '.nx-sol-slot, .nx-sol-col', variants: ['klondike1', 'freecell', 'spider1'] },
+      { id: 'mahjong', part: '.nx-mahjong-tile' },
+      { id: 'minesweeper', part: 'button, .nx-minesweeper-cell' },
+    ]) {
+      const win = await openApp(page, `nexus.${id}`);
+      for (const variant of variants) {
+        if (variant) await win.locator('select').first().selectOption(variant);
+        const parts = win.locator('.nx-window-body').locator(part);
+        await expect(parts.first()).toBeVisible();
+        const cut = await parts.evaluateAll(
+          (els) =>
+            els.map((el) => el.getBoundingClientRect()).filter((box) => box.left < 0 || box.right > innerWidth).length,
+        );
+        expect.soft(cut, `${id} ${variant}`).toBe(0);
+      }
+    }
+  });
+
+test('Minesweeper: the first column of a wide board can be reached', async ({ page }) => {
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.minesweeper');
+  await win.getByRole('button', { name: 'Expert' }).tap();
+  const left = await win.locator('.nx-minesweeper-board-wrap').evaluate((wrap) => {
+    wrap.scrollLeft = 0;
+    return /** @type {Element} */ (wrap.querySelector('.nx-minesweeper-cell')).getBoundingClientRect().left;
+  });
+  expect(left).toBeGreaterThanOrEqual(0);
+});

@@ -240,6 +240,25 @@ it('Ultimate Tic-Tac-Toe: no result dialog of the old game over a new game', asy
   expect(document.querySelector('[data-testid="game-over"]')).toBeNull();
 });
 
+it('Match-3: an old swap does not touch the board after a restart', async () => {
+  await system.lifecycle.launch('nexus.match3');
+  const cells = [...document.querySelectorAll('.nx-match3-cell')];
+  const gems = () => cells.map((c) => c.dataset.type);
+  const score = () => document.querySelectorAll('.nx-match3-hud b')[1].textContent;
+  // Swaps with and without a match
+  for (const row of [0, 2, 4, 6]) {
+    for (const i of [0, 2, 4, 6]) {
+      cells[row * 8 + i].click();
+      cells[row * 8 + i + 1].click();
+      buttons('Restart')[0].click();
+      const before = gems();
+      await wait(230);
+      expect(gems()).toEqual(before);
+      expect(score()).toBe('0');
+    }
+  }
+});
+
 it('Battleships asks before it ends a battle', async () => {
   await system.lifecycle.launch('nexus.battleships');
   const button = (id) => document.querySelector(`[data-testid="bs-${id}"]`);

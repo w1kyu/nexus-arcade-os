@@ -26,6 +26,7 @@ beforeEach(async () => {
   await vi.waitFor(() => expect(app).toBeTruthy());
 }, 20000);
 afterEach(async () => {
+  await settle(200); // the app may still be reading the folder
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   await system?.stop();
@@ -96,6 +97,5 @@ describe('Notes', () => {
     write.mockRestore();
     expect(await app.canClose()).toBe(true);
     expect(await body()).toBe('first second');
-    await settle(200); // search and stats still read the note
   });
 });

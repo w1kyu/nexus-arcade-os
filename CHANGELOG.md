@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Whiteboard, Mind Map, Pixel Art, 2048 and the arcade games no longer react to keys typed in another window: typing in Write or Edit lost characters and changed the other document.
 - Write, Whiteboard, Mind Map and Paint use the normal Save dialog: they ask before replacing a file, and a failed save is reported instead of lost.
 - Notes: a note no longer comes back after it was moved to the trash or renamed, an encrypted note is saved before it locks, a failed save is shown, and two windows no longer overwrite each other. The Trash view of Notes shows the deleted notes again.
+- Tasks and Calendar take over changes made in another tab or by a terminal command, instead of writing their old copy back with the next save.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

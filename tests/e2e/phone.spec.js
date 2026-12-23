@@ -139,3 +139,19 @@ test('the app bar works while the launcher, the notification center or the switc
   await expect(center).toBeHidden();
   await expect(switcher).toBeVisible();
 });
+
+test('a phone held sideways keeps the phone layout and every key can be reached', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await startNexus(page);
+  await expect(page.locator('html')).toHaveAttribute('data-mobile', '');
+  await expect(page.locator('.nx-dock')).toBeHidden();
+  const win = await openApp(page, 'nexus.calculator');
+  const bar = /** @type {{ y: number }} */ (await page.locator('.nx-mbar').boundingBox());
+  for (const key of ['7', '×', '6', '=']) {
+    const button = win.locator('.nx-calc-key', { hasText: key }).first();
+    await button.tap(); // scrolls the sheet
+    const box = /** @type {{ y: number, height: number }} */ (await button.boundingBox());
+    expect(box.y + box.height).toBeLessThanOrEqual(bar.y + 1);
+  }
+  await expect(win.locator('.nx-window-body')).toContainText('42');
+});

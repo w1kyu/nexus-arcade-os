@@ -1,6 +1,7 @@
 /* Grid Invaders Styles */
 
 .nx-invaders {
+  --sheet-min-height: 0px;
   display: flex;
   flex-direction: column;
   height: 100%;

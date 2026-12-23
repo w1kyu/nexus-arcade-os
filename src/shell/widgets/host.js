@@ -347,7 +347,7 @@ export function createWidgetHost(shell) {
     const ws = current();
     for (const [id] of mounted) {
       const p = placed.find((x) => x.id === id);
-      if (!p || p.ws !== ws) unmount(id);
+      if (!p || p.ws !== ws || !lookup(p.key)) unmount(id);
     }
     for (const p of placed) {
       if (p.ws !== ws) continue;

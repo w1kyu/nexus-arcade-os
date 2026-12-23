@@ -249,6 +249,8 @@ export async function mount(container, ctx, args = {}) {
             for (const day of plan) {
               for (const topic of day.topics) {
                 await ctx.commands.execute('tasks.create', {
+                  // The same task on every press. Topic ids of the sample exams are only unique in their exam.
+                  id: `${topic.id}:${ex.id}`,
                   title: `[${ex.moduleName}] ${topic.title}`,
                   dueDate: day.date,
                 });

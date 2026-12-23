@@ -116,4 +116,16 @@ describe('office apps', () => {
     Object.assign(title, { value: 'New' }).dispatchEvent(new Event('input'));
     expect(JSON.parse(await saved(title, path)).title).toBe('New');
   });
+
+  it('Write saves a new HTML file with its charset', async () => {
+    await openFile('nexus.write', 'a.ndoc', '{"title":"Grüße","content":"<p>Käse</p>"}');
+    dialog.saveFile = vi.fn(async () => `${dir}/a.html`);
+    $('.nx-write [title=File]').click();
+    [...document.querySelectorAll('[role=menuitem]')].find((item) => item.textContent?.startsWith('Save As')).click();
+    await vi.waitFor(async () => expect(await system.vfs.exists(`${dir}/a.html`)).toBe(true));
+    const text = await system.vfs.readText(`${dir}/a.html`);
+    expect(text).toMatch(
+      /^<!doctype html>[^]*<meta charset="utf-8">[^]*<title>Grüße<[^]*<body>\s*<p>Käse<\/p>\s*<\/body>/,
+    );
+  });
 });

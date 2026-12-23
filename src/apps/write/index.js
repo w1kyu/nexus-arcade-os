@@ -95,13 +95,17 @@ export async function mount(container, ctx, args) {
     return read;
   }
 
+  /** The document as an HTML file of its own. Without the charset a browser shows "GrÃ¼ÃŸe". */
+  const newHtmlPage = () =>
+    `<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>${escapeHtml(doc.title)}</title>\n</head>\n<body>\n${pageEl.innerHTML}\n</body>\n</html>\n`;
+
   /**
    * The document as HTML. Write shows only the body of an HTML file, so the rest (doctype, head, styles)
    * comes from the file on disk. Null: the user does not want to lose the body parts that Write cannot show.
    */
   async function toHtml() {
     const isHtmlFile = currentPath && formatOf(currentPath) === 'html' && (await fs.exists(currentPath));
-    if (!isHtmlFile) return pageEl.innerHTML;
+    if (!isHtmlFile) return newHtmlPage();
     const original = (await readUtf8(await fs.readFile(currentPath, { as: 'blob' }))) ?? '';
     const page = new DOMParser().parseFromString(original, 'text/html'); // inert: runs no scripts
     const body = page.body.innerHTML;
@@ -1201,7 +1205,7 @@ export async function mount(container, ctx, args) {
           },
           {
             label: t('file.exportHtml', 'Export as HTML (.html)'),
-            run: () => downloadFile(`${doc.title}.html`, pageEl.innerHTML, 'text/html'),
+            run: () => downloadFile(`${doc.title}.html`, newHtmlPage(), 'text/html'),
           },
           {
             label: t('file.exportTxt', 'Export as Plain Text (.txt)'),

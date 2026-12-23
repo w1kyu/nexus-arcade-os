@@ -418,7 +418,7 @@ export const commands = {
 
 export const terminal = {
   minesweeper: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.println('Launching Minesweeper...');
+    io.out('Launching Minesweeper...\n');
     if (ctx.commands) {
       await ctx.commands.execute('minesweeper.open');
     }

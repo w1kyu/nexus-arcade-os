@@ -88,7 +88,7 @@ export const commands = {
 
 export const terminal = {
   blockfall: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.println('Launching Blockfall...');
+    io.out('Launching Blockfall...\n');
     if (ctx.commands) {
       await ctx.commands.execute('blockfall.open');
     }

@@ -84,7 +84,7 @@ export const commands = {
 
 export const terminal = {
   memory: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.println('Launching Memory Master...');
+    io.out('Launching Memory Master...\n');
     if (ctx.commands) {
       await ctx.commands.execute('memory.open');
     }

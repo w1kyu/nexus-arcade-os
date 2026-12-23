@@ -62,7 +62,7 @@ export const commands = {
 
 export const terminal = {
   drifter: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.println('Launching Void Drifter...');
+    io.out('Launching Void Drifter...\n');
     if (ctx.commands) {
       await ctx.commands.execute('drifter.open');
     }

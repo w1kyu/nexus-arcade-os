@@ -730,7 +730,7 @@ export const commands = {
 
 export const terminal = {
   arcade: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.println('Launching Arcade Hub...');
+    io.out('Launching Arcade Hub...\n');
     if (ctx.commands) {
       await ctx.commands.execute('arcade.open');
     }

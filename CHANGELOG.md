@@ -116,6 +116,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Grid Defense: after a wave without a loss, "Next Wave" works at once and the credits and the score are right. Before, the button stayed off until you clicked something else. A splash shot also hits every enemy in its range.
 - Games stop while their window is minimized or on another desktop: Runner, Racer, Grid Defense, Bubbles, the arcade games, and the clocks of Sudoku, Minesweeper, Solitaire, Mahjong, Nonogram, Memory, Quiz and Typing. Before, they ran on. The time in Solitaire, Mahjong, Nonogram and Typing also no longer counts a pause.
 - Racer: a race has 3 full laps, the best lap time is real, and a car that leaves the road can drive back. Before, the first lap counted after one frame, a car off the road stood still for good, and the penalty was larger on 120 and 144 Hz screens. The place is also right on the last part of a lap.
+- Solitaire: a card goes onto a foundation that already has cards (before, the click selected the foundation instead). In Spider, a run that a deal completes counts, so the game can be won. In FreeCell, Undo no longer loses a card moved to a free cell, and only a run of alternating colors moves as one.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

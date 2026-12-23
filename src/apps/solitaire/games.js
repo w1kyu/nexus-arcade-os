@@ -171,6 +171,14 @@ export function canFreeCellTableau(card, tableauCol) {
 }
 
 /**
+ * Whether the cards form one descending run of alternating colors
+ * @param {import('./cards.js').Card[]} cards
+ */
+export function isFreeCellRun(cards) {
+  return cards.every((card, i) => i === 0 || canFreeCellTableau(card, [cards[i - 1]]));
+}
+
+/**
  * Max cards movable at once in FreeCell.
  * @param {number} emptyCells
  * @param {number} emptyCols

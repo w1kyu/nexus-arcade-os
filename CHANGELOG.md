@@ -163,6 +163,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Budget: accounts and monthly budgets can be edited and deleted. Before, a wrong one stayed forever.
 - Flashcards: a deck can be deleted with its cards. Before, a deck stayed forever.
 - Timetable: semesters can be added, edited and deleted, each with its own courses, and the details of a course list the recorded attendance. Before, there was only one semester, and nothing showed the attendance.
+- Quiz Arena: an imported pack is still there after the window closes, until you delete it or load another one. Before, it was gone.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

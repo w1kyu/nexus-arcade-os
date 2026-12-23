@@ -26,6 +26,9 @@
     "placeholder": "Paste custom quiz pack JSON...",
     "load": "Load Pack",
     "loaded": "Custom pack loaded!",
-    "invalid": "Invalid quiz pack JSON"
+    "invalid": "Invalid quiz pack JSON",
+    "delete": "Delete Pack",
+    "deleted": "Pack deleted. The built-in questions are back.",
+    "confirmDelete": "Delete the imported pack \"{title}\"?"
   }
 }

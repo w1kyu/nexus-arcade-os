@@ -147,8 +147,7 @@ export class SpreadsheetModel {
         if (cell.raw && typeof cell.raw === 'string' && cell.raw.startsWith('=')) {
           const [colStr, rowStr] = key.split(':');
           const cellKey = `${sheet.name}:${colStr}:${rowStr}`;
-          const deps = extractDependencies(cell.raw, sheet.name).map((d) => `${d.sheet}:${d.col}:${d.row}`);
-          this.graph.setDependencies(cellKey, deps);
+          this.graph.setDependencies(cellKey, this.dependenciesOf(cell.raw, sheet));
         }
       }
     }
@@ -158,6 +157,28 @@ export class SpreadsheetModel {
       for (const key of Object.keys(sheet.cells)) {
         this.evaluateCell(sheet, key, false);
       }
+    }
+    // Formulas that use other formulas, now in the right order.
+    this.evaluateKeys(this.graph.getEvaluationOrder([...this.graph.dependents.keys()]));
+  }
+
+  /**
+   * The cells a formula uses, as keys of the graph.
+   * @param {string} raw
+   * @param {any} sheet
+   */
+  dependenciesOf(raw, sheet) {
+    return extractDependencies(raw, sheet.name).map(
+      (d) => `${this.getSheet(d.sheet)?.name ?? d.sheet}:${d.col}:${d.row}`,
+    );
+  }
+
+  /** @param {string[]} cellKeys "sheet:col:row", in the order of the evaluation */
+  evaluateKeys(cellKeys) {
+    for (const cellKey of cellKeys) {
+      const [sheetName, col, row] = cellKey.split(':');
+      const sheet = this.getSheet(sheetName);
+      if (sheet) this.evaluateCell(sheet, `${col}:${row}`, false);
     }
   }
 
@@ -169,9 +190,10 @@ export class SpreadsheetModel {
    */
   evaluateCell(sheet, key, recomputeDependents = true) {
     const cell = sheet.cells[key];
-    if (!cell) return;
 
-    if (!cell.raw || typeof cell.raw !== 'string' || !cell.raw.startsWith('=')) {
+    if (!cell) {
+      // An emptied cell: only the formulas that use it change.
+    } else if (!cell.raw || typeof cell.raw !== 'string' || !cell.raw.startsWith('=')) {
       cell.value = cell.raw;
     } else {
       const [colStr, rowStr] = key.split(':');
@@ -209,16 +231,7 @@ export class SpreadsheetModel {
 
     if (recomputeDependents) {
       const [colStr, rowStr] = key.split(':');
-      const startKey = `${sheet.name}:${colStr}:${rowStr}`;
-      const dependents = this.graph.getEvaluationOrder([startKey]);
-
-      for (const depKey of dependents) {
-        const [depSheetName, depCol, depRow] = depKey.split(':');
-        const depSheet = this.getSheet(depSheetName);
-        if (depSheet) {
-          this.evaluateCell(depSheet, `${depCol}:${depRow}`, false);
-        }
-      }
+      this.evaluateKeys(this.graph.getEvaluationOrder([`${sheet.name}:${colStr}:${rowStr}`]));
     }
   }
 
@@ -258,8 +271,7 @@ export class SpreadsheetModel {
 
     // Update dependency graph
     if (typeof raw === 'string' && raw.startsWith('=')) {
-      const deps = extractDependencies(raw, sheet.name).map((d) => `${d.sheet}:${d.col}:${d.row}`);
-      this.graph.setDependencies(cellKey, deps);
+      this.graph.setDependencies(cellKey, this.dependenciesOf(raw, sheet));
     } else {
       this.graph.removeCell(cellKey);
     }

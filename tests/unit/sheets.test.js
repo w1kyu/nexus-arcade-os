@@ -345,3 +345,79 @@ describe('Nexus Sheets Formula Engine', () => {
     });
   });
 });
+describe('formulas and cells as people type them', () => {
+  /** A sheet with these cells. @param {Record<string, string>} cells */
+  const sheet = (cells) => {
+    const model = new SpreadsheetModel();
+    for (const [name, raw] of Object.entries(cells)) {
+      const { col, row } = /** @type {any} */ (parseCellAddress(name));
+      model.setCell('sheet1', col, row, raw);
+    }
+    const value = (/** @type {string} */ name) => {
+      const { col, row } = /** @type {any} */ (parseCellAddress(name));
+      return model.getCell('sheet1', col, row)?.value;
+    };
+    return { model, value };
+  };
+
+  it('reads `;` between arguments, and does not hang on a sign it does not know', () => {
+    const { value } = sheet({
+      A1: '2',
+      B1: '3',
+      C1: '=SUM(A1;B1)',
+      C2: '=A1#ä',
+      C3: '=#REF!+1',
+      C4: '=5)',
+      C5: '=50%+1',
+    });
+    expect(['C1', 'C2', 'C3', 'C4', 'C5'].map(value)).toEqual([5, ERRORS.VALUE, ERRORS.REF, ERRORS.VALUE, 1.5]);
+  });
+
+  it('compares and finds numbers that were typed into cells', () => {
+    const { value } = sheet({
+      A1: '10',
+      A2: '9',
+      A3: '0',
+      B1: 'ten',
+      B2: 'nine',
+      C1: '=A1>A2',
+      C2: '=IF(A3,"yes","no")',
+      C3: '=VLOOKUP(9,A1:B2,2,FALSE)',
+      C4: '=COUNTIF(A1:A3,9)',
+      C5: '=MATCH(9,A1:A3,0)',
+      C6: '=SUMIF(A1:A3,10)',
+      C7: '=AND(A1,A3)',
+      C8: '=NOT(A3)',
+    });
+    expect(['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8'].map(value)).toEqual([
+      true, 'no', 'nine', 1, 2, 10, false, true,
+    ]); // prettier-ignore
+  });
+
+  it('keeps the rows together when a range has empty cells', () => {
+    const { value } = sheet({
+      A1: 'a',
+      A3: 'b',
+      B1: '1',
+      B2: '2',
+      B3: '3',
+      C1: '=SUMIF(A1:A3,"b",B1:B3)',
+      C2: '=XLOOKUP("b",A1:A3,B1:B3)',
+      C3: '=MATCH("b",A1:A3,0)',
+      C4: '=AVERAGEIF(A1:A3,"b",B1:B3)',
+    });
+    expect(['C1', 'C2', 'C3', 'C4'].map(value)).toEqual([3, '3', 3, 3]);
+  });
+
+  it('computes again after a cell is emptied, after a CSV import and across sheets', () => {
+    const { model, value } = sheet({ A1: '5', B1: '=A1*2' });
+    model.setCell('sheet1', 0, 0, '');
+    expect(value('B1')).toBe(0);
+    model.importCSV('sheet1', '=B1+1,=C1+1,5');
+    expect(value('A1')).toBe(7);
+    model.addSheet('Two');
+    model.setCell('Two', 0, 0, '=sheet1!C1');
+    model.setCell('sheet1', 2, 0, '6');
+    expect(model.getCell('Two', 0, 0).value).toBe('6');
+  });
+});

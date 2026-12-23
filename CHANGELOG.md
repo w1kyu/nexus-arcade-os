@@ -315,6 +315,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Arcade Hub shows the best score and the number of games played of every game. Before, both were always 0. The numbers, the level and the achievements also change while the Hub stays open, and the Hub and Profile show at once what you earn in another browser tab.
 - Arcade Hub favorites, the topics you tick in CS Lab and the daily card count of Flashcards are kept when the app is open in two windows or browser tabs. Before, the second one overwrote the first with its old copy.
 - Search keeps what every browser tab learned from the results you pick, and "forget" in one tab also counts for the others.
+- Sheets: a formula with `;` between the values, such as `=SUM(A1;B1)`, works. Before, it stopped the whole browser tab, and so did every sign that a formula does not know.
+- Sheets: `IF`, `AND`, comparisons, `COUNTIF`, `SUMIF`, `VLOOKUP`, `XLOOKUP` and `MATCH` read typed numbers as numbers, and empty cells in a range do not move the rows. Before, `=A1>A2` was false for 10 and 9, and a search for a number found nothing.
+- Sheets: a formula shows the new result when a cell it uses is emptied, after a CSV import and after a sort. Before, it could keep the old result.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

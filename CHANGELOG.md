@@ -224,6 +224,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Locking the screen pauses the apps, as a hidden browser tab does. Before, a running game went on behind the lock screen: the time ran out and races were lost.
 - Glide, Invaders, Blockfall, Pong and Drifter leave the memory when their window closes. Before, each closed game stayed until the next reload.
 - Chat no longer loads its conversations several times when you change the AI provider, and a closed Chat window leaves the memory.
+- Notes opens about three times faster with thousands of notes.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

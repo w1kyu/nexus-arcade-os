@@ -307,6 +307,7 @@ export async function mount(root, ctx, args = {}) {
     let nameVal = existing?.name ?? '';
     let descVal = existing?.description ?? '';
     let freqVal = existing?.freq ?? 'daily';
+    let perWeekVal = existing?.targetPerWeek ?? 3;
     let targetTypeVal = existing?.targetType ?? 'boolean';
     let targetNumVal = existing?.targetValue ?? 1;
     let unitVal = existing?.unit ?? '';
@@ -344,7 +345,33 @@ export async function mount(root, ctx, args = {}) {
     );
     freqSelect.addEventListener('change', (e) => {
       freqVal = /** @type {import('./model.js').HabitFrequency} */ (/** @type {HTMLSelectElement} */ (e.target).value);
+      perWeekField.style.display = freqVal === 'n_per_week' ? 'flex' : 'none';
     });
+
+    const perWeekInput = h('input', {
+      type: 'number',
+      class: 'nx-input',
+      value: String(perWeekVal),
+      min: '1',
+      max: '7',
+      style: { width: '100%' },
+    });
+    perWeekInput.addEventListener('input', () => {
+      perWeekVal = Math.min(7, Math.max(1, Math.round(Number(perWeekInput.value)) || 1));
+    });
+    const perWeekField = h(
+      'label',
+      {
+        style: {
+          display: freqVal === 'n_per_week' ? 'flex' : 'none',
+          flexDirection: 'column',
+          gap: '4px',
+          fontSize: '12px',
+        },
+      },
+      ctx.i18n.t('targetPerWeek'),
+      perWeekInput,
+    );
 
     const typeSelect = h(
       'select',
@@ -416,6 +443,7 @@ export async function mount(root, ctx, args = {}) {
         ctx.i18n.t('frequency'),
         freqSelect,
       ),
+      perWeekField,
       h(
         'label',
         { style: { display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' } },
@@ -462,6 +490,7 @@ export async function mount(root, ctx, args = {}) {
               color: existing?.color ?? 'flame',
               icon: iconVal,
               freq: freqVal,
+              targetPerWeek: freqVal === 'n_per_week' ? perWeekVal : existing?.targetPerWeek,
               targetType: targetTypeVal,
               targetValue: targetNumVal,
               unit: unitVal.trim() || undefined,

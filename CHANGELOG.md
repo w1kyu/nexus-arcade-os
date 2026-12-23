@@ -105,6 +105,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Messages that Nexus sends while it starts appear on the desktop: "Nothing will be saved", "Storage is limited", "While you were away" and the backup reminder. Before, they were only in the notification center.
 - Your own theme from the theme editor survives a look at other themes in the command palette (Escape brings it back) and the high-contrast switch. Before, it was gone for good.
 - Two browser tabs with the same profile no longer undo the changes of each other to AI providers and their keys, plugin permissions, muted apps, shortcuts, XP and recent files. Before, one chat message in the first tab removed a key that you had entered in the second one.
+- Desktop widgets show in all open browser tabs of the profile. Before, a save in another tab removed a widget that you had just added. A widget also stays on the screen when you start Nexus in a smaller window; before, it could be outside.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

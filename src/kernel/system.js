@@ -69,6 +69,7 @@ const RELAYED = [
   'scheduler:changed',
   'clipboard:',
   'session:dock-changed',
+  'session:widgets-changed',
 ];
 
 /**

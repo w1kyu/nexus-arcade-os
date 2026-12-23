@@ -61,7 +61,11 @@ export function createWidgetHost(shell) {
   const rows = () =>
     Math.max(1, Math.floor((layer.clientHeight - PAD * 2 - (shell.ui.dock?.reserved?.().bottom ?? 0) + GAP) / STEP));
   const current = () => shell.wm.current;
-  const save = () => session.schedule();
+  /** Saves and tells the other tabs: the saved session is one record, the last tab writes all of it. */
+  const save = () => {
+    session.schedule();
+    sys.bus.emit('session:widgets-changed', { widgets: placed });
+  };
 
   /** @returns {CatalogEntry[]} */
   function catalog() {
@@ -350,9 +354,8 @@ export function createWidgetHost(shell) {
       const entry = lookup(p.key);
       if (!entry) continue; // app uninstalled or disabled: keep the placement for when it returns
       const c = clampCell(p, cols(), rows(), entry.decl.minSize);
-      const m = mounted.get(p.id);
-      if (m) position(m.el, c);
-      else void mount(p, entry);
+      if (!mounted.has(p.id)) void mount(p, entry);
+      position(/** @type {Mounted} */ (mounted.get(p.id)).el, c);
     }
   }
 
@@ -486,6 +489,24 @@ export function createWidgetHost(shell) {
     save();
   }
 
+  sys.bus.on('session:widgets-changed', (e) => {
+    if (!e?.remote || !Array.isArray(e.widgets)) return;
+    const before = new Map(placed.map((p) => [p.id, p]));
+    placed.splice(0, placed.length);
+    for (const w of /** @type {PlacedWidget[]} */ (e.widgets)) {
+      // Mounted widgets hold their object: change it instead of replacing it.
+      const p = before.get(w.id);
+      const old = { ...(p ?? w) };
+      placed.push(Object.assign(p ?? w, w));
+      const m = mounted.get(w.id);
+      if (!m) continue;
+      if (old.w !== w.w || old.h !== w.h) for (const fn of m.resizeFns) fn([w.w, w.h]);
+      for (const key of Object.keys(w.config)) {
+        if (old.config[key] !== w.config[key]) for (const fn of m.configFns) fn(key);
+      }
+    }
+    render();
+  });
   sys.bus.on('workspace:changed', () => render());
   sys.bus.on('app:registered', () => render());
   sys.bus.on('app:unregistered', () => render());

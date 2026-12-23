@@ -162,6 +162,32 @@ test.describe('desktop', () => {
     await expect(names).toHaveText(['a.txt', 'b.txt']);
   });
 
+  test('a widget reaches the other tab, survives its saves, and stays on a smaller screen', async ({ page }) => {
+    await startNexus(page);
+    const first = await page.context().newPage(); // opened before the widget exists
+    await first.goto('/');
+    await waitForDesktop(first);
+    const clock = '.nx-widget[data-key="nexus.widgets/clock"]';
+
+    await page.bringToFront();
+    await welcome(page).getByRole('button', { name: 'Close', exact: true }).click();
+    await page.locator('.nx-desk-grid').click({ button: 'right', position: { x: 900, y: 600 } });
+    await page.getByRole('menuitem', { name: /Add widgets/ }).click();
+    await page.locator('.nx-widget-card[data-key="nexus.widgets/clock"]').click();
+    await expect(first.locator(clock)).toBeVisible();
+    await page.waitForTimeout(500); // its own save
+
+    await first.bringToFront();
+    await pressMod(first, 'Comma'); // a window opens: this tab saves the session, too
+    await expect(first.locator('.nx-windows [data-testid="settings"]')).toBeVisible();
+    await first.waitForTimeout(500);
+    await first.close();
+
+    await page.setViewportSize({ width: 900, height: 700 });
+    await reloadDesktop(page);
+    await expect(page.locator(clock)).toBeInViewport({ ratio: 1 });
+  });
+
   for (const viewport of [
     { width: 1280, height: 720 },
     { width: 1440, height: 900 },

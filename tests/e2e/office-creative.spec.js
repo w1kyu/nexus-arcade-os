@@ -93,6 +93,11 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     await expect(pixelWin.locator('.nx-pixelart')).toBeVisible();
     await expect(pixelWin.locator('.nx-pixelart-canvas')).toBeVisible();
     await expect(pixelWin.locator('.nx-pixelart-frames-tray')).toBeVisible();
+    await pixelWin.getByRole('button', { name: 'Export', exact: true }).click();
+    const exportDialog = page.getByRole('dialog').filter({ hasText: 'Export Sprite' });
+    await exportDialog.getByRole('button', { name: 'PNG (Scaled)' }).click();
+    await expect(exportDialog).toHaveCount(0);
+    await page.keyboard.press('Escape'); // the Save dialog
 
     // 7. Nexus Present
     const presentWin = await openAppFromPalette(page, 'Nexus Present', 'nexus.present');

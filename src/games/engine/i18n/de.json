@@ -28,5 +28,17 @@
   "bestScore": "Bester Punktestand",
   "noScores": "Noch keine Ergebnisse",
   "pause": "Pause",
-  "player": "Spieler {n}"
+  "player": "Spieler {n}",
+  "pad": {
+    "left": "Links",
+    "right": "Rechts",
+    "up": "Hoch",
+    "down": "Runter",
+    "rotate": "Drehen",
+    "hold": "Halten",
+    "jump": "Sprung",
+    "fire": "Feuer",
+    "launch": "Start",
+    "drop": "Fallen"
+  }
 }

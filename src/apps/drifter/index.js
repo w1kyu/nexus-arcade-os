@@ -1,4 +1,5 @@
 // @ts-check
+import { createTouchPad } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { DrifterGame } from './game.js';
 import './styles.css';
@@ -43,7 +44,7 @@ export async function mount(container, ctx) {
     });
   }
 
-  root.append(canvasWrap);
+  root.append(canvasWrap, createTouchPad(root, ctx.i18n.locale, ['left', 'right', 'up', 'fire']));
   renderMenu();
   container.append(root);
 

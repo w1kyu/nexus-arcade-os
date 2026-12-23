@@ -1,4 +1,5 @@
 // @ts-check
+import { createTouchPad } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { PongGame } from './game.js';
 import './styles.css';
@@ -108,7 +109,7 @@ export async function mount(container, ctx, args) {
     });
   }
 
-  root.append(canvasWrap);
+  root.append(canvasWrap, createTouchPad(root, ctx.i18n.locale, ['up', 'down']));
   renderMenu();
   container.append(root);
 

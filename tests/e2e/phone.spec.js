@@ -271,3 +271,36 @@ test('a side panel does not squeeze the main area of an app', async ({ page }) =
     expect.soft(box?.x, id).toBeGreaterThanOrEqual(0);
   }
 });
+
+for (const [id, key] of [
+  ['blockfall', 'left'],
+  ['breakout', 'launch'],
+  ['drifter', 'fire'],
+  ['invaders', 'left'],
+  ['pong', 'up'],
+  ['racer', 'up'],
+  ['runner', 'right'],
+  ['sokoban', 'right'],
+])
+  test(`${id}: can be played with on-screen keys`, async ({ page }) => {
+    await startNexus(page);
+    const win = await openApp(page, `nexus.${id}`);
+    const start = win.getByRole('button', { name: /^(Start|Launch Mission|Play campaign)/ });
+    if (await start.count()) await start.first().tap();
+    const button = win.getByTestId('touchpad').locator(`[data-key="${key}"]`);
+    const box = /** @type {{ x: number, y: number, width: number, height: number }} */ (await button.boundingBox());
+    const bar = /** @type {{ y: number }} */ (await page.locator('.nx-mbar').boundingBox());
+    expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+    await page.evaluate(() => {
+      const seen = /** @type {any} */ (window);
+      seen.keys = [];
+      for (const type of ['keydown', 'keyup'])
+        addEventListener(type, (e) => seen.keys.push(`${type} ${/** @type {KeyboardEvent} */ (e).code}`));
+    });
+    await button.tap();
+    const keys = await page.evaluate(() => /** @type {any} */ (window).keys);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^keydown /);
+    expect(keys[1]).toBe(keys[0].replace('keydown', 'keyup'));
+    if (id === 'sokoban') await expect(win.locator('.nx-window-body')).toContainText(/Steps\s*1/);
+  });

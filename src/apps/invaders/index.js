@@ -1,4 +1,5 @@
 // @ts-check
+import { createTouchPad } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { InvadersGame } from './game.js';
 import './styles.css';
@@ -22,7 +23,10 @@ export async function mount(container, ctx) {
   const canvas = /** @type {HTMLCanvasElement} */ (
     h('canvas', { class: 'nx-invaders-canvas', 'data-testid': 'invaders-canvas', tabindex: '0' })
   );
-  root.append(canvas);
+  root.append(
+    h('div', { class: 'nx-invaders-stage' }, canvas),
+    createTouchPad(canvas, ctx.i18n.locale, ['left', 'right', 'fire']),
+  );
   container.append(root);
 
   const game = new InvadersGame(canvas, root, ctx, {

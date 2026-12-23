@@ -28,5 +28,17 @@
   "bestScore": "Best score",
   "noScores": "No scores yet",
   "pause": "Pause",
-  "player": "Player {n}"
+  "player": "Player {n}",
+  "pad": {
+    "left": "Left",
+    "right": "Right",
+    "up": "Up",
+    "down": "Down",
+    "rotate": "Rotate",
+    "hold": "Hold",
+    "jump": "Jump",
+    "fire": "Fire",
+    "launch": "Launch",
+    "drop": "Drop"
+  }
 }

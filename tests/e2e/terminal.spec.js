@@ -105,6 +105,25 @@ test.describe('terminal', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a new tab leaves the keyboard to a palette opened right after it', async ({ page }) => {
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    await pressMod(page, 'Alt+t');
+    await expect(input(page)).toBeFocused();
+    // Both in one task: the new tab's frame comes after the palette has the keyboard.
+    await page.evaluate(
+      (mod) => {
+        /** @type {HTMLElement} */ (document.querySelector('.nx-term-bar > button')).click();
+        const init = { key: 'k', code: 'KeyK', bubbles: true, ctrlKey: mod === 'Control', metaKey: mod === 'Meta' };
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', init));
+      },
+      await modKey(page),
+    );
+    await expect(term(page).locator('.nx-term-tab')).toHaveCount(2);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page.locator('.nx-palette-input')).toBeFocused();
+  });
+
   test('"Open terminal here" from the File Explorer starts in that folder', async ({ page }) => {
     const errors = collectErrors(page);
     await startNexus(page);

@@ -254,7 +254,7 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
   /** Focus the next visible window after `id` went away. @param {string} [except] */
   function focusTopmost(except) {
     // A window that finished loading behind another one never had the focus: it comes last.
-    const next = [...mru, ...windows.keys()].find((id) => {
+    const next = [...mru, ...[...windows.keys()].reverse()].find((id) => {
       const w = windows.get(id);
       return id !== except && w?.workspace === current && !w.minimized && !w.minimizing;
     });

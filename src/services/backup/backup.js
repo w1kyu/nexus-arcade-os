@@ -23,6 +23,8 @@ const MANIFEST = 'nexus-backup.json';
 const SKIP_STORES = new Set(['quarantine']);
 const NODES = 'vfs-nodes';
 const CONTENT = 'vfs-content';
+/** Where the permissions service keeps what the user allowed, in the `kv` store. */
+const PERMISSIONS_KEY = ['system:permissions', 'decisions'];
 
 /**
  * Merges backed-up VFS nodes into the local tree. Nodes point at their parent by id, and two
@@ -358,6 +360,14 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
         if (!raw) throw new InvalidBackupError(`The backup is missing the data of "${store}"`);
         data.set(store, decode(JSON.parse(strFromU8(raw)), { get }));
       }
+      // A backup must not answer the permission questions of plugins for the user.
+      const kvEntries = data.get('kv');
+      if (kvEntries) {
+        data.set(
+          'kv',
+          kvEntries.filter(([key]) => key?.[0] !== PERMISSIONS_KEY[0]),
+        );
+      }
 
       /** @type {Record<string, number>} */
       const restored = {};
@@ -379,6 +389,8 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
           if (data.has(CONTENT)) restored[CONTENT] = vfs.content;
           skipped += vfs.skipped;
         }
+        // The backup may replace a plugin: the new one must not get the permissions of the old one.
+        if (kvEntries && conflictStrategy === 'overwrite') await db.delete('kv', PERMISSIONS_KEY);
         for (const [store, entries] of data) {
           if (store === NODES || store === CONTENT) continue;
           restored[store] = 0;

@@ -2,7 +2,7 @@
 // Plugin lifecycle manager: installs plugins from .nexus-plugin (zip/JSON), VFS folders, or
 // single .js files; persists them in the profile's `system:plugins` KV store; wires manifests
 // into registry, commands, widgets, terminal, themes and permissions; supports dev-mode reload.
-import { parsePluginBlob, parsePluginFromVfs, PluginPackageError } from './package.js';
+import { normalizePluginManifest, parsePluginBlob, parsePluginFromVfs, PluginPackageError } from './package.js';
 import { createPluginRpcHandler, mountSandboxedPluginFrame, runSandboxedHeadless } from './sandbox.js';
 
 /**
@@ -407,9 +407,13 @@ export function createPluginManager(deps) {
       for (const [id, raw] of Object.entries(saved)) {
         if (!raw || typeof raw !== 'object') continue;
         const rec = /** @type {PluginRecord} */ (raw);
-        if (!rec.manifestData?.id) continue;
-        records.set(id, rec);
         try {
+          // A restored backup can hold any record, so it gets the checks of an installation.
+          if (rec.id !== id || rec.manifestData?.id !== id || registry.has(id)) {
+            throw new PluginPackageError(`The saved plugin "${id}" has the id of another app.`);
+          }
+          normalizePluginManifest(rec.manifestData);
+          records.set(id, rec);
           activate(rec);
           setupDevWatch(rec.id, rec.source);
         } catch (err) {

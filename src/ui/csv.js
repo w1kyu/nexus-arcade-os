@@ -1,5 +1,6 @@
 // @ts-check
-// Reads CSV text. A field in quotes can hold the delimiter, line breaks and "" for one quote.
+// Reads CSV text, and keeps the texts of an export from running as formulas.
+// A field in quotes can hold the delimiter, line breaks and "" for one quote.
 
 /**
  * @param {string} text
@@ -36,3 +37,12 @@ export function parseCsv(text, delimiter = ',') {
   endRow();
   return rows;
 }
+
+/**
+ * A text that starts like a formula runs when a spreadsheet opens the file: `'` in front makes it a text.
+ * @param {string} text
+ */
+export const guardFormula = (text) => (/^'*[=+\-@\t\r]/.test(text) && isNaN(Number(text)) ? `'${text}` : text);
+
+/** Takes the `'` of guardFormula off again. @param {string} text */
+export const unguardFormula = (text) => text.replace(/^'(?='*[=+\-@\t\r])/, '');

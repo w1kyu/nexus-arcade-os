@@ -2,7 +2,7 @@
 // Flashcards model: decks & subdecks, card types (basic, reversed, cloze, type_answer),
 // cloze parsing, CSV/TSV import/export, and Anki .apkg import via fflate + sqlite.js.
 import { unzipSync } from 'fflate';
-import { parseCsv } from '../../ui/csv.js';
+import { guardFormula, parseCsv, unguardFormula } from '../../ui/csv.js';
 import { createNewCardFSRS } from './fsrs.js';
 import { readTable } from './sqlite.js';
 
@@ -112,7 +112,7 @@ export function renderClozeBack(text, targetIndex = 1) {
 export function exportCardsToCSV(cards) {
   const lines = [CSV_HEADER];
   for (const c of cards) {
-    const escape = (/** @type {string} */ s) => `"${(s || '').replace(/"/g, '""')}"`;
+    const escape = (/** @type {string} */ s) => `"${guardFormula(s || '').replace(/"/g, '""')}"`;
     lines.push([escape(c.front), escape(c.back), escape(c.type), escape(c.tags.join(';'))].join(','));
   }
   return lines.join('\r\n');
@@ -128,7 +128,8 @@ export function parseCardsCSV(text, deckId) {
   const rows = parseCsv(text, text.split('\n', 1)[0].includes('\t') ? '\t' : ',');
   // Our older exports wrote a line break as "\n". Elsewhere that is the start of LaTeX, such as "\nabla".
   const oldExport = text.startsWith(`${CSV_HEADER}\n`);
-  const read = (/** @type {string | undefined} */ s = '') => (oldExport ? s.replace(/\\n/g, '\n') : s).trim();
+  const read = (/** @type {string | undefined} */ s = '') =>
+    unguardFormula((oldExport ? s.replace(/\\n/g, '\n') : s).trim());
   /** @type {Flashcard[]} */
   const cards = [];
 

@@ -2,7 +2,7 @@
 // Budget model: account balances, monthly category spending & budget tracking,
 // expense splitting ("who owes whom"), and CSV import/export.
 
-import { parseCsv } from '../../ui/csv.js';
+import { guardFormula, parseCsv, unguardFormula } from '../../ui/csv.js';
 
 const CSV_HEADER = 'date,type,category,amount,note';
 
@@ -258,6 +258,7 @@ export function parseTransactionsCsv(csvText, mapping, accountId, knownIds = [])
 
     const ownType = ['expense', 'transfer'].includes(field(1)) ? field(1) : 'income';
     const [source, target] = own ? [field(5), field(6)].map((id) => knownIds.includes(id) && id) : [];
+    const text = (/** @type {number | undefined} */ col) => (own ? unguardFormula(field(col)) : field(col));
     result.push({
       id: crypto.randomUUID(),
       accountId: source || accountId,
@@ -265,9 +266,9 @@ export function parseTransactionsCsv(csvText, mapping, accountId, knownIds = [])
       targetAccountId: (source && target) || undefined,
       type: /** @type {TransactionType} */ (own ? ownType : amount < 0 ? 'expense' : 'income'),
       amount: Math.abs(amount),
-      category: field(cols.categoryCol) || 'Uncategorized',
+      category: text(cols.categoryCol) || 'Uncategorized',
       date,
-      note: field(cols.descCol),
+      note: text(cols.descCol),
       createdAt: Date.now(),
     });
   }
@@ -307,7 +308,7 @@ function parseDate(text) {
 export function exportTransactionsCsv(transactions) {
   const rows = transactions.map(
     (t) =>
-      `"${t.date}","${t.type}","${t.category.replace(/"/g, '""')}",${t.amount},"${(t.note || '').replace(/"/g, '""')}",${t.accountId},${t.targetAccountId ?? ''}`,
+      `"${t.date}","${t.type}","${guardFormula(t.category).replace(/"/g, '""')}",${t.amount},"${guardFormula(t.note || '').replace(/"/g, '""')}",${t.accountId},${t.targetAccountId ?? ''}`,
   );
   return [`${CSV_HEADER},${ACCOUNT_COLS}`, ...rows].join('\n');
 }

@@ -1,4 +1,5 @@
 // @ts-check
+import { guardFormula, unguardFormula } from '../../ui/csv.js';
 import { formatLocalDate } from '../../ui/dates.js';
 import { evaluateFormula, extractDependencies, DependencyGraph, ERRORS } from './engine.js';
 
@@ -484,6 +485,7 @@ export class SpreadsheetModel {
       for (let c = 0; c <= maxCol; c++) {
         const cell = sheet.cells[`${c}:${r}`];
         let val = cell ? formatValue(cell.value, cell.format) : '';
+        if (isNaN(Number(cell?.value))) val = guardFormula(val); // a formatted number such as -1.234,50 € is no text
         if (val.includes(',') || val.includes('"') || val.includes('\n')) {
           val = `"${val.replace(/"/g, '""')}"`;
         }
@@ -551,7 +553,7 @@ export class SpreadsheetModel {
 
     for (let r = 0; r < rows.length; r++) {
       for (let c = 0; c < rows[r].length; c++) {
-        const raw = rows[r][c];
+        const raw = unguardFormula(rows[r][c]);
         if (raw !== '') {
           sheet.cells[`${c}:${r}`] = { raw, value: raw };
         }

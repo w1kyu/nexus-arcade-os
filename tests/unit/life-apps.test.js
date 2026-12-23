@@ -433,3 +433,60 @@ it('Grades: an edit keeps the partial grades, and deleted samples stay away', as
   expect(await terminal.grades(ctx, /** @type {any} */ ({ args: ['foo'], out: vi.fn(), err }))).toBe(1);
   expect(err).toHaveBeenCalled();
 });
+
+it('Timetable: the command, the course dialog and the study links', async () => {
+  await open('timetable');
+  for (const c of await all('courses')) await ctx.storage.collection('courses').delete(c.id);
+  await close();
+  await open('timetable');
+  await vi.waitFor(() => expect(host.textContent).toContain('No courses'));
+  await system.commands.execute('timetable.newCourse'); // the window is already open
+  await fill(0, 'Betriebssysteme');
+  await fill(6, '07:00'); // the day grid starts at 8
+  await fill(7, '06:00');
+  const alert = vi.fn();
+  vi.stubGlobal('alert', alert);
+  await save();
+  await vi.waitFor(() => expect(alert).toHaveBeenCalled());
+  expect(await all('courses')).toEqual([]);
+  await fill(7, '08:30');
+  await save();
+  await vi.waitFor(async () => expect(await all('courses')).toHaveLength(1));
+  const card = () => /** @type {HTMLElement} */ (host.querySelector('.nx-tt-card'));
+  await vi.waitFor(() => expect(card().style.top).toBe('0px'));
+
+  const timetable = [host, ctx];
+  const first = await open('flashcards');
+  await ctx.storage.collection('decks').put({ id: 'other', name: 'Other', createdAt: 0 });
+  await system.lifecycle.close(first, { force: true });
+  await open('flashcards', { restoredState: { selectedDeckId: 'other' } });
+  const cards = host;
+  const deck = () => cards.querySelector('.is-selected')?.textContent;
+  await vi.waitFor(() => expect(deck()).toContain('Other'));
+  [host, ctx] = timetable;
+  for (const link of ['Open Notes', 'Open Flashcards']) {
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
+    card().click();
+    await click(link, lastModal);
+  }
+  await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
+  expect(await timetable[1].fs.readText('/home/user/Documents/Notes/Courses/Betriebssysteme/Overview.md')).toContain(
+    '# Betriebssysteme',
+  );
+  await vi.waitFor(() => expect(deck()).toContain('Betriebssysteme'));
+});
+
+it('Timetable: a course in week B is in every second week of the Calendar', async () => {
+  await open('timetable');
+  const [course, ...rest] = await all('courses');
+  for (const c of rest) await ctx.storage.collection('courses').delete(c.id);
+  await ctx.storage.collection('courses').put({ ...course, weekType: 'B' });
+  await close();
+  await open('timetable');
+  await open('calendar');
+  await click('Month');
+  await vi.waitFor(() => expect(host.textContent).toContain('🎓'));
+  const shown = host.textContent?.match(/🎓/g)?.length ?? 0;
+  expect(shown).toBeGreaterThanOrEqual(2);
+  expect(shown).toBeLessThanOrEqual(3); // of the 5 or 6 weeks that a month shows
+});

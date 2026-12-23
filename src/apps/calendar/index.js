@@ -147,7 +147,7 @@ export async function mount(container, ctx, args = {}) {
   let events = [];
   /** @type {Array<{ id: string, title: string, dueDate: string, dueTime: string | null, completed: boolean }>} */
   let taskOverlayItems = [];
-  /** @type {Array<{ id: string, title: string, dayOfWeek: number, startTime: string, endTime: string, room: string }>} */
+  /** @type {Array<{ id: string, title: string, dayOfWeek: number, startTime: string, endTime: string, room: string, biweeklyFrom?: string }>} */
   let timetableOverlayItems = [];
 
   const restored = /** @type {any} */ (args.restoredState ?? {});
@@ -356,7 +356,8 @@ export async function mount(container, ctx, args = {}) {
         const dStr = formatLocalDate(cur);
         const dow = cur.getDay();
         for (const slot of timetableOverlayItems) {
-          if (slot.dayOfWeek === dow) {
+          const weeks = slot.biweeklyFrom ? Math.round((+cur - +parseLocalDate(slot.biweeklyFrom)) / 604800000) : 0;
+          if (slot.dayOfWeek === dow && weeks % 2 === 0) {
             list.push({
               occurrenceId: `tt:${slot.id}@${dStr}`,
               eventId: `tt:${slot.id}`,

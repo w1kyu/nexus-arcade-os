@@ -639,6 +639,12 @@ export async function mount(container, ctx, args = {}) {
     else if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'study' && !isStudying) {
       startStudySession(false);
     }
+    const name = /** @type {{ deckName?: string } | undefined} */ (data)?.deckName?.toLowerCase();
+    const deck = name && decks.find((d) => [d.name, d.name.split('::').at(-1)].some((n) => n?.toLowerCase() === name));
+    if (deck && !isStudying) {
+      selectedDeckId = deck.id;
+      render();
+    }
   }
   if (args.intent && !args.restoredState) await onIntent(args.intent); // not again after a reload
 

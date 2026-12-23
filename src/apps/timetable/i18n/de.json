@@ -63,5 +63,20 @@
   "delete": "Löschen",
   "confirmDelete": "Möchtest du diesen Kurs wirklich löschen?",
   "syncedWithCalendar": "Mit Kalender synchronisiert",
-  "noCoursesYet": "Noch keine Kurse in diesem Semester eingetragen."
+  "noCoursesYet": "Noch keine Kurse in diesem Semester eingetragen.",
+  "namePlaceholder": "z. B. Betriebssysteme",
+  "codePlaceholder": "z. B. IN201",
+  "lecturerPlaceholder": "z. B. Prof. Weber",
+  "roomPlaceholder": "z. B. C213",
+  "lectureNotes": "Mitschrift",
+  "endBeforeStart": "Die Endzeit muss nach der Startzeit liegen.",
+  "colors": {
+    "cyan": "Cyan",
+    "emerald": "Smaragdgrün",
+    "amber": "Bernstein",
+    "purple": "Violett",
+    "rose": "Rosa",
+    "blue": "Blau",
+    "orange": "Orange"
+  }
 }

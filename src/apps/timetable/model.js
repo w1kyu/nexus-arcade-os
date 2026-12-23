@@ -74,6 +74,30 @@ export function getBiweeklyWeekType(date, referenceDateStr = '2026-10-01', refer
 }
 
 /**
+ * The week type of a day, counted from the week type set in the settings.
+ * @param {{ settings: { get(key: string): any } }} ctx
+ * @param {Date} [date]
+ */
+export const weekTypeFor = (ctx, date = new Date()) =>
+  getBiweeklyWeekType(date, undefined, ctx.settings.get('biweeklyWeekStart') === 'B' ? 'B' : 'A');
+
+/**
+ * The first day of a course: from the start of the semester, on its weekday and in its week.
+ * @param {Course} course
+ * @param {string} from 'YYYY-MM-DD'
+ * @param {(date: Date) => 'A' | 'B'} [weekType]
+ * @returns {string} 'YYYY-MM-DD'
+ */
+export function firstCourseDate(course, from, weekType = getBiweeklyWeekType) {
+  const [y, m, d] = from.split('-').map(Number);
+  const day = new Date(y, m - 1, d);
+  for (let i = 0; i < 14; i++, day.setDate(day.getDate() + 1)) {
+    if (day.getDay() === course.dayOfWeek && isCourseActiveThisWeek(course, weekType(day))) break;
+  }
+  return formatLocalDate(day);
+}
+
+/**
  * Checks if a course is active during the current week type ('A' or 'B').
  * @param {Course} course
  * @param {'A' | 'B'} currentWeekType
@@ -127,9 +151,11 @@ export function computeNowAndNext(courses, now = new Date(), currentWeekType = g
 
   // If no next today, check upcoming days
   if (!next) {
-    for (let offset = 1; offset <= 7; offset++) {
+    for (let offset = 1; offset <= 14; offset++) {
       const targetDow = (currentDow + offset) % 7;
-      const targetWeek = getBiweeklyWeekType(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset));
+      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+      const sameType = getBiweeklyWeekType(target) === getBiweeklyWeekType(now);
+      const targetWeek = sameType ? currentWeekType : currentWeekType === 'A' ? 'B' : 'A';
       const candidates = courses
         .filter((c) => c.dayOfWeek === targetDow && isCourseActiveThisWeek(c, targetWeek))
         .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
@@ -148,15 +174,17 @@ export function computeNowAndNext(courses, now = new Date(), currentWeekType = g
  * Generates an iCalendar (RFC 5545) representation of courses.
  * @param {Course[]} courses
  * @param {Semester} [semester]
+ * @param {(date: Date) => 'A' | 'B'} [weekType]
  * @returns {string}
  */
-export function exportTimetableToICS(courses, semester) {
+export function exportTimetableToICS(courses, semester, weekType) {
+  const esc = (/** @type {string} */ s) => s.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Nexus Arcade OS//Nexus Timetable 1.0//EN',
     'CALSCALE:GREGORIAN',
-    `X-WR-CALNAME:${semester?.name || 'Nexus Timetable'}`,
+    `X-WR-CALNAME:${esc(semester?.name || 'Nexus Timetable')}`,
   ];
 
   const DOW_MAP = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
@@ -171,16 +199,17 @@ export function exportTimetableToICS(courses, semester) {
     const untilClean = semEnd.replace(/-/g, '') + 'T235959Z';
     const interval = c.weekType && c.weekType !== 'all' ? ';INTERVAL=2' : '';
     const byDay = DOW_MAP[c.dayOfWeek];
+    const first = firstCourseDate(c, semStart, weekType).replace(/-/g, '');
 
     lines.push(
       'BEGIN:VEVENT',
       `UID:nexus-tt-${c.id}@nexus-os`,
       `DTSTAMP:${nowStamp}`,
-      `SUMMARY:${c.name}${c.code ? ` (${c.code})` : ''}`,
-      `DESCRIPTION:${c.type.toUpperCase()} - ${c.lecturer || 'Lecturer'}`,
-      `LOCATION:${c.room || ''}`,
-      `DTSTART;TZID=Europe/Berlin:${semStart.replace(/-/g, '')}T${startClean}`,
-      `DTEND;TZID=Europe/Berlin:${semStart.replace(/-/g, '')}T${endClean}`,
+      `SUMMARY:${esc(`${c.name}${c.code ? ` (${c.code})` : ''}`)}`,
+      `DESCRIPTION:${esc(`${c.type.toUpperCase()} - ${c.lecturer || 'Lecturer'}`)}`,
+      `LOCATION:${esc(c.room || '')}`,
+      `DTSTART;TZID=Europe/Berlin:${first}T${startClean}`,
+      `DTEND;TZID=Europe/Berlin:${first}T${endClean}`,
       `RRULE:FREQ=WEEKLY${interval};BYDAY=${byDay};UNTIL=${untilClean}`,
       'END:VEVENT',
     );

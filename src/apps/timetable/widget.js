@@ -1,9 +1,11 @@
 // @ts-check
 // Timetable "Now & Next" desktop widget
 import { button, h, replace } from '../../ui/dom.js';
-import { computeNowAndNext, getBiweeklyWeekType } from './model.js';
+import { computeNowAndNext, weekTypeFor } from './model.js';
 
 /** @typedef {import('./model.js').Course} Course */
+
+const withRoom = (/** @type {Course} */ c) => (c.room ? `${c.name} (${c.room})` : c.name);
 
 /**
  * @param {HTMLElement} root
@@ -14,20 +16,16 @@ export async function mount(root, ctx) {
 
   async function render() {
     const courses = await coursesCol.all();
-    const currentWeekType = getBiweeklyWeekType(new Date(), '2026-10-01', 'A');
+    const currentWeekType = weekTypeFor(ctx);
     const { current, next, minutesToNext } = computeNowAndNext(courses, new Date(), currentWeekType);
 
-    const titleText = current
-      ? `${current.name} (${current.room || 'TBD'})`
-      : next
-        ? `${next.name} (${next.room || 'TBD'})`
-        : ctx.i18n.t('noUpcomingCourse');
+    const titleText = current ? withRoom(current) : next ? withRoom(next) : ctx.i18n.t('noUpcomingCourse');
 
     const subText = current
       ? `${ctx.i18n.t('now')} · ${current.startTime} - ${current.endTime}`
       : next
         ? `${ctx.i18n.t('next')} · ${next.startTime} - ${next.endTime}${minutesToNext ? ` (${ctx.i18n.t('inMinutes', { min: minutesToNext })})` : ''}`
-        : `Woche ${currentWeekType}`;
+        : ctx.i18n.t('currentWeek', { type: currentWeekType });
 
     replace(
       root,

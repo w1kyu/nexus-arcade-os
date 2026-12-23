@@ -1081,6 +1081,11 @@ export async function mount(container, ctx, args = {}) {
       const d = addDays(gridStart, i);
       const dStr = formatLocalDate(d);
       const dayOccs = occs.filter((o) => occursOn(o, dStr));
+      const openDay = () => {
+        state.cursorDate = dStr;
+        state.view = 'day';
+        renderMain();
+      };
       cells.push(
         h(
           'div',
@@ -1107,6 +1112,14 @@ export async function mount(container, ctx, args = {}) {
               },
             }),
           ),
+          dayOccs.length > 4
+            ? button({
+                label: t('moreEvents', { count: dayOccs.length - 4 }),
+                variant: 'ghost',
+                size: 'sm',
+                onClick: openDay,
+              })
+            : null,
         ),
       );
     }

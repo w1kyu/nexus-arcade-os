@@ -59,6 +59,7 @@
   "close": "Close",
   "noEvents": "No events in this period.",
   "weekPrefix": "CW",
+  "moreEvents": "+{count} more",
   "importedCount": "Imported {count} events.",
   "importRules": "Repeat rule not fully supported, some dates are missing: {names}",
   "importDates": "Dates that cannot be read, left out: {names}",

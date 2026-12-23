@@ -4,7 +4,7 @@
 import { button, h, icon, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { openModal } from '../../ui/overlay.js';
-import { exportNetscapeBookmarksHtml, getLetterAvatar, parseNetscapeBookmarksHtml } from './model.js';
+import { exportNetscapeBookmarksHtml, getLetterAvatar, linkFor, parseNetscapeBookmarksHtml } from './model.js';
 import './styles.css';
 
 /** @typedef {import('./model.js').BookmarkItem} BookmarkItem */
@@ -69,14 +69,19 @@ export const terminal = {
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
   'bookmarks.new': (ctx) =>
-    ctx.commands.execute('shell.launchApp', { appId: 'nexus.bookmarks', args: { action: 'new' } }),
+    ctx.commands.execute('shell.launchApp', {
+      appId: 'nexus.bookmarks',
+      // An intent also reaches a window that is already open.
+      args: { intent: { action: 'open', type: 'application/x-nexus-bookmarks', data: { action: 'new' } } },
+    }),
 };
 
 /**
  * @param {HTMLElement} root
  * @param {import('../../kernel/types').AppContext} ctx
+ * @param {import('../../kernel/types').LaunchArgs} args
  */
-export async function mount(root, ctx) {
+export async function mount(root, ctx, args = {}) {
   const frame = createAppFrame({
     label: ctx.i18n.t('appTitle'),
     locale: () => ctx.i18n.locale,
@@ -92,7 +97,54 @@ export async function mount(root, ctx) {
   let activeFilter = 'all';
   let searchQuery = '';
 
-  const container = h('div', { class: 'nx-bookmarks' });
+  // Only the sidebar and the list are drawn again, so the search field keeps its focus.
+  const toolbar = h(
+    'header',
+    { class: 'nx-bm-toolbar' },
+    h(
+      'div',
+      { style: { display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '600' } },
+      icon('bookmark', { size: 18 }),
+      h('span', { text: ctx.i18n.t('appTitle') }),
+    ),
+    h(
+      'div',
+      { style: { display: 'flex', gap: '8px' } },
+      button({
+        label: ctx.i18n.t('newBookmark'),
+        icon: 'plus',
+        variant: 'primary',
+        onClick: () => showBookmarkModal(),
+      }),
+      button({
+        label: ctx.i18n.t('htmlImport'),
+        icon: 'download',
+        onClick: () => showHtmlImportModal(),
+      }),
+      button({
+        label: ctx.i18n.t('htmlExport'),
+        icon: 'upload',
+        onClick: async () => {
+          const html = exportNetscapeBookmarksHtml(await col.all());
+          ctx.fs.downloadBlob(new Blob([html], { type: 'text/html' }), 'bookmarks.html');
+        },
+      }),
+    ),
+  );
+  const searchIn = h('input', {
+    type: 'text',
+    class: 'nx-input',
+    placeholder: ctx.i18n.t('search'),
+    style: { width: '100%' },
+  });
+  searchIn.addEventListener('input', () => {
+    searchQuery = searchIn.value;
+    void render();
+  });
+  const listContainer = h('div', { class: 'nx-bm-list' });
+  frame.setContent(h('main', { class: 'nx-bm-main' }, searchIn, listContainer));
+
+  const container = h('div', { class: 'nx-bookmarks' }, toolbar, h('div', { class: 'nx-bm-body' }, frame.root));
   replace(root, container);
 
   async function render() {
@@ -101,47 +153,8 @@ export async function mount(root, ctx) {
     // Unique collections
     const collections = Array.from(new Set(all.map((b) => b.collection || 'Default')));
     const unreadCount = all.filter((b) => b.isReadingList && !b.isRead).length;
-
-    // Toolbar
-    const toolbar = h(
-      'header',
-      { class: 'nx-bm-toolbar' },
-      h(
-        'div',
-        { style: { display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '600' } },
-        icon('bookmark', { size: 18 }),
-        h('span', { text: ctx.i18n.t('appTitle') }),
-      ),
-      h(
-        'div',
-        { style: { display: 'flex', gap: '8px' } },
-        button({
-          label: ctx.i18n.t('newBookmark'),
-          icon: 'plus',
-          variant: 'primary',
-          onClick: () => showBookmarkModal(),
-        }),
-        button({
-          label: ctx.i18n.t('htmlImport'),
-          icon: 'download',
-          onClick: () => showHtmlImportModal(),
-        }),
-        button({
-          label: ctx.i18n.t('htmlExport'),
-          icon: 'upload',
-          onClick: () => {
-            const html = exportNetscapeBookmarksHtml(all);
-            const blob = new Blob([html], { type: 'text/html' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'bookmarks.html';
-            a.click();
-            URL.revokeObjectURL(url);
-          },
-        }),
-      ),
-    );
+    // The last bookmark of the chosen collection may be gone.
+    if (!['all', 'reading', ...collections].includes(activeFilter)) activeFilter = 'all';
 
     // Sidebar
     const navItems = [
@@ -219,18 +232,6 @@ export async function mount(root, ctx) {
 
     filtered.sort((a, b) => b.createdAt - a.createdAt);
 
-    const searchIn = h('input', {
-      type: 'text',
-      class: 'nx-input',
-      value: searchQuery,
-      placeholder: ctx.i18n.t('search'),
-      style: { width: '100%' },
-    });
-    searchIn.addEventListener('input', (e) => {
-      searchQuery = /** @type {HTMLInputElement} */ (e.target).value;
-      render();
-    });
-
     const cards = filtered.map((b) => {
       const avatar = getLetterAvatar(b.url, b.title);
       const isRead = Boolean(b.isRead);
@@ -243,7 +244,7 @@ export async function mount(root, ctx) {
           'div',
           { class: 'nx-bm-info' },
           h('a', {
-            href: b.url,
+            href: linkFor(b.url),
             target: '_blank',
             rel: 'noopener',
             class: 'nx-bm-title',
@@ -284,7 +285,7 @@ export async function mount(root, ctx) {
       );
     });
 
-    const listContainer = h('div', { class: 'nx-bm-list' });
+    replace(listContainer, ...cards);
     if (cards.length === 0) {
       listContainer.appendChild(
         h(
@@ -293,17 +294,10 @@ export async function mount(root, ctx) {
           h('p', { text: ctx.i18n.t('noBookmarksYet') }),
         ),
       );
-    } else {
-      for (const card of cards) listContainer.appendChild(card);
     }
 
-    const mainPane = h('main', { class: 'nx-bm-main' }, searchIn, listContainer);
     // App frame (phase 14.5): the sidebar becomes a sheet in narrow windows and on phones.
     frame.setSidebar(sidebar);
-    frame.setContent(mainPane);
-    const body = h('div', { class: 'nx-bm-body' }, frame.root);
-
-    replace(container, toolbar, body);
   }
 
   /**
@@ -317,10 +311,11 @@ export async function mount(root, ctx) {
     let tagsVal = existing?.tags ? existing.tags.join(', ') : '';
     let readingVal = existing?.isReadingList ?? activeFilter === 'reading';
 
+    let autoTitle = !existing; // the title follows the address until the person types one
     const uIn = h('input', { type: 'url', class: 'nx-input', value: urlVal, placeholder: 'https://...' });
     uIn.addEventListener('input', (e) => {
       urlVal = /** @type {HTMLInputElement} */ (e.target).value;
-      if (!titleVal) {
+      if (autoTitle) {
         try {
           const u = new URL(urlVal);
           titleVal = u.hostname.replace(/^www\./, '');
@@ -331,12 +326,23 @@ export async function mount(root, ctx) {
       }
     });
 
-    const tIn = h('input', { type: 'text', class: 'nx-input', value: titleVal, placeholder: 'Page title' });
+    const tIn = h('input', {
+      type: 'text',
+      class: 'nx-input',
+      value: titleVal,
+      placeholder: ctx.i18n.t('titlePlaceholder'),
+    });
     tIn.addEventListener('input', (e) => {
       titleVal = /** @type {HTMLInputElement} */ (e.target).value;
+      autoTitle = !titleVal;
     });
 
-    const cIn = h('input', { type: 'text', class: 'nx-input', value: colVal, placeholder: 'e.g. Study, Dev, Reading' });
+    const cIn = h('input', {
+      type: 'text',
+      class: 'nx-input',
+      value: colVal,
+      placeholder: ctx.i18n.t('collectionPlaceholder'),
+    });
     cIn.addEventListener('input', (e) => {
       colVal = /** @type {HTMLInputElement} */ (e.target).value;
     });
@@ -404,7 +410,7 @@ export async function mount(root, ctx) {
     let htmlText = '';
     const ta = h('textarea', {
       class: 'nx-textarea',
-      placeholder: 'Paste Netscape Bookmark HTML here...',
+      placeholder: ctx.i18n.t('importPlaceholder'),
       style: { width: '100%', height: '140px', fontFamily: 'monospace', fontSize: '11px' },
     });
     ta.addEventListener('input', (e) => {
@@ -426,7 +432,8 @@ export async function mount(root, ctx) {
             for (const b of imported) {
               await col.put(b);
             }
-            return true;
+            ctx.notify({ title: ctx.i18n.t('appTitle'), body: ctx.i18n.t('imported', { count: imported.length }) });
+            return imported.length > 0;
           },
         },
       ],
@@ -435,4 +442,12 @@ export async function mount(root, ctx) {
 
   col.onChange(() => void render());
   await render();
+
+  /** @param {import('../../kernel/types').Intent} intent */
+  function onIntent({ data }) {
+    if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'new') showBookmarkModal();
+  }
+  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
+
+  return { onIntent, saveState: () => ({}) };
 }

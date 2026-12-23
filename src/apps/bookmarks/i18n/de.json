@@ -22,5 +22,9 @@
   "cancel": "Abbrechen",
   "delete": "Löschen",
   "confirmDelete": "Möchtest du dieses Lesezeichen wirklich löschen?",
-  "noBookmarksYet": "Noch keine Lesezeichen gespeichert. Füge deine Lieblingsseiten hinzu!"
+  "noBookmarksYet": "Noch keine Lesezeichen gespeichert. Füge deine Lieblingsseiten hinzu!",
+  "titlePlaceholder": "Titel der Seite",
+  "collectionPlaceholder": "z. B. Studium, Technik, Lesen",
+  "importPlaceholder": "Inhalt einer Lesezeichen-HTML-Datei hier einfügen",
+  "imported": "{count} Lesezeichen importiert."
 }

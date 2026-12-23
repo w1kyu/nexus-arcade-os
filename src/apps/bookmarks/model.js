@@ -43,7 +43,18 @@ export function getLetterAvatar(url, title = '') {
 }
 
 /**
- * Exports bookmarks as standard Netscape Bookmark HTML.
+ * The address to open: without a scheme a link would stay inside Nexus, and "javascript:" must not run.
+ * @param {string} url
+ */
+export function linkFor(url) {
+  return /^(https?|ftp|file|mailto):/i.test(url) ? url : `https://${url}`;
+}
+
+/** @param {string} s */
+const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * Exports bookmarks as standard Netscape Bookmark HTML, with one folder per collection.
  * @param {BookmarkItem[]} bookmarks
  * @returns {string}
  */
@@ -54,39 +65,47 @@ export function exportNetscapeBookmarksHtml(bookmarks) {
 <H1>Bookmarks</H1>
 <DL><p>
 `;
-  const items = bookmarks.map(
-    (b) =>
-      `    <DT><A HREF="${b.url}" ADD_DATE="${Math.floor(b.createdAt / 1000)}" TAGS="${(b.tags || []).join(',')}">${(b.title || b.url).replace(/</g, '&lt;').replace(/>/g, '&gt;')}</A>`,
+  /** @type {Map<string, string[]>} */
+  const folders = new Map();
+  for (const b of bookmarks) {
+    const name = b.collection || 'Default';
+    if (!folders.has(name)) folders.set(name, []);
+    folders
+      .get(name)
+      ?.push(
+        `        <DT><A HREF="${escapeHtml(b.url)}" ADD_DATE="${Math.floor(b.createdAt / 1000)}" TAGS="${escapeHtml((b.tags || []).join(','))}">${escapeHtml(b.title || b.url)}</A>\n`,
+      );
+  }
+  const body = [...folders].map(
+    ([name, items]) => `    <DT><H3>${escapeHtml(name)}</H3>\n    <DL><p>\n${items.join('')}    </DL><p>\n`,
   );
 
-  return header + items.join('\n') + '\n</DL><p>\n';
+  return header + body.join('') + '</DL><p>\n';
 }
 
 /**
- * Parses standard Netscape Bookmark HTML.
+ * Parses standard Netscape Bookmark HTML. The folder of a link becomes its collection.
  * @param {string} html
  * @returns {BookmarkItem[]}
  */
 export function parseNetscapeBookmarksHtml(html) {
-  const results = [];
-  const regex = /<A\s+HREF="([^"]+)"[^>]*>([^<]*)<\/A>/gi;
-  let match;
-
-  while ((match = regex.exec(html)) !== null) {
-    const url = match[1];
-    const title = match[2].trim() || url;
-    results.push({
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  return [...doc.querySelectorAll('a[href]')].map((a) => {
+    const url = a.getAttribute('href')?.trim() ?? '';
+    const folder = a.closest('dl')?.previousElementSibling;
+    return {
       id: crypto.randomUUID(),
-      title,
+      title: a.textContent?.trim() || url,
       url,
-      collection: 'Imported',
-      tags: [],
+      collection: (folder?.matches('h3') && folder.textContent?.trim()) || 'Imported',
+      tags: (a.getAttribute('tags') ?? '')
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter(Boolean),
       isReadingList: false,
       isRead: false,
-      createdAt: Date.now(),
+      createdAt: Number(a.getAttribute('add_date')) * 1000 || Date.now(),
       updatedAt: Date.now(),
-    });
-  }
-
-  return results;
+    };
+  });
 }

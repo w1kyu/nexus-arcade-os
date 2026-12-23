@@ -338,3 +338,26 @@ it('Habits: a reminder is set, changed and removed with its habit', async () => 
   await vi.waitFor(async () => expect(await all('habits')).toEqual([]));
   expect(await ctx.scheduler.list()).toEqual([]);
 });
+
+it('Bookmarks: the search field stays, the title follows the address until one is typed', async () => {
+  await open('bookmarks');
+  await system.commands.execute('bookmarks.new'); // the window is already open
+  for (const url of ['https://e', 'https://example.org/x']) await fill(0, url);
+  await fill(2, 'Dev');
+  await save();
+  await vi.waitFor(async () =>
+    expect(await all('bookmarks')).toMatchObject([{ title: 'example.org', collection: 'Dev' }]),
+  );
+  await vi.waitFor(() => expect(host.textContent).toContain('Dev'));
+
+  const search = /** @type {HTMLInputElement} */ (host.querySelector('main input'));
+  await fill(0, 'nothing', () => host.querySelector('main'));
+  await vi.waitFor(() => expect(host.textContent).toContain('No bookmarks saved'));
+  expect(search.isConnected).toBe(true);
+  await fill(0, '', () => host.querySelector('main'));
+
+  /** @type {HTMLElement[]} */ ([...host.querySelectorAll('.nx-bm-nav-item')]).at(-1)?.click(); // "Dev"
+  await ctx.storage.collection('bookmarks').put({ ...(await all('bookmarks'))[0], collection: 'Other' });
+  await vi.waitFor(() => expect(host.querySelector('.nx-bm-title')?.textContent).toBe('example.org'));
+  await vi.waitFor(() => expect(host.querySelector('.is-selected')?.textContent).toContain('All Bookmarks'));
+});

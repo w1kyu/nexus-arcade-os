@@ -1,6 +1,6 @@
 // @ts-check
 import { GameScoreService } from '../../games/engine/index.js';
-import { h } from '../../ui/dom.js';
+import { escapeHtml, h } from '../../ui/dom.js';
 import './styles.css';
 
 /**
@@ -469,7 +469,7 @@ export async function mount(container, ctx) {
       // Stats
       const statsRow = h('div', { class: 'nx-card-stats' });
       statsRow.innerHTML = `
-        <span>${t('stats.highScore')}: <strong>${bestScore}</strong></span>
+        <span>${t('stats.highScore')}: <strong>${escapeHtml(String(bestScore))}</strong></span>
         <span>${t('stats.played')}: <strong>${played}</strong></span>
       `;
 

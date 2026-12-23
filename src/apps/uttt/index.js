@@ -258,7 +258,7 @@ export async function mount(container, ctx, args) {
         onRestart: newGame,
       });
       // New Game during the wait: the result counts, but its dialog must not cover the new game
-      if (state !== finished) root.querySelector('.nx-game-modal-overlay')?.remove();
+      if (state !== finished) root.querySelector('[data-testid="game-over"]')?.remove();
     }, 600);
   }
 

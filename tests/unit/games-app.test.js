@@ -303,8 +303,10 @@ it('Ultimate Tic-Tac-Toe: no result dialog of the old game over a new game', asy
   button('mode-local').click();
   for (let cell; (cell = document.querySelector('.nx-uttt-cell:not([disabled])'));) cell.click();
   button('new').click();
+  button('new').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   await wait(700);
   expect(document.querySelector('[data-testid="game-over"]')).toBeNull();
+  expect(document.querySelector('[data-testid="game-pause"]:not([inert])')).not.toBeNull(); // the pause menu stays
 });
 
 it('Match-3: an old swap does not touch the board after a restart', async () => {

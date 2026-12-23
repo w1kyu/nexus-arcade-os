@@ -243,3 +243,38 @@ describe('plugins from a restored backup', () => {
     expect(system.registry.get('test.app').name.en).toBe('Test App');
   });
 });
+
+describe('command ids of a plugin', () => {
+  it.each(['shell.launchApp', 'system.nextTheme', 'app.taken'])('cannot be %s', async (id) => {
+    const engine = createIdbEngine();
+    await boot({ engine });
+    system.commands.register({ id: 'app.taken', title: 'x', source: 'test.app', run: () => {} });
+    await expect(install({ commands: [{ id, title: 'x' }] })).rejects.toThrow(id);
+    expect(system.plugins.has(ID)).toBe(false);
+    await system.stop();
+    await boot({ engine });
+    // The shell registers its commands after the plugins. A taken id would stop the start for good.
+    expect(system.commands.get('shell.launchApp')).toBeUndefined();
+  });
+
+  it('stay free for the plugin itself when it is updated', async () => {
+    await boot();
+    const manifest = { commands: [{ id: 'demo.hello', title: 'Hello' }] };
+    await install(manifest);
+    await install({ ...manifest, version: '1.0.1' });
+    expect(system.plugins.get(ID).version).toBe('1.0.1');
+    expect(system.commands.get('demo.hello').source).toBe(ID);
+  });
+
+  it('of a saved plugin do not block the shell', async () => {
+    const engine = createIdbEngine();
+    await boot({ engine });
+    await install({ commands: [{ id: 'demo.hello', title: 'Hello' }] });
+    const record = await system.kv('system:plugins').get(ID);
+    record.manifestData.commands[0].id = 'shell.launchApp';
+    await system.kv('system:plugins').set(ID, record);
+    await system.stop();
+    await boot({ engine });
+    expect(system.commands.get('shell.launchApp')).toBeUndefined();
+  });
+});

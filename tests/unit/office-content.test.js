@@ -236,4 +236,13 @@ describe('office apps', () => {
     window.dispatchEvent(new Event('afterprint'));
     expect($('.nx-write-print')).toBeNull();
   });
+
+  it('Diff tells the umlauts of old Windows texts apart', async () => {
+    const [fileA, fileB] = [`${dir}/a.txt`, `${dir}/b.txt`];
+    await system.vfs.writeFile(fileA, new Uint8Array([0x4d, 0xe4, 0x72, 0x7a])); // März
+    await system.vfs.writeFile(fileB, new Uint8Array([0x4d, 0xf6, 0x72, 0x7a])); // Mörz
+    await system.lifecycle.launch('nexus.diff', { fileA, fileB });
+    await vi.waitFor(() => expect($('.nx-diff-deleted')?.textContent).toContain('März'));
+    await vi.waitFor(() => expect($('.nx-diff-added')?.textContent).toContain('Mörz'));
+  });
 });

@@ -1,5 +1,6 @@
 // @ts-check
 import { createDiffViewer } from '../../ui/diff.js';
+import { readAnyText } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import './styles.css';
@@ -74,7 +75,9 @@ export async function mount(container, ctx, args = {}) {
   async function load(side, path) {
     const input = side === 'A' ? inputA : inputB;
     try {
-      const text = await ctx.fs.readText(resolvePath(path, ctx.fs.home, ctx.fs.home));
+      const text = await readAnyText(
+        /** @type {Blob} */ (await ctx.fs.readFile(resolvePath(path, ctx.fs.home, ctx.fs.home), { as: 'blob' })),
+      );
       if (side === 'A') oldText = text;
       else newText = text;
       input.value = path;

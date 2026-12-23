@@ -48,22 +48,15 @@ export function createAnthropicAdapter(config) {
     capabilities,
 
     async listModels() {
-      // Try GET /v1/models if supported by proxy or API
-      try {
-        const res = await fetch(`${baseUrl}/v1/models`, { headers: getHeaders() });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data.data) && data.data.length > 0) {
-            return data.data.map((/** @type {any} */ m) => ({
-              id: m.id,
-              name: m.display_name || m.id,
-            }));
-          }
-        }
-      } catch {
-        // Fallback to known models
-      }
-      return KNOWN_MODELS;
+      const res = await fetch(`${baseUrl}/v1/models`, { headers: getHeaders() });
+      if (res.status === 404) return KNOWN_MODELS; // a proxy without this endpoint
+      if (!res.ok) throw new Error(`Anthropic listModels failed: HTTP ${res.status}`);
+      const data = await res.json();
+      if (!Array.isArray(data.data) || !data.data.length) return KNOWN_MODELS;
+      return data.data.map((/** @type {any} */ m) => ({
+        id: m.id,
+        name: m.display_name || m.id,
+      }));
     },
 
     /**

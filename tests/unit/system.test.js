@@ -45,8 +45,7 @@ async function boot({
   return { system, root, engine };
 }
 
-/** The whole system runs in jsdom; give async steps time under parallel test load. */
-const waitFor = (fn) => vi.waitFor(fn, { timeout: 5000 });
+const { waitFor } = vi;
 const click = (root, action) => root.querySelector(`[data-action="${action}"]`).click();
 const text = (root, testid) => root.querySelector(`[data-testid="${testid}"]`)?.textContent;
 

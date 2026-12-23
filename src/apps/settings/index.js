@@ -212,9 +212,11 @@ export function mount(container, ctx, args) {
     else content.scrollTop = scrollTop;
     if (focusedIndex !== -1 && !changedPage) {
       const again = focusedSetting && body.querySelector(`[data-setting="${focusedSetting.dataset.setting}"]`);
+      // The only one with the same text first: a new entry in the list moves the button after it.
+      const same = alike(again).filter((el) => el.textContent === focused.textContent);
       const control =
         again?.querySelector('[aria-checked="true"]') ??
-        alike(again)[indexInSetting] ??
+        (same.length === 1 ? same[0] : alike(again)[indexInSetting]) ??
         again?.querySelector('input, select, button');
       // Outside a setting row: the control in the same place, or the last one when the page got shorter.
       const target = /** @type {HTMLElement | undefined} */ (control ?? controls()[focusedIndex] ?? controls().at(-1));

@@ -15,3 +15,4 @@ export * from './scene.js';
 export * from './scores.js';
 export * from './ui.js';
 export * from './shell.js';
+export * from './touch-pad.js';

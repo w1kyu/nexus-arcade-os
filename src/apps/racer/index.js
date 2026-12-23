@@ -1,5 +1,5 @@
 // @ts-check
-import { createGameShell, gsButton, gsSelect } from '../../games/engine/index.js';
+import { createGameShell, createTouchPad, gsButton, gsSelect } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { CANVAS_H, CANVAS_W, TRACKS, createRacerState, rankCars, stepRacer } from './logic.js';
 import './styles.css';
@@ -92,7 +92,7 @@ export async function mount(container, ctx) {
   const ctx2d = canvas.getContext('2d');
   const main = h('div', { class: 'nx-racer-main' }, canvas);
 
-  root.append(bar, main);
+  root.append(bar, main, createTouchPad(canvas, ctx.i18n.locale, ['left', 'right', 'down', 'up']));
 
   function newRace() {
     state = createRacerState(trackIdx);

@@ -1,5 +1,5 @@
 // @ts-check
-import { createGameShell, gsButton, gsSelect } from '../../games/engine/index.js';
+import { createGameShell, createTouchPad, gsButton, gsSelect } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import {
   BUILTIN_LEVELS,
@@ -150,7 +150,7 @@ export async function mount(container, ctx) {
     }),
   );
 
-  root.append(bar, main, editorBar);
+  root.append(bar, main, createTouchPad(canvas, ctx.i18n.locale, ['left', 'right', 'jump']), editorBar);
 
   function loadLevel(idx) {
     state = createRunnerState(idx);

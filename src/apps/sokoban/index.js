@@ -1,5 +1,5 @@
 // @ts-check
-import { createGameShell, gsButton, gsSelect, gsStat } from '../../games/engine/index.js';
+import { createGameShell, createTouchPad, gsButton, gsSelect, gsStat } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { SOKOBAN_LEVELS } from './levels.js';
 import { BOX, FLOOR, PLAYER, TARGET, WALL, parseLevel, solveSokoban } from './solver.js';
@@ -126,7 +126,7 @@ export async function mount(container, ctx) {
   const gridEl = h('div', { class: 'nx-sk-grid', 'data-testid': 'sk-grid' });
   stageEl.append(gridEl);
 
-  root.append(topBar, editorBar, stageEl);
+  root.append(topBar, editorBar, stageEl, createTouchPad(root, ctx.i18n.locale, ['left', 'up', 'down', 'right']));
 
   function loadLevel(idx) {
     currentLevel = SOKOBAN_LEVELS[idx];

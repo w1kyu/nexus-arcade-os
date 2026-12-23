@@ -147,6 +147,36 @@ describe('scheduler', () => {
     expect((await scheduler.list()).map((j) => j.title)).toEqual(['B']);
   });
 
+  it('fires a job once when other jobs change while it is due', async () => {
+    const { scheduler, time, notifications } = await setup();
+    await scheduler.start();
+    await Promise.all([
+      scheduler.schedule('a.b', { title: 'one', at: time.now() + MIN }),
+      scheduler.schedule('a.b', { title: 'two', at: time.now() + MIN }),
+      scheduler.schedule('a.b', { title: 'three', at: time.now() + 9 * MIN }),
+    ]);
+    // A notification that takes a moment, while an app adds a job.
+    notifications.notify.mockImplementationOnce(async () => {
+      await scheduler.schedule('a.b', { title: 'four', at: time.now() + 9 * MIN });
+      void time.advance(1);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    await time.advance(3 * MIN);
+    expect(notifications.notify.mock.calls.map(([n]) => n.title).sort()).toEqual(['one', 'two']);
+  });
+
+  it('fires on time a job that another tab added', async () => {
+    const leading = await setup();
+    await leading.scheduler.start();
+    await new Promise((r) => setTimeout(r, 0));
+    const other = await setup({ leader: false, db: leading.db });
+    await other.scheduler.schedule('a.b', { title: 'soon', at: leading.time.now() + MIN / 4 });
+    leading.bus.emit('scheduler:changed', { app: 'a.b', remote: true }); // what the tab relay does
+    await new Promise((r) => setTimeout(r, 20));
+    await leading.time.advance(MIN / 4);
+    expect(leading.notifications.notify).toHaveBeenCalledTimes(1);
+  });
+
   it('validates new jobs', async () => {
     const { scheduler, time } = await setup();
     await expect(scheduler.schedule('a', { at: time.now() })).rejects.toThrow(/title/);

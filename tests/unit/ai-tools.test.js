@@ -359,6 +359,18 @@ describe('the tool card in Chat', () => {
     ]);
   });
 
+  it('a chat from before the provider was set up uses a model of that provider', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ data: [{ id: 'claude-sonnet-5-6' }, { id: 'claude-opus-5-6' }] }),
+    );
+    const models = async () => (await records('nexus.chat', 'conversations')).map((c) => c.model);
+    expect(await models()).toEqual(['llama3:latest']);
+    const claude = { id: 'c', name: 'Claude', type: 'anthropic', defaultModel: 'claude-opus-5-6', enabled: true };
+    await chat.ai.saveProfile(claude);
+    await chat.ai.setActiveProfile('c');
+    await vi.waitFor(async () => expect(await models()).toEqual(['claude-opus-5-6']));
+  });
+
   it('Regenerate removes every card of the answer', async () => {
     await answerWith([task('one'), task('two')]);
     vi.spyOn(chat.ai, 'chat').mockResolvedValue({ text: 'new answer' });

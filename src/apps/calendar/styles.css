@@ -377,6 +377,7 @@
   bottom: 0;
   height: 6px;
   cursor: ns-resize;
+  touch-action: none;
 }
 
 /* Year View */

@@ -1437,6 +1437,7 @@ export async function mount(container, ctx, args = {}) {
           icon: 'trash',
           variant: 'danger',
           onClick: async () => {
+            if (!(await ctx.dialog.confirm(t('confirmDelete', { title: rawEv.title })))) return;
             const scope = /** @type {'this' | 'following' | 'all'} */ (rawEv.recurrence ? scopeSelect.value : 'all');
             if (!rawEv.recurrence || scope === 'all') {
               await eventsCol.delete(rawEv.id);

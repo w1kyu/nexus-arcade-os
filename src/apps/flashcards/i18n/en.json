@@ -10,6 +10,7 @@
   "newCard": "New Card",
   "editCard": "Edit Card",
   "deleteCard": "Delete Card",
+  "confirmDeleteCard": "Are you sure you want to delete this card?",
   "front": "Front (Markdown & Math)",
   "back": "Back (Markdown & Math)",
   "cardType": "Card Type",

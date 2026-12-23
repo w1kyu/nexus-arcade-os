@@ -208,6 +208,45 @@ it('Exams and Flashcards: the edit dialog opens and changes the item', async () 
   await vi.waitFor(async () => expect((await all('cards')).filter((c) => c.front === 'Changed')).toHaveLength(1));
 });
 
+it('Tasks, Calendar, Clipboard and Flashcards ask before they delete an item', async () => {
+  const ask = vi.fn(() => false);
+  vi.stubGlobal('confirm', ask);
+  /** The delete button asks; only the answer "yes" deletes. */
+  const deletesAfterYes = async (collection, press) => {
+    const before = (await all(collection)).length;
+    ask.mockClear();
+    ask.mockReturnValue(false);
+    await press();
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await all(collection)).toHaveLength(before);
+    ask.mockReturnValue(true);
+    await press();
+    await vi.waitFor(async () => expect(await all(collection)).toHaveLength(before - 1));
+  };
+
+  await open('tasks');
+  /** @type {HTMLElement} */ (host.querySelector('.nx-tasks-row')).click();
+  await deletesAfterYes('tasks', () => click('Delete task'));
+
+  await open('calendar');
+  await click('New event');
+  await deletesAfterYes('events', () => click('Delete'));
+
+  await open('clipboard');
+  await ctx.storage.collection('snippets').put({ id: 's', title: 'Mail', body: 'Hi', createdAt: 1 });
+  await close();
+  await open('clipboard');
+  /** @type {HTMLElement} */ (host.querySelectorAll('.nx-cb-tab')[2]).click();
+  await deletesAfterYes('snippets', () =>
+    vi.waitFor(() => /** @type {HTMLElement} */ (host.querySelector('[title="Delete"]')).click()),
+  );
+
+  await open('flashcards');
+  await click('Edit Card');
+  await deletesAfterYes('cards', () => click('Delete', lastModal));
+});
+
 it('Vault: a new entry does not overwrite the first one, and the commands reach an open window', async () => {
   await open('vault');
   await fill(0, 'Correct-Horse-9!', () => host);

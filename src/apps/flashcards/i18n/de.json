@@ -10,6 +10,7 @@
   "newCard": "Neue Karte",
   "editCard": "Karte bearbeiten",
   "deleteCard": "Karte löschen",
+  "confirmDeleteCard": "Möchtest du diese Karte wirklich löschen?",
   "front": "Vorderseite (Markdown & Formeln)",
   "back": "Rückseite (Markdown & Formeln)",
   "cardType": "Kartentyp",

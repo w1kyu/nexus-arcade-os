@@ -634,8 +634,10 @@ export async function mount(container, ctx, args = {}) {
                 value: false,
                 variant: /** @type {const} */ ('danger'),
                 accept: async () => {
+                  if (!(await ctx.dialog.confirm(t('confirmDeleteCard')))) return false;
                   await cardsCol.delete(existing.id);
                   cards = cards.filter((c) => c.id !== existing.id);
+                  if (lastUndo?.card.id === existing.id) lastUndo = null; // an undo would store the card again
                   render();
                   return true;
                 },

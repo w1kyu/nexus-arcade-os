@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 // Notes saves by itself. Typed text must end up in its note, and only there.
+import { locks } from 'node:worker_threads';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { mount } from '../../src/apps/notes/index.js';
 import { parseFrontMatter } from '../../src/apps/notes/model.js';
 
 let system;
@@ -15,6 +17,7 @@ let app;
 let path;
 beforeEach(async () => {
   stubBrowserGaps();
+  Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
   const onMount = (m, result, args) => {
     if (m.id === 'nexus.notes') [host, ctx, app] = [args[0], args[1], result];
     return result;
@@ -121,4 +124,40 @@ describe('Notes', () => {
     expect(await app.canClose()).toBe(true);
     expect(await body()).toBe('first second');
   });
+
+  const openAgain = async () => {
+    const again = await mount(document.body.appendChild(document.createElement('div')), ctx, { path });
+    again.unmount?.();
+  };
+
+  it('saves the text typed right before the browser tab was closed', async () => {
+    type(' second');
+    await settle(300); // drafts are written after 100 ms
+    app.unmount();
+    expect(await body()).toBe('first');
+    await openAgain();
+    expect(await body()).toBe('first second');
+    await system.vfs.writeFile(path, 'later');
+    await openAgain(); // only once
+    expect(await body()).toBe('later');
+  });
+
+  it('keeps both texts when the note changed after the browser tab was closed', async () => {
+    const draft = { id: 'x', owner: 'gone', path, text: 'first second', at: Date.now() - 1000 };
+    await ctx.storage.kv.set('draft:x', draft);
+    await system.vfs.writeFile(path, 'later');
+    await openAgain();
+    expect(await body()).toBe('later');
+    const other = (await notes()).find((n) => n.startsWith('Plan') && n !== 'Plan.md');
+    expect(await body(`${system.vfs.home}/Documents/Notes/${other}`)).toBe('first second');
+  });
+
+  it('never keeps the text of an encrypted note readable', async () => {
+    ctx.dialog.prompt = async () => 'secret';
+    press('Lock note with password');
+    await vi.waitFor(() => expect(host.querySelector('[aria-label="Lock now"]')).toBeTruthy(), 5000);
+    type(' second');
+    await settle(300);
+    expect(JSON.stringify(await ctx.storage.kv.entries())).not.toContain('second');
+  }, 15000);
 });

@@ -53,7 +53,7 @@ describe('Edit', () => {
     const [one, two] = [await open(), await open()];
     one.type('first tab');
     two.type('second tab');
-    await new Promise((r) => setTimeout(r, 1000)); // drafts are written after 800 ms
+    await new Promise((r) => setTimeout(r, 300)); // drafts are written after 100 ms
     const session = two.app.saveState(); // the last save wins
     one.close();
     const again = await open({ restoredState: session });

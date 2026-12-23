@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tasks and Calendar take over changes made in another tab or by a terminal command, instead of writing their old copy back with the next save.
 - Importing files keeps every file and every byte: two files with the same name no longer replace each other, text that is not UTF-8 is not damaged, and a name with a backslash no longer stops the import.
 - Edit, Code, Write, Mind Map and Present no longer damage text files that are not UTF-8 (Edit opens them read-only), and Edit gets the unsaved text of every browser tab back after a reload and says so when the file has changed since.
+- Notes and Edit keep the last words typed before the browser tab is closed or reloaded. Before, up to 0.8 seconds of typing were lost. (An encrypted note still needs that time: its text is never stored readable.)
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

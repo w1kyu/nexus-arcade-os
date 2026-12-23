@@ -1,7 +1,7 @@
 // Nexus Notes e2e: create notes, live preview + KaTeX math, wiki-links + backlinks,
 // search/filter, and per-note password encryption.
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus } from '../helpers/nexus.js';
+import { collectErrors, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -71,4 +71,27 @@ test.describe('nexus notes', () => {
 
     expect(errors).toEqual([]);
   });
+
+  for (const leave of ['close', 'reload']) {
+    test(`text typed right before a ${leave} of the browser tab is saved`, async ({ page, context }) => {
+      await startNexus(page);
+      await page.keyboard.press('Escape');
+      await openNotes(page);
+      await notesWin(page).getByRole('button', { name: 'New note' }).click();
+      await expect(notesWin(page).locator('[data-testid="note-title"]')).toHaveValue('Untitled note');
+      await editorContent(page).click();
+      await page.waitForTimeout(1000); // the session remembers the open note
+      await page.keyboard.type('last words');
+      await page.waitForTimeout(300); // less than the autosave
+      let again = page;
+      if (leave === 'reload') await page.reload();
+      else {
+        again = await context.newPage();
+        await page.close({ runBeforeUnload: true });
+        await again.goto('/');
+      }
+      await waitForDesktop(again);
+      await expect(editorContent(again)).toContainText('last words');
+    });
+  }
 });

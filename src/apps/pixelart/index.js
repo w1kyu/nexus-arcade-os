@@ -952,14 +952,19 @@ export async function mount(container, ctx, args) {
 
   // ─── File Persistence ────────────────────────────────────────────────────
   async function saveFile() {
-    if (!currentPath) {
-      const path = await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'untitled'}.npixel` });
-      if (typeof path !== 'string') return;
-      currentPath = path;
+    const path = currentPath ?? (await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'untitled'}.npixel` }));
+    if (!path) return;
+    isDirty = false; // a change during the save sets it again
+    try {
+      await fs.writeFile(path, serializePixelDoc(doc));
+    } catch (error) {
+      ctx.log.warn('Could not save the file', error);
+      isDirty = true;
+      updateStatus();
+      void ctx.dialog.alert(t('dialog.saveFailed', { name: path.split('/').pop() }));
+      return;
     }
-    const jsonStr = serializePixelDoc(doc);
-    await fs.writeFile(currentPath, jsonStr);
-    isDirty = false;
+    currentPath = path;
     updateStatus();
     ctx.notify({ title: 'Saved' });
   }

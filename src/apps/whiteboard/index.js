@@ -1022,40 +1022,36 @@ export async function mount(container, ctx, args) {
   );
 
   // ─── File Operations & Exports ──────────────────────────────────────────
-  async function saveBoard() {
-    if (!currentPath) {
+  async function saveBoard(path = currentPath) {
+    if (!path) {
       await saveAsBoard();
       return;
     }
+
     if (fs) {
-      board.metadata.modified = Date.now();
-      await fs.writeFile(currentPath, serializeBoard(board));
-      updateStatus(false);
+      isDirty = false; // a change during the save sets it again
+      try {
+        board.metadata.modified = Date.now();
+        await fs.writeFile(path, serializeBoard(board));
+      } catch (error) {
+        ctx.log.warn('Could not save the file', error);
+        updateStatus(true);
+        void ctx.dialog.alert(t('dialog.saveFailed', { name: path.split('/').pop() }));
+        return;
+      }
+      currentPath = path;
+      updateStatus(isDirty);
     }
   }
 
   async function saveAsBoard() {
     const defaultName = `${board.title.toLowerCase().replace(/[^a-z0-9]/gi, '_') || 'whiteboard'}.nboard`;
-    const input = h('input', {
-      type: 'text',
-      value: currentPath || `${fs.home}/Documents/${defaultName}`,
-      class: 'nx-input',
-    });
-
-    const ok = await openModal({
+    const path = await ctx.dialog.saveFile({
       title: t('file.saveAs', 'Save As...'),
-      body: h('div', {}, h('label', {}, 'Destination path:', input)),
-      actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Save', value: true, variant: 'primary' },
-      ],
-      dismissValue: false,
+      suggestedName: currentPath?.split('/').pop() ?? defaultName,
+      startIn: currentPath?.split('/').slice(0, -1).join('/'),
     });
-
-    if (ok && input.value.trim()) {
-      currentPath = input.value.trim();
-      await saveBoard();
-    }
+    if (path) await saveBoard(path);
   }
 
   function fileMenuEntries() {

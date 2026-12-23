@@ -59,6 +59,7 @@
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
     "deleteFrameConfirm": "Diesen Frame wirklich löschen?",
     "cannotDeleteLastFrame": "Der einzige Frame der Animation kann nicht gelöscht werden.",
-    "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert."
+    "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",
+    "saveFailed": "„{name}“ konnte nicht gespeichert werden."
   }
 }

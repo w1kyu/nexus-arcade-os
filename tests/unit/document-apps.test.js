@@ -8,11 +8,14 @@ import { formatOf, htmlToText } from '../../src/apps/write/model.js';
 let system;
 /** @type {Map<string, any>} */
 let mounted;
+/** @type {any} */
+let dialog;
 let dir;
 beforeEach(async () => {
   stubBrowserGaps();
   mounted = new Map();
-  ({ system } = await bootAllApps({ onMount: (m, result) => (mounted.set(m.id, result), result) }));
+  const onMount = (m, result, [, ctx]) => ((dialog = ctx.dialog), mounted.set(m.id, result), result);
+  ({ system } = await bootAllApps({ onMount }));
   dir = `${system.vfs.home}/Documents`;
 }, 20000);
 afterEach(async () => {
@@ -255,3 +258,39 @@ it.each(['nexus.whiteboard', 'nexus.mindmap', 'nexus.pixelart'])(
     expect(mounted.get(appId).saveState().dirty).toBe(false);
   },
 );
+
+describe.each([
+  ['nexus.write', '.nx-write [contenteditable]', 'a.ndoc'],
+  ['nexus.whiteboard', '.nx-whiteboard', 'a.nboard'],
+  ['nexus.mindmap', '.nx-mindmap', 'a.nmap'],
+  ['nexus.paint', '.nx-paint', 'a.npaint'],
+  ['nexus.pixelart', '.nx-pixelart', 'a.npixel'],
+])('%s, first save', (appId, selector, name) => {
+  const save = async () => {
+    await system.lifecycle.launch(appId);
+    // The shared dialog asks before it replaces a file; the app must not pick a path itself.
+    dialog.saveFile = vi.fn(async () => `${dir}/${name}`);
+    const el = await vi.waitFor(() => {
+      const found = document.querySelector(selector);
+      if (!found) throw new Error('not mounted');
+      return found;
+    });
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
+    await vi.waitFor(() => expect(dialog.saveFile).toHaveBeenCalled());
+  };
+
+  it('uses the shared dialog', async () => {
+    await save();
+    await vi.waitFor(() => expect(mounted.get(appId).saveState().path).toBe(`${dir}/${name}`));
+    expect(await system.vfs.readText(`${dir}/${name}`)).toMatch(/^\{/);
+  });
+
+  it('tells about a failed save and does not take the path', async () => {
+    const alert = vi.fn();
+    vi.stubGlobal('alert', alert);
+    vi.spyOn(system.vfs, 'writeFile').mockRejectedValue(new Error('No space left'));
+    await save();
+    await vi.waitFor(() => expect(alert).toHaveBeenCalledWith(`“${name}” could not be saved.`));
+    expect(mounted.get(appId).saveState().path).toBeNull();
+  });
+});

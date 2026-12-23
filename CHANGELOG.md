@@ -262,6 +262,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Commands that did nothing work: Open for 2048, Arcade, Blockfall, Breakout, Drifter, Memory, Minesweeper, Pong, Reaction Trainer, Snake and Sudoku in the command palette and in the Terminal, New spreadsheet, Start Slideshow, Panic in Synth, Play / Stop Beat in Beat Lab, and Play / Pause, Next track and the previous track in Music.
 - Terminal: `beatlab`, `mindmap`, `music`, `photos`, `pixelart`, `sheets`, `synth`, `whiteboard` and `write` start their app, with the file you name. Before, they only showed an error.
 - Terminal: `code` and `photos` say so when the file or folder does not exist. Before, `code` said "Opened".
+- The Mini Player widget of Music shows the song and its buttons, and a click opens Music. Before, it could not start.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

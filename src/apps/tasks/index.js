@@ -921,9 +921,11 @@ export async function mount(container, ctx, args = {}) {
       'div',
       { class: 'nx-tasks-kanban' },
       ...columns.map((col) => {
-        const colTasks = visible.filter((item) =>
-          item.completed ? col.id === 'done' : (item.status || 'todo') === col.id,
-        );
+        const colTasks = visible.filter((item) => {
+          if (item.completed) return col.id === 'done';
+          // The own column of a project is not on the standard board: the task stands in "To do" there.
+          return (columns.some((c) => c.id === item.status) ? item.status : 'todo') === col.id;
+        });
         const wipExceeded = col.wipLimit > 0 && colTasks.length > col.wipLimit;
         const colEl = h(
           'div',

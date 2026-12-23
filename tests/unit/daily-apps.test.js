@@ -2,6 +2,7 @@
 // What a user does every day in Calendar, Tasks, Calculator, Focus, Habits and Journal.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { formatLocalDate } from '../../src/ui/dates.js';
 
 let system;
 /** @type {HTMLElement} */
@@ -64,5 +65,41 @@ describe('Calendar', () => {
     await system.lifecycle.close(id, { force: true });
     await system.lifecycle.launch('nexus.calendar');
     expect(await all('events')).toEqual([]);
+  });
+});
+
+describe('Tasks', () => {
+  const nav = (name) =>
+    /** @type {HTMLElement} */ (
+      [...host.querySelectorAll('.nx-tasks-nav-item')].find((b) => b.children[1].textContent === name)
+    );
+  /** A project with one own section, one own column and one task in both. */
+  async function clubProject() {
+    await system.lifecycle.launch('nexus.tasks');
+    const [sample] = await all('projects');
+    const [task] = await all('tasks');
+    await ctx.storage.collection('projects').put({
+      ...sample,
+      id: 'club',
+      name: 'Club',
+      sections: [{ id: 'games', name: 'Games' }],
+      columns: [...sample.columns, { id: 'review', title: 'Review', wipLimit: 0 }],
+    });
+    const own = { id: 'own', title: 'Book the hall', projectId: 'club', sectionId: 'games', status: 'review' };
+    await ctx.storage
+      .collection('tasks')
+      .put({ ...task, ...own, completed: false, dueDate: formatLocalDate(), updatedAt: Date.now() });
+    await vi.waitFor(() => expect(nav('Club')).toBeTruthy());
+  }
+  const column = (id) => /** @type {HTMLElement} */ (host.querySelector(`[data-column="${id}"]`));
+
+  it('shows a task of an own column on the boards outside its project', async () => {
+    await clubProject();
+    nav('Today').click();
+    button('Kanban').click();
+    expect(column('todo').textContent).toContain('Book the hall');
+    nav('Club').click();
+    expect(column('todo').textContent).not.toContain('Book the hall');
+    expect(column('review').textContent).toContain('Book the hall');
   });
 });

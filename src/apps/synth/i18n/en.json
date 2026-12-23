@@ -7,5 +7,6 @@
     "preset": "Sound preset",
     "arp": "Arpeggiator"
   },
-  "openFailed": "“{name}” cannot be opened. The file is damaged or has another format."
+  "openFailed": "“{name}” cannot be opened. The file is damaged or has another format.",
+  "saveFailed": "“{name}” could not be saved."
 }

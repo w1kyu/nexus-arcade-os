@@ -111,8 +111,9 @@ export async function mount(container, ctx, args = {}) {
     try {
       await ctx.fs.writeFile(path, JSON.stringify(engine.patch, null, 2), { createParents: true });
       ctx.notifications.show({ title: 'Preset Saved', body: `Saved to ${path}` });
-    } catch {
-      /* ignore */
+    } catch (error) {
+      ctx.log.warn('Could not save the preset', error);
+      void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: filename }));
     }
   };
 

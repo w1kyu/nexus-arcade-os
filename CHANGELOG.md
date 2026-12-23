@@ -44,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Notes keeps the text of every note that could not be saved, shows the failure and asks before it closes. Before, a failed save was forgotten when you worked on the next note already.
 - Undo and Redo count as a change in Write, Whiteboard and Mind Map. Before, a document that you changed with Undo after the last save closed without a question, and the undone state was lost.
 - Tasks that come from another app are always saved: a study plan from Exams, a task from the AI assistant and the time from Focus were lost when Tasks was closed, although a message said they were saved. The due date of a study plan and the date and priority from the assistant are kept, and a checklist item from Notes no longer becomes two tasks when Tasks is open.
+- Beat Lab, Synth and Music tell you when a project, an export, a preset or an imported song could not be saved. An imported song no longer replaces another one with the same file name.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -267,12 +267,12 @@ export async function mount(container, ctx, args = {}) {
 
   // Export song as WAV
   async function exportSongAsWav() {
+    const filename = `Beat_${Date.now()}.wav`;
     try {
       ctx.notifications.show({ title: 'Exporting WAV', body: 'Rendering audio offline…' });
       const renderedBuffer = await scheduler.renderOffline(4);
       const wavBlob = audioBufferToWav(renderedBuffer);
 
-      const filename = `Beat_${Date.now()}.wav`;
       const targetPath = `${ctx.fs.home}/Music/${filename}`;
       await ctx.fs.writeFile(targetPath, wavBlob, { createParents: true });
 
@@ -284,7 +284,8 @@ export async function mount(container, ctx, args = {}) {
 
       ctx.notifications.show({ title: 'Beat Exported', body: `Saved to ${targetPath} and downloaded.` });
     } catch (err) {
-      console.warn('WAV export error:', err);
+      ctx.log.warn('Could not export the song', err);
+      void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: filename }));
     }
   }
 
@@ -304,7 +305,8 @@ export async function mount(container, ctx, args = {}) {
       await ctx.fs.writeFile(path, jsonStr, { createParents: true, mime: 'application/json' });
       ctx.notifications.show({ title: 'Project Saved', body: `Saved to ${path}` });
     } catch (err) {
-      console.warn('Save error:', err);
+      ctx.log.warn('Could not save the project', err);
+      void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: filename }));
     }
   }
 

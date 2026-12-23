@@ -1918,6 +1918,19 @@ export async function mount(container, ctx, args = {}) {
     selectNote(first);
   }
 
+  /** @param {import('../../kernel/types').Intent} intent */
+  function onIntent(intent) {
+    if (intent.path) {
+      const { path } = intent;
+      void saveUnsaved()
+        .then(() => (unsaved.has(path) ? null : readNoteEntry(path))) // could not be saved: keep the text
+        .then(() => selectNote(path));
+    } else if (intent.action === 'share' && typeof intent.data === 'string') {
+      void createNewNote({ body: intent.data });
+    }
+  }
+  if (args.intent?.action === 'share' && !args.restoredState) onIntent(args.intent); // not again after a reload
+
   return {
     async canClose() {
       if (await saveUnsaved()) return true;
@@ -1937,16 +1950,7 @@ export async function mount(container, ctx, args = {}) {
       mode: state.mode,
       showInspector: state.showInspector,
     }),
-    onIntent(intent) {
-      if (intent.path) {
-        const { path } = intent;
-        void saveUnsaved()
-          .then(() => (unsaved.has(path) ? null : readNoteEntry(path))) // could not be saved: keep the text
-          .then(() => selectNote(path));
-      } else if (intent.action === 'share' && typeof intent.data === 'string') {
-        void createNewNote({ body: intent.data });
-      }
-    },
+    onIntent,
     unmount() {
       drafts.close();
       cancelSave?.();

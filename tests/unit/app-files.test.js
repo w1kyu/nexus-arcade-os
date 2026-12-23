@@ -135,4 +135,25 @@ describe('opening files', () => {
     expect(openers('/a.gif')).not.toContain('nexus.pixelart');
     expect(system.intents.shareTargetsFor('text/plain').map((m) => m.id)).not.toContain('nexus.flashcards');
   });
+
+  it.each([
+    ['nexus.tasks', async () => (await all('tasks')).map((x) => x.title)],
+    ['nexus.notes', async () => (await system.vfs.list(`${system.vfs.home}/Documents/Notes`)).map((x) => x.name)],
+    [
+      'nexus.editor',
+      async () => [...host.querySelectorAll('*')].map((e) => e.shadowRoot?.querySelector('.cm-content')?.textContent),
+    ],
+  ])('%s takes shared text also when it was closed, and only once', async (appId, read) => {
+    const intent = { action: 'share', type: 'text/plain', data: 'Buy milk' };
+    const count = async () => (await read()).filter((x) => /Buy milk|^Untitled/.test(x ?? '')).length;
+    document.execCommand = () => false; // CodeMirror reads the selection with it, jsdom has none
+    const id = await system.lifecycle.launch(appId, { intent });
+    await vi.waitFor(async () => expect(await count()).toBe(1));
+    await new Promise((r) => setTimeout(r, 200)); // Edit writes its drafts after 100 ms
+    const restoredState = structuredClone(system.lifecycle.appState(id));
+    await system.lifecycle.close(id, { force: true });
+    await system.lifecycle.launch(appId, { intent, restoredState });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(await count()).toBe(1);
+  });
 });

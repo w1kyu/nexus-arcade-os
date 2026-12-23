@@ -306,6 +306,52 @@ describe('Calendar model', () => {
   });
 });
 
+describe('Export to .ics files', () => {
+  it('gives the same events after an import', () => {
+    const events = [
+      series({
+        id: 'lecture',
+        calendarId: 'uni',
+        title: 'C:\\new; a, b',
+        description: 'one\ntwo',
+        recurrence: { freq: 'weekly', interval: 2, byDay: ['MO', 'WE'], until: '2026-06-30' },
+        exdates: ['2026-05-06'],
+        overrides: {
+          '2026-05-18': { title: 'Guest', startTime: '12:00', endTime: '13:00' },
+          '2026-05-20': { startDate: '2026-05-21', endDate: '2026-05-21' },
+        },
+        reminders: [0, 90],
+      }),
+      series({ id: 'night', startTime: '22:00', endTime: '24:00', recurrence: { freq: 'monthly', count: 3 } }),
+      series({
+        id: 'trip',
+        allDay: true,
+        endDate: '2026-05-06',
+        recurrence: { freq: 'yearly', until: '2030-12-31' },
+        overrides: { '2027-05-04': { title: 'Long trip', endDate: '2027-05-10' } },
+      }),
+    ];
+    const text = serializeICS(events);
+    const back = parseICS(text);
+    expect(back).toHaveLength(events.length);
+    const view = (list) =>
+      expandEventsInRange(list, '2026-05-01', '2031-12-31').map(({ rawEvent, startTime, endTime, ...o }) => ({
+        ...o,
+        time: o.allDay ? '' : `${startTime}-${endTime}`,
+        reminders: rawEvent?.reminders,
+      }));
+    expect(view(back)).toEqual(view(events));
+    expect(view(back).length).toBeGreaterThan(10);
+
+    // Rules of RFC 5545 that other calendars check.
+    expect(text.match(/^DTSTAMP:\d{8}T\d{6}Z\r$/gm)).toHaveLength(text.match(/^BEGIN:VEVENT/gm)?.length ?? 0);
+    expect(text).toContain('RRULE:FREQ=YEARLY;UNTIL=20301231\r\n');
+    expect(serializeICS([series({ recurrence: { freq: 'daily', until: '2026-05-09', count: 3 } })])).not.toMatch(
+      /COUNT/,
+    );
+  });
+});
+
 describe('Import of .ics files', () => {
   /** A VEVENT, with an own start and end where `lines` has none. @param {string[]} lines */
   const vevent = (...lines) => {

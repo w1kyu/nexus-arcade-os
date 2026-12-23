@@ -87,6 +87,8 @@
     "changedSince": "“{name}” has changed since you typed this unsaved text. Saving replaces the newer file."
   },
   "dialog": {
-    "confirmUnsaved": "You have unsaved changes. Continue anyway?"
+    "confirmUnsaved": "You have unsaved changes. Continue anyway?",
+    "saveFailed": "“{name}” could not be saved.",
+    "exists": "“{name}” already exists."
   }
 }

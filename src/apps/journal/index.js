@@ -227,6 +227,7 @@ export async function mount(root, ctx) {
     const results = await Promise.allSettled([
       ...(await entriesCol.all()).map((e) => encryptEntry(e.id)),
       ...left.filter((d) => d.entry).map(encryptDraft),
+      editor?.dirty && sealDraft(), // the text of the open editor
     ]);
     const failed = results.find((result) => result.status === 'rejected');
     if (!failed) return;
@@ -350,7 +351,9 @@ export async function mount(root, ctx) {
     if (!sealing || !password) return;
     const { draftId, id, base, text } = sealing;
     const secret = await ctx.crypto.encrypt(JSON.stringify({ id, base, text }), password);
-    if (editor === sealing) drafts.set(draftId, () => ({ secret })); // not saved or thrown away meanwhile
+    if (editor !== sealing) return; // saved or thrown away meanwhile
+    drafts.set(draftId, () => ({ secret }));
+    drafts.flush();
   }
 
   /** Opens the text that a closed or reloaded browser tab left behind. The next one waits for the next start. */
@@ -510,7 +513,6 @@ export async function mount(root, ctx) {
         try {
           await encryptStored();
           await restoreDraft();
-          keepDraft(); // text that waited behind the lock screen
           await render();
           if (newAfterUnlock) await newEntry();
         } finally {
@@ -942,10 +944,6 @@ export async function mount(root, ctx) {
               errEl.textContent = String(/** @type {Error} */ (error).message);
               dialog.inert = false;
               return false;
-            }
-            if (editor?.dirty) {
-              await sealDraft(); // replaces the readable draft
-              drafts.flush();
             }
             await encryptStored();
             render();

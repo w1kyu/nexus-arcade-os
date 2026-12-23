@@ -42,6 +42,7 @@
     "kills": "Kills",
     "maxLevel": "Max Level reached",
     "victory": "Victory! All waves repelled!",
-    "defeat": "Grid Overrun! Core destroyed."
+    "defeat": "Grid Overrun! Core destroyed.",
+    "selectTower": "Select a turret or choose one below to place on the grid."
   }
 }

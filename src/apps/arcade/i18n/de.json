@@ -32,7 +32,8 @@
     "gamepadsDetected": "{count} Gamepad(s) verbunden",
     "launch": "Match starten",
     "cancel": "Abbrechen",
-    "close": "Schließen"
+    "close": "Schließen",
+    "arrows": "Pfeiltasten"
   },
   "stats": {
     "highScore": "Beste",

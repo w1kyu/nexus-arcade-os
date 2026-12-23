@@ -14,5 +14,21 @@
     "rawWpm": "Roh-WPM",
     "accuracy": "Genauigkeit",
     "consistency": "Gleichmäßigkeit"
+  },
+  "options": {
+    "layout": "Layout: {layout}",
+    "heatmapOn": "Fehlerkarte: AN",
+    "heatmapOff": "Fehlerkarte: AUS"
+  },
+  "fingers": {
+    "pinky": "Kleiner Finger",
+    "ring": "Ringfinger",
+    "middle": "Mittelfinger",
+    "index": "Zeigefinger",
+    "thumb": "Daumen"
+  },
+  "result": {
+    "title": "GESCHAFFT!",
+    "label": "WÖRTER PRO MINUTE (WPM)"
   }
 }

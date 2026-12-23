@@ -225,7 +225,7 @@ export async function mount(container, ctx) {
         won: true,
         score: score + 1000,
         mode: `lvl_${levelIdx + 1}`,
-        scoreText: `${score + 1000} pts (${shotsCount} shots)`,
+        scoreText: t('status.result', { score: score + 1000, shots: shotsCount }),
         onRestart: () => {
           if (levelIdx + 1 < 10) {
             levelIdx++;

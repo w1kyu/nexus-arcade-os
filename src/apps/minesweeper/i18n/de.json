@@ -16,5 +16,12 @@
     "mines": "Minen:",
     "apply": "Feld erstellen",
     "cancel": "Abbrechen"
+  },
+  "actions": {
+    "dig": "Graben",
+    "flag": "Flagge"
+  },
+  "result": {
+    "time": "ZEIT (SEKUNDEN)"
   }
 }

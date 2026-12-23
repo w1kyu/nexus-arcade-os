@@ -232,7 +232,7 @@ export async function mount(container, ctx) {
       const history = guesses.map((g, idx) => ({ guess: g, evaluation: evaluations[idx] }));
       const check = validateHardMode(guess, history);
       if (!check.valid) {
-        shell.toast(check.reason ?? t('actions.hardMode'));
+        shell.toast(check.reason ? t(check.reason.key, check.reason) : t('actions.hardMode'));
         return;
       }
     }

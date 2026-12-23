@@ -1,5 +1,12 @@
 // @ts-check
-import { GameAudio, GameScoreService, createGameOverModal, createPauseModal } from '../../games/engine/index.js';
+import {
+  GameAudio,
+  GameScoreService,
+  createGameOverModal,
+  createPauseModal,
+  engineLabels,
+  openModal,
+} from '../../games/engine/index.js';
 import { formatLocalDate } from '../../ui/dates.js';
 import { h, isForeignKey } from '../../ui/dom.js';
 import { computeCandidates, findHint, generateSudoku, isValidPlacement } from './solver.js';
@@ -351,8 +358,8 @@ export async function mount(container, ctx) {
     const overlay = h('div', { class: 'nx-game-modal-overlay' });
     const modal = h('div', { class: 'nx-sudoku-hint-dialog' });
 
-    const title = h('div', { class: 'nx-sudoku-hint-tech' }, '💡 ' + hint.technique);
-    const desc = h('div', { class: 'nx-sudoku-hint-desc' }, hint.explanation);
+    const title = h('div', { class: 'nx-sudoku-hint-tech' }, '💡 ' + t(`hints.${hint.technique}.title`));
+    const desc = h('div', { class: 'nx-sudoku-hint-desc' }, t(`hints.${hint.technique}.text`, hint));
     const btnApply = h('button', { class: 'nx-btn is-sm', 'aria-pressed': 'true' }, t('actions.applyHint'));
 
     btnApply.addEventListener('click', () => {
@@ -365,7 +372,7 @@ export async function mount(container, ctx) {
 
     modal.append(title, desc, btnApply, btnClose);
     overlay.append(modal);
-    root.append(overlay);
+    openModal(root, overlay);
     audio.play('powerup');
   }
 
@@ -389,15 +396,15 @@ export async function mount(container, ctx) {
       const finalScore = Math.max(10, 2000 - secondsElapsed * 2);
       scores.submitScore(finalScore, currentDiff, { details: { time: secondsElapsed } }).then((res) => {
         const modal = createGameOverModal({
+          labels: { ...engineLabels(ctx), finalScore: t('result.time') },
+          won: true,
           score: secondsElapsed,
           isNewHigh: res.isNewHigh,
           rank: res.rank,
           xpEarned: currentDiff === 'expert' ? 50 : 25,
           onRestart: () => startNewGame(),
         });
-        const label = modal.querySelector('.nx-game-score-label');
-        if (label) label.textContent = 'TIME (SECONDS)';
-        root.append(modal);
+        openModal(root, modal);
       });
 
       if (ctx?.achievements?.unlock) {
@@ -408,10 +415,11 @@ export async function mount(container, ctx) {
     } else {
       audio.play('gameover');
       const modal = createGameOverModal({
+        labels: engineLabels(ctx),
         score: 0,
         onRestart: () => startNewGame(),
       });
-      root.append(modal);
+      openModal(root, modal);
     }
   }
 
@@ -455,9 +463,9 @@ export async function mount(container, ctx) {
           startNewGame();
         },
         audio,
-        title: 'SUDOKU PAUSED',
+        labels: engineLabels(ctx),
       });
-      root.append(modal);
+      openModal(root, modal);
     }
   };
   window.addEventListener('keydown', onKeyDown, { signal: ctx.signal });

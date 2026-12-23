@@ -186,7 +186,8 @@ export function computeCandidates(board) {
  * Finds a hint: a wrong entry first, then technique-based: Naked Single, Hidden Single, or candidate reduction.
  * @param {number[][]} board
  * @param {number[][]} solution
- * @returns {{ r: number, c: number, value: number, technique: string, explanation: string } | null}
+ * @returns {{ r: number, c: number, value: number, row: number, col: number, technique: string, wrong?: number } | null}
+ *   `technique` is a key under `hints` in i18n; `row` and `col` count from 1.
  */
 export function findHint(board, solution) {
   // A wrong entry makes every candidate below unreliable, so it has to go first
@@ -197,8 +198,10 @@ export function findHint(board, solution) {
           r,
           c,
           value: solution[r][c],
-          technique: 'Wrong Entry',
-          explanation: `The ${board[r][c]} at Row ${r + 1}, Column ${c + 1} is wrong. The right number is ${solution[r][c]}.`,
+          row: r + 1,
+          col: c + 1,
+          technique: 'wrongEntry',
+          wrong: board[r][c],
         };
       }
     }
@@ -215,8 +218,9 @@ export function findHint(board, solution) {
           r,
           c,
           value: val,
-          technique: 'Naked Single',
-          explanation: `Row ${r + 1}, Column ${c + 1} can only be ${val} because all other numbers already exist in its row, column, or 3×3 box.`,
+          row: r + 1,
+          col: c + 1,
+          technique: 'nakedSingle',
         };
       }
     }
@@ -237,8 +241,9 @@ export function findHint(board, solution) {
           r,
           c,
           value: num,
-          technique: 'Hidden Single (Row)',
-          explanation: `In Row ${r + 1}, ${num} can only be placed at Column ${c + 1}.`,
+          row: r + 1,
+          col: c + 1,
+          technique: 'hiddenRow',
         };
       }
     }
@@ -259,8 +264,9 @@ export function findHint(board, solution) {
           r,
           c,
           value: num,
-          technique: 'Hidden Single (Column)',
-          explanation: `In Column ${c + 1}, ${num} can only be placed at Row ${r + 1}.`,
+          row: r + 1,
+          col: c + 1,
+          technique: 'hiddenColumn',
         };
       }
     }
@@ -286,8 +292,9 @@ export function findHint(board, solution) {
             r,
             c,
             value: num,
-            technique: 'Hidden Single (Box)',
-            explanation: `In this 3×3 box, ${num} can only be placed at Row ${r + 1}, Column ${c + 1}.`,
+            row: r + 1,
+            col: c + 1,
+            technique: 'hiddenBox',
           };
         }
       }
@@ -303,8 +310,9 @@ export function findHint(board, solution) {
           r,
           c,
           value: val,
-          technique: 'Logical Deduction',
-          explanation: `Through advanced chain deduction, Row ${r + 1}, Column ${c + 1} resolves to ${val}.`,
+          row: r + 1,
+          col: c + 1,
+          technique: 'deduction',
         };
       }
     }

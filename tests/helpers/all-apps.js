@@ -39,8 +39,9 @@ export function stubBrowserGaps() {
  * @param {object} [options]
  * @param {(manifest: any, mountResult: unknown, mountArgs: any[]) => unknown} [options.onMount]  may replace
  *   the result; mountArgs are (host element, ctx, launch args)
+ * @param {string[]} [options.languages] of the browser
  */
-export async function bootAllApps({ onMount } = {}) {
+export async function bootAllApps({ onMount, languages = ['en'] } = {}) {
   const manifests = builtInApps.map((m) => ({
     ...m,
     load: async () => {
@@ -75,7 +76,7 @@ export async function bootAllApps({ onMount } = {}) {
     engine: createIdbEngine(),
     whenLeader: (fn) => fn(),
     searchBackend: mainThreadBackend(),
-    languages: ['en'],
+    languages,
     AudioContextImpl: InertAudioContext,
   });
   return { system, root, manifests };

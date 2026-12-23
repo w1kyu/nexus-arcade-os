@@ -29,7 +29,8 @@
     "won": "Victory! You won!",
     "lost": "Defeat! AI won!",
     "playerWon": "Player {n} Wins!",
-    "draw": "Draw Game!"
+    "draw": "Draw Game!",
+    "result": "{moves} moves ({time}s)"
   },
   "cell": {
     "label": "Board {board}, square {cell}: {state}",

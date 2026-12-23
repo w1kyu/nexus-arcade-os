@@ -42,6 +42,7 @@
     "kills": "Abschüsse",
     "maxLevel": "Maximale Stufe erreicht",
     "victory": "Sieg! Alle Wellen abgewehrt!",
-    "defeat": "Raster überrannt! Kern zerstört."
+    "defeat": "Raster überrannt! Kern zerstört.",
+    "selectTower": "Wähle einen Turm auf dem Raster oder unten einen neuen zum Bauen."
   }
 }

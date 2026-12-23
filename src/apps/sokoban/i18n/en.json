@@ -18,7 +18,8 @@
     "testSolve": "Test Solvability",
     "export": "Export XSB",
     "import": "Import XSB",
-    "stats": "Stats"
+    "stats": "Stats",
+    "copy": "Copy"
   },
   "editor": {
     "wall": "Wall",
@@ -32,6 +33,7 @@
   },
   "status": {
     "cleared": "★ Level Cleared! ★",
-    "imported": "Level imported successfully"
+    "imported": "Level imported successfully",
+    "copied": "Copied to clipboard"
   }
 }

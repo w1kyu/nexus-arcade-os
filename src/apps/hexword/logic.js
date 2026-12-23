@@ -48,7 +48,7 @@ export function evaluateGuess(target, guess) {
  * Validates whether a guess satisfies Hard Mode constraints.
  * @param {string} newGuess
  * @param {{ guess: string, evaluation: LetterStatus[] }[]} history
- * @returns {{ valid: boolean, reason?: string }}
+ * @returns {{ valid: boolean, reason?: { key: string, letter: string, pos?: number } }} `reason.key` is an i18n key
  */
 export function validateHardMode(newGuess, history) {
   for (const { guess, evaluation } of history) {
@@ -56,7 +56,7 @@ export function validateHardMode(newGuess, history) {
       if (evaluation[i] === 'correct' && newGuess[i] !== guess[i]) {
         return {
           valid: false,
-          reason: `${i + 1}. letter must be ${guess[i]}`,
+          reason: { key: 'status.mustBe', pos: i + 1, letter: guess[i] },
         };
       }
     }
@@ -66,7 +66,7 @@ export function validateHardMode(newGuess, history) {
         if (!newGuess.includes(requiredChar)) {
           return {
             valid: false,
-            reason: `Must contain ${requiredChar}`,
+            reason: { key: 'status.mustContain', letter: requiredChar },
           };
         }
       }

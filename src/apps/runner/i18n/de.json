@@ -35,5 +35,11 @@
   "status": {
     "cleared": "Level abgeschlossen!",
     "youDied": "Drücke R oder Leertaste zum Wiederbeleben"
+  },
+  "import": {
+    "placeholder": "Level-JSON hier einfügen...",
+    "confirm": "Importieren",
+    "done": "Level importiert!",
+    "invalid": "Das ist kein gültiges Level-JSON"
   }
 }

@@ -15,6 +15,7 @@
   },
   "status": {
     "victory": "Brett abgeräumt! Sieg!",
-    "defeat": "Decke überrannt! Spiel vorbei."
+    "defeat": "Decke überrannt! Spiel vorbei.",
+    "result": "{score} Punkte ({shots} Schüsse)"
   }
 }

@@ -426,11 +426,11 @@ export async function mount(container, ctx) {
       [textarea],
       [
         {
-          label: shell.labels().copy ?? 'Copy',
+          label: t('actions.copy'),
           primary: true,
           onClick: () => {
             if (ctx.clipboard?.writeText) ctx.clipboard.writeText(text);
-            shell.toast('Copied to clipboard');
+            shell.toast(t('status.copied'));
           },
         },
         { label: shell.labels().close },

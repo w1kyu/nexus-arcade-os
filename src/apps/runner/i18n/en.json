@@ -35,5 +35,11 @@
   "status": {
     "cleared": "Level Complete!",
     "youDied": "Press R or Space to respawn"
+  },
+  "import": {
+    "placeholder": "Paste level JSON here...",
+    "confirm": "Import",
+    "done": "Level imported successfully!",
+    "invalid": "Invalid level JSON data"
   }
 }

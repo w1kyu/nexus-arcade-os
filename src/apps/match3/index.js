@@ -247,7 +247,7 @@ export async function mount(container, ctx) {
         won: true,
         score: state.score + state.movesRemaining * 100,
         mode: `lvl_${state.level.id}`,
-        scoreText: `${state.score} pts (${state.movesRemaining} moves left)`,
+        scoreText: t('status.result', { score: state.score, moves: state.movesRemaining }),
         onRestart: () => {
           if (currentLevelIdx + 1 < MATCH3_LEVELS.length) {
             currentLevelIdx++;

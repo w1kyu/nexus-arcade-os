@@ -683,8 +683,7 @@ export async function mount(container, ctx, args = {}) {
   async function handleImportICS() {
     const path = await ctx.dialog.openFile({
       title: t('importICS'),
-      startPath: joinPath(String(ctx.fs.home), 'Documents'),
-      extensions: ['.ics'],
+      accept: ['.ics'],
     });
     if (!path) return;
     const text = await ctx.fs.readText(path);
@@ -701,8 +700,7 @@ export async function mount(container, ctx, args = {}) {
     const icsText = serializeICS(events);
     const savePath = await ctx.dialog.saveFile({
       title: t('exportICS'),
-      startPath: joinPath(String(ctx.fs.home), 'Documents'),
-      defaultName: 'nexus-calendar.ics',
+      suggestedName: 'nexus-calendar.ics',
     });
     if (savePath) {
       await ctx.fs.writeFile(savePath, icsText, { createParents: true });

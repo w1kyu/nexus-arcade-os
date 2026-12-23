@@ -953,7 +953,7 @@ export async function mount(container, ctx, args) {
           try {
             const picked = await ctx.dialog.openFile({
               title: t('actions.attach'),
-              extensions: ['.txt', '.md', '.js', '.json', '.html', '.css', '.py'],
+              accept: ['text/*', '.json'],
             });
             if (picked) {
               const text = await ctx.fs.readFile(picked, { as: 'text' });

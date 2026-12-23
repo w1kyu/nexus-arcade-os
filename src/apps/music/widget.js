@@ -1,12 +1,14 @@
 // @ts-check
 import { h, icon } from '../../ui/dom.js';
 import { getSharedAudioEngine } from './player.js';
+import './styles.css';
 
 /**
  * Mini Player Desktop Widget for Nexus Music.
+ * @param {HTMLElement} container
  * @param {import('../../kernel/types').WidgetContext} ctx
  */
-export default function mountMusicWidget(ctx) {
+export function mount(container, ctx) {
   const engine = getSharedAudioEngine();
   const root = h('div', { class: 'nx-music-widget' });
 
@@ -48,7 +50,7 @@ export default function mountMusicWidget(ctx) {
       {
         class: 'nx-music-widget-meta',
         style: 'cursor: pointer;',
-        onclick: () => ctx.system.apps.open('nexus.music'),
+        onclick: () => ctx.commands.execute('shell.launchApp', { appId: 'nexus.music' }),
       },
       art,
       h('div', { class: 'nx-music-widget-info' }, title, artist),
@@ -101,9 +103,9 @@ export default function mountMusicWidget(ctx) {
   const timer = setInterval(timeUpdateUnsub, 500);
 
   update();
+  container.append(root);
 
   return {
-    element: root,
     unmount() {
       unsubscribe();
       clearInterval(timer);

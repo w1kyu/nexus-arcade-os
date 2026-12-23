@@ -137,6 +137,16 @@ it('Music: the commands control the player, and open Music when nothing can be p
   engine.queue = [];
 });
 
+it('Music: the widget shows the player and opens Music', async () => {
+  const { mount } = await import('../../src/apps/music/widget.js');
+  const box = document.body.appendChild(document.createElement('div'));
+  const execute = vi.fn();
+  const widget = mount(box, /** @type {any} */ ({ i18n: { t: (key) => key }, commands: { execute } }));
+  /** @type {HTMLElement} */ (box.querySelector('.nx-music-widget-meta')).click();
+  expect(execute).toHaveBeenCalledWith('shell.launchApp', { appId: 'nexus.music' });
+  widget.unmount();
+});
+
 it('Beat Lab and Synth: the command opens the app, then acts on the open window', async () => {
   await run('beatlab.toggle');
   const beat = apps['nexus.beatlab'];

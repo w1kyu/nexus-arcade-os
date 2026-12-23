@@ -43,6 +43,7 @@ export async function mount(container, ctx) {
   /** @type {any[]} */
   const history = [];
   let moves = 0;
+  let over = false;
   let elapsedSeconds = 0;
   let stopTimer = () => {};
 
@@ -126,7 +127,7 @@ export async function mount(container, ctx) {
   }
 
   function undo() {
-    if (!history.length) return;
+    if (!history.length || over) return;
     clearTimeout(autoTimer);
     const snap = history.pop();
     game = snap.game;
@@ -143,6 +144,7 @@ export async function mount(container, ctx) {
 
   function restartDeal() {
     clearTimeout(autoTimer);
+    over = false;
     history.length = 0;
     moves = 0;
     selected = null;
@@ -757,7 +759,8 @@ export async function mount(container, ctx) {
       won = game.completedSuits === 8;
     }
 
-    if (won) {
+    if (won && !over) {
+      over = true; // render() asks again after every click
       stopTimer();
       ctx.achievements?.unlock('solitaire_first_win');
       if (game.type === 'freecell') ctx.achievements?.unlock('solitaire_freecell_win');

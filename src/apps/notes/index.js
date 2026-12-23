@@ -156,16 +156,26 @@ export async function mount(container, ctx, args = {}) {
     mode: /** @type {'edit' | 'split' | 'preview'} */ (restored.mode ?? ctx.settings.get('defaultMode') ?? 'split'),
     showInspector: Boolean(restored.showInspector ?? true),
     showGraph: false,
-    saveStatus: /** @type {'saved' | 'saving' | 'unsaved' | 'conflict'} */ ('saved'),
+    saveStatus: /** @type {'saved' | 'saving' | 'unsaved' | 'failed' | 'conflict'} */ ('saved'),
   };
 
-  let saveTimer = /** @type {any} */ (null);
-  let previewTimer = /** @type {any} */ (null);
+  // ctx.timers.setTimeout returns the function that cancels the timer.
+  let cancelSave = /** @type {(() => void) | null} */ (null);
+  let cancelPreview = /** @type {(() => void) | null} */ (null);
+  /** The note with changes that are not on disk yet. */
+  let unsaved = /** @type {NoteEntry | null} */ (null);
   let selfWritingPaths = new Set();
   let syncScrolling = false;
 
+  async function loadTrash() {
+    trashItems = /** @type {any[]} */ (await fs.listTrash()).filter((n) =>
+      n.trash?.originalPath.startsWith(`${notesRoot}/`),
+    );
+  }
+
   // ─── Seed a welcome note on first launch if Notes folder is empty ─────
   async function loadAllNotes() {
+    await saveUnsaved();
     const nodes = /** @type {any[]} */ (await fs.walk(notesRoot));
     if (nodes.length <= 1) {
       const welcomeTitle = ctx.i18n.locale === 'de' ? 'Willkommen bei Nexus Notizen' : 'Welcome to Nexus Notes';
@@ -209,8 +219,9 @@ export async function mount(container, ctx, args = {}) {
       }
     }
 
-    const allTrash = /** @type {any[]} */ (await fs.listTrash());
-    trashItems = allTrash.filter((item) => item.originalPath?.startsWith(`${notesRoot}/`));
+    if (unsaved) notesMap.set(unsaved.path, unsaved); // could not be saved: keep the text
+
+    await loadTrash();
   }
 
   /**
@@ -245,15 +256,16 @@ export async function mount(container, ctx, args = {}) {
   function touchUnlockedSession(path) {
     const session = unlockedSessions.get(path);
     if (!session) return;
-    if (session.timer) clearTimeout(session.timer);
+    session.timer?.();
     const minutes = Math.max(1, Number(ctx.settings.get('autoLockMinutes')) || 5);
     session.timer = ctx.timers.setTimeout(() => {
-      lockNoteInMemory(path);
+      void lockNoteInMemory(path);
     }, minutes * 60_000);
   }
 
-  /** Locks an encrypted note in memory. @param {string} path */
-  function lockNoteInMemory(path) {
+  /** Locks an encrypted note in memory, once its text is saved. @param {string} path */
+  async function lockNoteInMemory(path) {
+    while (unsaved?.path === path) if (!(await saveUnsaved())) return;
     const session = unlockedSessions.get(path);
     if (session?.timer) session.timer();
     unlockedSessions.delete(path);
@@ -360,7 +372,8 @@ export async function mount(container, ctx, args = {}) {
     getNoteTitles: () => [...notesMap.values()].map((n) => n.title),
     onChange: (newText) => {
       const active = getActiveNote();
-      if (!active || active.locked) return;
+      // The same text: the app has just shown another note, nobody typed.
+      if (!active || active.locked || active.body === newText) return;
       active.body = newText;
       const session = unlockedSessions.get(active.path);
       if (session) {
@@ -493,45 +506,60 @@ export async function mount(container, ctx, args = {}) {
     selectNote(path);
   }
 
-  /** Saves `note` immediately to VFS. @param {NoteEntry} note */
+  /** Saves `note` immediately to VFS. @param {NoteEntry} note @returns {Promise<boolean>} false if it failed */
   async function saveNoteNow(note) {
-    if (note.locked) return;
-    clearTimeout(saveTimer);
+    if (note.locked) return true;
+    if (unsaved?.path === note.path) {
+      cancelSave?.();
+      unsaved = null;
+    }
     state.saveStatus = 'saving';
     renderStatus();
     note.meta.updated = new Date().toISOString();
-    const session = unlockedSessions.get(note.path);
-    if (session) {
-      note.meta.encrypted = await ctx.crypto.encrypt(note.body, session.password);
-    }
-    const serialized = serializeFrontMatter(note.meta, note.body);
-    selfWritingPaths.add(note.path);
     try {
+      const session = unlockedSessions.get(note.path);
+      if (session) {
+        note.meta.encrypted = await ctx.crypto.encrypt(note.body, session.password);
+      }
+      const serialized = serializeFrontMatter(note.meta, note.body);
+      selfWritingPaths.add(note.path);
       await fs.writeFile(note.path, serialized, { createParents: true });
       await fs.setTags(note.path, note.meta.tags).catch(() => {});
-      state.saveStatus = 'saved';
+      state.saveStatus = unsaved ? 'unsaved' : 'saved';
       ctx.events.emit('notes:saved', { path: note.path, title: note.title });
+    } catch (error) {
+      ctx.log.warn('Could not save the note', error);
+      unsaved ??= note;
+      state.saveStatus = 'failed';
+      renderStatus();
+      return false;
     } finally {
       setTimeout(() => selfWritingPaths.delete(note.path), 150);
     }
     renderStatus();
     renderList();
     renderInspector();
+    return true;
   }
+
+  /** Writes changes that wait for the autosave. @returns {Promise<boolean>} false if it failed */
+  const saveUnsaved = async () => !unsaved || saveNoteNow(unsaved);
 
   /** Schedules an autosave for `note` after `autosaveMs`. @param {NoteEntry} note */
   function scheduleAutosave(note) {
+    if (unsaved && unsaved.path !== note.path) void saveUnsaved();
     state.saveStatus = 'unsaved';
-    clearTimeout(saveTimer);
+    cancelSave?.();
+    unsaved = note;
     const delay = Math.max(200, Number(ctx.settings.get('autosaveMs')) || 800);
-    saveTimer = ctx.timers.setTimeout(() => {
+    cancelSave = ctx.timers.setTimeout(() => {
       void saveNoteNow(note);
     }, delay);
   }
 
   function schedulePreview() {
-    clearTimeout(previewTimer);
-    previewTimer = ctx.timers.setTimeout(() => {
+    cancelPreview?.();
+    cancelPreview = ctx.timers.setTimeout(() => {
       void renderPreview();
       renderInspector();
     }, 80);
@@ -553,9 +581,7 @@ export async function mount(container, ctx, args = {}) {
 
   /** Selects a note by VFS path. @param {string | null} path */
   function selectNote(path) {
-    if (saveTimer && state.activePath && notesMap.has(state.activePath)) {
-      void saveNoteNow(/** @type {NoteEntry} */ (notesMap.get(state.activePath)));
-    }
+    void saveUnsaved();
     state.activePath = path;
     state.saveStatus = 'saved';
     const active = getActiveNote();
@@ -774,7 +800,7 @@ export async function mount(container, ctx, args = {}) {
           icon: 'trash',
           variant: 'danger',
           onClick: async () => {
-            for (const item of trashItems) await fs.deletePermanently(item.trashPath);
+            for (const item of trashItems) await fs.deletePermanently(item.path);
             await loadAllNotes();
             renderSidebar();
             renderList();
@@ -788,12 +814,15 @@ export async function mount(container, ctx, args = {}) {
               'div',
               { class: 'nx-notes-card-top' },
               icon('file-text', { size: 15 }),
-              h('span', { class: 'nx-notes-card-title', text: item.name.replace(/\.md$/i, '') }),
+              h('span', {
+                class: 'nx-notes-card-title',
+                text: baseName(item.trash.originalPath).replace(/\.md$/i, ''),
+              }),
             ),
             h(
               'div',
               { class: 'nx-notes-card-meta' },
-              h('span', { text: item.originalPath.slice(notesRoot.length + 1) }),
+              h('span', { text: item.trash.originalPath.slice(notesRoot.length + 1) }),
             ),
             h(
               'div',
@@ -802,10 +831,10 @@ export async function mount(container, ctx, args = {}) {
                 label: t('restoreNote'),
                 icon: 'undo',
                 onClick: async () => {
-                  const restoredPath = await fs.restore(item.trashPath);
+                  const restored = await fs.restore(item.path);
                   await loadAllNotes();
                   state.view = 'all';
-                  selectNote(restoredPath);
+                  selectNote(restored.path);
                 },
               }),
               button({
@@ -813,7 +842,7 @@ export async function mount(container, ctx, args = {}) {
                 icon: 'x',
                 variant: 'danger',
                 onClick: async () => {
-                  await fs.deletePermanently(item.trashPath);
+                  await fs.deletePermanently(item.path);
                   await loadAllNotes();
                   renderSidebar();
                   renderList();
@@ -931,9 +960,11 @@ export async function mount(container, ctx, args = {}) {
         ? t('saving')
         : state.saveStatus === 'unsaved'
           ? t('unsaved')
-          : state.saveStatus === 'conflict'
-            ? t('conflictReloaded')
-            : t('saved');
+          : state.saveStatus === 'failed'
+            ? t('saveFailed')
+            : state.saveStatus === 'conflict'
+              ? t('conflictReloaded')
+              : t('saved');
     replace(
       statusEl,
       h('span', { dataset: { status: state.saveStatus }, text: statusText }),
@@ -1005,7 +1036,7 @@ export async function mount(container, ctx, args = {}) {
         ? iconButton({
             icon: 'lock',
             label: t('lockNow'),
-            onClick: () => lockNoteInMemory(active.path),
+            onClick: () => void lockNoteInMemory(active.path),
           })
         : null,
       h(
@@ -1449,7 +1480,7 @@ export async function mount(container, ctx, args = {}) {
         const active = getActiveNote();
         if (!active) return;
         const newTitle = sanitizeTitle(rawNewTitle);
-        if (newTitle === active.title) return;
+        if (newTitle === active.title || !(await saveUnsaved())) return;
         const oldTitle = active.title;
         const oldPath = active.path;
         if (active.body.startsWith(`# ${oldTitle}\n`)) {
@@ -1534,6 +1565,7 @@ export async function mount(container, ctx, args = {}) {
 
   /** @param {NoteEntry} note */
   async function trashNote(note) {
+    if (!(await saveUnsaved())) return;
     const oldPath = note.path;
     const session = unlockedSessions.get(oldPath);
     if (session?.timer) session.timer();
@@ -1584,7 +1616,7 @@ export async function mount(container, ctx, args = {}) {
    */
   async function moveNoteToFolder(notePath, targetRelFolder) {
     const note = notesMap.get(notePath);
-    if (!note || note.folder === targetRelFolder) return;
+    if (!note || note.folder === targetRelFolder || !(await saveUnsaved())) return;
     const destDir = targetRelFolder ? joinPath(notesRoot, targetRelFolder) : notesRoot;
     if (!(await fs.exists(destDir))) await fs.mkdir(destDir, { recursive: true });
     const destPath = await fs.uniquePath(joinPath(destDir, `${note.title}.md`));
@@ -1785,15 +1817,31 @@ export async function mount(container, ctx, args = {}) {
       if (!event?.path || selfWritingPaths.has(event.path)) return;
       if (event.type === 'deleted' || event.type === 'trashed') {
         notesMap.delete(event.path);
-        const allTrash = /** @type {any[]} */ (await fs.listTrash());
-        trashItems = allTrash.filter((item) => item.originalPath?.startsWith(`${notesRoot}/`));
+        await loadTrash();
         renderSidebar();
         renderList();
         if (state.activePath === event.path) selectNote([...notesMap.keys()][0] ?? null);
         return;
       }
       if (event.path.endsWith('.md') && (await fs.exists(event.path))) {
+        if (unsaved?.path === event.path) {
+          // Changed here and elsewhere: this window keeps its text, the other version becomes a copy.
+          cancelSave?.();
+          const copy = await fs.uniquePath(event.path);
+          await fs.copy(event.path, copy);
+          await saveUnsaved();
+          ctx.notify({ title: t('conflictCopy', { name: baseName(copy).replace(/\.md$/i, '') }) });
+          return;
+        }
         const entry = await readNoteEntry(event.path);
+        const session = unlockedSessions.get(event.path);
+        if (session && entry.meta.encrypted) {
+          try {
+            session.body = entry.body = await ctx.crypto.decryptText(entry.meta.encrypted, session.password);
+          } catch {
+            await lockNoteInMemory(event.path); // another password now
+          }
+        }
         if (state.activePath === event.path && !entry.locked) {
           if (cmEditor.text !== entry.body) {
             cmEditor.setText(entry.body);
@@ -1834,11 +1882,7 @@ export async function mount(container, ctx, args = {}) {
 
   return {
     async canClose() {
-      const active = getActiveNote();
-      if (saveTimer && active && !active.locked) {
-        await saveNoteNow(active);
-      }
-      return true;
+      return (await saveUnsaved()) || ctx.dialog.confirm(t('closeUnsaved'));
     },
     saveState: () => ({
       view: state.view,
@@ -1854,14 +1898,17 @@ export async function mount(container, ctx, args = {}) {
     }),
     onIntent(intent) {
       if (intent.path) {
-        void readNoteEntry(intent.path).then(() => selectNote(intent.path ?? null));
+        const { path } = intent;
+        void saveUnsaved()
+          .then(() => readNoteEntry(path))
+          .then(() => selectNote(path));
       } else if (intent.action === 'share' && typeof intent.data === 'string') {
         void createNewNote({ body: intent.data });
       }
     },
     unmount() {
-      clearTimeout(saveTimer);
-      clearTimeout(previewTimer);
+      cancelSave?.();
+      cancelPreview?.();
       for (const session of unlockedSessions.values()) if (session.timer) session.timer();
       for (const url of imageBlobUrls.values()) URL.revokeObjectURL(url);
       cmEditor.destroy();

@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+// Notes saves by itself. Typed text must end up in its note, and only there.
+import { EditorView } from '@codemirror/view';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { parseFrontMatter } from '../../src/apps/notes/model.js';
+
+let system;
+/** @type {any} */
+let ctx;
+/** @type {HTMLElement} */
+let host;
+/** @type {any} */
+let app;
+let path;
+beforeEach(async () => {
+  stubBrowserGaps();
+  const onMount = (m, result, args) => {
+    if (m.id === 'nexus.notes') [host, ctx, app] = [args[0], args[1], result];
+    return result;
+  };
+  ({ system } = await bootAllApps({ onMount }));
+  path = `${system.vfs.home}/Documents/Notes/Plan.md`;
+  await system.vfs.writeFile(path, 'first', { createParents: true });
+  await system.lifecycle.launch('nexus.notes', { path });
+  await vi.waitFor(() => expect(app).toBeTruthy());
+}, 20000);
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  await system?.stop();
+  app = undefined;
+  document.body.innerHTML = '';
+});
+
+/** @returns {any} the editor lives in a shadow root */
+const editor = () => {
+  const shadow = /** @type {any} */ ([...host.querySelectorAll('*')].find((el) => el.shadowRoot)?.shadowRoot);
+  return EditorView.findFromDOM(shadow.querySelector('.cm-content'));
+};
+const type = (text) => editor().dispatch({ changes: { from: editor().state.doc.length, insert: text } });
+const press = (label) => /** @type {HTMLElement} */ (host.querySelector(`[aria-label="${label}"]`)).click();
+const body = async (p = path) => parseFrontMatter(await system.vfs.readText(p)).body;
+const settle = (ms = 1100) => new Promise((r) => setTimeout(r, ms)); // longer than the autosave
+const notes = async () => (await system.vfs.list(`${system.vfs.home}/Documents/Notes`)).map((n) => n.name).sort();
+
+describe('Notes', () => {
+  it('does not write a note that is only looked at', async () => {
+    await settle();
+    expect(await system.vfs.readText(path)).toBe('first');
+  });
+
+  it('does not bring a note back that was moved to the trash right after typing', async () => {
+    type(' second');
+    press('Move to Trash');
+    await settle();
+    expect(await notes()).not.toContain('Plan.md');
+    /** @type {HTMLElement} */ (
+      [...host.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Trash'))
+    ).click();
+    /** @type {HTMLElement} */ (
+      [...host.querySelectorAll('button')].find((b) => b.textContent === 'Restore note')
+    ).click();
+    await vi.waitFor(async () => expect(await body()).toBe('first second'));
+  });
+
+  it('keeps both texts when another window changes the note while it is typed in', async () => {
+    await settle(300);
+    type(' here');
+    await system.vfs.writeFile(path, 'first there');
+    await vi.waitFor(async () => expect(await body()).toBe('first here'));
+    const other = (await notes()).find((n) => n.startsWith('Plan') && n !== 'Plan.md');
+    expect(await body(`${system.vfs.home}/Documents/Notes/${other}`)).toBe('first there');
+    expect(editor().state.doc.toString()).toBe('first here');
+  });
+
+  it('saves an encrypted note before it locks', async () => {
+    ctx.dialog.prompt = async () => 'secret';
+    press('Lock note with password');
+    await vi.waitFor(() => expect(host.querySelector('[aria-label="Lock now"]')).toBeTruthy(), 5000);
+    type(' second');
+    press('Lock now');
+    await vi.waitFor(() => expect(host.querySelector('input[type=password]')).toBeTruthy(), 5000);
+    const { meta } = parseFrontMatter(await system.vfs.readText(path));
+    expect(await ctx.crypto.decryptText(meta.encrypted, 'secret')).toBe('first second');
+  }, 15000);
+
+  it('says so when a note cannot be saved, and asks before it closes', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const write = vi.spyOn(ctx.fs, 'writeFile').mockRejectedValue(new Error('No space left'));
+    type(' second');
+    expect(await app.canClose()).toBe(false);
+    expect(confirm).toHaveBeenCalled();
+    expect(host.querySelector('[data-status=failed]')?.textContent).toBe('Could not be saved');
+    write.mockRestore();
+    expect(await app.canClose()).toBe(true);
+    expect(await body()).toBe('first second');
+    await settle(200); // search and stats still read the note
+  });
+});

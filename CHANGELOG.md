@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Paint opens images and paintings from Files, saves images as real image files (they were written as text and could not be opened again; such files can be read again), asks before unsaved changes are lost and brings them back after a reload.
 - Whiteboard, Mind Map, Pixel Art, 2048 and the arcade games no longer react to keys typed in another window: typing in Write or Edit lost characters and changed the other document.
 - Write, Whiteboard, Mind Map and Paint use the normal Save dialog: they ask before replacing a file, and a failed save is reported instead of lost.
+- Notes: a note no longer comes back after it was moved to the trash or renamed, an encrypted note is saved before it locks, a failed save is shown, and two windows no longer overwrite each other. The Trash view of Notes shows the deleted notes again.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

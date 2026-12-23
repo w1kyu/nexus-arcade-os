@@ -101,6 +101,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A double click on Save or Import in a dialog stores the entry once, in every app. Before, it was stored twice.
 - Enter in a dialog with one text field no longer opens the same dialog again. Before, New Timer in Clock and others started over after you pressed Enter.
 - A reminder rings once. Before, it could ring twice when an app added or changed a reminder at the same moment. A reminder that you add in a second browser tab rings on time; before, up to a minute late.
+- Reminders ring in every open profile. Before, with two profiles open in two tabs, only the tab that you opened first had reminders and alarms.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

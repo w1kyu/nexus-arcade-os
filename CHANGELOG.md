@@ -314,6 +314,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The statistic "bestScore" in Profile is the best score. Before, every new record was added to the old one, so the number was far too high. Numbers that are already stored are corrected at the next start. Reaction Trainer counts only its memory tests here, as the other tests measure a time.
 - Arcade Hub shows the best score and the number of games played of every game. Before, both were always 0. The numbers, the level and the achievements also change while the Hub stays open, and the Hub and Profile show at once what you earn in another browser tab.
 - Arcade Hub favorites, the topics you tick in CS Lab and the daily card count of Flashcards are kept when the app is open in two windows or browser tabs. Before, the second one overwrote the first with its old copy.
+- Search keeps what every browser tab learned from the results you pick, and "forget" in one tab also counts for the others.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

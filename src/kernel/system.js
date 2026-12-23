@@ -718,6 +718,7 @@ async function openProfile(options, k, profile) {
     'system:notifications': notifications,
     'system:permissions': permissions,
     'system:recent': recent,
+    'system:search': search,
     'system:shortcuts': shortcuts,
     'system:xp': {
       async load() {

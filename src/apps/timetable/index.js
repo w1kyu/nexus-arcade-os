@@ -545,7 +545,8 @@ export async function mount(container, ctx, args = {}) {
           value: 'edit',
           variant: 'primary',
           accept: async () => {
-            promptEditCourse(course);
+            close('edit'); // first: it gives the focus back, which would take it from the next dialog
+            void promptEditCourse(course);
             return true;
           },
         },

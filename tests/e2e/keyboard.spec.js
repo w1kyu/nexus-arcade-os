@@ -213,3 +213,21 @@ test('the command palette keeps the chosen result in view and says when there is
   await input.fill('qqxxzz');
   await expect(page.locator('.nx-palette [role=status]')).toHaveText('Nothing found');
 });
+
+test('Arctic Light: the shortcuts overlay and the lock screen can be read', async ({ page }) => {
+  await start(page);
+  await settingsPage(page, 'personalization');
+  await page.locator('[data-setting="system/theme"] select').selectOption('arctic-light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'arctic-light');
+  await pressMod(page, 'k'); // Mod+/ held for long, as on a busy machine, would only peek
+  await page.locator('.nx-palette-input').fill('>Keyboard shortcuts');
+  await expect(page.locator('.nx-palette-list [role=option]').first()).toContainText('Keyboard shortcuts');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.nx-shortcuts')).toBeVisible();
+  expect(await violations(page, '.nx-shortcuts', ['color-contrast'])).toEqual([]);
+  await page.keyboard.press('Escape');
+  await pressMod(page, 'l');
+  await expect(page.locator('.nx-lock')).toBeVisible();
+  expect(await violations(page, '.nx-lock', ['color-contrast'])).toEqual([]);
+  await expect(page.locator('.nx-lock')).toHaveCSS('backdrop-filter', /blur/); // or the desktop shows through
+});

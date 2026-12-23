@@ -15,6 +15,16 @@ describe('diff engine', () => {
     ]);
   });
 
+  it('compares a large file in a short time', () => {
+    const lines = Array.from({ length: 12000 }, (_, i) => (i % 5 ? `line ${i}` : '}'));
+    const changed = lines.flatMap((line, i) => (i % 3000 === 7 ? [`${line} new`, 'more'] : i === 6001 ? [] : [line]));
+    const { diff, added, deleted } = diffLines(lines.join('\n'), changed.join('\n'), { ignoreWhitespace: true });
+    expect([added, deleted]).toEqual([8, 5]);
+    expect(diff.filter((d) => d.type !== 'insert').map((d) => d.aItem)).toEqual(lines);
+    expect(diff.filter((d) => d.type !== 'delete').map((d) => d.bItem)).toEqual(changed);
+    expect(diffArrays(Array(2000).fill('a'), Array(2000).fill('b'))).toHaveLength(4000); // nothing in common
+  });
+
   it('computes word diffs correctly', () => {
     const res = diffWords('hello world', 'hello brave world');
     expect(res.some((w) => w.type === 'insert' && w.bItem === 'brave')).toBe(true);

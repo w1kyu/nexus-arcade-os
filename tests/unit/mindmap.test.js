@@ -129,6 +129,47 @@ describe('Nexus Mind Map Model', () => {
       expect(md).toContain('- Idea 3');
     });
 
+    it('keeps all text of a Markdown file, also after many round trips', () => {
+      const md = [
+        'Intro',
+        '# Trip',
+        'First line',
+        'second line',
+        '',
+        '## Packing',
+        '\t- shirts',
+        '\t\t- blue',
+        '',
+        '  a paragraph',
+        '- [ ] shoes',
+        '```js',
+        '- no topic',
+        '',
+        '# no heading',
+        '```',
+        '> said',
+        '>> twice',
+        '## Route',
+        '1. Rome',
+        '   - food',
+      ].join('\r\n');
+      const root = importFromMarkdown(md);
+      const outline = (/** @type {any} */ node) => [node.text, ...node.children.map(outline)];
+      expect(outline(root)).toEqual([
+        'Trip',
+        ['Packing', ['shirts', ['blue']], ['[ ] shoes']],
+        ['Route', ['Rome', ['food']]],
+      ]);
+      expect(root.note).toBe('Intro\nFirst line\nsecond line');
+      const [shirts, shoes] = root.children[0].children;
+      expect(shirts.children[0].note).toBe('a paragraph');
+      expect(shoes.note).toBe('```js\n- no topic\n\n# no heading\n```\nsaid\n> twice');
+
+      const once = exportToMarkdown(root);
+      expect(exportToMarkdown(importFromMarkdown(once))).toBe(once);
+      expect(exportToMarkdown(importFromMarkdown(once))).toContain('\n    > # no heading\n');
+    });
+
     it('imports Markdown outline into a mindmap hierarchy', () => {
       const md = `
 # System Architecture

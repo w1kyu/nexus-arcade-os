@@ -415,6 +415,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Diff: an exported patch can be applied with `git apply` and `patch`. Before, it had one line too many at the end of the file.
 - Diff: the split view shows the lines of a changed block side by side. Before, only one line of the block had its partner next to it.
 - Diff: old Windows text files (no UTF-8) show their umlauts. Before, two different umlauts counted as equal.
+- Mind Map: a Markdown file keeps its text when you open and save it. Before, headings, paragraphs and code were lost, lists with tabs became flat, and notes changed with each save.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

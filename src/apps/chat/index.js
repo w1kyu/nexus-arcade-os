@@ -121,11 +121,6 @@ export async function mount(container, ctx, args) {
     }
 
     render();
-
-    // Listen for AI availability changes
-    ctx.ai.onAvailabilityChange?.(() => {
-      void init();
-    });
   }
 
   async function loadConversations() {
@@ -1434,9 +1429,11 @@ export async function mount(container, ctx, args) {
 
   // ─── Lifecycle Mount Execution ─────────────────────────────────────
   await init();
+  const stopListening = ctx.ai.onAvailabilityChange?.(() => void init());
 
   return {
     unmount() {
+      stopListening?.();
       if (isStreaming) activeAbort?.abort();
       if (isListening) speechRec?.stop();
     },

@@ -70,6 +70,23 @@ it('Tasks: "New task" goes to the box for a new task, also from the statistics',
   expect(document.activeElement).not.toBe(document.body);
 });
 
+it('Calendar: the search finds an event and opens it, open or not', async () => {
+  const id = await launch('nexus.calendar');
+  const events = await apps['nexus.calendar'].ctx.storage.collection('events').all();
+  const wanted = events.find((e) => e.title === 'Study group at Library');
+  const title = () => /** @type {any} */ (apps['nexus.calendar'].host.querySelector('.nx-cal-inspector input'))?.value;
+  const choose = async () => {
+    const found = (await system.search.query('study group')).find((r) => r.title === wanted.title);
+    expect(found?.app).toBe('nexus.calendar');
+    await found.run();
+    await vi.waitFor(() => expect(title()).toBe(wanted.title));
+  };
+  await choose();
+  expect(system.lifecycle.appState(id).cursorDate).toBe(wanted.startDate);
+  await system.lifecycle.close(id, { force: true });
+  await choose();
+});
+
 it('Focus: a task from Tasks is chosen in the open window and stays after a reload', async () => {
   await launch('nexus.tasks');
   const [one, two] = await apps['nexus.tasks'].ctx.storage.collection('tasks').all();

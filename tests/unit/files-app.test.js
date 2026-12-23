@@ -125,6 +125,19 @@ describe('files operations with undo', () => {
     expect(await vfs.exists(path)).toBe(false);
   });
 
+  it('undo of a new item or a copy keeps what was written into it since (in the trash)', async () => {
+    const vfs = await setup();
+    const created = await ops.createNew(vfs, D, 'New file.txt', 'file');
+    await vfs.writeFile(created.path, 'an hour of work');
+    const copied = await ops.transfer(vfs, [`${D}/a.txt`], D, 'copy');
+    await vfs.writeFile(copied.paths[0], 'edited copy');
+    await created.undo.run();
+    await copied.undo.run();
+    expect(await vfs.exists(created.path)).toBe(false);
+    const kept = await Promise.all((await vfs.listTrash()).map((n) => vfs.readText(n.path)));
+    expect(kept.sort()).toEqual(['an hour of work', 'edited copy']);
+  });
+
   it('renames and undoes', async () => {
     const vfs = await setup();
     const { path, undo } = await ops.rename(vfs, `${D}/a.txt`, 'c.txt');

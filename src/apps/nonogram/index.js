@@ -1,7 +1,7 @@
 // @ts-check
 import { createGameShell, formatTime, gsButton, gsSelect, gsStat } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
-import { BUNDLED_PUZZLES, computeLineClues, generateProceduralPuzzle } from './puzzles.js';
+import { BUNDLED_PUZZLES, computeLineClues, generateProceduralPuzzle, isSolvable } from './puzzles.js';
 import './styles.css';
 
 const APP_ID = 'nexus.nonogram';
@@ -252,6 +252,14 @@ export async function mount(container, ctx) {
     boardEl.append(corner, colCluesEl, rowCluesEl, gridEl);
   }
 
+  /** A fill is wrong when no solution is left with it. After an older mistake, only the stored solution can tell. */
+  function isMistake(r, c) {
+    if (!isSolvable(currentPuzzle, userGrid)) return currentPuzzle.solution[r][c] === 0;
+    const next = userGrid.map((row) => [...row]);
+    next[r][c] = CELL_FILLED;
+    return !isSolvable(currentPuzzle, next);
+  }
+
   function applyCellAction(r, c, tool) {
     const cur = userGrid[r][c];
     const next =
@@ -264,7 +272,7 @@ export async function mount(container, ctx) {
           : CELL_CROSSED;
 
     // Penalty check
-    if (penaltyEnabled && next === CELL_FILLED && currentPuzzle.solution[r][c] === 0) {
+    if (penaltyEnabled && next === CELL_FILLED && isMistake(r, c)) {
       errorCount++;
       statErrors.set(errorCount);
       elapsedSeconds += 20; // Add 20s penalty

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BUNDLED_PUZZLES, computeLineClues, generateProceduralPuzzle } from '../../src/apps/nonogram/puzzles.js';
+import {
+  BUNDLED_PUZZLES,
+  computeLineClues,
+  createPuzzleFromSolution,
+  generateProceduralPuzzle,
+  isSolvable,
+} from '../../src/apps/nonogram/puzzles.js';
 
 describe('Nonogram (Picross) Clue Derivation and Generators', () => {
   it('correctly computes run clues from cell arrays', () => {
@@ -17,6 +23,22 @@ describe('Nonogram (Picross) Clue Derivation and Generators', () => {
       expect(p.solution.length).toBe(p.height);
       expect(p.solution[0].length).toBe(p.width);
     }
+  });
+
+  it('knows whether a fill still leaves a solution', () => {
+    const title = { en: '', de: '' };
+    const diagonal = createPuzzleFromSolution('diagonal', title, [
+      [1, 0],
+      [0, 1],
+    ]);
+    const filled = (/** @type {number[][]} */ ...cells) => {
+      const grid = [0, 1].map(() => [0, 0]);
+      for (const [r, c] of cells) grid[r][c] = 1;
+      return grid;
+    };
+    expect(isSolvable(diagonal, filled([0, 1], [1, 0]))).toBe(true); // the other diagonal
+    expect(isSolvable(diagonal, filled([0, 0], [0, 1]))).toBe(false);
+    for (const p of BUNDLED_PUZZLES) expect(isSolvable(p, p.solution)).toBe(true);
   });
 
   it('generates consistent procedural puzzles with matching dimensions', () => {

@@ -30,7 +30,7 @@ export const terminal = {
     );
     const sub = io.args[0] ?? 'stats';
     if (sub === 'start') {
-      await ctx.commands.execute('shell.launchApp', { appId: 'nexus.focus', args: { autoStart: true } });
+      await commands['focus.start'](ctx);
       io.out('Launched Focus timer.\n');
       return 0;
     }
@@ -44,9 +44,22 @@ export const terminal = {
   },
 };
 
-/** @type {import('../../kernel/types').AppModule['commands']} */
+/** @satisfies {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
-  'focus.start': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.focus', args: { autoStart: true } }),
+  /**
+   * Starts the timer, or goes on with a paused one. With `minutes` it starts a new work session of that length.
+   * @param {import('../../kernel/types').HeadlessContext} ctx
+   * @param {any} [session] { minutes, taskTitle }
+   */
+  'focus.start': async (ctx, session) => {
+    if (session?.minutes && /** @type {any} */ (globalThis).__nexusFocusBlocker?.active) {
+      throw new Error('A focus session is already running');
+    }
+    // An intent also reaches a window that is already open.
+    const intent = { action: 'open', type: 'application/x-nexus-focus', data: { ...session, action: 'start' } };
+    const id = await ctx.commands.execute('shell.launchApp', { appId: 'nexus.focus', args: { intent } });
+    if (!id) throw new Error('Focus did not open');
+  },
 };
 
 /**
@@ -237,6 +250,24 @@ export async function mount(container, ctx, args = {}) {
     state.startedAt = 0;
     state.workedSeconds = 0;
     state.secondsRemaining = getPhaseDurationSeconds(state.phase, config);
+  }
+
+  /** Starts a new work session, or goes on with the current phase if there are no `minutes`. */
+  async function startSession(/** @type {{ minutes?: number, taskTitle?: string }} */ { minutes, taskTitle = '' }) {
+    if (minutes) {
+      pauseTimer(); // a break; the command refuses during work
+      // The work of a paused session is logged first: resetPhase forgets it.
+      if (state.mode === 'flow') await recordCompletedWorkSession(Math.round(state.flowSecondsElapsed / 60));
+      else if (state.phase === 'work') await recordCompletedWorkSession(Math.round(state.workedSeconds / 60));
+      state.mode = 'pomodoro';
+      state.phase = 'work';
+      state.flowSecondsElapsed = 0;
+      config.workMinutes = minutes; // for this window; the setting stays
+      resetPhase();
+      state.selectedTaskId = openTasks.find((tk) => tk.title === taskTitle)?.id ?? '';
+      state.selectedTaskTitle = taskTitle;
+    }
+    startTimer();
   }
 
   async function completeCurrentPhase() {
@@ -862,11 +893,15 @@ export async function mount(container, ctx, args = {}) {
   renderTop();
   renderBody();
 
-  if (args.autoStart) {
-    startTimer();
+  /** @param {import('../../kernel/types').Intent} intent */
+  async function onIntent({ data }) {
+    const session = /** @type {{ action?: string, minutes?: number, taskTitle?: string } | undefined} */ (data);
+    if (session?.action === 'start') await startSession(session);
   }
+  if (args.intent && !args.restoredState) await onIntent(args.intent); // not again after a reload
 
   return {
+    onIntent,
     saveState: () => ({
       tab: state.tab,
       mode: state.mode,

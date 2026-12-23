@@ -45,6 +45,8 @@ export function createTouchPad(target, locale, names) {
         button.setPointerCapture(event.pointerId);
         send('keydown');
       });
+      // nor start its touch joystick
+      button.addEventListener('touchstart', (event) => event.stopPropagation(), { passive: true });
       button.addEventListener('lostpointercapture', () => send('keyup')); // finger up or canceled
       return button;
     }),

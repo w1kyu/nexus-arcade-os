@@ -97,6 +97,38 @@ describe('Bubble Shooter', () => {
   });
 });
 
+describe('Block Pusher', () => {
+  const button = (id) => document.querySelector(`[data-testid="sk-${id}"]`);
+  const exported = () => document.querySelector('[data-testid="game-dialog"] textarea')?.value;
+
+  it('exports only a level that can be played', async () => {
+    await system.lifecycle.launch('nexus.sokoban');
+    button('editor').click();
+    button('export').click();
+    expect(exported()).toBeUndefined();
+
+    const draw = (tool, index) => {
+      buttons(tool)[0].click();
+      document.querySelectorAll('[data-testid="sk-grid"] > button')[index].click();
+    };
+    draw('Player', 17); // moves with the next click
+    draw('Player', 9);
+    draw('Box', 10);
+    button('export').click();
+    expect(exported()).toBeUndefined(); // no goal yet
+    draw('Goal', 11);
+    button('export').click();
+    expect(exported().split('\n').slice(0, 3)).toEqual(['########', '#@$.   #', '#      #']);
+  });
+
+  it('exports a played level with its player and boxes', async () => {
+    await system.lifecycle.launch('nexus.sokoban');
+    button('export').click();
+    expect(exported()).toMatch(/[@+]/);
+    expect(exported()).toMatch(/[$*]/);
+  });
+});
+
 it('Quiz Arena plays a custom pack', async () => {
   await system.lifecycle.launch('nexus.quiz');
   buttons('Import Pack')[0].click();

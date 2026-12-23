@@ -2,7 +2,19 @@
 import { createGameShell, createTouchPad, gsButton, gsSelect, gsStat } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { SOKOBAN_LEVELS } from './levels.js';
-import { BOX, FLOOR, PLAYER, TARGET, WALL, parseLevel, solveSokoban } from './solver.js';
+import {
+  BOX,
+  BOX_ON_TARGET,
+  FLOOR,
+  PLAYER,
+  PLAYER_ON_TARGET,
+  TARGET,
+  WALL,
+  formatLevel,
+  isPlayable,
+  parseLevel,
+  solveSokoban,
+} from './solver.js';
 import './styles.css';
 
 const APP_ID = 'nexus.sokoban';
@@ -292,9 +304,11 @@ export async function mount(container, ctx) {
     btnUndo.hidden = mode === 'editor';
 
     if (mode === 'editor') {
-      initEditorGrid();
+      if (!editorGrid.length) initEditorGrid();
     } else {
-      currentLevel = parseEditorLevel();
+      const level = parseEditorLevel();
+      if (isPlayable(level)) currentLevel = level;
+      else shell.toast(t('editor.incomplete'));
       restartLevel();
     }
     renderGrid();
@@ -319,6 +333,10 @@ export async function mount(container, ctx) {
 
   function runSolveTest() {
     const lvl = parseEditorLevel();
+    if (!isPlayable(lvl)) {
+      shell.toast(t('editor.incomplete'));
+      return;
+    }
     const solvable = solveSokoban(lvl, 30000);
     shell.toast(solvable ? t('editor.solvable') : t('editor.unsolvable'));
     if (solvable) {
@@ -340,13 +358,20 @@ export async function mount(container, ctx) {
             type: 'button',
             class: `nx-sk-cell ${ch === WALL ? 'wall' : 'floor'}`,
             onclick: () => {
+              if (editorTool === PLAYER) {
+                // A level has one player: the old one leaves
+                editorGrid = editorGrid.map((row) =>
+                  row.map((x) => (x === PLAYER ? FLOOR : x === PLAYER_ON_TARGET ? TARGET : x)),
+                );
+              }
               editorGrid[r][c] = editorTool;
               renderGrid();
             },
           });
-          if (ch === TARGET) cell.classList.add('target');
+          if (ch === TARGET || ch === PLAYER_ON_TARGET) cell.classList.add('target');
           else if (ch === BOX) cell.classList.add('box');
-          else if (ch === PLAYER) cell.textContent = '🤖';
+          else if (ch === BOX_ON_TARGET) cell.classList.add('box-on-target');
+          if (ch === PLAYER || ch === PLAYER_ON_TARGET) cell.textContent = '🤖';
           gridEl.append(cell);
         }
       }
@@ -389,8 +414,12 @@ export async function mount(container, ctx) {
   }
 
   function showExportDialog() {
-    const lines = mode === 'editor' ? editorGrid.map((r) => r.join('')) : currentLevel.map;
-    const text = lines.join('\n');
+    const level = mode === 'editor' ? parseEditorLevel() : currentLevel;
+    if (!isPlayable(level)) {
+      shell.toast(t('editor.incomplete'));
+      return;
+    }
+    const text = formatLevel(level).join('\n');
     const textarea = h('textarea', { readonly: true }, text);
     shell.dialog(
       t('actions.export'),
@@ -419,15 +448,19 @@ export async function mount(container, ctx) {
           label: t('actions.import'),
           primary: true,
           onClick: () => {
-            const raw = textarea.value.trim();
-            if (!raw) return;
+            const raw = textarea.value;
+            if (!raw.trim()) return;
             try {
               const parsed = parseLevel(raw, 999);
+              if (!isPlayable(parsed)) {
+                shell.toast(t('editor.incomplete'));
+                return false;
+              }
               currentLevel = parsed;
               if (mode === 'editor') {
                 editorHeight = parsed.height;
                 editorWidth = parsed.width;
-                editorGrid = parsed.map.map((line) => line.split(''));
+                editorGrid = formatLevel(parsed).map((line) => line.split(''));
               }
               restartLevel();
               ctx.achievements?.unlock('sokoban_builder');

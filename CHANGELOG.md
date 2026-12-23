@@ -68,6 +68,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Terminal: the commands of the tool apps (`diff`, `uuid`, `color`, `turing`, `graph`, `cslab` and more) print their result; before, they printed nothing. `paint`, `present`, `pdf`, `video`, `record`, `screenrecord` and `camera` start their app with the file you typed; before, they failed, like the palette commands of Video, Camera and the recorders. A relative path counts from the current folder.
 - Code shows the names of files, tabs and console lines; before, these were blank. New Web Project makes a new folder each time, and New File refuses a name that is taken; before, both emptied or replaced the file that was there. Delete works and moves the file to the trash. The live preview loads the CSS, scripts and images of the page. A failed save is reported.
 - - Logic Circuit Lab reads the expressions of its own help page: `AB + C'`, `(A+B)'`, `A ^ B` and the words and, or, not, xor. Before, the truth table was wrong without a message. An expression with an error now shows a message instead of a table.
+- - Graph Editor reads its own DOT export completely (labels and single nodes were lost), and DOT text with plain names and chains such as `a -- b -- c`. A text that is not a graph no longer replaces your graph.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

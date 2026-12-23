@@ -255,25 +255,31 @@ export async function mount(container, ctx, args = {}) {
   }
 
   /**
-   * Syncs reminders for an event with `ctx.scheduler`.
+   * Sets the reminders of an event for its next occurrence, in place of those set before.
    * @param {CalendarEvent} ev
    */
   async function syncEventReminders(ev) {
-    if (ev.allDay || !ev.reminders?.length) return;
-    const [y, m, d] = ev.startDate.split('-').map((n) => Number.parseInt(n, 10));
-    const [hh, mm] = (ev.startTime || '09:00').split(':').map((n) => Number.parseInt(n, 10));
-    const startMs = new Date(y, m - 1, d, hh || 9, mm || 0, 0).getTime();
-    for (const mins of ev.reminders) {
-      const fireAt = startMs - mins * 60_000;
-      if (fireAt > Date.now()) {
-        await ctx.scheduler.schedule({
-          at: fireAt,
-          title: ev.title,
-          body: `${ev.startDate} ${ev.startTime}${ev.location ? ` · ${ev.location}` : ''}`,
-          command: 'shell.launchApp',
-          args: { appId: 'nexus.calendar', args: { focusDate: ev.startDate, selectEventId: ev.id } },
-        });
-      }
+    await cancelEventReminders(ev.id);
+    const upcoming = expandEventsInRange([ev], formatLocalDate(), '9999-12-31').filter((occ) => !occ.allDay);
+    for (const mins of ev.reminders ?? []) {
+      const fireAt = (/** @type {ExpandedOccurrence} */ occ) =>
+        new Date(`${occ.startDate}T${occ.startTime}`).getTime() - mins * 60_000;
+      const next = upcoming.find((occ) => fireAt(occ) > Date.now());
+      if (!next) continue;
+      await ctx.scheduler.schedule({
+        at: fireAt(next),
+        title: next.title,
+        body: `${next.startDate} ${next.startTime}${next.location ? ` · ${next.location}` : ''}`,
+        command: 'shell.launchApp',
+        args: { appId: 'nexus.calendar', args: { focusDate: next.startDate, selectEventId: ev.id } },
+      });
+    }
+  }
+
+  /** @param {string} eventId */
+  async function cancelEventReminders(eventId) {
+    for (const job of /** @type {any[]} */ (await ctx.scheduler.list())) {
+      if (job.args?.args?.selectEventId === eventId) await ctx.scheduler.cancel(job.id);
     }
   }
 
@@ -732,7 +738,10 @@ export async function mount(container, ctx, args = {}) {
   async function importICS(path) {
     try {
       const imported = parseICS(await ctx.fs.readText(path), 'personal');
-      for (const ev of imported) await eventsCol.put(ev);
+      for (const ev of imported) {
+        await eventsCol.put(ev);
+        if (ev.reminders.length) await syncEventReminders(ev);
+      }
       events = await eventsCol.all();
       ctx.notify({ title: t('appTitle'), body: t('importedCount', { count: imported.length }) });
     } catch (error) {
@@ -1149,6 +1158,7 @@ export async function mount(container, ctx, args = {}) {
               );
               await eventsCol.put(updated);
               events = events.map((ev) => (ev.id === updated.id ? updated : ev));
+              await syncEventReminders(updated);
               renderMain();
             };
             followPointer(onMove, onUp, () => (cardEl.style.top = `${topPx}px`));
@@ -1463,6 +1473,7 @@ export async function mount(container, ctx, args = {}) {
             if (created) {
               await eventsCol.put(created);
               events.push(created);
+              await syncEventReminders(created);
             }
             await syncEventReminders(updated);
             selectOccurrence(null);
@@ -1479,10 +1490,12 @@ export async function mount(container, ctx, args = {}) {
             if (!rawEv.recurrence || scope === 'all') {
               await eventsCol.delete(rawEv.id);
               events = events.filter((e) => e.id !== rawEv.id);
+              await cancelEventReminders(rawEv.id);
             } else {
               const updated = deleteRecurringOccurrence(current(), occ.occurrenceDate, scope);
               await eventsCol.put(updated);
               events = events.map((e) => (e.id === updated.id ? updated : e));
+              await syncEventReminders(updated);
             }
             selectOccurrence(null);
             renderMain();

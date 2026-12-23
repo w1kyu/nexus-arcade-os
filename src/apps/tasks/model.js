@@ -32,7 +32,7 @@ import { formatLocalDate } from '../../ui/dates.js';
  * @property {number} trackedMinutes     logged focus/work time in minutes
  * @property {string[]} attachments      VFS file paths
  * @property {string[]} noteLinks        VFS note paths or note titles
- * @property {{ freq: 'daily' | 'weekly' | 'monthly' | 'yearly', interval?: number, byWeekday?: number[] } | null} recurrence
+ * @property {{ freq: 'daily' | 'weekly' | 'monthly' | 'yearly', interval?: number, byWeekday?: number[], day?: number } | null} recurrence  `day`: see dayOfMonth()
  * @property {number | null} reminderMinutesBefore  e.g. 0 (at due time), 15, 60
  * @property {string | null} schedulerJobId
  * @property {boolean} completed
@@ -312,21 +312,38 @@ export function parseQuickAdd(raw, now = new Date()) {
 }
 
 /**
- * Computes the next due date (`YYYY-MM-DD`) when a recurring task is completed.
+ * The day of the month a task is meant for: `rule.day` when a short month moved the task to its last day.
+ * @param {Date} due
+ * @param {{ day?: number }} rule
+ */
+function dayOfMonth(due, rule) {
+  const isLastDay = addDays(due, 1).getDate() === 1;
+  return isLastDay ? Math.max(due.getDate(), rule.day ?? 0) : due.getDate();
+}
+
+/**
+ * Computes the next due date (`YYYY-MM-DD`) when a recurring task is completed: the first one after today
+ * that keeps the rhythm of the task. A month without the day of the task gives its last day.
  * @param {string | null} currentDueDate
- * @param {{ freq: 'daily' | 'weekly' | 'monthly' | 'yearly', interval?: number }} rule
+ * @param {{ freq: 'daily' | 'weekly' | 'monthly' | 'yearly', interval?: number, day?: number }} rule
  * @param {Date} [now]
  * @returns {string}
  */
 export function nextTaskDueDate(currentDueDate, rule, now = new Date()) {
   const base = currentDueDate ? new Date(`${currentDueDate}T12:00:00`) : now;
   const interval = Math.max(1, rule.interval ?? 1);
-  const next = new Date(base.getTime());
-  if (rule.freq === 'daily') next.setDate(next.getDate() + interval);
-  else if (rule.freq === 'weekly') next.setDate(next.getDate() + interval * 7);
-  else if (rule.freq === 'monthly') next.setMonth(next.getMonth() + interval);
-  else if (rule.freq === 'yearly') next.setFullYear(next.getFullYear() + interval);
-  return formatLocalDate(next);
+  const today = formatLocalDate(now);
+  let next = '';
+  for (let n = interval; next <= today; n += interval) {
+    if (rule.freq === 'daily' || rule.freq === 'weekly') {
+      next = formatLocalDate(addDays(base, rule.freq === 'weekly' ? n * 7 : n));
+    } else {
+      const month = base.getMonth() + (rule.freq === 'yearly' ? n * 12 : n);
+      const lastDay = new Date(base.getFullYear(), month + 1, 0).getDate();
+      next = formatLocalDate(new Date(base.getFullYear(), month, Math.min(dayOfMonth(base, rule), lastDay)));
+    }
+  }
+  return next;
 }
 
 /**
@@ -338,10 +355,12 @@ export function completeTask(item) {
   const now = Date.now();
   Object.assign(item, { completed: true, completedAt: now, status: 'done', updatedAt: now });
   if (!item.recurrence) return null;
+  const due = item.dueDate ? new Date(`${item.dueDate}T12:00:00`) : new Date();
   return {
     ...structuredClone(item),
     id: crypto.randomUUID(),
     dueDate: nextTaskDueDate(item.dueDate, item.recurrence),
+    recurrence: { ...item.recurrence, day: dayOfMonth(due, item.recurrence) },
     completed: false,
     completedAt: null,
     status: 'todo',

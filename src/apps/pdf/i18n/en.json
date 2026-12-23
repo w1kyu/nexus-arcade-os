@@ -31,6 +31,9 @@
   "dialog": {
     "confirmClear": "Clear all loaded pages?",
     "generatedSuccess": "PDF document generated successfully",
-    "errorLoading": "Could not read PDF file"
+    "errorLoading": "Could not read PDF file",
+    "confirmUnsaved": "You have unsaved changes. Continue anyway?",
+    "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed.",
+    "saveFailed": "“{name}” could not be saved."
   }
 }

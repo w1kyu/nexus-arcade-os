@@ -266,3 +266,33 @@ describe('Anthropic: tool use (events and messages as in the Messages API docs)'
     await expect(adapter.chat([{ role: 'user', content: 'Hi' }], options)).rejects.toThrow('Overloaded');
   });
 });
+
+describe('streams of OpenAI-compatible servers and Ollama', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const chat = (create, body) => {
+    vi.stubGlobal('fetch', async () => new Response(body));
+    return create({}).chat([{ role: 'user', content: 'Hi' }], { model: 'm' });
+  };
+
+  it('report an error in the middle of the stream', async () => {
+    const openAi = 'data: {"choices":[{"delta":{"content":"Bin"}}]}\n\ndata: {"error":{"message":"Overloaded"}}\n\n';
+    await expect(chat(createOpenAiAdapter, openAi)).rejects.toThrow('Overloaded');
+    const ollama = '{"message":{"content":"Bin"}}\n{"error":"model runner has stopped"}\n';
+    await expect(chat(createOllamaAdapter, ollama)).rejects.toThrow('model runner has stopped');
+  });
+
+  it('Ollama: keeps every tool call when they come in more than one line', async () => {
+    const line = (name) =>
+      JSON.stringify({ message: { content: '', tool_calls: [{ function: { name, arguments: {} } }] } });
+    const { toolCalls } = await chat(
+      createOllamaAdapter,
+      `${line('open_app')}\n${line('create_task')}\n{"done":true}\n`,
+    );
+    expect(toolCalls?.map((c) => c.function.name)).toEqual(['open_app', 'create_task']);
+  });
+
+  it('OpenAI: keeps the last piece when the stream ends without a line break', async () => {
+    const { text } = await chat(createOpenAiAdapter, 'data: {"choices":[{"delta":{"content":"Hello"}}]}');
+    expect(text).toBe('Hello');
+  });
+});

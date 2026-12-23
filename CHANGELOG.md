@@ -280,6 +280,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - AI settings: the Anthropic provider starts with a current Claude model. Before, it named models that Anthropic has switched off.
 - Terminal: `curl` sends the method (`-X`), the headers (`-H`) and the data (`-d`) that you type, and says so when it does not know an option. Before, it left them out without a word and could even take the data for the address.
 - HTTP Client and `curl`: an address without http:// or https://, or with a variable that has no value, is an error. Before, the start page of Nexus came back as the answer.
+- Assistant: when an OpenAI-compatible server or Ollama reports an error in the middle of an answer, you see the error; before, the answer only looked complete. Several actions that Ollama asks for in one answer all arrive; before, only the last one did.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -145,6 +145,14 @@ describe('window manager workspaces', () => {
     expect(events).toContainEqual({ index: 2, previous: 3 });
   });
 
+  it('tells the top bar when another workspace than the current one is removed', () => {
+    const { wm, events } = setup();
+    events.length = 0;
+    removeWorkspace(wm);
+    expect(wm.workspaces).toHaveLength(3);
+    expect(events).toEqual([{ index: 0, previous: 0 }]);
+  });
+
   it('removing the current, empty workspace focuses the top window of the new one', async () => {
     const { wm, lifecycle } = setup();
     wm.switchWorkspace(2);

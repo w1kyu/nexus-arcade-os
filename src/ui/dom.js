@@ -133,6 +133,21 @@ export function replace(el, ...children) {
   return el;
 }
 
+/**
+ * Like `replace` for a list of buttons with a `data-key`: the keyboard focus stays on the same button,
+ * or goes to the one in its place when it is gone.
+ * @param {Element} el @param {...(Node | string)} children
+ */
+export function replaceKeepFocus(el, ...children) {
+  const buttons = () => /** @type {HTMLElement[]} */ ([...el.querySelectorAll('button')]);
+  const focused = /** @type {HTMLElement} */ (document.activeElement);
+  const index = buttons().indexOf(focused);
+  replace(el, ...children);
+  if (index === -1) return;
+  const now = buttons();
+  (now.find((b) => b.dataset.key === focused.dataset.key) ?? now[index] ?? now.at(-1))?.focus({ preventScroll: true });
+}
+
 /** Keeps a box inside the viewport. @param {number} x @param {number} y @param {number} w @param {number} h @param {number} [margin] */
 export function clampToViewport(x, y, w, h, margin = 4) {
   const vw = window.innerWidth;

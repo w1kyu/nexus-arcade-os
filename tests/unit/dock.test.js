@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Dock state edits: drag-to-reorder and "Ungroup" must keep apps the dock does not show
 // (in a folder, or disabled in App Center).
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEventBus } from '../../src/kernel/bus.js';
 import { createDock } from '../../src/shell/dock.js';
 
@@ -42,7 +42,7 @@ function setup({ pinned, dockFolders = [], disabled = [] }) {
   document.body.append(chrome);
   const wm = { list: () => [], current: 0, focusedId: () => null, get: () => undefined, relayout() {} };
   const dock = createDock(/** @type {any} */ ({ system: () => sys, t: (k) => k, wm, session, layers: { chrome } }));
-  return { dock, session };
+  return { dock, session, bus, wm };
 }
 
 /** Lays out the dock buttons left to right, 60 px apart (jsdom has no layout). */
@@ -88,5 +88,25 @@ describe('dock', () => {
     /** @type {HTMLElement} */ (ungroup).click();
     expect(session.data.dockFolders).toEqual([]);
     expect(session.data.pinned).toEqual(['a', 'x', 'off', 'y']);
+  });
+
+  it('keeps the keyboard focus and a started click when a window changes', async () => {
+    const { bus, dock } = setup({ pinned: ['a', 'b'] });
+    const button = () => /** @type {HTMLElement} */ (document.querySelector('[data-app="b"]'));
+    const old = button();
+    old.focus();
+    bus.emit('window:changed', { id: 'w' });
+    expect(button()).not.toBe(old);
+    expect(document.activeElement).toBe(button());
+
+    // jsdom has no :active: stand in for a mouse button that is down on the dock.
+    let down = true;
+    const list = /** @type {HTMLElement} */ (dock.element.querySelector('.nx-dock-list'));
+    list.matches = (/** @type {string} */ s) => s === ':active' && down;
+    const pressed = button();
+    bus.emit('window:changed', { id: 'w' });
+    expect(button()).toBe(pressed);
+    down = false;
+    await vi.waitFor(() => expect(button()).not.toBe(pressed));
   });
 });

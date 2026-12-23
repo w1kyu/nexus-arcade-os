@@ -1,7 +1,7 @@
 // @ts-check
 // Dock: pinned apps plus running ones, with running dots, badges, progress bars, previews of
 // multiple windows, a context menu, drag-to-reorder, hover magnification and auto-hide.
-import { capturePointer, h, replace } from '../ui/dom.js';
+import { capturePointer, h, replaceKeepFocus } from '../ui/dom.js';
 import { attachContextMenu } from '../ui/menu.js';
 import { openPopover } from '../ui/overlay.js';
 import { appIcon } from './app-icon.js';
@@ -177,7 +177,14 @@ export function createDock(shell) {
     );
   }
 
+  let renderTimer = 0;
   function render() {
+    clearTimeout(renderTimer);
+    // Replacing a button between pointerdown and pointerup would lose its click.
+    if (list.matches(':active')) {
+      renderTimer = window.setTimeout(render, 60);
+      return;
+    }
     const folders = (session.data.dockFolders ?? [])
       .map((f) => ({ ...f, apps: f.apps.filter((id) => sys.registry.isEnabled(id)) }))
       .filter((f) => f.apps.length > 0);
@@ -205,7 +212,7 @@ export function createDock(shell) {
           type: 'button',
           'aria-label': wins.length ? t('shell.dockRunning', { app: name, count: wins.length }) : name,
           'data-tooltip': name,
-          dataset: { app: appId },
+          dataset: { app: appId, key: appId },
           onclick: () => activate(appId),
           onauxclick: (/** @type {MouseEvent} */ e) => e.button === 1 && void shell.launch(appId),
         },
@@ -286,7 +293,7 @@ export function createDock(shell) {
           type: 'button',
           'aria-label': folder.name,
           'data-tooltip': folder.name,
-          dataset: { folder: folder.id },
+          dataset: { folder: folder.id, key: `folder:${folder.id}` },
           onclick: () => showFolderPopover(folder, btn),
         },
         tile,
@@ -335,7 +342,7 @@ export function createDock(shell) {
       return h('li', { role: 'none' }, btn);
     };
 
-    replace(
+    replaceKeepFocus(
       list,
       ...pinned
         .map((id) => item(id, true))
@@ -356,6 +363,7 @@ export function createDock(shell) {
           {
             class: 'nx-dock-item nx-dock-apps',
             type: 'button',
+            dataset: { key: 'launcher' },
             'aria-label': t('shell.launcher'),
             'data-tooltip': t('shell.launcher'),
             onclick: () => shell.ui.launcher?.toggle(),

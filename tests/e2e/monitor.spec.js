@@ -35,7 +35,8 @@ test.describe('system monitor', () => {
     const explorerRow = table.locator('tr[data-window^="nexus.files"]');
     await expect(explorerRow).toBeVisible();
     await expect(explorerRow.locator('td').nth(3)).toContainText('%');
-    await explorerRow.getByTestId('end-task').click();
+    // A slow click counts too, although the list is drawn again every second.
+    await explorerRow.getByTestId('end-task').click({ delay: 1500 });
     await expect(page.locator('.nx-windows [data-testid="files"]')).toHaveCount(0);
     await expect(explorerRow).toHaveCount(0);
 

@@ -63,7 +63,8 @@ describe('Exam Planner Model', () => {
     };
 
     const plan = generateStudyPlan(exam, now);
-    expect(plan.length).toBeGreaterThan(0);
+    expect(plan.map((day) => day.date)).toEqual(['2026-11-10', '2026-11-11', '2026-11-12']);
+    expect(generateStudyPlan(exam, new Date('2026-11-10T00:30:00'))[0].date).toBe('2026-11-10');
     const scheduledTopics = plan.flatMap((p) => p.topics);
     expect(scheduledTopics.length).toBe(3);
   });

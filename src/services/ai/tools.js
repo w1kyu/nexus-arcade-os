@@ -327,10 +327,9 @@ export async function executeToolCall(ctx, toolName, args) {
       }
 
       case 'create_task': {
-        // Broadcast task creation or write to config snapshot
-        ctx.events.emit('tasks:create-from-note', {
+        await ctx.commands.execute('tasks.create', {
           title: args.title,
-          priority: args.priority || 'medium',
+          priority: args.priority,
           dueDate: args.dueDate,
         });
         return {

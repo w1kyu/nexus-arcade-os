@@ -178,24 +178,8 @@ export async function mount(container, ctx, args = {}) {
     state.journalNote = '';
 
     if (state.selectedTaskId) {
-      ctx.events.emit('focus:logged', { taskId: state.selectedTaskId, minutes });
-      // Also update tasks-snapshot.json in case Tasks isn't open right now
-      try {
-        const snapPath = joinPath(String(ctx.fs.home), '.config/tasks-snapshot.json');
-        if (await ctx.fs.exists(snapPath)) {
-          const parsed = JSON.parse(await ctx.fs.readText(snapPath));
-          if (Array.isArray(parsed.tasks)) {
-            for (const tk of parsed.tasks) {
-              if (tk.id === state.selectedTaskId) {
-                tk.trackedMinutes = (tk.trackedMinutes || 0) + minutes;
-              }
-            }
-            await ctx.fs.writeFile(snapPath, JSON.stringify(parsed));
-          }
-        }
-      } catch {
-        // ignore
-      }
+      // Without Tasks (hidden in the App Center) the session itself is still saved.
+      await ctx.commands.execute('tasks.track', { taskId: state.selectedTaskId, minutes }).catch(() => {});
     }
   }
 

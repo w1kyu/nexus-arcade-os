@@ -39,7 +39,9 @@ function describe(m, isPlugin = false) {
     keywords: m.keywords ?? [],
     permissions: m.permissions ?? [],
     handles: m.handles ?? [],
-    commands: (m.commands ?? []).map((c) => ({ id: c.id, title: c.title, shortcut: c.shortcut })),
+    commands: (m.commands ?? [])
+      .filter((c) => !c.hidden)
+      .map((c) => ({ id: c.id, title: c.title, shortcut: c.shortcut })),
     settings: m.settings ?? [],
     collections: Object.keys(m.storage?.collections ?? {}),
     terminal: m.terminal ?? [],

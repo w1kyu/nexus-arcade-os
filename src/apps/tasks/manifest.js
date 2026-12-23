@@ -34,6 +34,8 @@ export default {
   },
   commands: [
     { id: 'tasks.new', title: { en: 'New task', de: 'Neue Aufgabe' }, icon: 'checklist', shortcut: 'Mod+Alt+K' },
+    { id: 'tasks.create', title: { en: 'Add a task', de: 'Aufgabe hinzufügen' }, hidden: true },
+    { id: 'tasks.track', title: { en: 'Log time on a task', de: 'Zeit für eine Aufgabe erfassen' }, hidden: true },
   ],
   terminal: [
     {

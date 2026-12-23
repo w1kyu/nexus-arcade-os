@@ -3,6 +3,21 @@ import { describe, expect, it } from 'vitest';
 import { VisualizerEngine, renderPseudocodePanel, renderVisualizerControls } from '../../src/ui/visualizer/engine.js';
 
 describe('Shared Visualizer Engine', () => {
+  it('Reset brings back values that JSON cannot hold', () => {
+    let state = { costs: new Map([['a', Infinity]]) };
+    const engine = new VisualizerEngine({
+      getSnapshot: () => state,
+      restoreSnapshot: (snap) => (state = snap),
+    });
+    engine.init(function* () {
+      state.costs.set('a', 1);
+      yield {};
+    });
+    engine.stepForward();
+    engine.reset();
+    expect(state.costs.get('a')).toBe(Infinity);
+  });
+
   it('steps forward and backward through a generator with counters and snapshots', () => {
     let state = [3, 1, 2];
 

@@ -1,14 +1,13 @@
 // @ts-check
-import { h, icon } from '../../ui/dom.js';
+import { escapeHtml, h, icon } from '../../ui/dom.js';
 import {
   VisualizerEngine,
   exportPng,
   exportSvg,
-  loadStateFromVfs,
   renderPseudocodePanel,
   renderVisualizerControls,
-  saveStateToVfs,
 } from '../../ui/visualizer/engine.js';
+import { createLabDocument } from '../../ui/visualizer/lab-document.js';
 import {
   BinaryHeapModel,
   CircularBufferModel,
@@ -22,18 +21,40 @@ import {
 } from './structures.js';
 import './styles.css';
 
+/** Every structure with its empty model and the values it starts with. @type {Record<string, { create: () => any, sample: any[] }>} */
+const STRUCTURES = {
+  array: { create: () => new DynamicArrayModel(4), sample: [12, 45, 78] },
+  stack: { create: () => new StackModel(), sample: [10, 20, 30] },
+  queue: { create: () => new QueueModel(), sample: [15, 25, 35] },
+  circular: { create: () => new CircularBufferModel(6), sample: [1, 2, 3] },
+  slist: { create: () => new LinkedListModel(false), sample: [7, 14, 21] },
+  dlist: { create: () => new LinkedListModel(true), sample: [7, 14, 21] },
+  bst: { create: () => new TreeModel(false), sample: [50, 25, 75, 10, 30, 60, 90] },
+  avl: { create: () => new TreeModel(true), sample: [50, 25, 75, 10, 30, 60, 90] },
+  heap: { create: () => new BinaryHeapModel('max'), sample: [60, 40, 50, 10, 30, 20] },
+  hash: { create: () => new HashTableModel('chaining', 7), sample: [12, 19, 26, 8, 15] },
+  trie: { create: () => new TrieModel(), sample: ['cat', 'car', 'cart', 'dog'] },
+};
+const WORDS = ['cat', 'car', 'cart', 'dog', 'dot', 'tea', 'ten', 'tent', 'sun', 'sung'];
+
+/** The method of a model that adds a value. @param {any} model */
+const insertName = (model) => ['insert', 'push', 'enqueue', 'insertTail'].find((name) => model[name]) ?? '';
+
 /** @type {import('../../kernel/types').AppModule['mount']} */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
 
   let currentStructureKey = 'avl';
-  let activeModel = new TreeModel(true);
+  /** @type {any} */
+  let activeModel = STRUCTURES.avl.create();
 
   let explanationLog = '';
   let activeElement = null;
 
   const engine = new VisualizerEngine({
     defaultSpeed: 150,
+    getSnapshot: () => ({ ...activeModel }),
+    restoreSnapshot: (snapshot) => Object.assign(activeModel, snapshot),
     onStep: (step) => {
       if (step.message) explanationLog = step.message;
       activeElement = step;
@@ -85,6 +106,8 @@ export async function mount(container, ctx) {
 
   const deleteBtn = h('button', { class: 'nx-cs-btn' }, t('controls.delete'));
   deleteBtn.addEventListener('click', () => {
+    // A stack, a queue and a heap give out one fixed value.
+    if (!activeModel.delete) return runCommand('delete', '');
     const val = prompt('Enter value / index to delete:');
     if (val !== null && val.trim()) runCommand('delete', val.trim());
   });
@@ -97,7 +120,10 @@ export async function mount(container, ctx) {
 
   const randomBtn = h('button', { class: 'nx-cs-btn' }, t('controls.random'));
   randomBtn.addEventListener('click', () => {
-    populateRandom();
+    const { sample } = STRUCTURES[currentStructureKey];
+    const pool = currentStructureKey === 'trie' ? WORDS : Array.from({ length: 90 }, (_, i) => i + 10);
+    const shuffled = pool.map((value) => ({ value, order: Math.random() })).sort((a, b) => a.order - b.order);
+    fill(shuffled.slice(0, sample.length).map(({ value }) => value));
   });
 
   const clearBtn = h(
@@ -106,34 +132,15 @@ export async function mount(container, ctx) {
     icon('trash', { size: 14 }),
   );
   clearBtn.addEventListener('click', () => {
-    switchStructure(currentStructureKey);
+    fill([]);
   });
 
   // Save / Load / Export
   const saveBtn = h('button', { class: 'nx-cs-btn', title: t('controls.save') }, icon('download', { size: 14 }));
-  saveBtn.addEventListener('click', async () => {
-    const filename = `ds_${currentStructureKey}_${Date.now()}.csstate`;
-    await saveStateToVfs(ctx.fs, `${ctx.fs.home}/Documents/${filename}`, {
-      type: currentStructureKey,
-      model: activeModel,
-    });
-    ctx.notify({ title: t('app.title'), message: `Saved ${filename}` });
-  });
+  saveBtn.addEventListener('click', () => doc.save());
 
   const loadBtn = h('button', { class: 'nx-cs-btn', title: t('controls.load') }, icon('folder-open', { size: 14 }));
-  loadBtn.addEventListener('click', async () => {
-    const path = prompt('Enter VFS path to load state:', `${ctx.fs.home}/Documents/ds_state.csstate`);
-    if (!path) return;
-    try {
-      const data = await loadStateFromVfs(ctx.fs, path);
-      if (data && data.type) {
-        structSelect.value = data.type;
-        switchStructure(data.type);
-      }
-    } catch (err) {
-      alert(`Load failed: ${err}`);
-    }
-  });
+  loadBtn.addEventListener('click', () => doc.load());
 
   const exportPngBtn = h(
     'button',
@@ -141,14 +148,17 @@ export async function mount(container, ctx) {
     icon('camera', { size: 14 }),
   );
   exportPngBtn.addEventListener('click', () => {
-    exportPng(displayArea, `${currentStructureKey}.png`, ctx.fs);
+    doc.run(() => exportPng(displayArea, `${currentStructureKey}.png`, ctx.fs));
   });
 
   const exportSvgBtn = h('button', { class: 'nx-cs-btn', title: t('controls.exportSvg') }, icon('image', { size: 14 }));
   exportSvgBtn.addEventListener('click', () => {
     const svgEl = displayArea.querySelector('svg');
-    if (svgEl) exportSvg(svgEl, `${currentStructureKey}.svg`, ctx.fs);
-    else exportPng(displayArea, `${currentStructureKey}.png`, ctx.fs);
+    doc.run(() =>
+      svgEl
+        ? exportSvg(svgEl, `${currentStructureKey}.svg`, ctx.fs)
+        : exportPng(displayArea, `${currentStructureKey}.png`, ctx.fs),
+    );
   });
 
   controlsRow.append(
@@ -224,110 +234,72 @@ export async function mount(container, ctx) {
   root.append(header, cliBar, engineToolbar, main);
   container.append(root);
 
-  function switchStructure(type) {
+  // The values are quick to type again, so nothing is asked before they are replaced.
+  const doc = createLabDocument(ctx, {
+    disposable: true,
+    suggestedName: () => `ds_${currentStructureKey}.csstate`,
+    get: () => ({ type: currentStructureKey, model: activeModel }),
+    set: (data) => {
+      const model = Object.hasOwn(STRUCTURES, data?.type) && STRUCTURES[data.type].create();
+      if (!model || Object.keys(model).some((key) => typeof data.model?.[key] !== typeof model[key])) return false;
+      const before = { key: currentStructureKey, model: activeModel };
+      try {
+        show(data.type, Object.assign(model, data.model));
+      } catch {
+        show(before.key, before.model); // the values in the file cannot be drawn
+        return false;
+      }
+    },
+  });
+
+  /** Shows a model and forgets the steps of the one before. */
+  function show(/** @type {string} */ type, /** @type {any} */ model, log = '') {
     currentStructureKey = type;
-    if (type === 'array') activeModel = new DynamicArrayModel(4);
-    else if (type === 'stack') activeModel = new StackModel();
-    else if (type === 'queue') activeModel = new QueueModel();
-    else if (type === 'circular') activeModel = new CircularBufferModel(6);
-    else if (type === 'slist') activeModel = new LinkedListModel(false);
-    else if (type === 'dlist') activeModel = new LinkedListModel(true);
-    else if (type === 'bst') activeModel = new TreeModel(false);
-    else if (type === 'avl') activeModel = new TreeModel(true);
-    else if (type === 'heap') activeModel = new BinaryHeapModel('max');
-    else if (type === 'hash') activeModel = new HashTableModel('chaining', 7);
-    else if (type === 'trie') activeModel = new TrieModel();
-
-    populateRandom();
-  }
-
-  function populateRandom() {
-    if (currentStructureKey === 'array') {
-      const arr = [12, 45, 78];
-      activeModel = new DynamicArrayModel(4);
-      for (const x of arr) {
-        const g = activeModel.insert(x);
-        while (!g.next().done);
-      }
-    } else if (currentStructureKey === 'stack') {
-      activeModel = new StackModel();
-      for (const x of [10, 20, 30]) {
-        const g = activeModel.push(x);
-        while (!g.next().done);
-      }
-    } else if (currentStructureKey === 'queue') {
-      activeModel = new QueueModel();
-      for (const x of [15, 25, 35]) {
-        const g = activeModel.enqueue(x);
-        while (!g.next().done);
-      }
-    } else if (currentStructureKey === 'circular') {
-      activeModel = new CircularBufferModel(6);
-      for (const x of [1, 2, 3]) {
-        const g = activeModel.enqueue(x);
-        while (!g.next().done);
-      }
-    } else if (currentStructureKey === 'slist' || currentStructureKey === 'dlist') {
-      activeModel = new LinkedListModel(currentStructureKey === 'dlist');
-      for (const x of [7, 14, 21]) {
-        const g = activeModel.insertTail(x);
-        while (!g.next().done);
-      }
-    } else if (currentStructureKey === 'bst' || currentStructureKey === 'avl') {
-      activeModel = new TreeModel(currentStructureKey === 'avl');
-      for (const x of [50, 25, 75, 10, 30, 60, 90]) {
-        const g = activeModel.insert(x);
-        while (!g.next().done);
-      }
-    } else if (currentStructureKey === 'heap') {
-      activeModel = new BinaryHeapModel('max');
-      for (const x of [60, 40, 50, 10, 30, 20]) {
-        const g = activeModel.insert(x);
-        while (!g.next().done);
-      }
-    } else if (currentStructureKey === 'hash') {
-      activeModel = new HashTableModel('chaining', 7);
-      for (const x of [12, 19, 26, 8, 15]) {
-        const g = activeModel.insert(x);
-        while (!g.next().done);
-      }
-    } else if (currentStructureKey === 'trie') {
-      activeModel = new TrieModel();
-      for (const w of ['cat', 'car', 'cart', 'dog']) {
-        const g = activeModel.insert(w);
-        while (!g.next().done);
-      }
-    }
-
-    explanationLog = 'Initialized with sample values.';
+    structSelect.value = type;
+    activeModel = model;
+    explanationLog = log;
+    activeElement = null;
+    engine.init(function* () {});
     updateInfo();
+    pseudoPanel.update();
     renderDisplay();
   }
 
-  function runCommand(op, arg) {
-    const num = Number(arg);
-    const val = isNaN(num) ? arg : num;
-    let gen = null;
+  /** Fills an empty structure. @param {any[]} values */
+  function fill(values, log = '') {
+    const model = STRUCTURES[currentStructureKey].create();
+    for (const value of values) Array.from(model[insertName(model)](value));
+    show(currentStructureKey, model, log);
+  }
 
-    if (op === 'insert' || op === 'push' || op === 'enqueue') {
-      if (activeModel.insert) gen = activeModel.insert(val);
-      else if (activeModel.push) gen = activeModel.push(val);
-      else if (activeModel.enqueue) gen = activeModel.enqueue(val);
-      else if (activeModel.insertTail) gen = activeModel.insertTail(val);
-    } else if (op === 'delete' || op === 'pop' || op === 'dequeue') {
-      if (activeModel.delete) gen = activeModel.delete(val);
-      else if (activeModel.pop) gen = activeModel.pop();
-      else if (activeModel.dequeue) gen = activeModel.dequeue();
-    } else if (op === 'search') {
-      if (activeModel.search) gen = activeModel.search(val);
-    } else if (op === 'extract') {
-      if (activeModel.extract) gen = activeModel.extract();
-    }
+  function switchStructure(/** @type {string} */ type) {
+    currentStructureKey = type;
+    fill(STRUCTURES[type].sample, 'Initialized with sample values.');
+  }
 
-    if (gen) {
-      engine.init(() => gen);
-      engine.play();
-    }
+  function runCommand(/** @type {string} */ op, /** @type {string} */ arg) {
+    // Finish the operation that still plays, or its result would be lost.
+    if (engine.isPlaying || engine.currentIndex >= 0) while (engine.stepForward());
+
+    let name = '';
+    if (op === 'insert' || op === 'push' || op === 'enqueue') name = insertName(activeModel);
+    else if (op === 'delete' || op === 'pop' || op === 'dequeue')
+      name = ['delete', 'pop', 'dequeue', 'extract'].find((method) => activeModel[method]) ?? '';
+    else if (op === 'search' || op === 'extract') name = op;
+
+    const explain = (/** @type {string} */ key) => {
+      explanationLog = t(key, { command: op });
+      updateInfo();
+    };
+    if (!name || !activeModel[name]) return explain('controls.unsupported');
+
+    const takesText = currentStructureKey === 'trie' || currentStructureKey === 'hash';
+    const val = currentStructureKey === 'trie' || !arg || isNaN(Number(arg)) ? arg : Number(arg);
+    const needsValue = !['pop', 'dequeue', 'extract'].includes(name);
+    if (needsValue && (val === '' || (!takesText && typeof val !== 'number'))) return explain('controls.needsValue');
+
+    engine.init(() => activeModel[name](val));
+    engine.play();
   }
 
   function handleCliCommand(cmd) {
@@ -347,7 +319,7 @@ export async function mount(container, ctx) {
     infoContent.innerHTML = `
       <div><strong>${t(`structures.${currentStructureKey}`)}</strong></div>
       <div>${sizeText}</div>
-      <div style="margin-top:8px;color:var(--accent)">${explanationLog}</div>
+      <div style="margin-top:8px;color:var(--accent)">${escapeHtml(explanationLog)}</div>
     `;
   }
 
@@ -612,10 +584,10 @@ export async function mount(container, ctx) {
   }
 
   switchStructure(currentStructureKey);
+  doc.restore(args?.restoredState);
+  engine.subscribe(() => doc.changed());
 
-  return () => {
-    engine.pause();
-  };
+  return { saveState: doc.saveState, unmount: () => engine.pause() };
 }
 
 export const commands = {

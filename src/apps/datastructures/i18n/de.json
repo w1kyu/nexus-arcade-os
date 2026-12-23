@@ -16,7 +16,9 @@
     "save": "Zustand speichern",
     "load": "Zustand laden",
     "exportPng": "PNG exportieren",
-    "exportSvg": "SVG exportieren"
+    "exportSvg": "SVG exportieren",
+    "unsupported": "„{command}“ funktioniert mit dieser Struktur nicht.",
+    "needsValue": "„{command}“ braucht einen Wert, zum Beispiel: {command} 42"
   },
   "structures": {
     "array": "Dynamisches Array",

@@ -69,6 +69,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Code shows the names of files, tabs and console lines; before, these were blank. New Web Project makes a new folder each time, and New File refuses a name that is taken; before, both emptied or replaced the file that was there. Delete works and moves the file to the trash. The live preview loads the CSS, scripts and images of the page. A failed save is reported.
 - - Logic Circuit Lab reads the expressions of its own help page: `AB + C'`, `(A+B)'`, `A ^ B` and the words and, or, not, xor. Before, the truth table was wrong without a message. An expression with an error now shows a message instead of a table.
 - - Graph Editor reads its own DOT export completely (labels and single nodes were lost), and DOT text with plain names and chains such as `a -- b -- c`. A text that is not a graph no longer replaces your graph.
+- - Data Structures Visualizer: Load brings back the saved values (before, only the kind of structure), Clear empties the structure, Random uses random values, Step back and Reset undo the operation, and a new command no longer cancels the one that still plays. A command that does not work with the structure says so.
+- - The CS labs (Sorting, Pathfinding, Turing Machine, Automata, Circuits, Graph Editor, CPU Lab) ask before a changed machine, grid, circuit, graph or program is replaced or closed, bring it back after a reload, and save and open with the normal file dialogs. A failed save or export is reported. Step back and Reset show the exact earlier state; before, Pathfinding lost its walls and the Turing Machine its tape.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

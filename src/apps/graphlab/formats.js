@@ -9,55 +9,68 @@
 export function exportToDot(nodes, edges, directed = false) {
   const op = directed ? '->' : '--';
   const type = directed ? 'digraph' : 'graph';
+  const quote = (/** @type {unknown} */ text) => `"${String(text).replace(/["\\]/g, '\\$&')}"`;
   const lines = [`${type} G {`];
   for (const n of nodes) {
-    lines.push(`  "${n.id}" [label="${n.label || n.id}"];`);
+    lines.push(`  ${quote(n.id)} [label=${quote(n.label || n.id)}];`);
   }
   for (const e of edges) {
     const weightAttr = e.weight !== undefined ? ` [weight=${e.weight}, label="${e.weight}"]` : '';
-    lines.push(`  "${e.from}" ${op} "${e.to}"${weightAttr};`);
+    lines.push(`  ${quote(e.from)} ${op} ${quote(e.to)}${weightAttr};`);
   }
   lines.push('}');
   return lines.join('\n');
 }
+
+const DOT_ID = String.raw`(?:"(?:[^"\\]|\\.)*"|-?[\p{L}\p{N}_.]+)`;
+/** `name = value` and `subgraph name` are skipped; everything else is a node or a chain of edges. */
+const DOT_STATEMENT = new RegExp(
+  String.raw`${DOT_ID}\s*=\s*${DOT_ID}|\bsubgraph\s+${DOT_ID}|(${DOT_ID}(?:\s*(?:->|--)\s*${DOT_ID})*)\s*(?:\[([^\]]*)\])?`,
+  'gu',
+);
+
+/** @param {string} id */
+const unquote = (id) => (id.startsWith('"') ? id.slice(1, -1).replace(/\\(.)/g, '$1') : id);
 
 /**
  * Parses simple Graphviz DOT format string.
  * @param {string} dotStr
  */
 export function parseDot(dotStr) {
-  const directed = /^\s*digraph/i.test(dotStr);
+  const text = dotStr.replace(/\/\*[\s\S]*?\*\/|^\s*(?:\/\/|#).*$/gm, '');
+  const head = text.match(/^\s*(?:strict\s+)?(di)?graph\b[^{]*\{/i);
+  const directed = Boolean(head?.[1]);
   const nodes = [];
   const edges = [];
   const nodeMap = new Map();
 
-  const edgeRegex = /"([^"]+)"\s*(?:->|--)\s*"([^"]+)"(?:\s*\[([^\]]*)\])?/g;
-  let match;
-  let edgeId = 1;
+  const addNode = (/** @type {string} */ id) => {
+    if (!nodeMap.has(id)) {
+      const n = { id, label: id, x: 100 + nodes.length * 40, y: 100 + (nodes.length % 5) * 40 };
+      nodes.push(n);
+      nodeMap.set(id, n);
+    }
+    return nodeMap.get(id);
+  };
 
-  while ((match = edgeRegex.exec(dotStr)) !== null) {
-    const from = match[1];
-    const to = match[2];
-    const attrs = match[3] || '';
-    let weight = 1;
+  for (const [, chain, attrs = ''] of text.slice(head?.[0].length ?? 0).matchAll(DOT_STATEMENT)) {
+    if (!chain || /^(?:graph|node|edge|subgraph)$/i.test(chain)) continue; // default attributes
+    const ids = (chain.match(new RegExp(DOT_ID, 'gu')) ?? []).map(unquote);
+    ids.forEach(addNode);
+    if (ids.length === 1) {
+      const label = attrs.match(new RegExp(String.raw`\blabel\s*=\s*(${DOT_ID})`, 'u'));
+      if (label) addNode(ids[0]).label = unquote(label[1]);
+      continue;
+    }
     const wMatch = attrs.match(/(?:weight|label)\s*=\s*"?(-?\d+(?:\.\d+)?)"?/);
-    if (wMatch) weight = Number(wMatch[1]);
-
-    if (!nodeMap.has(from)) {
-      const n = { id: from, label: from, x: 100 + nodes.length * 40, y: 100 + (nodes.length % 5) * 40 };
-      nodes.push(n);
-      nodeMap.set(from, n);
+    const weight = wMatch ? Number(wMatch[1]) : 1;
+    for (let i = 1; i < ids.length; i++) {
+      edges.push({ id: `e${edges.length + 1}`, from: ids[i - 1], to: ids[i], weight });
     }
-    if (!nodeMap.has(to)) {
-      const n = { id: to, label: to, x: 100 + nodes.length * 40, y: 100 + (nodes.length % 5) * 40 };
-      nodes.push(n);
-      nodeMap.set(to, n);
-    }
-
-    edges.push({ id: `e${edgeId++}`, from, to, weight });
   }
 
-  return { nodes, edges, directed };
+  // Plain text without a graph around it is not a graph.
+  return head || edges.length ? { nodes, edges, directed } : { nodes: [], edges: [], directed };
 }
 
 /**

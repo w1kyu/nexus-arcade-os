@@ -155,6 +155,23 @@ describe('Graph Algorithms & Formats', () => {
     expect(matrix).toContain('1');
   });
 
+  it('reads back its own DOT text and one with plain names, chains and default attributes', () => {
+    const nodes = [
+      { id: 'n1', label: 'The "A"', x: 0, y: 0 },
+      { id: 'n2', label: 'Alone', x: 0, y: 0 },
+    ];
+    expect(parseDot(exportToDot(nodes, [], true))).toMatchObject({
+      directed: true,
+      nodes: nodes.map(({ id, label }) => ({ id, label })),
+    });
+
+    const parsed = parseDot('strict digraph Map {\n  rankdir=LR; node [shape=box];\n  a -> b -> c [weight=4]; d }');
+    expect(parsed.directed).toBe(true);
+    expect(parsed.nodes.map((n) => n.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(parsed.edges.map((e) => `${e.from}${e.to}${e.weight}`)).toEqual(['ab4', 'bc4']);
+    expect(parseDot('hello world').nodes).toEqual([]);
+  });
+
   it('has complete metadata for all graph algorithms', () => {
     for (const [, meta] of Object.entries(GRAPH_ALGORITHMS)) {
       expect(meta.name.en).toBeTruthy();

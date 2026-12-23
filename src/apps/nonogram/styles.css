@@ -118,6 +118,7 @@
 
 /* Grid Cells */
 .nx-ng-grid {
+  touch-action: none;
   display: grid;
   background: var(--bg);
 }

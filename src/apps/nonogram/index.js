@@ -1,6 +1,6 @@
 // @ts-check
 import { createGameShell, formatTime, gsButton, gsSelect, gsStat } from '../../games/engine/index.js';
-import { h } from '../../ui/dom.js';
+import { capturePointer, h } from '../../ui/dom.js';
 import { BUNDLED_PUZZLES, computeLineClues, generateProceduralPuzzle, isSolvable } from './puzzles.js';
 import './styles.css';
 
@@ -33,13 +33,14 @@ export async function mount(container, ctx) {
   let userGrid = [];
   /** @type {'fill' | 'cross'} */
   let activeTool = 'fill';
-  /** @type {'fill' | 'cross'} The tool of the running drag: the right button always crosses */
-  let dragTool = 'fill';
+  /** @type {number | null} What the running drag puts into each cell, null without a drag */
+  let dragValue = null;
+  /** The last cell of the drag, "row,column" */
+  let dragCell = '';
   let penaltyEnabled = false;
   let errorCount = 0;
   let elapsedSeconds = 0;
   let stopTimer = () => {};
-  let isMouseDown = false;
   let isGameOver = false;
 
   /** @type {number[][][]} */
@@ -106,8 +107,35 @@ export async function mount(container, ctx) {
 
   root.append(topBar, stageEl);
 
-  // Mouse drag listeners
-  window.addEventListener('mouseup', () => (isMouseDown = false), { signal: ctx.signal });
+  // Mouse and touch: the first cell decides if the drag fills, crosses or clears
+  const cellOf = (/** @type {Element | null} */ el) => /** @type {HTMLElement | null} */ (el?.closest('.nx-ng-cell'));
+  boardEl.addEventListener('pointerdown', (e) => {
+    const cell = cellOf(/** @type {Element} */ (e.target));
+    if (!cell || isGameOver) return;
+    const value = e.button === 2 || activeTool === 'cross' ? CELL_CROSSED : CELL_FILLED;
+    dragValue = userGrid[Number(cell.dataset.row)][Number(cell.dataset.col)] === value ? CELL_EMPTY : value;
+    dragCell = '';
+    capturePointer(boardEl, e.pointerId);
+    dragTo(cell);
+  });
+  boardEl.addEventListener('pointermove', (e) => {
+    if (dragValue !== null) dragTo(cellOf(document.elementFromPoint(e.clientX, e.clientY)));
+  });
+  // Without this, Chrome ignores a tap on a button directly after a fast drag
+  boardEl.addEventListener('touchmove', (e) => dragValue !== null && e.preventDefault(), { passive: false });
+  const endDrag = () => (dragValue = null);
+  boardEl.addEventListener('pointerup', endDrag);
+  boardEl.addEventListener('pointercancel', endDrag);
+  boardEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  function dragTo(/** @type {HTMLElement | null} */ cell) {
+    if (!cell || !boardEl.contains(cell) || isGameOver) return;
+    const [r, c] = [Number(cell.dataset.row), Number(cell.dataset.col)];
+    const key = `${r},${c}`;
+    if (key === dragCell) return;
+    dragCell = key;
+    if (userGrid[r][c] !== dragValue) applyCellAction(r, c, /** @type {number} */ (dragValue));
+  }
 
   function setTool(tool) {
     activeTool = tool;
@@ -153,9 +181,10 @@ export async function mount(container, ctx) {
   function undo() {
     if (!history.length || isGameOver) return;
     userGrid = history.pop() || userGrid;
-    renderBoard();
+    updateBoard();
   }
 
+  /** Builds the board of a new puzzle; `updateBoard` shows the state. A finger loses its drag when its cell goes. */
   function renderBoard() {
     boardEl.innerHTML = '';
     const { width, height, rowClues, colClues } = currentPuzzle;
@@ -169,14 +198,7 @@ export async function mount(container, ctx) {
       const clueItem = h('div', {
         class: `nx-ng-col-clue-item ${(c + 1) % 5 === 0 && c < width - 1 ? 'quad-right' : ''}`,
       });
-      // Check if satisfied
-      const userCol = [];
-      for (let r = 0; r < height; r++) userCol.push(userGrid[r][c] === CELL_FILLED ? 1 : 0);
-      const satisfied = arraysEqual(computeLineClues(userCol), colClues[c]);
-
-      colClues[c].forEach((num) => {
-        clueItem.append(h('span', { class: `nx-ng-clue ${satisfied ? 'satisfied' : ''}` }, String(num)));
-      });
+      colClues[c].forEach((num) => clueItem.append(h('span', { class: 'nx-ng-clue' }, String(num))));
       colCluesEl.append(clueItem);
     }
 
@@ -186,12 +208,7 @@ export async function mount(container, ctx) {
       const clueItem = h('div', {
         class: `nx-ng-row-clue-item ${(r + 1) % 5 === 0 && r < height - 1 ? 'quad-bottom' : ''}`,
       });
-      const userRow = userGrid[r].map((cell) => (cell === CELL_FILLED ? 1 : 0));
-      const satisfied = arraysEqual(computeLineClues(userRow), rowClues[r]);
-
-      rowClues[r].forEach((num) => {
-        clueItem.append(h('span', { class: `nx-ng-clue ${satisfied ? 'satisfied' : ''}` }, String(num)));
-      });
+      rowClues[r].forEach((num) => clueItem.append(h('span', { class: 'nx-ng-clue' }, String(num))));
       rowCluesEl.append(clueItem);
     }
 
@@ -202,7 +219,6 @@ export async function mount(container, ctx) {
 
     for (let r = 0; r < height; r++) {
       for (let c = 0; c < width; c++) {
-        const val = userGrid[r][c];
         const isQuadRight = (c + 1) % 5 === 0 && c < width - 1;
         const isQuadBottom = (r + 1) % 5 === 0 && r < height - 1;
 
@@ -213,35 +229,6 @@ export async function mount(container, ctx) {
           'data-col': String(c),
         });
 
-        if (val === CELL_FILLED) {
-          cellEl.classList.add('filled');
-        } else if (val === CELL_CROSSED) {
-          cellEl.classList.add('crossed');
-          cellEl.textContent = '✕';
-        }
-        cellEl.setAttribute(
-          'aria-label',
-          t('cell.label', {
-            row: r + 1,
-            col: c + 1,
-            state: t(val === CELL_FILLED ? 'cell.filled' : val === CELL_CROSSED ? 'cell.crossed' : 'cell.empty'),
-          }),
-        );
-
-        cellEl.onmousedown = (e) => {
-          if (isGameOver) return;
-          isMouseDown = true;
-          dragTool = e.button === 2 ? 'cross' : activeTool;
-          applyCellAction(r, c, dragTool);
-        };
-
-        cellEl.onmouseenter = () => {
-          if (isMouseDown && !isGameOver) {
-            applyCellAction(r, c, dragTool);
-          }
-        };
-
-        cellEl.oncontextmenu = (e) => e.preventDefault();
         gridEl.append(cellEl);
       }
     }
@@ -251,6 +238,40 @@ export async function mount(container, ctx) {
     boardEl.style.gridTemplateColumns = 'auto 1fr';
     boardEl.style.gridTemplateRows = 'auto 1fr';
     boardEl.append(corner, colCluesEl, rowCluesEl, gridEl);
+    updateBoard();
+  }
+
+  function updateBoard() {
+    const { rowClues, colClues } = currentPuzzle;
+    for (const el of boardEl.querySelectorAll('.nx-ng-cell')) {
+      const { row, col } = /** @type {HTMLElement} */ (el).dataset;
+      const val = userGrid[Number(row)][Number(col)];
+      el.classList.toggle('filled', val === CELL_FILLED);
+      el.classList.toggle('crossed', val === CELL_CROSSED);
+      el.textContent = val === CELL_CROSSED ? '✕' : '';
+      el.setAttribute(
+        'aria-label',
+        t('cell.label', {
+          row: Number(row) + 1,
+          col: Number(col) + 1,
+          state: t(val === CELL_FILLED ? 'cell.filled' : val === CELL_CROSSED ? 'cell.crossed' : 'cell.empty'),
+        }),
+      );
+    }
+
+    const filled = userGrid.map((row) => row.map((cell) => (cell === CELL_FILLED ? 1 : 0)));
+    const showDone = (/** @type {Element} */ clueEl, /** @type {number[]} */ line, /** @type {number[]} */ clues) => {
+      const done = arraysEqual(computeLineClues(line), clues);
+      for (const el of clueEl.children) el.classList.toggle('satisfied', done);
+    };
+    boardEl.querySelectorAll('.nx-ng-row-clue-item').forEach((el, r) => showDone(el, filled[r], rowClues[r]));
+    boardEl.querySelectorAll('.nx-ng-col-clue-item').forEach((el, c) =>
+      showDone(
+        el,
+        filled.map((row) => row[c]),
+        colClues[c],
+      ),
+    );
   }
 
   /** A fill is wrong when no solution is left with it. After an older mistake, only the stored solution can tell. */
@@ -261,17 +282,7 @@ export async function mount(container, ctx) {
     return !isSolvable(currentPuzzle, next);
   }
 
-  function applyCellAction(r, c, tool) {
-    const cur = userGrid[r][c];
-    const next =
-      tool === 'fill'
-        ? cur === CELL_FILLED
-          ? CELL_EMPTY
-          : CELL_FILLED
-        : cur === CELL_CROSSED
-          ? CELL_EMPTY
-          : CELL_CROSSED;
-
+  function applyCellAction(r, c, next) {
     // Penalty check
     if (penaltyEnabled && next === CELL_FILLED && isMistake(r, c)) {
       errorCount++;
@@ -280,14 +291,14 @@ export async function mount(container, ctx) {
       audio.play('explosion');
       shell.toast(t('status.penaltyMsg'));
       userGrid[r][c] = CELL_CROSSED; // Auto-cross on mistake
-      renderBoard();
+      updateBoard();
       return;
     }
 
     saveSnapshot();
     userGrid[r][c] = next;
     audio.play('laser');
-    renderBoard();
+    updateBoard();
     checkWinCondition();
   }
 

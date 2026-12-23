@@ -1,7 +1,7 @@
 // @ts-check
 // Breakout Level Editor with VFS Save/Load and Test Play
 
-import { h } from '../../ui/dom.js';
+import { capturePointer, h } from '../../ui/dom.js';
 import { COLS, ROWS } from './levels.js';
 
 const BLOCK_TYPES = [
@@ -29,15 +29,11 @@ export class BreakoutEditor {
     this.onBack = onBack;
 
     this.selectedType = 1;
-    this.isDrawing = false;
-
     /** @type {number[][]} */
     this.layout = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
     /** @type {HTMLButtonElement[][]} */
     this.cellElements = [];
 
-    /** Removes the window listeners when the editor closes (it can open many times per window). */
-    this.listeners = new AbortController();
     this.root = h('div', { class: 'nx-breakout-editor' });
     this._render();
   }
@@ -97,18 +93,28 @@ export class BreakoutEditor {
     const grid = h('div', { class: 'nx-editor-grid' });
     this.cellElements = [];
 
-    const handlePaint = (r, c) => {
-      this.layout[r][c] = this.selectedType;
-      this.cellElements[r][c].style.background = BLOCK_TYPES[this.selectedType].color;
+    // Mouse and touch: a drag paints every cell under the pointer
+    let isDrawing = false;
+    const paint = (/** @type {Element | null} */ el) => {
+      for (const [r, row] of this.cellElements.entries()) {
+        const c = row.indexOf(/** @type {HTMLButtonElement} */ (el));
+        if (c < 0) continue;
+        this.layout[r][c] = this.selectedType;
+        row[c].style.background = BLOCK_TYPES[this.selectedType].color;
+      }
     };
-
-    window.addEventListener(
-      'mouseup',
-      () => {
-        this.isDrawing = false;
-      },
-      { signal: this.listeners.signal },
-    );
+    grid.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      isDrawing = true;
+      capturePointer(grid, e.pointerId);
+      paint(/** @type {Element} */ (e.target));
+    });
+    grid.addEventListener('pointermove', (e) => {
+      if (isDrawing) paint(document.elementFromPoint(e.clientX, e.clientY));
+    });
+    // Without this, Chrome ignores a tap on a button directly after a fast drag
+    grid.addEventListener('touchmove', (e) => isDrawing && e.preventDefault(), { passive: false });
+    for (const type of ['pointerup', 'pointercancel']) grid.addEventListener(type, () => (isDrawing = false));
 
     for (let r = 0; r < ROWS; r++) {
       this.cellElements[r] = [];
@@ -121,16 +127,6 @@ export class BreakoutEditor {
             style: `background: ${BLOCK_TYPES[type].color}`,
           })
         );
-
-        cell.addEventListener('mousedown', (e) => {
-          e.preventDefault();
-          this.isDrawing = true;
-          handlePaint(r, c);
-        });
-
-        cell.addEventListener('mouseenter', () => {
-          if (this.isDrawing) handlePaint(r, c);
-        });
 
         this.cellElements[r][c] = cell;
         rowEl.append(cell);
@@ -192,7 +188,6 @@ export class BreakoutEditor {
   }
 
   destroy() {
-    this.listeners.abort();
     this.root.remove();
   }
 }

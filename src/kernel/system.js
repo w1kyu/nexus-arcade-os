@@ -671,6 +671,21 @@ async function openProfile(options, k, profile) {
   progress('search');
 
   const relay = createTabRelay({ bus, channel: `nexus:${profileDbName(profile.id)}`, prefixes: RELAYED });
+  // These services write their whole state back: without a reload, the next save of this tab
+  // would undo what another tab has saved.
+  /** @type {Record<string, { load(): Promise<void> }>} */
+  const reloadable = {
+    'system:ai': ai,
+    'system:notifications': notifications,
+    'system:permissions': permissions,
+    'system:recent': recent,
+    'system:shortcuts': shortcuts,
+    'system:xp': achievements,
+  };
+  bus.on('storage:kv-changed', (p) => {
+    if (!p?.remote) return;
+    reloadable[p.scope]?.load().catch((error) => log.warn(`Could not reload ${p.scope}`, error));
+  });
 
   // Ask for persistent storage on the first real data write (not on page load).
   const askPersistence = () => {

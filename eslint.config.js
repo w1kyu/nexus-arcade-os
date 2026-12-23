@@ -36,6 +36,7 @@ export default [
   {
     files: ['src/apps/**/*.js', 'src/games/**/*.js'],
     rules: {
+      'no-alert': 'error', // ctx.dialog has alert, confirm and prompt
       'no-restricted-properties': [
         'error',
         { object: 'ctx', property: 'vfs', message: 'Use ctx.fs (paths start at ctx.fs.home).' },

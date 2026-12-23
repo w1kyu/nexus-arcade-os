@@ -99,22 +99,22 @@ export async function mount(container, ctx, args) {
 
   // Buttons
   const insertBtn = h('button', { class: 'nx-cs-btn primary' }, t('controls.insert'));
-  insertBtn.addEventListener('click', () => {
-    const val = prompt('Enter value to insert:', String(Math.floor(Math.random() * 90) + 10));
+  insertBtn.addEventListener('click', async () => {
+    const val = await ctx.dialog.prompt('Enter value to insert:', String(Math.floor(Math.random() * 90) + 10));
     if (val !== null && val.trim()) runCommand('insert', val.trim());
   });
 
   const deleteBtn = h('button', { class: 'nx-cs-btn' }, t('controls.delete'));
-  deleteBtn.addEventListener('click', () => {
+  deleteBtn.addEventListener('click', async () => {
     // A stack, a queue and a heap give out one fixed value.
     if (!activeModel.delete) return runCommand('delete', '');
-    const val = prompt('Enter value / index to delete:');
+    const val = await ctx.dialog.prompt('Enter value / index to delete:');
     if (val !== null && val.trim()) runCommand('delete', val.trim());
   });
 
   const searchBtn = h('button', { class: 'nx-cs-btn' }, t('controls.search'));
-  searchBtn.addEventListener('click', () => {
-    const val = prompt('Enter value to search:');
+  searchBtn.addEventListener('click', async () => {
+    const val = await ctx.dialog.prompt('Enter value to search:');
     if (val !== null && val.trim()) runCommand('search', val.trim());
   });
 

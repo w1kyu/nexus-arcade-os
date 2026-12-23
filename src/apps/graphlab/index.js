@@ -253,13 +253,16 @@ export async function mount(container, ctx, args) {
     h('span', {}, t('controls.importExport')),
   );
   importExportBtn.addEventListener('click', async () => {
-    const choice = prompt('Choose action: "dot" (export DOT), "matrix" (export Matrix), "import" (import DOT):', 'dot');
+    const choice = await ctx.dialog.prompt(
+      'Choose action: "dot" (export DOT), "matrix" (export Matrix), "import" (import DOT):',
+      'dot',
+    );
     if (choice === 'dot') {
-      alert(exportToDot(nodes, edges, isDirected));
+      await ctx.dialog.alert(exportToDot(nodes, edges, isDirected));
     } else if (choice === 'matrix') {
-      alert(exportToAdjacencyMatrix(nodes, edges, isDirected));
+      await ctx.dialog.alert(exportToAdjacencyMatrix(nodes, edges, isDirected));
     } else if (choice === 'import') {
-      const code = prompt('Paste Graphviz DOT string:');
+      const code = await ctx.dialog.prompt('Paste Graphviz DOT string:');
       if (code) {
         const parsed = parseDot(code);
         if (!parsed.nodes.length) await ctx.dialog.alert(t('controls.invalidDot'));
@@ -421,13 +424,13 @@ export async function mount(container, ctx, args) {
 
       // Edge click for delete or weight edit
       line.style.cursor = 'pointer';
-      line.addEventListener('click', (ev) => {
+      line.addEventListener('click', async (ev) => {
         ev.stopPropagation();
         if (activeTool === 'delete') {
           edges = edges.filter((edge) => edge.id !== e.id);
           resetAlgorithm();
         } else {
-          const newW = prompt('Edit edge weight:', String(e.weight ?? 1));
+          const newW = await ctx.dialog.prompt('Edit edge weight:', String(e.weight ?? 1));
           if (newW !== null && !isNaN(Number(newW))) {
             e.weight = Number(newW);
             resetAlgorithm();
@@ -496,7 +499,7 @@ export async function mount(container, ctx, args) {
       g.appendChild(label);
 
       // Node Event Listeners
-      g.addEventListener('pointerdown', (ev) => {
+      g.addEventListener('pointerdown', async (ev) => {
         ev.stopPropagation();
         if (activeTool === 'select') {
           draggedNode = n;
@@ -511,7 +514,8 @@ export async function mount(container, ctx, args) {
             circle.setAttribute('stroke', '#ffc857');
           } else {
             if (edgeSourceNodeId !== n.id) {
-              const w = prompt('Edge weight:', '1');
+              ev.preventDefault(); // the press must not take the focus from the dialog
+              const w = await ctx.dialog.prompt('Edge weight:', '1');
               if (w !== null) {
                 const weight = w.trim() === '' || isNaN(Number(w)) ? 1 : Number(w);
                 edges.push({ id: `e${Date.now()}`, from: edgeSourceNodeId, to: n.id, weight });

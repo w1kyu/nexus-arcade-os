@@ -278,7 +278,7 @@ export async function mount(root, ctx, args = {}) {
             title: ctx.i18n.t('deleteBookmark'),
             size: 'small',
             onClick: async () => {
-              if (confirm(ctx.i18n.t('confirmDelete'))) {
+              if (await ctx.dialog.confirm(ctx.i18n.t('confirmDelete'))) {
                 await col.delete(b.id);
               }
             },

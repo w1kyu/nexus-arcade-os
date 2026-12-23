@@ -131,7 +131,7 @@ export async function mount(container, ctx) {
     const previous = inputType;
     inputType = inputSelect.value;
     if (inputType === 'custom') {
-      const val = prompt(t('controls.customPrompt'), customInputStr || '15, 8, 42, 4, 16, 23');
+      const val = await ctx.dialog.prompt(t('controls.customPrompt'), customInputStr || '15, 8, 42, 4, 16, 23');
       if (!val) {
         inputSelect.value = previous;
         inputType = previous;

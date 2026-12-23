@@ -118,6 +118,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Racer: a race has 3 full laps, the best lap time is real, and a car that leaves the road can drive back. Before, the first lap counted after one frame, a car off the road stood still for good, and the penalty was larger on 120 and 144 Hz screens. The place is also right on the last part of a lap.
 - Solitaire: a card goes onto a foundation that already has cards (before, the click selected the foundation instead). In Spider, a run that a deal completes counts, so the game can be won. In FreeCell, Undo no longer loses a card moved to a free cell, and only a run of alternating colors moves as one.
 - Bubbles: levels 3 to 10 can be won. Before, they had colors that you never got to shoot. A tap on a touch screen shoots at the point of the tap; before, it shot in the old direction.
+- Quiz: your own question packs can be played, and the help shows the format. Before, each valid pack was refused, and the running quiz broke.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

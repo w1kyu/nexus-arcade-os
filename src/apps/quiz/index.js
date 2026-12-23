@@ -1,7 +1,13 @@
 // @ts-check
 import { createGameShell, gsButton } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
-import { BUNDLED_QUESTIONS, get5050Eliminations, getStreakMultiplier, validateQuizPack } from './logic.js';
+import {
+  BUNDLED_QUESTIONS,
+  get5050Eliminations,
+  getStreakMultiplier,
+  questionsFromPack,
+  validateQuizPack,
+} from './logic.js';
 import './styles.css';
 
 const APP_ID = 'nexus.quiz';
@@ -254,7 +260,7 @@ export async function mount(container, ctx) {
             try {
               const pack = JSON.parse(area.value);
               if (validateQuizPack(pack)) {
-                questions = pack.questions;
+                questions = questionsFromPack(pack);
                 resetGame();
                 shell.toast(t('pack.loaded'));
                 return true;

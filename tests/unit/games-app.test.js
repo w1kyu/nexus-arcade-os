@@ -96,6 +96,19 @@ describe('Bubble Shooter', () => {
   });
 });
 
+it('Quiz Arena plays a custom pack', async () => {
+  await system.lifecycle.launch('nexus.quiz');
+  buttons('Import Pack')[0].click();
+  const question = { text: 'What is 2 + 2?', options: ['1', '2', '3', '4'], correct: 3 };
+  document.querySelector('textarea').value = JSON.stringify({ title: 'Sums', questions: [question] });
+  buttons('Load Pack')[0].click();
+  await vi.waitFor(() => expect(document.body.textContent).toContain('What is 2 + 2?'));
+  const options = document.querySelectorAll('.nx-quiz-option');
+  expect([...options].map((o) => o.lastChild.textContent)).toEqual(question.options);
+  options[3].click();
+  expect(options[3].classList).toContain('correct');
+});
+
 describe('games stop while their window is minimized', () => {
   it.each(['runner', 'racer', 'griddefense', 'bubbles'])('%s: no frames', async (name) => {
     const id = await system.lifecycle.launch(`nexus.${name}`);

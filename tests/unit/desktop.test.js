@@ -64,4 +64,22 @@ describe('desktop icons', () => {
     await rename('b.txt', 'c.txt');
     expect(session.data.desktopPositions).toEqual({ 'a.txt': { col: 0, row: 0 }, 'c.txt': { col: 5, row: 3 } });
   });
+
+  it('a slow redraw does not remove what a newer one shows', async () => {
+    const { list } = sys.vfs;
+    const redraw = () =>
+      sys.bus.emit('session:positions-changed', { remote: true, positions: { ...session.data.desktopPositions } });
+    /** @type {(nodes: any) => void} */
+    let answer = () => {};
+    const old = await list();
+    sys.vfs.list = () => new Promise((resolve) => (answer = resolve));
+    redraw();
+    sys.vfs.list = list;
+    names.push('new.txt');
+    redraw();
+    await vi.waitFor(() => expect(icon('new.txt')).toBeTruthy());
+    answer(old);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(icon('new.txt')).toBeTruthy();
+  });
 });

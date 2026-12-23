@@ -33,6 +33,8 @@ export async function mount(container, ctx) {
   let userGrid = [];
   /** @type {'fill' | 'cross'} */
   let activeTool = 'fill';
+  /** @type {'fill' | 'cross'} The tool of the running drag: the right button always crosses */
+  let dragTool = 'fill';
   let penaltyEnabled = false;
   let errorCount = 0;
   let elapsedSeconds = 0;
@@ -229,16 +231,13 @@ export async function mount(container, ctx) {
         cellEl.onmousedown = (e) => {
           if (isGameOver) return;
           isMouseDown = true;
-          if (e.button === 2) {
-            applyCellAction(r, c, 'cross');
-          } else {
-            applyCellAction(r, c, activeTool);
-          }
+          dragTool = e.button === 2 ? 'cross' : activeTool;
+          applyCellAction(r, c, dragTool);
         };
 
         cellEl.onmouseenter = () => {
           if (isMouseDown && !isGameOver) {
-            applyCellAction(r, c, activeTool);
+            applyCellAction(r, c, dragTool);
           }
         };
 
@@ -284,20 +283,12 @@ export async function mount(container, ctx) {
   }
 
   function checkWinCondition() {
-    const { width, height, solution } = currentPuzzle;
-    let won = true;
-
-    for (let r = 0; r < height; r++) {
-      for (let c = 0; c < width; c++) {
-        const isSolFilled = solution[r][c] === 1;
-        const isUserFilled = userGrid[r][c] === CELL_FILLED;
-        if (isSolFilled !== isUserFilled) {
-          won = false;
-          break;
-        }
-      }
-      if (!won) break;
-    }
+    const { width, rowClues, colClues } = currentPuzzle;
+    // Some puzzles have more than one solution: every grid that fits all clues is right
+    const filled = userGrid.map((row) => row.map((cell) => (cell === CELL_FILLED ? 1 : 0)));
+    const won =
+      rowClues.every((clues, r) => arraysEqual(computeLineClues(filled[r]), clues)) &&
+      colClues.every((clues, c) => arraysEqual(computeLineClues(filled.map((row) => row[c])), clues));
 
     if (won) {
       isGameOver = true;

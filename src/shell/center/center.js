@@ -94,7 +94,7 @@ export function createNotificationCenter(shell) {
         icon: dark ? 'moon' : 'sun',
         label: t(dark ? 'center.dark' : 'center.light'),
         active: dark,
-        onClick: () => sys.settings.set('system', 'theme', setting(dark ? 'themeAutoLight' : 'themeAutoDark')),
+        onClick: () => sys.theme.choose(String(setting(dark ? 'themeAutoLight' : 'themeAutoDark'))),
       }),
       tile({
         id: 'saver',

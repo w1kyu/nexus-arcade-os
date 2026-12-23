@@ -110,6 +110,7 @@ export function createPalette(shell) {
   function open(prefill = '') {
     closeMenus();
     previousFocus = focusedElement();
+    step?.cancel?.();
     step = null;
     backdrop.hidden = false;
     input.value = prefill;
@@ -203,7 +204,9 @@ export function createPalette(shell) {
     rec(`setting:${scope}/${key}`, sys.localize(decl.label), undefined, 'settings', { scope, key });
     const title = sys.localize(decl.label);
     const original = decl.value;
-    const set = (/** @type {unknown} */ v) => sys.settings.set(scope, key, v).catch(() => {});
+    const isTheme = scope === 'system' && key === 'theme';
+    const set = (/** @type {any} */ v) =>
+      (isTheme ? sys.theme.choose(v) : sys.settings.set(scope, key, v)).catch(() => {});
     if (decl.type === 'enum' || decl.type === 'boolean') {
       const options =
         decl.type === 'enum'
@@ -216,14 +219,16 @@ export function createPalette(shell) {
       const live = scope === 'system' && /^(theme|animation|accent|fontScale|transparency|wallpaper)/.test(key);
       step = {
         title,
-        cancel: live ? (key === 'theme' ? sys.theme.remember() : () => set(original)) : undefined,
+        cancel: live ? () => (isTheme ? sys.theme.preview(null) : set(original)) : undefined,
         options: [
           ...options.map((o, i) => ({
             id: `option:${i}`,
             kind: 'option',
             title: o.label,
             current: o.value === decl.value,
-            onFocus: live ? () => set(o.value) : undefined,
+            onFocus: live
+              ? () => (isTheme ? sys.theme.preview(/** @type {string} */ (o.value)) : set(o.value))
+              : undefined,
             activate: async () => {
               close(false);
               await set(o.value);
@@ -648,24 +653,9 @@ export function createPalette(shell) {
         })),
       ];
     },
-    ...(() => {
-      /** @type {(() => Promise<void>) | undefined} */
-      let restore;
-      return {
-        preview: (/** @type {unknown} */ value) => {
-          restore ??= sys.theme.remember();
-          void sys.settings.set('system', 'theme', value);
-        },
-        cancelPreview: () => {
-          void restore?.();
-          restore = undefined;
-        },
-        run: (/** @type {unknown} */ value) => {
-          restore = undefined;
-          return value && sys.settings.set('system', 'theme', value);
-        },
-      };
-    })(),
+    preview: (/** @type {any} */ value) => sys.theme.preview(value),
+    cancelPreview: () => sys.theme.preview(null),
+    run: (/** @type {any} */ value) => value && sys.theme.choose(value),
   });
 
   // Pick commands run from a shortcut open here with their options.

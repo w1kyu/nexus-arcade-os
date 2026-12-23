@@ -346,7 +346,7 @@ export const systemCommands = {
           ? { id: 'auto' }
           : themes.find((/** @type {any} */ th) => th.id === q || local(io, th.name).toLowerCase() === q);
       if (!match) throw fail(io, 'noTheme', { name: io.args.join(' ') });
-      await system.settings.set('theme', match.id);
+      await system.theme.choose(match.id);
       return 0;
     },
   },

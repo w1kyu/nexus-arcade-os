@@ -1,6 +1,7 @@
 /* Sokoban / Block Pusher Styles */
 
 .nx-sokoban {
+  --sheet-min-height: 0px;
   display: flex;
   flex-direction: column;
   height: 100%;

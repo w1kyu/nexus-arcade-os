@@ -120,7 +120,7 @@ test('arcade games scale to the phone and follow its rotation', async ({ page })
   await expect.poll(fits).toBe(true);
 });
 
-test('the app bar works while the launcher, the notification center or the switcher is open', async ({ page }) => {
+test('the app bar works while the launcher or the notification center is open', async ({ page }) => {
   await startNexus(page);
   const bar = page.getByRole('navigation', { name: 'App bar' });
   const tap = (/** @type {string} */ name) => bar.getByRole('button', { name }).tap();
@@ -303,6 +303,14 @@ for (const [id, key] of [
     expect(keys[0]).toMatch(/^keydown /);
     expect(keys[1]).toBe(keys[0].replace('keydown', 'keyup'));
     if (id === 'sokoban') await expect(win.locator('.nx-window-body')).toContainText(/Steps\s*1/);
+
+    // Held sideways, the keys are still on the screen without scrolling.
+    await page.setViewportSize({ width: 844, height: 390 });
+    const gap = async () => {
+      const [pad, below] = [await button.boundingBox(), await page.locator('.nx-mbar').boundingBox()];
+      return pad && below ? below.y - pad.y - pad.height : -1;
+    };
+    await expect.poll(gap).toBeGreaterThanOrEqual(0);
   });
 
 test('hidden parts of an app are not drawn', async ({ page }) => {

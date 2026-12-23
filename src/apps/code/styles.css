@@ -278,10 +278,6 @@
   border-left: 1px solid var(--border);
 }
 
-.nx-code-editor-pane[hidden] {
-  display: none;
-}
-
 .nx-code-editor-host {
   flex: 1;
   height: 100%;

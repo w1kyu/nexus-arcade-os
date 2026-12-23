@@ -119,9 +119,19 @@ export async function mount(container, ctx, args) {
         // Fallback models if offline
         availableModels = [{ id: 'default', name: 'Default Model' }];
       }
+      await useKnownModel();
     }
 
     render();
+  }
+
+  /** The provider can have changed since the chat began, and the new one does not know the old model. */
+  async function useKnownModel() {
+    if (!activeConv || !availableModels.length || availableModels.some((m) => m.id === activeConv?.model)) return;
+    const model = (await ctx.ai.getActiveProfile?.())?.defaultModel;
+    if (!model || model === activeConv.model) return;
+    activeConv.model = model;
+    await convCollection.update(activeConv.id, { model });
   }
 
   async function loadConversations() {
@@ -167,6 +177,7 @@ export async function mount(container, ctx, args) {
       } catch {
         messages = [];
       }
+      await useKnownModel();
     } else {
       messages = [];
     }

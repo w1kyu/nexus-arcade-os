@@ -99,6 +99,7 @@ test('the overview keeps the keyboard, and the switcher names the chosen window'
   await page.keyboard.press('Delete');
   await expect(overview.locator('.nx-ov-win')).toHaveCount(1);
   await expect(overview.getByRole('button', { name: /Settings/ })).toBeFocused();
+  await expect(page.locator('.nx-windows .nx-window')).toHaveCount(1); // the closed one fades out
   const second = overview.locator('.nx-ov-ws').nth(1);
   await second.press('Enter');
   await expect(second).toHaveAttribute('aria-current', 'true');
@@ -204,6 +205,8 @@ test('the AI provider form is a dialog, and every Settings switch has a name', a
   await form.getByRole('textbox', { name: 'Name:' }).fill('Second');
   await form.getByRole('button', { name: 'Save' }).press('Enter');
   await expect(form).toHaveCount(0);
+  await page.waitForTimeout(250);
+  await expect(add).toBeFocused();
   const edit = page.locator('.nx-ai-profile-card', { hasText: 'Second' }).getByRole('button', { name: 'Edit' });
   await edit.press('Enter');
   const again = page.getByRole('dialog', { name: 'Edit AI Provider' });

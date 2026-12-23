@@ -271,7 +271,7 @@ export function createPalette(shell) {
         icon: 'settings',
         title: t('palette.openInSettings'),
         activate: async () => {
-          close(false);
+          close();
           await sys.commands.execute('settings.open', { scope, key });
         },
       },

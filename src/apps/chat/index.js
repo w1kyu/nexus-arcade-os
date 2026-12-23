@@ -1220,10 +1220,11 @@ export async function mount(container, ctx, args) {
   }
 
   async function regenerateResponse(msgId) {
-    const idx = messages.findIndex((m) => m.id === msgId);
+    // The button is on the last card of the answer; the whole answer goes, with the cards of its other tool calls.
+    const rootId = msgId.replace(/^(msg_\d+)_\d+$/, '$1');
+    const idx = messages.findIndex((m) => m.id === rootId);
     if (idx < 0) return;
-    // With the cards of its other tool calls.
-    const removed = messages.slice(idx).filter((m) => m.id === msgId || m.id.startsWith(`${msgId}_`));
+    const removed = messages.slice(idx);
     messages = messages.slice(0, idx);
     for (const m of removed) await msgCollection.delete(m.id);
     renderMain();

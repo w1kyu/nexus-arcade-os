@@ -232,6 +232,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - AI: an event that the assistant creates is in the Calendar, with its length and reminder; without a time it lasts all day. Before, the assistant said "created" and nothing was saved.
 - Focus: the assistant and `focus start` in the Terminal start the timer, also if Focus is already open, and the assistant's session has the length that you asked for. Before, the timer of an open window did not start, and a session from the assistant never did.
 - AI: flashcards that the assistant creates are in Flashcards, in the deck with that name, also in an open window. Before, the assistant said "created" and nothing was saved.
+- AI: the assistant writes, extends and finds notes in the folder of the Notes app, "Index Notes" reads that folder, and today's tasks are the open ones that are due. Before, new notes did not appear in Notes, the search and the index found none, and the assistant always said that there are no tasks.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

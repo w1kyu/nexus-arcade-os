@@ -123,14 +123,14 @@ export function createRagService({ store, getEmbedder }) {
     },
 
     /**
-     * Indexes a folder from VFS (e.g. `/Notes`).
+     * Indexes a folder from VFS.
      * @param {any} fs
-     * @param {string} [folderPath]
+     * @param {string} folderPath
      * @param {object} [options]
      * @param {string} [options.embeddingModel]
      * @param {(status: { current: number, total: number, file: string }) => void} [options.onProgress]
      */
-    async indexFolder(fs, folderPath = '/Notes', options = {}) {
+    async indexFolder(fs, folderPath, options = {}) {
       await load();
       const embedder = getEmbedder();
       if (!embedder || typeof embedder.embed !== 'function') {

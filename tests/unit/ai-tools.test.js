@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 import { executeToolCall, formatToolConfirmation } from '../../src/services/ai/tools.js';
+import { parseFrontMatter } from '../../src/apps/notes/model.js';
 import { addDays } from '../../src/apps/tasks/model.js';
 import { formatLocalDate } from '../../src/ui/dates.js';
 
@@ -130,5 +131,64 @@ describe('create_flashcards', () => {
     const stored = (await records('nexus.flashcards', 'cards')).filter((c) => c.deckId === decks[0].id);
     expect(stored.map((c) => c.back).sort()).toEqual(['cat', 'dog', 'yes']);
     await vi.waitFor(() => expect(document.querySelector('.nx-fc')?.textContent).toContain('French'));
+  });
+});
+
+describe('notes', () => {
+  it('writes, extends and finds a note where the Notes app keeps its notes', async () => {
+    const created = await tool('create_note', { title: 'Plan: A/B', content: 'Buy zinnias', tags: ['garden'] });
+    expect(created).toMatchObject({ success: true });
+    const path = `${system.vfs.home}/Documents/Notes/Plan- A-B.md`;
+    expect(created.data.path).toBe(path);
+    expect((await tool('append_to_note', { path, content: 'And tulips' })).success).toBe(true);
+    expect((await tool('append_to_note', { path: 'Plan- A-B', content: 'And roses' })).success).toBe(true);
+    const { meta, body } = parseFrontMatter(await system.vfs.readFile(path, { as: 'text' }));
+    expect(meta).toMatchObject({ tags: ['garden'], encrypted: null });
+    expect(body.trim()).toBe('Buy zinnias\n\nAnd tulips\n\nAnd roses');
+    expect((await tool('search_notes', { query: 'ZINNIAS' })).data).toMatchObject([{ path }]);
+  });
+
+  it('"Index Notes" in the settings indexes that folder', async () => {
+    const indexFolder = vi.spyOn(chat.ai.rag, 'indexFolder').mockResolvedValue({ indexedDocs: 0, indexedChunks: 0 });
+    await system.lifecycle.launch('nexus.settings', { page: 'ai' });
+    (
+      await vi.waitFor(() => {
+        const found = document.querySelector('[data-testid="btn-index-notes"]');
+        if (!found) throw new Error('no button');
+        return /** @type {HTMLButtonElement} */ (found);
+      })
+    ).click();
+    expect(indexFolder.mock.calls[0]?.[1]).toBe(`${system.vfs.home}/Documents/Notes`);
+  });
+
+  it('refuses an encrypted note and a file that is not a note', async () => {
+    const secret = `${system.vfs.home}/Documents/Notes/Secret.md`;
+    const raw = '---\nencrypted: {"v":1,"cipher":"AES-GCM-256"}\n---\n';
+    await system.vfs.writeFile(secret, raw, { createParents: true });
+    await system.vfs.writeFile(`${system.vfs.home}/Documents/data.csv`, 'a,b');
+    expect((await tool('append_to_note', { path: secret, content: 'x' })).success).toBe(false);
+    expect((await tool('append_to_note', { path: '../data.csv', content: 'x' })).success).toBe(false);
+    expect(await system.vfs.readFile(secret, { as: 'text' })).toBe(raw);
+    expect(await system.vfs.readFile(`${system.vfs.home}/Documents/data.csv`, { as: 'text' })).toBe('a,b');
+  });
+});
+
+describe('tasks', () => {
+  it('lists the open tasks that are due, not the others', async () => {
+    const add = (title, dueDate) => chat.commands.execute('tasks.create', { title, dueDate });
+    await add('due now', inDays(0));
+    await add('too late', inDays(-2));
+    await add('next week', inDays(7));
+    const done = await add('finished', inDays(0));
+    await system.lifecycle.launch('nexus.terminal');
+    const io = { args: ['done', done.id], out: () => {}, err: () => {} };
+    expect(await contexts.get('nexus.terminal').system.apps.runTerminal('nexus.tasks', 'tasks', io)).toBe(0);
+    const res = await tool('list_today_tasks');
+    expect(res.data.map((x) => x.title).sort()).toEqual(['due now', 'too late']);
+    expect(res.output).toContain('due now');
+  });
+
+  it('says the day of a task that was created without one', async () => {
+    expect((await tool('create_task', { title: 'Call mum' })).output).toContain(inDays(0));
   });
 });

@@ -1,6 +1,8 @@
 // @ts-check
 // OS Tools exposed to AI models for tool calling (Notes, Tasks, Calendar, Focus, Apps, System).
 
+import { formatLocalDate } from '../../ui/dates.js';
+
 /**
  * @typedef {object} ToolDeclaration
  * @property {string} name
@@ -32,7 +34,7 @@ export const TOOL_DECLARATIONS = [
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Path to the note file (e.g. /Notes/Ideas.md)' },
+        path: { type: 'string', description: 'Path to the note file in the Notes folder (e.g. Ideas.md)' },
         content: { type: 'string', description: 'Content to append to the note' },
       },
       required: ['path', 'content'],
@@ -66,7 +68,7 @@ export const TOOL_DECLARATIONS = [
   },
   {
     name: 'list_today_tasks',
-    description: 'List pending tasks scheduled for today (read-only)',
+    description: 'List open tasks that are due today or overdue (read-only)',
     isReadOnly: true,
     parameters: {
       type: 'object',
@@ -200,7 +202,7 @@ export function formatToolConfirmation(toolName, args) {
       return {
         title: 'Create Task',
         summary: `Add task "${args.title}"`,
-        details: `Priority: ${args.priority || 'normal'}${args.dueDate ? ` · Due: ${args.dueDate}` : ''}`,
+        details: `Priority: ${args.priority || 'normal'} · Due: ${args.dueDate || 'today'}`,
         isReadOnly,
       };
     case 'list_today_tasks':
@@ -268,92 +270,54 @@ export async function executeToolCall(ctx, toolName, args) {
   try {
     switch (toolName) {
       case 'create_note': {
-        const root = '/Notes';
-        if (fs) {
-          if (!(await fs.exists(root))) {
-            await fs.createFolder(root).catch(() => {});
-          }
-          const filename = `${(args.title || 'Untitled').replace(/[\\/:*?"<>|]/g, '_')}.md`;
-          const filePath = `${root}/${filename}`;
-          const uniquePath = await fs.uniquePath(filePath);
-          const header = `---\ntags: ${JSON.stringify(args.tags || [])}\ncreated: ${new Date().toISOString()}\n---\n\n`;
-          await fs.writeFile(uniquePath, header + (args.content || ''));
-          return {
-            success: true,
-            output: `Note created successfully at ${uniquePath}`,
-            data: { path: uniquePath },
-          };
-        }
-        return { success: false, output: 'VFS is not available' };
+        const { title, content, tags } = args;
+        const path = /** @type {string} */ (await ctx.commands.execute('notes.create', { title, content, tags }));
+        return { success: true, output: `Note created at ${path}`, data: { path } };
       }
 
       case 'append_to_note': {
-        if (fs) {
-          const path = args.path;
-          if (!(await fs.exists(path))) {
-            return { success: false, output: `Note at ${path} does not exist` };
-          }
-          const existing = await fs.readFile(path, { as: 'text' });
-          await fs.writeFile(path, `${existing}\n\n${args.content}`);
-          return { success: true, output: `Content appended to ${path}` };
-        }
-        return { success: false, output: 'VFS is not available' };
+        const path = await ctx.commands.execute('notes.append', { path: args.path, content: args.content });
+        return { success: true, output: `Content appended to ${path}` };
       }
 
       case 'search_notes': {
-        if (fs) {
-          const root = '/Notes';
-          if (!(await fs.exists(root))) {
-            return { success: true, output: 'No notes folder found' };
+        const root = `${fs.home}/Documents/Notes`;
+        const nodes = (await fs.exists(root)) ? /** @type {any[]} */ (await fs.walk(root)) : [];
+        const query = args.query.toLowerCase();
+        const matches = [];
+        for (const node of nodes) {
+          if (node.type !== 'file' || !node.name.endsWith('.md')) continue;
+          const text = await fs.readFile(node.path, { as: 'text' });
+          if (node.name.toLowerCase().includes(query) || text.toLowerCase().includes(query)) {
+            matches.push({ path: node.path, name: node.name });
           }
-          const nodes = /** @type {any[]} */ (await fs.walk(root));
-          const query = String(args.query || '').toLowerCase();
-          const matches = [];
-          for (const node of nodes) {
-            if (node.type === 'file' && node.name.endsWith('.md')) {
-              const text = await fs.readFile(node.path, { as: 'text' });
-              if (node.name.toLowerCase().includes(query) || text.toLowerCase().includes(query)) {
-                matches.push({ path: node.path, name: node.name });
-              }
-            }
-          }
-          return {
-            success: true,
-            output: `Found ${matches.length} matching note(s): ${matches.map((m) => m.path).join(', ') || 'None'}`,
-            data: matches,
-          };
         }
-        return { success: false, output: 'VFS is not available' };
-      }
-
-      case 'create_task': {
-        await ctx.commands.execute('tasks.create', {
-          title: args.title,
-          priority: args.priority,
-          dueDate: args.dueDate,
-        });
         return {
           success: true,
-          output: `Task "${args.title}" created successfully`,
+          output: `Found ${matches.length} matching note(s): ${matches.map((m) => m.path).join(', ') || 'None'}`,
+          data: matches,
         };
       }
 
+      case 'create_task': {
+        const { title, priority, dueDate } = args;
+        const task = /** @type {any} */ (await ctx.commands.execute('tasks.create', { title, priority, dueDate }));
+        return { success: true, output: `Task "${title}" created, due ${task.dueDate}` };
+      }
+
       case 'list_today_tasks': {
-        if (fs && (await fs.exists('~/.config/tasks-snapshot.json'))) {
-          try {
-            const raw = await fs.readFile('~/.config/tasks-snapshot.json', { as: 'text' });
-            const snapshot = JSON.parse(raw);
-            const tasks = snapshot.tasks || [];
-            return {
-              success: true,
-              output: `Tasks found (${tasks.length}): ${tasks.map((/** @type {any} */ t) => `[${t.done ? 'x' : ' '}] ${t.title}`).join('; ') || 'No tasks'}`,
-              data: tasks,
-            };
-          } catch {
-            //
-          }
-        }
-        return { success: true, output: 'No scheduled tasks found for today.' };
+        // Tasks writes this file with every change; there is none before its first task.
+        const file = `${fs.home}/.config/tasks-snapshot.json`;
+        const { tasks } = (await fs.exists(file)) ? JSON.parse(await fs.readFile(file, { as: 'text' })) : { tasks: [] };
+        const today = formatLocalDate();
+        const due = tasks.filter((/** @type {any} */ t) => !t.completed && t.dueDate && t.dueDate <= today);
+        const line = (/** @type {any} */ t) =>
+          t.dueDate < today ? `${t.title} (overdue since ${t.dueDate})` : t.title;
+        return {
+          success: true,
+          output: due.length ? `Open tasks (${due.length}): ${due.map(line).join('; ')}` : 'No open tasks for today.',
+          data: due,
+        };
       }
 
       case 'create_calendar_event': {

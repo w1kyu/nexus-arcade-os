@@ -8,7 +8,7 @@ import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdown, renderMarkdownInto } from '../../ui/markdown.js';
 import { attachContextMenu, openMenu } from '../../ui/menu.js';
-import { baseName, joinPath, parentOf } from '../../ui/paths.js';
+import { baseName, joinPath, parentOf, resolvePath } from '../../ui/paths.js';
 import { createNoteEditor } from './editor.js';
 import {
   analyzeNote,
@@ -51,6 +51,21 @@ function sanitizeTitle(title) {
 }
 
 /**
+ * Writes a new note and returns its path; a name that is taken gets a number.
+ * @param {import('../../kernel/types').VFS} fs
+ * @param {string} title
+ * @param {{ body?: string, tags?: string[] }} [note]
+ */
+async function createNote(fs, title, { body, tags = [] } = {}) {
+  const name = sanitizeTitle(title);
+  const path = await fs.uniquePath(joinPath(await ensureNotesRoot(fs), `${name}.md`));
+  const now = new Date().toISOString();
+  const meta = { tags, favorite: false, created: now, updated: now };
+  await fs.writeFile(path, serializeFrontMatter(meta, body ?? `# ${name}\n\n`));
+  return path;
+}
+
+/**
  * Terminal command handler: `notes [list | new <title> | search <query>]`.
  * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, io: import('../../kernel/types').TerminalIo) => Promise<number>>}
  */
@@ -59,14 +74,7 @@ export const terminal = {
     const root = await ensureNotesRoot(ctx.fs);
     const sub = io.args[0] ?? 'list';
     if (sub === 'new') {
-      const title = sanitizeTitle(io.args.slice(1).join(' ') || 'Untitled');
-      const path = await ctx.fs.uniquePath(joinPath(root, `${title}.md`));
-      const now = new Date().toISOString();
-      await ctx.fs.writeFile(
-        path,
-        serializeFrontMatter({ tags: [], favorite: false, created: now, updated: now }, `# ${title}\n\n`),
-      );
-      io.out(`${path}\n`);
+      io.out(`${await createNote(ctx.fs, io.args.slice(1).join(' '))}\n`);
       return 0;
     }
     const nodes = /** @type {any[]} */ (await ctx.fs.walk(root));
@@ -90,19 +98,22 @@ export const terminal = {
 
 /**
  * Command palette handlers when Notes is not yet open.
- * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, args?: any) => Promise<void>>}
+ * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, args?: any) => Promise<unknown>>}
  */
 export const commands = {
   async 'notes.new'(ctx) {
+    await ctx.intents.open(await createNote(ctx.fs, ctx.i18n.t('untitled')), { with: 'nexus.notes' });
+  },
+  'notes.create': (ctx, { title, content, tags }) => createNote(ctx.fs, title, { body: content, tags }),
+  /** `path` may be relative to the Notes folder and may leave out `.md`. Returns the full path. */
+  async 'notes.append'(ctx, { path: typed, content }) {
     const root = await ensureNotesRoot(ctx.fs);
-    const title = ctx.i18n.t('untitled');
-    const path = await ctx.fs.uniquePath(joinPath(root, `${title}.md`));
-    const now = new Date().toISOString();
-    await ctx.fs.writeFile(
-      path,
-      serializeFrontMatter({ tags: [], favorite: false, created: now, updated: now }, `# ${title}\n\n`),
-    );
-    await ctx.intents.open(path, { with: 'nexus.notes' });
+    const path = resolvePath(typed, root, String(ctx.fs.home)).replace(/(\.md)?$/i, '.md');
+    if (!path.startsWith(`${root}/`) || !(await ctx.fs.exists(path))) throw new Error(`There is no note "${typed}"`);
+    const text = await ctx.fs.readText(path);
+    if (parseFrontMatter(text).meta.encrypted) throw new Error(`The note "${typed}" is encrypted`);
+    await ctx.fs.writeFile(path, `${text.trimEnd()}\n\n${content}\n`);
+    return path;
   },
   async 'notes.daily'(ctx) {
     const root = await ensureNotesRoot(ctx.fs);

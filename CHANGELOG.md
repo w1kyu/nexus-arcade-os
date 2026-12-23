@@ -181,6 +181,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Security: a backup without a password holds no AI API keys. Before, it held each key together with the key that decrypts it. After you restore such a backup, enter your AI keys again. A backup with a password still holds them. Older backups without a password: keep them as secret as the AI keys.
 - Calendar: you can rename each calendar and delete all but the first one. The events of a deleted calendar move to the first one. Before, a calendar that you had added stayed forever.
 - Calendar: the sample events are made only once. Before, they came back each time you opened a calendar without events.
+- Tasks: the Kanban board of Today, Upcoming and Overdue shows a task from a project's own column in "To do". Before, such a task was missing from the board.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

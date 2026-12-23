@@ -651,9 +651,13 @@ export async function mount(container, ctx, args = {}) {
     }
   }
 
+  let pointerDrag = false;
+
   /** Follows the mouse or the finger that pressed, until it is released. */
   function trackDrag(down, onMove, onDrop = () => {}) {
     const mouse = down.type === 'mousedown';
+    if (mouse && pointerDrag) return; // a pen sends mouse events, too
+    pointerDrag = !mouse;
     if (!mouse) capturePointer(viewport, down.pointerId); // the drag redraws the cells
     const [move, up] = mouse ? ['mousemove', 'mouseup'] : ['pointermove', 'pointerup'];
     const types = [move, up, 'pointercancel'];
@@ -661,6 +665,7 @@ export async function mount(container, ctx, args = {}) {
       if (ev.pointerId !== down.pointerId) return; // another finger
       if (ev.type === move) return onMove(ev);
       for (const type of types) window.removeEventListener(type, follow);
+      pointerDrag = false;
       if (ev.type === up) onDrop(ev);
     };
     for (const type of types) window.addEventListener(type, follow, { signal: ctx.signal });

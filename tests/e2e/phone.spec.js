@@ -630,3 +630,36 @@ test('Sheets: a finger selects a range, fills cells with the handle, and still s
   await drag(page, [middle[0] + a1.width, middle[1] + 9 * a1.height], [middle[0] + a1.width, middle[1] + a1.height]);
   await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(50);
 });
+
+test('Sheets: a pen fills each cell once', async ({ page }) => {
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.sheets');
+  const active = win.locator('.nx-sheets-cell.is-active');
+  const fives = win.locator('.nx-sheets-cell', { hasText: /^5$/ });
+  const formula = win.locator('.nx-sheets-formula');
+  const a1 = /** @type {{ x: number, y: number, width: number, height: number }} */ (await active.boundingBox());
+  await formula.fill('5');
+  await formula.press('Enter');
+  await page.touchscreen.tap(a1.x + a1.width / 2, a1.y + a1.height / 2);
+
+  const cdp = await page.context().newCDPSession(page);
+  const pen = (/** @type {'mousePressed' | 'mouseMoved' | 'mouseReleased'} */ type, /** @type {number} */ y) =>
+    cdp.send('Input.dispatchMouseEvent', {
+      type,
+      x: a1.x + a1.width - 2,
+      y,
+      button: 'left',
+      buttons: type === 'mouseReleased' ? 0 : 1,
+      clickCount: 1,
+      pointerType: 'pen',
+    });
+  const handle = a1.y + a1.height + 2;
+  await pen('mousePressed', handle);
+  await pen('mouseMoved', handle + a1.height);
+  await pen('mouseReleased', handle + 2 * a1.height);
+  await expect(fives).toHaveCount(3);
+  const undo = win.getByRole('button', { name: /^Undo/ });
+  await undo.click();
+  await undo.click();
+  await expect(fives).toHaveCount(1); // one step for each filled cell
+});

@@ -24,6 +24,8 @@ import {
   calculatePaddleBounce,
 } from './physics.js';
 
+const paddleBox = (p) => ({ x: p.x, y: p.y, width: p.w, height: p.h });
+
 /**
  * @typedef {'casual' | 'skilled' | 'master'} PongAiDifficulty
  * @typedef {'shield' | 'multiball' | 'extend' | 'speed'} PongPowerUpType
@@ -230,7 +232,7 @@ export class PongGame {
       }
 
       // Check Paddle 1 collision (Left)
-      if (b.vx < 0 && circleAabbIntersects(b.x, b.y, b.radius, this.p1.x, this.p1.y, this.p1.w, this.p1.h)) {
+      if (b.vx < 0 && circleAabbIntersects(b, paddleBox(this.p1))) {
         b.x = this.p1.x + this.p1.w + b.radius;
         const bounce = calculatePaddleBounce(b, this.p1);
         if (bounce) {
@@ -243,7 +245,7 @@ export class PongGame {
       }
 
       // Check Paddle 2 collision (Right)
-      if (b.vx > 0 && circleAabbIntersects(b.x, b.y, b.radius, this.p2.x, this.p2.y, this.p2.w, this.p2.h)) {
+      if (b.vx > 0 && circleAabbIntersects(b, paddleBox(this.p2))) {
         b.x = this.p2.x - b.radius;
         const bounce = calculatePaddleBounce(b, this.p2);
         if (bounce) {
@@ -259,7 +261,7 @@ export class PongGame {
       if (this.powerUpsEnabled) {
         for (let pi = this.powerUps.length - 1; pi >= 0; pi--) {
           const pu = this.powerUps[pi];
-          if (circleIntersects(b.x, b.y, b.radius, pu.x, pu.y, pu.radius)) {
+          if (circleIntersects(b, pu)) {
             this.powerUps.splice(pi, 1);
             this._applyPowerUp(pu.type, b.vx > 0 ? 1 : 2); // player who last hit ball
           }

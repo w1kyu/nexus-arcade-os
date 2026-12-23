@@ -158,10 +158,10 @@ export async function mount(container, ctx, args) {
         'select',
         { 'aria-label': t('numbers.bits').replace(/:$/, ''), class: 'nx-input small', id: 'num-bits-select' },
         [
-          h('option', { value: '4', selected: intBits === 4 }, '4 bits'),
-          h('option', { value: '8', selected: intBits === 8 }, '8 bits'),
-          h('option', { value: '16', selected: intBits === 16 }, '16 bits'),
-          h('option', { value: '32', selected: intBits === 32 }, '32 bits'),
+          h('option', { value: '4', selected: intBits === 4 }, t('numbers.nBits', { n: 4 })),
+          h('option', { value: '8', selected: intBits === 8 }, t('numbers.nBits', { n: 8 })),
+          h('option', { value: '16', selected: intBits === 16 }, t('numbers.nBits', { n: 16 })),
+          h('option', { value: '32', selected: intBits === 32 }, t('numbers.nBits', { n: 32 })),
         ],
       ),
     ]);
@@ -389,7 +389,9 @@ export async function mount(container, ctx, args) {
     function updateBaseSteps() {
       stepsIntro.textContent = t('numbers.divisionSteps', { value: Math.abs(intVal) });
       stepsList.replaceChildren(
-        ...getStepByStepDivision(Math.abs(intVal), 2).map((step) => h('li', {}, step.division)),
+        ...getStepByStepDivision(Math.abs(intVal), 2).map((step) =>
+          h('li', {}, step.division.replace('remainder', t('numbers.remainder'))),
+        ),
       );
     }
     updateBaseSteps();

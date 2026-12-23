@@ -38,7 +38,9 @@
     "half": "Halb (16 Bit)",
     "single": "Einfach (32 Bit)",
     "double": "Doppelt (64 Bit)",
-    "divisionSteps": "Divisionsschritte für den ganzzahligen Teil ({value}):"
+    "divisionSteps": "Divisionsschritte für den ganzzahligen Teil ({value}):",
+    "nBits": "{n} Bit",
+    "remainder": "Rest"
   },
   "cpu": {
     "preset": "Beispielprogramm:",

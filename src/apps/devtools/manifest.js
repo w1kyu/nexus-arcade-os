@@ -55,7 +55,7 @@ export default {
     { id: 'devtools.jwt', title: { en: 'JWT Debugger', de: 'JWT-Debugger' }, icon: 'shield' },
     {
       id: 'devtools.uuid',
-      title: { en: 'UUID / ULID / NanoID Generator', de: 'UUID / ULID / NanoID Generator' },
+      title: { en: 'UUID / ULID / NanoID Generator', de: 'UUID- / ULID- / NanoID-Generator' },
       icon: 'cpu',
     },
     { id: 'devtools.timestamp', title: { en: 'Timestamp Converter', de: 'Zeitstempel-Konverter' }, icon: 'clock' },

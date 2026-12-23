@@ -7,7 +7,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.sorting',
     name: { en: 'Sorting Visualizer', de: 'Sortieralgorithmen-Visualisierer' },
     category: 'algorithms',
-    badge: 'Algorithms',
+    badge: { en: 'Algorithms', de: 'Algorithmen' },
     description: {
       en: '10 sorting algorithms, comparison audio synthesizer, race mode, and complexity analysis.',
       de: '10 Sortierverfahren, Tonsynthesizer, Wettkampf-Modus und Komplexitätsanalyse.',
@@ -18,7 +18,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.pathfinding',
     name: { en: 'Pathfinding & Maze Lab', de: 'Wegfindung & Labyrinthe' },
     category: 'algorithms',
-    badge: 'Algorithms',
+    badge: { en: 'Algorithms', de: 'Algorithmen' },
     description: {
       en: 'BFS, DFS, Dijkstra, A*, Greedy Best-First, and 5 procedural maze generators.',
       de: 'BFS, DFS, Dijkstra, A*, Greedy-Suche und 5 Labyrinth-Generatoren.',
@@ -29,7 +29,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.graphlab',
     name: { en: 'Graph Editor & Algorithms', de: 'Graph-Editor & Algorithmen' },
     category: 'algorithms',
-    badge: 'Algorithms',
+    badge: { en: 'Algorithms', de: 'Algorithmen' },
     description: {
       en: 'Interactive graph canvas with 12 step-by-step algorithms, layouts, and DOT export.',
       de: 'Interaktiver Graph-Editor mit 12 Algorithmen, Layouts und DOT-Export.',
@@ -40,7 +40,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.datastructures',
     name: { en: 'Data Structures Visualizer', de: 'Datenstrukturen-Visualisierer' },
     category: 'dataStructures',
-    badge: 'Data Structures',
+    badge: { en: 'Data Structures', de: 'Datenstrukturen' },
     description: {
       en: '11 interactive data structures with AVL tree rotations, binary heaps, hash tables, and tries.',
       de: '11 interaktive Datenstrukturen mit AVL-Rotationen, Heaps, Hashtabellen und Tries.',
@@ -51,7 +51,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.automata',
     name: { en: 'Automata Lab', de: 'Automaten-Labor' },
     category: 'theory',
-    badge: 'Theoretical CS',
+    badge: { en: 'Theoretical CS', de: 'Theorie' },
     description: {
       en: 'DFA and NFA simulator, NFA to DFA subset construction, minimization, and Thompson regex.',
       de: 'DFA/NFA-Simulator, Potenzmengenkonstruktion, Minimierung und Thompson-Regex.',
@@ -62,7 +62,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.turing',
     name: { en: 'Turing Machine Simulator', de: 'Turing-Maschinen-Simulator' },
     category: 'theory',
-    badge: 'Theoretical CS',
+    badge: { en: 'Theoretical CS', de: 'Theorie' },
     description: {
       en: 'Single-tape Turing Machine with animated head, state table, and busy beaver machines.',
       de: '1-Band-Turing-Maschine mit Bandkopf-Animation, Zustandstabelle und Fleißigen Bibern.',
@@ -73,7 +73,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.circuits',
     name: { en: 'Logic Circuit & Boolean Lab', de: 'Logikgatter & Boolesche Algebra' },
     category: 'hardware',
-    badge: 'Digital Logic',
+    badge: { en: 'Digital Logic', de: 'Digitallogik' },
     description: {
       en: 'Gate-level digital simulator, truth tables, KV maps, and Quine-McCluskey minimization.',
       de: 'Schaltungssimulator, Wahrheitstabellen, KV-Diagramme und Quine-McCluskey.',
@@ -84,7 +84,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.archlab',
     name: { en: 'Number & CPU Lab', de: 'Zahlendarstellung & CPU-Lab' },
     category: 'hardware',
-    badge: 'Architecture',
+    badge: { en: 'Architecture', de: 'Architektur' },
     description: {
       en: 'IEEE 754 floating-point inspector, integer formats, and Nexus-8 toy CPU simulator.',
       de: 'IEEE 754 Gleitkomma-Inspektor, Ganzzahl-Formate und Nexus-8 CPU-Simulator.',
@@ -208,7 +208,7 @@ export async function mount(container, ctx) {
               { style: 'margin:0;font-size:var(--text-md, 1rem);color:var(--text-1)' },
               tool.name[isDe ? 'de' : 'en'] || tool.name.en,
             ),
-            h('span', { class: 'nx-cslab-badge' }, tool.badge),
+            h('span', { class: 'nx-cslab-badge' }, tool.badge[isDe ? 'de' : 'en']),
           ]),
           h(
             'p',
@@ -296,7 +296,7 @@ export const terminal = {
     if (sub === 'list') {
       io.out(`${ctx.i18n.t('cli.tools')}\n`);
       for (const t of CSLAB_TOOLS) {
-        io.out(`  - ${t.id.padEnd(22)}: ${t.name[ctx.i18n.locale]} [${t.badge}]\n`);
+        io.out(`  - ${t.id.padEnd(22)}: ${t.name[ctx.i18n.locale]} [${t.badge[ctx.i18n.locale]}]\n`);
       }
       return 0;
     }

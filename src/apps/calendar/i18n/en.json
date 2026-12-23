@@ -78,5 +78,6 @@
     "allDay": "all-day"
   },
   "removeReminder": "Remove",
-  "untitledEvent": "Untitled"
+  "untitledEvent": "Untitled",
+  "remMin": "{m} min"
 }

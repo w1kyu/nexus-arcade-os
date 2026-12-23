@@ -48,6 +48,12 @@
   border-bottom: 1px solid var(--border);
 }
 
+@media (max-width: 600px) {
+  .nx-tt-now-next-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .nx-tt-nn-card {
   display: flex;
   align-items: center;

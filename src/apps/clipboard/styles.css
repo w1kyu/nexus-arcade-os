@@ -44,6 +44,12 @@
   transition: all var(--dur-fast) var(--ease-out);
 }
 
+@media (max-width: 600px) {
+  .nx-cb-tab {
+    padding-inline: 6px;
+  }
+}
+
 .nx-cb-tab:hover {
   color: var(--text-1);
 }

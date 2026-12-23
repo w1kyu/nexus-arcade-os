@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-import { h, replaceLong } from '../../src/ui/dom.js';
+import { h, replace, replaceLong } from '../../src/ui/dom.js';
 
 it('h() attaches a listener in any case and gives a textarea its value', () => {
   const click = vi.fn();
@@ -8,6 +8,10 @@ it('h() attaches a listener in any case and gives a textarea its value', () => {
   h('button', { onClick: click }).click();
   expect(click).toHaveBeenCalledTimes(2);
   expect(h('textarea', { value: '1, 2' }).value).toBe('1, 2');
+});
+
+it('replace() leaves an empty child out', () => {
+  expect(replace(h('p', {}, 'old'), 'new', null, undefined).textContent).toBe('new');
 });
 
 it('replaceLong() adds rows only near the end of the list, and none after the list was replaced', () => {

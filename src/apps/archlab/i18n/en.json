@@ -38,7 +38,9 @@
     "half": "Half (16-bit)",
     "single": "Single (32-bit)",
     "double": "Double (64-bit)",
-    "divisionSteps": "Division steps for integer part ({value}):"
+    "divisionSteps": "Division steps for integer part ({value}):",
+    "nBits": "{n} bits",
+    "remainder": "remainder"
   },
   "cpu": {
     "preset": "Example Program:",

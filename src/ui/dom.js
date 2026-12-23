@@ -127,9 +127,12 @@ export function focusedElement() {
   return /** @type {HTMLElement | null} */ (el);
 }
 
-/** Removes all children and appends new ones. @param {Element} el @param {...(Node | string)} children */
+/** Removes all children and appends new ones. @param {Element} el @param {...(Node | string | null | undefined)} children */
 export function replace(el, ...children) {
-  el.replaceChildren(...children);
+  // Like h(): an empty child is left out. replaceChildren(null) would write the word "null".
+  el.replaceChildren(
+    .../** @type {(Node | string)[]} */ (children.filter((child) => child !== null && child !== undefined)),
+  );
   return el;
 }
 

@@ -1547,7 +1547,7 @@ export async function mount(container, ctx, args = {}) {
           h(
             'div',
             { class: 'nx-cal-reminder-chip' },
-            h('span', { text: `${m} min` }),
+            h('span', { text: t('remMin', { m: String(m) }) }),
             iconButton({
               icon: 'x',
               label: ctx.i18n.t('removeReminder'),

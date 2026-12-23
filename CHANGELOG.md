@@ -94,6 +94,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Bookmarks: the search field keeps its focus, the title follows the address until you type one, addresses without https:// open, and export and import keep folders, tags, dates and special characters. Before, the search lost the focus after each letter and an import put every bookmark into Imported.
 - Clipboard: Copy confirms with "Copied!" (before, it caused an error), the search also finds the text of a snippet, and something copied meanwhile no longer closes the snippet dialog with the text you typed.
 - Calculator: a digit after "=" or after an error starts a new calculation. Before, it was added to the old result (2+3= and then 7 gave 57). AND, OR and XOR in Programmer mode take hex numbers such as FF; before, these stopped with an error.
+- Grade Tracker: deleting all modules no longer brings the samples back, the target grade that you typed is still there after a reload, and the terminal command shows its usage for an unknown word. The module simulator works again after its module was deleted, and the German texts are complete.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

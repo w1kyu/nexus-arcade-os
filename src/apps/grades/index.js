@@ -51,6 +51,10 @@ export const terminal = {
       return 0;
     }
 
+    if (sub !== 'list') {
+      io.err('Usage: grades [summary | list | whatif <target>]\n');
+      return 1;
+    }
     for (const m of modules) {
       io.out(`[Sem ${m.semester}] ${m.name} (${m.ects} ECTS): ${m.grade !== null ? m.grade : '-'} (${m.status})\n`);
     }
@@ -68,7 +72,7 @@ export const commands = {
     const stats = computeDegreeStats(modules);
     ctx.notify({
       title: ctx.i18n.t('appTitle'),
-      body: `Average: ${stats.average !== null ? stats.average.toFixed(2) : 'N/A'} · ${stats.passedEcts} ECTS`,
+      body: `${ctx.i18n.t('weightedAverage')}: ${stats.average !== null ? stats.average.toFixed(2) : '—'} · ${stats.passedEcts} ECTS`,
     });
   },
 };
@@ -79,7 +83,7 @@ export const commands = {
  * @param {import('../../kernel/types').AppContext} ctx
  * @param {import('../../kernel/types').LaunchArgs} args
  */
-export async function mount(container, ctx, _args = {}) {
+export async function mount(container, ctx, args = {}) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v) => ctx.i18n.t(k, v);
   const profilesCol = /** @type {import('../../kernel/types').Collection<DegreeProfile>} */ (
     ctx.storage.collection('profiles')
@@ -95,7 +99,10 @@ export async function mount(container, ctx, _args = {}) {
   /** @type {DegreeProfile} */
   let activeProfile;
 
-  let whatIfTargetGrade = Number(ctx.settings.get('targetGrade')) || 2.0;
+  let whatIfTargetGrade =
+    /** @type {{ whatIfTargetGrade?: number } | undefined} */ (args.restoredState)?.whatIfTargetGrade ||
+    Number(ctx.settings.get('targetGrade')) ||
+    2.0;
   let simModuleId = '';
   let simGrade = 1.3;
 
@@ -116,7 +123,10 @@ export async function mount(container, ctx, _args = {}) {
     }
     activeProfile = profiles[0];
 
-    if (!modules.length) {
+    // The samples come once: a person who deletes them does not want them back.
+    const samplesAdded = await ctx.storage.kv.get('samplesAdded', false);
+    if (!samplesAdded) await ctx.storage.kv.set('samplesAdded', true);
+    if (!samplesAdded && !modules.length) {
       const seeded = [
         {
           id: crypto.randomUUID(),
@@ -182,10 +192,6 @@ export async function mount(container, ctx, _args = {}) {
       for (const m of seeded) await modulesCol.put(m);
       modules = seeded;
     }
-
-    if (modules.length && !simModuleId) {
-      simModuleId = modules[0].id;
-    }
   }
 
   const root = h('div', { class: 'nx-grades' });
@@ -193,6 +199,7 @@ export async function mount(container, ctx, _args = {}) {
 
   function render() {
     replace(root);
+    if (!modules.some((m) => m.id === simModuleId)) simModuleId = modules[0]?.id ?? '';
 
     const stats = computeDegreeStats(modules);
     const progressPct = Math.min(100, Math.round((stats.passedEcts / activeProfile.requiredEcts) * 100));
@@ -231,7 +238,7 @@ export async function mount(container, ctx, _args = {}) {
       { class: 'nx-grades-card' },
       h('span', { style: { fontSize: '11px', opacity: '0.7' }, text: t('weightedAverage') }),
       h('div', { class: 'nx-grades-card-val' }, stats.average !== null ? stats.average.toFixed(2) : '—'),
-      h('span', { style: { fontSize: '11px', opacity: '0.6' } }, `${stats.gradedEcts} ECTS counted`),
+      h('span', { style: { fontSize: '11px', opacity: '0.6' } }, t('ectsCounted', { ects: stats.gradedEcts })),
     );
 
     const kpiEcts = h(
@@ -312,7 +319,7 @@ export async function mount(container, ctx, _args = {}) {
       tbody.append(row);
     }
     table.append(thead, tbody);
-    listSection.append(table);
+    listSection.append(modules.length ? table : h('p', { text: t('noModulesYet') }));
 
     // Right: What-If Calculator & Scenario Simulator
     const whatIfSection = h('div', { class: 'nx-grades-whatif-section' });
@@ -417,13 +424,13 @@ export async function mount(container, ctx, _args = {}) {
       class: 'nx-input',
       type: 'text',
       value: existing?.name || '',
-      placeholder: 'e.g. Software Engineering',
+      placeholder: t('namePlaceholder'),
     });
     const codeInput = h('input', {
       class: 'nx-input',
       type: 'text',
       value: existing?.code || '',
-      placeholder: 'e.g. CS301',
+      placeholder: t('codePlaceholder'),
     });
     const ectsInput = h('input', {
       class: 'nx-input',
@@ -521,6 +528,7 @@ export async function mount(container, ctx, _args = {}) {
             const parsedGrade = gradeInput.value ? Number(gradeInput.value) : null;
             /** @type {ModuleItem} */
             const item = {
+              ...existing,
               id: existing?.id || crypto.randomUUID(),
               profileId: activeProfile.id,
               name,

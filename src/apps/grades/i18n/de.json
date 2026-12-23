@@ -45,5 +45,8 @@
   "close": "Schließen",
   "delete": "Löschen",
   "confirmDelete": "Möchtest du dieses Modul wirklich löschen?",
-  "noModulesYet": "Noch keine Module erfasst. Füge dein erstes Modul hinzu!"
+  "noModulesYet": "Noch keine Module erfasst. Füge dein erstes Modul hinzu!",
+  "ectsCounted": "{ects} ECTS gewertet",
+  "namePlaceholder": "z. B. Softwaretechnik",
+  "codePlaceholder": "z. B. IN301"
 }

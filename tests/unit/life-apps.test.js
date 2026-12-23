@@ -404,3 +404,32 @@ it('Calculator: a digit after "=" or an error starts new, and AND takes a hex nu
   await vi.waitFor(() => expect(alert).toHaveBeenCalled());
   expect(host.textContent).toContain('255');
 });
+
+it('Grades: an edit keeps the partial grades, and deleted samples stay away', async () => {
+  await open('grades');
+  await vi.waitFor(() => expect(host.textContent).toContain('ECTS counted'));
+  for (const m of await all('modules')) await ctx.storage.collection('modules').delete(m.id);
+  await close();
+  await open('grades');
+  await vi.waitFor(() => expect(host.textContent).toContain('No modules entered yet'));
+  const partialGrades = [{ id: 'p', name: 'Exam', weight: 1, grade: 2 }];
+  await click('New Module');
+  await fill(0, 'Physics');
+  await save();
+  await vi.waitFor(async () => expect(await all('modules')).toHaveLength(1));
+  const [module] = await all('modules');
+  await ctx.storage.collection('modules').put({ ...module, partialGrades });
+  await close();
+
+  await open('grades', { restoredState: { whatIfTargetGrade: 1.5 } });
+  expect(/** @type {any} */ (host.querySelector('.nx-grades-whatif-box input')).value).toBe('1.5');
+  await click('Edit Module');
+  await fill(3, '1.7');
+  await save();
+  await vi.waitFor(async () => expect(await all('modules')).toMatchObject([{ grade: 1.7, partialGrades }]));
+
+  const { terminal } = await import('../../src/apps/grades/index.js');
+  const err = vi.fn();
+  expect(await terminal.grades(ctx, /** @type {any} */ ({ args: ['foo'], out: vi.fn(), err }))).toBe(1);
+  expect(err).toHaveBeenCalled();
+});

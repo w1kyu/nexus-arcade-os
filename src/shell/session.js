@@ -8,7 +8,8 @@
 // tab changed or received and keeps the stored value of the others, and dock changes go to the
 // other tabs at once over the bus (`session:dock-changed`, relayed by the tab relay).
 
-const SAVE_DELAY_MS = 600;
+// Short, because a save on `pagehide` comes too late: Chromium drops it on a reload.
+const SAVE_DELAY_MS = 100;
 const RECENT_LIMIT = 12;
 /** Session keys shared by all tabs of a profile. */
 const SHARED_KEYS = /** @type {const} */ (['pinned', 'dockFolders', 'recentApps']);

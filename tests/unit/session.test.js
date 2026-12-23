@@ -113,6 +113,25 @@ describe('session changed while a save is running', () => {
   });
 });
 
+describe('session after a layout change', () => {
+  it('is saved within 0.1 s, once for a burst of changes: a reload drops what is not saved yet', async () => {
+    vi.useFakeTimers();
+    try {
+      const set = vi.fn(async () => {});
+      const session = createSession({ get: async () => undefined, set }, createLogger().child('shell'));
+      for (let i = 0; i < 5; i++) {
+        session.schedule();
+        await vi.advanceTimersByTimeAsync(20);
+      }
+      expect(set).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(80);
+      expect(set).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('session during the boot restore', () => {
   it('does not save a half-restored layout while paused, and saves once resumed', async () => {
     vi.useFakeTimers();

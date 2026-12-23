@@ -214,6 +214,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Games: a gamepad controls only the game in the active window. Before, all open games and the Arcade hub behind them reacted to the same button.
 - Nonogram: the error penalty counts a fill only when no solution is left with it. Before, puzzles with more than one solution punished right cells.
 - Games: Match-3, Solitaire (all variants), Mahjong and the Minesweeper buttons fit the width of a phone. Before, you had to scroll sideways, and the first columns of a wide Minesweeper board could not be reached.
+- Battleships and Nonogram: larger cells on a phone. Before, a cell was only 15 to 23 pixels wide and hard to hit with a finger.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

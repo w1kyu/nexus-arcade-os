@@ -247,6 +247,7 @@ export async function mount(container, ctx) {
     }
 
     // Compose Board grid
+    boardEl.style.setProperty('--cols', String(width));
     boardEl.style.gridTemplateColumns = 'auto 1fr';
     boardEl.style.gridTemplateRows = 'auto 1fr';
     boardEl.append(corner, colCluesEl, rowCluesEl, gridEl);

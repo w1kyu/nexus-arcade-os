@@ -360,3 +360,30 @@ test('Minesweeper: the first column of a wide board can be reached', async ({ pa
   });
   expect(left).toBeGreaterThanOrEqual(0);
 });
+
+for (const [width, height] of [
+  [390, 844],
+  [360, 640],
+])
+  test(`Battleships and Nonogram: a finger can hit one cell on a ${width}x${height} phone`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await startNexus(page);
+    const size = async (/** @type {import('@playwright/test').Locator} */ cell) => (await cell.boundingBox())?.width;
+
+    const ships = await openApp(page, 'nexus.battleships');
+    expect(await size(ships.locator('.nx-bs-cell').first())).toBeGreaterThan(30);
+    await ships.getByTestId('bs-random').tap();
+    await ships.getByTestId('bs-ready').tap();
+    await expect(ships.getByTestId('bs-enemy-grid')).toBeInViewport({ ratio: 0.8 });
+
+    const nonogram = await openApp(page, 'nexus.nonogram');
+    for (const puzzle of ['0', '2', '4']) {
+      await nonogram.getByTestId('ng-puzzle-select').selectOption(puzzle);
+      expect(await size(nonogram.locator('.nx-ng-cell').first())).toBeGreaterThanOrEqual(26);
+      const left = await nonogram.getByTestId('ng-stage').evaluate((stage) => {
+        stage.scrollLeft = 0;
+        return /** @type {Element} */ (stage.firstElementChild).getBoundingClientRect().left;
+      });
+      expect(left).toBeGreaterThanOrEqual(0);
+    }
+  });

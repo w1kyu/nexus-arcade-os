@@ -27,6 +27,11 @@ let katexDep = null;
 function loadBase() {
   baseDeps ??= Promise.all([import('marked'), import('dompurify')]).then(([{ Marked }, { default: DOMPurify }]) => {
     const purify = DOMPurify(window);
+    // Images of the app itself (resolveImage); links to blob: stay forbidden.
+    purify.addHook('uponSanitizeAttribute', (node, data) => {
+      if (node.tagName === 'IMG' && data.attrName === 'src' && /^blob:/i.test(data.attrValue))
+        data.forceKeepAttr = true;
+    });
     purify.addHook('afterSanitizeAttributes', (node) => {
       if (node.tagName === 'A') {
         const href = node.getAttribute('href') ?? '';

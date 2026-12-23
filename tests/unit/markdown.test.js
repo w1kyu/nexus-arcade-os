@@ -63,6 +63,12 @@ describe('renderMarkdown', () => {
     expect(html).toContain('Footnote body.');
   });
 
+  it('shows the images of the app, but opens no blob: link', async () => {
+    const html = await renderMarkdown('![a](pic.png) [b](blob:x)', { resolveImage: () => 'blob:http://localhost/1' });
+    expect(html).toContain('<img src="blob:http://localhost/1"');
+    expect(html).not.toContain('href');
+  });
+
   it('highlights fenced code blocks in renderMarkdownInto', async () => {
     const el = document.createElement('div');
     await renderMarkdownInto(el, '```js\nconst answer = 42;\n```');

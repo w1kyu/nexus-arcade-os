@@ -190,7 +190,8 @@ export async function mount(container, ctx, args = {}) {
     calendars = await calendarsCol.all();
     events = await eventsCol.all();
 
-    if (!calendars.length) {
+    const firstRun = !calendars.length;
+    if (firstRun) {
       /** @type {CalendarSource[]} */
       const defaults = [
         { id: 'personal', name: ctx.i18n.locale === 'de' ? 'Persönlich' : 'Personal', color: 'cyan', visible: true },
@@ -201,7 +202,7 @@ export async function mount(container, ctx, args = {}) {
       calendars = defaults;
     }
 
-    if (!events.length) {
+    if (firstRun && !events.length) {
       const todayStr = formatLocalDate(new Date());
       const tomorrowStr = formatLocalDate(addDays(new Date(), 1));
       const now = Date.now();

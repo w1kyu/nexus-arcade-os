@@ -2,7 +2,7 @@
 // Nexus Unit Converter: two-way live conversions across 16 categories,
 // SI vs IEC data size, number bases (2, 8, 10, 16), and Roman numerals.
 import { h, icon, replace } from '../../ui/dom.js';
-import { arabicToRoman, CATEGORIES, convertBase, convertUnit, romanToArabic } from './model.js';
+import { arabicToRoman, CATEGORIES, convertBase, convertUnit, findUnit, romanToArabic } from './model.js';
 import './styles.css';
 
 /**
@@ -32,12 +32,8 @@ export const terminal = {
     let toUnitId = '';
 
     for (const cat of CATEGORIES) {
-      const f = cat.units.find(
-        (u) => u.id.toLowerCase() === from.toLowerCase() || u.name.en.toLowerCase().includes(from.toLowerCase()),
-      );
-      const t = cat.units.find(
-        (u) => u.id.toLowerCase() === to.toLowerCase() || u.name.en.toLowerCase().includes(to.toLowerCase()),
-      );
+      const f = findUnit(cat, from);
+      const t = findUnit(cat, to);
       if (f && t) {
         foundCat = cat;
         fromUnitId = f.id;
@@ -72,6 +68,7 @@ export async function mount(root, ctx) {
   let toUnitId = 'km';
   let leftValStr = '1000';
   let rightValStr = '1';
+  let decBaseVal = '42';
 
   const container = h('div', { class: 'nx-converter' });
   replace(root, container);
@@ -102,7 +99,8 @@ export async function mount(root, ctx) {
       if (cat) {
         fromUnitId = cat.units[0].id;
         toUnitId = cat.units[1]?.id ?? cat.units[0].id;
-        updateFromLeft();
+        const num = parseFloat(leftValStr);
+        rightValStr = isNaN(num) ? '' : String(convertUnit(num, fromUnitId, toUnitId, cat.id));
       }
       render();
     });
@@ -219,32 +217,23 @@ export async function mount(root, ctx) {
     const grid = h('div', { class: 'nx-conv-grid' }, leftPanel, swapBtn, rightPanel);
 
     // Number Bases Card (live across 2, 8, 10, 16)
-    let decBaseVal = '42';
     const binIn = h('input', { type: 'text', class: 'nx-input', value: convertBase(decBaseVal, 10, 2) });
     const octIn = h('input', { type: 'text', class: 'nx-input', value: convertBase(decBaseVal, 10, 8) });
     const decIn = h('input', { type: 'text', class: 'nx-input', value: decBaseVal });
     const hexIn = h('input', { type: 'text', class: 'nx-input', value: convertBase(decBaseVal, 10, 16) });
 
-    decIn.addEventListener('input', () => {
-      decBaseVal = decIn.value;
-      binIn.value = convertBase(decBaseVal, 10, 2);
-      octIn.value = convertBase(decBaseVal, 10, 8);
-      hexIn.value = convertBase(decBaseVal, 10, 16);
-    });
-
-    binIn.addEventListener('input', () => {
-      const d = convertBase(binIn.value, 2, 10);
-      decIn.value = d;
-      octIn.value = convertBase(d, 10, 8);
-      hexIn.value = convertBase(d, 10, 16);
-    });
-
-    hexIn.addEventListener('input', () => {
-      const d = convertBase(hexIn.value, 16, 10);
-      decIn.value = d;
-      binIn.value = convertBase(d, 10, 2);
-      octIn.value = convertBase(d, 10, 8);
-    });
+    const bases = /** @type {[HTMLInputElement, number][]} */ ([
+      [binIn, 2],
+      [octIn, 8],
+      [decIn, 10],
+      [hexIn, 16],
+    ]);
+    for (const [input, base] of bases) {
+      input.addEventListener('input', () => {
+        decBaseVal = convertBase(input.value, base, 10);
+        for (const [other, to] of bases) if (other !== input) other.value = convertBase(decBaseVal, 10, to);
+      });
+    }
 
     const basesCard = h(
       'div',

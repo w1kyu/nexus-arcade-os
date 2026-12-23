@@ -86,6 +86,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Snippets: new, changed, deleted and imported snippets are stored. Before, nothing was saved, and the three samples came back after every reload. `snippet <name>` in the terminal finds a snippet, New Code Snippet makes one, and several windows show the same list.
 - Typing Trainer: `typing` in the terminal and Open Typing Trainer in the command palette work. The speed counts up to the last key and no longer counts a pause, Escape also ends the pause, and Enter types the line breaks in code.
 - Clock: a timer counts down, stays after a reload and reports its end. Before, the timers stood still, the New Timer button added one with fixed values and `meeting` in the Terminal ignored the cities.
+- Converter: a new category shows the converted value, the OCT field works, a digit that a base does not have gives no wrong number, very small results are not rounded away, and `convert 100 C to F` in the Terminal uses the right units (before, centimeters to feet).
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

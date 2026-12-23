@@ -297,7 +297,25 @@ export function convertUnit(val, fromUnitId, toUnitId, categoryId) {
     result = baseVal / toDef.toBase;
   }
 
-  return Number(result.toFixed(8));
+  return Number(result.toPrecision(12));
+}
+
+/**
+ * Finds a unit by what a person types: its id, then its symbol or a part of its name.
+ * @param {CategoryDef} cat
+ * @param {string} text
+ * @returns {UnitDef | undefined}
+ */
+export function findUnit(cat, text) {
+  const q = text.toLowerCase();
+  const byName = (/** @type {(name: string) => boolean} */ test) =>
+    cat.units.find((u) => Object.values(u.name).some((n) => test(n.toLowerCase())));
+  return (
+    cat.units.find((u) => u.id.toLowerCase() === q) ??
+    byName((n) => n.includes(`(${q})`)) ??
+    // One or two letters are a symbol: "C" is Celsius, not a part of "Centimeter".
+    (q.length > 2 ? (byName((n) => n.startsWith(q)) ?? byName((n) => n.includes(q))) : undefined)
+  );
 }
 
 /**
@@ -375,9 +393,12 @@ export function romanToArabic(roman) {
  */
 export function convertBase(val, fromBase, toBase) {
   try {
-    const intVal = parseInt(val.trim(), fromBase);
-    if (isNaN(intVal)) return '';
-    return intVal.toString(toBase).toUpperCase();
+    const prefix = { 2: '0b', 8: '0o', 16: '0x' }[fromBase] ?? '';
+    const [, minus, digits] = /^(-?)(.*)$/.exec(val.trim().toLowerCase()) ?? [];
+    if (!digits) return '';
+    // BigInt throws on a digit the base does not have, and keeps 64-bit numbers exact.
+    const value = BigInt(prefix && !digits.startsWith(prefix) ? prefix + digits : digits);
+    return (minus ? -value : value).toString(toBase).toUpperCase();
   } catch {
     return '';
   }

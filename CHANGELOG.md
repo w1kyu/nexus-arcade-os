@@ -204,6 +204,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Settings: the AI provider form keeps the focus, closes with Escape and has a name on each field, and all switches have a name. Before, Tab left the form and a screen reader read unnamed fields.
 - Command palette: the chosen result scrolls fully into view, and "Nothing found" is announced. Before, the choice moved out of view in long lists.
 - Lock screen and shortcuts overlay: text has enough contrast in light themes, the desktop behind the lock is blurred again, and a wrong PIN does not shake with reduced motion.
+- Desktop: the icon keeps the keyboard focus after a rename and gets it when you tab back to the desktop. Before, no icon showed the focus.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

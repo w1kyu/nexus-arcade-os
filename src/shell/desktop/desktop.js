@@ -233,7 +233,7 @@ export function createDesktop(shell) {
       }
       renaming = false;
       await render();
-      grid.focus();
+      (icons.get([...selected][0])?.el ?? grid).focus();
     };
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
@@ -489,8 +489,10 @@ export function createDesktop(shell) {
       if (best) select(best, { shift: e.shiftKey });
     }
   });
-  grid.addEventListener('focus', () => {
+  grid.addEventListener('focus', (e) => {
     if (!selected.size && icons.size) select([...icons.keys()].sort(byGrid)[0]);
+    // Coming back from elsewhere: to the chosen icon. From an icon (Shift+Tab) the way out goes through here.
+    else if (!grid.contains(/** @type {Node | null} */ (e.relatedTarget))) icons.get([...selected][0])?.el.focus();
   });
 
   // ─── Context menus ─────────────────────────────────────────────────────

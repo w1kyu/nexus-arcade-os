@@ -281,18 +281,13 @@ export const ai = {
             testBtn.disabled = true;
             testBtn.textContent = 'Testing...';
             try {
-              const tempProfile = {
-                id: initial.id || 'temp',
-                name: nameInput.value.trim(),
+              const res = await aiService.testConnection({
+                ...initial,
                 type: /** @type {any} */ (typeSelect.value),
                 baseUrl: urlInput.value.trim(),
-                rawApiKey: keyInput.value.trim() === '••••••••' ? undefined : keyInput.value.trim(),
+                apiKey: keyInput.value.trim(),
                 defaultModel: modelInput.value.trim(),
-                enabled: true,
-              };
-              // Save temporarily to test or test connection
-              await aiService.saveProfile(tempProfile);
-              const res = await aiService.testConnection(tempProfile.id);
+              });
               testResultEl.textContent = `${res.message}${res.details ? ` (${res.details})` : ''}`;
               testResultEl.style.color =
                 res.status === 'ok' ? 'var(--color-success, #4ade80)' : 'var(--color-danger, #f87171)';
@@ -362,10 +357,11 @@ export const ai = {
                   onclick: async () => {
                     const rawKey = keyInput.value.trim();
                     await aiService.saveProfile({
-                      id: initial.id,
+                      ...initial, // the form does not show the extra headers and the custom models
                       name: nameInput.value.trim() || 'AI Provider',
                       type: /** @type {any} */ (typeSelect.value),
                       baseUrl: urlInput.value.trim(),
+                      apiKey: rawKey,
                       rawApiKey: rawKey === '••••••••' ? undefined : rawKey,
                       defaultModel: modelInput.value.trim(),
                       enabled: enabledCheckbox.checked,

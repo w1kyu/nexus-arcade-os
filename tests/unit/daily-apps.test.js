@@ -38,9 +38,10 @@ const answer = (kind, value) => vi.spyOn(system.dialogs, kind).mockResolvedValue
 describe('Calendar', () => {
   it('renames and deletes a calendar; its events move to the first one', async () => {
     await system.lifecycle.launch('nexus.calendar');
-    await ctx.storage.collection('calendars').put({ id: 'club', name: 'Club', color: 'rose', visible: true });
     const [event] = await all('events');
     await ctx.storage.collection('events').put({ ...event, id: 'match', calendarId: 'club' });
+    // Last: when its row is there, the event is loaded too.
+    await ctx.storage.collection('calendars').put({ id: 'club', name: 'Club', color: 'rose', visible: true });
     const row = (name) =>
       vi.waitFor(() => {
         const found = [...host.querySelectorAll('.nx-cal-source-row')].find((r) => r.textContent === name);

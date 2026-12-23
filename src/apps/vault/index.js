@@ -576,7 +576,6 @@ export async function mount(root, ctx, args = {}) {
    * @param {VaultEntry | null} entry
    */
   function renderEditor(host, entry) {
-    const id = entry?.id ?? crypto.randomUUID(); // one id, also when Save is pressed twice
     let titleVal = entry?.title ?? '';
     let userVal = entry?.username ?? '';
     let passVal = entry?.password ?? generatePassword({ length: 16 });
@@ -645,34 +644,40 @@ export async function mount(root, ctx, args = {}) {
       icon: 'check',
       onClick: async () => {
         if (!titleVal.trim() || !activeMasterPassword) return;
+        saveBtn.disabled = true; // a double click must not save twice
+        try {
+          const id = entry?.id ?? crypto.randomUUID();
 
-        // Encrypt credentials JSON
-        const payloadData = JSON.stringify({
-          username: userVal.trim(),
-          password: passVal,
-          url: urlVal.trim(),
-          notes: notesVal.trim(),
-          totpSecret: totpVal.trim(),
-        });
-        const encrypted = await ctx.crypto.encrypt(payloadData, activeMasterPassword);
+          // Encrypt credentials JSON
+          const payloadData = JSON.stringify({
+            username: userVal.trim(),
+            password: passVal,
+            url: urlVal.trim(),
+            notes: notesVal.trim(),
+            totpSecret: totpVal.trim(),
+          });
+          const encrypted = await ctx.crypto.encrypt(payloadData, activeMasterPassword);
 
-        await credsCol.put({
-          id,
-          title: titleVal.trim(),
-          username: userVal.trim() || undefined,
-          password: '', // Never store plaintext password on disk
-          url: urlVal.trim() || undefined,
-          notes: '',
-          totpSecret: '',
-          isEncrypted: true,
-          encryptedPayload: encrypted,
-          createdAt: entry?.createdAt ?? Date.now(),
-          updatedAt: Date.now(),
-        });
+          await credsCol.put({
+            id,
+            title: titleVal.trim(),
+            username: userVal.trim() || undefined,
+            password: '', // Never store plaintext password on disk
+            url: urlVal.trim() || undefined,
+            notes: '',
+            totpSecret: '',
+            isEncrypted: true,
+            encryptedPayload: encrypted,
+            createdAt: entry?.createdAt ?? Date.now(),
+            updatedAt: Date.now(),
+          });
 
-        selectedEntryId = id;
-        isEditing = false;
-        render();
+          selectedEntryId = id;
+          isEditing = false;
+          await render(); // until then the editor is still on screen
+        } finally {
+          saveBtn.disabled = false;
+        }
       },
     });
 

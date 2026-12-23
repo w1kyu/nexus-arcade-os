@@ -136,9 +136,7 @@ export async function mount(root, ctx) {
   let editingSnippet = null;
   let isEditingNew = false;
 
-  // The snippet dialog lives beside the view: a new clip redraws the view, not the dialog.
-  const view = h('div', { style: { display: 'contents' } });
-  const container = h('div', { class: 'nx-clipboard' }, view);
+  const container = h('div', { class: 'nx-clipboard' });
   replace(root, container);
 
   const ago = (/** @type {number} */ at) => (ctx.i18n.locale === 'de' ? ctx.i18n.ago(at) : formatRelativeTime(at));
@@ -510,7 +508,7 @@ export async function mount(root, ctx) {
     }
 
     renderList();
-    replace(view, header, subbar, listContainer);
+    replace(container, header, subbar, listContainer);
   }
 
   function renderModal() {

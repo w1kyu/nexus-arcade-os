@@ -134,7 +134,7 @@ function anchors(a, i, n, b, j, m) {
  */
 export function diffWords(a, b) {
   // tokenize words & spaces
-  const tokenize = (/** @type {string} */ s) => s.match(/\w+|[^\w\s]+|\s+/g) || [];
+  const tokenize = (/** @type {string} */ s) => s.match(/[\p{L}\p{M}\p{N}_]+|[^\p{L}\p{M}\p{N}_\s]+|\s+/gu) || [];
   const wordsA = tokenize(a);
   const wordsB = tokenize(b);
   return diffArrays(wordsA, wordsB);

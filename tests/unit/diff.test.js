@@ -30,6 +30,13 @@ describe('diff engine', () => {
     expect(res.some((w) => w.type === 'insert' && w.bItem === 'brave')).toBe(true);
   });
 
+  it('keeps a word with umlauts in one piece', () => {
+    expect(diffWords('Größe', 'Grüße')).toEqual([
+      { type: 'delete', aItem: 'Größe', aIndex: 0 },
+      { type: 'insert', bItem: 'Grüße', bIndex: 0 },
+    ]);
+  });
+
   it('computes line diff and change stats', () => {
     const oldText = 'line 1\nline 2\nline 3';
     const newText = 'line 1\nline 2 modified\nline 3\nline 4';

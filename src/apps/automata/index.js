@@ -121,7 +121,7 @@ export async function mount(container, ctx, args) {
       } else if (val === 'minimize') {
         automaton = minimizeDfa(automaton);
       } else if (val === 'regexToNfa') {
-        const regex = prompt('Enter regular expression (e.g. (a|b)*abb):', '(a|b)*abb');
+        const regex = await ctx.dialog.prompt('Enter regular expression (e.g. (a|b)*abb):', '(a|b)*abb');
         const nfa = regex && regexToNfa(regex.trim());
         if (nfa && (await doc.mayDiscard())) automaton = nfa;
       } else if (val === 'complement') {
@@ -129,15 +129,18 @@ export async function mount(container, ctx, args) {
       }
       resetSimulation();
     } catch (err) {
-      alert(`Conversion error: ${err.message || err}`);
+      await ctx.dialog.alert(`Conversion error: ${err.message || err}`);
     }
     convertSelect.selectedIndex = 0;
   });
 
   // Batch Test Button
   const batchBtn = h('button', { class: 'nx-cs-btn' }, t('controls.batchTest'));
-  batchBtn.addEventListener('click', () => {
-    const input = prompt('Enter candidate words separated by commas or spaces:', '0, 11, 110, 1001, 1010');
+  batchBtn.addEventListener('click', async () => {
+    const input = await ctx.dialog.prompt(
+      'Enter candidate words separated by commas or spaces:',
+      '0, 11, 110, 1001, 1010',
+    );
     if (input) {
       const words = input.split(/[\s,]+/).filter(Boolean);
       batchResults = batchTestWords(automaton, words);
@@ -391,7 +394,7 @@ export async function mount(container, ctx, args) {
       g.appendChild(label);
 
       // Event listeners
-      g.addEventListener('pointerdown', (ev) => {
+      g.addEventListener('pointerdown', async (ev) => {
         ev.stopPropagation();
         if (activeTool === 'select') {
           draggedState = s;
@@ -412,7 +415,8 @@ export async function mount(container, ctx, args) {
             transitionSourceStateId = s.id;
             circle.setAttribute('stroke', '#ffc857');
           } else {
-            const sym = prompt('Transition symbol (e.g. 0, 1, a, b, or empty/ε for epsilon):', '0');
+            ev.preventDefault(); // the press must not take the focus from the dialog
+            const sym = await ctx.dialog.prompt('Transition symbol (e.g. 0, 1, a, b, or empty/ε for epsilon):', '0');
             if (sym !== null) {
               automaton.transitions.push({
                 id: `tr_${Date.now()}`,

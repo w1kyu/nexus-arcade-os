@@ -1190,12 +1190,8 @@ export async function mount(container, ctx, args) {
           label: t('templates.use', 'Use Template'),
           value: true,
           variant: 'primary',
-          accept: () => {
-            if (isDirty) {
-              if (!confirm(t('dialog.confirmUnsaved', 'You have unsaved changes. Continue anyway?'))) {
-                return false;
-              }
-            }
+          accept: async () => {
+            if (!(await mayDiscard())) return false;
             board = chosen.create();
             titleInput.value = board.title;
             currentPath = null;

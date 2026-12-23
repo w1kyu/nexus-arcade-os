@@ -384,7 +384,7 @@ export async function mount(root, ctx, args = {}) {
             title: ctx.i18n.t('deleteTransaction'),
             size: 'small',
             onClick: async () => {
-              if (confirm(ctx.i18n.t('confirmDelete'))) {
+              if (await ctx.dialog.confirm(ctx.i18n.t('confirmDelete'))) {
                 await transCol.delete(t.id);
               }
             },
@@ -707,7 +707,7 @@ export async function mount(root, ctx, args = {}) {
    */
   function showTransactionModal(accounts) {
     if (accounts.length === 0) {
-      alert(ctx.i18n.t('noAccountsYet'));
+      void ctx.dialog.alert(ctx.i18n.t('noAccountsYet'));
       return;
     }
 
@@ -939,7 +939,7 @@ export async function mount(root, ctx, args = {}) {
    */
   function showCsvImportModal(accounts) {
     if (accounts.length === 0) {
-      alert(ctx.i18n.t('noAccountsYet'));
+      void ctx.dialog.alert(ctx.i18n.t('noAccountsYet'));
       return;
     }
     let targetAcc = accounts[0].id;

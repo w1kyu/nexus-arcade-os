@@ -1303,12 +1303,8 @@ export async function mount(container, ctx, args) {
           label: t('templates.use', 'Use Template'),
           value: true,
           variant: 'primary',
-          accept: () => {
-            if (isDirty) {
-              if (!confirm(t('dialog.confirmUnsaved', 'You have unsaved changes. Continue anyway?'))) {
-                return false;
-              }
-            }
+          accept: async () => {
+            if (!(await mayDiscard())) return false;
             doc = chosen.create();
             titleInput.value = doc.title;
             pageEl.innerHTML = doc.content;

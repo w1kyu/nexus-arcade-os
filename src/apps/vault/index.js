@@ -407,7 +407,7 @@ export async function mount(root, ctx, args = {}) {
    */
   function copySensitive(text) {
     navigator.clipboard.writeText(text);
-    alert(ctx.i18n.t('copied'));
+    void ctx.dialog.alert(ctx.i18n.t('copied'));
     setTimeout(() => {
       navigator.clipboard.writeText('');
     }, 30000);
@@ -440,7 +440,7 @@ export async function mount(root, ctx, args = {}) {
           icon: 'trash',
           title: ctx.i18n.t('deleteEntry'),
           onClick: async () => {
-            if (confirm(ctx.i18n.t('confirmDelete'))) {
+            if (await ctx.dialog.confirm(ctx.i18n.t('confirmDelete'))) {
               await credsCol.delete(entry.id);
               selectedEntryId = null;
               render();

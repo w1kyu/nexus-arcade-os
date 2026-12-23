@@ -48,6 +48,7 @@
 
   & p {
     margin: 0;
+    white-space: pre-wrap; /* Graph Lab shows a matrix */
   }
 }
 

@@ -580,9 +580,9 @@ export async function mount(container, ctx, args) {
     renderLayersUi();
   }
 
-  function deleteActiveLayer() {
+  async function deleteActiveLayer() {
     if (layers.length <= 1) return; // Keep at least one layer
-    if (!confirm(t('dialog.confirmDeleteLayer', 'Delete this layer?'))) return;
+    if (!(await ctx.dialog.confirm(t('dialog.confirmDeleteLayer')))) return;
     saveHistory();
 
     const idx = layers.findIndex((l) => l.id === activeLayerId);

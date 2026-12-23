@@ -271,7 +271,7 @@ export async function mount(root, ctx, args = {}) {
                 icon: 'trash',
                 title: ctx.i18n.t('deleteHabit'),
                 onClick: async () => {
-                  if (confirm(ctx.i18n.t('confirmDelete'))) {
+                  if (await ctx.dialog.confirm(ctx.i18n.t('confirmDelete'))) {
                     if (habit.schedulerJobId) await ctx.scheduler.cancel(habit.schedulerJobId);
                     await habitsCol.delete(habit.id);
                     const habitLogs = logs.filter((l) => l.habitId === habit.id);

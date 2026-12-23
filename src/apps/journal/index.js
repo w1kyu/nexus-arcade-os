@@ -603,7 +603,7 @@ export async function mount(root, ctx) {
           icon: 'trash',
           title: ctx.i18n.t('deleteEntry'),
           onClick: async () => {
-            if (confirm(ctx.i18n.t('confirmDelete'))) {
+            if (await ctx.dialog.confirm(ctx.i18n.t('confirmDelete'))) {
               await entriesCol.delete(entry.id);
               selectedEntryId = null;
               render();

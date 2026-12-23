@@ -466,7 +466,7 @@ export async function mount(container, ctx, args = {}) {
           title: t('explorer.delete'),
           onclick: async (/** @type {MouseEvent} */ e) => {
             e.stopPropagation();
-            if (confirm(t('explorer.confirmDelete', { name: node.name }))) {
+            if (await ctx.dialog.confirm(t('explorer.confirmDelete', { name: node.name }))) {
               await fs.trash(node.path).catch((/** @type {Error} */ err) => ctx.dialog.alert(String(err.message)));
               if (!(await fs.exists(node.path))) {
                 // Unsaved text stays open: saving it brings the file back.
@@ -500,7 +500,7 @@ export async function mount(container, ctx, args = {}) {
 
   /** Asks for a name in the project; returns its path, or null when cancelled or taken. */
   async function promptNewPath(/** @type {string} */ question, /** @type {string} */ suggested) {
-    const name = prompt(question, suggested);
+    const name = await ctx.dialog.prompt(question, suggested);
     if (!name) return null;
     const newPath = resolvePath(name.replace(/^\/+/, ''), projectPath, home);
     if (!(await fs.exists(newPath))) return newPath;
@@ -888,13 +888,13 @@ export async function mount(container, ctx, args = {}) {
   }
 
   // ─── Go to Line Modal (`Mod+G`) ─────────────────────────────────────
-  function showGoToLine() {
+  async function showGoToLine() {
     if (!activeTab) return;
-    const lineStr = prompt(t('goToLine.title'), '1');
+    const lineStr = await ctx.dialog.prompt(t('goToLine.title'), '1');
     if (lineStr) {
       const lineNum = parseInt(lineStr, 10);
       if (!isNaN(lineNum)) {
-        activeTab.editor.goToLine(lineNum);
+        activeTab?.editor.goToLine(lineNum);
       }
     }
   }

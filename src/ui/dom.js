@@ -133,15 +133,32 @@ export function replace(el, ...children) {
   return el;
 }
 
+/** @type {Node | null} */
+let pressed = null;
+const press = (/** @type {Event} */ e) => {
+  pressed =
+    e.type === 'pointerdown' && !(/** @type {PointerEvent} */ (e).button) ? /** @type {Node} */ (e.target) : null;
+};
+for (const type of ['pointerdown', 'pointerup', 'pointercancel'])
+  globalThis.window?.addEventListener(type, press, true);
+globalThis.window?.addEventListener('blur', press); // the button may come up outside the browser
+
+/**
+ * True while the mouse button or a finger is down on something in `el`. `:active` alone is not enough: Firefox
+ * does not set it on a checkbox or radio button when another control had the focus.
+ * @param {Element} el
+ */
+export const isPressed = (el) => el.matches(':active') || el.contains(pressed);
+
 /**
  * Waits until nothing in `el` is pressed. A redraw the user did not start calls this first: when a control
  * is replaced between pointerdown and pointerup, the browser sends no click.
  * @param {Element} el @returns {Promise<boolean>} true if it had to wait: data read before may be old now
  */
 export async function released(el) {
-  if (!el.matches(':active')) return false;
+  if (!isPressed(el)) return false;
   do await new Promise((resolve) => setTimeout(resolve, 50));
-  while (el.matches(':active'));
+  while (isPressed(el));
   return true;
 }
 

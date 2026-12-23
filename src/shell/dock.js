@@ -1,7 +1,7 @@
 // @ts-check
 // Dock: pinned apps plus running ones, with running dots, badges, progress bars, previews of
 // multiple windows, a context menu, drag-to-reorder, hover magnification and auto-hide.
-import { capturePointer, h, replaceKeepFocus } from '../ui/dom.js';
+import { capturePointer, h, isPressed, replaceKeepFocus } from '../ui/dom.js';
 import { attachContextMenu } from '../ui/menu.js';
 import { openPopover } from '../ui/overlay.js';
 import { appIcon } from './app-icon.js';
@@ -181,7 +181,7 @@ export function createDock(shell) {
   function render() {
     clearTimeout(renderTimer);
     // Replacing a button between pointerdown and pointerup would lose its click.
-    if (list.matches(':active')) {
+    if (isPressed(list)) {
       renderTimer = window.setTimeout(render, 60);
       return;
     }

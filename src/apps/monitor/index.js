@@ -2,7 +2,7 @@
 // End task), Performance (FPS, frame time, memory, elements, loops, workers), Storage, Log and
 // Network. Sampling runs through ctx.timers, so it pauses while the window is hidden.
 // Nothing runs at import time.
-import { h, icon } from '../../ui/dom.js';
+import { h, icon, isPressed } from '../../ui/dom.js';
 import { createChart } from './chart.js';
 import './styles.css';
 
@@ -82,7 +82,7 @@ export function mount(container, ctx, args) {
     frameSum = 0;
     worstFrame = 0;
     // Replacing a button between pointerdown and pointerup would lose its click.
-    if ((tab === 'processes' || tab === 'performance') && !panel.matches(':active')) render();
+    if ((tab === 'processes' || tab === 'performance') && !isPressed(panel)) render();
   }, 1000);
 
   // ─── Tabs ──────────────────────────────────────────────────────────────

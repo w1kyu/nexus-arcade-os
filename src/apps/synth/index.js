@@ -1,6 +1,7 @@
 // @ts-check
 import { checkDocument } from '../../ui/document.js';
 import { h, icon, isForeignKey } from '../../ui/dom.js';
+import { resolvePath } from '../../ui/paths.js';
 import { Arpeggiator } from './arpeggiator.js';
 import { SynthEngine } from './engine.js';
 import { SYNTH_PRESETS } from './presets.js';
@@ -32,6 +33,23 @@ const KEY_MAP = {
 };
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+/** Silences the newest window. @type {(() => unknown) | null} */
+let active = null;
+
+/** @type {import('../../kernel/types').AppModule['commands']} */
+export const commands = {
+  'synth.allNotesOff': (ctx) => (active ? active() : ctx.commands.execute('shell.launchApp', { appId: 'nexus.synth' })),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  synth: async (ctx, io) => {
+    const args = io.args[0] ? { path: resolvePath(io.args[0], io.cwd, ctx.fs.home) } : {};
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.synth', args });
+    return 0;
+  },
+};
 
 /**
  * Synthesizer main application.
@@ -95,7 +113,7 @@ export async function mount(container, ctx, args = {}) {
   });
 
   const btnPanic = h('button', { class: 'nx-btn' }, icon('activity'), 'Silence');
-  btnPanic.onclick = () => {
+  const silence = () => {
     engine.allNotesOff();
     arpeggiator.stop();
     for (const el of Object.values(keyElements)) {
@@ -103,6 +121,7 @@ export async function mount(container, ctx, args = {}) {
     }
     activeMidiNotes.clear();
   };
+  btnPanic.onclick = silence;
 
   const btnSavePreset = h('button', { class: 'nx-btn' }, icon('save'), 'Save');
   btnSavePreset.onclick = async () => {
@@ -640,10 +659,13 @@ export async function mount(container, ctx, args = {}) {
   }
 
   container.append(root);
-  if (args.intent?.path) await openPreset(args.intent.path);
+  const path = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
+  if (path) await openPreset(path);
+  active = silence;
 
   return {
     unmount() {
+      if (active === silence) active = null;
       if (animId) cancelAnimationFrame(animId);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);

@@ -2,13 +2,8 @@
 // Each command and terminal command that a manifest declares needs a handler, and what a terminal
 // command prints must reach the Terminal.
 import { describe, expect, it, vi } from 'vitest';
+import { builtInApps } from '../../src/apps/index.js';
 import { resolvePath } from '../../src/ui/paths.js';
-
-const APPS = [
-  ...['paint', 'present', 'pdf', 'video', 'recorder', 'screenrecorder', 'camera', 'colorlab', 'code', 'devtools'],
-  ...['diff', 'httpclient', 'playground', 'cslab', 'datastructures', 'sorting', 'pathfinding', 'automata', 'turing'],
-  ...['circuits', 'archlab', 'graphlab', 'hexword', 'appcenter', 'monitor', 'settings', 'snippets'],
-];
 
 const load = (/** @type {string} */ app) => import(`../../src/apps/${app}/index.js`);
 
@@ -18,9 +13,11 @@ async function run(app, name, args = [], files = {}) {
   let err = '';
   const execute = vi.fn();
   const ctx = {
+    i18n: { t: (key) => key },
     commands: { execute },
     fs: {
       home: '/home/ada',
+      exists: async (path) => path in files,
       async readFile(path) {
         if (!(path in files)) throw new Error('No such file');
         return files[path];
@@ -40,17 +37,16 @@ async function run(app, name, args = [], files = {}) {
   return { status, out, err, execute };
 }
 
-describe('declared commands', () => {
-  it.each(APPS)('%s has a handler for each of them', async (app) => {
-    const { default: manifest } = await import(`../../src/apps/${app}/manifest.js`);
-    const { commands = {}, terminal = {} } = await load(app);
-    const missing = [
-      ...(manifest.commands ?? []).filter((c) => !commands[c.id]).map((c) => c.id),
-      ...(manifest.terminal ?? []).filter((c) => !terminal[c.name]).map((c) => `$ ${c.name}`),
-    ];
-    expect(missing).toEqual([]);
-  });
-});
+it('every command that a manifest declares has a handler', async () => {
+  const missing = [];
+  for (const { id, commands = [], terminal = [], load } of builtInApps) {
+    if (!commands.length && !terminal.length) continue;
+    const app = await load();
+    for (const c of commands) if (typeof app.commands?.[c.id] !== 'function') missing.push(c.id);
+    for (const c of terminal) if (typeof app.terminal?.[c.name] !== 'function') missing.push(`${id} $ ${c.name}`);
+  }
+  expect(missing).toEqual([]);
+}, 60_000);
 
 describe('terminal commands', () => {
   it.each([
@@ -73,9 +69,19 @@ describe('terminal commands', () => {
     expect(out).toContain('+new');
   });
 
-  it.each(['paint', 'present', 'video'])('%s opens the file that was typed', async (app) => {
-    const { execute } = await run(app, app, ['~/x.file']);
+  it.each([
+    ...['paint', 'present', 'video', 'beatlab', 'mindmap', 'photos'],
+    ...['pixelart', 'sheets', 'synth', 'whiteboard', 'write'],
+  ])('%s opens the file that was typed', async (app) => {
+    const { execute } = await run(app, app, ['~/x.file'], { '/home/ada/x.file': '' });
     const path = resolvePath('~/x.file', '/', '/home/ada');
     expect(execute).toHaveBeenCalledWith('shell.launchApp', { appId: `nexus.${app}`, args: { path } });
+  });
+
+  it.each(['code', 'photos'])('%s says so when the path does not exist', async (app) => {
+    const { status, out, err, execute } = await run(app, app, ['nothing.txt']);
+    expect([status, out]).toEqual([1, '']);
+    expect(err).toContain('notFound');
+    expect(execute).not.toHaveBeenCalled();
   });
 });

@@ -84,6 +84,7 @@
     "projectCreated": "Sample web project created in {path}",
     "cannotReadBinary": "Binary files cannot be opened in text editor",
     "fileDeleted": "Deleted {name}",
+    "notFound": "“{path}” doesn't exist",
     "changedSince": "“{name}” has changed since you typed this unsaved text. Saving replaces the newer file."
   },
   "dialog": {

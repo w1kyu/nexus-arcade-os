@@ -78,6 +78,10 @@ export async function mount(container, ctx) {
   };
 }
 
+export const commands = {
+  'memory.open': (/** @type {any} */ ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.memory' }),
+};
+
 export const terminal = {
   memory: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
     io.println('Launching Memory Master...');

@@ -259,6 +259,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Breakout: a ball lost after the level is won costs no life, and the power-up Slow Ball keeps the direction of the ball.
 - An app that is already open now does what you asked for: New calendar event, New task and New file from the command palette or a shortcut, a click on a reminder of the calendar, "Focus" on a task in Tasks, and `music scan` in the Terminal. Before, its window only came to the front. Unsaved text in Edit and Notes stays.
 - Calendar: a reload no longer creates another event after New calendar event. Before, each reload added one when Calendar had been started that way.
+- Commands that did nothing work: Open for 2048, Arcade, Blockfall, Breakout, Drifter, Memory, Minesweeper, Pong, Reaction Trainer, Snake and Sudoku in the command palette and in the Terminal, New spreadsheet, Start Slideshow, Panic in Synth, Play / Stop Beat in Beat Lab, and Play / Pause, Next track and the previous track in Music.
+- Terminal: `beatlab`, `mindmap`, `music`, `photos`, `pixelart`, `sheets`, `synth`, `whiteboard` and `write` start their app, with the file you name. Before, they only showed an error.
+- Terminal: `code` and `photos` say so when the file or folder does not exist. Before, `code` said "Opened".
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

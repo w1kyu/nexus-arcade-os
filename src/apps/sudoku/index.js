@@ -483,6 +483,10 @@ export async function mount(container, ctx) {
   };
 }
 
+export const commands = {
+  'sudoku.open': (/** @type {any} */ ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.sudoku' }),
+};
+
 export const terminal = {
   sudoku: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
     io.println('Launching Sudoku...');

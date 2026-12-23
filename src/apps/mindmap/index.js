@@ -3,6 +3,7 @@ import { checkDocument, readUtf8 } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
+import { resolvePath } from '../../ui/paths.js';
 import {
   addChildNode,
   addSiblingNode,
@@ -26,6 +27,15 @@ import './styles.css';
  */
 export const commands = {
   'mindmap.new': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.mindmap', args: { newFile: true } }),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  mindmap: async (ctx, io) => {
+    const args = io.args[0] ? { path: resolvePath(io.args[0], io.cwd, ctx.fs.home) } : {};
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.mindmap', args });
+    return 0;
+  },
 };
 
 /**

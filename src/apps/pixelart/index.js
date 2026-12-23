@@ -2,6 +2,7 @@
 import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
+import { resolvePath } from '../../ui/paths.js';
 import {
   bresenhamCircle,
   bresenhamLine,
@@ -24,6 +25,15 @@ import './styles.css';
 export const commands = {
   'pixelart.new': (ctx) =>
     ctx.commands.execute('shell.launchApp', { appId: 'nexus.pixelart', args: { newFile: true } }),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  pixelart: async (ctx, io) => {
+    const args = io.args[0] ? { path: resolvePath(io.args[0], io.cwd, ctx.fs.home) } : {};
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.pixelart', args });
+    return 0;
+  },
 };
 
 /**

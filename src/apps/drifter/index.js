@@ -56,6 +56,10 @@ export async function mount(container, ctx) {
   };
 }
 
+export const commands = {
+  'drifter.open': (/** @type {any} */ ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.drifter' }),
+};
+
 export const terminal = {
   drifter: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
     io.println('Launching Void Drifter...');

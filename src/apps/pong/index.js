@@ -121,6 +121,10 @@ export async function mount(container, ctx, args) {
   };
 }
 
+export const commands = {
+  'pong.open': (/** @type {any} */ ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.pong' }),
+};
+
 export const terminal = {
   pong: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
     io.println('Launching Neon Pong...');

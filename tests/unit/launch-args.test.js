@@ -108,3 +108,67 @@ it('App Center: shows the app it was launched for, open or not', async () => {
   await launch('nexus.appcenter', { app: 'nexus.tasks' });
   expect(system.lifecycle.appState(id).app).toBe('nexus.tasks');
 });
+
+it('Music: `music scan` adds the files of the Music folder in an open window', async () => {
+  await launch('nexus.music');
+  await launch('nexus.terminal');
+  const { host, ctx } = apps['nexus.music'];
+  await ctx.fs.writeFile(`${ctx.fs.home}/Music/Tune.mp3`, 'x', { createParents: true });
+  const io = { args: ['scan'], out() {}, err() {} };
+  expect(await apps['nexus.terminal'].ctx.system.apps.runTerminal('nexus.music', 'music', io)).toBe(0);
+  await vi.waitFor(() => expect(host.textContent).toContain('Tune'));
+});
+
+it('Music: the commands control the player, and open Music when nothing can be played', async () => {
+  const { getSharedAudioEngine } = await import('../../src/apps/music/player.js');
+  const engine = getSharedAudioEngine();
+  await run('music.toggle');
+  expect(apps['nexus.music']).toBeTruthy();
+  engine.queue = [/** @type {any} */ ({ id: 'a' })];
+  for (const [command, action] of /** @type {const} */ ([
+    ['music.toggle', 'togglePlay'],
+    ['music.next', 'next'],
+    ['music.prev', 'previous'],
+  ])) {
+    const spy = vi.spyOn(engine, action).mockImplementation(async () => {});
+    await run(command);
+    expect(spy, command).toHaveBeenCalledOnce();
+  }
+  engine.queue = [];
+});
+
+it('Beat Lab and Synth: the command opens the app, then acts on the open window', async () => {
+  await run('beatlab.toggle');
+  const beat = apps['nexus.beatlab'];
+  expect(beat.host.textContent).not.toContain('Stop');
+  await run('beatlab.toggle');
+  await vi.waitFor(() => expect(beat.host.textContent).toContain('Stop'));
+  await run('beatlab.toggle');
+  await vi.waitFor(() => expect(beat.host.textContent).not.toContain('Stop'));
+
+  await run('synth.allNotesOff');
+  const synth = apps['nexus.synth'];
+  await run('synth.allNotesOff');
+  expect(apps['nexus.synth']).toBe(synth); // no second window
+});
+
+it('Photos: the slideshow command starts it, a reload does not start it again', async () => {
+  vi.stubGlobal(
+    'Image',
+    class {
+      set src(_url) {
+        queueMicrotask(() => /** @type {any} */ (this).onerror()); // jsdom loads no images
+      }
+    },
+  );
+  const interval = vi.spyOn(globalThis, 'setInterval');
+  const slides = () => interval.mock.calls.filter(([, ms]) => ms === 4000).length;
+  await launch('nexus.notes');
+  const { fs } = apps['nexus.notes'].ctx;
+  await fs.writeFile(`${fs.home}/Pictures/a.png`, 'x', { createParents: true });
+  const id = await run('photos.slideshow');
+  await vi.waitFor(() => expect(slides()).toBe(1));
+  await reload(id);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(slides()).toBe(1);
+});

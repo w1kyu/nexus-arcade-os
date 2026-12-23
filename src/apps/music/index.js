@@ -22,6 +22,38 @@ function formatTime(sec) {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+const launch = (/** @type {any} */ ctx, args = {}) =>
+  ctx.commands.execute('shell.launchApp', { appId: 'nexus.music', args });
+
+/** Runs a player action, or opens Music if there is nothing to play yet. @param {any} ctx @param {'togglePlay' | 'play' | 'pause' | 'next' | 'previous'} action */
+const control = (ctx, action) => {
+  const engine = getSharedAudioEngine();
+  return engine.queue.length ? engine[action]() : launch(ctx);
+};
+
+/** @type {import('../../kernel/types').AppModule['commands']} */
+export const commands = {
+  'music.toggle': (ctx) => control(ctx, 'togglePlay'),
+  'music.next': (ctx) => control(ctx, 'next'),
+  'music.prev': (ctx) => control(ctx, 'previous'),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  music: async (ctx, io) => {
+    const sub = io.args[0];
+    if (!sub) await launch(ctx);
+    else if (sub === 'scan') await launch(ctx, { scan: true });
+    else if (sub === 'play' || sub === 'pause' || sub === 'next') await control(ctx, sub);
+    else if (sub === 'prev') await control(ctx, 'previous');
+    else {
+      io.err('usage: music [play | pause | next | prev | scan]\n');
+      return 1;
+    }
+    return 0;
+  },
+};
+
 /**
  * Nexus Music main application.
  * @param {HTMLElement} hostElement
@@ -979,13 +1011,21 @@ export async function mount(hostElement, ctx, args = {}) {
   updatePlayerBar();
 
   hostElement.append(container);
-  if (args.intent?.path && !args.restoredState) void openTrack(args.intent.path);
+  /** @param {import('../../kernel/types').LaunchArgs} launched */
+  const onLaunch = ({ scan }) => {
+    if (scan) void scanVfsMusicFolder();
+  };
+  if (!args.restoredState) {
+    onLaunch(args);
+    if (args.intent?.path) void openTrack(args.intent.path);
+  }
 
   // Return component mount contract
   return {
     onIntent: (intent) => {
       if (intent.path) void openTrack(intent.path);
     },
+    onLaunch,
     saveState: () => ({}), // marks a reload, which must not start the opened file again
     unmount() {
       unsubEngine();

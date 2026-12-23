@@ -16,5 +16,6 @@
     "preset": "Look",
     "mode": "Bearbeitungsmodus"
   },
-  "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+  "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
+  "notFound": "„{path}“ existiert nicht"
 }

@@ -724,6 +724,10 @@ export async function mount(container, ctx) {
   };
 }
 
+export const commands = {
+  'arcade.open': (/** @type {any} */ ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.arcade' }),
+};
+
 export const terminal = {
   arcade: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
     io.println('Launching Arcade Hub...');

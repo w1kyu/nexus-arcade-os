@@ -1,11 +1,29 @@
 // @ts-check
 import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
+import { resolvePath } from '../../ui/paths.js';
 import { BEAT_PRESETS } from './presets.js';
 import { BeatScheduler } from './scheduler.js';
 import './styles.css';
 import { DRUM_NAMES } from './synth-drums.js';
 import { audioBufferToWav } from './wav-export.js';
+
+/** Starts or stops the beat of the newest window. @type {(() => unknown) | null} */
+let active = null;
+
+/** @type {import('../../kernel/types').AppModule['commands']} */
+export const commands = {
+  'beatlab.toggle': (ctx) => (active ? active() : ctx.commands.execute('shell.launchApp', { appId: 'nexus.beatlab' })),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  beatlab: async (ctx, io) => {
+    const args = io.args[0] ? { path: resolvePath(io.args[0], io.cwd, ctx.fs.home) } : {};
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.beatlab', args });
+    return 0;
+  },
+};
 
 /**
  * Beat Lab Drum Sequencer Application.
@@ -332,13 +350,16 @@ export async function mount(container, ctx, args = {}) {
     }
   }
 
-  if (args.intent?.path) await openProject(args.intent.path);
+  const path = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
+  if (path) await openProject(path);
   renderMatrix();
 
   container.append(root);
+  active = togglePlay;
 
   return {
     unmount() {
+      if (active === togglePlay) active = null;
       scheduler.stop();
       if (audioCtx) audioCtx.close();
     },

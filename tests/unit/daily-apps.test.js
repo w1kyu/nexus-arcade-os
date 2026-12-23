@@ -148,6 +148,30 @@ describe('Calendar', () => {
     expect(await ctx.fs.readText(`${ctx.fs.home}/my.ics`)).toContain('BEGIN:VEVENT');
   });
 
+  it('opens an event with the keyboard in each view, and goes back to it', async () => {
+    const id = await system.lifecycle.launch('nexus.calendar');
+    const event = (await all('events')).find((e) => !e.recurrence);
+    await ctx.storage.collection('events').put({ ...event, id: 'trip', title: 'Trip', allDay: true });
+    await system.lifecycle.close(id, { force: true });
+    await system.lifecycle.launch('nexus.calendar', { focusDate: event.startDate });
+    const item = (key) => /** @type {HTMLElement} */ (host.querySelector(`[data-occurrence^="${key}@"]`));
+    for (const view of ['Month', 'Week', 'Day', 'Agenda']) {
+      button(view).click();
+      for (const key of [event.id, 'trip']) {
+        item(key).focus();
+        expect(document.activeElement).toBe(item(key));
+        item(key).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        const title = /** @type {HTMLInputElement} */ (host.querySelector('[aria-label="Event title"]'));
+        expect(document.activeElement).toBe(title);
+        expect(title.value).toBe(key === 'trip' ? 'Trip' : event.title);
+        button('Save').focus();
+        button('Save').click();
+        await vi.waitFor(() => expect(host.querySelector('.nx-cal-inspector')).toBeNull());
+        await vi.waitFor(() => expect(document.activeElement).toBe(item(key)));
+      }
+    }
+  });
+
   describe('in the last hour of a day', () => {
     const day = '2026-05-04';
     const next = '2026-05-05';

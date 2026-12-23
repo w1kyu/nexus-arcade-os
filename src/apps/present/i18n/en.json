@@ -34,7 +34,8 @@
     "htmlSaved": "Standalone HTML presentation exported"
   },
   "dialog": {
-    "confirmUnsaved": "You have unsaved changes. Continue anyway?"
+    "confirmUnsaved": "You have unsaved changes. Continue anyway?",
+    "saveFailed": "“{name}” could not be saved."
   },
   "editor": {
     "source": "Slides (Markdown)"

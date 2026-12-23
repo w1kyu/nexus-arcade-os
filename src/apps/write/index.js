@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument } from '../../ui/document.js';
+import { checkDocument, readUtf8 } from '../../ui/document.js';
 import { escapeHtml, h, icon } from '../../ui/dom.js';
 import { sanitizeHtml } from '../../ui/markdown.js';
 import { openMenu } from '../../ui/menu.js';
@@ -63,7 +63,8 @@ export async function mount(container, ctx, args) {
    * @param {string} path
    */
   async function readDocument(path) {
-    const data = await fs.readText(path);
+    const data = await readUtf8(await fs.readFile(path, { as: 'blob' }));
+    if (data === null) throw new Error('Not UTF-8 text');
     const name = path.split('/').pop() ?? '';
     /** @type {import('./model.js').DocumentData} */
     let read;

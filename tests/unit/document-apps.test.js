@@ -58,6 +58,24 @@ describe('opening files', () => {
     expect(alert).toHaveBeenCalledWith(expect.stringContaining(`“${name}” cannot be opened`));
   });
 
+  // Saving such a text would destroy it.
+  const latin1 = new Blob([new Uint8Array([0x47, 0x72, 0xfc, 0xdf, 0x65])]);
+  it('Write does not open text that is not UTF-8', async () => {
+    const alert = vi.fn();
+    vi.stubGlobal('alert', alert);
+    await openFile('nexus.write', 'old.txt', latin1);
+    expect(mounted.get('nexus.write').saveState().path).toBeNull();
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining('“old.txt” cannot be opened'));
+  });
+
+  it('Code does not open text that is not UTF-8', async () => {
+    await system.vfs.mkdir(`${system.vfs.home}/Projects`).catch(() => {});
+    await system.vfs.writeFile(`${system.vfs.home}/Projects/index.html`, latin1);
+    await system.lifecycle.launch('nexus.code');
+    await vi.waitFor(() => expect(mounted.has('nexus.code')).toBe(true));
+    expect(document.querySelector('.nx-code-tab')).toBeNull();
+  });
+
   it('Present keeps a Markdown file Markdown', async () => {
     const path = await openFile('nexus.present', 'talk.md', '# Talk');
     const text = await vi.waitFor(() => {

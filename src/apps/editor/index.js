@@ -3,6 +3,7 @@
 // closing asks before anything is lost. Nothing runs at import time.
 import { h, icon, iconButton } from '../../ui/dom.js';
 import { draggedPaths, PATHS_MIME } from '../../ui/file-icons.js';
+import { readUtf8 } from '../../ui/document.js';
 import { renderMarkdown } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
 import { createEditor } from './editor.js';
@@ -40,8 +41,14 @@ export async function mount(container, ctx, args) {
   const fs = /** @type {any} */ (ctx.fs);
   const saved = /** @type {any} */ (args.restoredState ?? null);
   const prefs = /** @type {any} */ ((await ctx.storage.kv.get('prefs')) ?? {});
-  /** @type {Record<string, { path: string | null, untitled: string, text: string, eol: import('./model.js').Eol }>} */
-  const drafts = /** @type {any} */ ((await ctx.storage.kv.get('drafts')) ?? {});
+  // Unsaved text, one key per tab. One shared record would let two browser tabs replace each other's text.
+  const draftKey = (/** @type {{ id: string }} */ tab) => `draft:${tab.id}`;
+  const dropDraft = (/** @type {Tab} */ tab) => ctx.storage.kv.delete(draftKey(tab));
+  // Held while this window lives, so that others can tell its drafts from those that were left behind.
+  const owner = `nexus.editor:${crypto.randomUUID()}`;
+  let releaseOwner = () => {};
+  const locks = globalThis.navigator?.locks;
+  void locks?.request(owner, () => new Promise((resolve) => (releaseOwner = () => resolve(undefined))));
 
   const state = {
     wrap: /** @type {boolean} */ (prefs.wrap ?? false),
@@ -52,7 +59,6 @@ export async function mount(container, ctx, args) {
   const tabs = [];
   /** @type {Tab | null} */
   let active = null;
-  let nextId = 1;
 
   // ─── Layout ─────────────────────────────────────────────────────────────
   const btn = (/** @type {string} */ iconName, /** @type {string} */ key, /** @type {() => void} */ run) => {
@@ -124,9 +130,9 @@ export async function mount(container, ctx, args) {
   const titles = () => tabTitles(tabs.map((x) => ({ id: x.id, path: x.path, untitled: x.untitled })));
 
   /**
-   * @param {{ path?: string | null, text?: string, saved?: string, eol?: import('./model.js').Eol, readOnly?: boolean, untitled?: string, id?: string }} init
+   * @param {{ path?: string | null, text?: string, saved?: string, eol?: import('./model.js').Eol, readOnly?: boolean, untitled?: string }} init
    */
-  function addTab({ path = null, text = '', saved: savedText = text, eol = 'LF', readOnly = false, untitled, id }) {
+  function addTab({ path = null, text = '', saved: savedText = text, eol = 'LF', readOnly = false, untitled }) {
     const name = path
       ? fileName(path)
       : (untitled ??
@@ -138,7 +144,7 @@ export async function mount(container, ctx, args) {
     const preview = h('div', { class: 'nx-edit-preview nx-markdown', 'aria-label': t('toolbar.preview') });
     /** @type {Tab} */
     const tab = /** @type {any} */ ({
-      id: id ?? `t${nextId++}`,
+      id: crypto.randomUUID(),
       path,
       untitled: path ? '' : name,
       saved: savedText,
@@ -151,8 +157,6 @@ export async function mount(container, ctx, args) {
       preview,
       cursor: { line: 1, column: 1, selected: 0 },
     });
-    const n = Number(tab.id.slice(1));
-    if (n >= nextId) nextId = n + 1;
     tab.editor = createEditor({
       text,
       name,
@@ -208,8 +212,7 @@ export async function mount(container, ctx, args) {
     tab.el.remove();
     const index = tabs.indexOf(tab);
     tabs.splice(index, 1);
-    delete drafts[tab.id];
-    void ctx.storage.kv.set('drafts', drafts);
+    void dropDraft(tab);
     if (active === tab) {
       active = tabs[Math.min(index, tabs.length - 1)] ?? null;
       if (active) select(active);
@@ -311,6 +314,12 @@ export async function mount(container, ctx, args) {
   }
 
   // ─── Files ─────────────────────────────────────────────────────────────
+  /** Text that is not UTF-8 is shown, but read-only: saving it would destroy the file. @param {string} path */
+  async function readRaw(path) {
+    const utf8 = await readUtf8(await fs.readFile(path, { as: 'blob' }));
+    return { raw: utf8 ?? /** @type {string} */ (await fs.readText(path)), lossy: utf8 === null };
+  }
+
   /** @param {string} path */
   async function openPath(path) {
     const existing = tabs.find((x) => x.path === path);
@@ -327,12 +336,12 @@ export async function mount(container, ctx, args) {
         node.mime !== 'application/octet-stream'
       )
         throw new Error(t('errors.binary', { name: node.name }));
-      const raw = /** @type {string} */ (await fs.readFile(path, { as: 'text' }));
+      const { raw, lossy } = await readRaw(path);
       const eol = detectEol(raw);
       const text = raw.replace(/\r\n?/g, '\n');
       // An empty untitled tab that was never touched is replaced by the opened file.
       const blank = tabs.length === 1 && !tabs[0]?.path && !tabs[0]?.editor.text ? tabs[0] : null;
-      addTab({ path, text, eol, readOnly: !!node.readOnly });
+      addTab({ path, text, eol, readOnly: !!node.readOnly || lossy });
       if (blank) void closeTab(blank, { force: true });
     } catch (error) {
       ctx.notify({ title: t('errors.openTitle'), body: String(/** @type {Error} */ (error).message) });
@@ -386,8 +395,7 @@ export async function mount(container, ctx, args) {
       await fs.writeFile(path, withEol(text, tab.eol));
       tab.saved = text;
       tab.conflict = null;
-      delete drafts[tab.id];
-      void ctx.storage.kv.set('drafts', drafts);
+      void dropDraft(tab);
       renderNotice(tab);
       renderTabs();
       ctx.notify({ title: t('done.saved', { name: fileName(path) }), timeoutMs: 2000 });
@@ -403,7 +411,11 @@ export async function mount(container, ctx, args) {
   /** @param {Tab} tab */
   async function reload(tab) {
     if (!tab.path) return;
-    const raw = /** @type {string} */ (await fs.readFile(tab.path, { as: 'text' }));
+    const { raw, lossy } = await readRaw(tab.path);
+    if (lossy) {
+      tab.readOnly = true;
+      tab.editor.setReadOnly(true);
+    }
     const text = raw.replace(/\r\n?/g, '\n');
     tab.saved = text;
     tab.eol = detectEol(raw);
@@ -448,11 +460,11 @@ export async function mount(container, ctx, args) {
   function writeDrafts() {
     clearTimeout(draftTimer);
     for (const tab of tabs) {
+      const { id, path, untitled, saved: base, eol } = tab;
       if (isDirty(tab))
-        drafts[tab.id] = { path: tab.path, untitled: tab.untitled, text: tab.editor.text, eol: tab.eol };
-      else delete drafts[tab.id];
+        void ctx.storage.kv.set(draftKey(tab), { owner, id, path, untitled, base, eol, text: tab.editor.text });
+      else void dropDraft(tab);
     }
-    void ctx.storage.kv.set('drafts', drafts);
   }
   function scheduleDraft() {
     clearTimeout(draftTimer);
@@ -622,31 +634,44 @@ export async function mount(container, ctx, args) {
   });
 
   // ─── Start: restore tabs and drafts, then open what we were launched with ─────
-  if (saved?.tabs?.length) {
-    for (const s of saved.tabs) {
-      const draft = drafts[s.id];
-      if (s.path) {
-        const node = await fs.stat(s.path).catch(() => null);
-        const disk = node?.type === 'file' ? /** @type {string} */ (await fs.readFile(s.path, { as: 'text' })) : null;
-        if (disk === null && !draft) continue;
-        const savedText = (disk ?? '').replace(/\r\n?/g, '\n');
-        const tab = addTab({
-          id: s.id,
-          path: s.path,
-          text: draft?.text ?? savedText,
-          saved: disk === null ? '\u0000' : savedText,
-          eol: draft?.eol ?? s.eol ?? 'LF',
-          readOnly: !!node?.readOnly,
-        });
-        if (disk === null) {
-          tab.conflict = 'deleted';
-          renderNotice(tab);
-        }
-      } else if (draft) addTab({ id: s.id, text: draft.text, saved: '', untitled: s.untitled, eol: draft.eol });
-    }
-    const again = tabs.find((x) => x.id === saved.active);
-    if (again) select(again);
+  const stored = Object.entries(await ctx.storage.kv.entries());
+  const drafts = /** @type {any[]} */ (stored.filter(([key]) => key.startsWith('draft:')).map(([, draft]) => draft));
+  const held = new Set((await locks?.query())?.held?.map((lock) => lock.name));
+  // Without Web Locks nobody knows which windows are open: leave the drafts of others alone.
+  const left = locks ? drafts.filter((d) => !held.has(d.owner)) : [];
+  // Up to 1.1.1 all drafts were in one record.
+  const old = /** @type {any} */ (stored.find(([key]) => key === 'drafts')?.[1] ?? {});
+  /** @type {any[]} */
+  const known = saved?.tabs ?? [];
+  /** @type {Tab | undefined} */
+  let again;
+  // The tabs of all browser tabs share one saved session, so a draft may be missing there: open it too.
+  for (const s of [...known, ...left.filter((d) => !known.some((x) => x.id === d.id))]) {
+    const draft = drafts.find((d) => d.id === s.id) ?? old[s.id];
+    /** @type {Tab | undefined} */
+    let tab;
+    if (s.path) {
+      const node = await fs.stat(s.path).catch(() => null);
+      const disk = node?.type === 'file' ? await readRaw(s.path) : null;
+      if (disk === null && !draft) continue;
+      const diskText = (disk?.raw ?? '').replace(/\r\n?/g, '\n');
+      tab = addTab({
+        path: s.path,
+        text: draft?.text ?? diskText,
+        saved: disk === null ? '\u0000' : (draft?.base ?? diskText),
+        eol: draft?.eol ?? s.eol ?? 'LF',
+        readOnly: !!node?.readOnly || !!disk?.lossy,
+      });
+      if (disk === null) tab.conflict = 'deleted';
+      else if (tab.saved !== diskText) tab.conflict = 'changed';
+      renderNotice(tab);
+    } else if (draft) tab = addTab({ text: draft.text, saved: '', untitled: s.untitled, eol: draft.eol });
+    if (s.id === saved?.active) again = tab;
   }
+  if (tabs.length) writeDrafts();
+  for (const d of left) void ctx.storage.kv.delete(`draft:${d.id}`);
+  if (saved) void ctx.storage.kv.delete('drafts');
+  if (again) select(again);
   const launchPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
   if (launchPath) await openPath(launchPath);
   if (!tabs.length) {
@@ -661,8 +686,8 @@ export async function mount(container, ctx, args) {
       const choice = await askSave(dirty);
       if (choice === 'cancel') return false;
       if (choice === 'save') for (const tab of dirty) if (!(await save(tab))) return false;
-      for (const tab of tabs) delete drafts[tab.id];
-      await ctx.storage.kv.set('drafts', drafts);
+      clearTimeout(draftTimer); // a late write would bring the drafts back
+      await Promise.all(tabs.map(dropDraft));
       return true;
     },
     saveState: () => ({
@@ -674,6 +699,7 @@ export async function mount(container, ctx, args) {
       else if (intent.action === 'share' && typeof intent.data === 'string') addTab({ text: intent.data, saved: '' });
     },
     unmount() {
+      releaseOwner();
       clearTimeout(draftTimer);
       clearTimeout(previewTimer);
       for (const tab of tabs) {

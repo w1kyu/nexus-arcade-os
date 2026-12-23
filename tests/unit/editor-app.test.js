@@ -1,0 +1,113 @@
+// @vitest-environment jsdom
+import { locks } from 'node:worker_threads';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EditorView } from '@codemirror/view';
+import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { mount } from '../../src/apps/editor/index.js';
+
+const latin1 = new Uint8Array([0x47, 0x72, 0xfc, 0xdf, 0x65]); // "Grüße" as Windows-1252
+
+let system;
+/** @type {any} */
+let ctx;
+/** @type {any[]} */
+let apps;
+beforeEach(async () => {
+  stubBrowserGaps();
+  Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
+  document.execCommand = () => false; // CodeMirror reads the selection with it, jsdom has none
+  Range.prototype.getClientRects ??= () => /** @type {any} */ ([]);
+  ({ system } = await bootAllApps({ onMount: (_m, result, args) => ((ctx = args[1]), result) }));
+  await system.lifecycle.launch('nexus.editor');
+  apps = [];
+}, 20000);
+afterEach(async () => {
+  for (const app of apps) app.unmount();
+  vi.unstubAllGlobals();
+  await system?.stop();
+  document.body.innerHTML = '';
+});
+
+/** One Edit window, as another browser tab of the same profile would have it. */
+async function open(args = {}) {
+  const host = document.body.appendChild(document.createElement('div'));
+  const app = /** @type {any} */ (await mount(host, ctx, args));
+  apps.push(app);
+  const views = () =>
+    [...host.querySelectorAll('.nx-edit-pane')].map((pane) => {
+      const root = [...pane.querySelectorAll('*')].find((el) => el.shadowRoot)?.shadowRoot;
+      return /** @type {any} */ (EditorView.findFromDOM(/** @type {any} */ (root?.querySelector('.cm-content'))));
+    });
+  return {
+    app,
+    host,
+    views,
+    texts: () => views().map((v) => v.state.doc.toString()),
+    type: (text) => views()[0].dispatch({ changes: { from: 0, insert: text } }),
+    close: () => apps.splice(apps.indexOf(app), 1)[0].unmount(),
+  };
+}
+
+describe('Edit', () => {
+  it('gets the unsaved text of every browser tab back, also when the session knows only one', async () => {
+    const [one, two] = [await open(), await open()];
+    one.type('first tab');
+    two.type('second tab');
+    await new Promise((r) => setTimeout(r, 1000)); // drafts are written after 800 ms
+    const session = two.app.saveState(); // the last save wins
+    one.close();
+    const again = await open({ restoredState: session });
+    expect(again.texts()).toEqual(['second tab', 'first tab']); // a copy of two, which is still open
+    again.close();
+    two.close();
+    expect((await open()).texts().sort()).toEqual(['first tab', 'second tab', 'second tab']);
+  });
+
+  it('does not bring back text that was thrown away', async () => {
+    const one = await open();
+    one.type('nonsense');
+    const closing = one.app.canClose();
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeTruthy());
+    const discard = [...document.querySelectorAll('.nx-modal button')].find((b) =>
+      /Don.t save/i.test(b.textContent ?? ''),
+    );
+    /** @type {HTMLElement} */ (discard).click();
+    expect(await closing).toBe(true);
+    await new Promise((r) => setTimeout(r, 1000));
+    one.close();
+    expect((await open()).texts()).toEqual(['']);
+  });
+
+  it('says so when the file changed since the draft was written', async () => {
+    const path = `${system.vfs.home}/Documents/a.txt`;
+    await system.vfs.writeFile(path, 'base');
+    const one = await open({ path });
+    one.type('my ');
+    await new Promise((r) => setTimeout(r, 1000));
+    const session = one.app.saveState();
+    one.close();
+    await system.vfs.writeFile(path, 'newer');
+    const again = await open({ restoredState: session });
+    expect(again.texts()).toEqual(['my base']);
+    expect(again.host.querySelector('.nx-edit-notice.is-changed')).toBeTruthy();
+  });
+
+  it('gets drafts of an older version back once', async () => {
+    await ctx.storage.kv.set('drafts', { t1: { path: null, untitled: 'Untitled', text: 'old draft', eol: 'LF' } });
+    const state = { tabs: [{ id: 't1', path: null, untitled: 'Untitled', eol: 'LF' }], active: 't1' };
+    const first = await open({ restoredState: state });
+    expect(first.texts()).toEqual(['old draft']);
+    await vi.waitFor(async () => expect(await ctx.storage.kv.get('drafts')).toBeUndefined());
+    first.close();
+    const second = await open({ restoredState: first.app.saveState() });
+    expect(second.texts()).toEqual(['old draft']);
+  });
+
+  it('opens text that is not UTF-8 read-only', async () => {
+    const path = `${system.vfs.home}/Documents/old.txt`;
+    await system.vfs.writeFile(path, new Blob([latin1]), { mime: 'text/plain' });
+    const { host, views } = await open({ path });
+    expect(views()[0].state.readOnly).toBe(true);
+    expect(host.querySelector('.nx-edit-notice')?.textContent).toContain('read-only');
+  });
+});

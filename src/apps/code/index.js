@@ -1,6 +1,7 @@
 // @ts-check
 // Nexus Code: multi-file workspace and code editor.
 import { createDiffViewer } from '../../ui/diff.js';
+import { readUtf8 } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { createCodeEditor, languageFor } from './editor.js';
 import { loadSnapshots, takeSnapshot } from './history.js';
@@ -147,8 +148,8 @@ export async function mount(container, ctx, args = {}) {
     }
 
     try {
-      const content = await fs.readFile(filePath, { as: 'text' });
-      if (typeof content !== 'string') {
+      const content = await readUtf8(await fs.readFile(filePath, { as: 'blob' }));
+      if (content === null) {
         notify({ title: t('messages.cannotReadBinary'), level: 'warning' });
         return;
       }

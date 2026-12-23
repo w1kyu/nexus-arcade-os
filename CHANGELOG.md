@@ -237,6 +237,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - AI: the assistant shows a tool as done only if it worked. Wrong or missing arguments (such as the date "tomorrow"), an unknown app and a refused action are shown as such, each tool call has its own card, a double click runs it once, and theme and wallpaper really change. Before, a failed action got the green check. `wallpaper` in the Terminal refuses names that do not exist.
 - Battleships: the button in a battle is called "New Game" and asks before it ends the battle. Before, it was called "Randomize Fleet" and ended the battle at once.
 - Games: the buttons behind the pause menu do not react to the keyboard. Before, Hint, Shuffle and New Deal of Mahjong worked while the game was paused. The Mahjong message after a shuffle is also in German.
+- Sudoku: H opens one hint, and Close or Escape closes it without the solution. Escape also closes the pause menu of Sudoku and Minesweeper. Before, H and Escape put more and more dialogs on top, and a hint had only "Apply Solution".
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

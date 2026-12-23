@@ -20,6 +20,7 @@
     "notes": "Notizen",
     "autoNotes": "Auto-Notizen",
     "hint": "Hinweis",
-    "applyHint": "Lösung einsetzen"
+    "applyHint": "Lösung einsetzen",
+    "closeHint": "Schließen"
   }
 }

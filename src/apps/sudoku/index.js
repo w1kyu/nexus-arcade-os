@@ -1,6 +1,6 @@
 // @ts-check
 import { GameAudio, GameScoreService, createGameOverModal, createPauseModal } from '../../games/engine/index.js';
-import { h } from '../../ui/dom.js';
+import { h, isForeignKey } from '../../ui/dom.js';
 import { computeCandidates, findHint, generateSudoku, isValidPlacement } from './solver.js';
 import './styles.css';
 
@@ -410,7 +410,7 @@ export async function mount(container, ctx) {
 
   // Keyboard controls
   const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
-    if (isGameOver) return;
+    if (isGameOver || isForeignKey(e, container)) return;
     if (e.key >= '1' && e.key <= '9') {
       handleNumberInput(parseInt(e.key, 10));
     } else if (e.key === 'Backspace' || e.key === 'Delete') {

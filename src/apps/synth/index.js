@@ -1,5 +1,5 @@
 // @ts-check
-import { h, icon } from '../../ui/dom.js';
+import { h, icon, isForeignKey } from '../../ui/dom.js';
 import { Arpeggiator } from './arpeggiator.js';
 import { SynthEngine } from './engine.js';
 import { SYNTH_PRESETS } from './presets.js';
@@ -592,7 +592,7 @@ export async function mount(container, ctx) {
   /** @param {KeyboardEvent} e */
   const onKeyDown = (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-    if (e.repeat) return;
+    if (e.repeat || isForeignKey(e, container)) return;
     const midi = KEY_MAP[e.code];
     if (midi && !activeMidiNotes.has(midi)) {
       playNote(midi);

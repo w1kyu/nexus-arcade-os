@@ -1,6 +1,6 @@
 // @ts-check
 import { GameAudio, GameScoreService, createGameOverModal, createPauseModal } from '../../games/engine/index.js';
-import { h } from '../../ui/dom.js';
+import { h, isForeignKey } from '../../ui/dom.js';
 import { DIFFICULTIES, MinesweeperBoard } from './logic.js';
 import './styles.css';
 
@@ -368,6 +368,7 @@ export async function mount(container, ctx) {
 
   // Keyboard shortcut: Escape to Pause
   const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
+    if (isForeignKey(e, container)) return;
     if (e.key === 'Escape') {
       if (isPaused) {
         isPaused = false;

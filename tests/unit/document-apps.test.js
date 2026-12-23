@@ -299,6 +299,31 @@ it('games leave the keys of another window alone', async () => {
   input.dispose();
 });
 
+it.each([
+  ['nexus.sudoku', { key: 'ArrowDown' }],
+  ['nexus.minesweeper', { key: 'Escape' }],
+  ['nexus.synth', { code: 'KeyA' }],
+  ['nexus.reaction', { code: 'ArrowLeft' }],
+])('%s reacts to its own keys, not to those of another window', async (appId, init) => {
+  await system.lifecycle.launch(appId);
+  await vi.waitFor(() => expect(mounted.has(appId)).toBe(true));
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0); // the first arrow points left …
+  if (appId === 'nexus.reaction') {
+    /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.nx-reaction-card')]).at(-1)?.click();
+    random.mockReturnValue(0.99); // … and the next one down
+  }
+  const press = (target) => target.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true }));
+  const own = /** @type {HTMLElement} */ (document.body.firstElementChild);
+  const before = own.innerHTML;
+  const other = document.createElement('div');
+  other.className = 'nx-window';
+  document.body.append(other);
+  press(other);
+  expect(own.innerHTML).toBe(before);
+  press(own);
+  expect(own.innerHTML).not.toBe(before);
+});
+
 it.each(['nexus.whiteboard', 'nexus.mindmap', 'nexus.pixelart'])(
   '%s ignores keys pressed in another window',
   async (appId) => {

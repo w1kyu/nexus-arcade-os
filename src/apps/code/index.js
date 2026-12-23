@@ -3,6 +3,7 @@
 import { createDiffViewer } from '../../ui/diff.js';
 import { readUtf8 } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
+import { createDrafts } from '../../ui/drafts.js';
 import { createCodeEditor, languageFor } from './editor.js';
 import { loadSnapshots, takeSnapshot } from './history.js';
 import './styles.css';
@@ -10,6 +11,7 @@ import { buildTree, bundleWebProject, flattenFilePaths, searchFiles } from './vf
 
 /**
  * @typedef {object} OpenTab
+ * @property {string} id
  * @property {string} path
  * @property {string} name
  * @property {string} content
@@ -90,6 +92,7 @@ export async function mount(container, ctx, args = {}) {
   const tabs = [];
   /** @type {OpenTab | null} */
   let activeTab = null;
+  const drafts = createDrafts(ctx);
   /** @type {string[]} */
   let activeBlobUrls = [];
   let isSplit = false;
@@ -139,23 +142,29 @@ export async function mount(container, ctx, args = {}) {
   }
 
   // ─── Tabs & Editor Management ──────────────────────────────────────
-  /** @param {string} filePath */
-  async function openFile(filePath) {
+  /**
+   * @param {string} filePath
+   * @param {{ base: string, text: string }} [draft] unsaved text from before a reload
+   * @returns {Promise<boolean>} true if the file has a new tab
+   */
+  async function openFile(filePath, draft) {
     const existing = tabs.find((t) => t.path === filePath);
     if (existing) {
       selectTab(existing);
-      return;
+      return false;
     }
 
     try {
-      const content = await readUtf8(await fs.readFile(filePath, { as: 'blob' }));
+      const deleted = draft && !(await fs.exists(filePath));
+      const content = deleted ? '' : await readUtf8(await fs.readFile(filePath, { as: 'blob' }));
       if (content === null) {
         notify({ title: t('messages.cannotReadBinary'), level: 'warning' });
-        return;
+        return false;
       }
       const name = filePath.split('/').pop() || filePath;
       /** @type {OpenTab} */
       const tab = {
+        id: crypto.randomUUID(),
         path: filePath,
         name,
         content,
@@ -168,6 +177,7 @@ export async function mount(container, ctx, args = {}) {
         onUpdate: (u) => {
           if (u.docChanged) {
             tab.isDirty = true;
+            keepDraft(tab);
             renderTabs();
           }
           cursorInfo = { line: u.line, col: u.column };
@@ -179,9 +189,21 @@ export async function mount(container, ctx, args = {}) {
       tabs.push(tab);
       renderTabs();
       selectTab(tab);
+      if (draft) {
+        tab.editor.setText(draft.text);
+        if (content !== draft.base) notify({ title: t('messages.changedSince', { name }), level: 'warning' });
+      }
+      return true;
     } catch (err) {
       notify({ title: String(err), level: 'error' });
+      return false;
     }
+  }
+
+  /** @param {OpenTab} tab */
+  function keepDraft(tab) {
+    if (!tab.isDirty) return void drafts.drop(tab.id);
+    drafts.set(tab.id, () => ({ path: tab.path, base: tab.content, text: tab.editor.text }));
   }
 
   /** @param {OpenTab} tab */
@@ -202,6 +224,7 @@ export async function mount(container, ctx, args = {}) {
     if (!(await mayDiscard([tab]))) return;
     const idx = tabs.indexOf(tab);
     if (idx === -1) return;
+    void drafts.drop(tab.id);
     tab.editor?.destroy?.();
     tabs.splice(idx, 1);
     if (activeTab === tab) {
@@ -274,11 +297,13 @@ export async function mount(container, ctx, args = {}) {
   }
 
   async function saveActiveFile() {
-    if (!activeTab) return;
-    const currentText = activeTab.editor.text;
-    await fs.writeFile(activeTab.path, currentText);
-    activeTab.content = currentText;
-    activeTab.isDirty = false;
+    const tab = activeTab;
+    if (!tab) return;
+    const currentText = tab.editor.text;
+    await fs.writeFile(tab.path, currentText);
+    tab.content = currentText;
+    tab.isDirty = tab.editor.text !== currentText; // typed while the file was written
+    keepDraft(tab);
     renderTabs();
 
     // Auto-take snapshot
@@ -286,7 +311,7 @@ export async function mount(container, ctx, args = {}) {
     await takeSnapshot(ctx.storage, projectPath, openFiles);
 
     notify({
-      title: t('messages.saved', { name: activeTab.name }),
+      title: t('messages.saved', { name: tab.name }),
       level: 'success',
     });
   }
@@ -876,17 +901,28 @@ export async function mount(container, ctx, args = {}) {
   await renderExplorerView();
   updateStatusBar();
 
+  for (const draft of (await drafts.list()).left) {
+    if (!(await openFile(draft.path, draft))) continue; // stays for the next start
+    drafts.flush();
+    void drafts.drop(draft.id);
+  }
+
   // Try opening index.html or first file automatically
   const tree = await buildTree(fs, projectPath);
   const allFiles = flattenFilePaths(tree);
   const firstIndex = allFiles.find((f) => f.endsWith('index.html')) || allFiles[0];
-  if (firstIndex) {
+  if (firstIndex && !tabs.length) {
     await openFile(firstIndex);
   }
 
   return {
-    canClose: () => mayDiscard(tabs),
-    destroy() {
+    async canClose() {
+      if (!(await mayDiscard(tabs))) return false;
+      await Promise.all(tabs.map((tab) => drafts.drop(tab.id)));
+      return true;
+    },
+    unmount() {
+      drafts.close();
       root.removeEventListener('keydown', keyHandler);
       for (const url of activeBlobUrls) {
         URL.revokeObjectURL(url);

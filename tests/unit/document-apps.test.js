@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The document apps must never lose what is in a file or in an open window.
+import { locks } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InputManager } from '../../src/games/engine/input.js';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
@@ -140,27 +141,60 @@ describe('unsaved work', () => {
     expect(await system.lifecycle.close(restored)).toBe(true);
   });
 
-  it('Code asks before it closes a changed file', async () => {
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirm);
-    await system.vfs.mkdir(`${system.vfs.home}/Projects`).catch(() => {});
-    await system.vfs.writeFile(`${system.vfs.home}/Projects/index.html`, 'x');
-    document.execCommand = () => false; // CodeMirror reads the selection with it, jsdom has none
-    const id = await system.lifecycle.launch('nexus.code');
-    const { EditorView } = await import('@codemirror/view');
-    const editor = await vi.waitFor(() => {
-      const el = /** @type {HTMLElement | null} */ (
-        document.querySelector('.nx-code-editor-host')?.shadowRoot?.querySelector('.cm-editor')
-      );
-      const view = el && EditorView.findFromDOM(el);
-      if (!view) throw new Error('no editor');
-      return view;
+  describe('Code', () => {
+    let path;
+    beforeEach(async () => {
+      Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
+      document.execCommand = () => false; // CodeMirror reads the selection with it, jsdom has none
+      path = `${system.vfs.home}/Projects/index.html`;
+      await system.vfs.writeFile(path, 'x', { createParents: true });
     });
-    editor.dispatch({ changes: { from: 0, insert: 'y' } });
-    /** @type {HTMLElement} */ (document.querySelector('.nx-code-tab-close')).click();
-    await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
-    expect(document.querySelector('.nx-code-tab')).not.toBeNull();
-    expect(await system.lifecycle.close(id)).toBe(false);
+    /** Opens Code. @returns {Promise<{ id: string, editor: any }>} */
+    async function openCode() {
+      const id = await system.lifecycle.launch('nexus.code');
+      const { EditorView } = await import('@codemirror/view');
+      const editor = await vi.waitFor(() => {
+        const el = document.querySelector('.nx-code-editor-host')?.shadowRoot?.querySelector('.cm-editor');
+        const view = el && EditorView.findFromDOM(/** @type {HTMLElement} */ (el));
+        if (!view) throw new Error('no editor');
+        return view;
+      });
+      return { id, editor };
+    }
+
+    it('asks before it closes a changed file', async () => {
+      const confirm = vi.fn(() => false);
+      vi.stubGlobal('confirm', confirm);
+      const { id, editor } = await openCode();
+      editor.dispatch({ changes: { from: 0, insert: 'y' } });
+      /** @type {HTMLElement} */ (document.querySelector('.nx-code-tab-close')).click();
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+      expect(document.querySelector('.nx-code-tab')).not.toBeNull();
+      expect(await system.lifecycle.close(id)).toBe(false);
+    });
+
+    it('brings unsaved text back after a reload, until it is thrown away', async () => {
+      const first = await openCode();
+      first.editor.dispatch({ changes: { from: 0, insert: 'y' } });
+      await system.lifecycle.close(first.id, { force: true });
+
+      const second = await openCode();
+      expect(second.editor.state.doc.toString()).toBe('yx');
+      expect(document.querySelector('.nx-code-tab-dirty')).not.toBeNull();
+      expect(await system.vfs.readText(path)).toBe('x');
+      vi.stubGlobal('confirm', () => true);
+      expect(await system.lifecycle.close(second.id)).toBe(true);
+
+      expect((await openCode()).editor.state.doc.toString()).toBe('x');
+    });
+
+    it('brings the text back when its file is gone', async () => {
+      const first = await openCode();
+      first.editor.dispatch({ changes: { from: 0, insert: 'y' } });
+      await system.lifecycle.close(first.id, { force: true });
+      await system.vfs.deletePermanently(path);
+      expect((await openCode()).editor.state.doc.toString()).toBe('yx');
+    });
   });
 
   it('a clean window shows the current file after a reload, not its old copy', async () => {

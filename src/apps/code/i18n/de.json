@@ -83,7 +83,8 @@
     "saved": "Datei gespeichert: {name}",
     "projectCreated": "Web-Beispielprojekt erstellt in {path}",
     "cannotReadBinary": "Binärdateien können nicht im Texteditor geöffnet werden",
-    "fileDeleted": "{name} gelöscht"
+    "fileDeleted": "{name} gelöscht",
+    "changedSince": "„{name}“ wurde geändert, seit du diesen ungespeicherten Text getippt hast. Speichern ersetzt die neuere Datei."
   },
   "dialog": {
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?"

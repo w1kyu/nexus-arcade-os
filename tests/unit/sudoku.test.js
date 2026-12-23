@@ -51,7 +51,7 @@ describe('Sudoku solver, generator, and hint engine', () => {
     for (let c = 1; c <= 8; c++) {
       board[0][c] = c;
     }
-    const solution = Array.from({ length: 9 }, () => Array(9).fill(0));
+    const solution = board.map((row) => [...row]);
     solution[0][0] = 9;
 
     const hint = findHint(board, solution);
@@ -60,5 +60,20 @@ describe('Sudoku solver, generator, and hint engine', () => {
     expect(hint?.c).toBe(0);
     expect(hint?.value).toBe(9);
     expect(hint?.technique).toBe('Naked Single');
+  });
+
+  it('gives only right hints when the board has a wrong entry', () => {
+    let seed = 7;
+    const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const { puzzle, solution } = generateSudoku('easy', rng);
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        if (puzzle[r][c] !== 0) continue;
+        const board = puzzle.map((row) => [...row]);
+        board[r][c] = (solution[r][c] % 9) + 1;
+        const hint = findHint(board, solution);
+        expect(hint).toMatchObject({ r, c, value: solution[r][c] });
+      }
+    }
   });
 });

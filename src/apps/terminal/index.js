@@ -7,6 +7,19 @@ import './styles.css';
 const HISTORY_LIMIT = 1000;
 const DEFAULT_ALIASES = { ll: 'ls -la', la: 'ls -a', '..': 'cd ..' };
 
+/** The windows save one after the other, each on top of what the others have saved. */
+let saving = Promise.resolve();
+/**
+ * @param {import('../../kernel/types').AppContext} ctx
+ * @param {string} key
+ * @param {(stored: any) => unknown} change
+ */
+function update(ctx, key, change) {
+  const done = saving.then(async () => ctx.storage.kv.set(key, change(await ctx.storage.kv.get(key))));
+  saving = done.catch(() => {});
+  return done;
+}
+
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
   'terminal.open': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.terminal' }),
@@ -23,10 +36,29 @@ export async function mount(container, ctx, args) {
     (await ctx.storage.kv.get('aliases')) ?? { ...DEFAULT_ALIASES }
   );
 
+  /** Lines that are not saved yet. @type {string[]} */
+  let newLines = [];
   let saveTimer = 0;
   const saveHistory = () => {
     clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(() => void ctx.storage.kv.set('history', history), 400);
+    if (!newLines.length) return;
+    const lines = newLines;
+    newLines = [];
+    void update(ctx, 'history', (stored) => [...(stored ?? []), ...lines].slice(-HISTORY_LIMIT));
+  };
+
+  let savedAliases = { ...aliases };
+  const saveAliases = () => {
+    const before = savedAliases;
+    const now = (savedAliases = { ...aliases });
+    void update(ctx, 'aliases', (stored) => {
+      const next = { ...(stored ?? DEFAULT_ALIASES) };
+      for (const name of Object.keys({ ...before, ...now })) {
+        if (!Object.hasOwn(now, name)) delete next[name];
+        else if (now[name] !== before[name]) next[name] = now[name];
+      }
+      return next;
+    });
   };
 
   const tabBar = h('div', { class: 'nx-term-tabs', role: 'tablist', 'aria-label': t('tabs') });
@@ -54,15 +86,19 @@ export async function mount(container, ctx, args) {
         ctx,
         history: () => history,
         remember(line) {
-          if (history.at(-1) !== line) history = [...history, line].slice(-HISTORY_LIMIT);
-          saveHistory();
+          if (history.at(-1) === line) return;
+          history = [...history, line].slice(-HISTORY_LIMIT);
+          newLines.push(line);
+          clearTimeout(saveTimer);
+          saveTimer = window.setTimeout(saveHistory, 400);
         },
         clearHistory() {
           history = [];
-          saveHistory();
+          newLines = [];
+          void update(ctx, 'history', () => []);
         },
         aliases,
-        saveAliases: () => void ctx.storage.kv.set('aliases', { ...aliases }),
+        saveAliases,
         onTitle: renderTabs,
         closeTab: () => closeTab(sessions.indexOf(session)),
         stateChanged: () => ctx.window?.stateChanged(),
@@ -189,8 +225,7 @@ export async function mount(container, ctx, args) {
       if (intent.path) addTab(String(intent.path).slice(0, String(intent.path).lastIndexOf('/')) || '/');
     },
     unmount() {
-      clearTimeout(saveTimer);
-      void ctx.storage.kv.set('history', history);
+      saveHistory();
       for (const s of sessions) s.dispose();
     },
   };

@@ -127,6 +127,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A desktop icon keeps its position when you rename another icon to its name and that fails. Before, it moved.
 - Two tabs no longer undo each other's icon positions, hidden apps, and recent items of the search and the app launcher. Before, the tab that saved last won.
 - A Terminal alias with `;`, `&&` or `|` runs all its commands. Before, it ran only the first one.
+- Two Terminal windows keep the aliases and the history of each other. Before, the window that saved last deleted what the other had added.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

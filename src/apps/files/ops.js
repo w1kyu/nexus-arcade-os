@@ -56,8 +56,9 @@ export async function createNew(fs, dir, name, kind) {
   const path = await fs.uniquePath(join(dir, name));
   if (kind === 'folder') await fs.mkdir(path);
   else await fs.writeFile(path, '');
+  // To the trash, not for good: the item may have been filled since.
   /** @type {Undo} */
-  const undo = { kind: 'create', count: 1, run: () => fs.deletePermanently(path) };
+  const undo = { kind: 'create', count: 1, run: () => fs.trash(path) };
   return { path, undo };
 }
 
@@ -101,7 +102,7 @@ export async function transfer(fs, paths, dest, mode) {
         run: async () => {
           for (const { from, to } of [...moved].reverse()) {
             if (mode === 'move') await fs.move(to, from);
-            else await fs.deletePermanently(to);
+            else await fs.trash(to); // it may have been edited since
           }
         },
       }

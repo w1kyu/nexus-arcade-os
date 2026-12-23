@@ -12,6 +12,10 @@
     "comparisons": "Vergleiche",
     "swaps": "Tausch- und Schreibvorgänge",
     "pseudocode": "Pseudocode",
-    "pseudocodeLanguage": "Sprache des Pseudocodes"
+    "pseudocodeLanguage": "Sprache des Pseudocodes",
+    "saved": "Gespeichert unter {path}",
+    "failed": "Die Datei konnte nicht gespeichert oder geöffnet werden",
+    "invalid": "Diese Datei enthält keine Arbeit dieser App.",
+    "unsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?"
   }
 }

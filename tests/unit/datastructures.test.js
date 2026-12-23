@@ -164,4 +164,22 @@ describe('Data Structures Models', () => {
     }
     expect(foundDog).toBe(false);
   });
+
+  it('Trie keeps the new word when a step back replaced its nodes by copies', () => {
+    const trie = new TrieModel();
+    const steps = trie.insert('ab');
+    steps.next();
+    steps.next();
+    steps.next();
+    trie.root = structuredClone(trie.root);
+    exhaust(steps);
+    expect(trie.root.children.a.children.b.isEndOfWord).toBe(true);
+  });
+
+  it('deletes nothing from an array when the index is not a number', () => {
+    const arr = new DynamicArrayModel(2);
+    exhaust(arr.insert(10));
+    exhaust(arr.delete('abc'));
+    expect(arr.size).toBe(1);
+  });
 });

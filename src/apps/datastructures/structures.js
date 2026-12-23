@@ -39,7 +39,7 @@ export class DynamicArrayModel {
   }
 
   *delete(index) {
-    if (index < 0 || index >= this.size) {
+    if (!Number.isInteger(index) || index < 0 || index >= this.size) {
       yield { type: 'error', message: 'Index out of bounds' };
       return;
     }
@@ -595,17 +595,19 @@ export class TrieModel {
   *insert(word) {
     const w = String(word).toLowerCase();
     yield { type: 'highlight', line: 1, message: `Insert word "${w}" into Trie` };
-    let curr = this.root;
-    for (let i = 0; i < w.length; i++) {
-      const char = w[i];
+    // From the root each time: a step back replaces the nodes by copies.
+    const chars = [...w];
+    const nodeAt = (/** @type {number} */ depth) =>
+      chars.slice(0, depth).reduce((node, char) => node.children[char], this.root);
+    for (let i = 0; i < chars.length; i++) {
+      const char = chars[i];
       yield { type: 'char', char, index: i, message: `Process char "${char}"` };
-      if (!curr.children[char]) {
-        curr.children[char] = new TrieNode();
+      if (!nodeAt(i).children[char]) {
+        nodeAt(i).children[char] = new TrieNode();
         yield { type: 'addNode', char, message: `Created branch for "${char}"` };
       }
-      curr = curr.children[char];
     }
-    curr.isEndOfWord = true;
+    nodeAt(chars.length).isEndOfWord = true;
     yield { type: 'finish', message: `Marked end of word for "${w}"` };
   }
 

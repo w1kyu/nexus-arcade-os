@@ -9,7 +9,7 @@ import en from './i18n/en.json';
  * The engine's own texts (EN/DE). Apps pass their live locale, e.g. `() => ctx.i18n.locale`.
  * @param {string | (() => string) | undefined} locale
  */
-function texts(locale) {
+export function texts(locale) {
   const value = typeof locale === 'function' ? locale() : locale;
   return (value === 'de' ? de : en).engine;
 }
@@ -79,7 +79,7 @@ export class VisualizerEngine {
     this.isDone = false;
     this.counters = { comparisons: 0, swaps: 0, visited: 0, operations: 0 };
     if (this.opts.getSnapshot) {
-      this.initialState = JSON.parse(JSON.stringify(this.opts.getSnapshot()));
+      this.initialState = structuredClone(this.opts.getSnapshot());
     }
     this.generator = genFn(...args);
     this._notify();
@@ -116,7 +116,7 @@ export class VisualizerEngine {
       const step = this.history[this.currentIndex];
       this.counters = { ...this.countersHistory[this.currentIndex] };
       if (this.opts.restoreSnapshot && this.statesHistory[this.currentIndex] !== undefined) {
-        this.opts.restoreSnapshot(JSON.parse(JSON.stringify(this.statesHistory[this.currentIndex])));
+        this.opts.restoreSnapshot(structuredClone(this.statesHistory[this.currentIndex]));
       }
       this.opts.onStep?.(step, this.counters);
       this._notify();
@@ -154,7 +154,7 @@ export class VisualizerEngine {
     this.history.push(step);
     this.countersHistory.push({ ...this.counters });
     if (this.opts.getSnapshot) {
-      this.statesHistory.push(JSON.parse(JSON.stringify(this.opts.getSnapshot())));
+      this.statesHistory.push(structuredClone(this.opts.getSnapshot()));
     }
     this.currentIndex++;
 
@@ -174,7 +174,7 @@ export class VisualizerEngine {
       const step = this.history[this.currentIndex];
       this.counters = { ...this.countersHistory[this.currentIndex] };
       if (this.opts.restoreSnapshot && this.statesHistory[this.currentIndex] !== undefined) {
-        this.opts.restoreSnapshot(JSON.parse(JSON.stringify(this.statesHistory[this.currentIndex])));
+        this.opts.restoreSnapshot(structuredClone(this.statesHistory[this.currentIndex]));
       }
       this.opts.onStep?.(step, this.counters);
       this._notify();
@@ -195,7 +195,7 @@ export class VisualizerEngine {
     this.isDone = false;
     this.counters = { comparisons: 0, swaps: 0, visited: 0, operations: 0 };
     if (this.opts.restoreSnapshot && this.initialState !== null) {
-      this.opts.restoreSnapshot(JSON.parse(JSON.stringify(this.initialState)));
+      this.opts.restoreSnapshot(structuredClone(this.initialState));
     }
     this.opts.onReset?.();
     if (this.generatorFn) {
@@ -390,7 +390,7 @@ export function renderVisualizerControls(engine, opts = {}) {
 
 /**
  * Renders a pseudocode panel with current line highlighting and EN/DE toggle.
- * @param {object} codeByLocale - { en: string[], de: string[] }
+ * @param {object | (() => object)} codeByLocale - { en: string[], de: string[] }, or a getter when it can change
  * @param {() => number} getCurrentLine - Function returning current 1-based line or -1
  * @param {object} [opts]
  * @param {string} [opts.locale] - 'en' | 'de'
@@ -427,7 +427,8 @@ export function renderPseudocodePanel(codeByLocale, getCurrentLine, opts = {}) {
 
   function renderLines() {
     linesContainer.innerHTML = '';
-    const lines = codeByLocale[activeLocale] || codeByLocale.en || [];
+    const code = typeof codeByLocale === 'function' ? codeByLocale() : codeByLocale;
+    const lines = code[activeLocale] || code.en || [];
     const activeLine = getCurrentLine();
 
     lines.forEach((lineText, idx) => {

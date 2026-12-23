@@ -170,7 +170,28 @@ export function undoMove(state) {
 }
 
 /**
- * AI Move Selection (MCTS / Heuristic)
+ * Plays a move on a copy and rates it for the player who makes it.
+ * @param {ReturnType<typeof createUTTTState>} state
+ * @param {{ board: number, cell: number }} move
+ */
+function rateMove(state, move) {
+  const next = { ...state, cells: [...state.cells], macro: [...state.macro], moveHistory: [] };
+  makeMove(next, move.board, move.cell);
+  if (next.winner === state.turn) return { next, score: Infinity };
+
+  let score = 0;
+  // Reward claiming sub-boards
+  if (next.macro[move.board] === state.turn) score += 50;
+  // Center sub-board is strategically powerful
+  if (move.board === 4) score += 15;
+  if (move.cell === 4) score += 10;
+  // Penalize sending opponent to free choice
+  if (next.activeBoard === -1) score -= 20;
+  return { next, score };
+}
+
+/**
+ * AI move selection: medium rates its own move, hard also the best answer to it.
  * @param {ReturnType<typeof createUTTTState>} state
  * @param {'easy' | 'medium' | 'hard'} difficulty
  */
@@ -182,43 +203,16 @@ export function chooseAIMove(state, difficulty = 'medium') {
     return legal[Math.floor(Math.random() * legal.length)];
   }
 
-  // Heuristic / Minimax evaluation for Medium & Hard
   let bestScore = -Infinity;
   let bestMove = legal[0];
 
   for (const move of legal) {
-    // Clone state
-    const clone = {
-      cells: [...state.cells],
-      macro: [...state.macro],
-      activeBoard: state.activeBoard,
-      turn: state.turn,
-      winner: state.winner,
-      moveHistory: [],
-    };
+    const { next, score: own } = rateMove(state, move);
+    if (own === Infinity) return move;
 
-    makeMove(clone, move.board, move.cell);
-
-    // Immediate win?
-    if (clone.winner === state.turn) return move;
-
-    let score = 0;
-    // Reward claiming sub-boards
-    if (clone.macro[move.board] === state.turn) score += 50;
-    // Center sub-board is strategically powerful
-    if (move.board === 4) score += 15;
-    if (move.cell === 4) score += 10;
-    // Penalize sending opponent to free choice
-    if (clone.activeBoard === -1) score -= 20;
-
+    let score = own;
     if (difficulty === 'hard') {
-      // 1-ply rollout simulation
-      const opponentMoves = getLegalMoves(clone);
-      let oppBest = 0;
-      for (const oppMove of opponentMoves) {
-        if (clone.macro[oppMove.board] === clone.turn) oppBest += 30;
-      }
-      score -= oppBest;
+      score -= Math.max(0, ...getLegalMoves(next).map((reply) => rateMove(next, reply).score));
     }
 
     if (score > bestScore) {

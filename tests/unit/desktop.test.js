@@ -1,0 +1,67 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createEventBus } from '../../src/kernel/bus.js';
+import { createDesktop } from '../../src/shell/desktop/desktop.js';
+
+const DIR = '/home/ada/Desktop';
+/** @type {any} */
+let sys;
+/** @type {any} */
+let session;
+let names = ['a.txt', 'b.txt'];
+
+beforeEach(async () => {
+  names = ['a.txt', 'b.txt'];
+  session = { data: { desktopPositions: { 'a.txt': { col: 0, row: 0 }, 'b.txt': { col: 5, row: 3 } } }, schedule() {} };
+  sys = {
+    bus: createEventBus(),
+    registry: { list: () => [] },
+    intents: { openersFor: () => [] },
+    i18n: { onChange() {}, locale: 'en' },
+    notifications: { notify: vi.fn(async () => {}) },
+    clipboard: { files: () => ({ paths: [], cut: false }) },
+    vfs: {
+      home: '/home/ada',
+      list: async () => names.map((name) => ({ name, path: `${DIR}/${name}`, type: 'file', mime: '', size: 0 })),
+      watch() {},
+      async rename(/** @type {string} */ path, /** @type {string} */ name) {
+        if (names.includes(name)) throw new Error('exists');
+        names = names.map((n) => (`${DIR}/${n}` === path ? name : n));
+      },
+    },
+  };
+  const layer = document.createElement('div');
+  document.body.append(layer);
+  createDesktop(
+    /** @type {any} */ ({ system: () => sys, t: (/** @type {string} */ k) => k, session, layers: { desktop: layer } }),
+  );
+  await vi.waitFor(() => expect(icon('a.txt')).toBeTruthy());
+});
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+const icon = (/** @type {string} */ name) =>
+  /** @type {HTMLElement} */ (document.querySelector(`.nx-desk-icon[data-path="${DIR}/${name}"]`));
+const press = (/** @type {Element} */ el, /** @type {string} */ key) =>
+  el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+
+async function rename(/** @type {string} */ from, /** @type {string} */ to) {
+  icon(from).focus();
+  press(icon(from), 'F2');
+  const input = /** @type {HTMLTextAreaElement} */ (document.querySelector('.nx-desk-rename'));
+  input.value = to;
+  press(input, 'Enter');
+  await vi.waitFor(() => expect(document.querySelector('.nx-desk-rename')).toBe(null));
+}
+
+describe('desktop icons', () => {
+  it('keep their positions when a rename fails, and take them along when it works', async () => {
+    await rename('a.txt', 'b.txt');
+    expect(sys.notifications.notify).toHaveBeenCalled();
+    expect(session.data.desktopPositions['b.txt']).toEqual({ col: 5, row: 3 });
+
+    await rename('b.txt', 'c.txt');
+    expect(session.data.desktopPositions).toEqual({ 'a.txt': { col: 0, row: 0 }, 'c.txt': { col: 5, row: 3 } });
+  });
+});

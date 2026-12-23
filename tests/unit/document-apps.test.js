@@ -103,6 +103,48 @@ describe('opening files', () => {
   });
 });
 
+describe('Write saves an HTML file', () => {
+  const head = '<head><style>p { color: red }</style><script>window.hacked = 1</script></head>';
+  const page = () => /** @type {HTMLElement} */ (document.querySelector('.nx-write [contenteditable]'));
+  const edit = () => {
+    page().querySelector('p')?.append('!');
+    page().dispatchEvent(new Event('input', { bubbles: true }));
+    page().dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
+  };
+
+  it('with the head and the styles it had, and runs none of its scripts', async () => {
+    const path = await openFile(
+      'nexus.write',
+      'page.html',
+      `<!DOCTYPE html>\n<html lang="de">${head}<body class="a"><p>one</p></body></html>`,
+    );
+    edit();
+    const saved = `<!DOCTYPE html>\n<html lang="de">${head}<body class="a"><p>one!</p></body></html>`;
+    await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe(saved));
+    expect(/** @type {any} */ (window).hacked).toBeUndefined();
+  });
+
+  it('without adding a head to a fragment', async () => {
+    const path = await openFile('nexus.write', 'part.html', '<p>one</p>');
+    edit();
+    await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe('<p>one!</p>'));
+  });
+
+  it('only after a question when parts of the body would be lost', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const html = '<p>one</p><form><input></form>';
+    const path = await openFile('nexus.write', 'form.html', html);
+    edit();
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(mounted.get('nexus.write').saveState().dirty).toBe(true);
+    expect(await system.vfs.readText(path)).toBe(html);
+    confirm.mockReturnValue(true);
+    edit();
+    await vi.waitFor(async () => expect(await system.vfs.readText(path)).toContain('one!!'));
+  });
+});
+
 describe('unsaved work', () => {
   /** @param {string} selector @param {string} event */
   function type(selector, event, value = 'changed') {

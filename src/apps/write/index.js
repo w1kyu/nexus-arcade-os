@@ -78,6 +78,26 @@ export async function mount(container, ctx, args) {
     return read;
   }
 
+  /**
+   * The document as HTML. Write shows only the body of an HTML file, so the rest (doctype, head, styles)
+   * comes from the file on disk. Null: the user does not want to lose the body parts that Write cannot show.
+   */
+  async function toHtml() {
+    const isHtmlFile = currentPath && formatOf(currentPath) === 'html' && (await fs.exists(currentPath));
+    if (!isHtmlFile) return pageEl.innerHTML;
+    const original = (await readUtf8(await fs.readFile(currentPath, { as: 'blob' }))) ?? '';
+    const page = new DOMParser().parseFromString(original, 'text/html'); // inert: runs no scripts
+    const body = page.body.innerHTML;
+    if ((await sanitizeHtml(body)) !== body && !(await ctx.dialog.confirm(t('dialog.confirmHtmlLoss')))) return null;
+    const isFragment =
+      page.childNodes.length === 1 && !page.head.hasChildNodes() && !/<(html|head|body)\b/i.test(original);
+    if (isFragment) return pageEl.innerHTML;
+    page.body.innerHTML = pageEl.innerHTML;
+    return [...page.childNodes]
+      .map((node) => (node instanceof Element ? node.outerHTML : new XMLSerializer().serializeToString(node)))
+      .join('\n');
+  }
+
   /** @param {string} path @param {unknown} error */
   function openFailed(path, error) {
     ctx.log.warn('Could not open the file', error);
@@ -1047,14 +1067,16 @@ export async function mount(container, ctx, args) {
     }
 
     if (fs) {
-      isDirty = false; // a change during the save sets it again
       try {
         let serialized = '';
         const format = formatOf(path);
+        const html = format === 'html' ? await toHtml() : '';
+        if (html === null) return;
+        isDirty = false; // a change during the save sets it again
         if (format === 'markdown') {
           serialized = htmlToMarkdown(pageEl);
         } else if (format === 'html') {
-          serialized = pageEl.innerHTML;
+          serialized = html;
         } else if (format === 'text') {
           serialized = htmlToText(pageEl);
         } else {

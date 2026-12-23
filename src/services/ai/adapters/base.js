@@ -16,8 +16,9 @@ export async function parseSseStream(response, onEvent, signal) {
   try {
     while (!signal?.aborted) {
       const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      // The last line can come without a line break.
+      if (done && !buffer) break;
+      buffer += done ? '\n' : decoder.decode(value, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() ?? '';
 
@@ -56,27 +57,22 @@ export async function parseNdjsonStream(response, onLine, signal) {
   try {
     while (!signal?.aborted) {
       const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      // The last line can come without a line break.
+      if (done && !buffer) break;
+      buffer += done ? '\n' : decoder.decode(value, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() ?? '';
 
       for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed) continue;
+        let parsed;
         try {
-          const parsed = JSON.parse(trimmed);
-          onLine(parsed);
+          parsed = JSON.parse(trimmed);
         } catch {
-          // Ignore partial or unparseable lines
+          continue; // Ignore partial or unparseable lines
         }
-      }
-    }
-    if (buffer.trim()) {
-      try {
-        onLine(JSON.parse(buffer.trim()));
-      } catch {
-        // Ignore
+        onLine(parsed);
       }
     }
   } finally {

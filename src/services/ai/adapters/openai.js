@@ -117,44 +117,46 @@ export function createOpenAiAdapter(config) {
         res,
         (data) => {
           if (data === '[DONE]') return;
+          let parsed;
           try {
-            const parsed = JSON.parse(data);
-            if (parsed.usage) {
-              reportedUsage = {
-                promptTokens: parsed.usage.prompt_tokens || 0,
-                completionTokens: parsed.usage.completion_tokens || 0,
-              };
-            }
-            const choice = parsed.choices?.[0];
-            if (!choice) return;
-
-            if (choice.finish_reason) {
-              finishReason = choice.finish_reason;
-            }
-
-            const delta = choice.delta;
-            if (delta?.content) {
-              fullText += delta.content;
-              metrics.recordToken(1);
-              options.onToken?.(delta.content);
-              options.onChunk?.({ delta: delta.content, text: fullText, done: false });
-            }
-
-            if (delta?.tool_calls) {
-              for (const tc of delta.tool_calls) {
-                const idx = tc.index ?? 0;
-                let existing = toolCallsMap.get(idx);
-                if (!existing) {
-                  existing = { id: tc.id || '', name: tc.function?.name || '', arguments: '' };
-                  toolCallsMap.set(idx, existing);
-                }
-                if (tc.id) existing.id = tc.id;
-                if (tc.function?.name) existing.name = tc.function.name;
-                if (tc.function?.arguments) existing.arguments += tc.function.arguments;
-              }
-            }
+            parsed = JSON.parse(data);
           } catch {
-            // Ignore parse errors on individual SSE chunks
+            return; // Ignore parse errors on individual SSE chunks
+          }
+          if (parsed.error) throw new Error(`OpenAI chat failed: ${parsed.error.message ?? parsed.error}`);
+          if (parsed.usage) {
+            reportedUsage = {
+              promptTokens: parsed.usage.prompt_tokens || 0,
+              completionTokens: parsed.usage.completion_tokens || 0,
+            };
+          }
+          const choice = parsed.choices?.[0];
+          if (!choice) return;
+
+          if (choice.finish_reason) {
+            finishReason = choice.finish_reason;
+          }
+
+          const delta = choice.delta;
+          if (delta?.content) {
+            fullText += delta.content;
+            metrics.recordToken(1);
+            options.onToken?.(delta.content);
+            options.onChunk?.({ delta: delta.content, text: fullText, done: false });
+          }
+
+          if (delta?.tool_calls) {
+            for (const tc of delta.tool_calls) {
+              const idx = tc.index ?? 0;
+              let existing = toolCallsMap.get(idx);
+              if (!existing) {
+                existing = { id: tc.id || '', name: tc.function?.name || '', arguments: '' };
+                toolCallsMap.set(idx, existing);
+              }
+              if (tc.id) existing.id = tc.id;
+              if (tc.function?.name) existing.name = tc.function.name;
+              if (tc.function?.arguments) existing.arguments += tc.function.arguments;
+            }
           }
         },
         options.signal,

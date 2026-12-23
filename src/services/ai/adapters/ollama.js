@@ -122,13 +122,14 @@ export function createOllamaAdapter(config) {
 
       let fullText = '';
       /** @type {any[]} */
-      let toolCalls = [];
+      const toolCalls = [];
       let reportedUsage = { promptTokens: 0, completionTokens: 0 };
       let finishReason = 'stop';
 
       await parseNdjsonStream(
         res,
         (line) => {
+          if (line.error) throw new Error(`Ollama chat failed: ${line.error}`);
           if (line.message?.content) {
             const delta = line.message.content;
             fullText += delta;
@@ -137,7 +138,7 @@ export function createOllamaAdapter(config) {
             options.onChunk?.({ delta, text: fullText, done: false });
           }
           if (line.message?.tool_calls) {
-            toolCalls = line.message.tool_calls;
+            toolCalls.push(...line.message.tool_calls); // one line for each call
           }
           if (line.done) {
             reportedUsage = {

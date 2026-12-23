@@ -400,7 +400,8 @@ export async function mount(container, ctx, args = {}) {
   // DOM skeleton
   const sidebarEl = h('aside', { class: 'nx-cal-sidebar' });
   const mainEl = h('main', { class: 'nx-cal-main' });
-  const inspectorEl = h('aside', { class: 'nx-cal-inspector' });
+  let formTouched = false; // the inspector form has input that is not saved yet
+  const inspectorEl = h('aside', { class: 'nx-cal-inspector', oninput: () => (formTouched = true) });
   // App frame (phase 14.5): the sidebar becomes a sheet in narrow windows and on phones.
   const frame = createAppFrame({
     label: ctx.i18n.t('appTitle'),
@@ -1225,6 +1226,9 @@ export async function mount(container, ctx, args = {}) {
     const occ = state.selectedOccurrence;
     if (!occ || occ.kind !== 'event' || !occ.rawEvent) return;
     const rawEv = occ.rawEvent;
+    /** The event as it is now: it may have changed elsewhere since the form was opened. */
+    const current = () => events.find((e) => e.id === rawEv.id) ?? rawEv;
+    formTouched = false;
 
     const titleInput = /** @type {HTMLInputElement} */ (
       h('input', { class: 'nx-input', type: 'text', value: occ.title, 'aria-label': t('eventTitle') })
@@ -1399,7 +1403,7 @@ export async function mount(container, ctx, args = {}) {
               reminders,
             };
             const scope = /** @type {'this' | 'following' | 'all'} */ (rawEv.recurrence ? scopeSelect.value : 'all');
-            const { updated, created } = applyRecurringEdit(rawEv, occ.occurrenceDate, patch, scope);
+            const { updated, created } = applyRecurringEdit(current(), occ.occurrenceDate, patch, scope);
             await eventsCol.put(updated);
             events = events.map((e) => (e.id === updated.id ? updated : e));
             if (created) {
@@ -1421,7 +1425,7 @@ export async function mount(container, ctx, args = {}) {
               await eventsCol.delete(rawEv.id);
               events = events.filter((e) => e.id !== rawEv.id);
             } else {
-              const updated = deleteRecurringOccurrence(rawEv, occ.occurrenceDate, scope);
+              const updated = deleteRecurringOccurrence(current(), occ.occurrenceDate, scope);
               await eventsCol.put(updated);
               events = events.map((e) => (e.id === updated.id ? updated : e));
             }
@@ -1444,6 +1448,29 @@ export async function mount(container, ctx, args = {}) {
     renderSidebar();
     renderMain();
   });
+
+  // Another tab or a command can change the same events: a stale copy would undo that on the next save.
+  let cancelReload = /** @type {(() => void) | null} */ (null);
+  const reload = async () => {
+    calendars = await calendarsCol.all();
+    events = await eventsCol.all();
+    renderSidebar();
+    renderMain();
+    const occ = state.selectedOccurrence;
+    if (occ?.kind !== 'event' || formTouched || inspectorEl.contains(document.activeElement)) return;
+    const fresh = expandEventsInRange(
+      events.filter((e) => e.id === occ.rawEvent?.id),
+      occ.startDate,
+      occ.endDate,
+    );
+    selectOccurrence(fresh.find((o) => o.occurrenceDate === occ.occurrenceDate) ?? null);
+  };
+  const reloadSoon = () => {
+    cancelReload?.();
+    cancelReload = ctx.timers.setTimeout(() => void reload(), 150);
+  };
+  eventsCol.onChange(reloadSoon);
+  calendarsCol.onChange(reloadSoon);
 
   await loadData();
   renderSidebar();

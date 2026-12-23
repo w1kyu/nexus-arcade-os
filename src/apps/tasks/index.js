@@ -106,6 +106,7 @@ export const terminal = {
       target.completed = true;
       target.completedAt = Date.now();
       target.status = 'done';
+      target.updatedAt = Date.now();
       await tasksCol.put(target);
       await writeSharedTasksSnapshot(ctx.fs, await tasksCol.all(), await projectsCol.all());
       ctx.events.emit('tasks:changed', {});
@@ -1477,6 +1478,31 @@ export async function mount(container, ctx, args = {}) {
     renderMain();
     renderDetail();
   });
+
+  // Another tab or a command can change the same records. Take the change over (in place, the open
+  // detail panel holds the object), or the next save here would write the old record back.
+  let cancelReload = /** @type {(() => void) | null} */ (null);
+  const reload = async () => {
+    /** @template {{ id: string, updatedAt?: number }} T @param {T[]} mine @param {T[]} stored */
+    const merge = (mine, stored) =>
+      stored.map((s) => {
+        const m = mine.find((x) => x.id === s.id);
+        if (!m) return s;
+        return (s.updatedAt ?? 0) < (m.updatedAt ?? 0) ? m : Object.assign(m, s);
+      });
+    projects = merge(projects, await projectsCol.all());
+    tasks = merge(tasks, await tasksCol.all());
+    updateDockBadge();
+    renderSidebar();
+    renderMain();
+    if (!detailEl.contains(document.activeElement)) renderDetail();
+  };
+  const reloadSoon = () => {
+    cancelReload?.();
+    cancelReload = ctx.timers.setTimeout(() => void reload(), 150);
+  };
+  tasksCol.onChange(reloadSoon);
+  projectsCol.onChange(reloadSoon);
 
   await loadAll();
   renderSidebar();

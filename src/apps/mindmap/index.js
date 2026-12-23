@@ -52,7 +52,8 @@ export async function mount(container, ctx, args) {
   );
   let isDirty = false;
 
-  let mapData = createMindmap(t('app.untitled', 'Untitled Mind Map'));
+  const newMap = () => createMindmap(t('app.untitled'), 'right', t('node.idea'));
+  let mapData = newMap();
   let selectedId = 'root';
 
   // Viewport pan/zoom
@@ -118,7 +119,7 @@ export async function mount(container, ctx, args) {
   function updateStatus(dirty) {
     isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
-    statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
+    statusLabel.title = dirty ? t('common.unsaved') : t('common.saved');
     // The session keeps the unsaved work for the next start.
     if (dirty) ctx.window?.stateChanged();
   }
@@ -138,7 +139,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.menu', 'File') },
     icon('menu'),
-    ' File',
+    ` ${t('file.menu')}`,
   );
   fileMenuBtn.onclick = () => showFileMenu(fileMenuBtn);
 
@@ -146,7 +147,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.export', 'Export') },
     icon('download'),
-    ' Export',
+    ` ${t('file.export')}`,
   );
   exportBtn.onclick = () => showExportMenu(exportBtn);
 
@@ -184,7 +185,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('toolbar.addChild', 'Add Subtopic (Tab)') },
     icon('plus'),
-    ' Subtopic',
+    ` ${t('toolbar.subtopic')}`,
   );
   addChildBtn.onclick = () => onAddChild();
 
@@ -192,7 +193,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('toolbar.addSibling', 'Add Sibling (Enter)') },
     icon('plus'),
-    ' Sibling',
+    ` ${t('toolbar.sibling')}`,
   );
   addSiblingBtn.onclick = () => onAddSibling();
 
@@ -208,7 +209,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('toolbar.collapse', 'Collapse / Expand (Space)') },
     icon('minus'),
-    ' Fold',
+    ` ${t('toolbar.fold')}`,
   );
   collapseBtn.onclick = () => onToggleCollapse();
 
@@ -216,7 +217,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('toolbar.toTasks', 'Create Tasks from Branch') },
     icon('checklist'),
-    ' To Tasks',
+    ` ${t('toolbar.tasksShort')}`,
   );
   toTasksBtn.onclick = () => onTurnBranchIntoTasks();
 
@@ -638,7 +639,7 @@ export async function mount(container, ctx, args) {
   // ─── Keyboard Navigation & Operations ───────────────────────────────────
   function onAddChild() {
     saveHistory();
-    const newChild = addChildNode(mapData.root, selectedId, 'New Subtopic');
+    const newChild = addChildNode(mapData.root, selectedId, t('node.newSubtopic'));
     if (newChild) {
       selectedId = newChild.id;
       render();
@@ -648,7 +649,7 @@ export async function mount(container, ctx, args) {
 
   function onAddSibling() {
     saveHistory();
-    const newSibling = addSiblingNode(mapData.root, selectedId, 'New Topic');
+    const newSibling = addSiblingNode(mapData.root, selectedId, t('node.newTopic'));
     if (newSibling) {
       selectedId = newSibling.id;
       render();
@@ -690,8 +691,8 @@ export async function mount(container, ctx, args) {
       title: t('dialog.editNode', 'Edit Topic Text'),
       body: h('div', {}, h('label', {}, t('dialog.enterText', 'Topic text:'), input)),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Save', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.save'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -724,7 +725,7 @@ export async function mount(container, ctx, args) {
       body: h(
         'div',
         {},
-        h('p', {}, 'Tasks extracted from selected branch:'),
+        h('p', {}, t('dialog.tasks')),
         h(
           'textarea',
           { rows: 8, style: 'width: 100%; font-family: var(--font-mono); font-size: 13px;', readonly: true },
@@ -733,7 +734,7 @@ export async function mount(container, ctx, args) {
       ),
       actions: [
         {
-          label: 'Copy to Clipboard',
+          label: t('dialog.copy'),
           value: true,
           variant: 'primary',
           accept: () => {
@@ -741,7 +742,7 @@ export async function mount(container, ctx, args) {
             return true;
           },
         },
-        { label: 'Close', value: false, variant: 'ghost' },
+        { label: t('common.close'), value: false, variant: 'ghost' },
       ],
       dismissValue: false,
     });
@@ -833,7 +834,7 @@ export async function mount(container, ctx, args) {
         icon: 'file-plus',
         run: async () => {
           if (!(await mayDiscard())) return;
-          mapData = createMindmap(t('app.untitled', 'Untitled Mind Map'));
+          mapData = newMap();
           titleInput.value = mapData.title;
           currentPath = null;
           selectedId = 'root';
@@ -935,10 +936,10 @@ export async function mount(container, ctx, args) {
     const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/map.nmap`, class: 'nx-input' });
     const ok = await openModal({
       title: t('file.open', 'Open Mind Map'),
-      body: h('div', {}, h('label', {}, 'Enter file path in VFS:', input)),
+      body: h('div', {}, h('label', {}, t('dialog.path'), input)),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Open', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.open'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -963,15 +964,15 @@ export async function mount(container, ctx, args) {
     const textarea = h('textarea', {
       rows: 10,
       style: 'width: 100%; font-family: var(--font-mono); font-size: 13px;',
-      placeholder: '# Main Topic\n- Subtopic 1\n  - Detail A\n- Subtopic 2',
+      placeholder: t('dialog.mdExample'),
     });
 
     const ok = await openModal({
       title: t('dialog.importMd', 'Import Markdown Outline'),
       body: h('div', {}, h('p', {}, t('dialog.pasteMd', 'Paste markdown outline:')), textarea),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Import', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('file.import'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });

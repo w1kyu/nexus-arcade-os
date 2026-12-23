@@ -171,7 +171,11 @@ export async function mount(container, ctx) {
     const inp = h('input', { class: 'nx-colorlab-format', spellcheck: 'false', 'aria-label': f, readonly });
     formatInputs[f] = inp;
 
-    const copyBtn = h('button', { class: 'nx-btn is-sm is-ghost', title: 'Copy' }, icon('copy', { size: 14 }));
+    const copyBtn = h(
+      'button',
+      { class: 'nx-btn is-sm is-ghost', title: t('converter.copy') },
+      icon('copy', { size: 14 }),
+    );
     copyBtn.addEventListener('click', async () => {
       await navigator.clipboard.writeText(inp.value);
       ctx.notify({ title: t('converter.copied'), level: 'info' });
@@ -259,12 +263,12 @@ export async function mount(container, ctx) {
   const harmonySelect = h(
     'select',
     { class: 'nx-select' },
-    h('option', { value: 'complementary' }, 'Complementary'),
-    h('option', { value: 'analogous' }, 'Analogous'),
-    h('option', { value: 'triadic' }, 'Triadic'),
-    h('option', { value: 'tetradic' }, 'Tetradic'),
-    h('option', { value: 'monochromatic' }, 'Monochromatic'),
-    h('option', { value: 'shades' }, 'Shades & Tints'),
+    h('option', { value: 'complementary' }, t('palette.complementary')),
+    h('option', { value: 'analogous' }, t('palette.analogous')),
+    h('option', { value: 'triadic' }, t('palette.triadic')),
+    h('option', { value: 'tetradic' }, t('palette.tetradic')),
+    h('option', { value: 'monochromatic' }, t('palette.monochromatic')),
+    h('option', { value: 'shades' }, t('palette.shades')),
   );
 
   const generateBtn = h('button', { class: 'nx-btn is-primary' }, icon('refresh', { size: 14 }), t('palette.generate'));
@@ -456,13 +460,17 @@ export async function mount(container, ctx) {
     const largeAAA = ratio >= 4.5;
 
     const makeBadge = (/** @type {string} */ label, /** @type {boolean} */ pass) =>
-      h('span', { class: `nx-colorlab-badge ${pass ? 'pass' : 'fail'}` }, `${label}: ${pass ? 'PASS' : 'FAIL'}`);
+      h(
+        'span',
+        { class: `nx-colorlab-badge ${pass ? 'pass' : 'fail'}` },
+        `${label}: ${pass ? t('contrast.pass') : t('contrast.fail')}`,
+      );
 
     badgeContainer.append(
-      makeBadge('WCAG AA Normal', normalAA),
-      makeBadge('WCAG AAA Normal', normalAAA),
-      makeBadge('WCAG AA Large', largeAA),
-      makeBadge('WCAG AAA Large', largeAAA),
+      makeBadge(t('contrast.aaNormal'), normalAA),
+      makeBadge(t('contrast.aaaNormal'), normalAAA),
+      makeBadge(t('contrast.aaLarge'), largeAA),
+      makeBadge(t('contrast.aaaLarge'), largeAAA),
       h('span', { class: 'nx-colorlab-badge pass' }, `${t('contrast.apcaScore')}: ${apca}`),
     );
   }
@@ -712,7 +720,7 @@ export const terminal = {
     const raw = args.join(' ');
     const parsed = parseColor(raw);
     if (!parsed) {
-      io.err(`color: cannot parse color "${raw}"\n`);
+      io.err(`${ctx.i18n.t('terminal.badColor', { text: raw })}\n`);
       return 1;
     }
     const [r, g, b] = parsed;

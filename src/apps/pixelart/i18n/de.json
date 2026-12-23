@@ -16,7 +16,9 @@
     "zoomIn": "Vergrößern",
     "zoomOut": "Verkleinern",
     "resetZoom": "Zoom zurücksetzen",
-    "gridSize": "Rastergröße"
+    "gridSize": "Rastergröße",
+    "undoKey": "Rückgängig (Mod+Z)",
+    "redoKey": "Wiederholen (Mod+Y)"
   },
   "tools": {
     "pencil": "Stift (B)",
@@ -53,13 +55,30 @@
     "spriteSheet": "Sprite-Sheet (PNG)",
     "gif": "Animiertes GIF",
     "scale": "Skalierungsfaktor",
-    "saved": "Erfolgreich exportiert"
+    "saved": "Erfolgreich exportiert",
+    "original": "1x (Original)",
+    "gifFailed": "GIF-Export fehlgeschlagen: {error}"
   },
   "dialog": {
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
     "deleteFrameConfirm": "Diesen Frame wirklich löschen?",
     "cannotDeleteLastFrame": "Der einzige Frame der Animation kann nicht gelöscht werden.",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",
-    "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+    "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
+    "saved": "Gespeichert"
+  },
+  "common": {
+    "unsaved": "Nicht gespeicherte Änderungen",
+    "saved": "Alle Änderungen gespeichert",
+    "close": "Schließen"
+  },
+  "short": {
+    "pencil": "Stift",
+    "eraser": "Radierer",
+    "fill": "Füllen",
+    "line": "Linie",
+    "rect": "Rechteck",
+    "circle": "Kreis",
+    "picker": "Pipette"
   }
 }

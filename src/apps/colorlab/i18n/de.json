@@ -19,7 +19,8 @@
     "eyedropper": "Farbe vom Bildschirm wählen",
     "red": "Rot",
     "green": "Grün",
-    "blue": "Blau"
+    "blue": "Blau",
+    "copy": "Kopieren"
   },
   "palette": {
     "generate": "Generieren",
@@ -31,7 +32,13 @@
     "saved": "Palette im VFS gespeichert!",
     "lock": "Sperren",
     "unlock": "Entsperren",
-    "createTheme": "OS-Design erstellen"
+    "createTheme": "OS-Design erstellen",
+    "complementary": "Komplementär",
+    "analogous": "Analog",
+    "triadic": "Triadisch",
+    "tetradic": "Tetradisch",
+    "monochromatic": "Monochrom",
+    "shades": "Abstufungen"
   },
   "contrast": {
     "textColor": "Textfarbe",
@@ -41,7 +48,13 @@
     "largeText": "Großer Text",
     "apcaScore": "APCA-Wert",
     "sampleNormal": "Franz jagt im komplett verwahrlosten Taxi quer durch Bayern.",
-    "sampleLarge": "Große Überschrift (18pt+ / 14pt fett)"
+    "sampleLarge": "Große Überschrift (18pt+ / 14pt fett)",
+    "pass": "erfüllt",
+    "fail": "nicht erfüllt",
+    "aaNormal": "WCAG AA normal",
+    "aaaNormal": "WCAG AAA normal",
+    "aaLarge": "WCAG AA groß",
+    "aaaLarge": "WCAG AAA groß"
   },
   "blindness": {
     "normal": "Normale Sicht",
@@ -67,5 +80,8 @@
   "dialog": {
     "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert."
+  },
+  "terminal": {
+    "badColor": "color: Farbe „{text}“ nicht erkannt"
   }
 }

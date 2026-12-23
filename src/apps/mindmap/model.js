@@ -61,9 +61,10 @@ export function generateNodeId(prefix = 'node') {
  * Create default empty mindmap.
  * @param {string} [title='Central Topic']
  * @param {LayoutMode} [layout='right']
+ * @param {string} [idea='Idea'] name of the first topics
  * @returns {MindmapData}
  */
-export function createMindmap(title = 'Central Topic', layout = 'right') {
+export function createMindmap(title = 'Central Topic', layout = 'right', idea = 'Idea') {
   const now = Date.now();
   return {
     version: 1,
@@ -74,9 +75,9 @@ export function createMindmap(title = 'Central Topic', layout = 'right') {
       text: title,
       color: NODE_COLORS[0],
       children: [
-        { id: generateNodeId(), text: 'Idea 1', color: NODE_COLORS[1], children: [] },
-        { id: generateNodeId(), text: 'Idea 2', color: NODE_COLORS[2], children: [] },
-        { id: generateNodeId(), text: 'Idea 3', color: NODE_COLORS[3], children: [] },
+        { id: generateNodeId(), text: `${idea} 1`, color: NODE_COLORS[1], children: [] },
+        { id: generateNodeId(), text: `${idea} 2`, color: NODE_COLORS[2], children: [] },
+        { id: generateNodeId(), text: `${idea} 3`, color: NODE_COLORS[3], children: [] },
       ],
     },
     metadata: {

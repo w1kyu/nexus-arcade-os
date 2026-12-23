@@ -235,17 +235,22 @@ export function extractOutline(input) {
  * Generate a Table of Contents HTML block from an outline.
  * @param {OutlineItem[]} outline
  * @param {string} [title='Table of Contents']
+ * @param {{ empty: string, untitled: string }} [texts]
  * @returns {string}
  */
-export function generateTocHtml(outline, title = 'Table of Contents') {
+export function generateTocHtml(
+  outline,
+  title = 'Table of Contents',
+  texts = { empty: 'No headings found in document', untitled: 'Untitled Section' },
+) {
   if (!outline || outline.length === 0) {
-    return `<div class="nx-write-toc" contenteditable="false"><div class="nx-write-toc-title">${title}</div><p><em>(No headings found in document)</em></p></div>`;
+    return `<div class="nx-write-toc" contenteditable="false"><div class="nx-write-toc-title">${title}</div><p><em>(${texts.empty})</em></p></div>`;
   }
 
   const items = outline
     .map(
       (item) =>
-        `<li class="nx-write-toc-item nx-write-toc-h${item.level}"><a href="#${escapeHtml(item.id)}" data-target-id="${escapeHtml(item.id)}">${escapeHtml(item.text || 'Untitled Section')}</a></li>`,
+        `<li class="nx-write-toc-item nx-write-toc-h${item.level}"><a href="#${escapeHtml(item.id)}" data-target-id="${escapeHtml(item.id)}">${escapeHtml(item.text || texts.untitled)}</a></li>`,
     )
     .join('\n');
 

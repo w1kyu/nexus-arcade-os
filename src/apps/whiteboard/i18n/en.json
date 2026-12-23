@@ -26,7 +26,8 @@
     "arrow": "Arrow Connector (A)",
     "text": "Text (T)",
     "sticky": "Sticky Note (S)",
-    "frame": "Frame / Slide (F)"
+    "frame": "Frame / Slide (F)",
+    "slide": "Slide {n}"
   },
   "actions": {
     "undo": "Undo",
@@ -48,7 +49,9 @@
     "strokeWidth": "Thickness",
     "opacity": "Opacity",
     "color": "Color",
-    "fontSize": "Font Size"
+    "fontSize": "Font Size",
+    "colorLabel": "Color:",
+    "sticky": "Sticky:"
   },
   "templates": {
     "title": "Templates",
@@ -61,6 +64,15 @@
   "dialog": {
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed.",
-    "saveFailed": "“{name}” could not be saved."
+    "saveFailed": "“{name}” could not be saved.",
+    "editText": "Edit Text",
+    "path": "Enter file path in VFS:"
+  },
+  "common": {
+    "unsaved": "Unsaved changes",
+    "saved": "All changes saved",
+    "cancel": "Cancel",
+    "apply": "Apply",
+    "open": "Open"
   }
 }

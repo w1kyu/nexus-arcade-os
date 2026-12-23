@@ -67,7 +67,7 @@ export async function mount(container, ctx, args) {
   function updateStatus(dirty = false) {
     isDirty = dirty;
     statusLabel.textContent = isDirty ? '●' : '';
-    statusLabel.title = isDirty ? 'Unsaved changes' : 'All changes saved';
+    statusLabel.title = isDirty ? t('common.unsaved') : t('common.saved');
     // The session keeps the unsaved work for the next start.
     if (isDirty) ctx.window?.stateChanged();
   }
@@ -151,8 +151,8 @@ export async function mount(container, ctx, args) {
   // ─── Left Panel: Markdown Editor ─────────────────────────────────────────
   const editorPanel = h('div', { class: 'nx-present-editor-panel nx-side-panel' });
   const editorHeader = h('div', { class: 'nx-present-editor-header' }, [
-    h('span', {}, 'Markdown Slides (use --- for new slide)'),
-    h('span', {}, `${parsedSlides.length} slides`),
+    h('span', {}, t('editor.hint')),
+    h('span', {}, t('editor.count', { count: parsedSlides.length })),
   ]);
 
   const textarea = /** @type {HTMLTextAreaElement} */ (
@@ -170,7 +170,7 @@ export async function mount(container, ctx, args) {
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       refreshRenderedSlides();
-      editorHeader.lastChild.textContent = `${parsedSlides.length} slides`;
+      editorHeader.lastChild.textContent = t('editor.count', { count: parsedSlides.length });
     }, 250);
   });
 
@@ -183,12 +183,12 @@ export async function mount(container, ctx, args) {
   const navBar = h('div', { class: 'nx-present-nav-bar' });
   const prevBtn = h('button', { class: 'nx-btn is-xs', title: t('nav.prev', 'Previous slide') }, [
     icon('chevron-left'),
-    h('span', {}, 'Prev'),
+    h('span', {}, t('nav.prevShort')),
   ]);
   prevBtn.addEventListener('click', prevSlide);
 
   const nextBtn = h('button', { class: 'nx-btn is-xs', title: t('nav.next', 'Next slide') }, [
-    h('span', {}, 'Next'),
+    h('span', {}, t('nav.nextShort')),
     icon('chevron-right'),
   ]);
   nextBtn.addEventListener('click', nextSlide);
@@ -212,7 +212,7 @@ export async function mount(container, ctx, args) {
     fullFooter.append(fullTitle, fullCounter);
     fullFrame.append(fullBody, fullFooter);
 
-    const exitBtn = h('button', { class: 'nx-present-exit' }, 'Exit Fullscreen (Esc)');
+    const exitBtn = h('button', { class: 'nx-present-exit' }, t('nav.exit'));
     exitBtn.addEventListener('click', closeFullscreen);
 
     overlay.append(fullFrame, exitBtn);
@@ -293,7 +293,7 @@ export async function mount(container, ctx, args) {
     if (nextHtml) {
       nextPreviewEl.innerHTML = `<div style="transform: scale(0.25); transform-origin: top left; width: 800px; height: 450px; padding: 20px; background: ${PRESENT_THEMES[doc.theme]?.bg || '#0f172a'}; color: ${PRESENT_THEMES[doc.theme]?.text || '#f8fafc'};">${nextHtml}</div>`;
     } else {
-      nextPreviewEl.innerHTML = '<div style="color: #64748b; font-size: 12px;">End of Presentation</div>';
+      nextPreviewEl.innerHTML = `<div style="color: #64748b; font-size: 12px;">${t('presenter.end')}</div>`;
     }
 
     // Notes
@@ -343,8 +343,8 @@ export async function mount(container, ctx, args) {
         h('button', { class: 'nx-btn is-xs', onclick: resetTimer }, t('presenter.resetTimer', 'Reset timer')),
       ]),
       h('div', { class: 'nx-present-group' }, [
-        h('button', { class: 'nx-btn is-xs', onclick: prevSlide }, 'Previous'),
-        h('button', { class: 'nx-btn is-xs is-primary', onclick: nextSlide }, 'Next Slide'),
+        h('button', { class: 'nx-btn is-xs', onclick: prevSlide }, t('presenter.previous')),
+        h('button', { class: 'nx-btn is-xs is-primary', onclick: nextSlide }, t('presenter.nextSlide')),
       ]),
     ]);
 
@@ -376,7 +376,7 @@ export async function mount(container, ctx, args) {
     await openModal({
       title: `${t('presenter.title', 'Presenter View')} — ${doc.title}`,
       body: presenterRoot,
-      actions: [{ label: 'Close', value: undefined, variant: 'ghost' }],
+      actions: [{ label: t('common.close'), value: undefined, variant: 'ghost' }],
       size: 'lg',
     });
     isPresenterOpen = false;
@@ -462,7 +462,7 @@ export async function mount(container, ctx, args) {
   ]);
   const themeSelect = /** @type {HTMLSelectElement} */ (
     h('select', { 'aria-label': t('toolbar.theme'), class: 'nx-select is-xs' }, [
-      ...Object.values(PRESENT_THEMES).map((th) => h('option', { value: th.id }, th.name)),
+      ...Object.values(PRESENT_THEMES).map((th) => h('option', { value: th.id }, th.name[ctx.i18n.locale])),
     ])
   );
   themeSelect.value = doc.theme;
@@ -497,15 +497,15 @@ export async function mount(container, ctx, args) {
   ]);
   const templateSelect = /** @type {HTMLSelectElement} */ (
     h('select', { 'aria-label': t('toolbar.template'), class: 'nx-select is-xs' }, [
-      h('option', { value: '' }, 'Load template...'),
-      ...Object.values(PRESENT_TEMPLATES).map((tpl) => h('option', { value: tpl.id }, tpl.title)),
+      h('option', { value: '' }, t('toolbar.loadTemplate')),
+      ...Object.values(PRESENT_TEMPLATES).map((tpl) => h('option', { value: tpl.id }, tpl.title[ctx.i18n.locale])),
     ])
   );
   templateSelect.addEventListener('change', async () => {
     const chosen = templateSelect.value;
     if (!chosen || !(chosen in PRESENT_TEMPLATES)) return;
     templateSelect.value = '';
-    const ok = await ctx.dialog.confirm('Load template? Current markdown will be replaced.');
+    const ok = await ctx.dialog.confirm(t('dialog.confirmTemplate'));
     if (!ok) return;
     doc.source = PRESENT_TEMPLATES[chosen].markdown;
     textarea.value = doc.source;
@@ -568,7 +568,7 @@ export async function mount(container, ctx, args) {
         ctx.notify({ title: t('export.htmlSaved', 'Standalone HTML presentation exported') });
       }
     } catch (err) {
-      ctx.dialog.alert(`HTML Export failed: ${err.message}`);
+      ctx.dialog.alert(t('export.htmlFailed', { error: err.message }));
     }
   }
 

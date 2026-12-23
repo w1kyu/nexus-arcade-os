@@ -34,13 +34,16 @@
     "range": "Datenbereich (z. B. A1:B5)",
     "create": "Diagramm erstellen",
     "close": "Schließen",
-    "delete": "Diagramm löschen"
+    "delete": "Diagramm löschen",
+    "short": "Diagramm",
+    "newTitle": "Umsatzübersicht"
   },
   "sheet": {
     "add": "Blatt hinzufügen",
     "rename": "Blatt umbenennen",
     "delete": "Blatt löschen",
-    "confirmDelete": "Möchten Sie dieses Tabellenblatt wirklich löschen?"
+    "confirmDelete": "Dieses Tabellenblatt wirklich löschen?",
+    "name": "Tabelle{n}"
   },
   "formula": {
     "fx": "fx",

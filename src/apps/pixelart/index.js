@@ -122,7 +122,7 @@ export async function mount(container, ctx, args) {
   const statusLabel = h('span', { class: 'nx-pixelart-status' }, '');
   function updateStatus() {
     statusLabel.textContent = isDirty ? '●' : '';
-    statusLabel.title = isDirty ? 'Unsaved changes' : 'All changes saved';
+    statusLabel.title = isDirty ? t('common.unsaved') : t('common.saved');
   }
 
   function markDirty() {
@@ -150,31 +150,31 @@ export async function mount(container, ctx, args) {
   const toolButtons = {
     pencil: h('button', { class: 'nx-pixelart-tool', 'aria-pressed': 'true', title: t('tools.pencil', 'Pencil (B)') }, [
       icon('edit'),
-      h('span', {}, 'Pencil'),
+      h('span', {}, t('short.pencil')),
     ]),
     eraser: h('button', { class: 'nx-pixelart-tool', title: t('tools.eraser', 'Eraser (E)') }, [
       icon('trash'),
-      h('span', {}, 'Eraser'),
+      h('span', {}, t('short.eraser')),
     ]),
     fill: h('button', { class: 'nx-pixelart-tool', title: t('tools.fill', 'Bucket fill (G)') }, [
       icon('refresh'),
-      h('span', {}, 'Fill'),
+      h('span', {}, t('short.fill')),
     ]),
     line: h('button', { class: 'nx-pixelart-tool', title: t('tools.line', 'Line (L)') }, [
       icon('minus'),
-      h('span', {}, 'Line'),
+      h('span', {}, t('short.line')),
     ]),
     rect: h('button', { class: 'nx-pixelart-tool', title: t('tools.rect', 'Rectangle (U)') }, [
       icon('square'),
-      h('span', {}, 'Rect'),
+      h('span', {}, t('short.rect')),
     ]),
     circle: h('button', { class: 'nx-pixelart-tool', title: t('tools.circle', 'Circle (C)') }, [
       icon('circle'),
-      h('span', {}, 'Circle'),
+      h('span', {}, t('short.circle')),
     ]),
     picker: h('button', { class: 'nx-pixelart-tool', title: t('tools.picker', 'Color picker (I)') }, [
       icon('search'),
-      h('span', {}, 'Picker'),
+      h('span', {}, t('short.picker')),
     ]),
   };
 
@@ -204,7 +204,7 @@ export async function mount(container, ctx, args) {
       h('option', { value: 'pico8' }, 'PICO-8'),
       h('option', { value: 'gameboy' }, 'Game Boy'),
       h('option', { value: 'c64' }, 'Commodore 64'),
-      h('option', { value: 'nes' }, 'NES Classic'),
+      h('option', { value: 'nes' }, t('palette.nes')),
       h('option', { value: 'custom' }, t('palette.custom', 'Custom')),
     ])
   );
@@ -724,9 +724,9 @@ export async function mount(container, ctx, args) {
   exportBtn.addEventListener('click', openExportModal);
 
   // Undo / Redo
-  const undoBtn = h('button', { class: 'nx-btn is-xs', title: 'Undo (Mod+Z)' }, [icon('rotate-ccw')]);
+  const undoBtn = h('button', { class: 'nx-btn is-xs', title: t('toolbar.undoKey') }, [icon('rotate-ccw')]);
   undoBtn.addEventListener('click', undo);
-  const redoBtn = h('button', { class: 'nx-btn is-xs', title: 'Redo (Mod+Y)' }, [icon('rotate-cw')]);
+  const redoBtn = h('button', { class: 'nx-btn is-xs', title: t('toolbar.redoKey') }, [icon('rotate-cw')]);
   redoBtn.addEventListener('click', redo);
 
   // View toggles
@@ -837,7 +837,7 @@ export async function mount(container, ctx, args) {
             },
           },
           [
-            h('option', { value: '1' }, '1x (Original)'),
+            h('option', { value: '1' }, t('export.original')),
             h('option', { value: '2' }, '2x'),
             h('option', { value: '4' }, '4x'),
             h('option', { value: '8', selected: 'true' }, '8x'),
@@ -860,26 +860,30 @@ export async function mount(container, ctx, args) {
       ]),
     ]);
 
-    const modal = openModal({
+    let close = () => {};
+    void openModal({
       title: t('export.title', 'Export Sprite'),
-      content: body,
-      buttons: [{ label: 'Close', primary: false, onClick: () => modal.close() }],
+      body,
+      actions: [{ label: t('common.close'), value: undefined, variant: 'ghost' }],
+      onOpen: (closeModal) => {
+        close = () => closeModal(undefined);
+      },
     });
 
     const [pngBtn, sheetBtn, gifBtn] = body.querySelectorAll('button');
 
     pngBtn.addEventListener('click', async () => {
-      modal.close();
+      close();
       await exportCurrentFramePng(selectedScale);
     });
 
     sheetBtn.addEventListener('click', async () => {
-      modal.close();
+      close();
       await exportSpriteSheetPng(selectedScale);
     });
 
     gifBtn.addEventListener('click', async () => {
-      modal.close();
+      close();
       await exportAnimatedGif();
     });
   }
@@ -939,7 +943,7 @@ export async function mount(container, ctx, args) {
       const gifBytes = generateAnimatedGif(doc);
       await saveExportedBuffer(`${doc.title || 'animation'}.gif`, gifBytes);
     } catch (err) {
-      ctx.dialog.alert(`GIF export failed: ${err.message}`);
+      ctx.dialog.alert(t('export.gifFailed', { error: err.message }));
     }
   }
 
@@ -977,7 +981,7 @@ export async function mount(container, ctx, args) {
     }
     currentPath = path;
     updateStatus();
-    ctx.notify({ title: 'Saved' });
+    ctx.notify({ title: t('dialog.saved') });
   }
 
   async function loadFile(filePath) {

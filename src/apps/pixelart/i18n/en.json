@@ -16,7 +16,9 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "resetZoom": "Reset zoom",
-    "gridSize": "Grid size"
+    "gridSize": "Grid size",
+    "undoKey": "Undo (Mod+Z)",
+    "redoKey": "Redo (Mod+Y)"
   },
   "tools": {
     "pencil": "Pencil (B)",
@@ -53,13 +55,30 @@
     "spriteSheet": "Sprite Sheet (PNG)",
     "gif": "Animated GIF",
     "scale": "Scale factor",
-    "saved": "Exported successfully"
+    "saved": "Exported successfully",
+    "original": "1x (Original)",
+    "gifFailed": "GIF export failed: {error}"
   },
   "dialog": {
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "deleteFrameConfirm": "Delete this frame?",
     "cannotDeleteLastFrame": "You cannot delete the only frame in the animation.",
     "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed.",
-    "saveFailed": "“{name}” could not be saved."
+    "saveFailed": "“{name}” could not be saved.",
+    "saved": "Saved"
+  },
+  "common": {
+    "unsaved": "Unsaved changes",
+    "saved": "All changes saved",
+    "close": "Close"
+  },
+  "short": {
+    "pencil": "Pencil",
+    "eraser": "Eraser",
+    "fill": "Fill",
+    "line": "Line",
+    "rect": "Rect",
+    "circle": "Circle",
+    "picker": "Picker"
   }
 }

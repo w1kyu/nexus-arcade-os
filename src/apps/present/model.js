@@ -6,7 +6,7 @@
 export const PRESENT_THEMES = {
   dark: {
     id: 'dark',
-    name: 'Nexus Dark',
+    name: { en: 'Nexus Dark', de: 'Nexus Dunkel' },
     bg: '#0f172a',
     text: '#f8fafc',
     accent: '#6366f1',
@@ -14,7 +14,7 @@ export const PRESENT_THEMES = {
   },
   light: {
     id: 'light',
-    name: 'Clean Light',
+    name: { en: 'Clean Light', de: 'Klares Hell' },
     bg: '#ffffff',
     text: '#0f172a',
     accent: '#2563eb',
@@ -22,7 +22,7 @@ export const PRESENT_THEMES = {
   },
   retro: {
     id: 'retro',
-    name: 'Terminal Retro',
+    name: { en: 'Terminal Retro', de: 'Retro-Terminal' },
     bg: '#0d1117',
     text: '#00ff66',
     accent: '#00cc55',
@@ -30,7 +30,7 @@ export const PRESENT_THEMES = {
   },
   cyberpunk: {
     id: 'cyberpunk',
-    name: 'Cyberpunk Neon',
+    name: { en: 'Cyberpunk Neon', de: 'Cyberpunk Neon' },
     bg: '#090014',
     text: '#fdf4ff',
     accent: '#ec4899',
@@ -38,7 +38,7 @@ export const PRESENT_THEMES = {
   },
   paper: {
     id: 'paper',
-    name: 'Warm Paper',
+    name: { en: 'Warm Paper', de: 'Warmes Papier' },
     bg: '#fbf7ee',
     text: '#292524',
     accent: '#c2410c',
@@ -49,7 +49,7 @@ export const PRESENT_THEMES = {
 export const PRESENT_TEMPLATES = {
   pitch: {
     id: 'pitch',
-    title: 'Project Pitch Deck',
+    title: { en: 'Project Pitch Deck', de: 'Projekt-Pitch' },
     markdown: `# Nexus Arcade
 ### The Next-Generation Web Operating System
 *Presented by the Core Team*
@@ -105,7 +105,7 @@ export const PRESENT_TEMPLATES = {
   },
   lecture: {
     id: 'lecture',
-    title: 'Computer Science Lecture',
+    title: { en: 'Computer Science Lecture', de: 'Informatik-Vorlesung' },
     markdown: `# CS 101: Data Structures
 ## Lecture 4: Trees & Graphs
 *Department of Computer Science*

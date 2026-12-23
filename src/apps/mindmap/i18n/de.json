@@ -33,7 +33,11 @@
     "zoomOut": "Verkleinern",
     "zoomReset": "Zoom zurücksetzen",
     "zoomFit": "Inhalt einpassen",
-    "toTasks": "Aufgaben aus Zweig erstellen"
+    "toTasks": "Aufgaben aus Zweig erstellen",
+    "subtopic": "Unterthema",
+    "sibling": "Geschwister",
+    "fold": "Einklappen",
+    "tasksShort": "Zu Aufgaben"
   },
   "dialog": {
     "editNode": "Thementext bearbeiten",
@@ -42,6 +46,23 @@
     "pasteMd": "Markdown-Gliederung (# oder - Aufzählungszeichen) einfügen:",
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",
-    "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+    "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
+    "tasks": "Aufgaben aus dem gewählten Zweig:",
+    "copy": "In die Zwischenablage kopieren",
+    "path": "Pfad der Datei:",
+    "mdExample": "# Hauptthema\n- Unterthema 1\n  - Detail A\n- Unterthema 2"
+  },
+  "common": {
+    "unsaved": "Nicht gespeicherte Änderungen",
+    "saved": "Alle Änderungen gespeichert",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "close": "Schließen",
+    "open": "Öffnen"
+  },
+  "node": {
+    "newSubtopic": "Neues Unterthema",
+    "newTopic": "Neues Thema",
+    "idea": "Idee"
   }
 }

@@ -35,6 +35,9 @@ export async function mount(container, ctx, args = {}) {
   const t = (key, fallback = '') => ctx.i18n.t(key) || fallback;
 
   let model = new SpreadsheetModel();
+  const sheetName = () => ctx.i18n.t('sheet.name', { n: model.sheets.length + 1 });
+  model.title = t('app.untitled');
+  model.sheets[0].name = ctx.i18n.t('sheet.name', { n: 1 });
   const dialog = /** @type {any} */ (ctx.dialog);
   const restored = args.restoredState;
   let currentFilePath = /** @type {string | null} */ (
@@ -236,7 +239,7 @@ export async function mount(container, ctx, args = {}) {
         onclick: showAddChartDialog,
       },
       icon('activity'),
-      ' Chart',
+      ` ${ctx.i18n.t('chart.short')}`,
     ),
     h(
       'button',
@@ -367,7 +370,7 @@ export async function mount(container, ctx, args = {}) {
         class: 'nx-btn is-xs is-ghost',
         title: t('sheet.add', 'Add Sheet'),
         onclick: () => {
-          model.addSheet();
+          model.addSheet(sheetName());
           renderTabs();
           renderGrid();
           updateFormulaBar();
@@ -541,6 +544,7 @@ export async function mount(container, ctx, args = {}) {
             'button',
             {
               class: 'nx-btn is-xs is-ghost',
+              title: t('chart.delete'),
               onclick: () => {
                 model.removeChart(sheet.id, chart.id);
                 renderGrid();
@@ -950,7 +954,7 @@ export async function mount(container, ctx, args = {}) {
 
     model.addChart(sheet.id, {
       type: 'bar',
-      title: 'Sales Overview',
+      title: ctx.i18n.t('chart.newTitle'),
       range: rangeStr,
       col: maxCol + 2,
       row: minRow,

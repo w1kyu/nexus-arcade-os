@@ -42,7 +42,8 @@
     "contrast": "Kontrast",
     "hue": "Farbtonverschiebung",
     "saturation": "Sättigung",
-    "radius": "Radius"
+    "radius": "Radius",
+    "menu": "Anpassen"
   },
   "layers": {
     "title": "Ebenen",
@@ -56,7 +57,11 @@
     "normal": "Normal",
     "multiply": "Multiplizieren",
     "screen": "Negativ multiplizieren",
-    "overlay": "Ineinanderkopieren"
+    "overlay": "Ineinanderkopieren",
+    "rename": "Ebene umbenennen",
+    "copy": "{name} (Kopie)",
+    "background": "Hintergrund",
+    "image": "Bild"
   },
   "toolbar": {
     "size": "Pinselgröße",
@@ -67,7 +72,10 @@
     "redo": "Wiederholen",
     "zoomIn": "Vergrößern",
     "zoomOut": "Verkleinern",
-    "zoomReset": "Zoom zurücksetzen (100%)"
+    "zoomReset": "Zoom zurücksetzen (100%)",
+    "sizeLabel": "Größe:",
+    "opacityLabel": "Deckkraft:",
+    "colorLabel": "Farbe:"
   },
   "dialog": {
     "confirmDeleteLayer": "Diese Ebene löschen?",
@@ -76,6 +84,15 @@
     "height": "Höhe (px):",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
-    "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+    "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
+    "textPlaceholder": "Text hier eingeben"
+  },
+  "common": {
+    "unsaved": "Nicht gespeicherte Änderungen",
+    "saved": "Alle Änderungen gespeichert",
+    "cancel": "Abbrechen",
+    "rename": "Umbenennen",
+    "place": "Einfügen",
+    "resize": "Größe ändern"
   }
 }

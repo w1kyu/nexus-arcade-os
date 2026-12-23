@@ -33,7 +33,11 @@
     "zoomOut": "Zoom Out",
     "zoomReset": "Reset Zoom",
     "zoomFit": "Fit Content",
-    "toTasks": "Create Tasks from Branch"
+    "toTasks": "Create Tasks from Branch",
+    "subtopic": "Subtopic",
+    "sibling": "Sibling",
+    "fold": "Fold",
+    "tasksShort": "To Tasks"
   },
   "dialog": {
     "editNode": "Edit Topic Text",
@@ -42,6 +46,23 @@
     "pasteMd": "Paste markdown outline (# or - bullets):",
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed.",
-    "saveFailed": "“{name}” could not be saved."
+    "saveFailed": "“{name}” could not be saved.",
+    "tasks": "Tasks extracted from selected branch:",
+    "copy": "Copy to Clipboard",
+    "path": "Enter file path in VFS:",
+    "mdExample": "# Main Topic\n- Subtopic 1\n  - Detail A\n- Subtopic 2"
+  },
+  "common": {
+    "unsaved": "Unsaved changes",
+    "saved": "All changes saved",
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "open": "Open"
+  },
+  "node": {
+    "newSubtopic": "New Subtopic",
+    "newTopic": "New Topic",
+    "idea": "Idea"
   }
 }

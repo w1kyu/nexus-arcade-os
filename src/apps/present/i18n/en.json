@@ -13,12 +13,16 @@
     "presenterMode": "Presenter Mode",
     "theme": "Theme",
     "ratio": "Aspect Ratio",
-    "template": "Templates"
+    "template": "Templates",
+    "loadTemplate": "Load template..."
   },
   "nav": {
     "prev": "Previous slide",
     "next": "Next slide",
-    "slideOf": "Slide {current} of {total}"
+    "slideOf": "Slide {current} of {total}",
+    "prevShort": "Prev",
+    "nextShort": "Next",
+    "exit": "Exit Fullscreen (Esc)"
   },
   "presenter": {
     "title": "Presenter View",
@@ -27,18 +31,32 @@
     "notes": "Speaker Notes",
     "noNotes": "No notes for this slide.",
     "timer": "Elapsed Time",
-    "resetTimer": "Reset timer"
+    "resetTimer": "Reset timer",
+    "end": "End of Presentation",
+    "previous": "Previous"
   },
   "export": {
     "saved": "Presentation saved successfully",
-    "htmlSaved": "Standalone HTML presentation exported"
+    "htmlSaved": "Standalone HTML presentation exported",
+    "htmlFailed": "HTML Export failed: {error}"
   },
   "dialog": {
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed.",
-    "saveFailed": "“{name}” could not be saved."
+    "saveFailed": "“{name}” could not be saved.",
+    "confirmTemplate": "Load template? Current markdown will be replaced."
   },
   "editor": {
-    "source": "Slides (Markdown)"
+    "source": "Slides (Markdown)",
+    "hint": "Markdown Slides (use --- for new slide)",
+    "count": {
+      "one": "{count} slide",
+      "other": "{count} slides"
+    }
+  },
+  "common": {
+    "unsaved": "Unsaved changes",
+    "saved": "All changes saved",
+    "close": "Close"
   }
 }

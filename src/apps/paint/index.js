@@ -148,7 +148,7 @@ export async function mount(container, ctx, args) {
   function updateStatus(dirty) {
     isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
-    statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
+    statusLabel.title = dirty ? t('common.unsaved') : t('common.saved');
     change++;
     // The session keeps the unsaved work for the next start.
     clearTimeout(encodeTimer);
@@ -168,7 +168,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.menu', 'File') },
     icon('menu'),
-    ' File',
+    ` ${t('file.menu')}`,
   );
   fileMenuBtn.onclick = () => showFileMenu(fileMenuBtn);
 
@@ -176,7 +176,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('adjustments.title', 'Adjustments') },
     icon('sliders'),
-    ' Adjust',
+    ` ${t('adjustments.menu')}`,
   );
   adjustMenuBtn.onclick = () => showAdjustmentsMenu(adjustMenuBtn);
 
@@ -191,7 +191,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.export', 'Export') },
     icon('download'),
-    ' Export',
+    ` ${t('file.export')}`,
   );
   exportBtn.onclick = () => showExportMenu(exportBtn);
 
@@ -280,11 +280,11 @@ export async function mount(container, ctx, args) {
       ),
     ),
     h('div', { class: 'nx-paint-separator' }),
-    h('div', { class: 'nx-paint-prop-group' }, h('span', {}, 'Size:'), sizeSlider, sizeLabel),
+    h('div', { class: 'nx-paint-prop-group' }, h('span', {}, t('toolbar.sizeLabel')), sizeSlider, sizeLabel),
     h('div', { class: 'nx-paint-separator' }),
-    h('div', { class: 'nx-paint-prop-group' }, h('span', {}, 'Opacity:'), opacitySlider, opacityLabel),
+    h('div', { class: 'nx-paint-prop-group' }, h('span', {}, t('toolbar.opacityLabel')), opacitySlider, opacityLabel),
     h('div', { class: 'nx-paint-separator' }),
-    h('div', { class: 'nx-paint-prop-group' }, h('span', {}, 'Color:'), colorInput),
+    h('div', { class: 'nx-paint-prop-group' }, h('span', {}, t('toolbar.colorLabel')), colorInput),
     h('div', { class: 'nx-paint-separator' }),
     symmetryBtn,
   );
@@ -506,11 +506,11 @@ export async function mount(container, ctx, args) {
         e.stopPropagation();
         const input = h('input', { type: 'text', value: layer.name, class: 'nx-input' });
         const ok = await openModal({
-          title: 'Rename Layer',
+          title: t('layers.rename'),
           body: input,
           actions: [
-            { label: 'Cancel', value: false, variant: 'ghost' },
-            { label: 'Rename', value: true, variant: 'primary' },
+            { label: t('common.cancel'), value: false, variant: 'ghost' },
+            { label: t('common.rename'), value: true, variant: 'primary' },
           ],
           dismissValue: false,
         });
@@ -551,7 +551,7 @@ export async function mount(container, ctx, args) {
     const active = getActiveLayer();
     if (!active) return;
     saveHistory();
-    const copy = createLayer(`${active.name} Copy`);
+    const copy = createLayer(t('layers.copy', { name: active.name }));
     copy.ctx.drawImage(active.canvas, 0, 0);
     copy.opacity = active.opacity;
     copy.blendMode = active.blendMode;
@@ -592,7 +592,7 @@ export async function mount(container, ctx, args) {
   }
 
   // Initialize initial background layer
-  const bg = createLayer('Background', true);
+  const bg = createLayer(t('layers.background'), true);
   layers.push(bg);
   activeLayerId = bg.id;
   renderLayersUi();
@@ -882,13 +882,13 @@ export async function mount(container, ctx, args) {
   }
 
   async function promptInsertText(x, y) {
-    const input = h('input', { type: 'text', placeholder: 'Enter text here', class: 'nx-input' });
+    const input = h('input', { type: 'text', placeholder: t('dialog.textPlaceholder'), class: 'nx-input' });
     const ok = await openModal({
       title: t('tools.text', 'Insert Text'),
       body: input,
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Place', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.place'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -985,7 +985,7 @@ export async function mount(container, ctx, args) {
       if (img) l.ctx.drawImage(img, 0, 0);
       return l;
     });
-    if (!layers.length) layers = [createLayer('Background', true)];
+    if (!layers.length) layers = [createLayer(t('layers.background'), true)];
     activeLayerId = layers[0].id;
     renderLayersUi();
   }
@@ -1007,7 +1007,7 @@ export async function mount(container, ctx, args) {
       try {
         const img = await loadImage(url);
         setSize(img.naturalWidth, img.naturalHeight);
-        const l = createLayer('Image');
+        const l = createLayer(t('layers.image'));
         l.ctx.drawImage(img, 0, 0);
         layers = [l];
         activeLayerId = l.id;
@@ -1101,7 +1101,7 @@ export async function mount(container, ctx, args) {
         h('label', {}, t('adjustments.contrast', 'Contrast:'), cSlider),
       ),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
         { label: t('adjustments.apply', 'Apply'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
@@ -1127,7 +1127,7 @@ export async function mount(container, ctx, args) {
         h('label', {}, t('adjustments.saturation', 'Saturation:'), sSlider),
       ),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
         { label: t('adjustments.apply', 'Apply'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
@@ -1146,7 +1146,7 @@ export async function mount(container, ctx, args) {
       title: t('adjustments.blur', 'Box Blur'),
       body: h('div', {}, h('label', {}, t('adjustments.radius', 'Radius:'), rSlider)),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
         { label: t('adjustments.apply', 'Apply'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
@@ -1171,8 +1171,8 @@ export async function mount(container, ctx, args) {
         h('label', {}, t('dialog.height', 'Height (px):'), hInput),
       ),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Resize', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.resize'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -1287,7 +1287,7 @@ export async function mount(container, ctx, args) {
           docTitle = t('app.untitled', 'Untitled Painting');
           titleInput.value = docTitle;
           currentPath = null;
-          layers = [createLayer('Background', true)];
+          layers = [createLayer(t('layers.background'), true)];
           activeLayerId = layers[0].id;
           renderLayersUi();
           undoStack.length = 0;

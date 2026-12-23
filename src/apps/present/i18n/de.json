@@ -13,12 +13,16 @@
     "presenterMode": "Referentenansicht",
     "theme": "Theme",
     "ratio": "Seitenverhältnis",
-    "template": "Vorlagen"
+    "template": "Vorlagen",
+    "loadTemplate": "Vorlage laden…"
   },
   "nav": {
     "prev": "Vorherige Folie",
     "next": "Nächste Folie",
-    "slideOf": "Folie {current} von {total}"
+    "slideOf": "Folie {current} von {total}",
+    "prevShort": "Zurück",
+    "nextShort": "Weiter",
+    "exit": "Vollbild beenden (Esc)"
   },
   "presenter": {
     "title": "Referentenansicht",
@@ -27,18 +31,32 @@
     "notes": "Vortragsnotizen",
     "noNotes": "Keine Notizen für diese Folie vorhanden.",
     "timer": "Vergangene Zeit",
-    "resetTimer": "Timer zurücksetzen"
+    "resetTimer": "Timer zurücksetzen",
+    "end": "Ende der Präsentation",
+    "previous": "Zurück"
   },
   "export": {
     "saved": "Präsentation erfolgreich gespeichert",
-    "htmlSaved": "Eigenständige HTML-Präsentation exportiert"
+    "htmlSaved": "Eigenständige HTML-Präsentation exportiert",
+    "htmlFailed": "HTML-Export fehlgeschlagen: {error}"
   },
   "dialog": {
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",
-    "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+    "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
+    "confirmTemplate": "Vorlage laden? Sie ersetzt den aktuellen Text."
   },
   "editor": {
-    "source": "Folien (Markdown)"
+    "source": "Folien (Markdown)",
+    "hint": "Folien in Markdown (--- beginnt eine neue Folie)",
+    "count": {
+      "one": "{count} Folie",
+      "other": "{count} Folien"
+    }
+  },
+  "common": {
+    "unsaved": "Nicht gespeicherte Änderungen",
+    "saved": "Alle Änderungen gespeichert",
+    "close": "Schließen"
   }
 }

@@ -42,7 +42,8 @@
     "contrast": "Contrast",
     "hue": "Hue Shift",
     "saturation": "Saturation",
-    "radius": "Radius"
+    "radius": "Radius",
+    "menu": "Adjust"
   },
   "layers": {
     "title": "Layers",
@@ -56,7 +57,11 @@
     "normal": "Normal",
     "multiply": "Multiply",
     "screen": "Screen",
-    "overlay": "Overlay"
+    "overlay": "Overlay",
+    "rename": "Rename Layer",
+    "copy": "{name} Copy",
+    "background": "Background",
+    "image": "Image"
   },
   "toolbar": {
     "size": "Brush Size",
@@ -67,7 +72,10 @@
     "redo": "Redo",
     "zoomIn": "Zoom In",
     "zoomOut": "Zoom Out",
-    "zoomReset": "Reset Zoom (100%)"
+    "zoomReset": "Reset Zoom (100%)",
+    "sizeLabel": "Size:",
+    "opacityLabel": "Opacity:",
+    "colorLabel": "Color:"
   },
   "dialog": {
     "confirmDeleteLayer": "Delete this layer?",
@@ -76,6 +84,15 @@
     "height": "Height (px):",
     "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed.",
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
-    "saveFailed": "“{name}” could not be saved."
+    "saveFailed": "“{name}” could not be saved.",
+    "textPlaceholder": "Enter text here"
+  },
+  "common": {
+    "unsaved": "Unsaved changes",
+    "saved": "All changes saved",
+    "cancel": "Cancel",
+    "rename": "Rename",
+    "place": "Place",
+    "resize": "Resize"
   }
 }

@@ -57,9 +57,7 @@ export async function mount(container, ctx, args) {
 
   // Viewer elements
   const viewerContainer = h('div', { class: 'nx-pdf-viewer-container', style: 'display: none;' });
-  const pdfFrame = /** @type {HTMLIFrameElement} */ (
-    h('iframe', { class: 'nx-pdf-frame', title: 'PDF Document Viewer' })
-  );
+  const pdfFrame = /** @type {HTMLIFrameElement} */ (h('iframe', { class: 'nx-pdf-frame', title: t('viewer.frame') }));
   viewerContainer.appendChild(pdfFrame);
 
   // Combiner elements
@@ -259,7 +257,7 @@ export async function mount(container, ctx, args) {
         filePath
           .split('/')
           .pop()
-          ?.replace(/\.pdf$/i, '') || 'Document';
+          ?.replace(/\.pdf$/i, '') || t('viewer.document');
       pdfFrame.src = doc.pdfBlobUrl;
       currentPath = filePath;
       setViewMode('viewer');
@@ -271,7 +269,7 @@ export async function mount(container, ctx, args) {
 
   async function compileAndPreviewPdf() {
     if (doc.pages.length === 0) {
-      ctx.dialog.alert('Please add at least one page image before generating a PDF.');
+      ctx.dialog.alert(t('dialog.noPages'));
       return;
     }
     try {
@@ -287,7 +285,7 @@ export async function mount(container, ctx, args) {
       setViewMode('viewer');
       ctx.notify({ title: t('dialog.generatedSuccess', 'PDF document generated successfully') });
     } catch (err) {
-      ctx.dialog.alert(`PDF generation failed: ${err.message}`);
+      ctx.dialog.alert(t('dialog.generateFailed', { error: err.message }));
     }
   }
 
@@ -299,7 +297,7 @@ export async function mount(container, ctx, args) {
         await compileAndPreviewPdf();
         if (!isFromPages || !doc.pdfBytes) return;
       } else {
-        ctx.dialog.alert('No PDF generated yet.');
+        ctx.dialog.alert(t('dialog.noPdf'));
         return;
       }
     }
@@ -316,7 +314,7 @@ export async function mount(container, ctx, args) {
         isDirty = false;
         ctx.window?.stateChanged();
       }
-      ctx.notify({ title: 'PDF saved successfully' });
+      ctx.notify({ title: t('dialog.saved') });
     }
   }
 
@@ -326,11 +324,11 @@ export async function mount(container, ctx, args) {
   // View switch buttons
   const combinerModeBtn = h('button', { class: 'nx-btn is-xs', 'aria-pressed': 'true' }, [
     icon('copy'),
-    h('span', {}, 'Combiner'),
+    h('span', {}, t('viewer.combiner')),
   ]);
   combinerModeBtn.addEventListener('click', () => setViewMode('combiner'));
 
-  const viewerModeBtn = h('button', { class: 'nx-btn is-xs' }, [icon('eye'), h('span', {}, 'Viewer')]);
+  const viewerModeBtn = h('button', { class: 'nx-btn is-xs' }, [icon('eye'), h('span', {}, t('viewer.viewer'))]);
   viewerModeBtn.addEventListener('click', () => setViewMode('viewer'));
 
   // Main actions
@@ -389,7 +387,7 @@ export async function mount(container, ctx, args) {
     h('select', { 'aria-label': t('toolbar.pageSize'), class: 'nx-select is-xs' }, [
       h('option', { value: 'a4' }, 'A4'),
       h('option', { value: 'letter' }, 'US Letter'),
-      h('option', { value: 'auto' }, 'Fit Image'),
+      h('option', { value: 'auto' }, t('toolbar.fitImage')),
     ])
   );
   sizeSelect.value = doc.pageSize;

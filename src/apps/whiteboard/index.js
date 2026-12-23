@@ -121,7 +121,7 @@ export async function mount(container, ctx, args) {
   function updateStatus(dirty) {
     isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
-    statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
+    statusLabel.title = dirty ? t('common.unsaved') : t('common.saved');
     // The session keeps the unsaved work for the next start.
     if (dirty) ctx.window?.stateChanged();
   }
@@ -139,7 +139,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.menu', 'File') },
     icon('menu'),
-    ' File',
+    ` ${t('file.menu')}`,
   );
   fileMenuBtn.onclick = () => showFileMenu(fileMenuBtn);
 
@@ -147,7 +147,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.templates', 'Board Templates') },
     icon('cards'),
-    ' Templates',
+    ` ${t('templates.title')}`,
   );
   templatesBtn.onclick = () => showTemplatesDialog();
 
@@ -155,7 +155,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.export', 'Export') },
     icon('download'),
-    ' Export',
+    ` ${t('file.export')}`,
   );
   exportBtn.onclick = () => showExportMenu(exportBtn);
 
@@ -279,7 +279,7 @@ export async function mount(container, ctx, args) {
 
     // Color Swatches
     const colorSwatches = ['#000000', '#2563eb', '#16a34a', '#dc2626', '#d97706', '#9333ea'];
-    const swatchGroup = h('div', { class: 'nx-whiteboard-prop-item' }, h('span', {}, 'Color:'));
+    const swatchGroup = h('div', { class: 'nx-whiteboard-prop-item' }, h('span', {}, t('properties.colorLabel')));
     colorSwatches.forEach((col) => {
       const swatch = h('span', {
         class: 'nx-whiteboard-color-swatch',
@@ -341,7 +341,7 @@ export async function mount(container, ctx, args) {
       const stickyGroup = h(
         'div',
         { class: 'nx-whiteboard-prop-item', style: 'margin-left: 12px;' },
-        h('span', {}, 'Sticky:'),
+        h('span', {}, t('properties.sticky')),
       );
       Object.keys(STICKY_COLORS).forEach((colorKey) => {
         const swatch = h('span', {
@@ -797,7 +797,7 @@ export async function mount(container, ctx, args) {
         y,
         width: 0,
         height: 0,
-        title: `Slide ${board.elements.filter((e) => e.type === 'frame').length + 1}`,
+        title: t('tools.slide', { n: board.elements.filter((e) => e.type === 'frame').length + 1 }),
       };
     }
   });
@@ -931,11 +931,11 @@ export async function mount(container, ctx, args) {
       textarea.value = hit.text || '';
 
       const ok = await openModal({
-        title: 'Edit Text',
+        title: t('dialog.editText'),
         body: textarea,
         actions: [
-          { label: 'Cancel', value: false, variant: 'ghost' },
-          { label: 'Apply', value: true, variant: 'primary' },
+          { label: t('common.cancel'), value: false, variant: 'ghost' },
+          { label: t('common.apply'), value: true, variant: 'primary' },
         ],
         dismissValue: false,
       });
@@ -1161,10 +1161,10 @@ export async function mount(container, ctx, args) {
     const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/board.nboard`, class: 'nx-input' });
     const ok = await openModal({
       title: t('file.open', 'Open Whiteboard'),
-      body: h('div', {}, h('label', {}, 'Enter file path in VFS:', input)),
+      body: h('div', {}, h('label', {}, t('dialog.path'), input)),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Open', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.open'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -1195,7 +1195,7 @@ export async function mount(container, ctx, args) {
       title: t('templates.choose', 'Choose a Board Template'),
       body: list,
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
         {
           label: t('templates.use', 'Use Template'),
           value: true,
@@ -1232,8 +1232,8 @@ export async function mount(container, ctx, args) {
         h(
           'div',
           {},
-          h('strong', {}, tmpl.name.en),
-          h('div', { style: 'font-size: 12px; color: var(--text-3);' }, tmpl.description.en),
+          h('strong', {}, tmpl.name[ctx.i18n.locale]),
+          h('div', { style: 'font-size: 12px; color: var(--text-3);' }, tmpl.description[ctx.i18n.locale]),
         ),
       );
       list.appendChild(row);

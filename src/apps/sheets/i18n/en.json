@@ -34,13 +34,16 @@
     "range": "Data Range (e.g. A1:B5)",
     "create": "Create Chart",
     "close": "Close",
-    "delete": "Delete Chart"
+    "delete": "Delete Chart",
+    "short": "Chart",
+    "newTitle": "Sales Overview"
   },
   "sheet": {
     "add": "Add Sheet",
     "rename": "Rename Sheet",
     "delete": "Delete Sheet",
-    "confirmDelete": "Are you sure you want to delete this sheet?"
+    "confirmDelete": "Are you sure you want to delete this sheet?",
+    "name": "Sheet{n}"
   },
   "formula": {
     "fx": "fx",

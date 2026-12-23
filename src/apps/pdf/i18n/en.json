@@ -13,11 +13,16 @@
     "pageSize": "Page size",
     "orientation": "Orientation",
     "portrait": "Portrait",
-    "landscape": "Landscape"
+    "landscape": "Landscape",
+    "fitImage": "Fit Image"
   },
   "viewer": {
     "noDocument": "No PDF loaded",
-    "openPrompt": "Open a PDF file or add scanned images to combine into a new document."
+    "openPrompt": "Open a PDF file or add scanned images to combine into a new document.",
+    "frame": "PDF Document Viewer",
+    "document": "Document",
+    "combiner": "Combiner",
+    "viewer": "Viewer"
   },
   "combiner": {
     "title": "Pages to Combine",
@@ -34,6 +39,10 @@
     "errorLoading": "Could not read PDF file",
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed.",
-    "saveFailed": "“{name}” could not be saved."
+    "saveFailed": "“{name}” could not be saved.",
+    "noPages": "Please add at least one page image before generating a PDF.",
+    "generateFailed": "PDF generation failed: {error}",
+    "noPdf": "No PDF generated yet.",
+    "saved": "PDF saved successfully"
   }
 }

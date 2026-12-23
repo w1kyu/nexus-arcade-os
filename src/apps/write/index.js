@@ -145,7 +145,7 @@ export async function mount(container, ctx, args) {
   function updateStatus(dirty) {
     isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
-    statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
+    statusLabel.title = dirty ? t('common.unsaved') : t('common.saved');
     // The session keeps the unsaved work for the next start.
     if (dirty) ctx.window?.stateChanged();
   }
@@ -163,7 +163,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.menu', 'File') },
     icon('menu'),
-    ' File',
+    ` ${t('file.menu')}`,
   );
   fileMenuBtn.onclick = () => showFileMenu(fileMenuBtn);
 
@@ -171,7 +171,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.templates', 'Document Templates') },
     icon('cards'),
-    ' Templates',
+    ` ${t('templates.title')}`,
   );
   templatesBtn.onclick = () => showTemplatesDialog();
 
@@ -179,7 +179,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.print', 'Print / PDF') },
     icon('download'),
-    ' Print',
+    ` ${t('file.printShort')}`,
   );
   printBtn.onclick = () => window.print();
 
@@ -302,10 +302,10 @@ export async function mount(container, ctx, args) {
   // Font family selector
   const fontSelect = h(
     'select',
-    { class: 'nx-select is-xs', title: 'Font' },
-    h('option', { value: 'sans' }, 'Sans-Serif'),
-    h('option', { value: 'serif' }, 'Serif'),
-    h('option', { value: 'mono' }, 'Monospace'),
+    { class: 'nx-select is-xs', title: t('page.font') },
+    h('option', { value: 'sans' }, t('page.sans')),
+    h('option', { value: 'serif' }, t('page.serif')),
+    h('option', { value: 'mono' }, t('page.mono')),
   );
   fontSelect.value = doc.settings.fontFamily || 'sans';
   fontSelect.onchange = () => {
@@ -639,17 +639,21 @@ export async function mount(container, ctx, args) {
   );
   findPrevBtn.onclick = () => navigateFind(-1);
 
-  const replaceBtn = h('button', { class: 'nx-btn is-xs is-ghost', title: t('find.replaceOne', 'Replace') }, 'Replace');
+  const replaceBtn = h(
+    'button',
+    { class: 'nx-btn is-xs is-ghost', title: t('find.replaceOne', 'Replace') },
+    t('find.replaceOne'),
+  );
   replaceBtn.onclick = () => replaceCurrentMatch();
 
   const replaceAllBtn = h(
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('find.replaceAll', 'Replace All') },
-    'All',
+    t('find.all'),
   );
   replaceAllBtn.onclick = () => replaceAllMatches();
 
-  const closeFindBtn = h('button', { class: 'nx-btn is-xs is-ghost', title: 'Close' }, icon('close'));
+  const closeFindBtn = h('button', { class: 'nx-btn is-xs is-ghost', title: t('common.close') }, icon('close'));
   closeFindBtn.onclick = () => {
     isFindOpen = false;
     findBtn.setAttribute('aria-pressed', 'false');
@@ -727,14 +731,14 @@ export async function mount(container, ctx, args) {
     const stats = computeStats(pageEl);
     wordsStat.textContent = `${stats.words} ${t('stats.words', 'Words')}`;
     charsStat.textContent = `${stats.characters} ${t('stats.characters', 'Characters')}`;
-    readingStat.textContent = `${stats.readingTimeMinutes} min read`;
+    readingStat.textContent = t('stats.readShort', { count: stats.readingTimeMinutes });
   }
 
   const footer = h(
     'div',
     { class: 'nx-write-footer' },
     h('div', { class: 'nx-write-stats-bar' }, wordsStat, charsStat, readingStat),
-    h('div', { style: 'cursor: pointer;', onclick: () => showStatsModal() }, icon('info'), ' Details'),
+    h('div', { style: 'cursor: pointer;', onclick: () => showStatsModal() }, icon('info'), ` ${t('stats.details')}`),
   );
 
   // Assemble Main Workspace
@@ -846,7 +850,7 @@ export async function mount(container, ctx, args) {
             }
           },
         },
-        item.text || 'Untitled Heading',
+        item.text || t('outline.untitled'),
       );
       outlineList.appendChild(li);
     });
@@ -863,7 +867,7 @@ export async function mount(container, ctx, args) {
   // ─── Formatting Enhancements ────────────────────────────────────────────
   function insertChecklist() {
     saveHistoryState();
-    const checklistHtml = `<ul class="checklist"><li><input type="checkbox"> New checklist item</li></ul><p><br></p>`;
+    const checklistHtml = `<ul class="checklist"><li><input type="checkbox"> ${t('insert.checkItem')}</li></ul><p><br></p>`;
     document.execCommand('insertHTML', false, checklistHtml);
     pageEl.focus();
     onContentChange();
@@ -871,7 +875,7 @@ export async function mount(container, ctx, args) {
 
   function insertCodeBlock() {
     saveHistoryState();
-    const codeHtml = `<pre><code>// Write your code here\n</code></pre><p><br></p>`;
+    const codeHtml = `<pre><code>// ${t('insert.code')}\n</code></pre><p><br></p>`;
     document.execCommand('insertHTML', false, codeHtml);
     pageEl.focus();
     onContentChange();
@@ -890,8 +894,8 @@ export async function mount(container, ctx, args) {
         h('label', {}, t('table.cols', 'Columns'), colsInput),
       ),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Insert', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.insert'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -901,11 +905,11 @@ export async function mount(container, ctx, args) {
     const cols = parseInt(colsInput.value, 10) || 3;
 
     let tableHtml = '<table><thead><tr>';
-    for (let c = 0; c < cols; c++) tableHtml += `<th>Header ${c + 1}</th>`;
+    for (let c = 0; c < cols; c++) tableHtml += `<th>${t('insert.header', { n: c + 1 })}</th>`;
     tableHtml += '</tr></thead><tbody>';
     for (let r = 0; r < rows - 1; r++) {
       tableHtml += '<tr>';
-      for (let c = 0; c < cols; c++) tableHtml += `<td>Cell</td>`;
+      for (let c = 0; c < cols; c++) tableHtml += `<td>${t('insert.cell')}</td>`;
       tableHtml += '</tr>';
     }
     tableHtml += '</tbody></table><p><br></p>';
@@ -922,8 +926,8 @@ export async function mount(container, ctx, args) {
       title: t('dialog.insertLink', 'Insert Link'),
       body: h('div', {}, h('label', {}, t('dialog.linkUrl', 'Link URL'), urlInput)),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Insert', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.insert'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -939,15 +943,15 @@ export async function mount(container, ctx, args) {
   async function promptInsertImage() {
     const urlInput = h('input', {
       type: 'text',
-      placeholder: 'https://example.com/image.png or data:image/...',
+      placeholder: t('dialog.imagePlaceholder'),
       class: 'nx-input',
     });
     const ok = await openModal({
       title: t('dialog.insertImage', 'Insert Image'),
       body: h('div', {}, h('label', {}, t('dialog.imageUrl', 'Image URL or Data URI'), urlInput)),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Insert', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.insert'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -962,7 +966,10 @@ export async function mount(container, ctx, args) {
 
   function insertTableOfContents() {
     const outline = extractOutline(pageEl);
-    const tocHtml = generateTocHtml(outline, t('toolbar.toc', 'Table of Contents'));
+    const tocHtml = generateTocHtml(outline, t('toolbar.toc', 'Table of Contents'), {
+      empty: t('outline.none'),
+      untitled: t('outline.untitled'),
+    });
     saveHistoryState();
     document.execCommand('insertHTML', false, tocHtml);
     pageEl.focus();
@@ -994,7 +1001,7 @@ export async function mount(container, ctx, args) {
     if (currentMatches.length > 0) {
       currentFindIndex = 0;
       highlightMatch(currentMatches[0]);
-      matchLabel.textContent = `1 of ${currentMatches.length}`;
+      matchLabel.textContent = t('find.count', { n: 1, total: currentMatches.length });
     } else {
       matchLabel.textContent = t('find.noMatch', 'No matches');
     }
@@ -1004,7 +1011,7 @@ export async function mount(container, ctx, args) {
     if (currentMatches.length === 0) return;
     currentFindIndex = (currentFindIndex + dir + currentMatches.length) % currentMatches.length;
     highlightMatch(currentMatches[currentFindIndex]);
-    matchLabel.textContent = `${currentFindIndex + 1} of ${currentMatches.length}`;
+    matchLabel.textContent = t('find.count', { n: currentFindIndex + 1, total: currentMatches.length });
   }
 
   function highlightMatch(match) {
@@ -1061,7 +1068,7 @@ export async function mount(container, ctx, args) {
 
     onContentChange();
     updateFindMatches();
-    matchLabel.textContent = `${count} replaced`;
+    matchLabel.textContent = t('find.replaced', { count });
   }
 
   function clearFindHighlights() {
@@ -1238,10 +1245,10 @@ export async function mount(container, ctx, args) {
     const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/doc.ndoc`, class: 'nx-input' });
     const ok = await openModal({
       title: t('file.open', 'Open Document'),
-      body: h('div', {}, h('label', {}, 'Enter file path in VFS:', input)),
+      body: h('div', {}, h('label', {}, t('dialog.path'), input)),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Open', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.open'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -1267,15 +1274,15 @@ export async function mount(container, ctx, args) {
     const textarea = h('textarea', {
       rows: 10,
       style: 'width: 100%; font-family: var(--font-mono); font-size: 13px;',
-      placeholder: type === 'markdown' ? '# Paste Markdown here' : '<h1>Paste HTML here</h1>',
+      placeholder: type === 'markdown' ? t('dialog.pasteMd') : t('dialog.pasteHtml'),
     });
 
     const ok = await openModal({
       title: type === 'markdown' ? t('file.importMd', 'Import Markdown') : t('file.importHtml', 'Import HTML'),
       body: textarea,
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Import', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.import'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -1308,7 +1315,7 @@ export async function mount(container, ctx, args) {
       title: t('templates.choose', 'Choose a Template'),
       body: list,
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
         {
           label: t('templates.use', 'Use Template'),
           value: true,
@@ -1316,6 +1323,7 @@ export async function mount(container, ctx, args) {
           accept: async () => {
             if (!(await mayDiscard())) return false;
             doc = chosen.create();
+            if (chosen === TEMPLATES.blank) doc.title = t('app.untitled');
             titleInput.value = doc.title;
             pageEl.innerHTML = doc.content;
             currentPath = null;
@@ -1346,8 +1354,8 @@ export async function mount(container, ctx, args) {
         h(
           'div',
           {},
-          h('strong', {}, tmpl.name.en),
-          h('div', { style: 'font-size: 12px; color: var(--text-3);' }, tmpl.description.en),
+          h('strong', {}, tmpl.name[ctx.i18n.locale]),
+          h('div', { style: 'font-size: 12px; color: var(--text-3);' }, tmpl.description[ctx.i18n.locale]),
         ),
       );
       list.appendChild(row);
@@ -1398,11 +1406,11 @@ export async function mount(container, ctx, args) {
             'tr',
             {},
             h('td', { style: 'padding: 6px 0; font-weight: bold;' }, t('stats.readingTime', 'Reading time')),
-            h('td', {}, `${stats.readingTimeMinutes} min`),
+            h('td', {}, t('stats.minutes', { count: stats.readingTimeMinutes })),
           ),
         ),
       ),
-      actions: [{ label: 'Close', value: true, variant: 'primary' }],
+      actions: [{ label: t('common.close'), value: true, variant: 'primary' }],
       dismissValue: true,
     });
   }

@@ -19,8 +19,6 @@ const CLOZE = /\{\{c(\d+)::(.+?)(?:::(.+?))?\}\}/gs;
  * @property {string} name           e.g. 'Informatik' or 'Informatik::Betriebssysteme'
  * @property {string} [description]
  * @property {string} color          e.g. 'cyan', 'emerald', 'amber', 'purple', 'rose'
- * @property {number} newLimit       daily new card limit (default 20)
- * @property {number} reviewLimit    daily review limit (default 100)
  * @property {number} createdAt
  */
 

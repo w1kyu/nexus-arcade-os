@@ -309,21 +309,27 @@ export async function mount(root, ctx) {
       const m = MOOD_META[e.mood] || MOOD_META[3];
       const isSelected = selectedEntry?.id === e.id && !editor;
       return h(
-        'div',
+        'button',
         {
+          type: 'button',
           class: `nx-journal-entry-item${isSelected ? ' is-selected' : ''}`,
+          'data-entry': e.id,
+          'aria-current': isSelected ? 'true' : undefined,
           onclick: async () => {
             if (!(await leaveEditor())) return;
             selectedEntryId = e.id;
             render();
           },
         },
-        h('div', { class: 'nx-journal-entry-meta' }, h('span', { text: e.date }), h('span', { text: m.emoji })),
-        h('div', { class: 'nx-journal-entry-title', text: e.title || ctx.i18n.t('newEntry') }),
-        h('div', { class: 'nx-journal-entry-snippet', text: e.content ? e.content.slice(0, 60) : '...' }),
+        h('span', { class: 'nx-journal-entry-meta' }, h('span', { text: e.date }), h('span', { text: m.emoji })),
+        h('span', { class: 'nx-journal-entry-title', text: e.title || ctx.i18n.t('newEntry') }),
+        h('span', { class: 'nx-journal-entry-snippet', text: e.content ? e.content.slice(0, 60) : '...' }),
       );
     });
+    const active = /** @type {HTMLElement | null} */ (document.activeElement);
+    const focused = list.contains(active) ? active?.dataset.entry : undefined;
     replace(list, ...entryItems);
+    if (focused) entryItems.find((item) => item.dataset.entry === focused)?.focus();
 
     // Main Pane. The empty editor of an empty journal becomes `editor` with the first change.
     if (editor || !selectedEntry) {
@@ -631,12 +637,15 @@ export async function mount(root, ctx) {
       const items = onThisDayMatches.map((past) => {
         const pm = MOOD_META[past.mood] || MOOD_META[3];
         return h(
-          'div',
+          'button',
           {
-            style: { fontSize: '13px', cursor: 'pointer', color: 'var(--nx-accent, #ff8a3d)' },
-            onclick: () => {
+            type: 'button',
+            class: 'nx-journal-on-this-day-entry',
+            style: { fontSize: '13px', color: 'var(--nx-accent, #ff8a3d)' },
+            onclick: async () => {
               selectedEntryId = past.id;
-              render();
+              await render();
+              list.querySelector('[aria-current]')?.focus(); // the button is gone
             },
           },
           `• ${past.date} (${pm.emoji}): ${past.title || 'Untitled'}`,

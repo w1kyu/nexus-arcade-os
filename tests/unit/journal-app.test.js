@@ -3,6 +3,7 @@
 import { locks } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { formatLocalDate } from '../../src/ui/dates.js';
 import { terminal } from '../../src/apps/journal/index.js';
 import { computeMoodStats } from '../../src/apps/journal/model.js';
 
@@ -93,6 +94,23 @@ const unlock = async (password) => {
 const contents = async () => (await entries.all()).map((e) => e.content).sort();
 
 describe('Journal', () => {
+  it('the entries can be reached and opened with the keyboard, and the focus stays', async () => {
+    const before = `${new Date().getFullYear() - 4}-${formatLocalDate().slice(5)}`;
+    await entries.put(entry('a', before, 'old text'));
+    await entries.put(entry('b', formatLocalDate(), 'new text'));
+    await find('.nx-journal-markdown', 'new text');
+    const item = await find('button.nx-journal-entry-item[aria-current="true"]', 'Title b');
+    item.focus();
+    expect(document.activeElement).toBe(item);
+    await find('.nx-journal-on-this-day button', 'Title a');
+    const other = await find('button.nx-journal-entry-item', 'Title a');
+    other.focus();
+    other.click(); // Enter and Space do this on a button
+    await find('.nx-journal-markdown', 'old text');
+    const opened = await find('button.nx-journal-entry-item[aria-current="true"]', 'Title a');
+    expect(document.activeElement).toBe(opened);
+  });
+
   it('opens the entry that is clicked, and its text in the editor', async () => {
     await entries.put(entry('a', '2026-08-01', 'old text'));
     await entries.put(entry('b', '2026-08-02', 'new text'));

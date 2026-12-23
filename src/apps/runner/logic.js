@@ -94,10 +94,10 @@ export const BUILTIN_LEVELS = [
       fillRow(grid, 13, TILE.SOLID);
       fillRow(grid, 12, TILE.SOLID);
       // Tall wall
-      for (let y = 5; y <= 11; y++) setBlock(grid, 8, y, TILE.SOLID);
+      for (let y = 7; y <= 11; y++) setBlock(grid, 8, y, TILE.SOLID);
       // Spring bouncer
       setBlock(grid, 6, 11, TILE.BOUNCER);
-      setBlock(grid, 8, 4, TILE.COIN);
+      setBlock(grid, 8, 6, TILE.COIN);
       setBlock(grid, 18, 11, TILE.PORTAL);
     },
     { x: 2, y: 11 },
@@ -130,7 +130,8 @@ export const BUILTIN_LEVELS = [
       // High platform with Key
       for (let x = 3; x <= 6; x++) setBlock(grid, x, 6, TILE.SOLID);
       setBlock(grid, 4, 5, TILE.KEY);
-      setBlock(grid, 4, 11, TILE.BOUNCER);
+      setBlock(grid, 4, 11, TILE.SOLID);
+      setBlock(grid, 4, 10, TILE.BOUNCER);
       // Wall with Door
       for (let y = 4; y <= 11; y++) setBlock(grid, 12, y, TILE.SOLID);
       setBlock(grid, 12, 10, TILE.DOOR);
@@ -181,7 +182,7 @@ export const BUILTIN_LEVELS = [
       fillRow(grid, 13, TILE.SOLID);
       fillRow(grid, 12, TILE.SOLID);
       for (let i = 0; i < 5; i++) {
-        const px = 4 + (i % 2 === 0 ? 0 : 8);
+        const px = 4 + (i % 2 === 0 ? 0 : 4);
         const py = 10 - i * 2;
         setBlock(grid, px, py, TILE.SOLID);
         setBlock(grid, px + 1, py, TILE.SOLID);
@@ -250,6 +251,7 @@ export const BUILTIN_LEVELS = [
       for (let y = 4; y <= 11; y++) setBlock(grid, 14, y, TILE.SOLID);
       setBlock(grid, 14, 10, TILE.DOOR);
       setBlock(grid, 14, 11, TILE.DOOR);
+      setBlock(grid, 4, 11, TILE.BOUNCER);
       setBlock(grid, 7, 5, TILE.KEY);
       setBlock(grid, 7, 6, TILE.SOLID);
       setBlock(grid, 17, 11, TILE.PORTAL);
@@ -263,6 +265,7 @@ export const BUILTIN_LEVELS = [
     (grid) => {
       fillRow(grid, 13, TILE.SOLID);
       fillRow(grid, 7, TILE.SOLID);
+      for (const y of [11, 9, 7]) setBlock(grid, 4, y, TILE.ONEWAY); // the way up to the second deck
       setBlock(grid, 18, 6, TILE.PORTAL);
       setBlock(grid, 10, 12, TILE.BOUNCER);
       setBlock(grid, 10, 6, TILE.SPIKE);
@@ -528,7 +531,7 @@ export function stepRunner(state, dt, input) {
   p.grounded = false;
 
   // Move X
-  p.x += p.vx * dt;
+  p.x = Math.max(0, Math.min(LEVEL_COLS * TILE_SIZE - p.width, p.x + p.vx * dt));
   handleHorizontalCollisions(state, p);
 
   // Move Y

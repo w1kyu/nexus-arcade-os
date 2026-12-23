@@ -231,3 +231,20 @@ test('Arctic Light: the shortcuts overlay and the lock screen can be read', asyn
   expect(await violations(page, '.nx-lock', ['color-contrast'])).toEqual([]);
   await expect(page.locator('.nx-lock')).toHaveCSS('backdrop-filter', /blur/); // or the desktop shows through
 });
+
+test('a desktop icon keeps the focus after a rename and gets it back from the bar', async ({ page }) => {
+  await start(page);
+  for (const name of ['aaa', 'bbb', 'ccc']) {
+    await page.locator('.nx-desk-grid').click({ button: 'right', position: { x: 600, y: 400 } });
+    await page.getByRole('menuitem', { name: 'New folder' }).press('Enter');
+    await page.locator('.nx-desk-rename').fill(name);
+    await page.keyboard.press('Enter');
+    await expect(page.locator(`.nx-desk-icon[data-path$="/${name}"]`)).toBeFocused();
+  }
+  await page.locator('.nx-tb-launcher').focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('.nx-desk-icon[data-path$="/ccc"]')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  expect(await page.evaluate(() => !!document.activeElement?.closest('.nx-desk-grid'))).toBe(false);
+});

@@ -130,6 +130,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Two Terminal windows keep the aliases and the history of each other. Before, the window that saved last deleted what the other had added.
 - "Test Connection" for an AI provider no longer saves or enables it, and says when an Anthropic key is wrong. Saving the form keeps extra headers and custom models.
 - The lock and login screens show a message when the check of the password itself fails, and you can try again. Before, the Unlock button stayed off until a reload.
+- Terminal: a file that `mv` puts into a folder in the trash comes back without trash information when you restore that folder.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

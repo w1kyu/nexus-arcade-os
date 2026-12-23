@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SOKOBAN_LEVELS } from '../../src/apps/sokoban/levels.js';
-import { parseLevel, solveSokoban } from '../../src/apps/sokoban/solver.js';
+import { formatLevel, parseLevel, solveSokoban } from '../../src/apps/sokoban/solver.js';
 
 describe('Block Pusher (Sokoban) Rules and Solvability', () => {
   it('parses ASCII Sokoban maps accurately', () => {
@@ -11,6 +11,11 @@ describe('Block Pusher (Sokoban) Rules and Solvability', () => {
     expect(lvl.playerStart).toBe(1 * 6 + 1); // (1, 1) = 7
     expect(lvl.boxesStart.length).toBe(1);
     expect(lvl.targets.length).toBe(1);
+  });
+
+  it('writes a parsed level back, with every symbol and the spaces of the first row', () => {
+    const text = '  #####\n###+  #\n# *$  #\n#######';
+    expect(formatLevel(parseLevel(text)).join('\n')).toBe(text);
   });
 
   it('BFS solver solves simple levels and identifies deadlocks', () => {

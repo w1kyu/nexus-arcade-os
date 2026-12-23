@@ -27,7 +27,8 @@
     "box": "Box",
     "player": "Player",
     "solvable": "Solvable solution found!",
-    "unsolvable": "No solution found or exceeds search limit"
+    "unsolvable": "No solution found or exceeds search limit",
+    "incomplete": "A level needs a player, a box, and a goal for every box"
   },
   "status": {
     "cleared": "★ Level Cleared! ★",

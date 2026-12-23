@@ -38,7 +38,8 @@ export const PLAYER_ON_TARGET = '+';
  * @returns {SokobanLevel}
  */
 export function parseLevel(input, id = 1) {
-  const lines = Array.isArray(input) ? input : input.trim().split(/\r?\n/);
+  // Only empty lines go: spaces at the start of the first row belong to the level
+  const lines = Array.isArray(input) ? input : input.replace(/^\s*\n|\s+$/g, '').split(/\r?\n/);
   const height = lines.length;
   const width = Math.max(...lines.map((l) => l.length));
 
@@ -94,6 +95,32 @@ export function parseLevel(input, id = 1) {
     boxesStart,
     targets,
   };
+}
+
+/**
+ * A level needs a player, a box, and a target for every box.
+ * @param {SokobanLevel} level
+ */
+export function isPlayable({ playerStart, boxesStart, targets }) {
+  return playerStart >= 0 && boxesStart.length > 0 && targets.length >= boxesStart.length;
+}
+
+/**
+ * The level as ASCII rows, with the player and the boxes: the opposite of parseLevel.
+ * @param {SokobanLevel} level
+ * @returns {string[]}
+ */
+export function formatLevel({ width, map, playerStart, boxesStart }) {
+  return map.map((row, r) =>
+    [...row]
+      .map((ch, c) => {
+        const idx = r * width + c;
+        if (boxesStart.includes(idx)) return ch === TARGET ? BOX_ON_TARGET : BOX;
+        if (idx === playerStart) return ch === TARGET ? PLAYER_ON_TARGET : PLAYER;
+        return ch;
+      })
+      .join(''),
+  );
 }
 
 /**

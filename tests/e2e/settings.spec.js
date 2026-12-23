@@ -115,6 +115,35 @@ test.describe('settings', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a custom theme survives a cancelled theme preview and the high-contrast switch', async ({ page }) => {
+    await startNexus(page);
+    await openSettings(page);
+    await nav(page, 'themeEditor').click();
+    await settings(page).getByTestId('theme-generate').click();
+    const html = page.locator('html');
+    await expect(html).toHaveAttribute('data-theme', 'custom');
+
+    // Both ways to the list of themes: the command and the setting.
+    for (const query of ['Change theme', 'Theme']) {
+      await pressMod(page, 'k');
+      await page.keyboard.type(query);
+      await page.locator('.nx-palette-item, [role="option"]').filter({ hasText: query }).first().click();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await expect(html).not.toHaveAttribute('data-theme', 'custom');
+      await page.keyboard.press('Escape');
+      await expect(html).toHaveAttribute('data-theme', 'custom');
+      await page.keyboard.press('Escape');
+    }
+
+    await nav(page, 'accessibility').click();
+    const contrast = settings(page).locator('label.nx-set-switch', { has: page.locator('#nx-set-high-contrast') });
+    await contrast.click();
+    await expect(html).toHaveAttribute('data-theme', 'high-contrast');
+    await contrast.click();
+    await expect(html).toHaveAttribute('data-theme', 'custom');
+  });
+
   // Regression (found while working on #7): a page refresh between pointerdown and pointerup replaced the pressed button.
   test('a page refresh during a press keeps the click', async ({ page }) => {
     const errors = collectErrors(page);

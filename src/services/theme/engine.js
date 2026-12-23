@@ -467,6 +467,16 @@ export function createThemeService({
       }
       await settings.set('system', 'customTheme', JSON.stringify(themeObj));
     },
+    /** Keeps the chosen look for a preview; the returned function brings it back. */
+    remember() {
+      const theme = sys('theme');
+      const customTheme = sys('customTheme');
+      return async () => {
+        await settings.set('system', 'theme', theme);
+        // Last: choosing a theme clears the custom one, and this setting is its only copy.
+        await settings.set('system', 'customTheme', customTheme);
+      };
+    },
     /** Resolved theme id (never 'auto' or 'schedule'). */
     get current() {
       return applied?.theme.id ?? resolveThemeId();

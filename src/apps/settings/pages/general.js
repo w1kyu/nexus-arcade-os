@@ -310,9 +310,12 @@ export const accessibility = {
       // Remember the theme to go back to when high contrast is turned off again.
       if (contrast.checked) {
         await pc.ctx.storage.kv.set('themeBeforeContrast', String(pc.value('theme')));
+        await pc.ctx.storage.kv.set('customThemeBeforeContrast', String(pc.value('customTheme')));
         await system.settings.set('theme', 'high-contrast');
-      } else
+      } else {
         await system.settings.set('theme', String((await pc.ctx.storage.kv.get('themeBeforeContrast')) ?? 'nexus-hud'));
+        await system.settings.set('customTheme', (await pc.ctx.storage.kv.get('customThemeBeforeContrast')) ?? '');
+      }
       pc.refresh();
     });
     return [

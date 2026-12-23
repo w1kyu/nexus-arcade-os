@@ -210,7 +210,7 @@ export function createPalette(shell) {
       const live = scope === 'system' && /^(theme|animation|accent|fontScale|transparency|wallpaper)/.test(key);
       step = {
         title,
-        cancel: live ? () => set(original) : undefined,
+        cancel: live ? (key === 'theme' ? sys.theme.remember() : () => set(original)) : undefined,
         options: [
           ...options.map((o, i) => ({
             id: `option:${i}`,
@@ -647,19 +647,19 @@ export function createPalette(shell) {
       ];
     },
     ...(() => {
-      /** @type {unknown} */
-      let original;
+      /** @type {(() => Promise<void>) | undefined} */
+      let restore;
       return {
         preview: (/** @type {unknown} */ value) => {
-          if (original === undefined) original = sys.settings.get('system', 'theme');
+          restore ??= sys.theme.remember();
           void sys.settings.set('system', 'theme', value);
         },
         cancelPreview: () => {
-          if (original !== undefined) void sys.settings.set('system', 'theme', original);
-          original = undefined;
+          void restore?.();
+          restore = undefined;
         },
         run: (/** @type {unknown} */ value) => {
-          original = undefined;
+          restore = undefined;
           return value && sys.settings.set('system', 'theme', value);
         },
       };

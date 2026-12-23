@@ -19,7 +19,7 @@ export const isForeignKey = (event, container) =>
   event.target instanceof Element && event.target.closest('.nx-window')?.contains(container) === false;
 
 /**
- * Creates an element. Props: `class`, `text`, `html` (trusted markup only), `on*` listeners,
+ * Creates an element. Props: `class`, `text`, `html` (trusted markup only), `on*` listeners (any case),
  * `style` (object), `dataset` (object), and any attribute (true → empty, false/null → skipped).
  * @template {keyof HTMLElementTagNameMap} K
  * @param {K} tag
@@ -39,7 +39,8 @@ export function h(tag, props = {}, ...children) {
     else if (key === 'dataset') Object.assign(el.dataset, value);
     // A textarea has no value attribute: its text would stay empty.
     else if (key === 'value' && tag === 'textarea') /** @type {any} */ (el).value = value;
-    else if (key.startsWith('on') && typeof value === 'function') el.addEventListener(key.slice(2), value);
+    else if (key.startsWith('on') && typeof value === 'function')
+      el.addEventListener(key.slice(2).toLowerCase(), value);
     else el.setAttribute(key, value === true ? '' : String(value));
   }
   for (const child of children.flat(Infinity))

@@ -43,11 +43,11 @@ export async function mount(container, ctx) {
     const grid = h('div', { class: 'nx-reaction-tests-grid' });
 
     for (const test of TESTS) {
-      const card = h('div', { class: 'nx-reaction-card' });
+      const card = h('button', { type: 'button', class: 'nx-reaction-card' });
       card.innerHTML = `
-        <div class="nx-reaction-card-icon">${test.icon}</div>
-        <div class="nx-reaction-card-name">${t(`tests.${test.id}.name`)}</div>
-        <div class="nx-reaction-card-desc">${t(`tests.${test.id}.desc`)}</div>
+        <span class="nx-reaction-card-icon">${test.icon}</span>
+        <span class="nx-reaction-card-name">${t(`tests.${test.id}.name`)}</span>
+        <span class="nx-reaction-card-desc">${t(`tests.${test.id}.desc`)}</span>
       `;
       card.addEventListener('click', () => startTest(test.id));
       grid.append(card);

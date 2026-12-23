@@ -51,6 +51,7 @@
 }
 
 .nx-reaction-card {
+  font: inherit;
   background: var(--surface-sunken);
   border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
   border-radius: 10px;

@@ -65,10 +65,12 @@ export function runClassicTest(container, audio, onComplete) {
         <p>You clicked before the screen turned green.</p>
         <button class="nx-game-btn nx-btn-primary">Try Again</button>
       `;
-      content.querySelector('button')?.addEventListener('click', (e) => {
+      const retry = content.querySelector('button');
+      retry?.addEventListener('click', (e) => {
         e.stopPropagation();
         startRound();
       });
+      retry?.focus();
     } else if (state === 'green') {
       const ms = Math.round(performance.now() - startTime);
       scores.push(ms);
@@ -94,11 +96,22 @@ export function runClassicTest(container, audio, onComplete) {
     }
   }
 
+  const onKey = (/** @type {KeyboardEvent} */ e) => {
+    if (isForeignKey(e, container) || e.repeat || (e.code !== 'Space' && e.code !== 'Enter')) return;
+    if (/** @type {Element} */ (e.target).closest?.('button')) return; // the key presses that button
+    e.preventDefault(); // or Enter also presses "Try Again", which gets the focus after a false start
+    handleClick();
+  };
+
   root.addEventListener('pointerdown', handleClick);
+  // No ctx here: index.js calls the returned cleanup when the test ends or the window closes.
+  // eslint-disable-next-line no-restricted-syntax
+  window.addEventListener('keydown', onKey);
   startRound();
 
   return () => {
     clearTimeout(timerId);
+    window.removeEventListener('keydown', onKey);
   };
 }
 

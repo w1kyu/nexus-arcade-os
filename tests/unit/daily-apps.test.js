@@ -430,6 +430,32 @@ describe('Calendar reminders', () => {
     expect(jobs.map((job) => job.title)).not.toContain(sample.title); // a new user did not ask for it
   });
 
+  it('of a repeating event open the occurrence that they are for', async () => {
+    const id = await system.lifecycle.launch('nexus.calendar');
+    const sample = (await all('events')).find((e) => e.recurrence);
+    const day = (n) => formatLocalDate(addDays(new Date(), n));
+    const event = { ...sample, startDate: day(-20), endDate: day(-20), recurrence: { freq: 'daily' }, updatedAt: 1 };
+    const overrides = { [day(3)]: { startDate: day(4), endDate: day(4), startTime: '20:00' } };
+    await ctx.storage
+      .collection('events')
+      .put({ ...event, id: 'exam', startTime: '23:58', endTime: '23:59', overrides });
+    await system.lifecycle.close(id, { force: true });
+    await system.lifecycle.launch('nexus.calendar');
+
+    const jobs = (await ctx.scheduler.list()).filter((job) => job.args.args.selectEventId === 'exam');
+    const single = jobs.find((job) => !job.rule);
+    await system.lifecycle.launch('nexus.calendar', single.args.args);
+    expect([field('Start date').value, field('Start time').value]).toEqual([day(4), '20:00']);
+    expect(host.querySelector('.nx-cal-mini-day.is-selected').textContent).toBe(
+      String(addDays(new Date(), 4).getDate()),
+    );
+
+    // One job rings for many days: it opens the next occurrence.
+    await system.lifecycle.launch('nexus.calendar', jobs.find((job) => job.rule).args.args);
+    expect(field('Start date').value).toBe(day(0));
+    expect(host.querySelector('.nx-cal-mini-day.is-selected').textContent).toBe(String(new Date().getDate()));
+  });
+
   it('stop when a new import of the event has no reminder', async () => {
     const file = (alarm) =>
       `BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:exam\nSUMMARY:Exam\nDTSTART:20990406T100000\nDTEND:20990406T110000\n${alarm}END:VEVENT\nEND:VCALENDAR`;

@@ -91,7 +91,11 @@ async function syncEventReminders(ctx, ev) {
           ? { rule: { freq: rec.freq, interval: rec.interval ?? 1, until: fireAt(occs[occs.length - 1]) } }
           : {}),
         command: 'shell.launchApp',
-        args: { appId: 'nexus.calendar', args: { focusDate: next.startDate, selectEventId: ev.id } },
+        args: {
+          appId: 'nexus.calendar',
+          // A job for many days has no single date.
+          args: { ...(occs.length > 1 ? {} : { focusDate: next.startDate }), selectEventId: ev.id },
+        },
       });
     }
   }
@@ -1757,20 +1761,24 @@ export async function mount(container, ctx, args = {}) {
 
   /** "New event", or the event of a search result or a reminder. @param {import('../../kernel/types').LaunchArgs} launched */
   async function onLaunch({ createNew, focusDate, selectEventId }) {
-    if (focusDate) {
-      state.cursorDate = state.miniMonthDate = String(focusDate);
+    const found = events.filter((e) => e.id === selectEventId);
+    const from = focusDate ? String(focusDate) : formatLocalDate();
+    const to = focusDate ? from : formatLocalDate(addDays(new Date(), 3660));
+    const occs = expandEventsInRange(found, from, to);
+    const now = toClock(from, new Date().toTimeString().slice(0, 5));
+    // The one on that day; without a date the next one, or the first of an event that is over.
+    const occ = focusDate
+      ? (occs.find((o) => o.startDate === from) ?? occs[0])
+      : (occs.find((o) => o.allDay || toClock(o.endDate, o.endTime) > now) ??
+        found.flatMap((e) => expandEventsInRange([e], e.startDate, e.endDate))[0]);
+    const date = focusDate ?? occ?.startDate;
+    if (date) {
+      state.cursorDate = state.miniMonthDate = String(date);
       renderSidebar();
       renderMain();
     }
-    if (createNew) {
-      await createAndSelectEvent();
-    } else if (selectEventId) {
-      const found = events.find((e) => e.id === selectEventId);
-      if (found) {
-        const occs = expandEventsInRange([found], found.startDate, found.endDate);
-        if (occs[0]) await openOccurrence(occs[0]);
-      }
-    }
+    if (createNew) await createAndSelectEvent();
+    else if (occ) await openOccurrence(occ);
   }
   const unsaved = restored.form && findOccurrence(restored.form.occurrence, [restored.form.occurrence.eventId]);
   if (unsaved) selectOccurrence(unsaved, restored.form.input);

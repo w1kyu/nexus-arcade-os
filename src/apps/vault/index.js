@@ -111,6 +111,8 @@ export async function mount(root, ctx, args = {}) {
   let searchQuery = '';
   let renders = 0;
   let stopTotp = () => {};
+  /** Opened entries while the vault is unlocked: every decryption derives a slow key. @type {Map<string, any>} */
+  const opened = new Map();
 
   const container = h('div', { class: 'nx-vault' });
   replace(root, container);
@@ -130,6 +132,7 @@ export async function mount(root, ctx, args = {}) {
 
     // If locked, render lock screen
     if (!activeMasterPassword) {
+      opened.clear();
       renderLockScreen(masterConfig);
       return;
     }
@@ -142,8 +145,11 @@ export async function mount(root, ctx, args = {}) {
     for (const raw of rawCreds) {
       if (raw.isEncrypted && raw.encryptedPayload && activeMasterPassword) {
         try {
-          const plain = await ctx.crypto.decryptText(raw.encryptedPayload, activeMasterPassword);
-          const data = JSON.parse(plain);
+          const key = raw.encryptedPayload.iv; // new with every save
+          const data =
+            opened.get(key) ?? JSON.parse(await ctx.crypto.decryptText(raw.encryptedPayload, activeMasterPassword));
+          if (run !== renders) return; // locked in the meantime
+          opened.set(key, data);
           credentials.push({
             ...raw,
             username: data.username ?? raw.username,
@@ -570,6 +576,7 @@ export async function mount(root, ctx, args = {}) {
    * @param {VaultEntry | null} entry
    */
   function renderEditor(host, entry) {
+    const id = entry?.id ?? crypto.randomUUID(); // one id, also when Save is pressed twice
     let titleVal = entry?.title ?? '';
     let userVal = entry?.username ?? '';
     let passVal = entry?.password ?? generatePassword({ length: 16 });
@@ -638,7 +645,6 @@ export async function mount(root, ctx, args = {}) {
       icon: 'check',
       onClick: async () => {
         if (!titleVal.trim() || !activeMasterPassword) return;
-        const id = entry?.id ?? crypto.randomUUID();
 
         // Encrypt credentials JSON
         const payloadData = JSON.stringify({

@@ -63,5 +63,9 @@
     "openButton": "Open Image...",
     "extractButton": "Extract Dominant Colors",
     "extracted": "Extracted {count} dominant colors"
+  },
+  "dialog": {
+    "saveFailed": "“{name}” could not be saved.",
+    "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed."
   }
 }

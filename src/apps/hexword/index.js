@@ -161,6 +161,8 @@ export async function mount(container, ctx) {
   }
 
   function renderKeyboard() {
+    // The focused key is replaced: without this the physical keyboard would stop to work.
+    if (keyboardEl.contains(document.activeElement)) root.focus({ preventScroll: true });
     keyboardEl.innerHTML = '';
     for (const row of kbLayout) {
       const rowEl = h('div', { class: 'nx-hw-kb-row' });
@@ -200,6 +202,8 @@ export async function mount(container, ctx) {
   const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
     if (gameOver || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Enter') {
+      if (topBar.contains(/** @type {Node} */ (e.target))) return; // Enter presses that button
+      e.preventDefault(); // a focused letter key must not type its letter too
       submitGuess();
     } else if (e.key === 'Backspace') {
       currentInput = currentInput.slice(0, -1);

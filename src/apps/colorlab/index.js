@@ -166,7 +166,9 @@ export async function mount(container, ctx) {
 
   const formatList = h('div', { style: 'display: flex; flex-direction: column; gap: 8px;' });
   for (const f of formatNames) {
-    const inp = h('input', { class: 'nx-colorlab-format', spellcheck: 'false', 'aria-label': f });
+    // parseColor() reads HEX, RGB and HSL; the other formats are only shown.
+    const readonly = !['HEX', 'RGB', 'HSL'].includes(f);
+    const inp = h('input', { class: 'nx-colorlab-format', spellcheck: 'false', 'aria-label': f, readonly });
     formatInputs[f] = inp;
 
     const copyBtn = h('button', { class: 'nx-btn is-sm is-ghost', title: 'Copy' }, icon('copy', { size: 14 }));
@@ -224,9 +226,10 @@ export async function mount(container, ctx) {
     const parsed = parseColor(str);
     if (parsed) {
       currentRgb = [parsed[0], parsed[1], parsed[2]];
-      updateColorUI();
       updateBlindnessTab();
     }
+    // Text that is not a color goes back to the current values.
+    updateColorUI();
   }
 
   nativeColorInput.addEventListener('input', () => {
@@ -244,16 +247,8 @@ export async function mount(container, ctx) {
 
   useAccentBtn.addEventListener('click', async () => {
     const hex = rgbToHex(currentRgb[0], currentRgb[1], currentRgb[2]);
-    try {
-      if (ctx.system?.theme?.setTheme) {
-        await ctx.system.theme.setTheme({ accent: hex });
-      } else if (ctx.settings?.set) {
-        await ctx.settings.set('system', 'accent', hex);
-      }
-      ctx.notify({ title: t('converter.accentSet'), level: 'success' });
-    } catch {
-      // ignore
-    }
+    await ctx.system?.settings.set('accent', hex);
+    ctx.notify({ title: t('converter.accentSet'), level: 'success' });
   });
 
   // ─── TAB 2: Palette Generator ──────────────────────────────────────
@@ -386,17 +381,18 @@ export async function mount(container, ctx) {
   });
 
   saveVfsBtn.addEventListener('click', async () => {
+    const json = JSON.stringify(
+      { palette: currentPalette.map((p) => p.hex), created: new Date().toISOString() },
+      null,
+      2,
+    );
+    const filename = `palette-${Date.now()}.json`;
     try {
-      const json = JSON.stringify(
-        { palette: currentPalette.map((p) => p.hex), created: new Date().toISOString() },
-        null,
-        2,
-      );
-      const filename = `palette-${Date.now()}.json`;
       await ctx.fs.writeFile(`${ctx.fs.home}/Documents/Palettes/${filename}`, json, { createParents: true });
       ctx.notify({ title: t('palette.saved'), level: 'success' });
-    } catch {
-      // fallback
+    } catch (error) {
+      ctx.log.warn('Could not save the palette', error);
+      void ctx.dialog.alert(t('dialog.saveFailed', { name: filename }));
     }
   });
 
@@ -653,8 +649,8 @@ export async function mount(container, ctx) {
   imgPane.append(imgCard);
 
   openImgBtn.addEventListener('click', async () => {
+    const path = await ctx.dialog.openFile({ accept: ['image/*'] });
     try {
-      const path = await ctx.dialog.openFile({ accept: ['image/*'] });
       if (typeof path === 'string') {
         const bytes = await ctx.fs.readFile(path, { as: 'blob' });
         if (bytes) {
@@ -666,6 +662,7 @@ export async function mount(container, ctx) {
           imgPreviewCanvas.style.display = 'block';
           const cCtx = imgPreviewCanvas.getContext('2d');
           if (cCtx) {
+            cCtx.clearRect(0, 0, imgPreviewCanvas.width, imgPreviewCanvas.height);
             cCtx.drawImage(img, 0, 0, imgPreviewCanvas.width, imgPreviewCanvas.height);
             const imgData = cCtx.getImageData(0, 0, imgPreviewCanvas.width, imgPreviewCanvas.height);
             const colors = extractKMeansColors(imgData.data, 5);
@@ -685,8 +682,9 @@ export async function mount(container, ctx) {
           }
         }
       }
-    } catch {
-      // fallback
+    } catch (error) {
+      ctx.log.warn('Could not open the file', error);
+      void ctx.dialog.alert(t('dialog.openFailed', { name: String(path).split('/').pop() }));
     }
   });
 

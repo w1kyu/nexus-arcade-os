@@ -18,7 +18,7 @@ export async function mount(container, ctx, args = {}) {
   // File A
   const slotA = h('div', { class: 'nx-diff-input-slot' });
   const labelA = h('label', {}, t('labels.original'));
-  const inputA = h('input', { type: 'text', placeholder: 'Path or paste text...', value: 'original.js' });
+  const inputA = h('input', { type: 'text', placeholder: t('labels.path'), value: 'original.js' });
   const btnFileA = h(
     'button',
     { class: 'nx-btn is-sm is-ghost', title: t('labels.openVfs') },
@@ -42,7 +42,7 @@ export async function mount(container, ctx, args = {}) {
   // File B
   const slotB = h('div', { class: 'nx-diff-input-slot' });
   const labelB = h('label', {}, t('labels.modified'));
-  const inputB = h('input', { type: 'text', placeholder: 'Path or paste text...', value: 'modified.js' });
+  const inputB = h('input', { type: 'text', placeholder: t('labels.path'), value: 'modified.js' });
   const btnFileB = h(
     'button',
     { class: 'nx-btn is-sm is-ghost', title: t('labels.openVfs') },
@@ -65,38 +65,35 @@ export async function mount(container, ctx, args = {}) {
   root.append(bar, body);
   container.append(root);
 
-  // Handle VFS file opens
-  btnFileA.addEventListener('click', async () => {
-    try {
-      const path = await ctx.dialog.openFile();
-      if (typeof path === 'string') {
-        const content = await ctx.fs.readText(path);
-        if (content !== undefined) {
-          oldText = content;
-          inputA.value = path;
-          diffViewer.setValues(oldText, newText);
-        }
-      }
-    } catch (e) {
-      ctx.notify({ title: t('messages.fileError', { name: String(e) }) });
-    }
-  });
+  function show() {
+    diffViewer.setValues(oldText, newText);
+    ctx.window?.stateChanged();
+  }
 
-  btnFileB.addEventListener('click', async () => {
+  /** Shows a file on one side. @param {'A' | 'B'} side @param {string} path */
+  async function load(side, path) {
+    const input = side === 'A' ? inputA : inputB;
     try {
-      const path = await ctx.dialog.openFile();
-      if (typeof path === 'string') {
-        const content = await ctx.fs.readText(path);
-        if (content !== undefined) {
-          newText = content;
-          inputB.value = path;
-          diffViewer.setValues(oldText, newText);
-        }
-      }
-    } catch (e) {
-      ctx.notify({ title: t('messages.fileError', { name: String(e) }) });
+      const text = await ctx.fs.readText(resolvePath(path, ctx.fs.home, ctx.fs.home));
+      if (side === 'A') oldText = text;
+      else newText = text;
+      input.value = path;
+      show();
+    } catch (error) {
+      ctx.log.warn('Could not read the file', error);
+      ctx.notify({ title: t('messages.fileError', { name: path }) });
     }
-  });
+  }
+
+  /** @param {'A' | 'B'} side */
+  async function pick(side) {
+    const path = await ctx.dialog.openFile();
+    if (typeof path === 'string') await load(side, path);
+  }
+  btnFileA.addEventListener('click', () => pick('A'));
+  btnFileB.addEventListener('click', () => pick('B'));
+  inputA.addEventListener('change', () => inputA.value.trim() && load('A', inputA.value.trim()));
+  inputB.addEventListener('change', () => inputB.value.trim() && load('B', inputB.value.trim()));
 
   btnPasteA.addEventListener('click', async () => {
     try {
@@ -104,7 +101,7 @@ export async function mount(container, ctx, args = {}) {
       if (text) {
         oldText = text;
         inputA.value = '(pasted text)';
-        diffViewer.setValues(oldText, newText);
+        show();
       }
     } catch {
       // ignore
@@ -117,7 +114,7 @@ export async function mount(container, ctx, args = {}) {
       if (text) {
         newText = text;
         inputB.value = '(pasted text)';
-        diffViewer.setValues(oldText, newText);
+        show();
       }
     } catch {
       // ignore
@@ -133,31 +130,26 @@ export async function mount(container, ctx, args = {}) {
     inputA.value = inputB.value;
     inputB.value = tempVal;
 
-    diffViewer.setValues(oldText, newText);
+    show();
   });
 
   // Check intent or launch parameters
-  const files = /** @type {{ fileA?: string, fileB?: string } | undefined} */ (args.intent?.data);
-  if (files?.fileA) {
-    void (async () => {
-      try {
-        const a = await ctx.fs.readText(files.fileA);
-        oldText = a;
-        inputA.value = files.fileA;
-        if (files.fileB) {
-          const b = await ctx.fs.readText(files.fileB);
-          newText = b;
-          inputB.value = files.fileB;
-        }
-        diffViewer.setValues(oldText, newText);
-      } catch {
-        // ignore
-      }
-    })();
+  const files = /** @type {{ fileA?: string, fileB?: string }} */ (args.intent?.data ?? args);
+  const restored = /** @type {any} */ (args.restoredState);
+  if (restored) {
+    ({ oldText, newText } = restored);
+    inputA.value = restored.nameA;
+    inputB.value = restored.nameB;
+    show();
+  } else {
+    if (files.fileA) void load('A', files.fileA);
+    if (files.fileB) void load('B', files.fileB);
   }
 
-  return () => {
-    root.remove();
+  return {
+    // Pasted text is in no file: the session keeps it.
+    saveState: () => ({ oldText, newText, nameA: inputA.value, nameB: inputB.value }),
+    unmount: () => root.remove(),
   };
 }
 

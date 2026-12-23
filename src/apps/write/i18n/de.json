@@ -116,6 +116,7 @@
     "insertImage": "Bild einfügen",
     "imageUrl": "Bild-URL oder Data-URI",
     "imageAlt": "Alt-Text",
+    "confirmHtmlLoss": "Diese HTML-Datei enthält Teile, die Write nicht behalten kann, zum Beispiel Skripte, Formulare oder Kommentare. Beim Speichern gehen sie verloren. Trotzdem speichern?",
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",
     "saveFailed": "„{name}“ konnte nicht gespeichert werden."

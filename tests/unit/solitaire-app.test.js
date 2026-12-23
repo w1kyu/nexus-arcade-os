@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Solitaire played by clicks on fixed deals.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GameScoreService } from '../../src/games/engine/index.js';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 
 const deal = vi.hoisted(() => ({ change: (/** @type {any} */ _game) => {} }));
@@ -110,6 +111,48 @@ describe('Solitaire by clicks', () => {
     expect(cards('sol-tab-0')).toEqual([]);
     expect(at('sol-table').textContent).toContain('1/8');
   });
+});
+
+describe('Solitaire to the win', () => {
+  const run = (suit, ranks) => Array.from({ length: ranks }, (_, i) => card(suit, i + 1));
+  const ONE_LEFT = {
+    foundations: [run('spades', 12), run('hearts', 13), run('diamonds', 13), run('clubs', 13)],
+    stock: [],
+    waste: [],
+  };
+  const last = [card('spades', 13)];
+  it.each([
+    ['klondike1', { ...ONE_LEFT, waste: last }, 'sol-waste', 'sol-found-0', 7],
+    ['klondike3', { ...ONE_LEFT, waste: last }, 'sol-waste', 'sol-found-0', 7],
+    ['freecell', ONE_LEFT, 'sol-tab-0', 'sol-found-0', 8, last],
+    ['spider1', { completedSuits: 7 }, 'sol-tab-0', 'sol-tab-1', 10, [card('spades', 1)], run('spades', 13).slice(1)],
+    ['spider2', { completedSuits: 7 }, 'sol-tab-0', 'sol-tab-1', 10, [card('spades', 1)], run('spades', 13).slice(1)],
+    ['spider4', { completedSuits: 7 }, 'sol-tab-0', 'sol-tab-1', 10, [card('spades', 1)], run('spades', 13).slice(1)],
+  ])(
+    '%s: a win counts once, and so does the next one',
+    async (mode, piles, from, to, columns, first = [], second = []) => {
+      const submit = vi.spyOn(GameScoreService.prototype, 'submitScore');
+      await play(mode, (game) => {
+        if (!mode.startsWith(game.type)) return;
+        const tableau = Array.from({ length: columns }, (_, i) => [first, second.toReversed()][i] ?? []);
+        Object.assign(game, structuredClone({ ...piles, tableau }));
+      });
+      const win = async () => {
+        clickTop(from);
+        clickTop(to);
+        at('sol-undo').click();
+        at('sol-table').querySelector('.nx-card')?.click();
+        await vi.waitFor(() => expect(at('game-over')).not.toBeNull());
+        expect(document.querySelectorAll('.nx-game-modal-overlay')).toHaveLength(1);
+      };
+      await win();
+      expect(submit).toHaveBeenCalledOnce();
+      expect(at('sol-undo').closest('[inert]')).not.toBeNull();
+      at('game-again').click();
+      await win();
+      expect(submit).toHaveBeenCalledTimes(2);
+    },
+  );
 });
 
 it.each([

@@ -55,4 +55,14 @@ describe('Calendar', () => {
     expect(await ctx.storage.collection('events').get('match')).toMatchObject({ calendarId: 'personal' });
     expect(button('Delete calendar', await row('Personal'))).toBeUndefined(); // events need one calendar that stays
   });
+
+  it('does not bring back the sample events after the user deleted them', async () => {
+    const id = await system.lifecycle.launch('nexus.calendar');
+    const samples = await all('events');
+    expect(samples).toHaveLength(2);
+    for (const event of samples) await ctx.storage.collection('events').delete(event.id);
+    await system.lifecycle.close(id, { force: true });
+    await system.lifecycle.launch('nexus.calendar');
+    expect(await all('events')).toEqual([]);
+  });
 });

@@ -221,6 +221,23 @@ export function get5050Eliminations(correctIndex) {
 }
 
 /**
+ * The questions of a valid custom pack in the shape of the bundled ones (one language, explanation optional)
+ * @param {{ questions: any[] }} pack
+ * @returns {Question[]}
+ */
+export function questionsFromPack(pack) {
+  const both = (/** @type {any} */ value) => ({ en: value, de: value });
+  return pack.questions.map((q, i) => ({
+    id: `custom_${i + 1}`,
+    category: 'general',
+    text: both(q.text),
+    options: both(q.options),
+    correct: q.correct,
+    explanation: both(q.explanation ?? ''),
+  }));
+}
+
+/**
  * Validates a custom quiz pack JSON
  * @param {any} pack
  */

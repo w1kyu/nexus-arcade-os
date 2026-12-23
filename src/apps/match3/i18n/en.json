@@ -16,6 +16,7 @@
   },
   "status": {
     "victory": "Level Complete!",
-    "defeat": "Out of Moves! Try again."
+    "defeat": "Out of Moves! Try again.",
+    "newGems": "No swap was possible: here are new gems"
   }
 }

@@ -6,6 +6,9 @@ import {
   swapGems,
   applyGravityAndRefill,
   createMatch3State,
+  hasPossibleMove,
+  replaceDeadBoard,
+  GEM_TYPES,
   MATCH3_LEVELS,
   BOARD_SIZE,
 } from '../../src/apps/match3/logic.js';
@@ -71,5 +74,17 @@ describe('Match-3 Puzzle Engine & Combos', () => {
     const state = createMatch3State(0);
     expect(state.movesRemaining).toBe(MATCH3_LEVELS[0].moves);
     expect(state.board.length).toBe(BOARD_SIZE * BOARD_SIZE);
+  });
+
+  it('replaces a board without a possible move', () => {
+    const state = createMatch3State(0);
+    expect(replaceDeadBoard(state)).toBe(false);
+
+    // Equal gems are never closer than three cells in a row or column: no swap brings three together
+    state.board = state.board.map((gem, i) => ({ ...gem, type: GEM_TYPES[((i % 8) + 2 * Math.floor(i / 8)) % 6] }));
+    expect(hasPossibleMove(state.board)).toBe(false);
+    expect(replaceDeadBoard(state)).toBe(true);
+    expect(hasPossibleMove(state.board)).toBe(true);
+    expect(findMatches(state.board).matchedSet.size).toBe(0);
   });
 });

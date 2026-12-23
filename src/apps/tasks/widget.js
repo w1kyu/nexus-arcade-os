@@ -2,6 +2,8 @@
 // Desktop widget for Nexus Tasks: "Today's tasks" with live completion checkboxes.
 import { formatLocalDate } from '../../ui/dates.js';
 import { h, icon, replace } from '../../ui/dom.js';
+import { completeTask } from './model.js';
+import { putTask } from './store.js';
 
 /**
  * @param {HTMLElement} container
@@ -13,26 +15,6 @@ export function mount(container, ctx) {
     ctx.storage.collection('tasks')
   );
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v) => ctx.i18n.t(k, v);
-
-  async function syncSharedSnapshot() {
-    const all = await tasksCol.all();
-    await ctx.fs.writeFile(
-      `${ctx.fs.home}/.config/tasks-snapshot.json`,
-      JSON.stringify(
-        all.map((item) => ({
-          id: item.id,
-          title: item.title,
-          projectId: item.projectId,
-          dueDate: item.dueDate,
-          dueTime: item.dueTime,
-          priority: item.priority,
-          completed: item.completed,
-          trackedMinutes: item.trackedMinutes ?? 0,
-        })),
-      ),
-      { createParents: true },
-    );
-  }
 
   async function render() {
     const today = formatLocalDate(new Date());
@@ -63,14 +45,9 @@ export function mount(container, ctx) {
                   type: 'checkbox',
                   checked: item.completed,
                   onchange: async () => {
-                    item.completed = true;
-                    item.completedAt = Date.now();
-                    item.status = 'done';
-                    item.updatedAt = Date.now();
-                    await tasksCol.put(item);
-                    await syncSharedSnapshot();
-                    ctx.events.emit('tasks:changed', {});
-                    await render();
+                    const next = completeTask(item);
+                    await putTask(ctx, item);
+                    if (next) await putTask(ctx, next);
                   },
                 }),
                 h('span', { text: item.title }),

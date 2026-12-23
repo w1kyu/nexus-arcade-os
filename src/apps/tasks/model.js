@@ -330,6 +330,29 @@ export function nextTaskDueDate(currentDueDate, rule, now = new Date()) {
 }
 
 /**
+ * Marks a task as done.
+ * @param {TaskItem} item
+ * @returns {TaskItem | null} the next task of a recurring one, to be saved too
+ */
+export function completeTask(item) {
+  const now = Date.now();
+  Object.assign(item, { completed: true, completedAt: now, status: 'done', updatedAt: now });
+  if (!item.recurrence) return null;
+  return {
+    ...structuredClone(item),
+    id: crypto.randomUUID(),
+    dueDate: nextTaskDueDate(item.dueDate, item.recurrence),
+    completed: false,
+    completedAt: null,
+    status: 'todo',
+    subtasks: item.subtasks.map((s) => ({ ...s, done: false })),
+    schedulerJobId: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/**
  * Computes task statistics: completed per day (last 7 days), streak, average completion time (hours),
  * overdue rate, and tracked minutes per project.
  * @param {TaskItem[]} tasks

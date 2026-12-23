@@ -12,6 +12,7 @@ import {
   floodFillGrid,
   generateAnimatedGif,
   GRID_SIZES,
+  moveToPalette,
   parsePixelDoc,
   RETRO_PALETTES,
   serializePixelDoc,
@@ -53,7 +54,6 @@ export async function mount(container, ctx, args) {
   // Active state
   /** @type {'pencil' | 'eraser' | 'fill' | 'line' | 'rect' | 'circle' | 'picker'} */
   let activeTool = 'pencil';
-  let activePaletteKey = 'pico8';
   let activeColorIndex = 0; // index into doc.palette, or -1 for eraser
   let showGrid = true;
   let onionSkin = false;
@@ -72,47 +72,42 @@ export async function mount(container, ctx, args) {
     ? parsePixelDoc(restored.doc)
     : createPixelDoc(t('app.untitled', 'Untitled Sprite'), 16, 16);
 
-  // Undo/Redo stack (stores serialized frames arrays)
+  // Undo/Redo stack (stores the parts of the document that an edit can change)
   /** @type {string[]} */
   const undoStack = [];
   /** @type {string[]} */
   const redoStack = [];
 
+  const historyState = () =>
+    JSON.stringify({ width: doc.width, height: doc.height, palette: doc.palette, frames: doc.frames });
+
   function pushHistory() {
-    undoStack.push(JSON.stringify(doc.frames));
+    undoStack.push(historyState());
     if (undoStack.length > 30) undoStack.shift();
     redoStack.length = 0;
     markDirty();
   }
 
-  function undo() {
-    if (undoStack.length === 0) return;
-    redoStack.push(JSON.stringify(doc.frames));
-    const previous = undoStack.pop();
-    if (previous) {
-      doc.frames = JSON.parse(previous);
-      if (currentFrameIndex >= doc.frames.length) {
-        currentFrameIndex = doc.frames.length - 1;
-      }
-      markDirty();
-      renderCanvas();
-      renderTimeline();
-    }
+  /** @param {string[]} from @param {string[]} to */
+  function restoreHistory(from, to) {
+    const state = from.pop();
+    if (!state) return;
+    to.push(historyState());
+    Object.assign(doc, JSON.parse(state));
+    showDoc();
+    markDirty();
   }
+  const undo = () => restoreHistory(undoStack, redoStack);
+  const redo = () => restoreHistory(redoStack, undoStack);
 
-  function redo() {
-    if (redoStack.length === 0) return;
-    undoStack.push(JSON.stringify(doc.frames));
-    const next = redoStack.pop();
-    if (next) {
-      doc.frames = JSON.parse(next);
-      if (currentFrameIndex >= doc.frames.length) {
-        currentFrameIndex = doc.frames.length - 1;
-      }
-      markDirty();
-      renderCanvas();
-      renderTimeline();
-    }
+  /** Shows `doc` after another document or another state of it has replaced it. */
+  function showDoc() {
+    currentFrameIndex = Math.min(currentFrameIndex, doc.frames.length - 1);
+    sizeSelect.value = String(doc.width);
+    fpsSelect.value = String(doc.fps);
+    renderPaletteSwatches();
+    updateCanvasDimensions();
+    renderTimeline();
   }
 
   // ─── DOM Structure ───────────────────────────────────────────────────────
@@ -209,12 +204,10 @@ export async function mount(container, ctx, args) {
     ])
   );
 
-  paletteSelect.value = activePaletteKey;
   paletteSelect.addEventListener('change', () => {
-    activePaletteKey = paletteSelect.value;
-    if (activePaletteKey in RETRO_PALETTES) {
-      doc.palette = [...RETRO_PALETTES[activePaletteKey].colors];
-      markDirty();
+    if (paletteSelect.value in RETRO_PALETTES) {
+      pushHistory();
+      moveToPalette(doc, RETRO_PALETTES[paletteSelect.value].colors);
       activeColorIndex = 0;
       renderPaletteSwatches();
       renderCanvas();
@@ -231,6 +224,9 @@ export async function mount(container, ctx, args) {
 
   function renderPaletteSwatches() {
     swatchesContainer.innerHTML = '';
+    if (activeColorIndex >= doc.palette.length) activeColorIndex = 0;
+    const isShown = (/** @type {string} */ key) => String(RETRO_PALETTES[key].colors) === String(doc.palette);
+    paletteSelect.value = Object.keys(RETRO_PALETTES).find(isShown) ?? 'custom';
     const currentColor = doc.palette[activeColorIndex] || '#000000';
     activeColorChip.style.backgroundColor = currentColor;
     activeColorHex.textContent = currentColor;
@@ -266,9 +262,9 @@ export async function mount(container, ctx, args) {
   );
   addColorBtn.addEventListener('click', () => addColorInput.click());
   addColorInput.addEventListener('change', () => {
+    pushHistory();
     doc.palette.push(addColorInput.value);
     activeColorIndex = doc.palette.length - 1;
-    paletteSelect.value = 'custom';
     renderPaletteSwatches();
   });
 
@@ -303,7 +299,6 @@ export async function mount(container, ctx, args) {
       h('option', { value: '24' }, '24'),
     ])
   );
-  fpsSelect.value = String(doc.fps);
   fpsSelect.addEventListener('change', () => {
     doc.fps = parseInt(fpsSelect.value, 10);
     markDirty();
@@ -532,6 +527,8 @@ export async function mount(container, ctx, args) {
     const py = clientY - rect.top;
     const gx = Math.floor(px / zoomLevel);
     const gy = Math.floor(py / zoomLevel);
+    // A pencil that leaves the picture must not draw along its edge.
+    if (activeTool === 'pencil' || activeTool === 'eraser') return { x: gx, y: gy };
     return {
       x: Math.max(0, Math.min(doc.width - 1, gx)),
       y: Math.max(0, Math.min(doc.height - 1, gy)),
@@ -690,6 +687,12 @@ export async function mount(container, ctx, args) {
     renderTimeline();
   });
 
+  canvas.addEventListener('pointercancel', () => {
+    isPointerDown = false;
+    renderCanvas(); // without the preview of a shape
+    renderTimeline();
+  });
+
   // ─── Toolbar ─────────────────────────────────────────────────────────────
   const toolbar = h('div', { class: 'nx-pixelart-toolbar' });
 
@@ -701,10 +704,10 @@ export async function mount(container, ctx, args) {
     undoStack.length = redoStack.length = 0; // they belong to the document before
     currentPath = null;
     isDirty = false;
+    if (isPlaying) stopPlayback();
+    currentFrameIndex = 0;
     updateStatus();
-    renderPaletteSwatches();
-    updateCanvasDimensions();
-    renderTimeline();
+    showDoc();
   });
 
   const openBtn = h('button', { class: 'nx-btn is-xs' }, [icon('folder'), h('span', {}, t('toolbar.open', 'Open'))]);
@@ -788,7 +791,6 @@ export async function mount(container, ctx, args) {
       ...GRID_SIZES.map((sz) => h('option', { value: String(sz) }, `${sz}x${sz}`)),
     ])
   );
-  sizeSelect.value = String(doc.width);
   sizeSelect.addEventListener('change', () => {
     const newSize = parseInt(sizeSelect.value, 10);
     resizeGrid(newSize, newSize);
@@ -860,33 +862,24 @@ export async function mount(container, ctx, args) {
       ]),
     ]);
 
-    let close = () => {};
+    const [pngBtn, sheetBtn, gifBtn] = body.querySelectorAll('button');
     void openModal({
       title: t('export.title', 'Export Sprite'),
       body,
       actions: [{ label: t('common.close'), value: undefined, variant: 'ghost' }],
-      onOpen: (closeModal) => {
-        close = () => closeModal(undefined);
+      onOpen: (close) => {
+        const exportWith = (/** @type {() => Promise<void>} */ run) => () => {
+          close(undefined);
+          void run();
+        };
+        pngBtn.onclick = exportWith(() => exportCurrentFramePng(selectedScale));
+        sheetBtn.onclick = exportWith(() => exportSpriteSheetPng(selectedScale));
+        gifBtn.onclick = exportWith(() => exportAnimatedGif());
       },
     });
-
-    const [pngBtn, sheetBtn, gifBtn] = body.querySelectorAll('button');
-
-    pngBtn.addEventListener('click', async () => {
-      close();
-      await exportCurrentFramePng(selectedScale);
-    });
-
-    sheetBtn.addEventListener('click', async () => {
-      close();
-      await exportSpriteSheetPng(selectedScale);
-    });
-
-    gifBtn.addEventListener('click', async () => {
-      close();
-      await exportAnimatedGif();
-    });
   }
+
+  const exportName = () => (currentPath ? currentPath.replace(/^.*\/|\.[^./]*$/g, '') : doc.title || 'sprite');
 
   async function exportCurrentFramePng(scale) {
     const frame = doc.frames[currentFrameIndex];
@@ -908,8 +901,7 @@ export async function mount(container, ctx, args) {
       }
     }
 
-    const dataUrl = offCanvas.toDataURL('image/png');
-    await saveExportedBuffer(`${doc.title || 'sprite'}.png`, dataUrlToUint8Array(dataUrl));
+    await exportPng(`${exportName()}.png`, offCanvas);
   }
 
   async function exportSpriteSheetPng(scale) {
@@ -934,34 +926,36 @@ export async function mount(container, ctx, args) {
       }
     });
 
-    const dataUrl = offCanvas.toDataURL('image/png');
-    await saveExportedBuffer(`${doc.title || 'sprite'}-sheet.png`, dataUrlToUint8Array(dataUrl));
+    await exportPng(`${exportName()}-sheet.png`, offCanvas);
   }
 
   async function exportAnimatedGif() {
     try {
       const gifBytes = generateAnimatedGif(doc);
-      await saveExportedBuffer(`${doc.title || 'animation'}.gif`, gifBytes);
+      await saveExport(`${exportName()}.gif`, gifBytes);
     } catch (err) {
       ctx.dialog.alert(t('export.gifFailed', { error: err.message }));
     }
   }
 
-  function dataUrlToUint8Array(dataUrl) {
-    const base64 = dataUrl.split(',')[1];
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    return bytes;
+  /** @param {string} name @param {HTMLCanvasElement} image */
+  async function exportPng(name, image) {
+    const blob = await new Promise((resolve) => image.toBlob(resolve, 'image/png'));
+    if (blob) return saveExport(name, blob);
+    // A browser cannot draw a picture of any size.
+    void ctx.dialog.alert(t('export.tooLarge', { width: image.width, height: image.height }));
   }
 
-  async function saveExportedBuffer(defaultFilename, uint8Array) {
-    const path = await ctx.dialog.saveFile({ suggestedName: defaultFilename });
-    if (typeof path === 'string') {
-      await fs.writeFile(path, uint8Array);
+  /** @param {string} suggestedName @param {Blob | Uint8Array} data */
+  async function saveExport(suggestedName, data) {
+    const path = await ctx.dialog.saveFile({ suggestedName });
+    if (typeof path !== 'string') return;
+    try {
+      await fs.writeFile(path, data);
       ctx.notify({ title: t('export.saved', 'Exported successfully') });
+    } catch (error) {
+      ctx.log.warn('Could not save the export', error);
+      void ctx.dialog.alert(t('dialog.saveFailed', { name: path.split('/').pop() }));
     }
   }
 
@@ -993,11 +987,7 @@ export async function mount(container, ctx, args) {
       isDirty = false;
       currentFrameIndex = 0;
       updateStatus();
-      renderPaletteSwatches();
-      sizeSelect.value = String(doc.width);
-      fpsSelect.value = String(doc.fps);
-      updateCanvasDimensions();
-      renderTimeline();
+      showDoc();
     } catch (error) {
       ctx.log.warn('Could not open the file', error);
       if (currentPath === filePath) currentPath = null;
@@ -1028,6 +1018,8 @@ export async function mount(container, ctx, args) {
       redo();
       return;
     }
+
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
 
     if (e.code === 'Space') {
       e.preventDefault();
@@ -1068,14 +1060,10 @@ export async function mount(container, ctx, args) {
   root.append(toolbar, workspace, timeline);
   container.appendChild(root);
 
-  renderPaletteSwatches();
-  updateCanvasDimensions();
-  renderTimeline();
+  showDoc();
 
-  if (restored?.dirty) {
-    sizeSelect.value = String(doc.width);
-    markDirty();
-  } else if (currentPath) await loadFile(currentPath);
+  if (restored?.dirty) markDirty();
+  else if (currentPath) await loadFile(currentPath);
 
   return {
     canClose: mayDiscard,

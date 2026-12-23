@@ -57,7 +57,8 @@
     "scale": "Skalierungsfaktor",
     "saved": "Erfolgreich exportiert",
     "original": "1x (Original)",
-    "gifFailed": "GIF-Export fehlgeschlagen: {error}"
+    "gifFailed": "GIF-Export fehlgeschlagen: {error}",
+    "tooLarge": "Das Bild hätte {width} × {height} Pixel. Das ist zu groß für den Browser. Wähle eine kleinere Skalierung."
   },
   "dialog": {
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",

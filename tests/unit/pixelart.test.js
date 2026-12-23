@@ -8,6 +8,7 @@ import {
   createPixelDoc,
   floodFillGrid,
   generateAnimatedGif,
+  moveToPalette,
   parsePixelDoc,
   RETRO_PALETTES,
   serializePixelDoc,
@@ -143,6 +144,14 @@ describe('Pixel Art Studio Model & Algorithms', () => {
       expect(header).toBe('GIF89a');
       // Trailer byte 0x3B
       expect(gifBytes[gifBytes.length - 1]).toBe(0x3b);
+    });
+
+    it('a smaller palette gives every pixel the nearest color', () => {
+      const doc = createPixelDoc('x', 2, 1, ['#000000', '#ffffff', '#fefefe', '#010101']);
+      doc.frames[0].pixels = [2, 3];
+      moveToPalette(doc, ['#000000', '#ffffff']);
+      expect(doc.frames[0].pixels).toEqual([1, 0]);
+      expect(doc.palette).toHaveLength(2);
     });
 
     it('generates multi-frame animated GIF from PixelDoc', () => {

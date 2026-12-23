@@ -205,6 +205,29 @@ export function parsePixelDoc(jsonStr) {
   }
 }
 
+/** @param {string} hex @returns {number[]} red, green, blue */
+function hexToRgb(hex) {
+  const num = parseInt(hex.replace('#', ''), 16);
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+}
+
+/**
+ * Changes the palette. A pixel whose color has no place in the new one gets the nearest color of it.
+ * @param {PixelDoc} doc
+ * @param {string[]} palette
+ */
+export function moveToPalette(doc, palette) {
+  const colors = palette.map(hexToRgb);
+  const distance = (/** @type {number[]} */ a, /** @type {number[]} */ b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  const target = doc.palette.map((hex, index) => {
+    if (index < palette.length) return index;
+    const rgb = hexToRgb(hex);
+    return colors.reduce((best, color, i) => (distance(rgb, color) < distance(rgb, colors[best]) ? i : best), 0);
+  });
+  for (const frame of doc.frames) frame.pixels = frame.pixels.map((index) => target[index] ?? -1);
+  doc.palette = [...palette];
+}
+
 // ─── Drawing Algorithms ──────────────────────────────────────────────────
 
 /**
@@ -332,10 +355,7 @@ export function floodFillGrid(pixels, width, height, startX, startY, targetColor
  */
 export function generateAnimatedGif(doc) {
   // Convert hex palette to [R, G, B]
-  const rgbPalette = doc.palette.map((hex) => {
-    const num = parseInt(hex.replace('#', ''), 16);
-    return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
-  });
+  const rgbPalette = doc.palette.map(hexToRgb);
 
   // Reserve index for transparency
   const transparentIndex = rgbPalette.length;
@@ -345,7 +365,8 @@ export function generateAnimatedGif(doc) {
     const indexedPixels = new Uint8Array(doc.width * doc.height);
     for (let i = 0; i < frame.pixels.length; i++) {
       const colIdx = frame.pixels[i];
-      indexedPixels[i] = colIdx === -1 ? transparentIndex : colIdx;
+      // Older files can have pixels without a color in the palette. The canvas leaves them out too.
+      indexedPixels[i] = colIdx >= 0 && colIdx < transparentIndex ? colIdx : transparentIndex;
     }
     return {
       pixels: indexedPixels,

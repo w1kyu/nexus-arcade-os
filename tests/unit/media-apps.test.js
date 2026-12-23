@@ -151,3 +151,30 @@ it('Photos: Next follows the order of the gallery, and a PNG copy is a PNG file 
   (await find('.nx-photos-nav-next')).click();
   expect((await find('.nx-photos-viewer-topbar span')).textContent).toBe('b.png');
 });
+
+it('Pixel Art: Export saves a file, Undo restores the size, and New can be drawn on', async () => {
+  await launch('nexus.pixelart');
+  const doc = () => JSON.parse(mounted.get('nexus.pixelart').saveState().doc);
+  (await find('button', 'Export')).click();
+  const gif = await find('.nx-modal button', 'Animated GIF');
+  dialog.saveFile = async ({ suggestedName }) => `${home}/${suggestedName}`;
+  gif.click();
+  const file = await vi.waitFor(() => system.vfs.readFile(`${home}/Untitled Sprite.gif`, { as: 'blob' }));
+  expect(await file.slice(0, 6).text()).toBe('GIF89a');
+
+  const size = await find('.nx-pixelart select[aria-label="Grid size"]');
+  size.value = '32';
+  size.dispatchEvent(new Event('change'));
+  expect([doc().width, doc().frames[0].pixels.length]).toEqual([32, 1024]);
+  (await find('.nx-pixelart button[title^="Undo"]')).click();
+  expect([doc().width, doc().frames[0].pixels.length, size.value]).toEqual([16, 256, '16']);
+
+  dialog.confirm = async () => true;
+  (await find('.nx-pixelart button', 'Add frame')).click();
+  (await find('.nx-pixelart button', 'New')).click();
+  await vi.waitFor(() => expect(doc().frames).toHaveLength(1));
+  const canvas = await find('.nx-pixelart-canvas');
+  canvas.setPointerCapture = () => {};
+  canvas.dispatchEvent(new MouseEvent('pointerdown', { clientX: 1, clientY: 1 }));
+  expect(doc().frames[0].pixels[0]).toBe(0);
+});

@@ -57,7 +57,8 @@
     "scale": "Scale factor",
     "saved": "Exported successfully",
     "original": "1x (Original)",
-    "gifFailed": "GIF export failed: {error}"
+    "gifFailed": "GIF export failed: {error}",
+    "tooLarge": "The picture would be {width} × {height} pixels. That is too large for the browser. Choose a smaller scale."
   },
   "dialog": {
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",

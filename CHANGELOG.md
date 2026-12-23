@@ -355,6 +355,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Photos: an arrow or a text no longer applies the brightness twice, and its size fits large photos.
   Drawing may end beside the picture.
 - Photos: a damaged picture shows a message, and camera data is also found behind XMP data.
+- Pixel Art: "Export" opened an empty window, so no picture could be exported. It works again, and the file
+  gets the name of the sprite file.
+- Pixel Art: Undo also restores the grid size and the palette. After "New" you can draw at once, also when a
+  later frame was open. A smaller palette no longer makes pixels disappear.
+- Pixel Art: a pencil stroke that leaves the picture no longer draws a line along its edge, and shortcuts such
+  as Ctrl+C no longer change the tool.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

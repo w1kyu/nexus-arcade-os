@@ -19,6 +19,9 @@
 
 export const TRASH = '/.trash';
 
+/** Places that are no folder: 'recent:' and 'tag:<name>'. A folder name may contain ":" too. @param {string} location */
+export const isSpecialPlace = (location) => location === 'recent:' || location.startsWith('tag:');
+
 /** Display name of a trashed item (the trash stores it as "<id>-<name>"). @param {Item} item */
 export function displayName(item) {
   if (item.trash) return item.trash.originalPath.split('/').pop() ?? item.name;

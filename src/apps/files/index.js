@@ -10,6 +10,7 @@ import {
   displayName,
   formatSize,
   History,
+  isSpecialPlace,
   parentOf,
   rangeBetween,
   resolveInput,
@@ -214,7 +215,7 @@ export async function mount(container, ctx, args) {
   container.replaceChildren(root);
 
   // ─── Loading ────────────────────────────────────────────────────────────
-  const isFolderLocation = () => !state.location.includes(':');
+  const isFolderLocation = () => !isSpecialPlace(state.location);
   const inTrash = () => state.location === TRASH || state.location.startsWith(`${TRASH}/`);
   const showHidden = () => /** @type {boolean} */ (ctx.settings.get('showHidden'));
   const visible = (/** @type {Item[]} */ list) =>
@@ -338,7 +339,7 @@ export async function mount(container, ctx, args) {
     const reload = debounce(() => void load(), 120);
     if (state.location === 'recent:') unwatch = ctx.events.on('vfs:recent-changed', reload);
     else if (!isFolderLocation() || state.query)
-      unwatch = fs.watch(state.location.includes(':') ? '/' : state.location, reload, { recursive: true });
+      unwatch = fs.watch(isSpecialPlace(state.location) ? '/' : state.location, reload, { recursive: true });
     else unwatch = fs.watch(state.location, reload);
   }
 
@@ -347,9 +348,9 @@ export async function mount(container, ctx, args) {
    * @param {{ replace?: boolean, select?: string[] }} [options]
    */
   async function navigate(location, { replace = false, select = [] } = {}) {
-    const loc = location.includes(':')
+    const loc = isSpecialPlace(location)
       ? location
-      : resolveInput(location, state.location.includes(':') ? home : state.location, home);
+      : resolveInput(location, isSpecialPlace(state.location) ? home : state.location, home);
     if (!replace) history.push(loc);
     else history.stack[history.index] = loc;
     state.location = loc;

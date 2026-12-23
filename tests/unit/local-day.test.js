@@ -12,7 +12,7 @@ import * as journal from '../../src/apps/journal/index.js';
 import { computeMoodStats } from '../../src/apps/journal/model.js';
 import * as journalWidget from '../../src/apps/journal/widget.js';
 import { systemCommands } from '../../src/apps/terminal/commands/system.js';
-import { exportTimetableToICS } from '../../src/apps/timetable/model.js';
+import { computeNowAndNext, exportTimetableToICS, getBiweeklyWeekType } from '../../src/apps/timetable/model.js';
 
 const TODAY = '2026-08-01';
 const originalTz = process.env.TZ;
@@ -46,6 +46,19 @@ describe('models', () => {
     expect(computeHabitStreaks(habit, [log], noon).currentStreak).toBe(1);
     expect(generateHabitHeatmap('h', [log], noon).at(-1)).toMatchObject({ date: '2026-01-10', level: 4 });
     expect(computeMoodStats([], noon).recentTimeline.at(-1)?.date).toBe('2026-01-10');
+  });
+
+  it('timetable: a day is in one week from its first to its last minute', () => {
+    const week = (/** @type {number[]} */ ...d) => getBiweeklyWeekType(new Date(2026, d[0] - 1, d[1], d[2], d[3]));
+    // Thursday 8 October starts week B; the clocks go back on 25 October.
+    expect([week(10, 7, 23, 59), week(10, 8, 0, 0), week(10, 8, 23, 59)]).toEqual(['A', 'B', 'B']);
+    expect([week(10, 28, 23, 59), week(10, 29, 0, 0), week(10, 29, 23, 59)]).toEqual(['B', 'A', 'A']);
+  });
+
+  it('timetable: the next course is looked up on the right day around a clock change', () => {
+    const course = /** @type {any} */ ({ dayOfWeek: 4, startTime: '08:00', endTime: '09:00', weekType: 'A' });
+    // From Friday 00:30, six days later is Thursday 29 October, not Wednesday 23:30.
+    expect(computeNowAndNext([course], new Date(2026, 9, 23, 0, 30), 'B').next).toBe(course);
   });
 
   it('timetable: an export without a semester starts today', () => {

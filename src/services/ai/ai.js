@@ -70,8 +70,9 @@ const DEFAULT_PRESETS = [
  * @param {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void> }} [options.store]
  * @param {any} [options.network] Network log service for System Monitor
  * @param {any} [options.log]
+ * @param {(key: string) => string} [options.t] system messages
  */
-export function createAi({ bus, store, network, log }) {
+export function createAi({ bus, store, network, log, t = (key) => key }) {
   /** @type {ProviderProfile[]} */
   let profiles = [];
   /** @type {string | null} */
@@ -375,6 +376,7 @@ export function createAi({ bus, store, network, log }) {
         void saveStats();
 
         networkTracker?.done({ status: 200 });
+        if (!result.text && !result.toolCalls?.length && !options.signal?.aborted) throw new Error(t('ai.emptyAnswer'));
         return result;
       } catch (err) {
         const error = /** @type {Error} */ (err);

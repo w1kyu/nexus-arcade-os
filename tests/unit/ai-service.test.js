@@ -1,5 +1,5 @@
 // @ts-check
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createEventBus } from '../../src/kernel/bus.js';
 import { createAi } from '../../src/services/ai/ai.js';
 import { chunkText, cosineSimilarity } from '../../src/services/ai/rag.js';
@@ -80,6 +80,21 @@ describe('AI Service: Provider Management', () => {
     const active = await ai.getActiveProfile();
     expect(active?.id).toBe('custom-ollama');
     expect(active?.apiKey).toBe('secret-key-123');
+  });
+
+  it('an empty answer is an error, unless the user stopped it or it calls a tool', async () => {
+    const ai = createAi({ bus: createEventBus(), store: createMockStore() });
+    await ai.load();
+    await ai.saveProfile({ id: 'o', name: 'O', type: 'ollama', baseUrl: '', defaultModel: 'm', enabled: true });
+    await ai.setActiveProfile('o');
+    const answer = (/** @type {any} */ message) =>
+      vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ message, done: true })));
+    answer({ content: '' });
+    await expect(ai.chat([])).rejects.toThrow('ai.emptyAnswer');
+    await expect(ai.chat([], { signal: AbortSignal.abort() })).resolves.toMatchObject({ text: '' });
+    answer({ content: '', tool_calls: [{ function: { name: 'list_today_tasks', arguments: {} } }] });
+    await expect(ai.chat([])).resolves.toMatchObject({ text: '' });
+    vi.unstubAllGlobals();
   });
 
   it('does not bring the presets back after the last provider was deleted', async () => {

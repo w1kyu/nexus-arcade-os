@@ -11,6 +11,9 @@
     "restart": "Neu starten",
     "close": "Schließen"
   },
+  "ai": {
+    "emptyAnswer": "Der KI-Server hat eine leere Antwort geschickt. Prüfe Anbieter und Modell in den Einstellungen."
+  },
   "storage": {
     "localstorageTitle": "Speicher ist begrenzt",
     "localstorageBody": "IndexedDB ist hier nicht verfügbar, deshalb nutzt Nexus localStorage (etwa 5 MB). Exportiere regelmäßig eine Sicherung.",

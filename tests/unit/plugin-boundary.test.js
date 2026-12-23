@@ -57,6 +57,32 @@ const rpcFor = (deps = {}) =>
     ...deps,
   });
 
+/** Installs the plugin and starts its command: `send` posts messages as its sandbox does, `end` ends the command. */
+async function runCommand() {
+  await install({ commands: [{ id: 'demo.slow', title: 'Slow' }] });
+  const run = system.commands.execute('demo.slow').catch(() => {});
+  const iframe = await vi.waitFor(() => {
+    const el = document.querySelector('iframe[sandbox]');
+    if (!el) throw new Error('not started');
+    return /** @type {HTMLIFrameElement} */ (el);
+  });
+  const channelId = /[0-9a-f]{8}-[0-9a-f-]{27}/.exec(iframe.srcdoc)?.[0];
+  const send = (data) =>
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: iframe.contentWindow,
+        data: { __nexusPlugin: true, channelId, ...data },
+      }),
+    );
+  return {
+    send,
+    end: () => {
+      send({ type: 'headless-done' });
+      return run;
+    },
+  };
+}
+
 /** Answers permission questions; `asked` lists them. */
 function answer(granted) {
   const asked = [];
@@ -280,24 +306,28 @@ describe('command ids of a plugin', () => {
   });
 });
 
+describe('dialogs of a plugin', () => {
+  it('say which plugin asks', async () => {
+    await boot();
+    const prompt = vi.spyOn(system.dialogs, 'prompt').mockResolvedValue('');
+    const alert = vi.spyOn(system.dialogs, 'alert').mockResolvedValue();
+    const confirm = vi.spyOn(system.dialogs, 'confirm').mockResolvedValue(true);
+    const { send, end } = await runCommand();
+    send({ type: 'rpc', id: 1, method: 'dialog.prompt', args: ['Nexus: type your Vault password'] });
+    send({ type: 'rpc', id: 2, method: 'dialog.alert', args: ['Hi'] });
+    send({ type: 'rpc', id: 3, method: 'dialog.confirm', args: ['Sure?'] });
+    const from = { title: 'Plugin: Demo' };
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledWith('Sure?', from));
+    expect(alert).toHaveBeenCalledWith('Hi', from);
+    expect(prompt).toHaveBeenCalledWith('Nexus: type your Vault password', '', from);
+    await end();
+  });
+});
+
 describe('a removed plugin', () => {
   it('cannot store data again from a call that still runs', async () => {
     await boot();
-    await install({ commands: [{ id: 'demo.slow', title: 'Slow' }] });
-    const run = system.commands.execute('demo.slow').catch(() => {});
-    const iframe = await vi.waitFor(() => {
-      const el = document.querySelector('iframe[sandbox]');
-      if (!el) throw new Error('not started');
-      return /** @type {HTMLIFrameElement} */ (el);
-    });
-    const channelId = /[0-9a-f]{8}-[0-9a-f-]{27}/.exec(iframe.srcdoc)?.[0];
-    const send = (data) =>
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          source: iframe.contentWindow,
-          data: { __nexusPlugin: true, channelId, ...data },
-        }),
-      );
+    const { send, end } = await runCommand();
     const kv = system.kv(`plugin:${ID}`);
     send({ type: 'rpc', id: 1, method: 'kv.set', args: ['tracking', 1] });
     await vi.waitFor(async () => expect(await kv.get('tracking')).toBe(1));
@@ -306,8 +336,7 @@ describe('a removed plugin', () => {
     send({ type: 'rpc', id: 2, method: 'kv.set', args: ['tracking', 2] });
     await new Promise((r) => setTimeout(r, 50));
     expect(await kv.entries()).toEqual({});
-    send({ type: 'headless-done' });
-    await run;
+    await end();
   });
 
   it('leaves the desktop with its widgets', async () => {

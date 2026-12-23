@@ -7,5 +7,8 @@
     "device": "Camera",
     "timer": "Self-timer",
     "filter": "Filter"
+  },
+  "dialog": {
+    "saveFailed": "“{name}” could not be saved."
   }
 }

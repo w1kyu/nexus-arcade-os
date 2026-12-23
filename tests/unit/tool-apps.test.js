@@ -250,3 +250,101 @@ describe('Code Playground', () => {
     expect(result.saveState().projectName).toBe('demo');
   });
 });
+
+const button = (host, name) =>
+  [...host.querySelectorAll('button')].find((b) => b.title === name || b.textContent.trim() === name);
+
+describe('Recorder, Screen Recorder, Camera and Video', () => {
+  const full = () => vi.spyOn(system.vfs, 'writeFile').mockRejectedValue(new Error('disk full'));
+  /** The titles of all messages. */
+  const messages = (ctx) => {
+    const show = vi.spyOn(ctx.notifications, 'show');
+    return () => show.mock.calls.map(([n]) => n.title);
+  };
+  beforeEach(() => {
+    const track = { stop: vi.fn(), getSettings: () => ({}) };
+    const stream = { getTracks: () => [track], getVideoTracks: () => [track], getAudioTracks: () => [] };
+    const media = {
+      getUserMedia: async () => stream,
+      getDisplayMedia: async () => stream,
+      enumerateDevices: async () => [],
+    };
+    vi.stubGlobal('navigator', { ...navigator, mediaDevices: media });
+    vi.stubGlobal('MediaStream', class {});
+    vi.stubGlobal(
+      'MediaRecorder',
+      class {
+        static isTypeSupported = () => true;
+        state = 'recording';
+        start() {}
+        pause() {}
+        resume() {}
+        stop() {
+          /** @type {any} */ (this).ondataavailable({ data: new Blob(['clip']) });
+          void (/** @type {any} */ (this).onstop());
+        }
+      },
+    );
+  });
+
+  it('Recorder keeps two recordings of the same second and says when one is not saved', async () => {
+    vi.spyOn(Date.prototype, 'getSeconds').mockReturnValue(7);
+    const { host, ctx } = await open('nexus.recorder');
+    const seen = messages(ctx);
+    const record = button(host, 'Record');
+    const once = async (count) => {
+      record.click();
+      await vi.waitFor(() => expect(record.classList.contains('is-active')).toBe(true));
+      record.click();
+      await vi.waitFor(() => expect(seen()).toHaveLength(count));
+    };
+    await once(1);
+    await once(2);
+    expect(await system.vfs.list(`${system.vfs.home}/Music/Recordings`)).toHaveLength(2);
+    expect(seen()).toEqual(['Recording Saved', 'Recording Saved']);
+  });
+
+  it.each(['nexus.recorder', 'nexus.screenrecorder'])('%s says that the recording is not saved', async (appId) => {
+    full();
+    const { host, ctx } = await open(appId);
+    const seen = messages(ctx);
+    const record = button(host, 'Start Recording') ?? button(host, 'Record');
+    record.click();
+    await new Promise((r) => setTimeout(r, 50));
+    record.click();
+    await vi.waitFor(() => expect(seen()).toEqual([expect.stringContaining('could not be saved')]));
+  });
+
+  it('Camera saves no photo without a picture and keeps two photos of the same second', async () => {
+    vi.spyOn(Date.prototype, 'getSeconds').mockReturnValue(7);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob(['photo'])));
+    const { host, ctx } = await open('nexus.camera');
+    const seen = messages(ctx);
+    const shutter = host.querySelector('.nx-camera-shutter');
+    shutter.click();
+    await vi.waitFor(() => expect(seen()).toEqual(['Camera Error']));
+    Object.defineProperty(host.querySelector('video'), 'videoWidth', { value: 640 });
+    for (const count of [2, 3]) {
+      shutter.click();
+      await vi.waitFor(() => expect(seen()).toHaveLength(count));
+    }
+    expect(await system.vfs.list(`${system.vfs.home}/Pictures`)).toHaveLength(2);
+  });
+
+  it('Camera says that a photo is not saved', async () => {
+    full();
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob(['photo'])));
+    const { host, ctx } = await open('nexus.camera');
+    const seen = messages(ctx);
+    Object.defineProperty(host.querySelector('video'), 'videoWidth', { value: 640 });
+    host.querySelector('.nx-camera-shutter').click();
+    await vi.waitFor(() => expect(seen()).toEqual([expect.stringContaining('could not be saved')]));
+  });
+
+  it('Video says that a file cannot be opened', async () => {
+    const alert = vi.fn();
+    vi.stubGlobal('alert', alert);
+    await open('nexus.video', { path: `${system.vfs.home}/Videos/gone.webm` });
+    await vi.waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringContaining('gone.webm')));
+  });
+});

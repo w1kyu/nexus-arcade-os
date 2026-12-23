@@ -20,5 +20,9 @@
     "volume": "Volume",
     "speed": "Playback speed",
     "filter": "Picture filter"
+  },
+  "dialog": {
+    "saveFailed": "“{name}” could not be saved.",
+    "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed."
   }
 }

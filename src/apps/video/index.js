@@ -1,5 +1,6 @@
 // @ts-check
 import { h, icon } from '../../ui/dom.js';
+import { findDuration } from '../../ui/media.js';
 import { resolvePath } from '../../ui/paths.js';
 import './styles.css';
 import { parseSubtitles } from './subtitles.js';
@@ -80,6 +81,8 @@ export async function mount(hostElement, ctx, args = {}) {
       crossOrigin: 'anonymous',
     })
   );
+
+  findDuration(video);
 
   // Hidden preview video for scrubber hover previews
   const previewVideo = /** @type {HTMLVideoElement} */ (
@@ -395,6 +398,7 @@ export async function mount(hostElement, ctx, args = {}) {
     );
   }
 
+  let savedAt = 0;
   async function savePositions() {
     try {
       await ctx.storage.kv.set('positions', resumePositions);
@@ -502,6 +506,11 @@ export async function mount(hostElement, ctx, args = {}) {
     if (currentVideoIndex >= 0 && playlist[currentVideoIndex]) {
       const item = playlist[currentVideoIndex];
       resumePositions[item.id] = cur;
+      // A reload does not unmount the app, so the position is stored while the video plays.
+      if (Math.abs(cur - savedAt) >= 5) {
+        savedAt = cur;
+        void savePositions();
+      }
     }
 
     // Subtitle cue matching
@@ -521,6 +530,9 @@ export async function mount(hostElement, ctx, args = {}) {
   });
 
   video.addEventListener('ended', () => {
+    // A finished video starts from the beginning the next time.
+    delete resumePositions[playlist[currentVideoIndex]?.id];
+    void savePositions();
     if (currentVideoIndex + 1 < playlist.length) {
       playVideoIndex(currentVideoIndex + 1);
     }
@@ -547,7 +559,8 @@ export async function mount(hostElement, ctx, args = {}) {
           body: `Saved frame to ${targetPath}`,
         });
       } catch (err) {
-        console.warn('Screenshot save error:', err);
+        ctx.log.warn('Could not save the screenshot', err);
+        ctx.notifications.show({ title: ctx.i18n.t('dialog.saveFailed', { name: filename }) });
       }
     }, 'image/png');
   }
@@ -612,8 +625,9 @@ export async function mount(hostElement, ctx, args = {}) {
         blob,
       });
       playVideoIndex(0);
-    } catch {
-      /* file not found */
+    } catch (error) {
+      ctx.log.warn('Could not open the file', error);
+      void ctx.dialog.alert(ctx.i18n.t('dialog.openFailed', { name: openPath.split('/').pop() }));
     }
   }
 

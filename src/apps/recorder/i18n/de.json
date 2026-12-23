@@ -5,5 +5,8 @@
   },
   "recorder": {
     "recordings": "Gespeicherte Aufnahmen"
+  },
+  "dialog": {
+    "saveFailed": "„{name}“ konnte nicht gespeichert werden."
   }
 }

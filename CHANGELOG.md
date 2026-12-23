@@ -73,6 +73,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - - The CS labs (Sorting, Pathfinding, Turing Machine, Automata, Circuits, Graph Editor, CPU Lab) ask before a changed machine, grid, circuit, graph or program is replaced or closed, bring it back after a reload, and save and open with the normal file dialogs. A failed save or export is reported. Step back and Reset show the exact earlier state; before, Pathfinding lost its walls and the Turing Machine its tape.
 - - Editing an exam no longer deletes its topics, and editing a calendar event no longer deletes its description. The text fields of Calendar, Exams, Journal, Vault, Chat, Assistant, Calculator and Code Playground were always empty at the start, and Save stored the empty text.
 - - Code Playground asks before changed code is replaced or closed and brings it back after a reload. A saved project loads its CSS and JavaScript, Import reads it completely, Cancel in the name dialog saves nothing, an existing project is not replaced without a question, and a failed save is reported. `playground <template>` opens the template.
+- - Recorder, Screen Recorder, Camera and Video say when a recording, photo or screenshot cannot be saved or a file cannot be opened. Two recordings or photos in the same second are two files, with the local time in the name. Camera no longer saves an empty photo when there is no camera picture. Recorder and Video show the length of recorded files and can seek in them.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

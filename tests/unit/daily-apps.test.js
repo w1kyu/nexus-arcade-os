@@ -103,6 +103,28 @@ describe('Calendar', () => {
     expect(host.querySelector('.nx-cal-body').childElementCount).toBe(1);
   });
 
+  it('keeps the calendar of an event that is imported again and reports a file that is no calendar', async () => {
+    const id = await system.lifecycle.launch('nexus.calendar');
+    const path = `${ctx.fs.home}/a.ics`;
+    const event = 'BEGIN:VEVENT\nUID:match\nSUMMARY:Match\nDTSTART:20260406T100000\nEND:VEVENT';
+    const importFile = async (text) => {
+      await ctx.fs.writeFile(path, text);
+      vi.spyOn(system.dialogs, 'openFile').mockResolvedValue(path);
+      button('Import .ics').click();
+    };
+    const stored = () => ctx.storage.collection('events').get('match');
+    await importFile(event);
+    await vi.waitFor(async () => expect(await stored()).toMatchObject({ calendarId: 'personal' }));
+    await ctx.storage.collection('events').put({ ...(await stored()), calendarId: 'work' });
+    await importFile(event.replace('Match', 'Final'));
+    await vi.waitFor(async () => expect(await stored()).toMatchObject({ title: 'Final', calendarId: 'work' }));
+
+    const alert = answer('alert', undefined);
+    await importFile('<html>Not found</html>');
+    await vi.waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringContaining('“a.ics”')));
+    await system.lifecycle.close(id, { force: true });
+  });
+
   describe('in the last hour of a day', () => {
     const day = '2026-05-04';
     const next = '2026-05-05';

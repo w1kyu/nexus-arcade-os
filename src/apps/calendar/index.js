@@ -283,8 +283,8 @@ export async function mount(container, ctx, args = {}) {
         return (
           rec?.freq === 'daily' ||
           rec?.freq === 'weekly' ||
-          (month === day.getMonth() && day.getDate() <= 28) ||
-          (rec?.freq === 'yearly' && month !== 1)
+          (!rec?.byDay && month === day.getMonth() && day.getDate() <= 28) ||
+          (!rec?.byDay && rec?.freq === 'yearly' && month !== 1)
         );
       };
       /** @type {Map<string, ExpandedOccurrence[]>} */
@@ -783,10 +783,14 @@ export async function mount(container, ctx, args = {}) {
   /** @param {string} path */
   async function importICS(path) {
     try {
-      const imported = parseICS(await ctx.fs.readText(path), 'personal');
+      const text = await ctx.fs.readText(path);
+      const imported = parseICS(text, 'personal');
+      if (!imported.length && !/^BEGIN:VCALENDAR/im.test(text)) throw new Error('Not a calendar file');
       for (const ev of imported) {
+        const known = await eventsCol.get(ev.id);
+        if (known) ev.calendarId = known.calendarId; // the user may have moved it since the last import
         await eventsCol.put(ev);
-        await syncEventReminders(ev);
+        if (known || ev.reminders.length) await syncEventReminders(ev);
       }
       events = await eventsCol.all();
       ctx.notify({ title: t('appTitle'), body: t('importedCount', { count: imported.length }) });

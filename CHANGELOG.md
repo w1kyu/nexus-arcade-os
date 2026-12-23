@@ -193,6 +193,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Calendar: a change to "all events" or "this and following" of a repeating event keeps the earlier dates, the exceptions, the interval, the weekdays and the count. Before, a save from a later date deleted all earlier ones. An occurrence that was moved to another week is also shown there.
 - Calendar: a repeating event reminds you of each date, also when the Calendar window is closed (Nexus must be open), and skips deleted dates. Before, only the next date had a reminder. A new import of an event without a reminder removes the old one, and a change right at the start of Calendar no longer stops it.
 - Calendar: an event can end at midnight or on the next day. Before, an event that you made or dragged to the end of the day got the end 24:00 or an end before its start, and a save then set it to 10:00. An event over midnight is shown on both days, a click on the lower edge no longer changes the event, and in the form the end moves together with the start.
+- Calendar: the import of .ics files puts a changed date into its series (before, it replaced the whole series), converts other time zones, and reads the length of events and reminders, "every second Tuesday" and the last day of a series correctly. Events with a damaged date are left out instead of set to today, a second import adds nothing twice and keeps the calendar, and a file that is no calendar is reported.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

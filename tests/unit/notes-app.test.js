@@ -179,6 +179,19 @@ describe('Notes', () => {
     expect(await body(`${system.vfs.home}/Documents/Notes/${other}`)).toBe('first second');
   });
 
+  it('shows a long list in steps, and a click keeps what is shown', async () => {
+    const files = Array.from({ length: 250 }, (_, i) => `${system.vfs.home}/Documents/Notes/n${i}.md`);
+    for (const file of files) await system.vfs.writeFile(file, 'text');
+    await openAgain();
+    const cards = () => /** @type {NodeListOf<HTMLElement>} */ (host.querySelectorAll('.nx-notes-card'));
+    expect(cards()).toHaveLength(200);
+    host.querySelector('.nx-notes-list').dispatchEvent(new Event('scroll'));
+    expect(cards()).toHaveLength(251);
+    cards()[240].click();
+    expect(cards()).toHaveLength(251);
+    expect(cards()[240].classList.contains('is-active')).toBe(true);
+  }, 20000);
+
   it('never keeps the text of an encrypted note readable', async () => {
     ctx.dialog.prompt = async () => 'secret';
     press('Lock note with password');

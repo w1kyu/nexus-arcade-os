@@ -3,7 +3,7 @@
 // KaTeX math, GFM tables/tasklists/footnotes, wiki links + backlinks, image paste/drop,
 // per-note AES-GCM encryption + auto-lock, nested folders, search/filter/sort, and import/export.
 import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, icon, iconButton, replace } from '../../ui/dom.js';
+import { button, h, icon, iconButton, replace, replaceLong } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdown, renderMarkdownInto } from '../../ui/markdown.js';
@@ -823,6 +823,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   // ─── Note List Rendering ───────────────────────────────────────────────
+  let listFilter = '';
   function renderList() {
     if (state.view === 'trash') {
       if (!trashItems.length) {
@@ -891,7 +892,7 @@ export async function mount(container, ctx, args = {}) {
       return;
     }
 
-    const filtered = filterNotes([...notesMap.values()], {
+    const filter = {
       query: state.query,
       folder: state.view === 'folder' ? state.selectedFolder : null,
       tag: state.view === 'tag' ? state.selectedTag : null,
@@ -900,16 +901,22 @@ export async function mount(container, ctx, args = {}) {
       dateFrom: state.dateFrom,
       dateTo: state.dateTo,
       sortBy: state.sortBy,
-    });
+    };
+    const filtered = filterNotes([...notesMap.values()], filter);
+    // The same list again (a click, a save) keeps its length, so it does not jump.
+    const shown = listFilter === JSON.stringify(filter) ? listItemsEl.childNodes.length : 0;
+    listFilter = JSON.stringify(filter);
 
     if (!filtered.length) {
       replace(listItemsEl, h('div', { class: 'nx-empty', text: t('emptyList') }));
       return;
     }
 
-    replace(
+    replaceLong(
       listItemsEl,
-      ...filtered.map(({ note, snippet, matchRanges }) => {
+      listItemsEl,
+      filtered,
+      ({ note, snippet, matchRanges }) => {
         const snippetEl = h('div', { class: 'nx-notes-card-snippet' });
         if (note.locked) {
           snippetEl.textContent = `🔒 ${t('lockedTitle')}`;
@@ -977,7 +984,8 @@ export async function mount(container, ctx, args = {}) {
         ]);
 
         return card;
-      }),
+      },
+      shown,
     );
   }
 

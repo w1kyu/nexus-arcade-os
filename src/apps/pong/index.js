@@ -127,7 +127,7 @@ export const commands = {
 
 export const terminal = {
   pong: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.println('Launching Neon Pong...');
+    io.out('Launching Neon Pong...\n');
     if (ctx.commands) {
       await ctx.commands.execute('pong.open');
     }

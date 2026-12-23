@@ -99,7 +99,7 @@ export const commands = {
 
 export const terminal = {
   snake: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.println('Launching Snake Evolution...');
+    io.out('Launching Snake Evolution...\n');
     if (ctx.commands) {
       await ctx.commands.execute('snake.open');
     }

@@ -78,6 +78,15 @@ describe('terminal commands', () => {
     expect(execute).toHaveBeenCalledWith('shell.launchApp', { appId: `nexus.${app}`, args: { path } });
   });
 
+  it.each([
+    ...['arcade', 'blockfall', 'breakout', 'drifter', 'memory', 'minesweeper'],
+    ...['pong', 'reaction', 'snake', 'sudoku', '2048'],
+  ])('%s starts the game', async (app) => {
+    const { status, out, execute } = await run(app, app === '2048' ? 'play2048' : app);
+    expect([status, out]).toEqual([0, expect.stringMatching(/^Launching .+\n$/)]);
+    expect(execute).toHaveBeenCalledWith(`${app}.open`);
+  });
+
   it.each(['code', 'photos'])('%s says so when the path does not exist', async (app) => {
     const { status, out, err, execute } = await run(app, app, ['nothing.txt']);
     expect([status, out]).toEqual([1, '']);

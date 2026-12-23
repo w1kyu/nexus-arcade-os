@@ -95,6 +95,39 @@ describe('tasks', () => {
   });
 });
 
+it('a finished task that is dropped on Done again keeps its completion time', async () => {
+  const tasks = await records('nexus.tasks', 'tasks');
+  const example = { ...(await tasks.all())[0], recurrence: null, dueDate: null };
+  await tasks.put({
+    ...example,
+    id: 'old',
+    title: 'My old task',
+    projectId: 'inbox',
+    status: 'done',
+    completed: true,
+    completedAt: 1000,
+  });
+  const win = await vi.waitFor(() => {
+    const el = document.querySelector('.nx-tasks');
+    if (!el) throw new Error('not shown yet');
+    return el;
+  });
+  /** @type {HTMLElement} */ (win.querySelectorAll('.nx-tasks-controls .nx-btn-group button')[1]).click();
+  const drop = async (/** @type {string} */ id) => {
+    const column = await vi.waitFor(() => {
+      const el = win.querySelector(`[data-column="${id}"]`);
+      if (!el || !win.textContent?.includes('My old task')) throw new Error('not shown yet');
+      return el;
+    });
+    const event = Object.assign(new Event('drop'), { dataTransfer: { getData: () => 'old' } });
+    column.dispatchEvent(event);
+    await new Promise((r) => setTimeout(r, 100));
+    return tasks.get('old');
+  };
+  expect(await drop('done')).toMatchObject({ status: 'done', completed: true, completedAt: 1000 });
+  expect(await drop('todo')).toMatchObject({ status: 'todo', completed: false, completedAt: null });
+});
+
 it('the Tasks widget makes the next recurring task and keeps the snapshot readable for other apps', async () => {
   const added = await run('nexus.tasks', 'tasks', 'add', 'Backup', inDays(0), 'every day');
   expect(added.status).toBe(0);

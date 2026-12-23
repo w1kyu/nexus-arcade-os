@@ -16,6 +16,7 @@
     "exportWav": "Export WAV",
     "save": "Save"
   },
+  "confirmUnsaved": "You have unsaved changes. Continue anyway?",
   "openFailed": "“{name}” cannot be opened. The file is damaged or has another format.",
   "saveFailed": "“{name}” could not be saved.",
   "messages": {

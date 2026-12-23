@@ -6,6 +6,7 @@ import { InputManager } from '../../src/games/engine/input.js';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 import { runNumberMemory } from '../../src/apps/reaction/tests.js';
 import { createPixelDoc, serializePixelDoc } from '../../src/apps/pixelart/model.js';
+import { SYNTH_PRESETS } from '../../src/apps/synth/presets.js';
 import { formatOf, htmlToText } from '../../src/apps/write/model.js';
 
 let system;
@@ -503,6 +504,42 @@ it.each(['nexus.whiteboard', 'nexus.mindmap', 'nexus.pixelart'])(
       expect(event.defaultPrevented).toBe(false);
     }
     expect(mounted.get(appId).saveState().dirty).toBe(false);
+  },
+);
+
+it.each([
+  [
+    'nexus.beatlab',
+    'Lied ä.nbeat',
+    { bpm: 90, swing: 0, patterns: { A: {} } },
+    () => /** @type {HTMLElement} */ (document.querySelector('.nx-beatlab-step')).click(),
+    (data) => data.patterns.A.kick[0] > 0 && data.bpm === 90,
+  ],
+  [
+    'nexus.synth',
+    'Klang ä.nsynth',
+    { ...SYNTH_PRESETS.dreamPad, delayMix: 0.7 },
+    () => {
+      const slider = /** @type {HTMLInputElement} */ (document.querySelector('[aria-label="Cutoff"]'));
+      slider.value = '5000';
+      slider.dispatchEvent(new Event('input'));
+    },
+    (data) => data.filter.cutoff === 5000 && data.delayMix === 0.7,
+  ],
+])(
+  '%s asks before unsaved work is lost, and Save writes the opened file',
+  async (appId, name, data, edit, isEdited) => {
+    const path = await openFile(appId, name, JSON.stringify(data));
+    const app = mounted.get(appId);
+    dialog.confirm = vi.fn(async () => false);
+    expect(await app.canClose()).toBe(true);
+    edit();
+    expect(await app.canClose()).toBe(false);
+    expect(isEdited(app.saveState().project ?? app.saveState().sound)).toBe(true);
+    const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save');
+    /** @type {HTMLElement} */ (button).click();
+    await vi.waitFor(async () => expect(isEdited(JSON.parse(await system.vfs.readText(path)))).toBe(true));
+    await vi.waitFor(async () => expect(await app.canClose()).toBe(true));
   },
 );
 

@@ -67,6 +67,16 @@ export async function mount(container, ctx, args = {}) {
   // Apply default preset (Cyberpunk Lead)
   Object.assign(engine.patch, JSON.parse(JSON.stringify(SYNTH_PRESETS.cyberpunkLead)));
 
+  // The mix of the effects belongs to the sound, but the built-in presets leave it as it is.
+  const fx = { delayMix: 0.25, reverbMix: 0.2 };
+  /** The preset file that Save writes. @type {string | null} */
+  let currentPath = null;
+  let isDirty = false;
+  const markDirty = () => {
+    isDirty = true;
+    ctx.window?.stateChanged();
+  };
+
   const activeMidiNotes = new Set();
   /** @type {Record<number, HTMLElement>} */
   const keyElements = {};
@@ -88,7 +98,9 @@ export async function mount(container, ctx, args = {}) {
     const key = presetSelect.value;
     if (SYNTH_PRESETS[key]) {
       engine.patch = JSON.parse(JSON.stringify(SYNTH_PRESETS[key]));
+      currentPath = null;
       syncDashboard();
+      markDirty();
     }
   });
 
@@ -119,6 +131,7 @@ export async function mount(container, ctx, args = {}) {
   const btnPanic = h('button', { class: 'nx-btn' }, icon('activity'), ctx.i18n.t('controls.silence'));
   const silence = () => {
     engine.allNotesOff();
+    arpeggiator.heldNotes = [];
     arpeggiator.stop();
     for (const el of Object.values(keyElements)) {
       el.classList.remove('is-active');
@@ -129,10 +142,13 @@ export async function mount(container, ctx, args = {}) {
 
   const btnSavePreset = h('button', { class: 'nx-btn' }, icon('save'), ctx.i18n.t('controls.save'));
   btnSavePreset.onclick = async () => {
-    const filename = `Preset_${Date.now()}.nsynth`;
-    const path = `${ctx.fs.home}/Music/${filename}`;
+    const path = currentPath ?? `${ctx.fs.home}/Music/Preset_${Date.now()}.nsynth`;
+    const filename = path.split('/').pop();
     try {
-      await ctx.fs.writeFile(path, JSON.stringify(engine.patch, null, 2), { createParents: true });
+      await ctx.fs.writeFile(path, JSON.stringify(soundData(), null, 2), { createParents: true });
+      currentPath = path;
+      isDirty = false;
+      ctx.window?.stateChanged();
       ctx.notifications.show({ title: ctx.i18n.t('messages.saved'), body: ctx.i18n.t('messages.savedTo', { path }) });
     } catch (error) {
       ctx.log.warn('Could not save the preset', error);
@@ -146,12 +162,36 @@ export async function mount(container, ctx, args = {}) {
     if (path) await openPreset(path);
   };
 
+  const soundData = () => ({ ...engine.patch, ...fx });
+
+  /** @param {any} data */
+  function showSound({ delayMix, reverbMix, ...patch }) {
+    Object.assign(engine.patch, patch);
+    setDelayMix(delayMix ?? fx.delayMix);
+    setReverbMix(reverbMix ?? fx.reverbMix);
+    syncDashboard();
+  }
+
+  /** @param {number} v */
+  function setDelayMix(v) {
+    fx.delayMix = v;
+    engine.effects?.setDelay(0.3, 0.4, v);
+  }
+
+  /** @param {number} v */
+  function setReverbMix(v) {
+    fx.reverbMix = v;
+    engine.effects?.setReverb(v);
+  }
+
   /** @param {string} path */
   async function openPreset(path) {
     const name = path.split('/').pop();
     try {
-      Object.assign(engine.patch, JSON.parse(checkDocument(await ctx.fs.readText(path), 'osc1')));
-      syncDashboard();
+      const text = checkDocument(await ctx.fs.readText(path), 'osc1');
+      if (text.trim()) showSound(JSON.parse(text));
+      currentPath = path;
+      isDirty = false;
       ctx.notifications.show({
         title: ctx.i18n.t('messages.loaded'),
         body: ctx.i18n.t('messages.loadedName', { name }),
@@ -200,6 +240,7 @@ export async function mount(container, ctx, args = {}) {
       const num = parseFloat(slider.value);
       setValue(num);
       valDisplay.textContent = String(num);
+      markDirty();
     });
     return {
       element: h('div', { class: 'nx-synth-param-row' }, h('span', {}, label), slider, valDisplay),
@@ -224,6 +265,7 @@ export async function mount(container, ctx, args = {}) {
     );
     select.addEventListener('change', () => {
       setValue(select.value);
+      markDirty();
     });
     return {
       element: h('div', { class: 'nx-synth-param-row' }, h('span', {}, label), select),
@@ -472,22 +514,8 @@ export async function mount(container, ctx, args = {}) {
     () => engine.patch.lfo.target,
     (v) => (engine.patch.lfo.target = v),
   );
-  const delayMix = createSlider(
-    ctx.i18n.t('params.delayMix'),
-    0,
-    0.8,
-    0.05,
-    () => engine.effects?.delayWet?.gain?.value ?? 0.25,
-    (v) => engine.effects?.setDelay(0.3, 0.4, v),
-  );
-  const reverbMix = createSlider(
-    ctx.i18n.t('params.reverbMix'),
-    0,
-    0.8,
-    0.05,
-    () => engine.effects?.reverbWet?.gain?.value ?? 0.2,
-    (v) => engine.effects?.setReverb(v),
-  );
+  const delayMix = createSlider(ctx.i18n.t('params.delayMix'), 0, 0.8, 0.05, () => fx.delayMix, setDelayMix);
+  const reverbMix = createSlider(ctx.i18n.t('params.reverbMix'), 0, 0.8, 0.05, () => fx.reverbMix, setReverbMix);
   fxMod.append(lfoRate.element, lfoDepth.element, lfoTarget.element, delayMix.element, reverbMix.element);
   registeredUpdaters.push(lfoRate.update, lfoDepth.update, lfoTarget.update, delayMix.update, reverbMix.update);
 
@@ -518,11 +546,9 @@ export async function mount(container, ctx, args = {}) {
   }
 
   function stopNote(midi) {
-    if (arpeggiator.enabled) {
-      arpeggiator.removeNote(midi);
-    } else {
-      engine.noteOff(midi);
-    }
+    // Both, because the arpeggiator may have been switched while the key was down.
+    arpeggiator.removeNote(midi);
+    engine.noteOff(midi);
     activeMidiNotes.delete(midi);
     if (keyElements[midi]) keyElements[midi].classList.remove('is-active');
   }
@@ -549,10 +575,12 @@ export async function mount(container, ctx, args = {}) {
         e.preventDefault();
         playNote(midi);
       });
-      keyEl.addEventListener('touchend', (e) => {
-        e.preventDefault();
-        stopNote(midi);
-      });
+      for (const end of ['touchend', 'touchcancel']) {
+        keyEl.addEventListener(end, (e) => {
+          e.preventDefault();
+          stopNote(midi);
+        });
+      }
 
       keyboard.append(keyEl);
       whiteKeyIndex++;
@@ -579,11 +607,13 @@ export async function mount(container, ctx, args = {}) {
         e.stopPropagation();
         playNote(midi);
       });
-      keyEl.addEventListener('touchend', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        stopNote(midi);
-      });
+      for (const end of ['touchend', 'touchcancel']) {
+        keyEl.addEventListener(end, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          stopNote(midi);
+        });
+      }
 
       keyboard.append(keyEl);
     }
@@ -642,10 +672,12 @@ export async function mount(container, ctx, args = {}) {
   // QWERTY keyboard listener
   /** @param {KeyboardEvent} e */
   const onKeyDown = (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-    if (e.repeat || isForeignKey(e, container)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || isForeignKey(e, container)) return;
     const midi = KEY_MAP[e.code];
-    if (midi && !activeMidiNotes.has(midi)) {
+    if (!midi) return;
+    // After a click on a list the letters would also pick another entry of it.
+    e.preventDefault();
+    if (!e.repeat && !activeMidiNotes.has(midi)) {
       playNote(midi);
     }
   };
@@ -660,6 +692,8 @@ export async function mount(container, ctx, args = {}) {
 
   window.addEventListener('keydown', onKeyDown, { signal: ctx.signal });
   window.addEventListener('keyup', onKeyUp, { signal: ctx.signal });
+  // The keyup of a held key goes to the other window or tab: without this the note sounds for ever.
+  window.addEventListener('blur', silence, { signal: ctx.signal });
 
   // Web MIDI API support
   /** @type {any} */
@@ -689,10 +723,16 @@ export async function mount(container, ctx, args = {}) {
 
   container.append(root);
   const path = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
-  if (path) await openPreset(path);
+  if (args.restoredState?.sound) {
+    showSound(args.restoredState.sound);
+    currentPath = args.restoredState.path ?? null;
+    isDirty = args.restoredState.dirty === true;
+  } else if (path) await openPreset(path);
   active = silence;
 
   return {
+    canClose: async () => !isDirty || ctx.dialog.confirm(ctx.i18n.t('confirmUnsaved')),
+    saveState: () => ({ sound: soundData(), path: currentPath, dirty: isDirty }),
     unmount() {
       if (active === silence) active = null;
       if (animId) cancelAnimationFrame(animId);

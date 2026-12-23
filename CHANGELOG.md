@@ -332,6 +332,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Sheets: a running balance over thousands of rows no longer stops the calculation.
 - Sheets: a circle of formulas shows #REF! in all its cells at once, and a total shows the error of a cell instead of leaving the cell out.
 - Sheets: ROUND rounds a half away from zero, so that 1.005 gives 1.01 and -2.5 gives -3. DAY, MONTH and YEAR read dates such as 31.12.2026.
+- Synth: the Gain sliders of the oscillators work. A noise sound stops completely after the key is released.
+- Synth: the computer keyboard still plays after you use a slider or a list. A note no longer sounds for ever when you switch the arpeggiator or go to another window while a key is down.
+- Synth: a preset file keeps Delay Mix and Reverb Mix.
+- Beat Lab: swing no longer makes the beat slower. It now sounds the same as the exported WAV file.
+- Synth and Beat Lab: Save writes the file you opened or saved before, not a new file each time. Unsaved work is still there after a reload, and the app asks before it closes.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

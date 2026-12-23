@@ -46,6 +46,15 @@ export async function mount(container, ctx, args = {}) {
   scheduler.swing = defaultPreset.swing;
   scheduler.patterns.A = JSON.parse(JSON.stringify(defaultPreset.pattern));
 
+  const restored = args.restoredState;
+  /** The project file that Save writes. @type {string | null} */
+  let currentPath = null;
+  let isDirty = false;
+  const markDirty = () => {
+    isDirty = true;
+    ctx.window?.stateChanged();
+  };
+
   const root = h('div', { class: 'nx-beatlab' });
 
   // Topbar
@@ -77,6 +86,7 @@ export async function mount(container, ctx, args = {}) {
     oninput: (e) => {
       scheduler.bpm = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10);
       bpmLabel.textContent = `${scheduler.bpm} BPM`;
+      markDirty();
     },
   });
 
@@ -95,6 +105,7 @@ export async function mount(container, ctx, args = {}) {
     oninput: (e) => {
       scheduler.swing = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10);
       swingLabel.textContent = `${scheduler.swing}% Swing`;
+      markDirty();
     },
   });
 
@@ -135,6 +146,7 @@ export async function mount(container, ctx, args = {}) {
           swingSlider.value = String(p.swing);
           swingLabel.textContent = `${p.swing}% Swing`;
           renderMatrix();
+          markDirty();
         }
       },
     },
@@ -237,6 +249,7 @@ export async function mount(container, ctx, args = {}) {
           onclick: () => {
             cfg.mute = !cfg.mute;
             btnMute.classList.toggle('is-active-mute', cfg.mute);
+            markDirty();
           },
         });
 
@@ -248,6 +261,7 @@ export async function mount(container, ctx, args = {}) {
           onclick: () => {
             cfg.solo = !cfg.solo;
             btnSolo.classList.toggle('is-active-solo', cfg.solo);
+            markDirty();
           },
         });
 
@@ -272,6 +286,7 @@ export async function mount(container, ctx, args = {}) {
                 const newVel = steps[sIdx] > 0 ? 0 : 0.85;
                 steps[sIdx] = newVel;
                 stepBtn.classList.toggle('is-active', newVel > 0);
+                markDirty();
               },
             });
             return stepBtn;
@@ -311,19 +326,23 @@ export async function mount(container, ctx, args = {}) {
   }
 
   // Save project .nbeat
+  const projectData = () => ({
+    bpm: scheduler.bpm,
+    swing: scheduler.swing,
+    patterns: scheduler.patterns,
+    songChain: scheduler.songChain,
+    trackConfig: scheduler.trackConfig,
+  });
+
   async function saveProject() {
-    const data = {
-      bpm: scheduler.bpm,
-      swing: scheduler.swing,
-      patterns: scheduler.patterns,
-      songChain: scheduler.songChain,
-      trackConfig: scheduler.trackConfig,
-    };
-    const jsonStr = JSON.stringify(data, null, 2);
-    const filename = `Project_${Date.now()}.nbeat`;
-    const path = `${ctx.fs.home}/Music/${filename}`;
+    const jsonStr = JSON.stringify(projectData(), null, 2);
+    const path = currentPath ?? `${ctx.fs.home}/Music/Project_${Date.now()}.nbeat`;
+    const filename = path.split('/').pop();
     try {
       await ctx.fs.writeFile(path, jsonStr, { createParents: true, mime: 'application/json' });
+      currentPath = path;
+      isDirty = JSON.stringify(projectData(), null, 2) !== jsonStr;
+      ctx.window?.stateChanged();
       ctx.notifications.show({ title: ctx.i18n.t('messages.saved'), body: ctx.i18n.t('messages.savedTo', { path }) });
     } catch (err) {
       ctx.log.warn('Could not save the project', err);
@@ -331,22 +350,29 @@ export async function mount(container, ctx, args = {}) {
     }
   }
 
+  /** @param {any} data */
+  function showProject(data) {
+    for (const track of DRUM_NAMES) {
+      for (const [key, pattern] of Object.entries(scheduler.patterns)) {
+        const steps = data.patterns[key]?.[track];
+        pattern[track] = Array.isArray(steps) ? steps : Array(16).fill(0);
+      }
+      Object.assign(scheduler.trackConfig[track], data.trackConfig?.[track]);
+    }
+    scheduler.songChain = data.songChain ?? scheduler.songChain;
+    // Through the sliders, because they keep the values in range.
+    bpmSlider.value = String(data.bpm);
+    swingSlider.value = String(data.swing);
+    for (const slider of [bpmSlider, swingSlider]) slider.dispatchEvent(new Event('input'));
+  }
+
   /** @param {string} path */
   async function openProject(path) {
     try {
-      const data = JSON.parse(checkDocument(await ctx.fs.readText(path), 'patterns'));
-      for (const track of DRUM_NAMES) {
-        for (const [key, pattern] of Object.entries(scheduler.patterns)) {
-          const steps = data.patterns[key]?.[track];
-          pattern[track] = Array.isArray(steps) ? steps : Array(16).fill(0);
-        }
-        Object.assign(scheduler.trackConfig[track], data.trackConfig?.[track]);
-      }
-      scheduler.songChain = data.songChain ?? scheduler.songChain;
-      // Through the sliders, because they keep the values in range.
-      bpmSlider.value = String(data.bpm);
-      swingSlider.value = String(data.swing);
-      for (const slider of [bpmSlider, swingSlider]) slider.dispatchEvent(new Event('input'));
+      const text = checkDocument(await ctx.fs.readText(path), 'patterns');
+      if (text.trim()) showProject(JSON.parse(text));
+      currentPath = path;
+      isDirty = false;
     } catch (error) {
       ctx.log.warn('Could not open the project', error);
       void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: path.split('/').pop() }));
@@ -354,13 +380,19 @@ export async function mount(container, ctx, args = {}) {
   }
 
   const path = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
-  if (path) await openProject(path);
+  if (restored?.project) {
+    showProject(restored.project);
+    currentPath = restored.path ?? null;
+    isDirty = restored.dirty === true;
+  } else if (path) await openProject(path);
   renderMatrix();
 
   container.append(root);
   active = togglePlay;
 
   return {
+    canClose: async () => !isDirty || ctx.dialog.confirm(ctx.i18n.t('confirmUnsaved')),
+    saveState: () => ({ project: projectData(), path: currentPath, dirty: isDirty }),
     unmount() {
       if (active === togglePlay) active = null;
       scheduler.stop();

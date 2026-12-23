@@ -16,6 +16,7 @@
     "exportWav": "Als WAV exportieren",
     "save": "Speichern"
   },
+  "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
   "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format.",
   "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
   "messages": {

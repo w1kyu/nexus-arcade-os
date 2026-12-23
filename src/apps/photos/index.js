@@ -938,13 +938,11 @@ export async function mount(container, ctx, args = {}) {
         const item = await createPhotoItem(/** @type {Blob} */ (blob), openPath.split('/').pop() || 'Photo', openPath);
         photos.push(item);
         renderGallery();
-        openViewer(photos.indexOf(item)); // the scan below may have added others first
+        openViewer(photos.indexOf(item));
       })
-      .catch(() => {});
-  }
-
-  // Scan initial pictures
-  scanVfsPictures();
+      .catch(() => {})
+      .then(scanVfsPictures); // after it, or a picture from /Pictures appears twice
+  } else scanVfsPictures();
 
   container.append(root);
 

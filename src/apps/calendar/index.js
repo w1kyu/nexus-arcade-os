@@ -519,6 +519,7 @@ export async function mount(container, ctx, args = {}) {
           onClick: () => {
             const prev = new Date(year, month - 1, 1, 12, 0, 0, 0);
             state.miniMonthDate = formatLocalDate(prev);
+            ctx.window?.stateChanged();
             renderSidebar();
           },
         }),
@@ -529,6 +530,7 @@ export async function mount(container, ctx, args = {}) {
           onClick: () => {
             const next = new Date(year, month + 1, 1, 12, 0, 0, 0);
             state.miniMonthDate = formatLocalDate(next);
+            ctx.window?.stateChanged();
             renderSidebar();
           },
         }),

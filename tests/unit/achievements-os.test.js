@@ -6,6 +6,7 @@ import { ACHIEVEMENTS_STORE_SCHEMA, createAchievements } from '../../src/service
 import { populateDemoWorkspace } from '../../src/services/profiles/demo.js';
 import { createSettings, SETTINGS_STORE_SCHEMA } from '../../src/services/settings/settings.js';
 import { SYSTEM_SETTINGS } from '../../src/services/settings/system-settings.js';
+import { createKeyValue, KV_STORE_SCHEMA } from '../../src/services/storage/collections.js';
 import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
 import { META_STORE_SCHEMA } from '../../src/services/storage/migrations.js';
 import { createTipsService } from '../../src/services/tips/tips.js';
@@ -27,6 +28,7 @@ describe('OS-wide achievements, tips, demo workspace & changelog extraction', ()
     const db = await createIdbEngine().open('os-ach-db', {
       ...META_STORE_SCHEMA,
       ...ACHIEVEMENTS_STORE_SCHEMA,
+      ...KV_STORE_SCHEMA,
     });
     const bus = createEventBus();
     const log = createLogger();
@@ -41,7 +43,8 @@ describe('OS-wide achievements, tips, demo workspace & changelog extraction', ()
     }
     bus.emit('settings:changed', { scope: 'system', key: 'theme', value: 'synthwave' });
     bus.emit('settings:changed', { scope: 'system', key: 'doNotDisturb', value: true });
-    bus.emit('storage:changed', { scope: 'system:backup', key: 'lastAt' });
+    await createKeyValue({ db, scope: 'system:backup', bus }).set('lastAt', 1);
+    await createKeyValue({ db, scope: 'system:shell', bus }).set('session', {});
     bus.emit('easter-egg:konami', { at: Date.now() });
 
     // Unlocks are written to IndexedDB asynchronously: poll instead of a fixed wait (flaky under load).
@@ -55,9 +58,16 @@ describe('OS-wide achievements, tips, demo workspace & changelog extraction', ()
         expect(unlockedIds.has('backup_guardian')).toBe(true);
         expect(unlockedIds.has('konami_secret')).toBe(true);
         expect(unlockedIds.has('all_apps')).toBe(false);
+        expect(unlockedIds.has('widget_curator')).toBe(false); // no widget was touched
       },
       { timeout: 3000, interval: 20 },
     );
+
+    bus.emit('session:widgets-changed', { widgets: [] });
+    await vi.waitFor(async () => {
+      const curator = (await achievements.list('system')).find((a) => a.id === 'widget_curator');
+      expect(curator?.unlockedAt).toBeTruthy();
+    });
 
     const allStats = achievements.allStats();
     expect(allStats.system.appsLaunched).toBe(6);

@@ -110,14 +110,15 @@ export function connectOsAchievements({ bus, achievements, kv }) {
         void safe(achievements.unlock('system', 'focus_initiate'));
       }
     }),
-    bus.on('storage:changed', ({ scope, key }) => {
-      if (disposed) return;
+    bus.on('storage:kv-changed', ({ scope, key, remote }) => {
+      if (disposed || remote) return;
       if (scope === 'system:backup' && key === 'lastAt') {
         void safe(achievements.unlock('system', 'backup_guardian'));
       }
-      if (scope === 'system:shell' && key === 'session') {
-        void safe(achievements.unlock('system', 'widget_curator'));
-      }
+    }),
+    bus.on('session:widgets-changed', ({ remote }) => {
+      if (disposed || remote) return;
+      void safe(achievements.unlock('system', 'widget_curator'));
     }),
     bus.on('easter-egg:konami', () => {
       if (disposed) return;

@@ -35,5 +35,8 @@
   "delete": "Delete",
   "confirmDelete": "Are you sure you want to delete this habit and all its logs?",
   "noHabitsYet": "No habits tracked yet. Create your first habit!",
-  "openApp": "Open Habits"
+  "openApp": "Open Habits",
+  "noActivity": "No activity",
+  "unitPlaceholder": "e.g. min, glasses, pages",
+  "reminderBody": "Time for your habit"
 }

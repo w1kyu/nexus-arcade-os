@@ -70,15 +70,21 @@ export const terminal = {
 
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
-  'habits.new': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.habits', args: { action: 'new' } }),
+  'habits.new': (ctx) =>
+    ctx.commands.execute('shell.launchApp', {
+      appId: 'nexus.habits',
+      // An intent also reaches a window that is already open.
+      args: { intent: { action: 'open', type: 'application/x-nexus-habits', data: { action: 'new' } } },
+    }),
   'habits.check': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.habits' }),
 };
 
 /**
  * @param {HTMLElement} root
  * @param {import('../../kernel/types').AppContext} ctx
+ * @param {import('../../kernel/types').LaunchArgs} args
  */
-export async function mount(root, ctx) {
+export async function mount(root, ctx, args = {}) {
   const habitsCol = /** @type {import('../../kernel/types').Collection<HabitItem>} */ (
     ctx.storage.collection('habits')
   );
@@ -86,6 +92,22 @@ export async function mount(root, ctx) {
 
   const container = h('div', { class: 'nx-habits' });
   replace(root, container);
+
+  /** Replaces the reminder job of a habit. @param {HabitItem} habit @returns {Promise<HabitItem>} */
+  async function withReminder(habit) {
+    if (habit.schedulerJobId) await ctx.scheduler.cancel(habit.schedulerJobId);
+    if (!habit.reminderTime) return { ...habit, schedulerJobId: null };
+    const schedulerJobId = await ctx.scheduler.schedule({
+      title: habit.name,
+      body: ctx.i18n.t('reminderBody'),
+      at: new Date(`${formatLocalDate()}T${habit.reminderTime}:00`).getTime(),
+      rule:
+        habit.freq === 'weekdays'
+          ? { freq: 'weekly', byWeekday: habit.weekdays ?? [1, 2, 3, 4, 5] }
+          : { freq: 'daily' },
+    });
+    return { ...habit, schedulerJobId };
+  }
 
   async function render() {
     const habits = await habitsCol.all();
@@ -146,7 +168,7 @@ export async function mount(root, ctx) {
           h('div', {
             class: 'nx-heatmap-cell',
             dataset: { level: String(d.level) },
-            title: `${d.date}: ${d.count > 0 ? d.count : d.level === 1 ? 'Rest day' : 'No activity'}`,
+            title: `${d.date}: ${d.count > 0 ? d.count : d.level === 1 ? ctx.i18n.t('restDay') : ctx.i18n.t('noActivity')}`,
           }),
         );
 
@@ -249,6 +271,7 @@ export async function mount(root, ctx) {
                 title: ctx.i18n.t('deleteHabit'),
                 onClick: async () => {
                   if (confirm(ctx.i18n.t('confirmDelete'))) {
+                    if (habit.schedulerJobId) await ctx.scheduler.cancel(habit.schedulerJobId);
                     await habitsCol.delete(habit.id);
                     const habitLogs = logs.filter((l) => l.habitId === habit.id);
                     for (const l of habitLogs) {
@@ -355,7 +378,7 @@ export async function mount(root, ctx) {
       type: 'text',
       class: 'nx-input',
       value: unitVal,
-      placeholder: 'e.g. min, glasses, pages',
+      placeholder: ctx.i18n.t('unitPlaceholder'),
       style: { width: '100%' },
     });
     unitInput.addEventListener('input', (e) => {
@@ -446,7 +469,7 @@ export async function mount(root, ctx) {
               createdAt: existing?.createdAt ?? Date.now(),
               updatedAt: Date.now(),
             };
-            await habitsCol.put(habitItem);
+            await habitsCol.put(await withReminder(habitItem));
             return true;
           },
         },
@@ -456,5 +479,17 @@ export async function mount(root, ctx) {
 
   habitsCol.onChange(() => void render());
   logsCol.onChange(() => void render());
+  // Earlier versions stored the time of a reminder but never set it.
+  for (const habit of await habitsCol.all()) {
+    if (habit.reminderTime && !habit.schedulerJobId) await habitsCol.put(await withReminder(habit));
+  }
   await render();
+
+  /** @param {import('../../kernel/types').Intent} intent */
+  function onIntent({ data }) {
+    if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'new') showHabitModal();
+  }
+  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
+
+  return { onIntent, saveState: () => ({}) };
 }

@@ -314,3 +314,27 @@ it('Exams: an edit keeps the ticks with their topics, and deleted samples stay d
   await open('exams');
   await vi.waitFor(() => expect(host.textContent).toContain('No exams scheduled'));
 });
+
+it('Habits: a reminder is set, changed and removed with its habit', async () => {
+  await open('habits');
+  await system.commands.execute('habits.new'); // the window is already open
+  await fill(0, 'Read');
+  await fill(2, 'weekdays');
+  await fill(6, '08:30');
+  await save();
+  await vi.waitFor(async () => expect(await ctx.scheduler.list()).toHaveLength(1));
+  const [job] = await ctx.scheduler.list();
+  expect(job).toMatchObject({ title: 'Read', rule: { freq: 'weekly', byWeekday: [1, 2, 3, 4, 5] } });
+  const next = new Date(job.nextAt);
+  expect([next.getHours(), next.getMinutes(), next.getDay() % 6 > 0]).toEqual([8, 30, true]);
+
+  await click('Edit Habit');
+  await fill(0, 'Read more');
+  await save();
+  await vi.waitFor(async () => expect(await ctx.scheduler.list()).toMatchObject([{ title: 'Read more' }]));
+  vi.stubGlobal('confirm', () => true);
+  await vi.waitFor(() => expect(host.textContent).toContain('Read more'));
+  await click('Delete Habit');
+  await vi.waitFor(async () => expect(await all('habits')).toEqual([]));
+  expect(await ctx.scheduler.list()).toEqual([]);
+});

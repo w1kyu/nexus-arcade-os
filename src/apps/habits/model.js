@@ -107,13 +107,16 @@ export function computeHabitStreaks(habit, logs, now = new Date()) {
   let startCalc = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
   startCalc.setDate(startCalc.getDate() - 365);
 
+  // The rate counts from the first day of the habit, not from a year ago.
+  const firstDay = [formatLocalDate(new Date(habit.createdAt)), ...logMap.keys()].sort()[0];
+
   for (let i = 0; i <= 365; i++) {
     const dStr = formatLocalDate(startCalc);
     const isScheduled = isHabitScheduledForDate(habit, startCalc);
     const entry = logMap.get(dStr);
 
     if (isScheduled) {
-      scheduledDaysCount++;
+      if (dStr >= firstDay) scheduledDaysCount++;
       if (entry?.completed) {
         totalCompletions++;
         runningStreak++;

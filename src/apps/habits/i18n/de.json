@@ -35,5 +35,8 @@
   "delete": "Löschen",
   "confirmDelete": "Möchtest du diese Gewohnheit und alle Einträge wirklich löschen?",
   "noHabitsYet": "Noch keine Gewohnheiten vorhanden. Erstelle deine erste!",
-  "openApp": "Gewohnheiten öffnen"
+  "openApp": "Gewohnheiten öffnen",
+  "noActivity": "Keine Aktivität",
+  "unitPlaceholder": "z. B. min, Gläser, Seiten",
+  "reminderBody": "Zeit für deine Gewohnheit"
 }

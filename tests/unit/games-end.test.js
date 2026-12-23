@@ -60,12 +60,18 @@ describe('from the start to the end, twice', () => {
     ['racer', () => {}],
     ['2048', () => key(ARROWS[n++ % 4]), false],
   ])('%s', { timeout: 60_000 }, async (name, play, canPause = true) => {
-    // Each frame is 50 ms of the game and comes at once.
+    // Each frame is 50 ms of the game and comes only when the test asks: a free-running game can end during a wait.
     let now = 0;
+    let frameId = 0;
+    const frames = new Map();
     vi.spyOn(performance, 'now').mockImplementation(() => now);
-    vi.stubGlobal('requestAnimationFrame', (cb) => setImmediate(() => cb((now += 50))));
-    vi.stubGlobal('cancelAnimationFrame', clearImmediate);
-    const frame = () => new Promise((resolve) => setImmediate(resolve));
+    vi.stubGlobal('requestAnimationFrame', (cb) => (frames.set(++frameId, cb), frameId));
+    vi.stubGlobal('cancelAnimationFrame', (id) => frames.delete(id));
+    const frame = async () => {
+      now += 50;
+      for (const [id, cb] of [...frames]) if (frames.delete(id)) cb(now);
+      await new Promise((resolve) => setImmediate(resolve));
+    };
     const start = async () => {
       const id = await system.lifecycle.launch(`nexus.${name}`);
       await wait(20);
@@ -74,7 +80,8 @@ describe('from the start to the end, twice', () => {
     };
     const pause = async () => {
       key('Escape');
-      await vi.waitFor(() => expect(at('game-pause')).not.toBeNull());
+      for (let i = 0; i < 5 && !at('game-pause'); i++) await frame(); // some games read keys once per frame
+      expect(at('game-pause')).not.toBeNull();
     };
     const playToEnd = async () => {
       for (let i = 0; i < 60_000 && !at('game-over'); i++) {

@@ -332,6 +332,7 @@ describe('Calendar', () => {
       await vi.waitFor(() => expect(day('2026-05-06')).toBeTruthy());
       day('2026-05-06').click();
       type('lecture');
+      const schedule = vi.spyOn(ctx.scheduler, 'schedule');
       const pointer = (kind, clientY) => new MouseEvent(kind, { bubbles: true, button: 0, clientY });
       const moved = day('2026-05-07');
       moved.dispatchEvent(pointer('pointerdown', 0));
@@ -345,7 +346,8 @@ describe('Calendar', () => {
         }),
       );
       // Both changes set the reminders: once each, with the new title.
-      await new Promise((r) => setTimeout(r, 300));
+      await vi.waitFor(() => expect(schedule).toHaveBeenCalledTimes(6));
+      await Promise.all(schedule.mock.results.map((call) => call.value));
       const jobs = (await ctx.scheduler.list()).filter((job) => job.args.args.selectEventId === 'series');
       expect(jobs.map((job) => job.title)).toEqual(['lecture', 'lecture', 'lecture']);
     });

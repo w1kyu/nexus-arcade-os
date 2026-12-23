@@ -51,15 +51,17 @@ async function syncEventReminders(ctx, ev) {
       const at = new Date(`${occ.startDate}T${occ.startTime}`);
       return at.setMinutes(at.getMinutes() - mins); // on the clock, as the rules of the scheduler
     };
+    const hasDays = rec?.byDay || rec?.byMonthDay;
     /** The scheduler rings on the last day of a month without the 31st; those months have no event. */
     const sameDay = (/** @type {ExpandedOccurrence} */ occ) => {
       const day = parseLocalDate(occ.startDate);
       const month = new Date(fireAt(occ)).getMonth();
       return (
-        rec?.freq === 'daily' ||
         rec?.freq === 'weekly' ||
-        (!rec?.byDay && month === day.getMonth() && day.getDate() <= 28) ||
-        (!rec?.byDay && rec?.freq === 'yearly' && month !== 1)
+        (!hasDays &&
+          (rec?.freq === 'daily' ||
+            (month === day.getMonth() && day.getDate() <= 28) ||
+            (rec?.freq === 'yearly' && month !== 1)))
       );
     };
     /** @type {Map<string, ExpandedOccurrence[]>} */
@@ -854,9 +856,24 @@ export async function mount(container, ctx, args = {}) {
 
   /** @param {string} path */
   async function importICS(path) {
+    /** One line for each kind of problem. @param {import('./model.js').ICSProblem[]} problems */
+    const problemLines = (problems) =>
+      Object.entries({
+        rule: 'importRules',
+        date: 'importDates',
+        cancelled: 'importCancelled',
+        zone: 'importZones',
+        alarm: 'importReminders',
+      }).flatMap(([kind, key]) => {
+        const names = [...new Set(problems.filter((problem) => problem.kind === kind).map(({ name }) => name))];
+        const more = names.length > 5 ? ` +${names.length - 5}` : '';
+        return names.length ? [t(key, { names: names.slice(0, 5).join(', ') + more })] : [];
+      });
     try {
       const text = await ctx.fs.readText(path);
-      const imported = parseICS(text, 'personal');
+      /** @type {import('./model.js').ICSProblem[]} */
+      const problems = [];
+      const imported = parseICS(text, 'personal', problems);
       if (!imported.length && !/^BEGIN:VCALENDAR/im.test(text)) throw new Error('Not a calendar file');
       for (const ev of imported) {
         const known = await eventsCol.get(ev.id);
@@ -869,7 +886,10 @@ export async function mount(container, ctx, args = {}) {
         if (known || [ev, ...occurrences].some((part) => part.reminders?.length)) await syncEventReminders(ctx, ev);
       }
       events = await eventsCol.all();
-      ctx.notify({ title: t('appTitle'), body: t('importedCount', { count: imported.length }) });
+      const count = t('importedCount', { count: imported.length });
+      if (problems.length)
+        void ctx.dialog.alert([count, ...problemLines(problems)].join('\n'), { title: t('importICS') });
+      else ctx.notify({ title: t('appTitle'), body: count });
     } catch (error) {
       ctx.log.warn('Could not import the file', error);
       void ctx.dialog.alert(t('openFailed', { name: path.split('/').pop() }));

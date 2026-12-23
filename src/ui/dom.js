@@ -134,6 +134,25 @@ export function replace(el, ...children) {
 }
 
 /**
+ * Like `replace` for a list that can have thousands of rows: shows the first 200 (or `shown`), and as many
+ * again each time `scroller` comes near its end.
+ * @template T
+ * @param {HTMLElement} scroller @param {Element} el @param {T[]} items @param {(item: T) => Node} row
+ * @param {number} [shown]
+ */
+export function replaceLong(scroller, el, items, row, shown = 0) {
+  el.replaceChildren(...items.slice(0, Math.max(200, shown)).map(row));
+  let last = el.lastChild;
+  scroller.onscroll = () => {
+    const count = el.childNodes.length;
+    if (el.lastChild !== last || count >= items.length) return; // the list shows something else, or everything
+    if (scroller.scrollHeight - scroller.scrollTop > scroller.clientHeight * 3) return;
+    el.append(...items.slice(count, count * 2).map(row));
+    last = el.lastChild;
+  };
+}
+
+/**
  * Like `replace` for a list of buttons: the keyboard focus stays on the button with the same `data-key`,
  * or goes to the one in its place when it has no key or is gone.
  * @param {Element} el @param {...(Node | string)} children

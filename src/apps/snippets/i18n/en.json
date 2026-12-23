@@ -26,6 +26,8 @@
   "messages": {
     "selectSnippet": "Select a snippet from the list or create a new one.",
     "deleted": "Snippet deleted",
-    "saved": "Snippet saved"
+    "saved": "Snippet saved",
+    "imported": "{count} snippets imported",
+    "importFailed": "This file has no snippets that can be imported."
   }
 }

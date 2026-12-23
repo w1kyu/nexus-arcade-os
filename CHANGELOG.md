@@ -83,6 +83,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Buttons that did nothing work: the filters of Bookmarks, the number pad and the bit buttons of Calculator, the search and the tabs of Clipboard, the swap button of Converter and the entry list of Vault. Text that a dialog should start with is in its text field.
 - The dialogs of Habits, Budget, Bookmarks and Vault open with their fields and save. Before, New Habit, New Account, New Transaction, New Bookmark and others showed an empty dialog, so nothing could be added. Editing an exam or a flashcard opens the dialog again.
 - Password Vault: a new entry no longer overwrites the first entry in the list. Before, New Entry opened the first entry, and Save replaced it. The search keeps its focus and what you typed in the editor, one-time codes refresh, website addresses without https:// open, and Generate Password and Lock Vault in the command palette work. The strength shown for a passphrase is now the real one (21 bits, not about 130).
+- Snippets: new, changed, deleted and imported snippets are stored. Before, nothing was saved, and the three samples came back after every reload. `snippet <name>` in the terminal finds a snippet, New Code Snippet makes one, and several windows show the same list.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

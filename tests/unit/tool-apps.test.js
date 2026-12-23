@@ -62,6 +62,24 @@ describe('PDF Tools', () => {
     expect(again.host.querySelectorAll('.nx-pdf-page-card')).toHaveLength(2);
   });
 
+  it('Save next to the pages writes the pages, not the PDF that was opened after them', async () => {
+    await system.vfs.writeFile(`${dir}/a.png`, 'image');
+    await system.vfs.writeFile(`${dir}/other.pdf`, 'other');
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(`data:image/jpeg;base64,${btoa('jpeg')}`);
+    const { host, ctx, result } = await open('nexus.pdf', { path: `${dir}/a.png` });
+    await vi.waitFor(() => expect(names(result.saveState())).toEqual(['a.png']));
+    vi.spyOn(ctx.dialog, 'openFile').mockResolvedValue(`${dir}/other.pdf`);
+    vi.spyOn(ctx.dialog, 'saveFile').mockResolvedValue(`${dir}/out.pdf`);
+    const press = (name) =>
+      [...host.querySelectorAll('button')].find((b) => name.test(b.textContent || b.title)).click();
+    press(/Open/);
+    await vi.waitFor(() => expect(host.querySelector('.nx-pdf-viewer-container').style.display).toBe('flex'));
+    press(/Combiner/);
+    press(/Save/);
+    await vi.waitFor(async () => expect(await system.vfs.exists(`${dir}/out.pdf`)).toBe(true));
+    expect((await system.vfs.readText(`${dir}/out.pdf`)).slice(0, 5)).toBe('%PDF-');
+  });
+
   it('says that a file is not an image', async () => {
     const alert = vi.fn();
     vi.stubGlobal('alert', alert);
@@ -210,6 +228,27 @@ describe('CS labs', () => {
     press(again.host, 'Nexus-8 CPU Simulator');
     expect(again.host.querySelector('textarea').value).toBe('HLT');
     expect(await again.result.canClose()).toBe(false);
+  });
+
+  it('Automata asks before a regular expression replaces the changed machine', async () => {
+    const { host, result } = await open('nexus.automata');
+    const convert = [...host.querySelectorAll('select')].find((s) => s.querySelector('[value="regexToNfa"]'));
+    const run = async (value) => {
+      convert.value = value;
+      convert.dispatchEvent(new Event('change'));
+      await vi.waitFor(() => expect(convert.selectedIndex).toBe(0));
+    };
+    vi.stubGlobal('prompt', () => 'ab');
+    await run('complement');
+    const before = structuredClone(result.saveState().work);
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    await run('regexToNfa');
+    expect(confirm).toHaveBeenCalled();
+    expect(result.saveState().work).toEqual(before);
+    confirm.mockReturnValue(true);
+    await run('regexToNfa');
+    expect(result.saveState().work).not.toEqual(before);
   });
 
   it('Graph Lab says that a DOT text is not a graph and keeps the graph', async () => {
@@ -440,6 +479,26 @@ describe('Paint', () => {
     expect(result.saveState().paintDoc).toBeNull();
   });
 
+  it('goes back two steps after two quick clicks, and forward again', async () => {
+    const { host, result } = await open('nexus.paint');
+    const width = () => JSON.parse(result.saveState().paintDoc).width;
+    for (const next of [400, 200]) {
+      button(host, 'Resize Canvas...').click();
+      const modal = await vi.waitFor(() => document.querySelector('.nx-modal') ?? expect.fail());
+      modal.querySelector('input').value = String(next);
+      button(modal, 'Resize').click();
+      await vi.waitFor(() => expect(width()).toBe(next));
+      await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
+    }
+    button(host, 'Undo').click();
+    button(host, 'Undo').click();
+    await vi.waitFor(() => expect(width()).toBe(800));
+    for (const expected of [400, 200]) {
+      button(host, 'Redo').click();
+      await vi.waitFor(() => expect(width()).toBe(expected));
+    }
+  });
+
   it('does not draw after a click with the bucket', async () => {
     const lineTo = vi.fn();
     const context = document.createElement('canvas').getContext('2d');
@@ -486,8 +545,14 @@ describe('HTTP Client', () => {
     button(host, 'Send').click();
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(String(fetch.mock.calls[0][0])).toContain('https://api.example/items?limit=3');
+    const headers = host.querySelector('textarea[placeholder^="Headers"]');
+    const token = host.querySelector('input[placeholder^="Bearer"]');
+    headers.value = 'X-Secret: 1';
+    token.value = 'my-token';
     button(host, 'New Request').click();
     expect(url.value).toBe('');
+    expect(headers.value).not.toContain('X-Secret');
+    expect(token.value).not.toBe('my-token');
   });
 });
 

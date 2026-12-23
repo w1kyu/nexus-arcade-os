@@ -888,19 +888,19 @@ export async function mount(container, ctx, args) {
     updateStatus(true);
   }
 
-  function undoAction() {
-    const prev = undoStack.pop();
-    if (!prev) return;
-    redoStack.push(snapshot());
-    void restoreHistory(prev);
+  /** The step that still loads its images: the next one starts from its result. */
+  let historyStep = Promise.resolve();
+  /** @param {string[]} from @param {string[]} to */
+  function stepHistory(from, to) {
+    historyStep = historyStep.then(async () => {
+      const state = from.pop();
+      if (!state) return;
+      to.push(snapshot());
+      await restoreHistory(state);
+    });
   }
-
-  function redoAction() {
-    const next = redoStack.pop();
-    if (!next) return;
-    undoStack.push(snapshot());
-    void restoreHistory(next);
-  }
+  const undoAction = () => stepHistory(undoStack, redoStack);
+  const redoAction = () => stepHistory(redoStack, undoStack);
 
   /** @param {string} src */
   async function loadImage(src) {

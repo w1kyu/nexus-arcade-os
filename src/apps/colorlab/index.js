@@ -657,7 +657,7 @@ export async function mount(container, ctx) {
           const blob = new Blob([bytes]);
           const img = new Image();
           img.src = URL.createObjectURL(blob);
-          await img.decode();
+          await img.decode().finally(() => URL.revokeObjectURL(img.src));
 
           imgPreviewCanvas.style.display = 'block';
           const cCtx = imgPreviewCanvas.getContext('2d');

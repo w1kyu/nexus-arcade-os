@@ -378,6 +378,96 @@ it('Flashcards: deleted samples stay deleted, an edit keeps the tags, two quick 
   expect((await all('cards')).filter((c) => c.fsrs.reps)).toHaveLength(1);
 });
 
+/** Opens Flashcards with only these cards, as an older version stored them, and starts a session. */
+async function study(/** @type {any[]} */ ...cards) {
+  await open('flashcards');
+  const [deck] = await all('decks');
+  const [sample] = await all('cards');
+  for (const c of await all('cards')) await ctx.storage.collection('cards').delete(c.id);
+  for (const [i, c] of cards.entries()) {
+    await ctx.storage.collection('cards').put({ ...sample, id: `c${i}`, deckId: deck.id, back: '', ...c });
+  }
+  await close();
+  await open('flashcards');
+  await click('Start Review');
+}
+const face = (nth = 0) => host.querySelectorAll('.nx-fc-card-face')[nth]?.textContent;
+const rate = (name) =>
+  vi.waitFor(() => {
+    const found = [...host.querySelectorAll('button')].find((b) => b.textContent?.startsWith(name));
+    if (!found) throw new Error(`no rating ${name}`);
+    found.click();
+  });
+
+it('Flashcards: a reversed card asks both sides, a cloze card asks each number', async () => {
+  await study(
+    { type: 'reversed', front: 'cell', back: 'Zelle' },
+    { type: 'cloze', front: 'The {{c1::sun}} and the {{c3::moon}}' },
+  );
+  for (const [front, back] of [
+    ['cell', 'Zelle'],
+    ['Zelle', 'cell'],
+    ['The [ ... ] and the moon', 'The sun and the moon'],
+    ['The sun and the [ ... ]', 'The sun and the moon'],
+  ]) {
+    await vi.waitFor(() => expect(face()?.trim()).toBe(front));
+    await click('Flip Card (Space)');
+    await vi.waitFor(() => expect(face(1)?.trim()).toBe(back));
+    await rate(front === 'Zelle' ? 'Again' : 'Good');
+  }
+  // Each side has its own schedule, and the first one stays where older versions stored it.
+  await vi.waitFor(async () =>
+    expect(await all('cards')).toMatchObject([
+      { fsrs: { state: 'review', reps: 1 }, sides: { 2: { state: 'learning', reps: 1 } } },
+      { fsrs: { state: 'review', reps: 1 }, sides: { 3: { state: 'review', reps: 1 } } },
+    ]),
+  );
+});
+
+it('Flashcards: "Type the Answer" compares the typed answer', async () => {
+  await study(
+    { type: 'type_answer', front: 'cell', back: 'Zelle' },
+    { type: 'type_answer', front: 'sun', back: 'Sonne' },
+  );
+  expect(document.activeElement?.tagName).toBe('INPUT');
+  await fill(0, ' zelle ', () => host.querySelector('.nx-fc-study-box'));
+  await click('Check Answer');
+  await vi.waitFor(() => expect(host.querySelector('.nx-fc-study-box')?.textContent).toContain('Correct!'));
+  await rate('Good');
+  await vi.waitFor(() => expect(face()?.trim()).toBe('sun'));
+  await fill(0, 'Mond', () => host.querySelector('.nx-fc-study-box'));
+  await click('Check Answer');
+  await vi.waitFor(() => expect(host.querySelector('.nx-fc-study-box')?.textContent).toContain('Incorrect: Mond'));
+});
+
+it('Flashcards: the daily limits hold for the whole day', async () => {
+  const learned = { reps: 3, lapses: 0, stability: 3, difficulty: 5, lastReviewed: 1, due: 1 };
+  await study(
+    ...Array.from({ length: 7 }, (_, i) => ({ type: 'basic', front: `new ${i}`, back: 'x' })),
+    ...Array.from({ length: 12 }, (_, i) => ({ front: `old ${i}`, back: 'x', fsrs: { ...learned, state: 'review' } })),
+    { front: 'again', back: 'x', fsrs: { ...learned, state: 'relearning' } }, // a lapse always comes back
+  );
+  await click('Close');
+  await ctx.settings.set('dailyNewLimit', 5);
+  await ctx.settings.set('dailyReviewLimit', 10);
+  await click('Start Review');
+  await vi.waitFor(() => expect(host.textContent).toContain('1 / 16'));
+  await click('Flip Card (Space)');
+  await rate('Good');
+  await vi.waitFor(() => expect(host.textContent).toContain('2 / 16'));
+
+  await close();
+  await open('flashcards');
+  await click('Start Review');
+  await vi.waitFor(() => expect(host.textContent).toContain('1 / 15')); // 4 new, 10 reviews, 1 lapse
+  await click('Flip Card (Space)');
+  await rate('Good');
+  await click('Undo Answer'); // gives the new card back
+  await click('Close');
+  await click('Start Review');
+  await vi.waitFor(() => expect(host.textContent).toContain('1 / 15'));
+});
+
 it('Exams: an edit keeps the ticks with their topics, and deleted samples stay deleted', async () => {
   await open('exams');
   const [exam, other] = await all('exams');

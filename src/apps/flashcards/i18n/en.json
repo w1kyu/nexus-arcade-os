@@ -51,6 +51,7 @@
   "delete": "Delete",
   "confirmDelete": "Are you sure you want to delete this deck and all its cards?",
   "noCardsDue": "Congratulations! No cards are due for review right now.",
+  "limitReached": "You reached the daily limit. The other cards wait until tomorrow. You can change the limit in the settings of this app.",
   "sessionComplete": "Session complete!",
   "openFailed": "“{name}” cannot be opened. The file is damaged or has another format.",
   "importedCards": "Imported {count} cards into “{name}”.",

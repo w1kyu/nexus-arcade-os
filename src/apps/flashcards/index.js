@@ -1,18 +1,22 @@
 // @ts-check
 // Nexus Flashcards: decks & subdecks, Markdown + KaTeX math, cloze deletion,
 // FSRS spaced repetition, keyboard-only study, CSV & Anki .apkg import.
+import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdownInto } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
 import { createNewCardFSRS, nextIntervalDays, scheduleCard } from './fsrs.js';
 import {
+  cardSides,
   computeDeckStudyCounts,
   exportCardsToCSV,
+  getSchedule,
   importAnkiApkg,
   parseCardsCSV,
   renderClozeBack,
   renderClozeFront,
+  setSchedule,
 } from './model.js';
 import './styles.css';
 
@@ -90,16 +94,34 @@ export async function mount(container, ctx, args = {}) {
 
   // Study session state
   let isStudying = false;
-  /** @type {Flashcard[]} */
+  /** @type {{ card: Flashcard, side: number }[]} */
   let studyQueue = [];
   let currentCardIndex = 0;
   let isFlipped = false;
-  /** @type {{ card: Flashcard, prevFSRS: import('./fsrs.js').FSRSCardData } | null} */
+  let typedAnswer = '';
+  /** @type {{ card: Flashcard, side: number, prevFSRS: import('./fsrs.js').FSRSCardData } | null} */
   let lastUndo = null;
+  /** How many new cards and reviews were rated on `date`, for the daily limits. */
+  let studied = { date: '', new: 0, review: 0 };
+
+  function studiedToday() {
+    const date = formatLocalDate();
+    if (studied.date !== date) studied = { date, new: 0, review: 0 };
+    return studied;
+  }
+
+  /** @param {import('./fsrs.js').CardState} state  before the rating @param {1 | -1} by */
+  function countStudied(state, by) {
+    if (state !== 'new' && state !== 'review') return; // learning steps have no limit
+    const today = studiedToday();
+    today[state] = Math.max(0, today[state] + by);
+    void ctx.storage.kv.set('studied', today);
+  }
 
   async function loadData() {
     decks = await decksCol.all();
     cards = await cardsCol.all();
+    studied = await ctx.storage.kv.get('studied', studied);
 
     if (!decks.length) {
       const defaultDeck = {
@@ -228,6 +250,7 @@ export async function mount(container, ctx, args = {}) {
     frame.setSidebar(sidebar);
     frame.setContent(main);
     root.append(frame.root);
+    /** @type {HTMLElement | null} */ (root.querySelector('.nx-fc-study-box .nx-input'))?.focus();
   }
 
   function renderDeckManager(main) {
@@ -328,25 +351,38 @@ export async function mount(container, ctx, args = {}) {
     const deckCards = cards.filter((c) => c.deckId === curDeck.id);
     const now = Date.now();
 
-    if (cram) {
-      studyQueue = [...deckCards];
-    } else {
-      studyQueue = deckCards.filter((c) => c.fsrs.state === 'new' || c.fsrs.due <= now);
+    studyQueue = deckCards.flatMap((card) => cardSides(card).map((side) => ({ card, side })));
+    let isLimited = false;
+    if (!cram) {
+      const today = studiedToday();
+      const left = {
+        new: Number(ctx.settings.get('dailyNewLimit')) - today.new,
+        review: Number(ctx.settings.get('dailyReviewLimit')) - today.review,
+      };
+      studyQueue = studyQueue.filter(({ card, side }) => {
+        const { state, due } = getSchedule(card, side);
+        if (state !== 'new' && due > now) return false;
+        if (state !== 'new' && state !== 'review') return true; // learning steps have no limit
+        if (left[state]-- > 0) return true;
+        isLimited = true;
+        return false;
+      });
     }
 
     if (!studyQueue.length) {
-      ctx.notify({ title: t('appTitle'), body: t('noCardsDue') });
+      ctx.notify({ title: t('appTitle'), body: t(isLimited ? 'limitReached' : 'noCardsDue') });
       return;
     }
 
     currentCardIndex = 0;
     isFlipped = false;
+    typedAnswer = '';
     isStudying = true;
     render();
   }
 
   function renderStudySession(main) {
-    const card = studyQueue[currentCardIndex];
+    const { card, side } = studyQueue[currentCardIndex];
     const progressText = `${currentCardIndex + 1} / ${studyQueue.length}`;
 
     const toolbar = h(
@@ -362,9 +398,11 @@ export async function mount(container, ctx, args = {}) {
               icon: 'undo',
               onClick: () => {
                 if (lastUndo) {
-                  lastUndo.card.fsrs = lastUndo.prevFSRS;
+                  setSchedule(lastUndo.card, lastUndo.side, lastUndo.prevFSRS);
+                  countStudied(lastUndo.prevFSRS.state, -1);
                   void cardsCol.put(lastUndo.card);
                   currentCardIndex = Math.max(0, currentCardIndex - 1);
+                  typedAnswer = '';
                   lastUndo = null;
                   render();
                 }
@@ -396,14 +434,15 @@ export async function mount(container, ctx, args = {}) {
     });
 
     const frontFace = h('div', { class: 'nx-fc-card-face nx-markdown' });
-    const frontText = card.type === 'cloze' ? renderClozeFront(card.front) : card.front;
+    const isTurned = card.type === 'reversed' && side === 2;
+    const frontText = card.type === 'cloze' ? renderClozeFront(card.front, side) : isTurned ? card.back : card.front;
     void renderMarkdownInto(frontFace, frontText);
     cardContainer.append(frontFace);
 
     if (isFlipped) {
       cardContainer.append(h('div', { class: 'nx-fc-divider' }));
       const backFace = h('div', { class: 'nx-fc-card-face nx-markdown' });
-      const backText = card.type === 'cloze' ? renderClozeBack(card.front) : card.back;
+      const backText = card.type === 'cloze' ? renderClozeBack(card.front, side) : isTurned ? card.front : card.back;
       void renderMarkdownInto(backFace, backText);
       cardContainer.append(backFace);
     }
@@ -412,11 +451,17 @@ export async function mount(container, ctx, args = {}) {
 
     // Rating buttons bar if flipped
     if (isFlipped) {
+      if (typedAnswer) {
+        const plain = (/** @type {string} */ s) => s.trim().toLowerCase();
+        const isCorrect = plain(typedAnswer) === plain(card.answer ?? card.back);
+        const verdict = isCorrect ? t('answerCorrect') : `${t('answerIncorrect')}: ${typedAnswer}`;
+        studyBox.append(h('strong', { role: 'status', text: verdict }));
+      }
       const ratingBar = h('div', { class: 'nx-fc-rating-bar' });
 
       for (let r = 1; r <= 4; r++) {
         const rating = /** @type {import('./fsrs.js').Rating} */ (r);
-        const previewNext = scheduleCard({ ...card.fsrs }, rating);
+        const previewNext = scheduleCard(getSchedule(card, side), rating);
         const labelKey = rating === 1 ? 'again' : rating === 2 ? 'hard' : rating === 3 ? 'good' : 'easy';
         const ivl = nextIntervalDays(previewNext.stability);
 
@@ -433,6 +478,17 @@ export async function mount(container, ctx, args = {}) {
         ratingBar.append(btn);
       }
       studyBox.append(ratingBar);
+    } else if (card.type === 'type_answer') {
+      const input = h('input', { class: 'nx-input', placeholder: t('yourAnswer'), 'aria-label': t('yourAnswer') });
+      const check = () => {
+        typedAnswer = input.value.trim();
+        isFlipped = true;
+        render();
+      };
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing) check();
+      });
+      studyBox.append(input, button({ label: t('checkAnswer'), variant: 'primary', onClick: check }));
     } else {
       studyBox.append(
         button({
@@ -452,15 +508,18 @@ export async function mount(container, ctx, args = {}) {
 
   async function handleCardRating(/** @type {import('./fsrs.js').Rating} */ rating) {
     if (!isFlipped) return; // a second click before the next card is drawn
-    const card = studyQueue[currentCardIndex];
-    lastUndo = { card, prevFSRS: { ...card.fsrs } };
+    const { card, side } = studyQueue[currentCardIndex];
+    const prevFSRS = getSchedule(card, side);
+    lastUndo = { card, side, prevFSRS };
 
-    card.fsrs = scheduleCard(card.fsrs, rating);
+    setSchedule(card, side, scheduleCard(prevFSRS, rating));
+    countStudied(prevFSRS.state, 1);
     card.updatedAt = Date.now();
 
     // Before the save: a second quick key press must not rate the same card again.
     currentCardIndex++;
     isFlipped = false;
+    typedAnswer = '';
     if (currentCardIndex >= studyQueue.length) isStudying = false;
     await cardsCol.put(card);
     if (!isStudying) ctx.notify({ title: t('appTitle'), body: t('sessionComplete') });

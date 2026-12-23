@@ -127,6 +127,7 @@
     overflow-wrap: anywhere;
   }
   & time {
+    display: block;
     color: var(--text-3);
     font-size: var(--text-xs);
   }

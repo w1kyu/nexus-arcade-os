@@ -88,6 +88,11 @@ export function createLauncher(shell) {
     previousFocus?.focus?.({ preventScroll: true });
   }
 
+  const setPinned = (/** @type {string[]} */ pinned) => {
+    session.setPinned(pinned);
+    void render(); // the list has a "Pinned" part
+  };
+
   /** @param {import('../../kernel/types').AppManifest} m */
   const tile = (m) => {
     const el = h(
@@ -109,9 +114,9 @@ export function createLauncher(shell) {
           ? {
               label: t('shell.unpin'),
               icon: 'pin-off',
-              run: () => session.setPinned(session.data.pinned.filter((id) => id !== m.id)),
+              run: () => setPinned(session.data.pinned.filter((id) => id !== m.id)),
             }
-          : { label: t('shell.pin'), icon: 'pin', run: () => session.setPinned([...session.data.pinned, m.id]) },
+          : { label: t('shell.pin'), icon: 'pin', run: () => setPinned([...session.data.pinned, m.id]) },
         { label: t('launcher.addToDesktop'), icon: 'monitor', run: () => void shell.ui.desktop?.addShortcut(m.id) },
       ];
     });
@@ -164,7 +169,7 @@ export function createLauncher(shell) {
       replace(body, h('div', { class: 'nx-launcher-grid' }, ...list.map(tile)));
       return;
     }
-    replace(
+    replaceKeepFocus(
       body,
       ...[
         section(

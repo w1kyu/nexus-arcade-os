@@ -6,6 +6,7 @@ import { h, icon, released, replace, replaceKeepFocus } from '../ui/dom.js';
 import { openMenu } from '../ui/menu.js';
 import { openPopover } from '../ui/overlay.js';
 import { appName } from './util.js';
+import { firstDayOfWeek } from './widgets/builtin/calendar.js';
 import './topbar.css';
 
 /** @param {import('./shell.js').ShellContext} shell */
@@ -258,6 +259,9 @@ export function createTopBar(shell) {
     renderBell();
     renderClock();
     launcherBtn.setAttribute('aria-label', t('shell.launcher'));
+    launcherBtn.dataset.tooltip = t('shell.launcher');
+    workspaces.setAttribute('aria-label', t('shell.workspaces'));
+    profileBtn.setAttribute('aria-label', t('shell.profileMenu'));
   };
   for (const type of ['window:focused', 'window:closed', 'window:opened', 'app:focused', 'app:blurred'])
     sys.bus.on(type, renderActive);
@@ -290,8 +294,7 @@ function calendar(sys) {
     view = new Date(view.getFullYear(), view.getMonth() + delta, 1);
     render();
   };
-  // Week starts on Monday for German, Sunday for English (as the locales expect).
-  const firstDay = () => (sys.i18n.locale === 'de' ? 1 : 0);
+  const firstDay = () => firstDayOfWeek(sys.i18n.region ?? sys.i18n.locale) % 7; // 0 = Sunday
   function render() {
     title.textContent = sys.i18n.format.date(view, { month: 'long', year: 'numeric' });
     const cells = [];

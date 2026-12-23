@@ -103,4 +103,17 @@ describe('notification center', () => {
     await vi.waitFor(() => expect(tile.isConnected).toBe(false));
     expect(/** @type {HTMLElement} */ (document.activeElement).dataset.tile).toBe('mute');
   });
+
+  it('names the music buttons and keeps the keyboard on them', async () => {
+    const engine = { currentTrack: { title: 'Song' }, isPlaying: false, togglePlay: () => (engine.isPlaying = true) };
+    vi.stubGlobal('__nexus_music_engine', engine);
+    tab(await open()).center.open();
+    const button = (/** @type {string} */ name) =>
+      /** @type {HTMLElement} */ (document.querySelector(`.nx-qs-media [aria-label="center.${name}"]`));
+    expect(button('next')).toBeTruthy();
+    button('play').focus();
+    button('play').click();
+    expect(document.activeElement).toBe(button('pause'));
+    vi.unstubAllGlobals();
+  });
 });

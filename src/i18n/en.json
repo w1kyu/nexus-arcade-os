@@ -272,7 +272,10 @@
     "away": "While you were away",
     "system": "Nexus",
     "clearGroup": "Clear {group}",
-    "clear": "Clear"
+    "clear": "Clear",
+    "play": "Play",
+    "pause": "Pause",
+    "next": "Next track"
   },
   "personalize": {
     "tab": {

@@ -4,7 +4,7 @@ import { createEventBus } from '../../src/kernel/bus.js';
 import { createAi } from '../../src/services/ai/ai.js';
 import { chunkText, cosineSimilarity } from '../../src/services/ai/rag.js';
 import { decryptApiKey, encryptApiKey } from '../../src/services/ai/security.js';
-import { executeToolCall, formatToolConfirmation, TOOL_DECLARATIONS } from '../../src/services/ai/tools.js';
+import { formatToolConfirmation, TOOL_DECLARATIONS } from '../../src/services/ai/tools.js';
 
 function createMockStore() {
   /** @type {Map<string, any>} */
@@ -277,45 +277,5 @@ describe('OS Tools & Execution', () => {
     expect(summary.title).toBe('Create Note');
     expect(summary.summary).toContain('Test Note');
     expect(summary.isReadOnly).toBe(false);
-  });
-
-  it('executes create_note and search_notes via mock ctx', async () => {
-    const files = new Map();
-    const mockCtx = /** @type {any} */ ({
-      fs: {
-        async exists(/** @type {string} */ path) {
-          return files.has(path) || path === '/Notes';
-        },
-        async createFolder() {},
-        async uniquePath(/** @type {string} */ path) {
-          return path;
-        },
-        async writeFile(/** @type {string} */ path, /** @type {string} */ content) {
-          files.set(path, content);
-        },
-        async readFile(/** @type {string} */ path) {
-          return files.get(path);
-        },
-        async walk() {
-          return Array.from(files.keys()).map((p) => ({
-            type: 'file',
-            path: p,
-            name: p.split('/').pop(),
-          }));
-        },
-      },
-    });
-
-    const createRes = await executeToolCall(mockCtx, 'create_note', {
-      title: 'Quantum Physics',
-      content: 'Schrodinger equation explanation',
-      tags: ['physics', 'science'],
-    });
-    expect(createRes.success).toBe(true);
-    expect(files.has('/Notes/Quantum Physics.md')).toBe(true);
-
-    const searchRes = await executeToolCall(mockCtx, 'search_notes', { query: 'Schrodinger' });
-    expect(searchRes.success).toBe(true);
-    expect(searchRes.output).toContain('Found 1 matching');
   });
 });

@@ -192,7 +192,7 @@ export const ai = {
             btn.disabled = true;
             btn.textContent = 'Indexing...';
             try {
-              const res = await aiService.rag.indexFolder(pc.ctx.fs, '/Notes');
+              const res = await aiService.rag.indexFolder(pc.ctx.fs, `${pc.ctx.fs.home}/Documents/Notes`);
               pc.toast(`Indexed ${res.indexedDocs} notes (${res.indexedChunks} chunks)`);
             } catch (err) {
               const error = /** @type {Error} */ (err);

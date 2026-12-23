@@ -35,7 +35,8 @@ const cityOf = (zone) => zone.slice(zone.lastIndexOf('/') + 1).replaceAll('_', '
  */
 export function mount(container, ctx, shell) {
   const { t } = shell;
-  const locale = shell.system().i18n.locale;
+  const { i18n } = shell.system();
+  const locale = i18n.region ?? i18n.locale;
   container.classList.add('nx-wclock');
 
   const zones = () =>

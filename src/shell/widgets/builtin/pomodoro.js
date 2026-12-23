@@ -2,7 +2,7 @@
 // Pomodoro widget: focus and break phases. The running state lives in the widget's config (end
 // time), so it survives a reload; the end of a phase is a scheduler job, so the notification
 // arrives even when the widget isn't on screen.
-import { h, icon, replace } from '../../../ui/dom.js';
+import { h, icon, replaceKeepFocus } from '../../../ui/dom.js';
 
 /**
  * @typedef {object} PomodoroState
@@ -91,7 +91,7 @@ export function mount(container, ctx, shell) {
     const ss = String(Math.floor((ms % 60_000) / 1000)).padStart(2, '0');
     const running = s.endAt !== null;
     const ring = 2 * Math.PI * 44;
-    replace(
+    replaceKeepFocus(
       container,
       h('div', {
         class: `nx-wpomo-ring is-${s.phase}`,

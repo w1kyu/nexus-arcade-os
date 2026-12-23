@@ -477,15 +477,18 @@ function splitSeries(event, occurrenceDate) {
   const until = shiftDate(occurrenceDate, -1);
   const past = [...recurrenceDates(event, parseLocalDate(event.startDate), until)].length;
   const later = (/** @type {string} */ date) => date >= occurrenceDate;
+  const changesWhere = (/** @type {(date: string) => boolean} */ test) => ({
+    exdates: (event.exdates ?? []).filter(test),
+    overrides: Object.fromEntries(Object.entries(event.overrides ?? {}).filter(([date]) => test(date))),
+  });
   return {
-    before: past ? { ...event, recurrence: { ...rule, until } } : null,
+    before: past ? { ...event, ...changesWhere((date) => !later(date)), recurrence: { ...rule, until } } : null,
     after: {
       ...event,
       startDate: occurrenceDate,
       endDate: shiftDate(occurrenceDate, daysBetween(event.startDate, event.endDate || event.startDate)),
       recurrence: count ? { ...rule, count: count - past } : rule,
-      exdates: (event.exdates ?? []).filter(later),
-      overrides: Object.fromEntries(Object.entries(event.overrides ?? {}).filter(([date]) => later(date))),
+      ...changesWhere(later),
     },
   };
 }

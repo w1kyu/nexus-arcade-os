@@ -1235,7 +1235,7 @@ export async function mount(container, ctx, args = {}) {
               cardEl.style.top = `${(newStart / 60) * 48}px`;
             };
             const onUp = () => {
-              if (didMove) void saveTimes(newStart, newStart + end - start);
+              if (didMove && newStart !== start) void saveTimes(newStart, newStart + end - start);
             };
             followPointer(onMove, onUp, () => (cardEl.style.top = `${topPx}px`));
           });

@@ -255,6 +255,10 @@ describe('Calendar model', () => {
     // UNTIL and COUNT must not be in one rule (RFC 5545).
     expect([updated, rest].map((e) => e?.recurrence?.count)).toEqual([undefined, undefined]);
     expect(deleteRecurringOccurrence(event, '2026-05-04', 'following')).toBeNull();
+    // Other calendar apps show every RECURRENCE-ID they are given, also after the UNTIL of the first part.
+    for (const first of [updated, rest]) {
+      expect(serializeICS([/** @type {any} */ (first)])).not.toMatch(/RECURRENCE-ID|EXDATE/);
+    }
   });
 
   it('shows an occurrence that was moved into the visible dates from outside', () => {

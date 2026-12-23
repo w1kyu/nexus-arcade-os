@@ -432,19 +432,17 @@ export async function mount(container, ctx, args) {
     tab.unwatch?.();
     tab.unwatch = null;
     if (!tab.path) return;
-    const dir = tab.path.slice(0, tab.path.lastIndexOf('/')) || '/';
-    tab.unwatch = fs.watch(dir, (/** @type {any} */ change) => {
-      if (tab.saving) return;
-      if (change.type === 'moved' && change.oldPath === tab.path) {
-        tab.path = change.path;
-        watch(tab);
-        void tab.editor.setLanguage(fileName(change.path)).then(() => renderStatus());
+    const onChange = (/** @type {any} */ change) => {
+      const from = change.oldPath ?? change.path;
+      // A folder above the file announces only itself.
+      if (tab.saving || !tab.path || (tab.path !== from && !tab.path.startsWith(`${from}/`))) return;
+      if (change.type === 'moved') {
+        tab.path = change.path + tab.path.slice(from.length);
+        keepDraft(tab); // it holds the path
+        void tab.editor.setLanguage(fileName(tab.path)).then(() => renderStatus());
         renderTabs();
         ctx.window?.stateChanged();
-      } else if (
-        (change.type === 'trashed' || change.type === 'deleted') &&
-        (change.oldPath ?? change.path) === tab.path
-      ) {
+      } else if (change.type === 'trashed' || change.type === 'deleted') {
         tab.conflict = 'deleted';
         renderNotice(tab);
       } else if (change.type === 'modified' && change.path === tab.path) {
@@ -453,7 +451,8 @@ export async function mount(container, ctx, args) {
           renderNotice(tab);
         } else void reload(tab);
       }
-    });
+    };
+    tab.unwatch = fs.watch('/', onChange, { recursive: true });
   }
 
   // ─── Drafts: unsaved text survives a reload ────────────────────────────

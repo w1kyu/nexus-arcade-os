@@ -121,6 +121,18 @@ describe('Edit', () => {
     expect(host.querySelector('.nx-edit-notice')?.textContent).toContain('read-only');
   });
 
+  it('follows a rename and a delete of the folder of an open file', async () => {
+    const dir = `${system.vfs.home}/Documents`;
+    await system.vfs.mkdir(`${dir}/old`);
+    await system.vfs.writeFile(`${dir}/old/a.txt`, 'text');
+    const { app, host, type } = await open({ path: `${dir}/old/a.txt` });
+    type('new ');
+    await system.vfs.move(`${dir}/old`, `${dir}/new`);
+    expect(app.saveState().tabs[0].path).toBe(`${dir}/new/a.txt`);
+    await system.vfs.trash(`${dir}/new`);
+    expect(host.querySelector('.nx-edit-notice.is-deleted')).toBeTruthy();
+  });
+
   it('is unchanged again when the line end goes back, and says nothing false after a reload', async () => {
     const path = `${system.vfs.home}/Documents/a.txt`;
     await system.vfs.writeFile(path, 'a\nb');

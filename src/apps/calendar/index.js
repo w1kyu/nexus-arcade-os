@@ -247,7 +247,7 @@ export async function mount(container, ctx, args = {}) {
   const restored = /** @type {any} */ (args.restoredState ?? {});
   const state = {
     view: /** @type {'day' | 'week' | 'month' | 'year' | 'agenda'} */ (restored.view ?? 'week'),
-    cursorDate: /** @type {string} */ (args.focusDate ?? restored.cursorDate ?? formatLocalDate(new Date())),
+    cursorDate: /** @type {string} */ (restored.cursorDate ?? formatLocalDate(new Date())),
     miniMonthDate: /** @type {string} */ (restored.miniMonthDate ?? formatLocalDate(new Date())),
     searchQuery: /** @type {string} */ (restored.searchQuery ?? ''),
     showTasksOverlay: /** @type {boolean} */ (restored.showTasksOverlay ?? true),
@@ -1665,19 +1665,31 @@ export async function mount(container, ctx, args = {}) {
     if (typing) quickBox().focus();
   });
 
-  if (args.createNew) {
-    await createAndSelectEvent();
-  } else if (args.selectEventId) {
-    const found = events.find((e) => e.id === args.selectEventId);
-    if (found) {
-      const occs = expandEventsInRange([found], found.startDate, found.endDate);
-      if (occs[0]) selectOccurrence(occs[0]);
+  /** "New event", or the event of a search result or a reminder. @param {import('../../kernel/types').LaunchArgs} launched */
+  async function onLaunch({ createNew, focusDate, selectEventId }) {
+    if (focusDate) {
+      state.cursorDate = state.miniMonthDate = String(focusDate);
+      renderSidebar();
+      renderMain();
     }
-  } else if (args.intent?.path && !args.restoredState) {
-    await importICS(args.intent.path); // not again after a reload
+    if (createNew) {
+      await createAndSelectEvent();
+    } else if (selectEventId) {
+      const found = events.find((e) => e.id === selectEventId);
+      if (found) {
+        const occs = expandEventsInRange([found], found.startDate, found.endDate);
+        if (occs[0]) selectOccurrence(occs[0]);
+      }
+    }
+  }
+  // Not again after a reload.
+  if (!args.restoredState) {
+    await onLaunch(args);
+    if (args.intent?.path) await importICS(args.intent.path);
   }
 
   return {
+    onLaunch,
     onIntent: (intent) => {
       if (intent.path) void importICS(intent.path);
     },

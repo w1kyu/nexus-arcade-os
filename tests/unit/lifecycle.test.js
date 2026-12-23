@@ -121,6 +121,17 @@ describe('lifecycle', () => {
     expect(calls).toEqual([`mount:${first}`, `intent:${first}:/b.txt`, `intent:${first}:/c.txt`]);
   });
 
+  it('an open single-instance app gets the arguments of each launch, also while it loads', async () => {
+    const calls = [];
+    const { lifecycle } = setup({
+      manifests: [testManifest({ window: { singleInstance: true }, load: async () => testModule({ calls }) })],
+    });
+    const [first] = await Promise.all([lifecycle.launch('test.app'), lifecycle.launch('test.app', { page: 'a' })]);
+    await lifecycle.launch('test.app', { page: 'b' });
+    await lifecycle.launch('test.app'); // a click in the dock asks for nothing
+    expect(calls).toEqual([`mount:${first}`, `launch:${first}:{"page":"a"}`, `launch:${first}:{"page":"b"}`]);
+  });
+
   it('refuses unknown and disabled apps', async () => {
     const { lifecycle, registry } = setup();
     await expect(lifecycle.launch('no.such')).rejects.toThrow(/Unknown app/);

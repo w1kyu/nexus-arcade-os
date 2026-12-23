@@ -34,7 +34,7 @@ export function mount(container, ctx, args) {
   const saved = /** @type {{ category?: string, app?: string } | undefined} */ (args.restoredState);
   let category = saved?.category ?? 'all';
   /** @type {string | null} */
-  let detail = saved?.app ?? null;
+  let detail = saved ? (saved.app ?? null) : wantedApp(args);
   /** @type {Record<string, number>} */
   let codeSizes = {};
   /** @type {Map<string, number>} */
@@ -566,15 +566,25 @@ export function mount(container, ctx, args) {
     render();
   });
 
+  /** @param {import('../../kernel/types').LaunchArgs} again */
+  function onLaunch(again) {
+    const id = wantedApp(again);
+    if (id) open(id);
+  }
+
   void loadSizes().then(render);
   render();
   return {
     saveState: () => ({ category, app: detail }),
-    onIntent: (intent) => {
-      const id = /** @type {any} */ (intent.data)?.app;
-      if (typeof id === 'string') open(id);
-    },
+    onIntent: (intent) => onLaunch({ intent }),
+    onLaunch,
   };
+}
+
+/** The app whose page a launch asks for. @param {import('../../kernel/types').LaunchArgs} args @returns {string | null} */
+function wantedApp(args) {
+  const id = /** @type {any} */ (args.intent?.data ?? args).app;
+  return typeof id === 'string' ? id : null;
 }
 
 /** @type {Record<string, string>} */

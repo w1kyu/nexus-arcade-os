@@ -110,6 +110,9 @@ export async function mount(container, ctx, args) {
     onIntent(intent) {
       /* For singleInstance: true apps receiving a second file/share */
     },
+    onLaunch(args) {
+      /* For singleInstance: true apps launched again with other arguments while open */
+    },
     saveState: () => ({ openId }), // Restored as args.restoredState on reload
     unmount() {
       container.replaceChildren();

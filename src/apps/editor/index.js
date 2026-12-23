@@ -683,6 +683,10 @@ export async function mount(container, ctx, args) {
       active: active?.id ?? null,
     }),
     onIntent,
+    onLaunch: ({ path, newFile }) => {
+      if (path) void openPath(String(path));
+      else if (newFile) newTab();
+    },
     unmount() {
       drafts.close();
       clearTimeout(previewTimer);

@@ -68,4 +68,27 @@ test.describe('calendar', () => {
 
     expect(errors).toEqual([]);
   });
+
+  test('"New event" and "New task" from the palette reach the open apps', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    const choose = async (/** @type {string} */ query, /** @type {RegExp} */ name) => {
+      await pressMod(page, 'k');
+      await page.locator('.nx-palette-input').fill(query);
+      await page.locator('.nx-palette-list').getByRole('option', { name }).first().click();
+    };
+    await openCalendar(page);
+    await expect(calWin(page).locator('.nx-cal-inspector')).toBeHidden();
+    await choose('>New calendar event', /^New calendar event/);
+    await expect(calWin(page).locator('.nx-cal-inspector input').first()).toHaveValue('New Event');
+
+    await choose('Tasks', /^Tasks/);
+    const tasks = page.locator('.nx-windows .nx-window[data-app="nexus.tasks"]');
+    await expect(tasks.locator('.nx-tasks-quickadd input')).toBeVisible();
+    await openCalendar(page); // Tasks is open, but not in front
+    await choose('>New task', /^New task/i);
+    await expect(tasks.locator('.nx-tasks-quickadd input')).toBeFocused();
+    expect(errors).toEqual([]);
+  });
 });

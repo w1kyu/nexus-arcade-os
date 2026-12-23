@@ -29,6 +29,7 @@ export function testModule({ calls = [], mount } = {}) {
         onSuspend: () => calls.push(`suspend:${ctx.app.instanceId}`),
         onResume: () => calls.push(`resume:${ctx.app.instanceId}`),
         onIntent: (intent) => calls.push(`intent:${ctx.app.instanceId}:${intent.path}`),
+        onLaunch: (again) => calls.push(`launch:${ctx.app.instanceId}:${JSON.stringify(again)}`),
       };
     },
   };

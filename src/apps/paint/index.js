@@ -1,6 +1,6 @@
 // @ts-check
 import { checkDocument } from '../../ui/document.js';
-import { h, icon } from '../../ui/dom.js';
+import { capturePointer, h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
 import { resolvePath } from '../../ui/paths.js';
@@ -568,10 +568,11 @@ export async function mount(container, ctx, args) {
     };
   }
 
+  const SHAPES = ['rect', 'ellipse', 'line'];
+
   viewport.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return; // Left button only
     const { x, y } = getStageCoords(e);
-    isDrawing = true;
     lastX = x;
     lastY = y;
     shapeStartX = x;
@@ -600,8 +601,16 @@ export async function mount(container, ctx, args) {
       return;
     }
 
+    // From here on the button is held to draw; the capture also gets a release outside of the window.
+    isDrawing = true;
+    capturePointer(viewport, e.pointerId);
+    if (activeTool === 'select') return;
     saveHistory();
-    drawStroke(layer.ctx, x, y, x, y, e.pressure || 0.5);
+    if (!SHAPES.includes(activeTool)) drawStroke(layer.ctx, x, y, x, y, e.pressure || 0.5);
+  });
+
+  viewport.addEventListener('pointercancel', () => {
+    isDrawing = false;
   });
 
   viewport.addEventListener('pointermove', (e) => {
@@ -612,7 +621,7 @@ export async function mount(container, ctx, args) {
     const layer = getActiveLayer();
     if (!layer || !layer.visible) return;
 
-    if (['rect', 'ellipse', 'line', 'select'].includes(activeTool)) {
+    if (SHAPES.includes(activeTool) || activeTool === 'select') {
       // Draw shape preview on overlay
       previewCtx.clearRect(0, 0, docWidth, docHeight);
       previewCtx.save();
@@ -658,7 +667,8 @@ export async function mount(container, ctx, args) {
     const { x, y } = getStageCoords(e);
     const layer = getActiveLayer();
 
-    if (layer && layer.visible && ['rect', 'ellipse', 'line'].includes(activeTool)) {
+    if (activeTool === 'select') return;
+    if (layer && layer.visible && SHAPES.includes(activeTool)) {
       previewCtx.clearRect(0, 0, docWidth, docHeight);
       layer.ctx.save();
       layer.ctx.strokeStyle = activeColor;
@@ -857,56 +867,39 @@ export async function mount(container, ctx, args) {
   }
 
   // ─── History Stack ───────────────────────────────────────────────────────
+  const snapshot = () =>
+    JSON.stringify({
+      width: docWidth,
+      height: docHeight,
+      layers: layers.map((l) => ({
+        id: l.id,
+        name: l.name,
+        visible: l.visible,
+        opacity: l.opacity,
+        blendMode: l.blendMode,
+        dataUrl: l.canvas.toDataURL(),
+      })),
+    });
+
   function saveHistory() {
-    const layerSnapshots = layers.map((l) => ({
-      id: l.id,
-      name: l.name,
-      visible: l.visible,
-      opacity: l.opacity,
-      blendMode: l.blendMode,
-      dataUrl: l.canvas.toDataURL(),
-    }));
-    undoStack.push(
-      JSON.stringify({
-        width: docWidth,
-        height: docHeight,
-        layers: layerSnapshots,
-      }),
-    );
+    undoStack.push(snapshot());
     if (undoStack.length > MAX_HISTORY) undoStack.shift();
     redoStack.length = 0;
     updateStatus(true);
   }
 
   function undoAction() {
-    if (undoStack.length === 0) return;
-    saveCurrentStateToRedo();
     const prev = undoStack.pop();
-    if (prev) void restoreHistory(prev);
+    if (!prev) return;
+    redoStack.push(snapshot());
+    void restoreHistory(prev);
   }
 
   function redoAction() {
-    if (redoStack.length === 0) return;
     const next = redoStack.pop();
-    if (next) void restoreHistory(next);
-  }
-
-  function saveCurrentStateToRedo() {
-    const layerSnapshots = layers.map((l) => ({
-      id: l.id,
-      name: l.name,
-      visible: l.visible,
-      opacity: l.opacity,
-      blendMode: l.blendMode,
-      dataUrl: l.canvas.toDataURL(),
-    }));
-    redoStack.push(
-      JSON.stringify({
-        width: docWidth,
-        height: docHeight,
-        layers: layerSnapshots,
-      }),
-    );
+    if (!next) return;
+    undoStack.push(snapshot());
+    void restoreHistory(next);
   }
 
   /** @param {string} src */
@@ -925,6 +918,8 @@ export async function mount(container, ctx, args) {
     stage.style.height = `${docHeight}px`;
     previewCanvas.width = docWidth;
     previewCanvas.height = docHeight;
+    previewCanvas.style.width = `${docWidth}px`;
+    previewCanvas.style.height = `${docHeight}px`;
     dimsLabel.textContent = `${docWidth} × ${docHeight} px`;
   }
 
@@ -1143,8 +1138,11 @@ export async function mount(container, ctx, args) {
     });
 
     if (ok) {
-      const newW = parseInt(wInput.value, 10) || docWidth;
-      const newH = parseInt(hInput.value, 10) || docHeight;
+      // An opened image can be larger than the 4096 px of the fields and keeps that size.
+      const side = (/** @type {HTMLInputElement} */ input, /** @type {number} */ now) =>
+        Math.min(Math.max(parseInt(input.value, 10) || now, 1), Math.max(now, 4096));
+      const newW = side(wInput, docWidth);
+      const newH = side(hInput, docHeight);
       saveHistory();
 
       setSize(newW, newH);
@@ -1252,6 +1250,8 @@ export async function mount(container, ctx, args) {
           layers = [createLayer('Background', true)];
           activeLayerId = layers[0].id;
           renderLayersUi();
+          undoStack.length = 0;
+          redoStack.length = 0;
           updateStatus(false);
         },
       },
@@ -1340,20 +1340,8 @@ export async function mount(container, ctx, args) {
 
   async function promptOpenFile() {
     if (!(await mayDiscard())) return;
-    const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/art.npaint`, class: 'nx-input' });
-    const ok = await openModal({
-      title: t('file.open', 'Open Painting'),
-      body: h('div', {}, h('label', {}, 'Enter file path in VFS:', input)),
-      actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Open', value: true, variant: 'primary' },
-      ],
-      dismissValue: false,
-    });
-
-    if (ok && input.value.trim() && fs) {
-      await openFile(input.value.trim());
-    }
+    const path = await ctx.dialog.openFile({ title: t('file.open'), accept: ['.npaint', 'image/*'] });
+    if (typeof path === 'string') await openFile(path);
   }
 
   function exportImage(mimeType, filename) {

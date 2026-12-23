@@ -15,6 +15,42 @@ export function interpolateVariables(str, vars = {}) {
 }
 
 /**
+ * Builds the request from the text of the Params, Headers and Auth tabs.
+ * @param {{ method: string, url: string, params?: string, headers?: string, body?: string, authType?: string, secret?: string }} form
+ * @param {Record<string, string>} [vars] used for Basic auth, which hides the names of variables
+ */
+export function buildRequest({ method, url, params = '', headers = '', body, authType, secret = '' }, vars = {}) {
+  /** Splits lines at the first separator. @param {string} text @param {string} separator */
+  const pairs = (text, separator) =>
+    text
+      .split('\n')
+      .map((line) => [line, line.indexOf(separator)])
+      .filter(([, at]) => at > 0)
+      .map(([line, at]) => [line.slice(0, at).trim(), line.slice(at + 1).trim()]);
+
+  // Variables such as {{limit}} must stay readable for interpolateVariables().
+  const encode = (/** @type {string} */ part) =>
+    part.replace(/\{\{.*?\}\}|[^{]+|\{/g, (s) => (s.startsWith('{{') ? s : encodeURIComponent(s)));
+  const query = pairs(params, '=')
+    .map(([key, value]) => `${encode(key)}=${encode(value)}`)
+    .join('&');
+  const [base, hash] = url.split(/(?=#)/);
+  const all = Object.fromEntries(pairs(headers, ':'));
+  const text = secret.trim();
+  if (authType === 'bearer' && text) all.Authorization = `Bearer ${text}`;
+  if (authType === 'basic' && text) {
+    const bytes = new TextEncoder().encode(interpolateVariables(text, vars));
+    all.Authorization = `Basic ${btoa(String.fromCharCode(...bytes))}`;
+  }
+  return {
+    method,
+    url: query ? `${base}${base.includes('?') ? '&' : '?'}${query}${hash ?? ''}` : url,
+    headers: all,
+    body,
+  };
+}
+
+/**
  * Generates a curl command string from a request configuration.
  * @param {object} req
  * @param {string} req.method

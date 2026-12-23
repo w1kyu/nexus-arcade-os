@@ -1,7 +1,7 @@
 // @ts-check
 import { h, icon } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
-import { executeHttpRequest, generateCurlSnippet, generateFetchSnippet } from './http-core.js';
+import { buildRequest, executeHttpRequest, generateCurlSnippet, generateFetchSnippet } from './http-core.js';
 import './styles.css';
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
@@ -34,7 +34,11 @@ export async function mount(container, ctx) {
     'div',
     { class: 'nx-http-sidebar-header' },
     h('span', { class: 'nx-http-sidebar-title' }, t('sidebar.requests')),
-    h('button', { class: 'nx-btn is-sm is-ghost', title: t('sidebar.newRequest') }, icon('file-plus', { size: 14 })),
+    h(
+      'button',
+      { class: 'nx-btn is-sm is-ghost', title: t('sidebar.newRequest'), onclick: () => newRequest() },
+      icon('file-plus', { size: 14 }),
+    ),
   );
   const requestsList = h('ul', { class: 'nx-http-sidebar-list' });
   sidebar.append(sidebarHeader, requestsList);
@@ -154,7 +158,6 @@ export async function mount(container, ctx) {
     placeholder: 'Query parameters as key=value (one per line)...',
     spellcheck: 'false',
   });
-  paramsText.value = 'limit=10\nsort=desc';
   reqTabPanes.params.append(paramsText);
 
   // Headers Tab
@@ -190,6 +193,9 @@ export async function mount(container, ctx) {
     placeholder: 'Bearer token or {{token}}...',
     value: '{{token}}',
   });
+  authSelect.addEventListener('change', () => {
+    tokenInput.placeholder = authSelect.value === 'basic' ? 'user:password' : 'Bearer token or {{token}}...';
+  });
   authBox.append(h('label', { style: 'font-weight: 600;' }, 'Type:'), authSelect, tokenInput);
   reqTabPanes.auth.append(authBox);
 
@@ -201,19 +207,37 @@ export async function mount(container, ctx) {
   });
   reqTabPanes.snippets.append(snippetArea);
 
+  /** The request as the tabs describe it, for Send and for the snippets. */
+  const requestFromForm = () => {
+    const method = methodSelect.value;
+    return buildRequest(
+      {
+        method,
+        url: urlInput.value,
+        params: paramsText.value,
+        headers: headersText.value,
+        body: ['GET', 'HEAD'].includes(method) ? undefined : bodyText.value,
+        authType: authSelect.value,
+        secret: tokenInput.value,
+      },
+      envVars,
+    );
+  };
+
+  function newRequest() {
+    methodSelect.value = currentRequest.method = 'GET';
+    urlInput.value = currentRequest.url = '';
+    paramsText.value = '';
+    bodyText.value = '';
+    authSelect.value = 'none';
+    renderSavedRequests();
+    urlInput.focus();
+  }
+
   function updateSnippets() {
-    const curl = generateCurlSnippet({
-      method: methodSelect.value,
-      url: urlInput.value,
-      headers: currentRequest.headers,
-      body: bodyText.value,
-    });
-    const js = generateFetchSnippet({
-      method: methodSelect.value,
-      url: urlInput.value,
-      headers: currentRequest.headers,
-      body: bodyText.value,
-    });
+    const request = requestFromForm();
+    const curl = generateCurlSnippet(request);
+    const js = generateFetchSnippet(request);
     snippetArea.value = `─── cURL ───\n${curl}\n\n─── JavaScript fetch() ───\n${js}`;
   }
 
@@ -257,19 +281,15 @@ export async function mount(container, ctx) {
   resPane.append(resTabsHeader, resContent);
   split.append(reqPane, resPane);
 
-  resBodyBtn.addEventListener('click', () => {
-    resBodyBtn.setAttribute('aria-pressed', 'true');
-    resHeadersBtn.setAttribute('aria-pressed', 'false');
-    if (resTextarea.value) resTextarea.style.display = 'block';
-    resHeadersList.style.display = 'none';
-  });
-
-  resHeadersBtn.addEventListener('click', () => {
-    resHeadersBtn.setAttribute('aria-pressed', 'true');
-    resBodyBtn.setAttribute('aria-pressed', 'false');
-    resTextarea.style.display = 'none';
-    if (resHeadersList.value) resHeadersList.style.display = 'block';
-  });
+  /** Shows one of the two response tabs. @param {boolean} headers */
+  function showResponse(headers) {
+    resHeadersBtn.setAttribute('aria-pressed', String(headers));
+    resBodyBtn.setAttribute('aria-pressed', String(!headers));
+    resTextarea.style.display = !headers && resTextarea.value ? 'block' : 'none';
+    resHeadersList.style.display = headers && resHeadersList.value ? 'block' : 'none';
+  }
+  resBodyBtn.addEventListener('click', () => showResponse(false));
+  resHeadersBtn.addEventListener('click', () => showResponse(true));
 
   copyResBtn.addEventListener('click', async () => {
     if (resTextarea.value) {
@@ -283,33 +303,7 @@ export async function mount(container, ctx) {
     sendBtn.disabled = true;
     sendBtn.textContent = t('request.sending');
 
-    // Parse headers from headers textarea
-    /** @type {Record<string, string>} */
-    const customHeaders = {};
-    const hLines = headersText.value.split('\n');
-    for (const line of hLines) {
-      const colon = line.indexOf(':');
-      if (colon > 0) {
-        const k = line.slice(0, colon).trim();
-        const v = line.slice(colon + 1).trim();
-        if (k) customHeaders[k] = v;
-      }
-    }
-
-    // Add auth header if configured
-    // @ts-ignore
-    if (authSelect.value === 'bearer' && tokenInput.value.trim()) {
-      customHeaders.Authorization = `Bearer ${tokenInput.value.trim()}`;
-    }
-
-    const reqObj = {
-      method: methodSelect.value,
-      url: urlInput.value,
-      headers: customHeaders,
-      body: ['GET', 'HEAD'].includes(methodSelect.value) ? undefined : bodyText.value,
-    };
-
-    const res = await executeHttpRequest(reqObj, envVars);
+    const res = await executeHttpRequest(requestFromForm(), envVars);
     sendBtn.disabled = false;
     sendBtn.replaceChildren(icon('play', { size: 14 }), t('request.send'));
 
@@ -352,10 +346,10 @@ export async function mount(container, ctx) {
         );
         diagCard.append(curlBox);
       }
-      resTextarea.style.display = 'none';
+      resTextarea.value = '';
+      resHeadersList.value = '';
     } else {
       diagCard.style.display = 'none';
-      resTextarea.style.display = 'block';
 
       // Pretty print if JSON
       let bodyFormatted = res.body;
@@ -372,6 +366,7 @@ export async function mount(container, ctx) {
         .join('\n');
       resHeadersList.value = hList;
     }
+    showResponse(resHeadersBtn.getAttribute('aria-pressed') === 'true');
   }
 
   sendBtn.addEventListener('click', sendRequest);

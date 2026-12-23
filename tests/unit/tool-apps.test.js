@@ -392,6 +392,90 @@ describe('Diff Viewer', () => {
   });
 });
 
+describe('Paint', () => {
+  const pointer = (target, type, x = 10) =>
+    target.dispatchEvent(
+      Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX: x }), { pointerId: 1 }),
+    );
+
+  it('goes back and forward through every step, and New starts without the old steps', async () => {
+    vi.stubGlobal('confirm', () => true);
+    const { host, result } = await open('nexus.paint');
+    const width = () => JSON.parse(result.saveState().paintDoc).width;
+    button(host, 'Resize Canvas...').click();
+    const modal = await vi.waitFor(() => document.querySelector('.nx-modal') ?? expect.fail());
+    modal.querySelector('input').value = '400';
+    button(modal, 'Resize').click();
+    await vi.waitFor(() => expect(width()).toBe(400));
+    for (const [name, expected] of [
+      ['Undo', 800],
+      ['Redo', 400],
+      ['Undo', 800],
+    ]) {
+      button(host, name).click();
+      await vi.waitFor(() => expect(width()).toBe(expected));
+    }
+    button(host, 'File').click();
+    const entry = [...document.querySelectorAll('[role="menuitem"]')].find((e) => /New/.test(e.textContent));
+    entry.click();
+    await vi.waitFor(() => expect(result.saveState().paintDoc).toBeNull());
+    button(host, 'Redo').click();
+    button(host, 'Undo').click();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(result.saveState().paintDoc).toBeNull();
+  });
+
+  it('does not draw after a click with the bucket', async () => {
+    const lineTo = vi.fn();
+    const context = document.createElement('canvas').getContext('2d');
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementation(
+      () => new Proxy(context, { get: (target, key) => (key === 'lineTo' ? lineTo : target[key]) }),
+    );
+    const { host } = await open('nexus.paint');
+    const viewport = host.querySelector('.nx-paint-viewport');
+    button(host, 'Flood Fill Bucket (G)').click();
+    pointer(viewport, 'pointerdown');
+    button(host, 'Round Brush (B)').click();
+    pointer(viewport, 'pointermove', 50);
+    expect(lineTo).not.toHaveBeenCalled();
+    pointer(viewport, 'pointerdown');
+    pointer(viewport, 'pointermove', 50);
+    expect(lineTo).toHaveBeenCalled();
+  });
+});
+
+describe('Present', () => {
+  it('shows the slide in the presenter view; the slide show takes the keys and ends with the window', async () => {
+    const { id, host } = await open('nexus.present');
+    button(host, 'Presenter Mode').click();
+    const modal = await vi.waitFor(() => document.querySelector('.nx-modal') ?? expect.fail());
+    expect(modal.querySelector('.nx-presenter-current-preview').textContent).not.toBe('');
+    button(modal, 'Close').click();
+
+    button(host, 'Present').click();
+    const show = document.querySelector('.nx-present-fullscreen-overlay');
+    expect(document.activeElement).toBe(show);
+    await system.lifecycle.close(id, { force: true });
+    expect(document.querySelector('.nx-present-fullscreen-overlay')).toBeNull();
+  });
+});
+
+describe('HTTP Client', () => {
+  it('sends the parameters and empties the form for a new request', async () => {
+    const fetch = vi.fn(async () => new Response('{"ok":true}', { headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetch);
+    const { host } = await open('nexus.httpclient');
+    const url = host.querySelector('input[type="text"]');
+    url.value = 'https://api.example/items';
+    host.querySelector('textarea[placeholder^="Query"]').value = 'limit=3';
+    button(host, 'Send').click();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(String(fetch.mock.calls[0][0])).toContain('https://api.example/items?limit=3');
+    button(host, 'New Request').click();
+    expect(url.value).toBe('');
+  });
+});
+
 describe('Hexword', () => {
   it('Enter submits the word and does not also press the focused letter key', async () => {
     const { host } = await open('nexus.hexword');

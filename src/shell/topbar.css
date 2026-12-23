@@ -46,6 +46,11 @@
   }
 }
 
+/* The icon and the badge change by themselves: a press must hit the button, or its click is lost. */
+.nx-tb-btn > * {
+  pointer-events: none;
+}
+
 .nx-tb-launcher {
   color: var(--accent);
 }

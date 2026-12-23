@@ -24,6 +24,38 @@ async function openApp(/** @type {Page} */ page, /** @type {string} */ title) {
   await page.locator('.nx-palette-list').getByRole('option', { name: title }).first().click();
 }
 
+/** Another browser tab of the same profile. */
+async function otherTab(/** @type {Page} */ page) {
+  const other = await page.context().newPage();
+  await other.goto('/');
+  await waitForDesktop(other);
+  return other;
+}
+
+/** Types `line` in the Terminal; the returned function runs it. */
+async function command(/** @type {Page} */ page, /** @type {string} */ line) {
+  if (!(await page.getByTestId('term-input').count())) await openApp(page, 'Terminal');
+  await page.getByTestId('term-input').first().fill(line);
+  return () => page.getByTestId('term-input').first().press('Enter');
+}
+
+const closeWelcome = (/** @type {Page} */ page) =>
+  page.locator('.nx-windows .nx-window').getByRole('button', { name: 'Close' }).click();
+
+/** The running phase of Focus (25 minutes) ends now. */
+const endPhase = (/** @type {Page} */ page) =>
+  page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 25 * 60_000;
+  });
+
+async function startFocus(/** @type {Page} */ page) {
+  await openApp(page, 'Focus');
+  const win = page.locator('.nx-windows .nx-window[data-app="nexus.focus"]');
+  await win.getByRole('button', { name: 'Start', exact: true }).click();
+  return win;
+}
+
 /** @type {{ app: string, title: string, control: string, message: object, tab?: RegExp }[]} */
 const CASES = [
   {
@@ -86,6 +118,10 @@ async function expectClick(
 const WIDGETS = [
   { key: 'nexus.habits/habits-widget', message: changed('nexus.habits', 'logs') },
   { key: 'nexus.journal/journal-widget', message: changed('nexus.journal', 'entries') },
+  { key: 'nexus.focus/goal', message: changed('nexus.focus', 'sessions') },
+  { key: 'nexus.budget/budget-widget', message: changed('nexus.budget', 'transactions') },
+  { key: 'nexus.timetable/now-next', message: changed('nexus.timetable', 'courses') },
+  { key: 'nexus.tasks/today', message: changed('nexus.tasks', 'tasks'), filledBy: 'Tasks' },
   { key: 'nexus.widgets/pomodoro' }, // redraws every second while it runs
 ];
 
@@ -104,17 +140,24 @@ test.describe('a redraw during a press keeps the click', () => {
     });
   }
 
-  for (const { key, message } of WIDGETS) {
+  for (const { key, message, filledBy } of WIDGETS) {
     test(`widget ${key}`, async ({ page }) => {
       await startNexus(page);
-      await page.locator('.nx-windows .nx-window').getByRole('button', { name: 'Close' }).click(); // Welcome
+      await closeWelcome(page);
+      if (filledBy) {
+        await openApp(page, filledBy); // its first start adds examples
+        await expect(page.locator('.nx-tasks-row').first()).toBeVisible();
+        await page.keyboard.press('Alt+w');
+      }
       await page.locator('.nx-desk-grid').click({ button: 'right', position: { x: 900, y: 600 } });
       await page.getByRole('menuitem', { name: /Add widgets/ }).click();
       await page.locator(`.nx-widget-card[data-key="${key}"]`).click();
       await page.keyboard.press('Escape');
       const widget = page.locator(`.nx-widget[data-key="${key}"]`);
       if (!message) await widget.getByRole('button', { name: 'Start' }).click();
-      const control = message ? widget.locator('.nx-btn').first() : widget.getByRole('button', { name: 'Pause' });
+      const control = message
+        ? widget.locator('.nx-btn, input').first()
+        : widget.getByRole('button', { name: 'Pause' });
       await expectClick(page, control, () => (message ? fromOtherTab(page, message) : page.waitForTimeout(600)));
     });
   }
@@ -143,6 +186,142 @@ test.describe('a redraw during a press keeps the click', () => {
     await expect(win.locator('.nx-tasks-stats')).toBeVisible();
     // The delayed redraw still runs after the release.
     await expect(win.locator('.nx-tasks-nav-item', { hasText: 'Completed' })).toContainText('1');
+    expect(errors).toEqual([]);
+  });
+
+  test('desktop: a file that another browser tab creates', async ({ page }) => {
+    await startNexus(page);
+    await closeWelcome(page);
+    const other = await otherTab(page);
+    await (
+      await command(other, 'touch ~/Desktop/old.txt')
+    )();
+    const icon = (/** @type {string} */ name) => page.locator(`.nx-desk-icon[data-path$="/${name}"]`);
+    await expect(icon('old.txt')).toBeVisible();
+    const place = await icon('old.txt').boundingBox();
+    await expectClick(page, icon('old.txt'), await command(other, 'touch ~/Desktop/new.txt'));
+    await expect(icon('new.txt')).toBeVisible();
+    expect(await icon('old.txt').boundingBox()).toEqual(place); // the new file does not take its place
+
+    // During a drag: the icon goes where it is dropped.
+    const x = /** @type {{ x: number }} */ (place).x + 40;
+    const y = /** @type {{ y: number }} */ (place).y + 40;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 150, y + 100, { steps: 4 });
+    await (
+      await command(other, 'touch ~/Desktop/newer.txt')
+    )();
+    await page.waitForTimeout(400);
+    await page.mouse.move(x + 92 * 4, y + 100 * 2, { steps: 4 });
+    await page.mouse.up();
+    await expect(icon('newer.txt')).toBeVisible();
+    expect((await icon('old.txt').boundingBox())?.x).toBeCloseTo(x - 40 + 92 * 4, 0);
+  });
+
+  test('top bar: the name of an app whose timer runs', async ({ page }) => {
+    await startNexus(page);
+    await startFocus(page);
+    const name = page.locator('.nx-tb-app');
+    await expectClick(page, name, () => page.waitForTimeout(600));
+    await page.keyboard.press('Escape');
+    await name.focus();
+    await page.waitForTimeout(1200);
+    await expect(name).toBeFocused();
+  });
+
+  test('top bar: workspaces while a window opens', async ({ page }) => {
+    await startNexus(page);
+    await expectClick(page, page.locator('.nx-tb-ws').nth(1), () => page.keyboard.press('Alt+w'));
+    await expect(page.locator('.nx-tb-ws').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('top bar: the bell and the volume while another browser tab changes them', async ({ page }) => {
+    await startNexus(page);
+    const other = await otherTab(page);
+    // A press on the icon itself, which the redraw replaces.
+    await expectClick(page, page.locator('.nx-tb-bell'), await command(other, 'notify hello'));
+    await expect(page.locator('.nx-center')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await other.keyboard.press('Alt+n');
+    const volume = page.getByRole('button', { name: /^Volume/ });
+    await expectClick(page, volume, () => other.locator('[data-tile="mute"]').click());
+    await expect(page.locator('.nx-tb-volume')).toBeVisible();
+  });
+
+  test('notification center: another browser tab notifies and changes a setting', async ({ page }) => {
+    await startNexus(page);
+    const other = await otherTab(page);
+    await (
+      await command(other, 'notify one')
+    )();
+    await page.keyboard.press('Alt+n');
+    const items = page.locator('.nx-center-item');
+    await expect(items).toHaveCount(1);
+    await expectClick(page, items.first().getByRole('button'), await command(other, 'notify two'));
+    await expect(items).toHaveCount(1);
+    await expect(items).toContainText('two');
+    await other.keyboard.press('Alt+n');
+    await expectClick(page, page.locator('[data-tile="mute"]'), () => other.locator('[data-tile="saver"]').click());
+    await expect(page.locator('[data-tile="mute"]')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('launcher widget: an app that starts during the press', async ({ page }) => {
+    await startNexus(page);
+    await closeWelcome(page);
+    await page.locator('.nx-desk-grid').click({ button: 'right', position: { x: 900, y: 600 } });
+    await page.getByRole('menuitem', { name: /Add widgets/ }).click();
+    await page.locator('.nx-widget-card[data-key="nexus.widgets/launcher"]').click();
+    await page.keyboard.press('Escape');
+    await expectClick(page, page.locator('.nx-wlaunch button').first(), () =>
+      // Its window does not cover the widget.
+      page.locator('.nx-wlaunch button[title="Terminal"]').dispatchEvent('click'),
+    );
+  });
+
+  test('app center: another browser tab uninstalls an app', async ({ page }) => {
+    await startNexus(page);
+    await openApp(page, 'App Center');
+    const other = await otherTab(page);
+    await openApp(other, 'App Center');
+    const cards = page.getByTestId('appcenter-card');
+    const before = await cards.count();
+    await other.locator('[data-testid="appcenter-card"][data-app="nexus.snake"] button').click();
+    await other.getByTestId('uninstall').click();
+    await expectClick(page, page.locator('.nx-ac-cat').nth(2), () =>
+      other.locator('.nx-btn.is-danger', { hasText: 'Uninstall' }).click(),
+    );
+    await page.locator('.nx-ac-cat').first().click();
+    await expect(cards).toHaveCount(before);
+    await expect(page.locator('[data-app="nexus.snake"]')).toHaveClass(/is-hidden/);
+  });
+
+  test('focus: the phase ends during the press', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startNexus(page);
+    let win = await startFocus(page);
+    await expectClick(page, win.getByRole('button', { name: 'Pause' }), async () => {
+      await endPhase(page);
+      await page.waitForTimeout(1000);
+    });
+    // Pause did not start the break.
+    await expect(win.locator('.nx-focus-phase-badge')).toHaveText('Short Break');
+    await expect(win.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+
+    // A volume that is dragged stays in the hand.
+    win = await startFocus(page);
+    await win.getByRole('tab', { name: 'Sounds' }).click();
+    const slider = win.locator('input[type=range]').first();
+    const box = /** @type {{ x: number, y: number, width: number, height: number }} */ (await slider.boundingBox());
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + 5, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.3, y, { steps: 3 });
+    await endPhase(page);
+    await page.waitForTimeout(1500);
+    await page.mouse.move(box.x + box.width * 0.9, y, { steps: 3 });
+    await page.mouse.up();
+    expect(Number(await slider.inputValue())).toBeGreaterThan(80);
     expect(errors).toEqual([]);
   });
 });

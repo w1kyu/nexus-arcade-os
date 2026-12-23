@@ -1,7 +1,7 @@
 // @ts-check
 // Budget desktop widget: net worth overview and monthly expense progress.
 import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, replace } from '../../ui/dom.js';
+import { button, h, released, replace } from '../../ui/dom.js';
 import { computeAccountBalances, computeMonthlySpending, formatCurrency } from './model.js';
 
 /** @typedef {import('./model.js').Account} Account */
@@ -22,6 +22,7 @@ export async function mount(root, ctx) {
   async function render() {
     const accounts = await accountsCol.all();
     const trans = await transCol.all();
+    if (await released(root)) return render();
     const curMonth = formatLocalDate().slice(0, 7);
 
     const { netWorth } = computeAccountBalances(accounts, trans);

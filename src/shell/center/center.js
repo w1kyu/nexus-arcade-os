@@ -2,7 +2,7 @@
 // Notification center + quick settings: a slide-out panel with quick tiles, the "While you
 // were away" summary from the scheduler, and notifications grouped by app (clear one/all,
 // actions). Opens from the bell, with Alt+N, or by swiping down on phones.
-import { focusedElement, h, icon, replace, replaceKeepFocus } from '../../ui/dom.js';
+import { focusedElement, h, icon, released, replace, replaceKeepFocus } from '../../ui/dom.js';
 import { closeMenus } from '../../ui/menu.js';
 import { trapFocus } from '../../ui/overlay.js';
 import { appIcon } from '../app-icon.js';
@@ -77,7 +77,8 @@ export function createNotificationCenter(shell) {
       h('span', { text: label }),
     );
 
-  function renderTiles() {
+  async function renderTiles() {
+    await released(tiles);
     const dark = sys.theme.scheme === 'dark';
     const focusLeft = Math.max(0, Math.ceil((focusEndsAt - Date.now()) / 60_000));
     replaceKeepFocus(
@@ -170,6 +171,7 @@ export function createNotificationCenter(shell) {
     heading.textContent = t('center.title');
     clearAll.textContent = t('center.clearAll');
     const history = await sys.notifications.history({ limit: 200 });
+    if (await released(content)) return renderList();
     if (!history.length) {
       if (clearAll === document.activeElement || content.contains(document.activeElement)) panel.focus();
       clearAll.hidden = true;

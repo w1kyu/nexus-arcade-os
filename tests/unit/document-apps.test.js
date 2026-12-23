@@ -247,7 +247,8 @@ describe('unsaved work', () => {
   ])(
     '%s has unsaved work after a saved change was undone, and a new document has its own history',
     async (appId, name, data) => {
-      document.execCommand = vi.fn(); // jsdom has none
+      // jsdom has none; as in a browser, the command changes the page.
+      document.execCommand = vi.fn(() => !document.querySelector('.nx-write-page')?.append('!'));
       await openFile(appId, name, JSON.stringify(data));
       const press = (key, ctrlKey = false) =>
         document

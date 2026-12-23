@@ -3,7 +3,7 @@
 // category. Fully keyboard-operable (arrows move between tiles, typing searches). Opens with
 // Mod+Space or by tapping the Mod key alone. On phones it fills the screen.
 import { isEditable } from '../../services/commands/shortcuts.js';
-import { focusedElement, h, icon, replace } from '../../ui/dom.js';
+import { focusedElement, h, icon, replace, replaceKeepFocus } from '../../ui/dom.js';
 import { attachContextMenu, closeMenus } from '../../ui/menu.js';
 import { trapFocus } from '../../ui/overlay.js';
 import { appIcon } from '../app-icon.js';
@@ -74,7 +74,11 @@ export function createLauncher(shell) {
           render();
         },
       });
-    replace(chips, chip('', t('launcher.allCategories')), ...cats.map((c) => chip(c, t(`launcher.category.${c}`))));
+    replaceKeepFocus(
+      chips,
+      chip('', t('launcher.allCategories')),
+      ...cats.map((c) => chip(c, t(`launcher.category.${c}`))),
+    );
     chips.hidden = !!search.value.trim();
   }
 

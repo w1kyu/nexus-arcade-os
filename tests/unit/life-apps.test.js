@@ -232,6 +232,38 @@ it('Snippets: stores new, changed and deleted snippets, and the samples come onc
   expect(await titles()).toEqual([]);
 });
 
+it('Snippets: unsaved text is dropped only after a question', async () => {
+  const instance = await open('snippets');
+  const main = () => /** @type {HTMLElement} */ (host.querySelector('.nx-snippets-main'));
+  const code = () => host.querySelector('textarea')?.value;
+  const items = () => /** @type {HTMLElement[]} */ ([...host.querySelectorAll('.nx-snippet-item')]);
+  await vi.waitFor(() => expect(items()).toHaveLength(3));
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal('confirm', confirm);
+  items()[1].click();
+  await vi.waitFor(() => expect(items()[1].classList.contains('active')).toBe(true));
+  expect(confirm).not.toHaveBeenCalled(); // nothing was typed
+
+  await fill(3, 'typed', main);
+  items()[2].click();
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+  /** @type {HTMLElement} */ (host.querySelector('[title="New Snippet"]')).click();
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+  await system.lifecycle.close(instance);
+  expect(confirm).toHaveBeenCalledTimes(3);
+  expect(code()).toBe('typed');
+
+  confirm.mockReturnValue(true);
+  items()[2].click();
+  await vi.waitFor(() => expect(code()).not.toBe('typed'));
+  await fill(3, 'kept', main);
+  await click('Save');
+  await vi.waitFor(async () => expect((await all('snippets')).some((s) => s.code === 'kept')).toBe(true));
+  confirm.mockClear();
+  await system.lifecycle.close(instance);
+  expect(confirm).not.toHaveBeenCalled();
+});
+
 it('Typing: the command opens it, and a pause does not count', async () => {
   const { terminal } = await import('../../src/apps/typing/index.js');
   await open('snippets');

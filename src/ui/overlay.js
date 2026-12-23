@@ -121,6 +121,8 @@ export function openModal({ title, body, actions = [], dismissValue, onOpen, cla
         e.stopPropagation();
         close(/** @type {T} */ (dismissValue));
       }
+      // The Enter that closed the dialog must not press the button that has the focus again.
+      if (done) e.preventDefault();
     });
     document.body.append(backdrop);
     const untrap = trapFocus(dialog);

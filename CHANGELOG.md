@@ -99,6 +99,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Quiz: your own question packs can be played (before, a valid pack was reported as invalid and stopped the game), the import dialog can be closed without a pack, the time stops while a dialog is open, and the result shows your best streak instead of the last one.
 - Password Vault: another entry shows at once. Before, the window decrypted every entry again on each click; until that ended, Delete removed the entry that was open before. Save pressed twice no longer stores a new entry twice.
 - A double click on Save or Import in a dialog stores the entry once, in every app. Before, it was stored twice.
+- Enter in a dialog with one text field no longer opens the same dialog again. Before, New Timer in Clock and others started over after you pressed Enter.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

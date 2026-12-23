@@ -322,7 +322,5 @@ export function explainFloatProblem() {
     expected: { val: expected, exact: expected.toPrecision(20) },
     diff: diff.toExponential(10),
     equal: sum === expected,
-    explanation:
-      'In binary floating point (base 2), 0.1 (1/10) and 0.2 (1/5) are repeating fractions, analogous to 1/3 in decimal. Rounding them to 53 mantissa bits produces a tiny inexactness, resulting in 0.30000000000000004.',
   };
 }

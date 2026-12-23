@@ -94,15 +94,45 @@ export const CSLAB_TOOLS = [
 ];
 
 export const SYLLABUS_TOPICS = [
-  { id: 'sort_quick', text: 'Quicksort Partitioning (Hoare & Lomuto)' },
-  { id: 'path_dijkstra', text: 'Dijkstra & A* Shortest Paths' },
-  { id: 'graph_mst', text: 'Minimum Spanning Trees (Prim & Kruskal)' },
-  { id: 'ds_avl', text: 'AVL Tree Balancing & Rotations (LL, RR, LR, RL)' },
-  { id: 'theory_nfa_dfa', text: 'NFA to DFA Subset Construction' },
-  { id: 'theory_turing', text: 'Turing Machines & Halting Problem' },
-  { id: 'logic_kv', text: 'Boolean Minimization via KV Maps & Quine-McCluskey' },
-  { id: 'arch_ieee', text: 'IEEE 754 Floating-Point Precision & Rounding' },
-  { id: 'arch_cpu', text: 'Nexus-8 Fetch-Decode-Execute Microarchitecture' },
+  {
+    id: 'sort_quick',
+    text: { en: 'Quicksort Partitioning (Hoare & Lomuto)', de: 'Quicksort-Partitionierung (Hoare & Lomuto)' },
+  },
+  { id: 'path_dijkstra', text: { en: 'Dijkstra & A* Shortest Paths', de: 'Kürzeste Wege mit Dijkstra & A*' } },
+  {
+    id: 'graph_mst',
+    text: { en: 'Minimum Spanning Trees (Prim & Kruskal)', de: 'Minimale Spannbäume (Prim & Kruskal)' },
+  },
+  {
+    id: 'ds_avl',
+    text: {
+      en: 'AVL Tree Balancing & Rotations (LL, RR, LR, RL)',
+      de: 'AVL-Bäume: Ausgleich & Rotationen (LL, RR, LR, RL)',
+    },
+  },
+  { id: 'theory_nfa_dfa', text: { en: 'NFA to DFA Subset Construction', de: 'Potenzmengenkonstruktion (NFA zu DFA)' } },
+  { id: 'theory_turing', text: { en: 'Turing Machines & Halting Problem', de: 'Turingmaschinen & Halteproblem' } },
+  {
+    id: 'logic_kv',
+    text: {
+      en: 'Boolean Minimization via KV Maps & Quine-McCluskey',
+      de: 'Boolesche Minimierung mit KV-Diagramm & Quine-McCluskey',
+    },
+  },
+  {
+    id: 'arch_ieee',
+    text: {
+      en: 'IEEE 754 Floating-Point Precision & Rounding',
+      de: 'IEEE-754-Gleitkommazahlen: Genauigkeit & Rundung',
+    },
+  },
+  {
+    id: 'arch_cpu',
+    text: {
+      en: 'Nexus-8 Fetch-Decode-Execute Microarchitecture',
+      de: 'Mikroarchitektur der Nexus-8 (Fetch-Decode-Execute)',
+    },
+  },
 ];
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
@@ -233,7 +263,7 @@ export async function mount(container, ctx) {
       updateChecklistHeader();
     });
 
-    const itemLabel = h('label', { class: 'nx-checklist-item' }, cb, h('span', {}, item.text));
+    const itemLabel = h('label', { class: 'nx-checklist-item' }, cb, h('span', {}, item.text[ctx.i18n.locale]));
     checklistItems.append(itemLabel);
   }
 
@@ -264,9 +294,9 @@ export const terminal = {
 
     const sub = args[0].toLowerCase();
     if (sub === 'list') {
-      io.out('Available CS Lab Tools:\n');
+      io.out(`${ctx.i18n.t('cli.tools')}\n`);
       for (const t of CSLAB_TOOLS) {
-        io.out(`  - ${t.id.padEnd(22)}: ${t.name.en} [${t.badge}]\n`);
+        io.out(`  - ${t.id.padEnd(22)}: ${t.name[ctx.i18n.locale]} [${t.badge}]\n`);
       }
       return 0;
     }

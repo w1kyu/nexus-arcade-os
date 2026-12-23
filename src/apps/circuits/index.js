@@ -285,10 +285,10 @@ export async function mount(container, ctx, args) {
       // Info Panel
       const infoPanel = h('div', { class: 'nx-circuits-panel' }, [
         h('h4', {}, t('info.circuitsTitle')),
-        h('p', {}, `Components: ${components.length}`),
-        h('p', {}, `Wires: ${wires.length}`),
-        h('p', {}, `Switches: ${components.filter((c) => c.type === 'switch').length}`),
-        h('p', {}, `Outputs (LEDs): ${components.filter((c) => c.type === 'led').length}`),
+        h('p', {}, t('info.componentCount', { count: components.length })),
+        h('p', {}, t('info.wireCount', { count: wires.length })),
+        h('p', {}, t('info.switchCount', { count: components.filter((c) => c.type === 'switch').length })),
+        h('p', {}, t('info.outputCount', { count: components.filter((c) => c.type === 'led').length })),
       ]);
       sidebar.append(infoPanel);
 
@@ -405,14 +405,14 @@ export async function mount(container, ctx, args) {
       const tableCard = h('div', { class: 'nx-circuits-panel' }, [
         h('h4', {}, t('info.truthTitle')),
         h('p', {}, `${t('info.classification')}: ${classLabel}`),
-        h('p', {}, `Minterms: m(${tableData.minterms.join(', ')})`),
+        h('p', {}, `${t('info.minterms')}: m(${tableData.minterms.join(', ')})`),
       ]);
 
       const table = h('table', { class: 'nx-kv-table', style: 'width:100%;margin-top:8px;' });
       const thead = h('thead');
       const trH = h('tr');
       for (const v of tableData.variables) trH.append(h('th', {}, v));
-      trH.append(h('th', { style: 'color:var(--accent)' }, 'Output'));
+      trH.append(h('th', { style: 'color:var(--accent)' }, t('info.output')));
       thead.append(trH);
       table.append(thead);
 
@@ -438,20 +438,22 @@ export async function mount(container, ctx, args) {
         h('h4', {}, t('info.minimizedTitle')),
         h('p', {}, [h('strong', {}, 'DNF (SOP): '), h('code', { style: 'color:var(--accent)' }, minData.dnf)]),
         h('p', {}, [h('strong', {}, 'CNF (POS): '), h('code', { style: 'color:var(--accent)' }, minData.cnf)]),
-        h('p', {}, `Prime Implicants: ${minData.primeImplicants.join(', ')}`),
+        h('p', {}, `${t('info.primeImplicants')}: ${minData.primeImplicants.join(', ')}`),
       ]);
       rightCol.append(minCard);
     }
 
     if (equivData) {
       const eqCard = h('div', { class: 'nx-circuits-panel' }, [
-        h('h4', {}, 'Equivalence Result'),
+        h('h4', {}, t('info.equivalence')),
         h(
           'p',
           { style: `font-weight:bold;color:${equivData.equivalent ? '#34d399' : '#f87171'}` },
-          equivData.equivalent ? 'Expressions are EQUIVALENT' : 'Expressions are NOT equivalent',
+          equivData.equivalent ? t('info.equivalent') : t('info.notEquivalent'),
         ),
-        equivData.counterExample ? h('p', {}, `Counterexample: ${JSON.stringify(equivData.counterExample)}`) : '',
+        equivData.counterExample
+          ? h('p', {}, `${t('info.counterexample')}: ${JSON.stringify(equivData.counterExample)}`)
+          : '',
       ]);
       rightCol.append(eqCard);
     }
@@ -459,7 +461,11 @@ export async function mount(container, ctx, args) {
     if (kvData) {
       const kvCard = h('div', { class: 'nx-circuits-panel' }, [
         h('h4', {}, t('info.kvTitle')),
-        h('p', { style: 'color:var(--text-2)' }, `Rows: ${kvData.rowVars} | Columns: ${kvData.colVars}`),
+        h(
+          'p',
+          { style: 'color:var(--text-2)' },
+          `${t('info.rows')}: ${kvData.rowVars} | ${t('info.columns')}: ${kvData.colVars}`,
+        ),
       ]);
 
       const kvTable = h('table', { class: 'nx-kv-table' });
@@ -511,18 +517,21 @@ export const terminal = {
 
     const sub = args[0].toLowerCase();
     if (sub === 'eval') {
+      const { t } = ctx.i18n;
       const expr = args.slice(1).join(' ') || 'A & B';
       const res = generateExpressionTruthTable(expr);
       if (!res) {
-        io.err(`Invalid expression: ${expr}\n`);
+        io.err(`${ctx.i18n.t('info.invalidExpression', { expression: expr })}\n`);
         return 1;
       }
-      io.out(`Expression: ${expr}\nVariables: ${res.variables.join(', ')}\nType: ${res.classification}\n`);
+      io.out(
+        `${expr}\n${t('info.variables')}: ${res.variables.join(', ')}\n${t('info.classification')}: ${t(`info.${res.classification}`)}\n`,
+      );
       for (const r of res.rows) {
         io.out(`${JSON.stringify(r.assignment)} => ${r.result}\n`);
       }
       const min = quineMcCluskey(res.minterms, res.variables);
-      io.out(`Minimal DNF: ${min.dnf}\nMinimal CNF: ${min.cnf}\n`);
+      io.out(`${t('info.minimizedTitle')}\nDNF: ${min.dnf}\nCNF: ${min.cnf}\n`);
       return 0;
     }
 
@@ -536,10 +545,10 @@ export const terminal = {
       const wires = JSON.parse(JSON.stringify(preset.wires));
       const table = generateTruthTable(comps, wires);
       io.out(
-        `Preset: ${preset.name.en}\nInputs: ${table?.inputLabels.join(', ')}\nOutputs: ${table?.outputLabels.join(', ')}\n`,
+        `${preset.name[ctx.i18n.locale]}\n${ctx.i18n.t('info.inputs')}: ${table?.inputLabels.join(', ')}\n${ctx.i18n.t('info.outputs')}: ${table?.outputLabels.join(', ')}\n`,
       );
       table?.rows.forEach((r) => {
-        io.out(`In: [${r.inputs.join(', ')}] -> Out: [${r.outputs.join(', ')}]\n`);
+        io.out(`[${r.inputs.join(', ')}] -> [${r.outputs.join(', ')}]\n`);
       });
       return 0;
     }

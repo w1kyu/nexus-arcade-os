@@ -52,7 +52,8 @@ export function* runTuringMachine(tm, inputString = '', stepLimit = 5000) {
     head,
     tape: new Map(tape),
     stepCount: 0,
-    message: `Initial state: ${currentState}, Head at index 0`,
+    message: 'steps.initial',
+    vars: { state: currentState },
   };
 
   while (stepCount < stepLimit) {
@@ -64,7 +65,8 @@ export function* runTuringMachine(tm, inputString = '', stepLimit = 5000) {
         head,
         tape: new Map(tape),
         stepCount,
-        message: `Halted in accepting state '${currentState}' after ${stepCount} steps.`,
+        message: 'steps.accepted',
+        vars: { state: currentState, count: stepCount },
       };
       return 'accepted';
     }
@@ -77,7 +79,8 @@ export function* runTuringMachine(tm, inputString = '', stepLimit = 5000) {
         head,
         tape: new Map(tape),
         stepCount,
-        message: `Halted in rejecting state '${currentState}' after ${stepCount} steps.`,
+        message: 'steps.rejected',
+        vars: { state: currentState, count: stepCount },
       };
       return 'rejected';
     }
@@ -96,7 +99,8 @@ export function* runTuringMachine(tm, inputString = '', stepLimit = 5000) {
         head,
         tape: new Map(tape),
         stepCount,
-        message: `No transition from (${currentState}, '${readSymbol}'). Halted.`,
+        message: 'steps.noTransition',
+        vars: { state: currentState, read: readSymbol },
       };
       return status;
     }
@@ -123,7 +127,15 @@ export function* runTuringMachine(tm, inputString = '', stepLimit = 5000) {
       head,
       tape: new Map(tape),
       stepCount,
-      message: `Step ${stepCount}: (${prevState}, '${readSymbol}') → (${currentState}, '${transition.write}', ${transition.move})`,
+      message: 'steps.step',
+      vars: {
+        count: stepCount,
+        from: prevState,
+        read: readSymbol,
+        to: currentState,
+        write: transition.write,
+        move: transition.move,
+      },
     };
   }
 
@@ -134,7 +146,8 @@ export function* runTuringMachine(tm, inputString = '', stepLimit = 5000) {
     head,
     tape: new Map(tape),
     stepCount,
-    message: `Step limit (${stepLimit}) reached. Stopped.`,
+    message: 'steps.limit',
+    vars: { limit: stepLimit },
   };
   return 'limit';
 }

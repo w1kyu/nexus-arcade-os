@@ -52,5 +52,9 @@
     "mud": "Schlamm (5)",
     "visited": "Besucht",
     "path": "Pfad"
+  },
+  "cli": {
+    "running": "{name} läuft auf einem 10x10-Raster von (0,0) nach (9,9)…",
+    "result": "Weg gefunden: Länge {length}, Kosten {cost}, {visited} Knoten besucht."
   }
 }

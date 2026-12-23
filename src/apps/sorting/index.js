@@ -599,7 +599,7 @@ export const terminal = {
     }
 
     const algo = SORTING_ALGORITHMS[algoKey];
-    io.out(`Sorting ${nums.length} elements with ${algo.name.en}...\n`);
+    io.out(`${ctx.i18n.t('cli.sorting', { count: nums.length, name: algo.name[ctx.i18n.locale] })}\n`);
     const copy = [...nums];
     const gen = algo.generator(copy);
     let comps = 0;
@@ -612,8 +612,8 @@ export const terminal = {
       step = gen.next();
     }
 
-    io.out(`Result: [${copy.join(', ')}]\n`);
-    io.out(`Comparisons: ${comps}, Swaps: ${swaps}\n`);
+    io.out(`${ctx.i18n.t('cli.result', { values: copy.join(', ') })}\n`);
+    io.out(`${ctx.i18n.t('race.comps')}: ${comps}, ${ctx.i18n.t('race.swaps')}: ${swaps}\n`);
     return 0;
   },
 };

@@ -44,6 +44,23 @@
     "classification": "Klassifikation",
     "tautology": "Tautologie (Immer wahr)",
     "contradiction": "Kontradiktion (Immer falsch)",
-    "contingency": "Kontingenz (Erfüllbar)"
+    "contingency": "Kontingenz (Erfüllbar)",
+    "minterms": "Minterme",
+    "primeImplicants": "Primimplikanten",
+    "counterexample": "Gegenbeispiel",
+    "rows": "Zeilen",
+    "columns": "Spalten",
+    "inputs": "Eingänge",
+    "outputs": "Ausgänge",
+    "variables": "Variablen",
+    "componentCount": "Bauteile: {count}",
+    "wireCount": "Leitungen: {count}",
+    "switchCount": "Schalter: {count}",
+    "outputCount": "Ausgänge (LEDs): {count}",
+    "output": "Ausgang",
+    "equivalence": "Ergebnis der Äquivalenzprüfung",
+    "equivalent": "Die Ausdrücke sind ÄQUIVALENT",
+    "notEquivalent": "Die Ausdrücke sind NICHT äquivalent",
+    "invalidExpression": "Ungültiger Ausdruck: {expression}"
   }
 }

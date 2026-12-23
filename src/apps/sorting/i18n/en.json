@@ -46,5 +46,12 @@
     "swaps": "Swaps",
     "running": "Racing...",
     "finished": "Finished"
+  },
+  "cli": {
+    "sorting": {
+      "one": "Sorting {count} element with {name}…",
+      "other": "Sorting {count} elements with {name}…"
+    },
+    "result": "Result: [{values}]"
   }
 }

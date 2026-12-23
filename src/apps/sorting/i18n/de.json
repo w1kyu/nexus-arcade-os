@@ -46,5 +46,12 @@
     "swaps": "Tausche",
     "running": "Läuft...",
     "finished": "Fertig"
+  },
+  "cli": {
+    "sorting": {
+      "one": "{count} Element wird mit {name} sortiert…",
+      "other": "{count} Elemente werden mit {name} sortiert…"
+    },
+    "result": "Ergebnis: [{values}]"
   }
 }

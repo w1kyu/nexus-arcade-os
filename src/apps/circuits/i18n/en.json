@@ -44,6 +44,23 @@
     "classification": "Classification",
     "tautology": "Tautology (Always True)",
     "contradiction": "Contradiction (Always False)",
-    "contingency": "Contingency"
+    "contingency": "Contingency",
+    "minterms": "Minterms",
+    "primeImplicants": "Prime implicants",
+    "counterexample": "Counterexample",
+    "rows": "Rows",
+    "columns": "Columns",
+    "inputs": "Inputs",
+    "outputs": "Outputs",
+    "variables": "Variables",
+    "componentCount": "Components: {count}",
+    "wireCount": "Wires: {count}",
+    "switchCount": "Switches: {count}",
+    "outputCount": "Outputs (LEDs): {count}",
+    "output": "Output",
+    "equivalence": "Equivalence Result",
+    "equivalent": "Expressions are EQUIVALENT",
+    "notEquivalent": "Expressions are NOT equivalent",
+    "invalidExpression": "Invalid expression: {expression}"
   }
 }

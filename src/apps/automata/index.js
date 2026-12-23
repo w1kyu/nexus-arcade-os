@@ -42,7 +42,7 @@ export async function mount(container, ctx, args) {
       if (step.activeStates) {
         activeStateIds = new Set(step.activeStates);
       }
-      if (step.message) simulationMessage = step.message;
+      if (step.message) simulationMessage = t(step.message, step.vars);
       updateInfo();
       renderSvg();
     },
@@ -121,7 +121,7 @@ export async function mount(container, ctx, args) {
       } else if (val === 'minimize') {
         automaton = minimizeDfa(automaton);
       } else if (val === 'regexToNfa') {
-        const regex = await ctx.dialog.prompt('Enter regular expression (e.g. (a|b)*abb):', '(a|b)*abb');
+        const regex = await ctx.dialog.prompt(t('prompts.regex'), '(a|b)*abb');
         const nfa = regex && regexToNfa(regex.trim());
         if (nfa && (await doc.mayDiscard())) automaton = nfa;
       } else if (val === 'complement') {
@@ -129,7 +129,7 @@ export async function mount(container, ctx, args) {
       }
       resetSimulation();
     } catch (err) {
-      await ctx.dialog.alert(`Conversion error: ${err.message || err}`);
+      await ctx.dialog.alert(t('prompts.conversionError', { error: err.message || err }));
     }
     convertSelect.selectedIndex = 0;
   });
@@ -137,10 +137,7 @@ export async function mount(container, ctx, args) {
   // Batch Test Button
   const batchBtn = h('button', { class: 'nx-cs-btn' }, t('controls.batchTest'));
   batchBtn.addEventListener('click', async () => {
-    const input = await ctx.dialog.prompt(
-      'Enter candidate words separated by commas or spaces:',
-      '0, 11, 110, 1001, 1010',
-    );
+    const input = await ctx.dialog.prompt(t('prompts.words'), '0, 11, 110, 1001, 1010');
     if (input) {
       const words = input.split(/[\s,]+/).filter(Boolean);
       batchResults = batchTestWords(automaton, words);
@@ -227,19 +224,19 @@ export async function mount(container, ctx, args) {
     if (batchResults.length > 0) {
       const rows = batchResults.map(
         (r) =>
-          `<tr><td>${escapeHtml(r.word) || 'ε'}</td><td><span class="${r.accepted ? 'nx-badge-accept' : 'nx-badge-reject'}">${r.accepted ? 'Accepted' : 'Rejected'}</span></td></tr>`,
+          `<tr><td>${escapeHtml(r.word) || 'ε'}</td><td><span class="${r.accepted ? 'nx-badge-accept' : 'nx-badge-reject'}">${r.accepted ? t('info.accepted') : t('info.rejected')}</span></td></tr>`,
       );
       batchHtml = `
         <h4 style="margin-top:12px;">${t('info.batchTitle')}</h4>
         <table class="nx-batch-table">
-          <thead><tr><th>Word</th><th>Verdict</th></tr></thead>
+          <thead><tr><th>${t('info.word')}</th><th>${t('info.verdict')}</th></tr></thead>
           <tbody>${rows.join('')}</tbody>
         </table>
       `;
     }
 
     infoContent.innerHTML = `
-      <div>${t('info.type')}: <strong>${automaton.isDfa ? 'DFA' : 'NFA (with ε)'}</strong></div>
+      <div>${t('info.type')}: <strong>${automaton.isDfa ? 'DFA' : t('info.nfa')}</strong></div>
       <div>${t('info.states')}: <strong>${automaton.states.length}</strong></div>
       <div>${t('info.alphabet')}: <strong>{${escapeHtml(val.alphabet.join(', '))}}</strong></div>
       <div>${t('info.complete')}: <strong>${val.isCompleteDfa ? t('info.yes') : t('info.no')}</strong></div>
@@ -416,7 +413,7 @@ export async function mount(container, ctx, args) {
             circle.setAttribute('stroke', '#ffc857');
           } else {
             ev.preventDefault(); // the press must not take the focus from the dialog
-            const sym = await ctx.dialog.prompt('Transition symbol (e.g. 0, 1, a, b, or empty/ε for epsilon):', '0');
+            const sym = await ctx.dialog.prompt(t('prompts.symbol'), '0');
             if (sym !== null) {
               automaton.transitions.push({
                 id: `tr_${Date.now()}`,
@@ -497,7 +494,7 @@ export const terminal = {
       return 1;
     }
 
-    io.out(`Simulating word "${word}" on ${preset.name.en}...\n`);
+    io.out(`${ctx.i18n.t('cli.simulating', { word, name: preset.name[ctx.i18n.locale] })}\n`);
     const gen = simulateWord(
       {
         isDfa: preset.isDfa,
@@ -510,7 +507,7 @@ export const terminal = {
 
     let step = gen.next();
     while (!step.done) {
-      if (step.value?.message) io.out(`  ${step.value.message}\n`);
+      if (step.value?.message) io.out(`  ${ctx.i18n.t(step.value.message, step.value.vars)}\n`);
       step = gen.next();
     }
 

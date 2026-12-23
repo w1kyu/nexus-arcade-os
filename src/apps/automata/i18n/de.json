@@ -34,6 +34,28 @@
     "yes": "Ja",
     "no": "Nein",
     "simulation": "Simulationsausgabe",
-    "batchTitle": "Testergebnisse"
+    "batchTitle": "Testergebnisse",
+    "accepted": "Akzeptiert",
+    "rejected": "Abgelehnt",
+    "nfa": "NFA (mit ε)",
+    "word": "Wort",
+    "verdict": "Ergebnis"
+  },
+  "prompts": {
+    "regex": "Regulärer Ausdruck, zum Beispiel (a|b)*abb:",
+    "words": "Wörter, getrennt durch Kommas oder Leerzeichen:",
+    "symbol": "Symbol des Übergangs, zum Beispiel 0, 1, a, b (leer oder ε für Epsilon):",
+    "conversionError": "Umwandeln fehlgeschlagen: {error}"
+  },
+  "cli": {
+    "simulating": "Wort „{word}“ wird auf {name} simuliert…"
+  },
+  "steps": {
+    "noStart": "Kein Startzustand festgelegt",
+    "initial": "Startzustände: {{states}}",
+    "read": "„{char}“ gelesen → {{states}}",
+    "stuck": "Wort abgelehnt: kein Übergang für das Zeichen „{char}“",
+    "accepted": "Wort „{word}“ akzeptiert!",
+    "rejected": "Wort „{word}“ abgelehnt! (kein Endzustand erreicht)"
   }
 }

@@ -78,7 +78,7 @@ export function transitionStep(currentStates, symbol, transitions) {
 export function* simulateWord(aut, word) {
   const startState = aut.states.find((s) => s.isStart);
   if (!startState) {
-    yield { type: 'error', message: 'No start state defined' };
+    yield { type: 'error', message: 'steps.noStart' };
     return false;
   }
 
@@ -88,7 +88,8 @@ export function* simulateWord(aut, word) {
     charIndex: -1,
     char: null,
     activeStates: Array.from(activeStates),
-    message: `Initial states: {${Array.from(activeStates).join(', ')}}`,
+    message: 'steps.initial',
+    vars: { states: Array.from(activeStates).join(', ') },
   };
 
   for (let i = 0; i < word.length; i++) {
@@ -99,10 +100,11 @@ export function* simulateWord(aut, word) {
       charIndex: i,
       char: ch,
       activeStates: Array.from(activeStates),
-      message: `Read '${ch}' → {${Array.from(activeStates).join(', ')}}`,
+      message: 'steps.read',
+      vars: { char: ch, states: Array.from(activeStates).join(', ') },
     };
     if (activeStates.size === 0) {
-      yield { type: 'rejected', message: `Word rejected: stuck at character '${ch}'` };
+      yield { type: 'rejected', message: 'steps.stuck', vars: { char: ch } };
       return false;
     }
   }
@@ -114,7 +116,8 @@ export function* simulateWord(aut, word) {
     type: accepted ? 'accepted' : 'rejected',
     activeStates: Array.from(activeStates),
     accepted,
-    message: accepted ? `Word '${word}' Accepted!` : `Word '${word}' Rejected! (no final state reached)`,
+    message: accepted ? 'steps.accepted' : 'steps.rejected',
+    vars: { word },
   };
   return accepted;
 }

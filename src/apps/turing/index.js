@@ -186,7 +186,7 @@ export async function mount(container, ctx) {
       <div>${t('info.state')}: <strong style="color:var(--accent)">${currentState}</strong></div>
       <div>${t('info.head')}: <strong>${currentHead}</strong></div>
       <div>${t('info.steps')}: <strong>${Math.max(0, engine.currentIndex + 1)}</strong></div>
-      <div>${t('info.status')}: <strong>${haltStatus}</strong></div>
+      <div>${t('info.status')}: <strong>${t(`status.${haltStatus}`)}</strong></div>
     `;
 
     renderTransitionTable();
@@ -198,11 +198,11 @@ export async function mount(container, ctx) {
     table.innerHTML = `
       <thead>
         <tr>
-          <th>State (q)</th>
-          <th>Read (σ)</th>
-          <th>Next (q')</th>
-          <th>Write (σ')</th>
-          <th>Move</th>
+          <th>${t('table.state')} (q)</th>
+          <th>${t('table.read')} (σ)</th>
+          <th>${t('table.next')} (q')</th>
+          <th>${t('table.write')} (σ')</th>
+          <th>${t('table.move')}</th>
         </tr>
       </thead>
       <tbody>
@@ -275,7 +275,7 @@ export const terminal = {
       return 1;
     }
 
-    io.out(`Running Turing Machine "${preset.name.en}" with input "${inputStr}"...\n`);
+    io.out(`${ctx.i18n.t('cli.running', { name: preset.name[ctx.i18n.locale], input: inputStr })}\n`);
     const gen = runTuringMachine(preset, inputStr, 2000);
 
     let last = null;
@@ -285,7 +285,7 @@ export const terminal = {
       step = gen.next();
     }
 
-    io.out(`Result: ${last?.message}\n`);
+    io.out(`${ctx.i18n.t('cli.result', { message: last ? ctx.i18n.t(last.message, last.vars) : '' })}\n`);
     return 0;
   },
 };

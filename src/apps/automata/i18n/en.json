@@ -34,6 +34,28 @@
     "yes": "Yes",
     "no": "No",
     "simulation": "Simulation Output",
-    "batchTitle": "Batch Test Results"
+    "batchTitle": "Batch Test Results",
+    "accepted": "Accepted",
+    "rejected": "Rejected",
+    "nfa": "NFA (with ε)",
+    "word": "Word",
+    "verdict": "Verdict"
+  },
+  "prompts": {
+    "regex": "Enter regular expression (e.g. (a|b)*abb):",
+    "words": "Enter candidate words separated by commas or spaces:",
+    "symbol": "Transition symbol (e.g. 0, 1, a, b, or empty/ε for epsilon):",
+    "conversionError": "Conversion error: {error}"
+  },
+  "cli": {
+    "simulating": "Simulating word \"{word}\" on {name}..."
+  },
+  "steps": {
+    "noStart": "No start state defined",
+    "initial": "Initial states: {{states}}",
+    "read": "Read '{char}' → {{states}}",
+    "stuck": "Word rejected: stuck at character '{char}'",
+    "accepted": "Word '{word}' accepted!",
+    "rejected": "Word '{word}' rejected! (no final state reached)"
   }
 }

@@ -89,13 +89,13 @@ export async function mount(container, ctx, args) {
       } else if (step.type === 'finish') {
         algorithmStatus = 'finished';
         if (step.hasCycle !== undefined) {
-          algorithmResult = step.hasCycle ? 'Cycle detected!' : 'No cycle.';
+          algorithmResult = step.hasCycle ? t('result.cycle') : t('result.noCycle');
         } else if (step.isBipartite !== undefined) {
-          algorithmResult = step.isBipartite ? 'Graph is bipartite.' : 'Graph is NOT bipartite.';
+          algorithmResult = step.isBipartite ? t('result.bipartite') : t('result.notBipartite');
         } else if (step.order) {
-          algorithmResult = `Topological: ${step.order.join(' → ')}`;
+          algorithmResult = t('result.topological', { order: step.order.join(' → ') });
         } else if (step.maxFlow !== undefined) {
-          algorithmResult = `Max Flow: ${step.maxFlow}`;
+          algorithmResult = t('result.maxFlow', { flow: step.maxFlow });
         }
       }
 
@@ -253,16 +253,13 @@ export async function mount(container, ctx, args) {
     h('span', {}, t('controls.importExport')),
   );
   importExportBtn.addEventListener('click', async () => {
-    const choice = await ctx.dialog.prompt(
-      'Choose action: "dot" (export DOT), "matrix" (export Matrix), "import" (import DOT):',
-      'dot',
-    );
+    const choice = await ctx.dialog.prompt(t('prompts.exchange'), 'dot');
     if (choice === 'dot') {
       await ctx.dialog.alert(exportToDot(nodes, edges, isDirected));
     } else if (choice === 'matrix') {
       await ctx.dialog.alert(exportToAdjacencyMatrix(nodes, edges, isDirected));
     } else if (choice === 'import') {
-      const code = await ctx.dialog.prompt('Paste Graphviz DOT string:');
+      const code = await ctx.dialog.prompt(t('prompts.pasteDot'));
       if (code) {
         const parsed = parseDot(code);
         if (!parsed.nodes.length) await ctx.dialog.alert(t('controls.invalidDot'));
@@ -344,13 +341,13 @@ export async function mount(container, ctx, args) {
       const rows = floydMatrix.map(
         (r, i) => `${escapeHtml(String(labels[i]))}: ${r.map((v) => (v === Infinity ? '∞' : v)).join(' ')}`,
       );
-      matrixHtml = `<div class="nx-matrix-view"><strong>Dist Matrix:</strong>\n${rows.join('\n')}</div>`;
+      matrixHtml = `<div class="nx-matrix-view"><strong>${t('info.distances')}:</strong>\n${rows.join('\n')}</div>`;
     }
 
     infoContent.innerHTML = `
       <div>${t('info.nodes')}: <strong>${nodes.length}</strong></div>
       <div>${t('info.edges')}: <strong>${edges.length}</strong></div>
-      <div>${t('info.status')}: <strong>${algorithmStatus}</strong></div>
+      <div>${t('info.status')}: <strong>${t(`status.${algorithmStatus}`)}</strong></div>
       ${algorithmResult ? `<div>${t('info.result')}: <strong style="color:var(--accent)">${escapeHtml(String(algorithmResult))}</strong></div>` : ''}
       ${matrixHtml}
     `;
@@ -430,7 +427,7 @@ export async function mount(container, ctx, args) {
           edges = edges.filter((edge) => edge.id !== e.id);
           resetAlgorithm();
         } else {
-          const newW = await ctx.dialog.prompt('Edit edge weight:', String(e.weight ?? 1));
+          const newW = await ctx.dialog.prompt(t('prompts.editWeight'), String(e.weight ?? 1));
           if (newW !== null && !isNaN(Number(newW))) {
             e.weight = Number(newW);
             resetAlgorithm();
@@ -515,7 +512,7 @@ export async function mount(container, ctx, args) {
           } else {
             if (edgeSourceNodeId !== n.id) {
               ev.preventDefault(); // the press must not take the focus from the dialog
-              const w = await ctx.dialog.prompt('Edge weight:', '1');
+              const w = await ctx.dialog.prompt(t('prompts.weight'), '1');
               if (w !== null) {
                 const weight = w.trim() === '' || isNaN(Number(w)) ? 1 : Number(w);
                 edges.push({ id: `e${Date.now()}`, from: edgeSourceNodeId, to: n.id, weight });
@@ -595,7 +592,7 @@ export const terminal = {
     const preset = GRAPH_PRESETS.k5;
     const algo = GRAPH_ALGORITHMS[algoKey];
 
-    io.out(`Running ${algo.name.en} on complete graph K5...\n`);
+    io.out(`${ctx.i18n.t('cli.running', { name: algo.name.en })}\n`);
     const gen = algo.generator(preset.nodes, preset.edges, preset.directed, preset.nodes[0].id);
 
     let steps = 0;
@@ -605,7 +602,7 @@ export const terminal = {
       step = gen.next();
     }
 
-    io.out(`Completed in ${steps} steps.\n`);
+    io.out(`${ctx.i18n.t('cli.steps', { count: steps })}\n`);
     return 0;
   },
 };

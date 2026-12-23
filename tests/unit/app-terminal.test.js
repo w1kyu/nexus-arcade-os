@@ -4,16 +4,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { builtInApps } from '../../src/apps/index.js';
 import { resolvePath } from '../../src/ui/paths.js';
+import { appI18n } from '../helpers/i18n.js';
 
 const load = (/** @type {string} */ app) => import(`../../src/apps/${app}/index.js`);
 
 /** Runs a terminal command of an app with the IO object that the Terminal passes. */
-async function run(app, name, args = [], files = {}) {
+async function run(app, name, args = [], files = {}, locale) {
   let out = '';
   let err = '';
   const execute = vi.fn();
   const ctx = {
-    i18n: { t: (key) => key },
+    i18n: locale ? await appI18n(app, locale) : { locale: 'en', t: (key) => key },
     commands: { execute },
     fs: {
       home: '/home/ada',
@@ -61,6 +62,12 @@ describe('terminal commands', () => {
     expect(out).toContain(expected);
   });
 
+  it('the output follows the language', async () => {
+    const { out } = await run('turing', 'turing', ['binaryIncrement', '1011'], {}, 'de');
+    expect(out).toContain('Turingmaschine „Binäre Inkrementierung“ läuft');
+    expect(out).toContain('Ergebnis: Angehalten im akzeptierenden Zustand');
+  });
+
   it('diff compares files of the current folder', async () => {
     const files = { '/home/ada/Documents/a.txt': 'same\nold', '/home/ada/Documents/b.txt': 'same\nnew' };
     const { status, out } = await run('diff', 'diff', ['a.txt', 'b.txt'], files);
@@ -103,7 +110,7 @@ describe('terminal commands', () => {
     const names = /** @type {RegExpMatchArray} */ (list)[1].split('|');
     const titles = new Set();
     for (const typed of names) {
-      const { status, out } = await run(app, name, [...before, typed]);
+      const { status, out } = await run(app, name, [...before, typed], {}, 'en');
       expect([typed, status]).toEqual([typed, 0]);
       titles.add(out.split('\n')[0]);
     }

@@ -37,6 +37,10 @@ const STRUCTURES = {
 };
 const WORDS = ['cat', 'car', 'cart', 'dog', 'dot', 'tea', 'ten', 'tent', 'sun', 'sung'];
 
+/** The text of a step; plain numbers, as the drawing shows them. @param {any} i18n @param {any} step */
+const stepText = (i18n, step) =>
+  i18n.t(step.message, Object.fromEntries(Object.entries(step.vars ?? {}).map(([k, v]) => [k, String(v)])));
+
 /** The method of a model that adds a value. @param {any} model */
 const insertName = (model) => ['insert', 'push', 'enqueue', 'insertTail'].find((name) => model[name]) ?? '';
 
@@ -56,7 +60,7 @@ export async function mount(container, ctx, args) {
     getSnapshot: () => ({ ...activeModel }),
     restoreSnapshot: (snapshot) => Object.assign(activeModel, snapshot),
     onStep: (step) => {
-      if (step.message) explanationLog = step.message;
+      if (step.message) explanationLog = stepText(ctx.i18n, step);
       activeElement = step;
       updateInfo();
       pseudoPanel.update();
@@ -100,7 +104,7 @@ export async function mount(container, ctx, args) {
   // Buttons
   const insertBtn = h('button', { class: 'nx-cs-btn primary' }, t('controls.insert'));
   insertBtn.addEventListener('click', async () => {
-    const val = await ctx.dialog.prompt('Enter value to insert:', String(Math.floor(Math.random() * 90) + 10));
+    const val = await ctx.dialog.prompt(t('prompts.insert'), String(Math.floor(Math.random() * 90) + 10));
     if (val !== null && val.trim()) runCommand('insert', val.trim());
   });
 
@@ -108,13 +112,13 @@ export async function mount(container, ctx, args) {
   deleteBtn.addEventListener('click', async () => {
     // A stack, a queue and a heap give out one fixed value.
     if (!activeModel.delete) return runCommand('delete', '');
-    const val = await ctx.dialog.prompt('Enter value / index to delete:');
+    const val = await ctx.dialog.prompt(t('prompts.delete'));
     if (val !== null && val.trim()) runCommand('delete', val.trim());
   });
 
   const searchBtn = h('button', { class: 'nx-cs-btn' }, t('controls.search'));
   searchBtn.addEventListener('click', async () => {
-    const val = await ctx.dialog.prompt('Enter value to search:');
+    const val = await ctx.dialog.prompt(t('prompts.search'));
     if (val !== null && val.trim()) runCommand('search', val.trim());
   });
 
@@ -274,7 +278,7 @@ export async function mount(container, ctx, args) {
 
   function switchStructure(/** @type {string} */ type) {
     currentStructureKey = type;
-    fill(STRUCTURES[type].sample, 'Initialized with sample values.');
+    fill(STRUCTURES[type].sample, t('info.initialized'));
   }
 
   function runCommand(/** @type {string} */ op, /** @type {string} */ arg) {
@@ -311,10 +315,11 @@ export async function mount(container, ctx, args) {
 
   function updateInfo() {
     let sizeText = '';
-    if (activeModel.size !== undefined) sizeText = `Size: ${activeModel.size}, Cap: ${activeModel.capacity}`;
-    else if (activeModel.items) sizeText = `Items: ${activeModel.items.length}`;
-    else if (activeModel.count !== undefined) sizeText = `Count: ${activeModel.count}`;
-    else if (activeModel.heap) sizeText = `Heap size: ${activeModel.heap.length}`;
+    if (activeModel.size !== undefined)
+      sizeText = t('info.sizeCap', { size: activeModel.size, capacity: activeModel.capacity });
+    else if (activeModel.items) sizeText = t('info.items', { count: activeModel.items.length });
+    else if (activeModel.count !== undefined) sizeText = t('info.count', { count: activeModel.count });
+    else if (activeModel.heap) sizeText = t('info.heapSize', { count: activeModel.heap.length });
 
     infoContent.innerHTML = `
       <div><strong>${t(`structures.${currentStructureKey}`)}</strong></div>
@@ -609,25 +614,26 @@ export const terminal = {
       io.err('Usage: ds [tree|avl|heap]\n');
       return 1;
     }
-    io.out(`Demonstrating ${type} operations...\n`);
+    io.out(`${ctx.i18n.t('cli.demo', { type })}\n`);
     if (type === 'avl' || type === 'tree') {
       const tree = new TreeModel(true);
       for (const x of [30, 20, 10]) {
         const g = tree.insert(x);
         let s = g.next();
         while (!s.done) {
-          if (s.value?.type === 'rotate') io.out(`  Rotated: ${s.value.message}\n`);
+          if (s.value?.type === 'rotate')
+            io.out(`  ${ctx.i18n.t('cli.rotated', { step: stepText(ctx.i18n, s.value) })}\n`);
           s = g.next();
         }
       }
-      io.out(`Root value after AVL balancing: ${tree.root?.val}\n`);
+      io.out(`${ctx.i18n.t('cli.root', { value: tree.root?.val })}\n`);
     } else {
       const heap = new BinaryHeapModel('max');
       for (const x of [10, 40, 20, 50]) {
         const g = heap.insert(x);
         while (!g.next().done);
       }
-      io.out(`Max heap contents: [${heap.heap.join(', ')}]\n`);
+      io.out(`${ctx.i18n.t('cli.heap', { values: heap.heap.join(', ') })}\n`);
     }
     return 0;
   },

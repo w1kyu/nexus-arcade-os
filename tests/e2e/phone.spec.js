@@ -425,6 +425,7 @@ test('Reaction Trainer: the tests with buttons, an answer field and arrow keys c
   const app = win.locator('.nx-reaction-app');
   const restart = async (/** @type {string} */ name) => {
     await win.getByRole('button', { name: 'Close' }).tap();
+    await expect(win).toHaveCount(0); // it saves its state first
     await openApp(page, 'nexus.reaction');
     await app.locator('.nx-reaction-card', { hasText: name }).tap();
   };

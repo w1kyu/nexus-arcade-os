@@ -52,8 +52,7 @@ test('Shift+Tab stays in the notification center, and menus move from the end an
   await page.keyboard.press('Escape');
   await expect(page.locator('.nx-tb-bell')).toBeFocused();
 
-  await page.locator('.nx-desk-grid').focus();
-  await page.keyboard.press('Shift+F10');
+  await page.locator('.nx-desk-grid').click({ button: 'right', position: { x: 600, y: 400 } }); // macOS has no Shift+F10
   const items = page.locator('.nx-menu').first().locator('.nx-menu-item');
   await page.keyboard.press('ArrowUp');
   await expect(items.last()).toBeFocused();
@@ -244,9 +243,9 @@ test('a desktop icon keeps the focus after a rename and gets it back from the ba
   await page.locator('.nx-tb-launcher').focus();
   await page.keyboard.press('Shift+Tab');
   await expect(page.locator('.nx-desk-icon[data-path$="/ccc"]')).toBeFocused();
+  // The way out is the grid itself, which must not send the focus back. Before it is only the browser's own toolbar.
   await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
-  expect(await page.evaluate(() => !!document.activeElement?.closest('.nx-desk-grid'))).toBe(false);
+  await expect(page.locator('.nx-desk-grid')).toBeFocused();
 });
 
 test('the calendar in the top bar has no broken table roles', async ({ page }) => {

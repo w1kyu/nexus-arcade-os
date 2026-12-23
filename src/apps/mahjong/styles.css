@@ -46,7 +46,7 @@
 
 .nx-mahjong-board {
   /* One unit of the layout: 1px, or less when the window is narrower than the board */
-  --u: min(1px, (100cqw - 24px) / var(--w));
+  --u: min(1px, (100cqw - 8px) / var(--w));
   position: relative;
   flex: none;
   width: calc(var(--w) * var(--u));

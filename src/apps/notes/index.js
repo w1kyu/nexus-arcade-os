@@ -3,6 +3,7 @@
 // KaTeX math, GFM tables/tasklists/footnotes, wiki links + backlinks, image paste/drop,
 // per-note AES-GCM encryption + auto-lock, nested folders, search/filter/sort, and import/export.
 import { button, h, icon, iconButton, replace } from '../../ui/dom.js';
+import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdown, renderMarkdownInto } from '../../ui/markdown.js';
 import { attachContextMenu, openMenu } from '../../ui/menu.js';
@@ -166,6 +167,9 @@ export async function mount(container, ctx, args = {}) {
   let unsaved = /** @type {NoteEntry | null} */ (null);
   /** The newest save, running or done. */
   let saving = Promise.resolve(true);
+  const drafts = createDrafts(ctx);
+  const windowId = crypto.randomUUID();
+  const draftId = (/** @type {NoteEntry} */ note) => `${windowId}:${note.path}`;
   let selfWritingPaths = new Set();
   let syncScrolling = false;
 
@@ -532,6 +536,7 @@ export async function mount(container, ctx, args = {}) {
       await fs.writeFile(note.path, serialized, { createParents: true });
       await fs.setTags(note.path, note.meta.tags).catch(() => {});
       state.saveStatus = unsaved ? 'unsaved' : 'saved';
+      if (unsaved?.path !== note.path) void drafts.drop(draftId(note));
       ctx.events.emit('notes:saved', { path: note.path, title: note.title });
     } catch (error) {
       ctx.log.warn('Could not save the note', error);
@@ -561,6 +566,29 @@ export async function mount(container, ctx, args = {}) {
     cancelSave = ctx.timers.setTimeout(() => {
       void saveNoteNow(note);
     }, delay);
+    // The text of an encrypted note must not be stored readable, so it has no draft.
+    if (!note.meta.encrypted)
+      drafts.set(draftId(note), () => ({
+        path: note.path,
+        text: serializeFrontMatter(note.meta, note.body),
+        at: Date.now(),
+      }));
+  }
+
+  /** Saves the text that a closed or reloaded browser tab left behind. */
+  async function restoreDrafts() {
+    for (const { id, path, text, at } of (await drafts.list()).left) {
+      try {
+        const node = await fs.stat(path);
+        const newer = node?.modified > at; // changed since: keep both texts
+        const same =
+          newer && parseFrontMatter(await fs.readFile(path, { as: 'text' })).body === parseFrontMatter(text).body;
+        if (!same) await fs.writeFile(newer ? await fs.uniquePath(path) : path, text, { createParents: true });
+        await drafts.drop(id);
+      } catch (error) {
+        ctx.log.warn('Could not save the text of a closed tab', error); // stays for the next start
+      }
+    }
   }
 
   function schedulePreview() {
@@ -1878,6 +1906,7 @@ export async function mount(container, ctx, args = {}) {
   });
 
   // ─── Initial Load & Intent Handling ────────────────────────────────────
+  await restoreDrafts();
   await loadAllNotes();
   const launchPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
   if (launchPath && (await fs.exists(launchPath))) {
@@ -1892,7 +1921,10 @@ export async function mount(container, ctx, args = {}) {
 
   return {
     async canClose() {
-      return (await saveUnsaved()) || ctx.dialog.confirm(t('closeUnsaved'));
+      if (await saveUnsaved()) return true;
+      if (!(await ctx.dialog.confirm(t('closeUnsaved')))) return false;
+      if (unsaved) await drafts.drop(draftId(unsaved)); // thrown away
+      return true;
     },
     saveState: () => ({
       view: state.view,
@@ -1917,6 +1949,7 @@ export async function mount(container, ctx, args = {}) {
       }
     },
     unmount() {
+      drafts.close();
       cancelSave?.();
       cancelPreview?.();
       for (const session of unlockedSessions.values()) if (session.timer) session.timer();

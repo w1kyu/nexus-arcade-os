@@ -4,6 +4,7 @@
 import { h, icon, iconButton } from '../../ui/dom.js';
 import { draggedPaths, PATHS_MIME } from '../../ui/file-icons.js';
 import { readUtf8 } from '../../ui/document.js';
+import { createDrafts } from '../../ui/drafts.js';
 import { renderMarkdown } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
 import { createEditor } from './editor.js';
@@ -41,14 +42,7 @@ export async function mount(container, ctx, args) {
   const fs = /** @type {any} */ (ctx.fs);
   const saved = /** @type {any} */ (args.restoredState ?? null);
   const prefs = /** @type {any} */ ((await ctx.storage.kv.get('prefs')) ?? {});
-  // Unsaved text, one key per tab. One shared record would let two browser tabs replace each other's text.
-  const draftKey = (/** @type {{ id: string }} */ tab) => `draft:${tab.id}`;
-  const dropDraft = (/** @type {Tab} */ tab) => ctx.storage.kv.delete(draftKey(tab));
-  // Held while this window lives, so that others can tell its drafts from those that were left behind.
-  const owner = `nexus.editor:${crypto.randomUUID()}`;
-  let releaseOwner = () => {};
-  const locks = globalThis.navigator?.locks;
-  void locks?.request(owner, () => new Promise((resolve) => (releaseOwner = () => resolve(undefined))));
+  const drafts = createDrafts(ctx);
 
   const state = {
     wrap: /** @type {boolean} */ (prefs.wrap ?? false),
@@ -167,7 +161,7 @@ export async function mount(container, ctx, args) {
       onUpdate: (u) => {
         tab.cursor = u;
         if (u.docChanged) {
-          scheduleDraft();
+          keepDraft(tab);
           renderTabs();
           if (tab === active) schedulePreview();
         }
@@ -212,7 +206,7 @@ export async function mount(container, ctx, args) {
     tab.el.remove();
     const index = tabs.indexOf(tab);
     tabs.splice(index, 1);
-    void dropDraft(tab);
+    void drafts.drop(tab.id);
     if (active === tab) {
       active = tabs[Math.min(index, tabs.length - 1)] ?? null;
       if (active) select(active);
@@ -395,7 +389,7 @@ export async function mount(container, ctx, args) {
       await fs.writeFile(path, withEol(text, tab.eol));
       tab.saved = text;
       tab.conflict = null;
-      void dropDraft(tab);
+      keepDraft(tab); // text typed while the file was written stays a draft
       renderNotice(tab);
       renderTabs();
       ctx.notify({ title: t('done.saved', { name: fileName(path) }), timeoutMs: 2000 });
@@ -456,22 +450,14 @@ export async function mount(container, ctx, args) {
   }
 
   // ─── Drafts: unsaved text survives a reload ────────────────────────────
-  let draftTimer = 0;
-  function writeDrafts() {
-    clearTimeout(draftTimer);
-    for (const tab of tabs) {
-      const { id, path, untitled, saved: base, eol } = tab;
-      if (isDirty(tab))
-        void ctx.storage.kv.set(draftKey(tab), { owner, id, path, untitled, base, eol, text: tab.editor.text });
-      else void dropDraft(tab);
-    }
+  /** @param {Tab} tab */
+  function keepDraft(tab) {
+    if (!isDirty(tab)) return void drafts.drop(tab.id);
+    drafts.set(tab.id, () => {
+      const { path, untitled, saved: base, eol } = tab;
+      return { path, untitled, base, eol, text: tab.editor.text };
+    });
   }
-  function scheduleDraft() {
-    clearTimeout(draftTimer);
-    draftTimer = window.setTimeout(writeDrafts, 800);
-  }
-  // A reload right after typing must not lose the last keystrokes.
-  addEventListener('pagehide', () => draftTimer && writeDrafts(), { signal: ctx.signal });
 
   // ─── Closing ───────────────────────────────────────────────────────────
   /**
@@ -535,7 +521,7 @@ export async function mount(container, ctx, args) {
     active.saved = `${active.saved}\u0000`;
     renderTabs();
     renderStatus();
-    scheduleDraft();
+    keepDraft(active);
   }
   function persist() {
     void ctx.storage.kv.set('prefs', { wrap: state.wrap, fontSize: state.fontSize, preview: state.preview });
@@ -634,20 +620,16 @@ export async function mount(container, ctx, args) {
   });
 
   // ─── Start: restore tabs and drafts, then open what we were launched with ─────
-  const stored = Object.entries(await ctx.storage.kv.entries());
-  const drafts = /** @type {any[]} */ (stored.filter(([key]) => key.startsWith('draft:')).map(([, draft]) => draft));
-  const held = new Set((await locks?.query())?.held?.map((lock) => lock.name));
-  // Without Web Locks nobody knows which windows are open: leave the drafts of others alone.
-  const left = locks ? drafts.filter((d) => !held.has(d.owner)) : [];
+  const { all, left } = await drafts.list();
   // Up to 1.1.1 all drafts were in one record.
-  const old = /** @type {any} */ (stored.find(([key]) => key === 'drafts')?.[1] ?? {});
+  const old = /** @type {any} */ ((await ctx.storage.kv.get('drafts')) ?? {});
   /** @type {any[]} */
   const known = saved?.tabs ?? [];
   /** @type {Tab | undefined} */
   let again;
   // The tabs of all browser tabs share one saved session, so a draft may be missing there: open it too.
   for (const s of [...known, ...left.filter((d) => !known.some((x) => x.id === d.id))]) {
-    const draft = drafts.find((d) => d.id === s.id) ?? old[s.id];
+    const draft = all.find((d) => d.id === s.id) ?? old[s.id];
     /** @type {Tab | undefined} */
     let tab;
     if (s.path) {
@@ -668,8 +650,9 @@ export async function mount(container, ctx, args) {
     } else if (draft) tab = addTab({ text: draft.text, saved: '', untitled: s.untitled, eol: draft.eol });
     if (s.id === saved?.active) again = tab;
   }
-  if (tabs.length) writeDrafts();
-  for (const d of left) void ctx.storage.kv.delete(`draft:${d.id}`);
+  tabs.forEach(keepDraft);
+  drafts.flush();
+  for (const d of left) void drafts.drop(d.id);
   if (saved) void ctx.storage.kv.delete('drafts');
   if (again) select(again);
   const launchPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
@@ -685,8 +668,7 @@ export async function mount(container, ctx, args) {
       const choice = dirty.length ? await askSave(dirty) : 'none';
       if (choice === 'cancel') return false;
       if (choice === 'save') for (const tab of dirty) if (!(await save(tab))) return false;
-      clearTimeout(draftTimer); // a late write would bring the drafts back
-      await Promise.all(tabs.map(dropDraft));
+      await Promise.all(tabs.map((tab) => drafts.drop(tab.id)));
       return true;
     },
     saveState: () => ({
@@ -698,8 +680,7 @@ export async function mount(container, ctx, args) {
       else if (intent.action === 'share' && typeof intent.data === 'string') addTab({ text: intent.data, saved: '' });
     },
     unmount() {
-      releaseOwner();
-      clearTimeout(draftTimer);
+      drafts.close();
       clearTimeout(previewTimer);
       for (const tab of tabs) {
         tab.unwatch?.();

@@ -73,6 +73,7 @@
     "confirmDeleteLayer": "Delete this layer?",
     "resizePrompt": "Resize Canvas Dimensions",
     "width": "Width (px):",
-    "height": "Height (px):"
+    "height": "Height (px):",
+    "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed."
   }
 }

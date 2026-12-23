@@ -29,7 +29,7 @@ export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>=} */ vars) => ctx.i18n.t(key, vars);
   const fs = /** @type {any} */ (ctx.fs);
 
-  let currentPath = /** @type {string | null} */ (args.path ?? null);
+  let currentPath = /** @type {string | null} */ (args.intent?.path ?? args.path ?? null);
   let isDirty = false;
 
   /** @type {import('./model.js').PresentDoc} */
@@ -488,8 +488,9 @@ export async function mount(container, ctx, args) {
       if (typeof path !== 'string') return;
       currentPath = path;
     }
-    const jsonStr = serializePresentDoc(doc);
-    await fs.writeFile(currentPath, jsonStr);
+    // A Markdown file stays Markdown (theme and ratio are only kept in .npresent files).
+    const isMarkdown = /\.(md|markdown)$/i.test(currentPath);
+    await fs.writeFile(currentPath, isMarkdown ? doc.source : serializePresentDoc(doc));
     updateStatus(false);
     ctx.notify({ title: t('export.saved', 'Presentation saved successfully') });
   }
@@ -506,6 +507,7 @@ export async function mount(container, ctx, args) {
       updateStatus(false);
       await refreshRenderedSlides();
     } catch {
+      if (currentPath === filePath) currentPath = null;
       ctx.dialog.alert('Failed to open presentation file');
     }
   }

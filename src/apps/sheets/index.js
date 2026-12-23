@@ -1,4 +1,5 @@
 // @ts-check
+import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { colToLetters, shiftFormula, parseRangeAddress, formatCellAddress } from './engine.js';
 import { SpreadsheetModel, formatValue } from './model.js';
@@ -19,21 +20,22 @@ export async function mount(container, ctx, args = {}) {
   const t = (key, fallback = '') => ctx.i18n.t(key) || fallback;
 
   let model = new SpreadsheetModel();
-  let currentFilePath = args?.path || null;
+  const currentFilePath = args.intent?.path ?? args.path ?? null;
 
   // Load from file if path provided
   if (currentFilePath && ctx.fs) {
     try {
-      const content = await ctx.fs.readFile(currentFilePath);
-      if (typeof content === 'string') {
-        if (currentFilePath.endsWith('.csv')) {
-          model.importCSV(model.activeSheetId, content);
-        } else {
-          model.loadJSON(JSON.parse(content));
-        }
-      }
+      const content = await /** @type {any} */ (ctx.fs).readText(currentFilePath);
+      if (/\.csv$/i.test(currentFilePath)) model.importCSV(model.activeSheetId, content);
+      else if (/\.tsv$/i.test(currentFilePath)) model.importTSV(model.activeSheetId, 0, 0, content);
+      else if (checkDocument(content, 'sheets').trim()) model.loadJSON(JSON.parse(content));
     } catch (e) {
-      console.warn('Failed to load sheets file:', e);
+      ctx.log.warn('Could not open the file', e);
+      void (
+        /** @type {any} */ (ctx.dialog).alert(
+          ctx.i18n.t('dialog.openFailed', { name: currentFilePath.split('/').pop() }),
+        )
+      );
     }
   }
 

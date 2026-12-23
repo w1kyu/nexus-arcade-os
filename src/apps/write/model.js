@@ -142,6 +142,33 @@ export function htmlToPlainText(input) {
 }
 
 /**
+ * The format Write reads and saves a file in: everything it does not know stays plain text.
+ * @param {string} path
+ * @returns {'ndoc' | 'markdown' | 'html' | 'text'}
+ */
+export function formatOf(path) {
+  if (/\.ndoc$/i.test(path)) return 'ndoc';
+  if (/\.(md|markdown)$/i.test(path)) return 'markdown';
+  if (/\.html?$/i.test(path)) return 'html';
+  return 'text';
+}
+
+/**
+ * The document as a plain-text file: keeps the line breaks that `textContent` drops.
+ * @param {Element} root
+ * @returns {string}
+ */
+export function htmlToText(root) {
+  const copy = /** @type {Element} */ (root.cloneNode(true));
+  // The <br> of an empty line is a placeholder; its block already is the line.
+  for (const br of copy.querySelectorAll('br')) br.replaceWith(br.parentNode?.childNodes.length === 1 ? '' : '\n');
+  for (const cell of copy.querySelectorAll('td + td, th + th')) cell.before('\t');
+  for (const block of copy.querySelectorAll('p,div,h1,h2,h3,h4,h5,h6,ul,ol,li,pre,blockquote,table,thead,tbody,tr'))
+    if (block.previousSibling) block.before('\n');
+  return copy.textContent ?? '';
+}
+
+/**
  * Compute document statistics (words, characters, paragraphs, reading time).
  * @param {string | Element} input
  * @returns {DocumentStats}

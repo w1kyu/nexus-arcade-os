@@ -1,4 +1,5 @@
 // @ts-check
+import { checkDocument } from '../../ui/document.js';
 import { escapeHtml, h, icon } from '../../ui/dom.js';
 import { sanitizeHtml } from '../../ui/markdown.js';
 import { openMenu } from '../../ui/menu.js';
@@ -7,9 +8,10 @@ import {
   computeStats,
   createDocument,
   extractOutline,
+  formatOf,
   generateTocHtml,
   htmlToMarkdown,
-  htmlToPlainText,
+  htmlToText,
   markdownToHtml,
   parseDocument,
   serializeDocument,
@@ -33,7 +35,10 @@ export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>=} */ vars) => ctx.i18n.t(key, vars);
   const fs = /** @type {any} */ (ctx.fs);
 
-  let currentPath = /** @type {string | null} */ (args.path ?? null);
+  const restored = args.restoredState;
+  let currentPath = /** @type {string | null} */ (
+    restored ? (restored.path ?? null) : (args.intent?.path ?? args.path ?? null)
+  );
   let isDirty = false;
   let isSpellcheck = true;
   let isOutlineOpen = true;
@@ -58,32 +63,36 @@ export async function mount(container, ctx, args) {
    * @param {string} path
    */
   async function readDocument(path) {
-    const data = await fs.readFile(path);
+    const data = await fs.readText(path);
     const name = path.split('/').pop() ?? '';
     /** @type {import('./model.js').DocumentData} */
     let read;
-    if (path.endsWith('.ndoc')) read = parseDocument(data);
-    else if (path.endsWith('.md')) read = createDocument(name.replace('.md', ''), markdownToHtml(data));
-    else if (/\.html?$/.test(path)) read = createDocument(name.replace(/\.html?$/, ''), data);
+    const format = formatOf(path);
+    const title = name.replace(/\.(md|markdown|html?)$/i, '');
+    if (format === 'ndoc') read = parseDocument(checkDocument(data, 'content'));
+    else if (format === 'markdown') read = createDocument(title, markdownToHtml(data));
+    else if (format === 'html') read = createDocument(title, data);
     else read = createDocument(name, `<p>${escapeHtml(data).replace(/\n/g, '<br>')}</p>`);
     read.content = await sanitizeHtml(read.content);
     return read;
   }
 
-  // Load existing file or restored state
-  if (currentPath && fs) {
+  /** @param {string} path @param {unknown} error */
+  function openFailed(path, error) {
+    ctx.log.warn('Could not open the file', error);
+    void ctx.dialog.alert(t('dialog.openFailed', { name: path.split('/').pop() }));
+  }
+
+  // Load restored state or an existing file
+  if (restored) {
+    doc = parseDocument(restored.doc);
+    doc.content = await sanitizeHtml(doc.content);
+  } else if (currentPath) {
     try {
       doc = await readDocument(currentPath);
     } catch (e) {
-      console.warn('Failed to load file:', e);
-    }
-  } else if (args.restoredState) {
-    try {
-      doc = parseDocument(args.restoredState.doc);
-      doc.content = await sanitizeHtml(doc.content);
-      currentPath = args.restoredState.path ?? null;
-    } catch {
-      doc = createDocument();
+      openFailed(currentPath, e);
+      currentPath = null;
     }
   }
 
@@ -1032,12 +1041,13 @@ export async function mount(container, ctx, args) {
     if (fs) {
       try {
         let serialized = '';
-        if (currentPath.endsWith('.md')) {
+        const format = formatOf(currentPath);
+        if (format === 'markdown') {
           serialized = htmlToMarkdown(pageEl);
-        } else if (currentPath.endsWith('.html') || currentPath.endsWith('.htm')) {
+        } else if (format === 'html') {
           serialized = pageEl.innerHTML;
-        } else if (currentPath.endsWith('.txt')) {
-          serialized = htmlToPlainText(pageEl);
+        } else if (format === 'text') {
+          serialized = htmlToText(pageEl);
         } else {
           doc.content = pageEl.innerHTML;
           doc.metadata.modified = Date.now();
@@ -1127,7 +1137,7 @@ export async function mount(container, ctx, args) {
           },
           {
             label: t('file.exportTxt', 'Export as Plain Text (.txt)'),
-            run: () => downloadFile(`${doc.title}.txt`, htmlToPlainText(pageEl), 'text/plain'),
+            run: () => downloadFile(`${doc.title}.txt`, htmlToText(pageEl), 'text/plain'),
           },
         ],
       },
@@ -1204,8 +1214,13 @@ export async function mount(container, ctx, args) {
     });
 
     if (ok && input.value.trim() && fs) {
-      currentPath = input.value.trim();
-      doc = await readDocument(currentPath);
+      const path = input.value.trim();
+      try {
+        doc = await readDocument(path);
+      } catch (e) {
+        return openFailed(path, e);
+      }
+      currentPath = path;
       titleInput.value = doc.title;
       pageEl.innerHTML = doc.content;
       applyPageSettings();

@@ -40,6 +40,7 @@
     "enterText": "Topic text:",
     "importMd": "Import Markdown Outline",
     "pasteMd": "Paste markdown outline (# or - bullets):",
-    "confirmUnsaved": "You have unsaved changes. Continue anyway?"
+    "confirmUnsaved": "You have unsaved changes. Continue anyway?",
+    "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed."
   }
 }

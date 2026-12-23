@@ -1,4 +1,5 @@
 // @ts-check
+import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
@@ -33,7 +34,10 @@ export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>=} */ vars) => ctx.i18n.t(key, vars);
   const fs = /** @type {any} */ (ctx.fs);
 
-  let currentPath = /** @type {string | null} */ (args.path ?? null);
+  const restored = args.restoredState;
+  let currentPath = /** @type {string | null} */ (
+    restored ? (restored.path ?? null) : (args.intent?.path ?? args.path ?? null)
+  );
   let isDirty = false;
 
   // Board Data
@@ -68,20 +72,24 @@ export async function mount(container, ctx, args) {
   const redoStack = [];
   const MAX_HISTORY = 100;
 
-  // Load existing file or restored state
-  if (currentPath && fs) {
+  const readBoard = async (/** @type {string} */ path) =>
+    parseBoard(checkDocument(await fs.readText(path), 'elements'));
+
+  /** @param {string} path @param {unknown} error */
+  function openFailed(path, error) {
+    ctx.log.warn('Could not open the file', error);
+    void ctx.dialog.alert(t('dialog.openFailed', { name: path.split('/').pop() }));
+  }
+
+  // Load restored state or an existing file
+  if (restored) {
+    board = parseBoard(restored.board);
+  } else if (currentPath) {
     try {
-      const data = await fs.readFile(currentPath);
-      board = parseBoard(data);
+      board = await readBoard(currentPath);
     } catch (e) {
-      console.warn('Failed to load board file:', e);
-    }
-  } else if (args.restoredState) {
-    try {
-      board = parseBoard(args.restoredState.board);
-      currentPath = args.restoredState.path ?? null;
-    } catch {
-      board = createBoard();
+      openFailed(currentPath, e);
+      currentPath = null;
     }
   }
 
@@ -1143,9 +1151,13 @@ export async function mount(container, ctx, args) {
     });
 
     if (ok && input.value.trim() && fs) {
-      currentPath = input.value.trim();
-      const data = await fs.readFile(currentPath);
-      board = parseBoard(data);
+      const path = input.value.trim();
+      try {
+        board = await readBoard(path);
+      } catch (e) {
+        return openFailed(path, e);
+      }
+      currentPath = path;
       titleInput.value = board.title;
       selectedIds = [];
       updateStatus(false);

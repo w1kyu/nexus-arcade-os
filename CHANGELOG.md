@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Settings: a page refresh no longer swallows a click. The refresh now waits until the mouse button is released.
 - When the browser storage does not answer, Nexus shows a message and keeps trying. Before, it started with an empty desktop after 5 seconds, as if all files were gone. You can still start without your files.
 - Security: a document from somewhere else can no longer run scripts. Before, Write ran the scripts in an opened HTML, Markdown or .ndoc file, with access to everything in the profile; Automata and Graph Lab had the same problem with a loaded state file.
+- Opening a document from Files shows it. Before, Write, Whiteboard, Mind Map, Pixel Art, Present, Sheets and PDF started empty. A damaged, foreign or imported file also opened as a blank document, and the next save wiped it: now imported files open, and for the others you get a message and the file stays as it is. Present keeps an opened Markdown file Markdown, and Write keeps the line breaks and the format of text files.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

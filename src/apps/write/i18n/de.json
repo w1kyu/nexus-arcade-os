@@ -116,7 +116,8 @@
     "insertImage": "Bild einfügen",
     "imageUrl": "Bild-URL oder Data-URI",
     "imageAlt": "Alt-Text",
-    "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?"
+    "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
+    "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert."
   },
   "menu": {
     "file": "Datei",

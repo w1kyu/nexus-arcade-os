@@ -1,4 +1,5 @@
 // @ts-check
+import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import {
@@ -33,7 +34,7 @@ export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>=} */ vars) => ctx.i18n.t(key, vars);
   const fs = /** @type {any} */ (ctx.fs);
 
-  let currentPath = /** @type {string | null} */ (args.path ?? null);
+  let currentPath = /** @type {string | null} */ (args.intent?.path ?? args.path ?? null);
   let isDirty = false;
 
   // Active state
@@ -951,7 +952,7 @@ export async function mount(container, ctx, args) {
   async function loadFile(filePath) {
     try {
       const content = await fs.readText(filePath);
-      doc = parsePixelDoc(content);
+      doc = parsePixelDoc(checkDocument(content, 'frames'));
       currentPath = filePath;
       isDirty = false;
       currentFrameIndex = 0;
@@ -961,8 +962,10 @@ export async function mount(container, ctx, args) {
       fpsSelect.value = String(doc.fps);
       updateCanvasDimensions();
       renderTimeline();
-    } catch {
-      ctx.dialog.alert('Failed to open pixel art file');
+    } catch (error) {
+      ctx.log.warn('Could not open the file', error);
+      if (currentPath === filePath) currentPath = null;
+      ctx.dialog.alert(t('dialog.openFailed', { name: filePath.split('/').pop() }));
     }
   }
 

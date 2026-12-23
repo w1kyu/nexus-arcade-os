@@ -19,7 +19,7 @@ export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>=} */ vars) => ctx.i18n.t(key, vars);
   const fs = /** @type {any} */ (ctx.fs);
 
-  let currentPath = /** @type {string | null} */ (args.path ?? null);
+  let currentPath = /** @type {string | null} */ (args.intent?.path ?? args.path ?? null);
 
   let doc = createPdfDoc(t('app.untitled', 'Untitled Document'));
 

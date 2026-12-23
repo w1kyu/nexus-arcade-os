@@ -58,6 +58,7 @@
   "dialog": {
     "confirmNew": "Neues Sprite erstellen? Nicht gespeicherte Änderungen gehen verloren.",
     "deleteFrameConfirm": "Diesen Frame wirklich löschen?",
-    "cannotDeleteLastFrame": "Der einzige Frame der Animation kann nicht gelöscht werden."
+    "cannotDeleteLastFrame": "Der einzige Frame der Animation kann nicht gelöscht werden.",
+    "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert."
   }
 }

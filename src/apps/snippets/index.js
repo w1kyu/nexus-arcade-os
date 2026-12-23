@@ -68,8 +68,12 @@ export async function mount(container, ctx, args = {}) {
     await load();
   }
 
+  /** The snippet that was open before a reload, with its unsaved text. @type {{ id?: string, typed?: string[] }} */
+  const restored = args.restoredState ?? {};
   /** @type {SnippetItem | null} */
-  let activeSnippet = snippets[0] || null;
+  let activeSnippet = snippets.find((s) => s.id === restored.id) ?? null;
+  // Unsaved text of a snippet that is gone becomes a new one: it must not replace another snippet.
+  if (!restored.typed) activeSnippet ??= snippets[0] ?? null;
 
   const root = h('div', { class: 'nx-snippets-app' });
 
@@ -222,7 +226,8 @@ export async function mount(container, ctx, args = {}) {
     }
   }
 
-  const typed = () => JSON.stringify([titleInput.value, langSelect.value, tagsInput.value, codeTextarea.value]);
+  const fields = [titleInput, langSelect, tagsInput, codeTextarea];
+  const typed = () => JSON.stringify(fields.map((field) => field.value));
   /** The editor as it was loaded or saved. */
   let clean = typed();
   /** Asks before unsaved changes are lost. */
@@ -234,6 +239,7 @@ export async function mount(container, ctx, args = {}) {
     tagsInput.value = activeSnippet?.tags.join(', ') ?? '';
     codeTextarea.value = activeSnippet?.code ?? '';
     clean = typed();
+    ctx.window?.stateChanged();
   }
 
   /** @returns {SnippetItem} */
@@ -261,6 +267,7 @@ export async function mount(container, ctx, args = {}) {
     };
     await store.put(activeSnippet);
     clean = saving;
+    ctx.window?.stateChanged();
     ctx.notify({ title: t('messages.saved'), level: 'success' });
   }
 
@@ -274,7 +281,7 @@ export async function mount(container, ctx, args = {}) {
   });
 
   delBtn.addEventListener('click', async () => {
-    if (!activeSnippet) return;
+    if (!activeSnippet || !(await ctx.dialog.confirm(t('messages.confirmDelete')))) return;
     const { id } = activeSnippet;
     await store.delete(id);
     await load();
@@ -294,6 +301,7 @@ export async function mount(container, ctx, args = {}) {
   sidebarHeader.querySelector('button')?.addEventListener('click', addNew);
 
   searchInput.addEventListener('input', renderList);
+  for (const field of fields) field.addEventListener('input', () => ctx.window?.stateChanged());
 
   exportBtn.addEventListener('click', () => {
     const json = JSON.stringify(snippets, null, 2);
@@ -347,10 +355,15 @@ export async function mount(container, ctx, args = {}) {
 
   // Initial render
   loadActiveSnippet();
+  restored.typed?.forEach((value, i) => (fields[i].value = value));
   renderList();
   if (args.action === 'new' && !args.restoredState) await addNew(); // not again after a reload
 
-  return { canClose: mayDiscard, unmount: () => root.remove(), saveState: () => ({}) };
+  const saveState = () => ({
+    id: activeSnippet?.id,
+    typed: typed() === clean ? undefined : fields.map((field) => field.value),
+  });
+  return { canClose: mayDiscard, unmount: () => root.remove(), saveState };
 }
 
 export const commands = {

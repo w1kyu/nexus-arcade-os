@@ -84,11 +84,15 @@ export async function mount(container, ctx, args = {}) {
 
   // Build UI
   const root = h('div', { class: 'nx-sheets', 'data-testid': 'sheets-app' });
-  root.addEventListener('keydown', (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
-    e.preventDefault();
-    void saveFile();
-  });
+  (container.closest('.nx-window') ?? container).addEventListener(
+    'keydown',
+    (/** @type {any} */ e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
+      e.preventDefault();
+      void saveFile();
+    },
+    { signal: ctx.signal },
+  );
 
   // 1. Toolbar
   const formatSelect = h(

@@ -172,6 +172,8 @@ export async function mount(container, ctx) {
 
   // Event Listeners
   const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
+    // Keys typed in another window (an editor) belong to that window.
+    if (e.target instanceof Element && e.target.closest('.nx-window')?.contains(container) === false) return;
     switch (e.code) {
       case 'ArrowLeft':
       case 'KeyA':

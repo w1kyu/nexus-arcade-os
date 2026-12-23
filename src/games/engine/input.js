@@ -91,6 +91,8 @@ export class InputManager {
     const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
       // Don't intercept shortcuts if modifying text inputs outside canvas
       if (['INPUT', 'TEXTAREA'].includes(/** @type {HTMLElement} */ (e.target)?.tagName)) return;
+      // Keys typed in another window (an editor) belong to that window.
+      if (e.target instanceof Element && e.target.closest('.nx-window')?.contains(this.target) === false) return;
 
       const code = e.code;
       if (!this.keysDown.has(code)) {

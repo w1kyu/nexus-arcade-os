@@ -467,7 +467,32 @@ export async function mount(container, ctx, args = {}) {
   const rootEl = h('div', { class: 'nx-cal' }, frame.root);
   container.append(rootEl);
 
+  /**
+   * Makes the element of an event a button for the keyboard. Not a <button>: the cards contain a drag handle.
+   * @param {ExpandedOccurrence} occ
+   */
+  const keyboardButton = (occ) =>
+    occ.kind === 'event'
+      ? {
+          tabindex: '0',
+          role: 'button',
+          'data-occurrence': occ.occurrenceId,
+          onkeydown: (/** @type {KeyboardEvent} */ e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            selectOccurrence(occ);
+            inspectorEl.querySelector('input')?.focus();
+          },
+        }
+      : {};
+  const focusedOccurrence = () =>
+    /** @type {HTMLElement | null} */ (mainEl.querySelector('[data-occurrence]:focus'))?.dataset.occurrence;
+  /** @param {string} [id] */
+  const focusOccurrence = (id) =>
+    id && /** @type {HTMLElement | null} */ (mainEl.querySelector(`[data-occurrence="${CSS.escape(id)}"]`))?.focus();
+
   function selectOccurrence(/** @type {ExpandedOccurrence | null} */ occ) {
+    const closed = inspectorEl.contains(document.activeElement) ? state.selectedOccurrence : null;
     state.selectedOccurrence = occ;
     if (occ && occ.kind === 'event') {
       rootEl.classList.add('has-inspector');
@@ -476,6 +501,7 @@ export async function mount(container, ctx, args = {}) {
     } else {
       rootEl.classList.remove('has-inspector');
       inspectorEl.remove();
+      focusOccurrence(closed?.occurrenceId);
     }
   }
 
@@ -836,6 +862,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   function renderMain() {
+    const focused = focusedOccurrence();
     ctx.window?.stateChanged();
     const cur = parseLocalDate(state.cursorDate);
     const locale = ctx.i18n.locale === 'de' ? 'de-DE' : 'en-US';
@@ -945,6 +972,7 @@ export async function mount(container, ctx, args = {}) {
     const bodyEl = h('div', { class: 'nx-cal-body' });
     renderViewBody(bodyEl);
     replace(mainEl, headerEl, bodyEl);
+    focusOccurrence(focused);
   }
 
   function renderViewBody(/** @type {HTMLElement} */ bodyEl) {
@@ -1000,6 +1028,7 @@ export async function mount(container, ctx, args = {}) {
           ...dayOccs.slice(0, 4).map((o) =>
             h('div', {
               class: 'nx-cal-pill',
+              ...keyboardButton(o),
               dataset: { color: o.color },
               text: `${o.allDay ? '' : `${o.startTime} `}${o.title}`,
               onclick: (e) => {
@@ -1087,6 +1116,7 @@ export async function mount(container, ctx, args = {}) {
           ...allDayOccs.map((o) =>
             h('div', {
               class: 'nx-cal-pill',
+              ...keyboardButton(o),
               dataset: { color: o.color },
               text: o.title,
               onclick: () => selectOccurrence(o),
@@ -1148,6 +1178,7 @@ export async function mount(container, ctx, args = {}) {
           'div',
           {
             class: 'nx-cal-timed-event',
+            ...keyboardButton(occ),
             dataset: { color: occ.color, eventId: occ.eventId },
             style: { top: `${topPx}px`, height: `${heightPx}px` },
             onclick: (e) => {
@@ -1313,6 +1344,7 @@ export async function mount(container, ctx, args = {}) {
               'div',
               {
                 class: 'nx-cal-agenda-row',
+                ...keyboardButton(o),
                 onclick: () => selectOccurrence(o),
               },
               h('span', { class: 'nx-cal-dot', dataset: { color: o.color } }),
@@ -1590,7 +1622,9 @@ export async function mount(container, ctx, args = {}) {
     renderSidebar();
     // Not the header: it holds the quick-add and search boxes, and text typed there would be lost.
     const bodyEl = /** @type {HTMLElement | null} */ (mainEl.querySelector('.nx-cal-body'));
+    const focused = focusedOccurrence();
     if (bodyEl) renderViewBody(bodyEl); // null while the app still starts
+    focusOccurrence(focused);
     const occ = state.selectedOccurrence;
     if (occ?.kind !== 'event' || formTouched || inspectorEl.contains(document.activeElement)) return;
     const fresh = expandEventsInRange(

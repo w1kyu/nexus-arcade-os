@@ -439,6 +439,11 @@
   background: color-mix(in srgb, var(--text-1) 4%, transparent);
 }
 
+/* The day box clips a ring drawn outside the row, also the "strong" ring of base.css. */
+.nx-cal-agenda-row:focus-visible {
+  outline-offset: -3px !important;
+}
+
 /* Inspector */
 .nx-cal-inspector {
   display: flex;

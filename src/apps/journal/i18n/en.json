@@ -49,5 +49,6 @@
   "unreadable": "This entry cannot be decrypted with your password. Its encrypted text is kept as it is.",
   "encryptFailed": "Some entries are not encrypted yet",
   "encryptFailedBody": "Nothing is lost. The Journal tries again the next time you unlock it.",
-  "encrypting": "Encrypting your entries…"
+  "encrypting": "Encrypting your entries…",
+  "unlocking": "Decrypting your entries…"
 }

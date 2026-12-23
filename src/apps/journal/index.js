@@ -504,11 +504,18 @@ export async function mount(root, ctx) {
       const ok = await ctx.crypto.verifySecret(enteredPass, secConfig.passwordHash);
       if (ok) {
         activePassword = enteredPass;
-        await encryptStored();
-        await restoreDraft();
-        keepDraft(); // text that waited behind the lock screen
-        if (newAfterUnlock) await newEntry();
-        render();
+        screen.inert = true;
+        errorMsg.textContent = ctx.i18n.t('unlocking');
+        errorMsg.style.display = 'block';
+        try {
+          await encryptStored();
+          await restoreDraft();
+          keepDraft(); // text that waited behind the lock screen
+          if (newAfterUnlock) await newEntry();
+          await render();
+        } finally {
+          screen.inert = false;
+        }
       } else {
         errorMsg.textContent = ctx.i18n.t('wrongPassword');
         errorMsg.style.display = 'block';

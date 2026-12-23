@@ -423,6 +423,17 @@ describe('Export to .ics files', () => {
   });
 });
 
+describe('Lines of .ics files', () => {
+  it('are at most 75 octets long, and an import joins them again', () => {
+    const description = `${'Übung 🎓 '.repeat(40)}\nend`;
+    const text = serializeICS([series({ title: 'Ä'.repeat(100), description, exdates: Array(20).fill('2026-05-11') })]);
+    const lengths = text.split('\r\n').map((line) => new TextEncoder().encode(line).length);
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(75);
+    expect(text).not.toContain('\uFFFD');
+    expect(parseICS(text)[0]).toMatchObject({ title: 'Ä'.repeat(100), description });
+  });
+});
+
 describe('Import of .ics files', () => {
   /** A VEVENT, with an own start and end where `lines` has none. @param {string[]} lines */
   const vevent = (...lines) => {

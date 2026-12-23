@@ -309,6 +309,31 @@ it('Ultimate Tic-Tac-Toe: no result dialog of the old game over a new game', asy
   expect(document.querySelector('[data-testid="game-pause"]:not([inert])')).not.toBeNull(); // the pause menu stays
 });
 
+it('Connect Four: the late result of an old game leaves the pause menu of the new one open', async () => {
+  await system.lifecycle.launch('nexus.connectfour');
+  const button = (id) => document.querySelector(`[data-testid="c4-${id}"]`);
+  button('mode-local')?.click();
+  for (const col of [0, 1, 0, 1, 0, 1, 0]) button(`col-${col}`).click();
+  button('new').click();
+  button('new').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await wait(1300);
+  expect(document.querySelector('[data-testid="game-over"]')).toBeNull();
+  expect(document.querySelector('[data-testid="game-pause"]')).not.toBeNull();
+});
+
+it('Escape closes the hint of Sudoku and the size question of Minesweeper with the focus in them', async () => {
+  const overlay = () => document.querySelector('.nx-game-modal-overlay');
+  const escape = () => overlay().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await system.lifecycle.launch('nexus.sudoku');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', code: 'KeyH' }));
+  escape();
+  expect(overlay()).toBeNull();
+  await system.lifecycle.launch('nexus.minesweeper');
+  buttons('Custom')[0].click();
+  escape();
+  expect(overlay()).toBeNull();
+});
+
 it('Match-3: an old swap does not touch the board after a restart', async () => {
   await system.lifecycle.launch('nexus.match3');
   const cells = [...document.querySelectorAll('.nx-match3-cell')];

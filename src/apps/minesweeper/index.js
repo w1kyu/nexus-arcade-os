@@ -368,6 +368,9 @@ export async function mount(container, ctx) {
     );
     modal.append(title, rowR, rowC, rowM, actions);
     overlay.append(modal);
+    overlay.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') overlay.remove();
+    });
     openModal(root, overlay);
   }
 

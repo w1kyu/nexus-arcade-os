@@ -216,7 +216,7 @@ export async function mount(container, ctx, args) {
       async () => {
         await shell.finish(result);
         // New Game during the wait: the result counts, but its dialog must not cover the new game
-        if (board !== finished) root.querySelector('.nx-game-modal-overlay')?.remove();
+        if (board !== finished) root.querySelector('[data-testid="game-over"]')?.remove();
       },
       winner ? 1100 : 300,
     );

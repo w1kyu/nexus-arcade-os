@@ -86,4 +86,27 @@ describe('office apps', () => {
     for (const box of page.querySelectorAll('input')) box.click();
     expect(await saved(page, path)).toBe('- [x] one\n- [ ] two');
   });
+
+  it('Write replaces exactly the text that was found', async () => {
+    await openFile('nexus.write', 'a.ndoc', '{"content":"<p>price cat a cat</p><p>İ cat</p>"}');
+    const page = $('.nx-write-page');
+    const [find, replace] = document.querySelectorAll('.nx-write-find-field');
+    const search = (text, by) => {
+      Object.assign(find, { value: text }).dispatchEvent(new Event('input'));
+      Object.assign(replace, { value: by });
+    };
+    search('cat', 'cats');
+    $('[title="Replace"]').click();
+    $('[title="Replace"]').click(); // the next one, not the first again
+    expect(page.textContent).toBe('price cats a catsİ cat');
+    search('cat', '$&5');
+    page.querySelector('p').firstChild.data = 'new text, cat'; // typed after the search
+    $('[title="Replace"]').click();
+    expect(page.textContent).toBe('new text, catİ cat');
+    $('[title="Replace All"]').click();
+    expect(page.textContent).toBe('new text, $&5İ $&5');
+    search('t ', 'T');
+    $('[title="Replace All"]').click();
+    expect(page.textContent).toBe('new text, $&5İ $&5');
+  });
 });

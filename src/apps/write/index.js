@@ -56,7 +56,7 @@ export async function mount(container, ctx, args) {
   let isFindOpen = false;
   let currentZoom = 1;
   let currentFindIndex = -1;
-  /** @type {{ node: Node, offset: number, length: number }[]} */
+  /** @type {{ node: CharacterData, offset: number, length: number }[]} */
   let currentMatches = [];
 
   // Undo / Redo history
@@ -1026,42 +1026,36 @@ export async function mount(container, ctx, args) {
   }
 
   // ─── Find & Replace Logic ───────────────────────────────────────────────
-  function updateFindMatches() {
-    const query = findInput.value.trim();
-    currentMatches = [];
-    currentFindIndex = -1;
-
-    if (!query) {
-      matchLabel.textContent = '';
-      return;
-    }
-
+  /** All places with the text of the find field, in the order of the page. */
+  function findMatches() {
+    /** @type {{ node: CharacterData, offset: number, length: number }[]} */
+    const matches = [];
+    if (!findInput.value) return matches;
+    // The page keeps some of the typed spaces as no-break spaces.
+    const source = findInput.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ \u00a0]/g, '[ \\u00a0]');
+    const pattern = new RegExp(source, 'giu');
+    pageEl.normalize(); // typing splits the text into pieces
     const walker = document.createTreeWalker(pageEl, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-      const text = node.textContent || '';
-      let idx = text.toLowerCase().indexOf(query.toLowerCase());
-      while (idx !== -1) {
-        currentMatches.push({ node, offset: idx, length: query.length });
-        idx = text.toLowerCase().indexOf(query.toLowerCase(), idx + 1);
-      }
+    while (walker.nextNode()) {
+      const node = /** @type {CharacterData} */ (walker.currentNode);
+      for (const match of node.data.matchAll(pattern))
+        matches.push({ node, offset: match.index, length: match[0].length });
     }
-
-    if (currentMatches.length > 0) {
-      currentFindIndex = 0;
-      highlightMatch(currentMatches[0]);
-      matchLabel.textContent = t('find.count', { n: 1, total: currentMatches.length });
-    } else {
-      matchLabel.textContent = t('find.noMatch', 'No matches');
-    }
+    return matches;
   }
 
-  function navigateFind(dir) {
-    if (currentMatches.length === 0) return;
-    currentFindIndex = (currentFindIndex + dir + currentMatches.length) % currentMatches.length;
-    highlightMatch(currentMatches[currentFindIndex]);
-    matchLabel.textContent = t('find.count', { n: currentFindIndex + 1, total: currentMatches.length });
+  /** Searches again and shows the match with this number. */
+  function showMatch(index) {
+    currentMatches = findMatches();
+    const count = currentMatches.length;
+    currentFindIndex = count ? (index + count) % count : -1;
+    if (count) highlightMatch(currentMatches[currentFindIndex]);
+    if (count) matchLabel.textContent = t('find.count', { n: currentFindIndex + 1, total: count });
+    else matchLabel.textContent = findInput.value ? t('find.noMatch', 'No matches') : '';
   }
+
+  const updateFindMatches = () => showMatch(0);
+  const navigateFind = (dir) => showMatch(currentFindIndex + dir);
 
   function highlightMatch(match) {
     const sel = window.getSelection();
@@ -1080,44 +1074,31 @@ export async function mount(container, ctx, args) {
   }
 
   function replaceCurrentMatch() {
-    if (currentMatches.length === 0 || currentFindIndex < 0) return;
     const match = currentMatches[currentFindIndex];
-    const rep = replaceInput.value;
+    if (!match) return;
+    const { node, offset, length } = match;
+    // The text can be another one since the search.
+    if (!findMatches().some((m) => m.node === node && m.offset === offset)) return updateFindMatches();
     saveHistoryState();
-
-    const text = match.node.textContent || '';
-    const before = text.substring(0, match.offset);
-    const after = text.substring(match.offset + match.length);
-    match.node.textContent = before + rep + after;
-
+    node.replaceData(offset, length, replaceInput.value);
     onContentChange();
-    updateFindMatches();
+    const end = offset + replaceInput.value.length;
+    const next = findMatches().findIndex((m) =>
+      m.node === node ? m.offset >= end : node.compareDocumentPosition(m.node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    showMatch(Math.max(0, next));
   }
 
   function replaceAllMatches() {
-    const query = findInput.value.trim();
-    if (!query) return;
-    const rep = replaceInput.value;
-    saveHistoryState();
-
-    let count = 0;
-    const walker = document.createTreeWalker(pageEl, NodeFilter.SHOW_TEXT);
-    let node;
-    const nodes = [];
-    while ((node = walker.nextNode())) nodes.push(node);
-
-    nodes.forEach((n) => {
-      const text = n.textContent || '';
-      if (text.toLowerCase().includes(query.toLowerCase())) {
-        const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-        n.textContent = text.replace(regex, rep);
-        count++;
-      }
-    });
-
-    onContentChange();
+    const matches = findMatches();
+    if (!findInput.value) return;
+    if (matches.length) {
+      saveHistoryState();
+      for (const { node, offset, length } of matches.reverse()) node.replaceData(offset, length, replaceInput.value);
+      onContentChange();
+    }
     updateFindMatches();
-    matchLabel.textContent = t('find.replaced', { count });
+    matchLabel.textContent = t('find.replaced', { count: matches.length });
   }
 
   function clearFindHighlights() {

@@ -157,6 +157,21 @@ test.describe('Phase 9 — Game Engine & Arcade Hub', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a typing test finished within the first second still gets a result', async ({ page }) => {
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    const win = await openAppFromPalette(page, 'Typing Trainer', 'nexus.typing');
+    const text = win.locator('.nx-typing-text-wrap');
+    const chars = (await text.textContent()) ?? '';
+    await text.evaluate(
+      (el, all) => {
+        for (const key of all) el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      },
+      chars.replaceAll('\u00a0', ' '),
+    );
+    await expect(win.locator('.nx-typing-stat-val').first()).not.toHaveText('0');
+  });
+
   test('launches and plays Phase 10 Tier 2 games and verifies Arcade Hub multiplayer lobby', async ({ page }) => {
     test.setTimeout(90_000);
     const errors = collectErrors(page);

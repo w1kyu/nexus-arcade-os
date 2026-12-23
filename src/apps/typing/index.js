@@ -35,6 +35,7 @@ export async function mount(container, ctx) {
   // Metrics tracking
   let startTime = 0;
   let elapsedSeconds = 0;
+  let lastTick = 0;
   let timerId = null;
   let totalKeystrokes = 0;
   let correctKeystrokes = 0;
@@ -45,7 +46,6 @@ export async function mount(container, ctx) {
   const errorHeatmap = {};
   let isCompleted = false;
   let isPaused = false;
-  let pausedAt = 0;
   /** @type {HTMLElement | null} */
   let pauseModal = null;
 
@@ -169,7 +169,9 @@ export async function mount(container, ctx) {
   function startTimer() {
     if (timerId !== null) return;
     startTime = Date.now();
+    lastTick = startTime;
     timerId = ctx.timers.setInterval(() => {
+      lastTick = Date.now();
       if (!isPaused && !isCompleted && startTime > 0) {
         elapsedSeconds++;
         const currentWpm = calculateWpm(correctKeystrokes, elapsedSeconds);
@@ -306,7 +308,9 @@ export async function mount(container, ctx) {
   function finishSession() {
     isCompleted = true;
     stopTimer();
-    elapsedSeconds = (Date.now() - startTime) / 1000; // the last tick can be a second old
+    // The timer counts whole seconds; the part since its last tick belongs to the result too.
+    elapsedSeconds += Math.min(1, (Date.now() - lastTick) / 1000);
+    updateHUD();
     audio.play('victory');
 
     const finalWpm = calculateWpm(correctKeystrokes, elapsedSeconds);
@@ -340,7 +344,6 @@ export async function mount(container, ctx) {
 
   function resume() {
     isPaused = false;
-    if (startTime > 0) startTime += Date.now() - pausedAt; // the pause does not count
     textWrap.focus();
   }
 
@@ -351,7 +354,6 @@ export async function mount(container, ctx) {
       return;
     }
     isPaused = true;
-    pausedAt = Date.now();
     pauseModal = createPauseModal({
       onResume: resume,
       onRestart: () => {

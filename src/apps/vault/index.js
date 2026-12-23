@@ -687,9 +687,9 @@ export async function mount(root, ctx) {
       entSpan.textContent = ctx.i18n.t('entropy', { bits: estimateEntropy(pass) });
     }
 
-    const modal = openModal({
+    void openModal({
       title: ctx.i18n.t('generator'),
-      content: h(
+      body: h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', gap: '14px', minWidth: '320px' } },
         outIn,
@@ -716,10 +716,11 @@ export async function mount(root, ctx) {
       actions: [
         {
           label: ctx.i18n.t('copy'),
+          value: true,
           variant: 'primary',
-          onClick: () => {
+          accept: () => {
             copySensitive(outIn.value);
-            modal.close();
+            return true;
           },
         },
       ],
@@ -728,9 +729,9 @@ export async function mount(root, ctx) {
 
   function showHealthAuditModal(credentials) {
     const audit = auditVaultHealth(credentials);
-    openModal({
+    void openModal({
       title: ctx.i18n.t('healthCheck'),
-      content: h(
+      body: h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', gap: '14px', minWidth: '340px' } },
         h(

@@ -517,7 +517,7 @@ export async function mount(container, ctx, args = {}) {
     render();
   }
 
-  async function promptEditCard(/** @type {Flashcard} */ [existing]) {
+  async function promptEditCard(/** @type {Flashcard | undefined} */ existing) {
     const frontArea = h('textarea', {
       class: 'nx-input',
       rows: '4',

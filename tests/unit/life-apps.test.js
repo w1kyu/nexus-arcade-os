@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+// The study and life apps, used as a person uses them: fill in a dialog, save, look at what is stored.
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+
+let system;
+/** @type {HTMLElement} */
+let host;
+/** @type {any} */
+let ctx;
+beforeEach(async () => {
+  stubBrowserGaps();
+  ({ system } = await bootAllApps({ onMount: (_m, result, args) => (([host, ctx] = args), result) }));
+}, 20000);
+afterEach(async () => {
+  await new Promise((r) => setTimeout(r, 100));
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  await system?.stop();
+  document.body.innerHTML = '';
+});
+
+/** Opens an app; its window and context are in `host` and `ctx` then. */
+const open = (app, args) => system.lifecycle.launch(`nexus.${app}`, args);
+const all = (name) => ctx.storage.collection(name).all();
+const lastModal = () => /** @type {HTMLElement} */ ([...document.querySelectorAll('.nx-modal')].at(-1));
+/** Clicks a button in `where()` by its text or label. */
+const click = (text, where = () => host) =>
+  vi.waitFor(() => {
+    const found = [...(where()?.querySelectorAll('button') ?? [])].find((b) =>
+      [b.textContent?.trim(), b.getAttribute('aria-label')].includes(text),
+    );
+    if (!found) throw new Error(`no button "${text}"`);
+    found.click();
+  });
+/** Types into the nth field of the open dialog. */
+const fill = (nth, value, where = lastModal) =>
+  vi.waitFor(() => {
+    const el = /** @type {HTMLInputElement} */ (where()?.querySelectorAll('input, select, textarea')[nth]);
+    if (!el) throw new Error(`no field ${nth}`);
+    el.value = value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+const save = (text = 'Save') => click(text, lastModal);
+
+it('Habits: the dialog makes and edits a habit', async () => {
+  await open('habits');
+  await click('New Habit');
+  await fill(0, 'Read');
+  await save();
+  await vi.waitFor(async () => expect(await all('habits')).toMatchObject([{ name: 'Read' }]));
+  const [habit] = await all('habits');
+  await ctx.storage.collection('habits').put({ ...habit, freq: 'n_per_week', targetPerWeek: 5 });
+  await vi.waitFor(() => expect(host.textContent).toContain('5x'));
+  await click('Edit Habit');
+  await fill(0, 'Read more');
+  await save();
+  await vi.waitFor(async () => expect(await all('habits')).toMatchObject([{ name: 'Read more', targetPerWeek: 5 }]));
+});
+
+it('Budget: the dialogs make an account, a transaction and a budget', async () => {
+  await open('budget');
+  await click('New Account');
+  await fill(0, 'Giro');
+  await fill(2, '100');
+  await save();
+  await vi.waitFor(() => expect(host.textContent).toContain('Giro'));
+  await click('New Transaction');
+  await fill(2, '12.5');
+  await save();
+  await vi.waitFor(async () => expect(await all('transactions')).toMatchObject([{ type: 'expense', amount: 12.5 }]));
+  await click('Monthly Budgets');
+  await click('Set Category Budget');
+  await fill(0, 'Food');
+  await save();
+  await vi.waitFor(async () => expect(await all('budgets')).toMatchObject([{ category: 'Food', monthlyLimit: 100 }]));
+});
+
+it('Bookmarks: the dialog makes and edits a bookmark', async () => {
+  await open('bookmarks');
+  await click('New Bookmark');
+  await fill(0, 'https://example.org');
+  await save();
+  await vi.waitFor(async () => expect(await all('bookmarks')).toMatchObject([{ url: 'https://example.org' }]));
+  await click('Edit Bookmark');
+  await fill(1, 'Example');
+  await save();
+  await vi.waitFor(async () => expect(await all('bookmarks')).toMatchObject([{ title: 'Example' }]));
+});
+
+it('Exams and Flashcards: the edit dialog opens and changes the item', async () => {
+  await open('exams');
+  const before = (await all('exams')).length;
+  await click('Edit Exam');
+  await fill(0, 'Changed');
+  await save();
+  await vi.waitFor(async () => expect((await all('exams')).filter((e) => e.moduleName === 'Changed')).toHaveLength(1));
+  expect(await all('exams')).toHaveLength(before);
+
+  await open('flashcards');
+  await click('Edit Card');
+  await fill(1, 'Changed');
+  await save();
+  await vi.waitFor(async () => expect((await all('cards')).filter((c) => c.front === 'Changed')).toHaveLength(1));
+});

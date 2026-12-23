@@ -606,16 +606,17 @@ export async function mount(root, ctx) {
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('initialBalance'), balIn),
     );
 
-    const modal = openModal({
+    void openModal({
       title: ctx.i18n.t('newAccount'),
-      content: form,
+      body: form,
       actions: [
-        { label: ctx.i18n.t('cancel'), variant: 'secondary', onClick: () => modal.close() },
+        { label: ctx.i18n.t('cancel'), value: false },
         {
           label: ctx.i18n.t('save'),
+          value: true,
           variant: 'primary',
-          onClick: async () => {
-            if (!name.trim()) return;
+          accept: async () => {
+            if (!name.trim()) return false;
             await accountsCol.put({
               id: crypto.randomUUID(),
               name: name.trim(),
@@ -623,7 +624,7 @@ export async function mount(root, ctx) {
               initialBalance: balance,
               currency: curr,
             });
-            modal.close();
+            return true;
           },
         },
       ],
@@ -697,16 +698,17 @@ export async function mount(root, ctx) {
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('note'), noteIn),
     );
 
-    const modal = openModal({
+    void openModal({
       title: ctx.i18n.t('newTransaction'),
-      content: form,
+      body: form,
       actions: [
-        { label: ctx.i18n.t('cancel'), variant: 'secondary', onClick: () => modal.close() },
+        { label: ctx.i18n.t('cancel'), value: false },
         {
           label: ctx.i18n.t('save'),
+          value: true,
           variant: 'primary',
-          onClick: async () => {
-            if (amount <= 0) return;
+          accept: async () => {
+            if (amount <= 0) return false;
             await transCol.put({
               id: crypto.randomUUID(),
               accountId: accId,
@@ -717,7 +719,7 @@ export async function mount(root, ctx) {
               note: note.trim() || undefined,
               createdAt: Date.now(),
             });
-            modal.close();
+            return true;
           },
         },
       ],
@@ -748,22 +750,23 @@ export async function mount(root, ctx) {
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('monthlyLimit'), limIn),
     );
 
-    const modal = openModal({
+    void openModal({
       title: ctx.i18n.t('newBudget'),
-      content: form,
+      body: form,
       actions: [
-        { label: ctx.i18n.t('cancel'), variant: 'secondary', onClick: () => modal.close() },
+        { label: ctx.i18n.t('cancel'), value: false },
         {
           label: ctx.i18n.t('save'),
+          value: true,
           variant: 'primary',
-          onClick: async () => {
-            if (!cat.trim()) return;
+          accept: async () => {
+            if (!cat.trim()) return false;
             await budgetsCol.put({
               id: cat.trim(),
               category: cat.trim(),
               monthlyLimit: limit,
             });
-            modal.close();
+            return true;
           },
         },
       ],
@@ -819,9 +822,9 @@ export async function mount(root, ctx) {
       h('label', { style: { fontSize: '12px', fontWeight: '600' } }, ctx.i18n.t('settlements'), resultBox),
     );
 
-    openModal({
+    void openModal({
       title: ctx.i18n.t('splitExpenses'),
-      content: form,
+      body: form,
     });
   }
 
@@ -883,16 +886,17 @@ export async function mount(root, ctx) {
       ),
     );
 
-    const modal = openModal({
+    void openModal({
       title: ctx.i18n.t('csvImport'),
-      content: form,
+      body: form,
       actions: [
-        { label: ctx.i18n.t('cancel'), variant: 'secondary', onClick: () => modal.close() },
+        { label: ctx.i18n.t('cancel'), value: false },
         {
           label: ctx.i18n.t('csvImport'),
+          value: true,
           variant: 'primary',
-          onClick: async () => {
-            if (!csvText.trim()) return;
+          accept: async () => {
+            if (!csvText.trim()) return false;
             const imported = parseTransactionsCsv(
               csvText,
               { dateCol: dCol, amountCol: aCol, descCol, delimiter: csvText.includes(';') ? ';' : ',' },
@@ -901,7 +905,7 @@ export async function mount(root, ctx) {
             for (const t of imported) {
               await transCol.put(t);
             }
-            modal.close();
+            return true;
           },
         },
       ],

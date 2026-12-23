@@ -291,4 +291,16 @@ describe('Notes', () => {
     await vi.waitFor(() => expect(app.saveState().activePath).toBeNull());
     await vi.waitFor(() => expect(host.querySelector('.nx-notes-sidebar')?.textContent).not.toContain('School'));
   }, 15000);
+
+  it('opens the menus for templates, import and export', () => {
+    for (const [name, entry] of [
+      ['Templates', 'Meeting notes'],
+      ['Import', 'Import Markdown folder'],
+      ['Export', 'Export note (.md)'],
+    ]) {
+      const has = (b) => b.textContent === name || b.getAttribute('aria-label') === name;
+      /** @type {HTMLElement} */ ([...host.querySelectorAll('button')].find(has)).click();
+      expect(document.querySelector('.nx-menu')?.textContent).toContain(entry);
+    }
+  });
 });

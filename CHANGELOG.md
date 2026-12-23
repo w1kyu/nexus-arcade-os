@@ -403,6 +403,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Notes: a note with Windows line ends is not saved when it is only opened.
 - Notes: when Files or another window renames, moves or deletes a note or its folder, the open note follows. Before, the note showed twice and the next save brought the old one back.
 - Notes: the sidebar no longer shows the word "null" when no note has a tag.
+- Notes: the menus Templates, Import and Export open again. Before, a click on them did nothing.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

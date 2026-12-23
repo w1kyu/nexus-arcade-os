@@ -27,7 +27,14 @@
   },
   "messages": {
     "exported": "Project exported as HTML file",
-    "saved": "Project saved in /User/Projects/{name}",
+    "saved": "Project saved in {path}",
     "copiedUrl": "Project URL copied to clipboard!"
+  },
+  "dialog": {
+    "projectName": "Project name",
+    "confirmReplace": "The project “{name}” already exists. Replace its files?",
+    "confirmUnsaved": "You have unsaved changes. Continue anyway?",
+    "saveFailed": "“{name}” could not be saved.",
+    "openFailed": "“{name}” cannot be opened."
   }
 }

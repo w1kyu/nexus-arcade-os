@@ -109,6 +109,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Search still finds a file after you move, rename or delete another one whose name is the start of its name. Before, deleting the folder "Plan" also removed "Plan 2.md" from the search until the next start.
 - Security: a plugin can no longer create folders in places that only Nexus may change.
 - Uninstalling a plugin also deletes its reminders. Before, they kept ringing, and nothing could stop them.
+- Starting an app that is open already shows its window when it is minimized or on another workspace. Before, sometimes nothing happened. A second file that you open while the app still starts is opened, too.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

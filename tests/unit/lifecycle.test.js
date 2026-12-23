@@ -111,6 +111,16 @@ describe('lifecycle', () => {
     expect(calls).toEqual([`mount:${first}`, `intent:${first}:/b.txt`]);
   });
 
+  it('an app gets the intents that arrive while it loads', async () => {
+    const calls = [];
+    const { lifecycle } = setup({
+      manifests: [testManifest({ window: { singleInstance: true }, load: async () => testModule({ calls }) })],
+    });
+    const open = (path) => lifecycle.launch('test.app', { intent: { action: 'open', type: 'text/plain', path } });
+    const [first] = await Promise.all([open('/a.txt'), open('/b.txt'), open('/c.txt')]);
+    expect(calls).toEqual([`mount:${first}`, `intent:${first}:/b.txt`, `intent:${first}:/c.txt`]);
+  });
+
   it('refuses unknown and disabled apps', async () => {
     const { lifecycle, registry } = setup();
     await expect(lifecycle.launch('no.such')).rejects.toThrow(/Unknown app/);

@@ -11,11 +11,19 @@ import { createWindowManager } from '../../src/shell/wm/window-manager.js';
 import { createFakeClock } from '../helpers/fake-clock.js';
 import { testManifest } from '../helpers/manifests.js';
 
-function setup({ motion = 'off', dockIconRect = undefined, onChange = undefined, mount = (_id) => ({}) } = {}) {
+function setup({
+  motion = 'off',
+  dockIconRect = undefined,
+  onChange = undefined,
+  mount = (_id) => ({}),
+  manifest = {},
+} = {}) {
   const bus = createEventBus();
   const logger = createLogger();
   const registry = createRegistry({ bus, log: logger.child('registry') });
-  registry.registerAll([testManifest({ load: async () => ({ mount: (_el, ctx) => mount(ctx.instanceId) }) })]);
+  registry.registerAll([
+    testManifest({ load: async () => ({ mount: (_el, ctx) => mount(ctx.instanceId) }), ...manifest }),
+  ]);
   /** @type {any} */
   let lifecycle;
   const sys = {
@@ -142,6 +150,21 @@ describe('window manager focus', () => {
     await lifecycle.close(later);
     expect(wm.focusedId()).toBe(slow);
     expect(lifecycle.focusedId).toBe(slow);
+  });
+});
+
+describe('launching a single-instance app that is open already', () => {
+  it('shows its window again when it is minimized or on another workspace', async () => {
+    const { wm, lifecycle, handles } = setup({ manifest: { window: { singleInstance: true } } });
+    const id = await lifecycle.launch('test.app');
+    handles.get(id).minimize();
+    expect(wm.get(id).minimized).toBe(true);
+    await lifecycle.launch('test.app');
+    expect(wm.get(id).minimized).toBe(false);
+
+    wm.switchWorkspace(2);
+    await lifecycle.launch('test.app');
+    expect(wm.current).toBe(0);
   });
 });
 

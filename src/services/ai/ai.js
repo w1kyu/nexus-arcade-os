@@ -59,7 +59,7 @@ const DEFAULT_PRESETS = [
     name: 'Anthropic Claude',
     type: 'anthropic',
     baseUrl: 'https://api.anthropic.com',
-    defaultModel: 'claude-3-5-sonnet-20241022',
+    defaultModel: 'claude-sonnet-5-6',
     enabled: false,
   },
 ];

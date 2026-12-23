@@ -34,6 +34,108 @@ import './styles.css';
 const CALENDAR_COLORS = ['cyan', 'emerald', 'purple', 'amber', 'rose', 'blue'];
 
 /**
+ * Sets the reminders of an event, in place of those set before. The occurrences between two exceptions share
+ * one repeating job, so that they ring also when Calendar is closed.
+ * @param {import('../../kernel/types').HeadlessContext} ctx
+ * @param {CalendarEvent} ev
+ */
+async function syncEventReminders(ctx, ev) {
+  await cancelEventReminders(ctx, ev.id);
+  const rec = ev.recurrence;
+  const exceptions = [...(ev.exdates ?? []), ...Object.keys(ev.overrides ?? {})];
+  // shortcut: rings for 10 years, or 24 times where `sameDay` fails; opening Calendar after that sets new jobs.
+  const end = rec ? formatLocalDate(addDays(new Date(), 3660)) : '9999-12-31';
+  const upcoming = expandEventsInRange([ev], formatLocalDate(), end);
+  for (const mins of ev.reminders ?? []) {
+    const fireAt = (/** @type {ExpandedOccurrence} */ occ) => {
+      const at = new Date(`${occ.startDate}T${occ.startTime}`);
+      return at.setMinutes(at.getMinutes() - mins); // on the clock, as the rules of the scheduler
+    };
+    /** The scheduler rings on the last day of a month without the 31st; those months have no event. */
+    const sameDay = (/** @type {ExpandedOccurrence} */ occ) => {
+      const day = parseLocalDate(occ.startDate);
+      const month = new Date(fireAt(occ)).getMonth();
+      return (
+        rec?.freq === 'daily' ||
+        rec?.freq === 'weekly' ||
+        (!rec?.byDay && month === day.getMonth() && day.getDate() <= 28) ||
+        (!rec?.byDay && rec?.freq === 'yearly' && month !== 1)
+      );
+    };
+    /** @type {Map<string, ExpandedOccurrence[]>} */
+    const groups = new Map();
+    for (const occ of upcoming) {
+      if (occ.allDay || !(fireAt(occ) > Date.now())) continue;
+      const date = occ.occurrenceDate;
+      const single = !rec || (rec.interval ?? 1) > 1000 || ev.overrides?.[date] || !sameDay(occ);
+      if (single && rec && !ev.overrides?.[date] && groups.size >= 24) continue;
+      const weekday = rec?.freq === 'weekly' ? parseLocalDate(date).getDay() : '';
+      const key = single ? date : `${exceptions.filter((d) => d < date).length}/${weekday}`;
+      if (!groups.get(key)?.push(occ)) groups.set(key, [occ]);
+    }
+    for (const occs of groups.values()) {
+      const next = occs[0];
+      const at = fireAt(next);
+      const days = Math.round(
+        (+parseLocalDate(next.startDate) - +parseLocalDate(formatLocalDate(new Date(at)))) / 86400000,
+      );
+      const day =
+        occs.length > 1
+          ? new Intl.RelativeTimeFormat(ctx.i18n.locale, { numeric: 'auto' }).format(days, 'day')
+          : next.startDate;
+      await ctx.scheduler.schedule({
+        at,
+        title: next.title,
+        body: `${day} ${next.startTime}${next.location ? ` · ${next.location}` : ''}`,
+        ...(rec && occs.length > 1
+          ? { rule: { freq: rec.freq, interval: rec.interval ?? 1, until: fireAt(occs[occs.length - 1]) } }
+          : {}),
+        command: 'shell.launchApp',
+        args: { appId: 'nexus.calendar', args: { focusDate: next.startDate, selectEventId: ev.id } },
+      });
+    }
+  }
+}
+
+/** @param {import('../../kernel/types').HeadlessContext} ctx @param {string} eventId */
+async function cancelEventReminders(ctx, eventId) {
+  for (const job of /** @type {any[]} */ (await ctx.scheduler.list())) {
+    if (job.args?.args?.selectEventId === eventId) await ctx.scheduler.cancel(job.id);
+  }
+}
+
+/**
+ * Saves a new event with its reminder, also while the Calendar window is closed.
+ * @param {import('../../kernel/types').HeadlessContext} ctx
+ * @param {Partial<CalendarEvent> & Pick<CalendarEvent, 'title' | 'startDate'>} fields
+ */
+async function addEvent(ctx, fields) {
+  const now = Date.now();
+  /** @type {CalendarEvent} */
+  const ev = {
+    id: crypto.randomUUID(),
+    calendarId: 'personal',
+    location: '',
+    description: '',
+    allDay: false,
+    endDate: fields.startDate,
+    startTime: '09:00',
+    endTime: '10:00',
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin',
+    recurrence: null,
+    exdates: [],
+    overrides: {},
+    reminders: [15],
+    createdAt: now,
+    updatedAt: now,
+    ...fields,
+  };
+  await ctx.storage.collection('events').put(ev);
+  await syncEventReminders(ctx, ev);
+  return ev;
+}
+
+/**
  * Terminal command handler: `cal [agenda | add <text>]`.
  * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, io: import('../../kernel/types').TerminalIo) => Promise<number>>}
  */
@@ -49,29 +151,7 @@ export const terminal = {
         io.err('Usage: cal add <text>\n');
         return 1;
       }
-      const parsed = parseEventQuickAdd(raw);
-      const now = Date.now();
-      /** @type {CalendarEvent} */
-      const created = {
-        id: crypto.randomUUID(),
-        calendarId: 'personal',
-        title: parsed.title,
-        location: parsed.location,
-        description: '',
-        allDay: parsed.allDay,
-        startDate: parsed.startDate,
-        endDate: parsed.endDate,
-        startTime: parsed.startTime,
-        endTime: parsed.endTime,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin',
-        recurrence: null,
-        exdates: [],
-        overrides: {},
-        reminders: [15],
-        createdAt: now,
-        updatedAt: now,
-      };
-      await eventsCol.put(created);
+      const created = await addEvent(ctx, parseEventQuickAdd(raw));
       io.out(`Added event: ${created.title} (${created.startDate} ${created.startTime})\n`);
       return 0;
     }
@@ -260,76 +340,6 @@ export async function mount(container, ctx, args = {}) {
   }
 
   /**
-   * Sets the reminders of an event, in place of those set before. The occurrences between two exceptions share
-   * one repeating job, so that they ring also when Calendar is closed.
-   * @param {CalendarEvent} ev
-   */
-  async function syncEventReminders(ev) {
-    await cancelEventReminders(ev.id);
-    const rec = ev.recurrence;
-    const exceptions = [...(ev.exdates ?? []), ...Object.keys(ev.overrides ?? {})];
-    // shortcut: rings for 10 years, or 24 times where `sameDay` fails; opening Calendar after that sets new jobs.
-    const end = rec ? formatLocalDate(addDays(new Date(), 3660)) : '9999-12-31';
-    const upcoming = expandEventsInRange([ev], formatLocalDate(), end);
-    for (const mins of ev.reminders ?? []) {
-      const fireAt = (/** @type {ExpandedOccurrence} */ occ) => {
-        const at = new Date(`${occ.startDate}T${occ.startTime}`);
-        return at.setMinutes(at.getMinutes() - mins); // on the clock, as the rules of the scheduler
-      };
-      /** The scheduler rings on the last day of a month without the 31st; those months have no event. */
-      const sameDay = (/** @type {ExpandedOccurrence} */ occ) => {
-        const day = parseLocalDate(occ.startDate);
-        const month = new Date(fireAt(occ)).getMonth();
-        return (
-          rec?.freq === 'daily' ||
-          rec?.freq === 'weekly' ||
-          (!rec?.byDay && month === day.getMonth() && day.getDate() <= 28) ||
-          (!rec?.byDay && rec?.freq === 'yearly' && month !== 1)
-        );
-      };
-      /** @type {Map<string, ExpandedOccurrence[]>} */
-      const groups = new Map();
-      for (const occ of upcoming) {
-        if (occ.allDay || !(fireAt(occ) > Date.now())) continue;
-        const date = occ.occurrenceDate;
-        const single = !rec || (rec.interval ?? 1) > 1000 || ev.overrides?.[date] || !sameDay(occ);
-        if (single && rec && !ev.overrides?.[date] && groups.size >= 24) continue;
-        const weekday = rec?.freq === 'weekly' ? parseLocalDate(date).getDay() : '';
-        const key = single ? date : `${exceptions.filter((d) => d < date).length}/${weekday}`;
-        if (!groups.get(key)?.push(occ)) groups.set(key, [occ]);
-      }
-      for (const occs of groups.values()) {
-        const next = occs[0];
-        const at = fireAt(next);
-        const days = Math.round(
-          (+parseLocalDate(next.startDate) - +parseLocalDate(formatLocalDate(new Date(at)))) / 86400000,
-        );
-        const day =
-          occs.length > 1
-            ? new Intl.RelativeTimeFormat(ctx.i18n.locale, { numeric: 'auto' }).format(days, 'day')
-            : next.startDate;
-        await ctx.scheduler.schedule({
-          at,
-          title: next.title,
-          body: `${day} ${next.startTime}${next.location ? ` · ${next.location}` : ''}`,
-          ...(rec && occs.length > 1
-            ? { rule: { freq: rec.freq, interval: rec.interval ?? 1, until: fireAt(occs[occs.length - 1]) } }
-            : {}),
-          command: 'shell.launchApp',
-          args: { appId: 'nexus.calendar', args: { focusDate: next.startDate, selectEventId: ev.id } },
-        });
-      }
-    }
-  }
-
-  /** @param {string} eventId */
-  async function cancelEventReminders(eventId) {
-    for (const job of /** @type {any[]} */ (await ctx.scheduler.list())) {
-      if (job.args?.args?.selectEventId === eventId) await ctx.scheduler.cancel(job.id);
-    }
-  }
-
-  /**
    * Computes all occurrences (calendar events + enabled overlays) in `[startStr, endStr]`.
    * @param {string} startStr
    * @param {string} endStr
@@ -510,32 +520,13 @@ export async function mount(container, ctx, args = {}) {
    * @param {Partial<CalendarEvent>} [defaults]
    */
   async function createAndSelectEvent(defaults = {}) {
-    const now = Date.now();
-    const defaultCal = calendars.find((c) => c.visible)?.id ?? 'personal';
-    const startDate = defaults.startDate ?? state.cursorDate;
-    /** @type {CalendarEvent} */
-    const ev = {
-      id: crypto.randomUUID(),
-      calendarId: defaults.calendarId ?? defaultCal,
-      title: defaults.title ?? (ctx.i18n.locale === 'de' ? 'Neuer Termin' : 'New Event'),
-      location: defaults.location ?? '',
-      description: defaults.description ?? '',
-      allDay: defaults.allDay ?? false,
-      startDate,
-      endDate: defaults.endDate ?? startDate,
-      startTime: defaults.startTime ?? '09:00',
-      endTime: defaults.endTime ?? '10:00',
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin',
-      recurrence: defaults.recurrence ?? null,
-      exdates: [],
-      overrides: {},
-      reminders: [15],
-      createdAt: now,
-      updatedAt: now,
-    };
-    await eventsCol.put(ev);
-    events.push(ev);
-    await syncEventReminders(ev);
+    const ev = await addEvent(ctx, {
+      calendarId: calendars.find((c) => c.visible)?.id ?? 'personal',
+      title: ctx.i18n.locale === 'de' ? 'Neuer Termin' : 'New Event',
+      startDate: state.cursorDate,
+      ...defaults,
+    });
+    events = [...events.filter((e) => e.id !== ev.id), ev]; // a reload may have it already
     renderMain();
     const occs = expandEventsInRange([ev], ev.startDate, ev.endDate);
     if (occs[0]) selectOccurrence(occs[0]);
@@ -817,7 +808,7 @@ export async function mount(container, ctx, args = {}) {
         if (known) ev.calendarId = known.calendarId; // the user may have moved it since the last import
         if (!calendars.some((cal) => cal.id === ev.calendarId)) ev.calendarId = 'personal';
         await eventsCol.put(ev);
-        if (known || ev.reminders.length) await syncEventReminders(ev);
+        if (known || ev.reminders.length) await syncEventReminders(ctx, ev);
       }
       events = await eventsCol.all();
       ctx.notify({ title: t('appTitle'), body: t('importedCount', { count: imported.length }) });
@@ -1200,7 +1191,7 @@ export async function mount(container, ctx, args = {}) {
           const { updated } = applyRecurringEdit(rawEv, occ.occurrenceDate, patch, 'this');
           await eventsCol.put(updated);
           events = events.map((ev) => (ev.id === updated.id ? updated : ev));
-          await syncEventReminders(updated);
+          await syncEventReminders(ctx, updated);
           renderMain();
         };
         const quarters = (/** @type {number} */ px) => Math.round(((px / 48) * 60) / 15) * 15;
@@ -1567,9 +1558,9 @@ export async function mount(container, ctx, args = {}) {
             if (created) {
               await eventsCol.put(created);
               events.push(created);
-              await syncEventReminders(created);
+              await syncEventReminders(ctx, created);
             }
-            await syncEventReminders(updated);
+            await syncEventReminders(ctx, updated);
             selectOccurrence(null);
             renderMain();
           },
@@ -1588,11 +1579,11 @@ export async function mount(container, ctx, args = {}) {
             if (!updated) {
               await eventsCol.delete(rawEv.id);
               events = events.filter((e) => e.id !== rawEv.id);
-              await cancelEventReminders(rawEv.id);
+              await cancelEventReminders(ctx, rawEv.id);
             } else {
               await eventsCol.put(updated);
               events = events.map((e) => (e.id === updated.id ? updated : e));
-              await syncEventReminders(updated);
+              await syncEventReminders(ctx, updated);
             }
             selectOccurrence(null);
             renderMain();
@@ -1647,7 +1638,7 @@ export async function mount(container, ctx, args = {}) {
     const isSample = ev.calendarId === 'uni' && ev.createdAt === ev.updatedAt; // must not ring for a new user
     const isOver = (ev.recurrence?.until ?? '9999') < formatLocalDate();
     if (!ev.recurrence || !ev.reminders?.length || isSample || isOver) continue;
-    if (!jobs.some((job) => job.rule && job.args?.args?.selectEventId === ev.id)) await syncEventReminders(ev);
+    if (!jobs.some((job) => job.rule && job.args?.args?.selectEventId === ev.id)) await syncEventReminders(ctx, ev);
   }
   renderSidebar();
   renderMain();

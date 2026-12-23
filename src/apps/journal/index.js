@@ -226,7 +226,7 @@ export async function mount(root, ctx) {
         'div',
         {
           class: `nx-journal-entry-item${isSelected ? ' is-selected' : ''}`,
-          onClick: () => {
+          onclick: () => {
             selectedEntryId = e.id;
             isEditing = false;
             render();
@@ -407,7 +407,7 @@ export async function mount(root, ctx) {
           'div',
           {
             style: { fontSize: '13px', cursor: 'pointer', color: 'var(--nx-accent, #ff8a3d)' },
-            onClick: () => {
+            onclick: () => {
               selectedEntryId = past.id;
               render();
             },
@@ -514,9 +514,9 @@ export async function mount(root, ctx) {
     const textarea = h('textarea', {
       class: 'nx-textarea',
       placeholder: ctx.i18n.t('contentPlaceholder'),
-      value: contentVal,
       style: { width: '100%', minHeight: '340px', fontFamily: 'monospace', fontSize: '13px' },
     });
+    textarea.value = contentVal;
     const wordCountSpan = h('span', { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' } });
     function updateWordCount() {
       wordCountSpan.textContent = ctx.i18n.t('wordCount', { count: countWords(textarea.value) });
@@ -671,10 +671,7 @@ export async function mount(root, ctx) {
       ),
     );
 
-    openModal({
-      title: ctx.i18n.t('moodStats'),
-      content,
-    });
+    void openModal({ title: ctx.i18n.t('moodStats'), body: content });
   }
 
   /**
@@ -707,23 +704,20 @@ export async function mount(root, ctx) {
       errEl,
     );
 
-    const modal = openModal({
+    void openModal({
       title: ctx.i18n.t('enableEncryption'),
-      content: form,
+      body: form,
       actions: [
-        {
-          label: ctx.i18n.t('cancel'),
-          variant: 'secondary',
-          onClick: () => modal.close(),
-        },
+        { label: ctx.i18n.t('cancel'), value: null },
         {
           label: ctx.i18n.t('save'),
+          value: null,
           variant: 'primary',
-          onClick: async () => {
+          accept: async () => {
             if (!p1 || p1 !== p2) {
               errEl.textContent = ctx.i18n.t('passwordsDoNotMatch');
               errEl.style.display = 'block';
-              return;
+              return false;
             }
             const hash = await ctx.crypto.hashSecret(p1);
             await configCol.put({
@@ -732,8 +726,8 @@ export async function mount(root, ctx) {
               passwordHash: hash,
             });
             activePassword = p1;
-            modal.close();
             render();
+            return true;
           },
         },
       ],

@@ -688,6 +688,7 @@ export async function mount(container, ctx, args) {
   newBtn.addEventListener('click', async () => {
     if (!(await mayDiscard())) return;
     doc = createPixelDoc(t('app.untitled', 'Untitled Sprite'), doc.width, doc.height, doc.palette);
+    undoStack.length = redoStack.length = 0; // they belong to the document before
     currentPath = null;
     isDirty = false;
     updateStatus();
@@ -973,6 +974,7 @@ export async function mount(container, ctx, args) {
     try {
       const content = await fs.readText(filePath);
       doc = parsePixelDoc(checkDocument(content, 'frames'));
+      undoStack.length = redoStack.length = 0; // they belong to the document before
       currentPath = filePath;
       isDirty = false;
       currentFrameIndex = 0;

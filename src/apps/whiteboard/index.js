@@ -1067,6 +1067,7 @@ export async function mount(container, ctx, args) {
           titleInput.value = board.title;
           currentPath = null;
           selectedIds = [];
+          undoStack.length = redoStack.length = 0; // they belong to the document before
           updateStatus(false);
           render();
         },
@@ -1168,6 +1169,7 @@ export async function mount(container, ctx, args) {
       currentPath = path;
       titleInput.value = board.title;
       selectedIds = [];
+      undoStack.length = redoStack.length = 0; // they belong to the document before
       updateStatus(false);
       render();
     }
@@ -1198,6 +1200,7 @@ export async function mount(container, ctx, args) {
             titleInput.value = board.title;
             currentPath = null;
             selectedIds = [];
+            undoStack.length = redoStack.length = 0; // they belong to the document before
             updateStatus(false);
             fitAllContent();
             return true;

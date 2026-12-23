@@ -215,6 +215,50 @@ export function computeGermanHolidays(year, stateCode = 'HE') {
 }
 
 /**
+ * The dates on which a recurring event starts, before `exdates` and `overrides`.
+ * @param {CalendarEvent} ev
+ * @param {Date} from       earlier dates may be left out
+ * @param {string} toStr    YYYY-MM-DD
+ * @returns {Generator<string>}
+ */
+function* recurrenceDates(ev, from, toStr) {
+  const rec = /** @type {CalendarRecurrence} */ (ev.recurrence);
+  const start = parseLocalDate(ev.startDate);
+  const until = rec.until && rec.until < toStr ? rec.until : toStr;
+  const last = parseLocalDate(until);
+  const interval = Math.max(1, rec.interval || 1);
+  const byDay = rec.byDay?.length ? rec.byDay : null;
+  const weekly = rec.freq === 'weekly';
+  // Steps are days, or months for monthly and yearly events.
+  const inMonths = rec.freq === 'monthly' || rec.freq === 'yearly';
+  const step = interval * (weekly ? 7 : rec.freq === 'yearly' ? 12 : 1);
+  const first = weekly && byDay ? startOfWeek(start) : start;
+  const passed = inMonths
+    ? (from.getFullYear() - first.getFullYear()) * 12 + from.getMonth() - first.getMonth()
+    : Math.floor((from.getTime() - first.getTime()) / 86400000);
+
+  let count = 0;
+  // A count runs from the start; without one, the steps before `from` do not matter.
+  for (let k = rec.count ? 0 : Math.max(0, Math.floor(passed / step) - 1); ; k++) {
+    const base = inMonths
+      ? new Date(first.getFullYear(), first.getMonth() + k * step, first.getDate(), 12)
+      : addDays(first, k * step);
+    if (!(base <= last)) return; // also ends on an invalid date
+    const dates =
+      weekly && byDay
+        ? [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(base, i)).filter((d) => byDay.includes(DAY_CODES[d.getDay()]))
+        : [base];
+    for (const d of dates) {
+      const date = formatLocalDate(d);
+      if (date < ev.startDate) continue;
+      if (date > until || (rec.count && count >= rec.count)) return;
+      count++;
+      yield date;
+    }
+  }
+}
+
+/**
  * Expands calendar events (including recurring rules, `exdates`, and `overrides`) within `[rangeStartStr, rangeEndStr]`.
  * @param {CalendarEvent[]} events
  * @param {string} rangeStartStr  YYYY-MM-DD
@@ -261,76 +305,30 @@ export function expandEventsInRange(events, rangeStartStr, rangeEndStr, calendar
       continue;
     }
 
-    const rec = ev.recurrence;
-    const interval = Math.max(1, rec.interval ?? 1);
-    const maxCount = rec.count ?? 730;
-    const untilStr = rec.until && rec.until < rangeEndStr ? rec.until : rangeEndStr;
-    const byDaySet = rec.byDay && rec.byDay.length ? new Set(rec.byDay) : null;
-
-    let count = 0;
-    let cursor = new Date(startD.getTime());
-    let safety = 0;
-
-    while (safety++ < 1500 && count < maxCount) {
-      const occDateStr = formatLocalDate(cursor);
-      if (occDateStr > untilStr) break;
-
-      let matches = true;
-      if (rec.freq === 'weekly' && byDaySet) {
-        const dayCode = DAY_CODES[cursor.getDay()];
-        matches = byDaySet.has(dayCode);
-      }
-
-      if (matches) {
-        count++;
-        if (!exdateSet.has(occDateStr)) {
-          const ov = overrides[occDateStr] ?? {};
-          const effStart = ov.startDate ?? occDateStr;
-          const effEnd = ov.endDate ?? formatLocalDate(addDays(parseLocalDate(effStart), durationDays));
-          if (effEnd >= rangeStartStr && effStart <= rangeEndStr) {
-            out.push({
-              occurrenceId: `${ev.id}@${occDateStr}`,
-              eventId: ev.id,
-              occurrenceDate: occDateStr,
-              calendarId: ev.calendarId,
-              title: ov.title ?? ev.title,
-              location: ov.location ?? ev.location,
-              description: ov.description ?? ev.description,
-              allDay: ov.allDay ?? ev.allDay,
-              startDate: effStart,
-              endDate: effEnd,
-              startTime: ov.startTime ?? ev.startTime ?? '09:00',
-              endTime: ov.endTime ?? ev.endTime ?? '10:00',
-              color,
-              isRecurring: true,
-              kind: 'event',
-              rawEvent: ev,
-            });
-          }
-        }
-      }
-
-      // Advance cursor
-      if (rec.freq === 'daily') {
-        cursor = addDays(cursor, interval);
-      } else if (rec.freq === 'weekly') {
-        if (byDaySet) {
-          const nextDay = addDays(cursor, 1);
-          // When wrapping past week boundary, jump by (interval - 1) weeks
-          if (nextDay.getDay() === 1 && interval > 1) {
-            cursor = addDays(nextDay, (interval - 1) * 7);
-          } else {
-            cursor = nextDay;
-          }
-        } else {
-          cursor = addDays(cursor, interval * 7);
-        }
-      } else if (rec.freq === 'monthly') {
-        cursor = new Date(cursor.getFullYear(), cursor.getMonth() + interval, cursor.getDate(), 12, 0, 0, 0);
-      } else if (rec.freq === 'yearly') {
-        cursor = new Date(cursor.getFullYear() + interval, cursor.getMonth(), cursor.getDate(), 12, 0, 0, 0);
-      } else {
-        break;
+    for (const occDateStr of recurrenceDates(ev, addDays(parseLocalDate(rangeStartStr), -durationDays), rangeEndStr)) {
+      if (exdateSet.has(occDateStr)) continue;
+      const ov = overrides[occDateStr] ?? {};
+      const effStart = ov.startDate ?? occDateStr;
+      const effEnd = ov.endDate ?? formatLocalDate(addDays(parseLocalDate(effStart), durationDays));
+      if (effEnd >= rangeStartStr && effStart <= rangeEndStr) {
+        out.push({
+          occurrenceId: `${ev.id}@${occDateStr}`,
+          eventId: ev.id,
+          occurrenceDate: occDateStr,
+          calendarId: ev.calendarId,
+          title: ov.title ?? ev.title,
+          location: ov.location ?? ev.location,
+          description: ov.description ?? ev.description,
+          allDay: ov.allDay ?? ev.allDay,
+          startDate: effStart,
+          endDate: effEnd,
+          startTime: ov.startTime ?? ev.startTime ?? '09:00',
+          endTime: ov.endTime ?? ev.endTime ?? '10:00',
+          color,
+          isRecurring: true,
+          kind: 'event',
+          rawEvent: ev,
+        });
       }
     }
   }

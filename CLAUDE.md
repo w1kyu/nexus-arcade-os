@@ -98,6 +98,6 @@ Ask before adding anything else (brief §2.4).
 - E2E runs against the production build: `npm run build` before `npx playwright test`, or the tests exercise stale code.
 - Chain checks with `set -o pipefail` (`npm test | grep …` otherwise hides failures).
 - The overview's thumbnails are clones of `.nx-window`: scope window selectors (CSS and tests) to `.nx-windows .nx-window`.
-- Session saves are debounced (600 ms): tests wait ~1 s before a reload that must restore state. Apps call `ctx.window.stateChanged()` when their `saveState()` changes.
+- Session saves are debounced (100 ms): tests wait a moment before a reload that must restore state. Apps call `ctx.window.stateChanged()` when their `saveState()` changes.
 - The Bash tool collapses backslashes in heredocs (`\\n` → newline, `\\d` → `d`): write files or patch scripts containing backslashes with the Write/Edit tools.
 - Global shortcuts run in the capture phase, even in inputs for Ctrl/Alt combos: an app that needs a key (Terminal Ctrl+L) registers it with `ctx.shortcuts` (window scope wins).

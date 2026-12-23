@@ -9,5 +9,6 @@
     "pattern": "Pattern",
     "kit": "Schlagzeug-Set"
   },
-  "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format."
+  "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format.",
+  "saveFailed": "„{name}“ konnte nicht gespeichert werden."
 }

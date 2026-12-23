@@ -445,9 +445,11 @@ export async function mount(hostElement, ctx, args = {}) {
         library.push(track);
         // Also save to VFS /Music
         try {
-          await ctx.fs.writeFile(`${musicDir}/${file.name}`, file, { createParents: true });
-        } catch {
-          /* ignore vfs write error */
+          // Another song may have the same name.
+          await ctx.fs.writeFile(await ctx.fs.uniquePath(`${musicDir}/${file.name}`), file, { createParents: true });
+        } catch (error) {
+          ctx.log.warn('Could not save the song', error);
+          void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: file.name }));
         }
       }
       renderContent();

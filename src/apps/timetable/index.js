@@ -11,8 +11,10 @@ import {
   COURSE_TYPES,
   exportTimetableToICS,
   exportTimetableToJSON,
-  getBiweeklyWeekType,
+  firstCourseDate,
+  isCourseActiveThisWeek,
   timeToMinutes,
+  weekTypeFor,
 } from './model.js';
 import './styles.css';
 
@@ -24,12 +26,12 @@ const DAY_LABELS = ['mon', 'tue', 'wed', 'thu', 'fri'];
 
 /**
  * Writes shared snapshot so Calendar displays Timetable courses as an overlay layer.
- * @param {import('../../kernel/types').VFS} fs
+ * @param {import('../../kernel/types').AppContext} ctx
  * @param {Course[]} courses
  */
-async function writeTimetableSnapshot(fs, courses) {
+async function writeTimetableSnapshot(ctx, courses) {
   try {
-    const snapPath = joinPath(String(fs.home), '.config/timetable-snapshot.json');
+    const snapPath = joinPath(String(ctx.fs.home), '.config/timetable-snapshot.json');
     const payload = {
       updatedAt: Date.now(),
       slots: courses.map((c) => ({
@@ -40,13 +42,20 @@ async function writeTimetableSnapshot(fs, courses) {
         endTime: c.endTime,
         room: c.room,
         color: c.color,
+        // A course in week A or B only: one of its days; it comes every 14 days from there.
+        biweeklyFrom:
+          c.weekType && c.weekType !== 'all'
+            ? firstCourseDate(c, formatLocalDate(), (d) => weekTypeFor(ctx, d))
+            : undefined,
       })),
     };
-    await fs.writeFile(snapPath, JSON.stringify(payload), { createParents: true });
+    await ctx.fs.writeFile(snapPath, JSON.stringify(payload), { createParents: true });
   } catch {
     // Ignore errors in tests/bare host
   }
 }
+
+const withRoom = (/** @type {Course} */ c) => (c.room ? `${c.name} (${c.room})` : c.name);
 
 /**
  * Terminal command handler: `timetable [next | today | list]`.
@@ -61,7 +70,7 @@ export const terminal = {
     const sub = io.args[0] ?? 'next';
 
     if (sub === 'next') {
-      const { current, next, minutesToNext } = computeNowAndNext(courses, new Date());
+      const { current, next, minutesToNext } = computeNowAndNext(courses, new Date(), weekTypeFor(ctx));
       if (current) {
         io.out(`Now: ${current.name} (${current.startTime}-${current.endTime}) in ${current.room || 'TBD'}\n`);
       }
@@ -79,7 +88,7 @@ export const terminal = {
     if (sub === 'today') {
       const dow = new Date().getDay();
       const todayCourses = courses
-        .filter((c) => c.dayOfWeek === dow)
+        .filter((c) => c.dayOfWeek === dow && isCourseActiveThisWeek(c, weekTypeFor(ctx)))
         .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
       if (!todayCourses.length) {
         io.out('No courses today!\n');
@@ -91,6 +100,10 @@ export const terminal = {
       return 0;
     }
 
+    if (sub !== 'list') {
+      io.err('Usage: timetable [next | today | list]\n');
+      return 1;
+    }
     for (const c of courses) {
       io.out(`[Day ${c.dayOfWeek} ${c.startTime}-${c.endTime}] ${c.name} - ${c.lecturer || 'N/A'}\n`);
     }
@@ -105,16 +118,20 @@ export const commands = {
       ctx.storage.collection('courses')
     );
     const courses = await coursesCol.all();
-    const { current, next, minutesToNext } = computeNowAndNext(courses, new Date());
+    const { current, next, minutesToNext } = computeNowAndNext(courses, new Date(), weekTypeFor(ctx));
     const text = current
-      ? `${current.name} (${current.room})`
+      ? withRoom(current)
       : next
-        ? `${next.name} in ${minutesToNext}m`
-        : 'No upcoming courses';
+        ? `${withRoom(next)} · ${ctx.i18n.t('inMinutes', { min: minutesToNext })}`
+        : ctx.i18n.t('noUpcomingCourse');
     ctx.notify({ title: ctx.i18n.t('nowAndNext'), body: text });
   },
   'timetable.newCourse': (ctx) =>
-    ctx.commands.execute('shell.launchApp', { appId: 'nexus.timetable', args: { action: 'newCourse' } }),
+    ctx.commands.execute('shell.launchApp', {
+      appId: 'nexus.timetable',
+      // An intent also reaches a window that is already open.
+      args: { intent: { action: 'open', type: 'application/x-nexus-timetable', data: { action: 'new' } } },
+    }),
 };
 
 /**
@@ -139,11 +156,8 @@ export async function mount(container, ctx, args = {}) {
   let courses = [];
   /** @type {string} */
   let activeSemesterId = '';
-  /** @type {'A' | 'B'} */
-  let currentWeekType = getBiweeklyWeekType(new Date(), '2026-10-01', 'A');
-
-  const startHour = Number(ctx.settings.get('dayStartHour')) || 8;
-  const endHour = Number(ctx.settings.get('dayEndHour')) || 20;
+  /** The week that the grid shows. @type {'A' | 'B'} */
+  let currentWeekType = weekTypeFor(ctx);
 
   async function loadData() {
     semesters = await semestersCol.all();
@@ -165,7 +179,10 @@ export async function mount(container, ctx, args = {}) {
     const active = semesters.find((s) => s.active) || semesters[0];
     activeSemesterId = active.id;
 
-    if (!courses.length) {
+    // The samples come once: a person who deletes them does not want them back.
+    const samplesAdded = await ctx.storage.kv.get('samplesAdded', false);
+    if (!samplesAdded) await ctx.storage.kv.set('samplesAdded', true);
+    if (!samplesAdded && !courses.length) {
       const seeded = [
         {
           id: crypto.randomUUID(),
@@ -214,7 +231,7 @@ export async function mount(container, ctx, args = {}) {
       courses = seeded;
     }
 
-    await writeTimetableSnapshot(ctx.fs, courses);
+    await writeTimetableSnapshot(ctx, courses);
   }
 
   const root = h('div', { class: 'nx-tt' });
@@ -222,6 +239,17 @@ export async function mount(container, ctx, args = {}) {
 
   function render() {
     replace(root);
+
+    // The grid grows for courses outside the hours from the settings.
+    const semesterCourses = courses.filter((c) => c.semesterId === activeSemesterId);
+    const startHour = Math.min(
+      Number(ctx.settings.get('dayStartHour')) || 8,
+      ...semesterCourses.map((c) => Math.floor(timeToMinutes(c.startTime) / 60)),
+    );
+    const endHour = Math.max(
+      Number(ctx.settings.get('dayEndHour')) || 20,
+      ...semesterCourses.map((c) => Math.ceil(timeToMinutes(c.endTime) / 60)),
+    );
 
     // 1. Toolbar
     const semesterSelect = h('select', { class: 'nx-select', 'aria-label': ctx.i18n.t('activeSemester') });
@@ -262,8 +290,7 @@ export async function mount(container, ctx, args = {}) {
           icon: 'download',
           onClick: () => {
             const activeSem = semesters.find((s) => s.id === activeSemesterId);
-            const semCourses = courses.filter((c) => c.semesterId === activeSemesterId);
-            const ics = exportTimetableToICS(semCourses, activeSem);
+            const ics = exportTimetableToICS(semesterCourses, activeSem, (d) => weekTypeFor(ctx, d));
             ctx.fs.downloadBlob(new Blob([ics], { type: 'text/calendar' }), 'timetable.ics');
           },
         }),
@@ -272,8 +299,7 @@ export async function mount(container, ctx, args = {}) {
           icon: 'upload',
           onClick: () => {
             const activeSem = semesters.find((s) => s.id === activeSemesterId) || semesters[0];
-            const semCourses = courses.filter((c) => c.semesterId === activeSemesterId);
-            const json = exportTimetableToJSON(activeSem, semCourses);
+            const json = exportTimetableToJSON(activeSem, semesterCourses);
             ctx.fs.downloadBlob(new Blob([json], { type: 'application/json' }), 'timetable.json');
           },
         }),
@@ -281,7 +307,7 @@ export async function mount(container, ctx, args = {}) {
     );
 
     // 2. Now & Next bar
-    const nowNext = computeNowAndNext(courses, new Date(), currentWeekType);
+    const nowNext = computeNowAndNext(courses, new Date(), weekTypeFor(ctx));
     const nowCard = h(
       'div',
       { class: 'nx-tt-nn-card is-now' },
@@ -290,7 +316,7 @@ export async function mount(container, ctx, args = {}) {
         'div',
         {},
         nowNext.current
-          ? h('strong', { text: `${nowNext.current.name} (${nowNext.current.room})` })
+          ? h('strong', { text: withRoom(nowNext.current) })
           : h('span', { style: { opacity: '0.6' }, text: t('noCurrentCourse') }),
       ),
     );
@@ -303,7 +329,7 @@ export async function mount(container, ctx, args = {}) {
         {},
         nowNext.next
           ? h('strong', {
-              text: `${nowNext.next.name} (${nowNext.next.room}) ${nowNext.minutesToNext ? ` · ${t('inMinutes', { min: nowNext.minutesToNext })}` : ''}`,
+              text: `${withRoom(nowNext.next)} ${nowNext.minutesToNext ? ` · ${t('inMinutes', { min: nowNext.minutesToNext })}` : ''}`,
             })
           : h('span', { style: { opacity: '0.6' }, text: t('noUpcomingCourse') }),
       ),
@@ -315,7 +341,7 @@ export async function mount(container, ctx, args = {}) {
       class: 'nx-tt-grid-container',
       tabindex: '0',
       role: 'region',
-      'aria-label': ctx.i18n.t('currentWeek'),
+      'aria-label': t('currentWeek', { type: currentWeekType }),
     });
 
     // Grid header
@@ -338,11 +364,8 @@ export async function mount(container, ctx, args = {}) {
     for (let dayIndex = 1; dayIndex <= 5; dayIndex++) {
       const dayCol = h('div', { class: 'nx-tt-day-col', dataset: { day: String(dayIndex) } });
 
-      const dayCourses = courses.filter(
-        (c) =>
-          c.semesterId === activeSemesterId &&
-          c.dayOfWeek === dayIndex &&
-          (!c.weekType || c.weekType === 'all' || c.weekType === currentWeekType),
+      const dayCourses = semesterCourses.filter(
+        (c) => c.dayOfWeek === dayIndex && isCourseActiveThisWeek(c, currentWeekType),
       );
 
       for (const course of dayCourses) {
@@ -379,7 +402,9 @@ export async function mount(container, ctx, args = {}) {
     }
 
     gridContainer.append(gridHeader, gridBody);
-    root.append(toolbar, nowNextBar, gridContainer);
+    root.append(toolbar, nowNextBar);
+    if (!semesterCourses.length) root.append(h('p', { text: t('noCoursesYet') }));
+    root.append(gridContainer);
   }
 
   /**
@@ -387,6 +412,8 @@ export async function mount(container, ctx, args = {}) {
    * @param {Course} course
    */
   async function showCourseDetails(course) {
+    /** Closes the dialog: it would cover the app that a study link opens. */
+    let close = (/** @type {string} */ _value) => {};
     const body = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } });
 
     body.append(
@@ -394,7 +421,7 @@ export async function mount(container, ctx, args = {}) {
       h(
         'div',
         { style: { fontSize: '12px', opacity: '0.85' } },
-        `${t('lecturer')}: ${course.lecturer || 'N/A'} · ${t('room')}: ${course.room || 'N/A'}`,
+        `${t('lecturer')}: ${course.lecturer || '—'} · ${t('room')}: ${course.room || '—'}`,
       ),
       h(
         'div',
@@ -413,14 +440,15 @@ export async function mount(container, ctx, args = {}) {
         icon: 'note',
         onClick: async () => {
           const notesDir = `${ctx.fs.home}/Documents/Notes/Courses/${course.name.replace(/[/\\?%*:|"<>]/g, '_')}`;
-          await ctx.fs.mkdir(notesDir, { createParents: true });
+          await ctx.fs.mkdir(notesDir, { recursive: true });
           const notePath = `${notesDir}/Overview.md`;
           if (!(await ctx.fs.exists(notePath))) {
             await ctx.fs.writeFile(
               notePath,
-              `# ${course.name}\n\nLecturer: ${course.lecturer || 'N/A'}\nRoom: ${course.room || 'N/A'}\n\n## Lecture Notes\n\n`,
+              `# ${course.name}\n\n${t('lecturer')}: ${course.lecturer || '—'}\n${t('room')}: ${course.room || '—'}\n\n## ${t('lectureNotes')}\n\n`,
             );
           }
+          close('close');
           await ctx.intents.open(notePath, { with: 'nexus.notes' });
         },
       }),
@@ -432,6 +460,7 @@ export async function mount(container, ctx, args = {}) {
         label: t('openTasks'),
         icon: 'checklist',
         onClick: async () => {
+          close('close');
           await ctx.commands.execute('shell.launchApp', { appId: 'nexus.tasks' });
         },
       }),
@@ -443,7 +472,13 @@ export async function mount(container, ctx, args = {}) {
         label: t('openFlashcards'),
         icon: 'cards',
         onClick: async () => {
-          await ctx.commands.execute('shell.launchApp', { appId: 'nexus.flashcards', args: { deckName: course.name } });
+          close('close');
+          await ctx.commands.execute('shell.launchApp', {
+            appId: 'nexus.flashcards',
+            args: {
+              intent: { action: 'open', type: 'application/x-nexus-flashcards', data: { deckName: course.name } },
+            },
+          });
         },
       }),
     );
@@ -487,6 +522,7 @@ export async function mount(container, ctx, args = {}) {
     await openModal({
       title: course.name,
       body,
+      onOpen: (fn) => (close = fn),
       actions: [
         {
           label: t('delete'),
@@ -497,7 +533,7 @@ export async function mount(container, ctx, args = {}) {
             if (confirmed) {
               await coursesCol.delete(course.id);
               courses = courses.filter((c) => c.id !== course.id);
-              await writeTimetableSnapshot(ctx.fs, courses);
+              await writeTimetableSnapshot(ctx, courses);
               render();
               return true;
             }
@@ -527,25 +563,25 @@ export async function mount(container, ctx, args = {}) {
       class: 'nx-input',
       type: 'text',
       value: existing?.name || '',
-      placeholder: 'e.g. Operating Systems',
+      placeholder: t('namePlaceholder'),
     });
     const codeInput = h('input', {
       class: 'nx-input',
       type: 'text',
       value: existing?.code || '',
-      placeholder: 'e.g. CS201',
+      placeholder: t('codePlaceholder'),
     });
     const lecturerInput = h('input', {
       class: 'nx-input',
       type: 'text',
       value: existing?.lecturer || '',
-      placeholder: 'e.g. Prof. Weber',
+      placeholder: t('lecturerPlaceholder'),
     });
     const roomInput = h('input', {
       class: 'nx-input',
       type: 'text',
       value: existing?.room || '',
-      placeholder: 'e.g. C213',
+      placeholder: t('roomPlaceholder'),
     });
     const startInput = h('input', { class: 'nx-input', type: 'time', value: existing?.startTime || '08:15' });
     const endInput = h('input', { class: 'nx-input', type: 'time', value: existing?.endTime || '09:45' });
@@ -573,7 +609,7 @@ export async function mount(container, ctx, args = {}) {
 
     const colorSelect = h('select', { class: 'nx-select' });
     for (const col of COURSE_COLORS) {
-      const opt = h('option', { value: col, text: col });
+      const opt = h('option', { value: col, text: t(`colors.${col}`) });
       if (existing?.color === col) opt.selected = true;
       colorSelect.append(opt);
     }
@@ -609,8 +645,13 @@ export async function mount(container, ctx, args = {}) {
           accept: async () => {
             const name = nameInput.value.trim();
             if (!name) return false;
+            if (timeToMinutes(endInput.value) <= timeToMinutes(startInput.value)) {
+              await ctx.dialog.alert(t('endBeforeStart'));
+              return false;
+            }
             /** @type {Course} */
             const item = {
+              ...existing,
               id: existing?.id || crypto.randomUUID(),
               semesterId: activeSemesterId,
               name,
@@ -628,7 +669,7 @@ export async function mount(container, ctx, args = {}) {
             const idx = courses.findIndex((c) => c.id === item.id);
             if (idx === -1) courses.push(item);
             else courses[idx] = item;
-            await writeTimetableSnapshot(ctx.fs, courses);
+            await writeTimetableSnapshot(ctx, courses);
             render();
             return true;
           },
@@ -640,11 +681,20 @@ export async function mount(container, ctx, args = {}) {
   await loadData();
   render();
 
-  if (args.action === 'newCourse') {
-    setTimeout(() => promptEditCourse(), 50);
+  ctx.settings.onChange('biweeklyWeekStart', async () => {
+    currentWeekType = weekTypeFor(ctx);
+    render();
+    await writeTimetableSnapshot(ctx, courses);
+  });
+
+  /** @param {import('../../kernel/types').Intent} intent */
+  function onIntent({ data }) {
+    if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'new') void promptEditCourse();
   }
+  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
 
   return {
+    onIntent,
     saveState: () => ({ activeSemesterId, currentWeekType }),
   };
 }

@@ -123,4 +123,30 @@ describe('Timetable Model', () => {
     expect(ics).toContain('SUMMARY:Databases');
     expect(ics).toContain('LOCATION:Lab 1');
   });
+
+  it('finds the next course up to two weeks away, counted from the given week type', () => {
+    const monday = new Date(2026, 9, 5, 12);
+    /** @type {any} */
+    const lab = { id: '1', name: 'Lab', dayOfWeek: 1, startTime: '08:00', endTime: '10:00', weekType: 'B' };
+    expect(computeNowAndNext([lab], monday, 'B').minutesToNext).toBe(14 * 24 * 60 - 4 * 60);
+    expect(computeNowAndNext([{ ...lab, weekType: 'A' }], monday, 'B').minutesToNext).toBe(7 * 24 * 60 - 4 * 60);
+  });
+
+  it('starts an exported course on its own weekday and in its own week', () => {
+    const sem = { id: 's', name: 'WS', startDate: '2026-10-01', endDate: '2027-03-31', active: true, archived: false };
+    /** @type {any} */
+    const course = { id: 'c', name: 'Law, Ethics; Tech', type: 'lecture', startTime: '10:00', endTime: '11:30' };
+    const ics = exportTimetableToICS(
+      [
+        { ...course, dayOfWeek: 2, weekType: 'all' },
+        { ...course, dayOfWeek: 2, weekType: 'B' },
+      ],
+      sem,
+    );
+    expect(ics.match(/DTSTART.*/g)?.map((l) => l.trim())).toEqual([
+      'DTSTART;TZID=Europe/Berlin:20261006T100000',
+      'DTSTART;TZID=Europe/Berlin:20261013T100000',
+    ]);
+    expect(ics).toContain('SUMMARY:Law\\, Ethics\\; Tech');
+  });
 });

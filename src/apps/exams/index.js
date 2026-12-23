@@ -21,7 +21,9 @@ export const terminal = {
     const sub = io.args[0] ?? 'countdown';
 
     if (sub === 'countdown' || sub === 'list') {
-      io.out(`--- Exam Countdown (${exams.length} upcoming) ---\n`);
+      exams.sort((a, b) => a.date.localeCompare(b.date));
+      const upcoming = exams.filter((ex) => computeDaysRemaining(ex.date) >= 0).length;
+      io.out(`--- Exam Countdown (${upcoming} upcoming) ---\n`);
       for (const ex of exams) {
         const days = computeDaysRemaining(ex.date);
         const { score, status } = computeReadinessScore(ex);
@@ -50,13 +52,19 @@ export const terminal = {
       return 0;
     }
 
-    return 0;
+    io.err('Usage: exams [list | countdown | plan <id>]\n');
+    return 1;
   },
 };
 
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
-  'exams.new': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.exams', args: { action: 'newExam' } }),
+  'exams.new': (ctx) =>
+    ctx.commands.execute('shell.launchApp', {
+      appId: 'nexus.exams',
+      // An intent also reaches a window that is already open.
+      args: { intent: { action: 'open', type: 'application/x-nexus-exams', data: { action: 'new' } } },
+    }),
 };
 
 /**
@@ -75,7 +83,11 @@ export async function mount(container, ctx, args = {}) {
   async function loadData() {
     exams = await examsCol.all();
 
-    if (!exams.length) {
+    // The samples come once: a person who deletes them does not want them back.
+    const samplesAdded = await ctx.storage.kv.get('samplesAdded', false);
+    if (!samplesAdded) await ctx.storage.kv.set('samplesAdded', true);
+    if (!samplesAdded && !exams.length) {
+      const de = ctx.i18n.locale === 'de';
       const now = new Date();
       const in14Days = formatLocalDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 14));
       const in28Days = formatLocalDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 28));
@@ -83,35 +95,51 @@ export async function mount(container, ctx, args = {}) {
       const seeded = [
         {
           id: crypto.randomUUID(),
-          moduleName: ctx.i18n.locale === 'de' ? 'Betriebssysteme' : 'Operating Systems',
+          moduleName: de ? 'Betriebssysteme' : 'Operating Systems',
           moduleCode: 'CS201',
           date: in14Days,
           time: '09:00',
           room: 'H1',
           type: /** @type {const} */ ('written'),
           topics: [
-            { id: '1', title: 'Prozesse, Threads & Synchronisation', done: true },
-            { id: '2', title: 'CPU-Scheduling Algorithmen', done: true },
-            { id: '3', title: 'Virtueller Speicher & Paging', done: false },
-            { id: '4', title: 'Dateisysteme & Inodes', done: false },
-            { id: '5', title: 'Deadlocks & Banker-Algorithmus', done: false },
+            {
+              id: '1',
+              title: de ? 'Prozesse, Threads & Synchronisation' : 'Processes, Threads & Synchronization',
+              done: true,
+            },
+            { id: '2', title: de ? 'CPU-Scheduling-Algorithmen' : 'CPU Scheduling Algorithms', done: true },
+            { id: '3', title: de ? 'Virtueller Speicher & Paging' : 'Virtual Memory & Paging', done: false },
+            { id: '4', title: de ? 'Dateisysteme & Inodes' : 'File Systems & Inodes', done: false },
+            { id: '5', title: de ? 'Deadlocks & Banker-Algorithmus' : "Deadlocks & Banker's Algorithm", done: false },
           ],
           createdAt: Date.now(),
           updatedAt: Date.now(),
         },
         {
           id: crypto.randomUUID(),
-          moduleName: ctx.i18n.locale === 'de' ? 'Theoretische Informatik' : 'Theoretical Computer Science',
+          moduleName: de ? 'Theoretische Informatik' : 'Theoretical Computer Science',
           moduleCode: 'CS202',
           date: in28Days,
           time: '14:00',
           room: 'C213',
           type: /** @type {const} */ ('written'),
           topics: [
-            { id: '1', title: 'Endliche Automaten & Reguläre Sprachen', done: true },
-            { id: '2', title: 'Kontextfreie Grammatiken & Kellerautomaten', done: false },
-            { id: '3', title: 'Turing-Maschinen & Berechenbarkeit', done: false },
-            { id: '4', title: 'P vs. NP & Komplexitätsklassen', done: false },
+            {
+              id: '1',
+              title: de ? 'Endliche Automaten & Reguläre Sprachen' : 'Finite Automata & Regular Languages',
+              done: true,
+            },
+            {
+              id: '2',
+              title: de ? 'Kontextfreie Grammatiken & Kellerautomaten' : 'Context-Free Grammars & Pushdown Automata',
+              done: false,
+            },
+            {
+              id: '3',
+              title: de ? 'Turing-Maschinen & Berechenbarkeit' : 'Turing Machines & Computability',
+              done: false,
+            },
+            { id: '4', title: de ? 'P vs. NP & Komplexitätsklassen' : 'P vs. NP & Complexity Classes', done: false },
           ],
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -140,7 +168,7 @@ export async function mount(container, ctx, args = {}) {
       }),
     );
 
-    const grid = h('div', { class: 'nx-ex-grid' });
+    const grid = h('div', { class: 'nx-ex-grid' }, exams.length ? null : h('p', { text: t('noExamsYet') }));
 
     const sorted = [...exams].sort((a, b) => a.date.localeCompare(b.date));
 
@@ -180,11 +208,7 @@ export async function mount(container, ctx, args = {}) {
             ? h('span', { style: { fontSize: '12px', opacity: '0.7', marginLeft: '6px' }, text: ex.moduleCode })
             : null,
         ),
-        h(
-          'div',
-          { style: { fontSize: '12px', opacity: '0.8' } },
-          `📅 ${ex.date} @ ${ex.time} · 📍 ${ex.room || 'TBD'}`,
-        ),
+        h('div', { style: { fontSize: '12px', opacity: '0.8' } }, `📅 ${ex.date} @ ${ex.time} · 📍 ${ex.room || '–'}`),
       );
 
       // Topics Checklist
@@ -252,13 +276,12 @@ export async function mount(container, ctx, args = {}) {
       class: 'nx-input',
       type: 'text',
       value: existing?.moduleName || '',
-      placeholder: 'e.g. Theoretical Computer Science',
+      placeholder: t('namePlaceholder'),
     });
     const codeInput = h('input', {
       class: 'nx-input',
       type: 'text',
       value: existing?.moduleCode || '',
-      placeholder: 'e.g. CS202',
     });
     const dateInput = h('input', {
       class: 'nx-input',
@@ -270,14 +293,14 @@ export async function mount(container, ctx, args = {}) {
       class: 'nx-input',
       type: 'text',
       value: existing?.room || '',
-      placeholder: 'e.g. H1',
+      placeholder: t('roomPlaceholder'),
     });
 
     const topicsInput = h('textarea', {
       class: 'nx-input',
       rows: '5',
       value: existing?.topics ? existing.topics.map((t) => t.title).join('\n') : '',
-      placeholder: 'Enter study topics, one per line',
+      placeholder: t('topicsPlaceholder'),
     });
 
     const form = h(
@@ -325,28 +348,32 @@ export async function mount(container, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             const name = nameInput.value.trim();
-            if (!name) return false;
+            if (!name || !dateInput.value) return false;
 
             const rawTopics = topicsInput.value
               .split('\n')
               .map((l) => l.trim())
               .filter(Boolean);
+            const oldTopics = existing?.topics ?? [];
             const topics = rawTopics.map((title, i) => {
-              const old = existing?.topics?.[i];
+              // The same title, or else the topic that was in this line and got a new title.
+              const inLine = oldTopics[i] && !rawTopics.includes(oldTopics[i].title) ? oldTopics[i] : undefined;
+              const old = oldTopics.find((o) => o.title === title) ?? inLine;
               return { id: old?.id || crypto.randomUUID(), title, done: old?.done || false };
             });
 
             /** @type {ExamItem} */
             const item = {
-              id: existing?.id || crypto.randomUUID(),
+              id: crypto.randomUUID(),
+              type: 'written',
+              createdAt: Date.now(),
+              ...existing,
               moduleName: name,
               moduleCode: codeInput.value.trim(),
-              date: dateInput.value || formatLocalDate(),
+              date: dateInput.value,
               time: timeInput.value || '09:00',
               room: roomInput.value.trim(),
-              type: existing?.type || 'written',
               topics,
-              createdAt: existing?.createdAt || Date.now(),
               updatedAt: Date.now(),
             };
 
@@ -365,9 +392,11 @@ export async function mount(container, ctx, args = {}) {
   await loadData();
   render();
 
-  if (args.action === 'newExam') {
-    setTimeout(() => promptEditExam(), 50);
+  /** @param {import('../../kernel/types').Intent} intent */
+  function onIntent({ data }) {
+    if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'new') void promptEditExam();
   }
+  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
 
-  return {};
+  return { onIntent, saveState: () => ({}) };
 }

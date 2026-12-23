@@ -283,3 +283,34 @@ it('Flashcards: deleted samples stay deleted, an edit keeps the tags, two quick 
   await vi.waitFor(() => expect(host.textContent).toContain('2 / 2'));
   expect((await all('cards')).filter((c) => c.fsrs.reps)).toHaveLength(1);
 });
+
+it('Exams: an edit keeps the ticks with their topics, and deleted samples stay deleted', async () => {
+  await open('exams');
+  const [exam, other] = await all('exams');
+  await ctx.storage.collection('exams').delete(other.id);
+  const topics = ['A', 'B', 'C'].map((title, i) => ({ id: title, title, done: i === 0 }));
+  await ctx.storage.collection('exams').put({ ...exam, topics, notes: 'bring a pen' });
+  await close();
+  await open('exams');
+  await click('Edit Exam');
+  await fill(5, 'New\nA\nB, longer\nC'); // one more line above the ticked topic
+  await save();
+  const ticks = async () => (await all('exams'))[0].topics.map((/** @type {any} */ x) => [x.title, x.done]);
+  await vi.waitFor(async () => expect(await ticks()).toHaveLength(4));
+  expect(await ticks()).toEqual([
+    ['New', false],
+    ['A', true],
+    ['B, longer', false],
+    ['C', false],
+  ]);
+  expect((await all('exams'))[0].notes).toBe('bring a pen');
+
+  await system.commands.execute('exams.new'); // the window is already open
+  await fill(0, 'Maths');
+  await save();
+  await vi.waitFor(async () => expect(await all('exams')).toHaveLength(2));
+  for (const e of await all('exams')) await ctx.storage.collection('exams').delete(e.id);
+  await close();
+  await open('exams');
+  await vi.waitFor(() => expect(host.textContent).toContain('No exams scheduled'));
+});

@@ -89,6 +89,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Converter: a new category shows the converted value, the OCT field works, a digit that a base does not have gives no wrong number, very small results are not rounded away, and `convert 100 C to F` in the Terminal uses the right units (before, centimeters to feet).
 - Budget: CSV import reads quoted fields, amounts such as 1.234,56 and dates such as 05.11.26, takes back its own export and says how many transactions came in; New Transaction and Split Expenses work from the command palette and the widget; Split Expenses has a field for what each person paid; `budget add 12,50 Eating out` in the Terminal keeps the cents and the whole category. German texts are complete.
 - Flashcards: the study command also works in an open window, a CSV file keeps line breaks and LaTeX, and a cloze answer may hold a colon. Before, an edit removed the tags, deleted samples came back and two quick key presses rated a card twice.
+- Exam Planner: an edit keeps each tick with its topic, New exam in the command palette also works in an open window, and deleted sample exams stay deleted. Before, a new line in the topic list moved the ticks to other topics. The sample topics are English in English.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

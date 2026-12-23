@@ -5,5 +5,8 @@
   },
   "recorder": {
     "recordings": "Saved Recordings"
+  },
+  "dialog": {
+    "saveFailed": "“{name}” could not be saved."
   }
 }

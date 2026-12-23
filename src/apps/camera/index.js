@@ -1,5 +1,7 @@
 // @ts-check
+import { fileTimestamp } from '../../ui/dates.js';
 import { h, icon } from '../../ui/dom.js';
+import { baseName } from '../../ui/paths.js';
 import './styles.css';
 
 /** Takes a photo in the newest window. @type {(() => unknown) | null} */
@@ -340,7 +342,24 @@ export async function mount(container, ctx) {
     }
   }
 
+  /** Saves a picture or a clip under a free name and says how it went. @param {Blob} blob @param {string} path @param {string} title */
+  async function saveCapture(blob, path, title) {
+    const free = await ctx.fs.uniquePath(`${ctx.fs.home}/${path}`);
+    try {
+      await ctx.fs.writeFile(free, blob, { createParents: true });
+      ctx.notifications.show({ title, body: `Saved to ${free}` });
+    } catch (err) {
+      ctx.log.warn('Could not save the capture', err);
+      ctx.notifications.show({ title: ctx.i18n.t('dialog.saveFailed', { name: baseName(free) }) });
+    }
+  }
+
   async function capturePhoto() {
+    // Without a camera picture there is nothing to save.
+    if (!video.videoWidth) {
+      ctx.notifications.show({ title: 'Camera Error', body: 'Could not access camera device.' });
+      return;
+    }
     const numShots = isBurst ? 3 : 1;
     for (let s = 0; s < numShots; s++) {
       triggerFlash();
@@ -351,17 +370,8 @@ export async function mount(container, ctx) {
       if (sctx) sctx.drawImage(canvas, 0, 0);
 
       snapCanvas.toBlob(
-        async (blob) => {
-          if (!blob) return;
-          const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-          const filename = `Photo_${timestamp}_${s + 1}.jpg`;
-          const path = `${ctx.fs.home}/Pictures/${filename}`;
-          try {
-            await ctx.fs.writeFile(path, blob, { createParents: true });
-            ctx.notifications.show({ title: 'Photo Captured', body: `Saved to ${path}` });
-          } catch (err) {
-            console.warn('Photo write error:', err);
-          }
+        (blob) => {
+          if (blob) void saveCapture(blob, `Pictures/Photo_${fileTimestamp()}_${s + 1}.jpg`, 'Photo Captured');
         },
         'image/jpeg',
         0.95,
@@ -378,25 +388,18 @@ export async function mount(container, ctx) {
     if (!currentStream) return;
     if (isRecording && videoRecorder) {
       videoRecorder.stop();
-      isRecording = false;
-      shutterBtn.classList.remove('is-recording');
     } else {
       recordedChunks = [];
       videoRecorder = new MediaRecorder(currentStream);
       videoRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) recordedChunks.push(e.data);
       };
+      // Also runs when the stream ends by itself, for example after a change of the camera.
       videoRecorder.onstop = async () => {
+        isRecording = false;
+        shutterBtn.classList.remove('is-recording');
         const blob = new Blob(recordedChunks, { type: 'video/webm' });
-        const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-        const filename = `VideoClip_${timestamp}.webm`;
-        const path = `${ctx.fs.home}/Videos/${filename}`;
-        try {
-          await ctx.fs.writeFile(path, blob, { createParents: true });
-          ctx.notifications.show({ title: 'Video Clip Saved', body: `Saved to ${path}` });
-        } catch {
-          /* ignore */
-        }
+        await saveCapture(blob, `Videos/VideoClip_${fileTimestamp()}.webm`, 'Video Clip Saved');
       };
       videoRecorder.start();
       isRecording = true;

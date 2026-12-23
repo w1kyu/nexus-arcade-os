@@ -1,6 +1,9 @@
 // @ts-check
+import { fileTimestamp } from '../../ui/dates.js';
 import { h, icon } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
+import { findDuration } from '../../ui/media.js';
+import { baseName } from '../../ui/paths.js';
 import './styles.css';
 
 function formatRecorderTime(sec) {
@@ -67,6 +70,7 @@ export async function mount(container, ctx) {
 
   // Playback audio element
   const player = typeof Audio !== 'undefined' ? new Audio() : null;
+  if (player) findDuration(player);
   let playbackSpeed = 1.0;
 
   // Trimming state
@@ -246,6 +250,7 @@ export async function mount(container, ctx) {
       timerLabel.classList.add('is-recording');
 
       btnRecord.classList.add('is-active');
+      btnPause.replaceChildren(icon('pause', { size: 22 }));
       btnPause.style.display = 'inline-flex';
       btnStop.style.display = 'inline-flex';
       btnBookmark.style.display = 'inline-flex';
@@ -318,14 +323,15 @@ export async function mount(container, ctx) {
 
   // Save recording to VFS /Music/Recordings
   async function saveRecording(blob) {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const filename = `Recording_${timestamp}.webm`;
-    const path = `${recordingsDir}/${filename}`;
-
+    const path = await ctx.fs.uniquePath(`${recordingsDir}/Recording_${fileTimestamp()}.webm`);
+    const filename = baseName(path);
+    let saved = true;
     try {
       await ctx.fs.writeFile(path, blob, { createParents: true });
-    } catch {
-      /* ignore */
+    } catch (error) {
+      // The recording stays in the list, so it can still be downloaded.
+      ctx.log.warn('Could not save the recording', error);
+      saved = false;
     }
 
     recordings.unshift({
@@ -339,7 +345,11 @@ export async function mount(container, ctx) {
     });
 
     renderRecordingsList();
-    ctx.notifications.show({ title: 'Recording Saved', body: `Saved to ${path}` });
+    ctx.notifications.show(
+      saved
+        ? { title: 'Recording Saved', body: `Saved to ${path}` }
+        : { title: ctx.i18n.t('dialog.saveFailed', { name: filename }) },
+    );
   }
 
   // Scan existing recordings in /Music/Recordings
@@ -357,12 +367,13 @@ export async function mount(container, ctx) {
               path,
               blob,
               duration: 0,
-              date: Date.now(),
+              date: entry.modified,
               tags: [],
             });
           }
         }
       }
+      recordings.sort((a, b) => b.date - a.date);
       renderRecordingsList();
     } catch {
       /* /Music/Recordings empty */

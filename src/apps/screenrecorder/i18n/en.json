@@ -2,5 +2,8 @@
   "app": {
     "title": "Screen Recorder",
     "description": "Record your screen, a tab or a window, with or without your microphone"
+  },
+  "dialog": {
+    "saveFailed": "“{name}” could not be saved."
   }
 }

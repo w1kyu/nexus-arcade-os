@@ -1,5 +1,7 @@
 // @ts-check
+import { fileTimestamp } from '../../ui/dates.js';
 import { h, icon } from '../../ui/dom.js';
+import { baseName } from '../../ui/paths.js';
 import './styles.css';
 
 function formatDuration(sec) {
@@ -221,6 +223,7 @@ export async function mount(container, ctx) {
       btnRecord.classList.remove('is-primary');
       btnRecord.classList.add('is-danger');
       btnRecord.replaceChildren(icon('stop', { size: 18 }), h('span', { text: 'Stop Recording' }));
+      btnPause.replaceChildren(icon('pause', { size: 18 }), h('span', { text: 'Pause' }));
       btnPause.style.display = 'inline-flex';
       badge.style.display = 'flex';
 
@@ -281,9 +284,8 @@ export async function mount(container, ctx) {
   }
 
   async function saveRecording(blob) {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const filename = `ScreenRecording_${timestamp}.webm`;
-    const path = `${ctx.fs.home}/Videos/${filename}`;
+    const path = await ctx.fs.uniquePath(`${ctx.fs.home}/Videos/ScreenRecording_${fileTimestamp()}.webm`);
+    const filename = baseName(path);
     try {
       await ctx.fs.writeFile(path, blob, { createParents: true });
       ctx.notifications.show({
@@ -291,7 +293,8 @@ export async function mount(container, ctx) {
         body: `Saved ${filename} to /Videos`,
       });
     } catch (err) {
-      console.warn('VFS save error:', err);
+      ctx.log.warn('Could not save the recording', err);
+      ctx.notifications.show({ title: ctx.i18n.t('dialog.saveFailed', { name: filename }) });
     }
   }
 

@@ -13,3 +13,12 @@ export function formatLocalDate(d = new Date()) {
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
+
+/**
+ * Local date and time for file names: `YYYY-MM-DDTHH-MM-SS`.
+ * @param {Date} [d] now by default
+ */
+export function fileTimestamp(d = new Date()) {
+  const time = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0'));
+  return `${formatLocalDate(d)}T${time.join('-')}`;
+}

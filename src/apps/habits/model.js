@@ -1,6 +1,7 @@
 // @ts-check
 // Habits model: streak calculations, rest days, GitHub-style 365-day heatmap generation,
 // check-in logic (boolean, count, duration), and completion rate analytics.
+import { formatLocalDate } from '../../ui/dates.js';
 
 /**
  * @typedef {'daily' | 'weekdays' | 'n_per_week'} HabitFrequency
@@ -75,7 +76,7 @@ export function computeHabitStreaks(habit, logs, now = new Date()) {
   let scheduledDaysCount = 0;
 
   // Walk backwards from today up to 365 days
-  const todayStr = now.toISOString().split('T')[0];
+  const todayStr = formatLocalDate(now);
   const todayLog = logMap.get(todayStr);
 
   let checkDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
@@ -87,7 +88,7 @@ export function computeHabitStreaks(habit, logs, now = new Date()) {
 
   let streakActive = true;
   for (let i = 0; i < 365; i++) {
-    const dStr = checkDate.toISOString().split('T')[0];
+    const dStr = formatLocalDate(checkDate);
     const isScheduled = isHabitScheduledForDate(habit, checkDate);
     const entry = logMap.get(dStr);
 
@@ -107,7 +108,7 @@ export function computeHabitStreaks(habit, logs, now = new Date()) {
   startCalc.setDate(startCalc.getDate() - 365);
 
   for (let i = 0; i <= 365; i++) {
-    const dStr = startCalc.toISOString().split('T')[0];
+    const dStr = formatLocalDate(startCalc);
     const isScheduled = isHabitScheduledForDate(habit, startCalc);
     const entry = logMap.get(dStr);
 
@@ -152,7 +153,7 @@ export function generateHabitHeatmap(habitId, logs, now = new Date()) {
   cur.setDate(cur.getDate() - daysTotal + 1);
 
   for (let i = 0; i < daysTotal; i++) {
-    const dStr = cur.toISOString().split('T')[0];
+    const dStr = formatLocalDate(cur);
     const entry = logMap.get(dStr);
     let level = /** @type {0 | 1 | 2 | 3 | 4} */ (0);
     let count = 0;

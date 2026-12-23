@@ -1,6 +1,7 @@
 // @ts-check
 // Journal model: mood tracking, "On this day" historical lookup,
 // word count analytics, writing prompts (EN/DE), and encryption helpers.
+import { formatLocalDate } from '../../ui/dates.js';
 
 /**
  * @typedef {1 | 2 | 3 | 4 | 5} MoodLevel
@@ -119,7 +120,7 @@ export function computeMoodStats(entries, now = new Date()) {
   start.setDate(start.getDate() - 29);
 
   for (let i = 0; i < 30; i++) {
-    const dStr = start.toISOString().split('T')[0];
+    const dStr = formatLocalDate(start);
     recentTimeline.push({
       date: dStr,
       mood: entryByDate.get(dStr) ?? null,

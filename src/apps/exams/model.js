@@ -1,6 +1,7 @@
 // @ts-check
 // Exam Planner model: countdown calculation, readiness scoring,
 // study plan distribution over remaining days, and Tasks generation.
+import { formatLocalDate } from '../../ui/dates.js';
 
 /**
  * @typedef {'written' | 'oral' | 'project' | 'practical'} ExamType
@@ -94,8 +95,7 @@ export function generateStudyPlan(exam, now = new Date()) {
 
   let topicIndex = 0;
   for (let d = 0; d < studyDaysCount && topicIndex < openTopics.length; d++) {
-    // 'sv' writes YYYY-MM-DD, in local time: with UTC, a plan made after midnight began yesterday.
-    const dateStr = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d).toLocaleDateString('sv');
+    const dateStr = formatLocalDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + d));
     const dayTopics = openTopics.slice(topicIndex, topicIndex + topicsPerDay);
     topicIndex += topicsPerDay;
     plan.push({ date: dateStr, topics: dayTopics });

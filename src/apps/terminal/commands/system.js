@@ -3,6 +3,7 @@
 // unalias, history, open, apps, ps, kill, theme, wallpaper, notify, calc, nexusfetch, sleep,
 // which, true, false, exit.
 import { evaluate, formatResult } from '../../../ui/calc.js';
+import { formatLocalDate } from '../../../ui/dates.js';
 import { ShellError } from '../shell/shell.js';
 import { quote } from '../shell/parse.js';
 import { ansi, padEnd, parseArgs, shortSize, UsageError } from './util.js';
@@ -115,7 +116,7 @@ export const systemCommands = {
     run(io) {
       const { opts } = parseArgs(io.args, { flags: { u: 'utc', utc: 'utc', I: 'iso', iso: 'iso', R: 'rfc' } });
       const now = new Date();
-      if (opts.iso) io.out(`${now.toISOString().slice(0, 10)}\n`);
+      if (opts.iso) io.out(`${opts.utc ? now.toISOString().slice(0, 10) : formatLocalDate(now)}\n`);
       else if (opts.rfc) io.out(`${now.toUTCString()}\n`);
       else
         io.out(

@@ -1,6 +1,7 @@
 // @ts-check
 // Nexus Timetable: weekly course grid, biweekly A/B weeks, semester periods,
 // Now & Next cards, calendar sync via ~/.config/timetable-snapshot.json, study links.
+import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import { joinPath } from '../../ui/paths.js';
@@ -450,7 +451,7 @@ export async function mount(container, ctx, args = {}) {
     body.append(h('strong', { style: { marginTop: '8px' }, text: t('links') }), linksDiv);
 
     // Attendance buttons
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = formatLocalDate();
     const attDiv = h('div', { style: { display: 'flex', gap: '8px', marginTop: '6px' } });
     attDiv.append(
       button({

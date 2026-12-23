@@ -1,5 +1,6 @@
 // @ts-check
 import { createGameShell, gsButton, gsSelect, gsToggleGroup, readLobbyArgs } from '../../games/engine/index.js';
+import { formatLocalDate } from '../../ui/dates.js';
 import { h } from '../../ui/dom.js';
 import {
   BISHOP,
@@ -555,7 +556,7 @@ export async function mount(container, ctx, args) {
   }
 
   function showExportPgnDialog() {
-    let pgn = `[Event "Nexus Chess"]\n[Site "Nexus Arcade OS"]\n[Date "${new Date().toISOString().split('T')[0]}"]\n[White "Player"]\n[Black "${mode === 'ai' ? 'Nexus AI' : 'Player 2'}"]\n`;
+    let pgn = `[Event "Nexus Chess"]\n[Site "Nexus Arcade OS"]\n[Date "${formatLocalDate()}"]\n[White "Player"]\n[Black "${mode === 'ai' ? 'Nexus AI' : 'Player 2'}"]\n`;
     if (game.startFen !== START_FEN) pgn += `[SetUp "1"]\n[FEN "${game.startFen}"]\n`;
     pgn += '\n';
 

@@ -50,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Flashcards imports Anki decks (.apkg) again. Before, every import failed, because the security rules of the page block the WebAssembly that it used. A deck in the new Anki format is refused with a hint instead of one card "Please update".
 - Undo in Write, Whiteboard, Mind Map and Pixel Art stops at the document that is open. Before, Undo after New, Open or a template brought the previous document back, and the next save wrote it into the file you had opened.
 - Journal shows your entries again. Before, its window stayed empty or did not change once there was an entry.
+- "Today" is the day on your clock in Journal, Habits, Budget, Notes (daily note), Exams, Timetable, Sudoku (daily puzzle), Chess (PGN) and `date --iso` in the Terminal. Before, it was the UTC day: in Germany, what you wrote between 0:00 and 1:00 (2:00 in summer) was stored under the day before. Entries that you have keep their date.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -1,6 +1,7 @@
 // @ts-check
 // Nexus Habits: habit tracking, streak counters, 52-week heatmaps, rest days,
 // and quick check-ins from widget, command palette, and terminal.
+import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, icon, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import { computeHabitStreaks, generateHabitHeatmap } from './model.js';
@@ -22,7 +23,7 @@ export const terminal = {
 
     const habits = await habitsCol.all();
     const logs = await logsCol.all();
-    const today = new Date().toISOString().split('T')[0];
+    const today = formatLocalDate();
 
     const sub = io.args[0] ?? 'list';
 
@@ -89,7 +90,7 @@ export async function mount(root, ctx) {
   async function render() {
     const habits = await habitsCol.all();
     const logs = await logsCol.all();
-    const today = new Date().toISOString().split('T')[0];
+    const today = formatLocalDate();
 
     // Toolbar
     const toolbar = h(

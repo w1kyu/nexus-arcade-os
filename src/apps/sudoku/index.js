@@ -1,5 +1,6 @@
 // @ts-check
 import { GameAudio, GameScoreService, createGameOverModal, createPauseModal } from '../../games/engine/index.js';
+import { formatLocalDate } from '../../ui/dates.js';
 import { h, isForeignKey } from '../../ui/dom.js';
 import { computeCandidates, findHint, generateSudoku, isValidPlacement } from './solver.js';
 import './styles.css';
@@ -125,7 +126,7 @@ export async function mount(container, ctx) {
     let rng = Math.random;
     if (currentDiff === 'daily') {
       // Seed based on current date YYYY-MM-DD
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const dateStr = formatLocalDate();
       let seed = 0;
       for (let i = 0; i < dateStr.length; i++) seed = (seed * 31 + dateStr.charCodeAt(i)) >>> 0;
       rng = () => {

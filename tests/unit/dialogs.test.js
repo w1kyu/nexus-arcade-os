@@ -93,6 +93,15 @@ describe('system dialogs', () => {
     expect(await cancelled).toBeNull();
   });
 
+  it('Enter in a prompt closes it and does not press the button behind it', async () => {
+    const { dialogs } = await setup();
+    const result = dialogs.prompt('Name', 'Tea');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    find('input').dispatchEvent(enter);
+    expect(await result).toBe('Tea');
+    expect(enter.defaultPrevented).toBe(true);
+  });
+
   it('openFile lists the folder (filtered by accept) and returns the selected path', async () => {
     const { dialogs } = await setup();
     const result = dialogs.openFile({ accept: ['.txt'] });

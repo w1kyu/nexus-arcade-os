@@ -684,7 +684,7 @@ export class BlockfallGame {
 
   render(_alpha) {
     const ctx = this.renderer.ctx;
-    ctx.clearRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+    this.renderer.beginFrame();
 
     // Background gradient
     const bgGrad = ctx.createLinearGradient(0, 0, 0, ARENA_HEIGHT);
@@ -785,6 +785,7 @@ export class BlockfallGame {
 
     // Right Panel: Next 5 pieces preview, stats
     this._drawRightPanel(ctx, pfX + pfW + 20, pfY);
+    this.renderer.endFrame();
   }
 
   _drawBlock(ctx, x, y, color, isGhost = false) {

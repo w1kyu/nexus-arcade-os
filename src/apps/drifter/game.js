@@ -513,7 +513,7 @@ export class DrifterGame {
 
   render() {
     const ctx = this.renderer.ctx;
-    ctx.clearRect(0, 0, ARENA_W, ARENA_H);
+    this.renderer.beginFrame();
 
     // Deep space backdrop with vector stars
     ctx.fillStyle = '#05050b';
@@ -568,6 +568,7 @@ export class DrifterGame {
 
     // HUD (fixed screen space)
     this._drawHUD(ctx);
+    this.renderer.endFrame();
   }
 
   _drawShip(ctx, ship) {

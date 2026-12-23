@@ -473,7 +473,7 @@ export class PongGame {
 
   render() {
     const ctx = this.renderer.ctx;
-    ctx.clearRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+    this.renderer.beginFrame();
 
     // Dark cyberpunk court backdrop
     ctx.fillStyle = '#060810';
@@ -528,6 +528,7 @@ export class PongGame {
 
     // Render Scores & Rally HUD
     this._drawHUD(ctx);
+    this.renderer.endFrame();
   }
 
   _drawPaddle(ctx, paddle, color) {

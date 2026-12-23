@@ -30,10 +30,13 @@ const TOP_BAR_HEIGHT = 36;
 
 /**
  * @param {HTMLElement} root
- * @param {{ onProgress?: (step: string) => void, onLog?: (entry: any) => void, beforeLogin?: () => void, onStorageStalled?: (answered: Promise<unknown>) => Promise<void>, onStorageLost?: (reopened: Promise<unknown>) => void }} [options]
+ * @param {{ onProgress?: (step: string) => void, onLog?: (entry: any) => void, beforeLogin?: () => void, onStorageStalled?: (answered: Promise<unknown>) => Promise<void>, onStorageLost?: (reopened: Promise<unknown>) => void, onKernel?: (kernel: any) => void }} [options]
  * @returns {Promise<ShellContext>}
  */
-export async function startShell(root, { onProgress, onLog, beforeLogin, onStorageStalled, onStorageLost } = {}) {
+export async function startShell(
+  root,
+  { onProgress, onLog, beforeLogin, onStorageStalled, onStorageLost, onKernel } = {},
+) {
   const layers = {
     wallpaper: h('div', { class: 'nx-wallpaper', 'aria-hidden': 'true' }),
     desktop: h('div', { class: 'nx-desktop' }),
@@ -82,6 +85,7 @@ export async function startShell(root, { onProgress, onLog, beforeLogin, onStora
     onStorageLost,
   });
   shell.kernel = kernel;
+  onKernel?.(kernel);
   // Login screen when the last profile is locked, or after "Switch profile" / "Log out".
   const last = await kernel.lastProfile();
   let profile;

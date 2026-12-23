@@ -464,6 +464,13 @@ it('Timetable: the command, the course dialog and the study links', async () => 
   const card = () => /** @type {HTMLElement} */ (host.querySelector('.nx-tt-card'));
   await vi.waitFor(() => expect(card().style.top).toBe('0px'));
 
+  host.querySelector('button')?.focus();
+  card().click();
+  await click('Edit Course', lastModal);
+  await vi.waitFor(() => expect(document.querySelectorAll('.nx-modal')).toHaveLength(1));
+  expect(lastModal().contains(document.activeElement)).toBe(true); // what you type must not go behind the dialog
+  await click('Cancel', lastModal);
+
   const timetable = { host, ctx };
   const openNote = vi.spyOn(ctx.intents, 'open').mockResolvedValue(undefined); // the editor needs a real browser
   const first = await open('flashcards');

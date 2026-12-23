@@ -387,3 +387,34 @@ for (const [width, height] of [
       expect(left).toBeGreaterThanOrEqual(0);
     }
   });
+
+test('Nonogram and the Breakout editor: a finger draws over several cells', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startNexus(page);
+  /** Drags over the first four cells of a row. */
+  const dragRow = async (/** @type {import('@playwright/test').Locator} */ cells) => {
+    const [from, to] = [await cells.nth(0).boundingBox(), await cells.nth(3).boundingBox()];
+    if (!from || !to) throw new Error('no cells');
+    expect(to.x + to.width).toBeLessThanOrEqual(360);
+    const y = from.y + from.height / 2;
+    await drag(page, [from.x + from.width / 2, y], [to.x + to.width / 2, y]);
+  };
+
+  const nonogram = await openApp(page, 'nexus.nonogram');
+  await dragRow(nonogram.locator('.nx-ng-cell'));
+  await expect(nonogram.locator('.nx-ng-cell.filled')).toHaveCount(4);
+
+  const breakout = await openApp(page, 'nexus.breakout');
+  await breakout.getByRole('button', { name: 'Level Editor' }).tap();
+  const cells = breakout.locator('.nx-editor-cell');
+  const color = (/** @type {number} */ i) => cells.nth(i).evaluate((el) => el.style.background);
+  const empty = await color(4);
+  const back = breakout.getByRole('button', { name: 'Back' });
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await dragRow(cells);
+  for (const i of [0, 1, 2, 3]) expect(await color(i)).not.toBe(empty);
+  expect(await color(4)).toBe(empty);
+  // A tap directly after a fast drag must still reach the button
+  await back.tap();
+  await expect(cells).toHaveCount(0);
+});

@@ -144,7 +144,11 @@ it('Quiz Arena plays a custom pack', async () => {
 
 describe('Nonogram', () => {
   const cell = (r, c) => document.querySelector(`.nx-ng-cell[data-row="${r}"][data-col="${c}"]`);
-  const press = (el, button = 0) => el.dispatchEvent(new MouseEvent('mousedown', { button }));
+  const press = (el, button = 0) => el.dispatchEvent(new MouseEvent('pointerdown', { button, bubbles: true }));
+  const moveTo = (el) => {
+    document.elementFromPoint = () => el; // jsdom has no layout
+    document.querySelector('.nx-ng-board').dispatchEvent(new MouseEvent('pointermove'));
+  };
 
   it('accepts every grid that fits the clues, also with the penalty on', async () => {
     await system.lifecycle.launch('nexus.nonogram');
@@ -165,9 +169,21 @@ describe('Nonogram', () => {
   it('crosses every cell of a drag with the right button', async () => {
     await system.lifecycle.launch('nexus.nonogram');
     press(cell(0, 0), 2);
-    cell(0, 1).dispatchEvent(new MouseEvent('mouseenter'));
+    moveTo(cell(0, 1));
     expect(cell(0, 0).classList).toContain('crossed');
     expect(cell(0, 1).classList).toContain('crossed');
+  });
+
+  it('a drag gives all its cells the same state', async () => {
+    await system.lifecycle.launch('nexus.nonogram');
+    const release = () => document.querySelector('.nx-ng-board').dispatchEvent(new MouseEvent('pointerup'));
+    press(cell(0, 1));
+    release();
+    press(cell(0, 0));
+    for (const c of [1, 1, 2, 1]) moveTo(cell(0, c));
+    release();
+    moveTo(cell(0, 3));
+    expect([0, 1, 2, 3].map((c) => cell(0, c).classList.contains('filled'))).toEqual([true, true, true, false]);
   });
 });
 

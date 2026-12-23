@@ -37,6 +37,18 @@ export function createClipboard({
   /** Files copied/cut inside Nexus (Explorer, desktop). VFS paths only; never persisted. */
   let files = { paths: /** @type {string[]} */ ([]), cut: false };
 
+  async function load() {
+    const saved = await store.get('history');
+    history = Array.isArray(saved) ? saved : [];
+  }
+
+  // Another tab changed the stored history. Take it over: the next copy here would write the old one back.
+  bus.on('clipboard:changed', async (change) => {
+    if (!change?.remote || change.reloaded) return;
+    await load();
+    bus.emit('clipboard:changed', { ...change, reloaded: true });
+  });
+
   /** @param {ClipEntry} entry */
   async function remember(entry) {
     history = [entry, ...history.filter((h) => !(h.kind === 'text' && h.text === entry.text))].slice(0, HISTORY_LIMIT);
@@ -65,10 +77,7 @@ export function createClipboard({
   }
 
   return {
-    async load() {
-      const saved = await store.get('history');
-      history = Array.isArray(saved) ? saved : [];
-    },
+    load,
 
     /**
      * @param {string} text

@@ -6,6 +6,7 @@
 // Use this for every piece of user or app Markdown: the output is safe to put into innerHTML.
 // Links to other sites open in a new tab; nothing is fetched while rendering.
 import './content.css';
+import { escapeHtml } from './dom.js';
 import { highlight } from './highlight.js';
 
 /**
@@ -59,10 +60,6 @@ function loadKatex() {
   katexDep ??= import('katex').then((m) => m.default ?? m);
   return katexDep;
 }
-
-/** @param {string} s */
-const escapeHtml = (s) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
 /**
  * Extracts fenced/indented/inline code spans so math, footnote and wiki-link preprocessors
@@ -269,6 +266,16 @@ export async function renderMarkdown(markdown, options = {}) {
     // DOMPurify's default list plus `help:` (Help pages) and `wiki:` (Notes wiki links).
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|help|wiki):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
   });
+}
+
+/**
+ * Sanitizes HTML from a file for a rich-text editor: keeps inline styles and image addresses (the
+ * CSP does not load remote ones), drops scripts, event handlers and page-wide style sheets.
+ * @param {string} html
+ */
+export async function sanitizeHtml(html) {
+  const { default: DOMPurify } = await import('dompurify');
+  return DOMPurify.sanitize(html, { FORBID_TAGS: ['style', 'form'] });
 }
 
 /**

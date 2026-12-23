@@ -1,5 +1,6 @@
 // @ts-check
-import { h, icon } from '../../ui/dom.js';
+import { escapeHtml, h, icon } from '../../ui/dom.js';
+import { sanitizeHtml } from '../../ui/markdown.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
 import {
@@ -52,34 +53,34 @@ export async function mount(container, ctx, args) {
   // Initialize document
   let doc = createDocument(t('app.untitled', 'Untitled Document'));
 
+  /**
+   * Reads a file into a document. Its HTML is sanitized: a file must not run scripts here.
+   * @param {string} path
+   */
+  async function readDocument(path) {
+    const data = await fs.readFile(path);
+    const name = path.split('/').pop() ?? '';
+    /** @type {import('./model.js').DocumentData} */
+    let read;
+    if (path.endsWith('.ndoc')) read = parseDocument(data);
+    else if (path.endsWith('.md')) read = createDocument(name.replace('.md', ''), markdownToHtml(data));
+    else if (/\.html?$/.test(path)) read = createDocument(name.replace(/\.html?$/, ''), data);
+    else read = createDocument(name, `<p>${escapeHtml(data).replace(/\n/g, '<br>')}</p>`);
+    read.content = await sanitizeHtml(read.content);
+    return read;
+  }
+
   // Load existing file or restored state
   if (currentPath && fs) {
     try {
-      const data = await fs.readFile(currentPath);
-      if (currentPath.endsWith('.ndoc')) {
-        doc = parseDocument(data);
-      } else if (currentPath.endsWith('.md')) {
-        doc = createDocument(
-          currentPath.split('/').pop()?.replace('.md', '') || 'Markdown Document',
-          markdownToHtml(data),
-        );
-      } else if (currentPath.endsWith('.html') || currentPath.endsWith('.htm')) {
-        doc = createDocument(
-          currentPath
-            .split('/')
-            .pop()
-            ?.replace(/\.html?$/, '') || 'HTML Document',
-          data,
-        );
-      } else {
-        doc = createDocument(currentPath.split('/').pop() || 'Text Document', `<p>${data.replace(/\n/g, '<br>')}</p>`);
-      }
+      doc = await readDocument(currentPath);
     } catch (e) {
       console.warn('Failed to load file:', e);
     }
   } else if (args.restoredState) {
     try {
       doc = parseDocument(args.restoredState.doc);
+      doc.content = await sanitizeHtml(doc.content);
       currentPath = args.restoredState.path ?? null;
     } catch {
       doc = createDocument();
@@ -1204,22 +1205,7 @@ export async function mount(container, ctx, args) {
 
     if (ok && input.value.trim() && fs) {
       currentPath = input.value.trim();
-      const data = await fs.readFile(currentPath);
-      if (currentPath.endsWith('.ndoc')) {
-        doc = parseDocument(data);
-      } else if (currentPath.endsWith('.md')) {
-        doc = createDocument(currentPath.split('/').pop()?.replace('.md', '') || 'Document', markdownToHtml(data));
-      } else if (currentPath.endsWith('.html') || currentPath.endsWith('.htm')) {
-        doc = createDocument(
-          currentPath
-            .split('/')
-            .pop()
-            ?.replace(/\.html?$/, '') || 'Document',
-          data,
-        );
-      } else {
-        doc = createDocument(currentPath.split('/').pop() || 'Document', `<p>${data.replace(/\n/g, '<br>')}</p>`);
-      }
+      doc = await readDocument(currentPath);
       titleInput.value = doc.title;
       pageEl.innerHTML = doc.content;
       applyPageSettings();
@@ -1248,7 +1234,7 @@ export async function mount(container, ctx, args) {
     if (ok && textarea.value.trim()) {
       saveHistoryState();
       const content = type === 'markdown' ? markdownToHtml(textarea.value) : textarea.value;
-      pageEl.innerHTML = content;
+      pageEl.innerHTML = await sanitizeHtml(content);
       onContentChange();
     }
   }

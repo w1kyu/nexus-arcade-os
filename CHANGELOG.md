@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Backup restore in "merge" mode: when a backed-up folder meets a file with the same path, the folder and everything in it are skipped and counted. Before, its files were written where no folder showed them. Files that an older merge left in such a place are skipped too.
 - Settings: a page refresh no longer swallows a click. The refresh now waits until the mouse button is released.
 - When the browser storage does not answer, Nexus shows a message and keeps trying. Before, it started with an empty desktop after 5 seconds, as if all files were gone. You can still start without your files.
+- Security: a document from somewhere else can no longer run scripts. Before, Write ran the scripts in an opened HTML, Markdown or .ndoc file, with access to everything in the profile; Automata and Graph Lab had the same problem with a loaded state file.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -55,6 +55,12 @@ export function boot(root) {
         reopened.catch(() => new Promise(() => {})),
       );
     },
+    // Before the profile opens: storage warnings and missed reminders are sent while it does.
+    onKernel: (kernel) => {
+      showNotificationToasts(kernel.bus, toasts, t.dismiss, (id, actionId) =>
+        system.then((sys) => sys.notifications.triggerAction(id, actionId)),
+      );
+    },
   })
     .then(async (shell) => {
       const sys = shell.system();
@@ -114,7 +120,6 @@ export function boot(root) {
         profileCreatedAt: sys.profile.createdAt,
       });
       setTimeout(() => void tips.maybeShowTip().catch(() => {}), 2500);
-      showNotificationToasts(sys, toasts, t.dismiss);
       if (import.meta.env.DEV) void wireDebugScreen(sys);
       document.documentElement.dataset.kernel = 'ready';
       document.documentElement.dataset.storage = sys.engine.kind;
@@ -138,14 +143,15 @@ export function boot(root) {
 
 /**
  * Shows the notification service's toasts.
- * @param {import('../kernel/system.js').System} system
+ * @param {import('../kernel/bus.js').EventBus} bus
  * @param {ReturnType<typeof createToastHost>} toasts
  * @param {string} dismissLabel
+ * @param {(id: string, actionId: string) => void} triggerAction
  */
-function showNotificationToasts(system, toasts, dismissLabel) {
+function showNotificationToasts(bus, toasts, dismissLabel, triggerAction) {
   /** @type {Map<string, () => void>} */
   const open = new Map();
-  system.bus.on('notification:shown', (n) => {
+  bus.on('notification:shown', (n) => {
     const action = n.actions[0];
     const achievement = n.group === 'achievement';
     const close = toasts.show({
@@ -156,11 +162,11 @@ function showNotificationToasts(system, toasts, dismissLabel) {
       // One toast per app (and one for achievements); alarms first, achievements last.
       group: achievement ? 'achievement' : n.app !== 'system' ? `app:${n.app}` : undefined,
       priority: n.urgent ? 'high' : achievement ? 'low' : 'normal',
-      action: action && { label: action.label, run: () => system.notifications.triggerAction(n.id, action.id) },
+      action: action && { label: action.label, run: () => triggerAction(n.id, action.id) },
     });
     open.set(n.id, close);
   });
-  system.bus.on('notification:closed', ({ id }) => {
+  bus.on('notification:closed', ({ id }) => {
     open.get(id)?.();
     open.delete(id);
   });

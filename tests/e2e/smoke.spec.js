@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors, startNexus } from '../helpers/nexus.js';
+import { collectErrors, startNexus, waitForDesktop } from '../helpers/nexus.js';
 
 test.beforeEach(() => {
   if (process.env.NEXUS_BASE_URL) test.setTimeout(240_000);
@@ -56,6 +56,13 @@ test('serves the web app manifest and icons', async ({ request }) => {
   for (const icon of manifest.icons) {
     expect((await request.get(`/${icon.src}`)).ok(), icon.src).toBe(true);
   }
+});
+
+test('says at the start that the storage is limited', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }));
+  await page.goto('/');
+  await waitForDesktop(page);
+  await expect(page.locator('.nx-toast', { hasText: 'Storage is limited' })).toBeVisible();
 });
 
 test('storage that does not answer shows a message, not an empty desktop', async ({ page }) => {

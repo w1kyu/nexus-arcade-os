@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createEventBus } from '../../src/kernel/bus.js';
 import { createLogger } from '../../src/kernel/logger.js';
+import { createAi } from '../../src/services/ai/ai.js';
 import { BACKUP_FORMAT, createBackup, InvalidBackupError } from '../../src/services/backup/backup.js';
 import { WrongPasswordError } from '../../src/services/crypto.js';
 import { JOBS_STORE_SCHEMA } from '../../src/services/scheduler/scheduler.js';
 import { createSettings, SETTINGS_STORE_SCHEMA } from '../../src/services/settings/settings.js';
 import { SYSTEM_SETTINGS } from '../../src/services/settings/system-settings.js';
 import { appStoreSchema, createAppStorage } from '../../src/services/storage/app-storage.js';
-import { KV_STORE_SCHEMA } from '../../src/services/storage/collections.js';
+import { createKeyValue, KV_STORE_SCHEMA } from '../../src/services/storage/collections.js';
 import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
 import { META_STORE_SCHEMA } from '../../src/services/storage/migrations.js';
 import { QUARANTINE_STORE_SCHEMA } from '../../src/services/storage/quarantine.js';
@@ -239,6 +240,25 @@ describe('backup', () => {
     await target.backup.restore(blob, { mode: 'merge', conflictStrategy: 'overwrite' });
     expect((await target.vfs.list('/home/ada/Documents/work')).map((n) => n.name)).toEqual(['mine.txt']);
     expect(await target.vfs.readFile('/home/ada/Documents/work/mine.txt')).toBe('mine');
+  });
+
+  it('holds the AI API keys only with a password', async () => {
+    const engine = createIdbEngine();
+    const { db, bus, backup } = await openProfile(engine);
+    const store = createKeyValue({ db, scope: 'system:ai', bus });
+    const ai = createAi({ bus, store });
+    await ai.load();
+    await ai.saveProfile({ id: 'mine', name: 'Mine', type: 'openai', baseUrl: 'http://ai', rawApiKey: 'sk-secret' });
+    const restored = async (options) => {
+      const target = await openProfile(engine, `target-${options.password}`);
+      await target.backup.restore((await backup.export(options)).blob, { mode: 'replace', ...options });
+      return createKeyValue({ db: target.db, scope: 'system:ai', bus: target.bus }).entries();
+    };
+    const open = await restored({});
+    expect(open.device_key).toBeUndefined();
+    expect(open.profiles_config.profiles.at(-1)).toMatchObject({ id: 'mine', baseUrl: 'http://ai', apiKey: '' });
+    const locked = await restored({ password: 'pw' });
+    expect(locked).toEqual(await store.entries());
   });
 
   it('reports stores this version does not know', async () => {

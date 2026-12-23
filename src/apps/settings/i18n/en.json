@@ -313,7 +313,7 @@
     "exportHint": "One .nexus-backup file with all your files, settings and app data. Keep it somewhere safe.",
     "password": "Password (optional)",
     "repeat": "Repeat password",
-    "passwordWarning": "With a password the backup is encrypted. If you forget the password, the backup cannot be opened by anyone.",
+    "passwordWarning": "With a password the backup is encrypted. If you forget the password, the backup cannot be opened by anyone. Without a password, the API keys of your AI providers are left out.",
     "includeLog": "Include the system log (for troubleshooting)",
     "export": "Download backup",
     "exported": "Backup downloaded ({size})",

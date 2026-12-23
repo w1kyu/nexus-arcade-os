@@ -178,6 +178,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Security: The dialogs of a plugin say which plugin asks. Before, a plugin could show a question that looked like one from Nexus.
 - Security: a Data Structures file and the high scores of a restored backup cannot run scripts. Before, HTML in them ran inside Nexus and could read everything.
 - Security: the CSV exports of Budget, Flashcards and Sheets hold no formulas. A text that starts with `=`, `+`, `-` or `@` gets a `'` in front, which the import takes off again. Before, such a text from an imported file ran when you opened the export in Excel.
+- Security: a backup without a password holds no AI API keys. Before, it held each key together with the key that decrypts it. After you restore such a backup, enter your AI keys again. A backup with a password still holds them. Older backups without a password: keep them as secret as the AI keys.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

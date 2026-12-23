@@ -25,6 +25,21 @@ const NODES = 'vfs-nodes';
 const CONTENT = 'vfs-content';
 /** Where the permissions service keeps what the user allowed, in the `kv` store. */
 const PERMISSIONS_KEY = ['system:permissions', 'decisions'];
+const AI_SCOPE = 'system:ai';
+
+/**
+ * A backup without a password holds no AI API keys: the device key would be next to them in the file.
+ * @param {[any, any][]} entries   of the `kv` store
+ * @returns {[any, any][]}
+ */
+const withoutApiKeys = (entries) =>
+  entries
+    .filter(([key]) => !(key?.[0] === AI_SCOPE && key[1] === 'device_key'))
+    .map(([key, record]) => {
+      const profiles = key?.[0] === AI_SCOPE && record?.value?.profiles;
+      if (!Array.isArray(profiles)) return [key, record];
+      return [key, { ...record, value: { ...record.value, profiles: profiles.map((p) => ({ ...p, apiKey: '' })) } }];
+    });
 
 /**
  * Merges backed-up VFS nodes into the local tree. Nodes point at their parent by id, and two
@@ -163,7 +178,8 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
       ),
     );
     for (const [i, store] of stores.entries()) {
-      const entries = snapshot[i];
+      const entries =
+        store === 'kv' && !password ? withoutApiKeys(/** @type {[any, any][]} */ (snapshot[i])) : snapshot[i];
       counts[store] = entries.length;
       const json = JSON.stringify(await encode(entries, { put }));
       bytes += json.length;

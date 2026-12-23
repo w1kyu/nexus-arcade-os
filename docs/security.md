@@ -80,5 +80,5 @@ form-action 'none';
   - Lost passwords cannot be recovered (explicitly disclosed in UI and docs).
 - **AI Provider API Keys ([`src/services/ai/security.js`](../src/services/ai/security.js)):**
   - API keys are encrypted at rest with a per-device 256-bit `AES-GCM` Web Crypto key (`enc:<iv>:<data>`).
-  - API keys are never written to system logs, error reports, or standard backups (`ai:providers` stripped unless user explicitly opts in).
+  - API keys are never written to system logs, error reports, or backups without a password. A backup with a password holds them, encrypted with the rest.
 - **Clipboard Vault Protection:** **Password Vault** marks copied secrets `{ sensitive: true }`, triggering 30-second clipboard auto-clear and exclusion from Clipboard Manager history.

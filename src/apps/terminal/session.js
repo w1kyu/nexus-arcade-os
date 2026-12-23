@@ -199,7 +199,8 @@ export function createSession(host, { cwd } = {}) {
       host.stateChanged();
     }
     // The command may have opened a window, or the user works in another one: leave the focus there.
-    if (el.contains(document.activeElement)) focus();
+    const focused = document.activeElement; // the body after `less`, whose view had it
+    if (focused === document.body || el.contains(focused)) focus();
     scrollDown();
   }
 

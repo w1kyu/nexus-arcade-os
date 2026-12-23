@@ -243,6 +243,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Chess puzzles, Solitaire, Breakout, Neon Pong and 2048: a timer of the old game no longer changes the new one.
 - Nonogram and Reaction Trainer work with the keyboard: in Nonogram the arrow keys move between the cells and Enter or Space fills or crosses one; the Reaction cards start with Enter, and the Classic test takes Space or Enter.
 - Breakout level editor and Reaction Trainer: all texts are in English and German. Before, the editor, the tests and the ratings were in English only.
+- Neon Racer and Pixel Runner let go of a key that you release while the game is paused, and Grid Defense keeps the chosen speed after a restart.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

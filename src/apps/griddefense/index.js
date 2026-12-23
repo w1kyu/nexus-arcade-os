@@ -269,6 +269,7 @@ export async function mount(container, ctx) {
 
   function newGame() {
     state = createGameState(mapIdx);
+    state.speedMultiplier = Number(speedSelect.value);
     selectedBuildType = 'pulse';
     hoverGx = -1;
     hoverGy = -1;

@@ -11,6 +11,18 @@ vi.mock('../../src/apps/griddefense/logic.js', async (original) => {
   return { ...logic, stepSimulation: (state, dt) => (grid.step ?? logic.stepSimulation)(state, dt) };
 });
 
+const racer = vi.hoisted(() => ({ input: null }));
+vi.mock('../../src/apps/racer/logic.js', async (original) => {
+  const logic = await original();
+  return {
+    ...logic,
+    stepRacer: (state, dt, input) => {
+      racer.input = { ...input };
+      return logic.stepRacer(state, dt, input);
+    },
+  };
+});
+
 const bubbles = vi.hoisted(() => ({ aim: 0 }));
 vi.mock('../../src/apps/bubbles/logic.js', async (original) => {
   const logic = await original();
@@ -67,6 +79,35 @@ it('Grid Defense shows the credits and allows the next wave when a wave ends wit
   ended = true;
   await vi.waitFor(() => expect(document.body.textContent).toContain('777'));
   expect(buttons('Start Wave')[0].disabled).toBe(false);
+});
+
+it('Grid Defense keeps the chosen speed after a restart', async () => {
+  let speed = 0;
+  grid.step = (state) => (speed = state.speedMultiplier);
+  await system.lifecycle.launch('nexus.griddefense');
+  const select = document.querySelector('select[aria-label="Speed"]');
+  select.value = '4';
+  select.dispatchEvent(new Event('change'));
+  await vi.waitFor(() => expect(speed).toBe(4));
+  select.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  buttons('Restart')[0].click();
+  await wait(50);
+  expect(select.value).toBe('4');
+  expect(speed).toBe(4);
+});
+
+it('Neon Racer lets go of a key that goes up while the game is paused', async () => {
+  await system.lifecycle.launch('nexus.racer');
+  const canvas = document.querySelector('[data-testid="racer-canvas"]');
+  canvas.focus();
+  canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+  await vi.waitFor(() => expect(racer.input?.throttle).toBe(true));
+  canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  document.activeElement.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowUp', bubbles: true }));
+  racer.input = null;
+  document.querySelector('[data-testid="game-resume"]').click();
+  await vi.waitFor(() => expect(racer.input).not.toBeNull());
+  expect(racer.input.throttle).toBe(false);
 });
 
 describe('Bubble Shooter', () => {

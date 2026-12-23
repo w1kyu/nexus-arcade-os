@@ -149,10 +149,19 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
       return ref;
     };
     const stores = db.storeNames().filter((s) => !SKIP_STORES.has(s));
+    // One transaction for all stores: a change during the export is either all in the backup or not.
+    const snapshot = await db.transaction(stores, 'readonly', (tx) =>
+      Promise.all(
+        stores.map(async (store) => {
+          /** @type {[unknown, unknown][]} */
+          const entries = [];
+          await tx.iterate(store, undefined, (value, _key, primaryKey) => void entries.push([primaryKey, value]));
+          return entries;
+        }),
+      ),
+    );
     for (const [i, store] of stores.entries()) {
-      /** @type {[unknown, unknown][]} */
-      const entries = [];
-      await db.iterate(store, undefined, (value, _key, primaryKey) => void entries.push([primaryKey, value]));
+      const entries = snapshot[i];
       counts[store] = entries.length;
       const json = JSON.stringify(await encode(entries, { put }));
       bytes += json.length;

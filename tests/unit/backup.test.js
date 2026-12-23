@@ -84,6 +84,27 @@ async function dump(db) {
 }
 
 describe('backup', () => {
+  it('is one moment in time: a change during the export is not half in it', async () => {
+    const engine = createIdbEngine();
+    const { db, backup } = await openProfile(engine, 'nexus-profile-moment');
+    await db.put('meta', { id: 'pair', n: 1 });
+    await db.put('kv', { scope: 'x', key: 'pair', n: 1 });
+    let change;
+    const { blob } = await backup.export({
+      // After the first store the user changes both records.
+      onProgress: () =>
+        (change ??= db.transaction(['meta', 'kv'], 'readwrite', async (tx) => {
+          await tx.put('meta', { id: 'pair', n: 2 });
+          await tx.put('kv', { scope: 'x', key: 'pair', n: 2 });
+        })),
+    });
+    await change;
+    const target = await openProfile(engine, 'nexus-profile-moment-2');
+    await target.backup.restore(blob, { mode: 'replace' });
+    const restored = [(await target.db.get('meta', 'pair')).n, (await target.db.get('kv', ['x', 'pair'])).n];
+    expect(restored).toEqual([1, 1]);
+  });
+
   it('round-trips a whole profile: backup → wipe → restore → identical data', async () => {
     const engine = createIdbEngine();
     const original = await openProfile(engine);

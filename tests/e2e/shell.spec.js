@@ -192,6 +192,43 @@ test.describe('desktop', () => {
     expect((widget?.y ?? 0) + (widget?.height ?? 0)).toBeLessThanOrEqual(dock?.y ?? 0);
   });
 
+  test('icon positions and recent palette items reach the other tab and survive its saves', async ({ page }) => {
+    await startNexus(page);
+    const first = await page.context().newPage();
+    await first.goto('/');
+    await waitForDesktop(first);
+
+    await page.bringToFront();
+    await welcome(page).getByRole('button', { name: 'Close', exact: true }).click();
+    await page.locator('.nx-desk-grid').click({ button: 'right', position: { x: 900, y: 500 } });
+    await page.getByRole('menuitem', { name: 'New folder' }).click();
+    await page.locator('.nx-desk-rename').fill('Moved');
+    await page.keyboard.press('Enter');
+    const left = (/** @type {import('@playwright/test').Page} */ p) =>
+      p.locator('.nx-desk-icon', { hasText: 'Moved' }).evaluate((el) => el.style.left);
+    await expect(page.locator('.nx-desk-icon', { hasText: 'Moved' })).toBeVisible();
+    const place = await left(page);
+    expect(parseInt(place)).toBeGreaterThan(500);
+    await expect.poll(() => left(first)).toBe(place);
+    await pressMod(page, 'k');
+    await page.keyboard.type('Calculator');
+    await expect(page.getByRole('option', { name: /Calculator/ }).first()).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.nx-windows .nx-window[data-app="nexus.calculator"]')).toBeVisible();
+    await page.waitForTimeout(500); // its own save
+
+    await first.bringToFront();
+    await pressMod(first, 'Comma'); // a window opens: this tab saves the session, too
+    await expect(first.locator('.nx-windows [data-testid="settings"]')).toBeVisible();
+    await first.waitForTimeout(500);
+    await first.close();
+
+    await reloadDesktop(page);
+    await expect.poll(() => left(page)).toBe(place);
+    await pressMod(page, 'k');
+    await expect(page.locator('.nx-palette-list [role=option]').first()).toContainText('Calculator');
+  });
+
   for (const viewport of [
     { width: 1280, height: 720 },
     { width: 1440, height: 900 },

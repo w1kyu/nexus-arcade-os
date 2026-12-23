@@ -39,7 +39,7 @@ function setup() {
     session: { data: { pinned: [], recentApps: [], recentFiles: [] }, schedule() {} },
     ui: {},
   });
-  return { launcher: createLauncher(shell), shortcuts };
+  return { launcher: createLauncher(shell), shortcuts, bus, shell };
 }
 
 /** Press and release Control alone. */
@@ -61,6 +61,17 @@ describe('launcher Mod tap', () => {
     const { launcher } = setup();
     tapMod();
     expect(launcher.isOpen()).toBe(true);
+    launcher.close();
+  });
+});
+
+describe('launcher recent files', () => {
+  it('takes over the list of another tab', () => {
+    const { launcher, bus, shell } = setup();
+    const { recentFiles } = shell.session.data;
+    recentFiles.push({ path: '/a', name: 'a' });
+    bus.emit('session:recent-files-changed', { recentFiles: [{ path: '/b', name: 'b' }], remote: true });
+    expect(shell.session.data.recentFiles).toEqual([{ path: '/b', name: 'b' }]);
     launcher.close();
   });
 });

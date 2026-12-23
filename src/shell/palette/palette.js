@@ -136,7 +136,11 @@ export function createPalette(shell) {
     recent.unshift(entry);
     recent.length = Math.min(recent.length, RECENT_LIMIT);
     store.schedule();
+    sys.bus.emit('session:palette-changed', { recent }); // the other tabs save the same record
   }
+  sys.bus.on('session:palette-changed', (e) => {
+    if (e?.remote) recent.splice(0, recent.length, ...e.recent);
+  });
 
   /** @param {string} id @param {string} title @param {string} [subtitle] @param {string} [iconName] @param {any} [data] */
   const rec = (id, title, subtitle, iconName, data) => remember({ id, title, subtitle, icon: iconName, data });

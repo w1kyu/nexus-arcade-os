@@ -12,6 +12,28 @@ import {
   serializeICS,
 } from '../../src/apps/calendar/model.js';
 
+/** A repeating event. @param {object} [changes] @returns {import('../../src/apps/calendar/model.js').CalendarEvent} */
+const series = (changes) => ({
+  id: 's',
+  calendarId: 'personal',
+  title: 'Series',
+  location: '',
+  description: '',
+  allDay: false,
+  startDate: '2026-05-04',
+  endDate: '2026-05-04',
+  startTime: '10:00',
+  endTime: '11:00',
+  timeZone: 'Europe/Berlin',
+  recurrence: { freq: 'weekly', interval: 1 },
+  exdates: [],
+  overrides: {},
+  reminders: [],
+  createdAt: 1,
+  updatedAt: 1,
+  ...changes,
+});
+
 describe('Calendar model', () => {
   it('computes Easter Sunday and German / Hesse public holidays accurately', () => {
     const easter2026 = computeEasterSunday(2026);
@@ -155,5 +177,25 @@ describe('Calendar model', () => {
     expect(de.startDate).toBe('2026-05-12');
     expect(de.startTime).toBe('15:00');
     expect(de.location).toBe('Praxis Mitte');
+  });
+
+  it('shows a repeating event also years after its start, and counts from the start', () => {
+    const dates = (recurrence, from, to, startDate = '2020-01-01') =>
+      expandEventsInRange([series({ startDate, endDate: startDate, recurrence })], from, to).map((o) => o.startDate);
+    const daily = { freq: 'daily', interval: 1 };
+    expect(dates(daily, '2026-12-23', '2026-12-25')).toEqual(['2026-12-23', '2026-12-24', '2026-12-25']);
+    expect(dates({ freq: 'daily', interval: 3 }, '2026-12-20', '2026-12-26')).toEqual(['2026-12-22', '2026-12-25']);
+    expect(dates({ freq: 'weekly' }, '2045-01-01', '2045-01-14')).toEqual(['2045-01-04', '2045-01-11']);
+    expect(dates({ ...daily, count: 2000 }, '2025-06-22', '2025-07-01')).toEqual(['2025-06-22']);
+    expect(dates({ ...daily, until: '2026-12-23' }, '2026-12-22', '2026-12-30')).toEqual(['2026-12-22', '2026-12-23']);
+    // Every second week, from a Wednesday on: Mondays and Wednesdays, the weeks start on Monday.
+    const biweekly = { freq: 'weekly', interval: 2, byDay: ['MO', 'WE', 'SU'] };
+    expect(dates(biweekly, '2026-01-01', '2026-01-31', '2026-01-07')).toEqual([
+      '2026-01-07',
+      '2026-01-11',
+      '2026-01-19',
+      '2026-01-21',
+      '2026-01-25',
+    ]);
   });
 });

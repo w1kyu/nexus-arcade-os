@@ -260,7 +260,9 @@ export async function mount(container, ctx, args = {}) {
    */
   async function syncEventReminders(ev) {
     await cancelEventReminders(ev.id);
-    const upcoming = expandEventsInRange([ev], formatLocalDate(), '9999-12-31').filter((occ) => !occ.allDay);
+    const upcoming = expandEventsInRange([ev], formatLocalDate(), formatLocalDate(addDays(new Date(), 3660))).filter(
+      (occ) => !occ.allDay,
+    );
     for (const mins of ev.reminders ?? []) {
       const fireAt = (/** @type {ExpandedOccurrence} */ occ) =>
         new Date(`${occ.startDate}T${occ.startTime}`).getTime() - mins * 60_000;

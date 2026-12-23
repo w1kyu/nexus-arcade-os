@@ -188,6 +188,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Focus: "Finish / Next" logs the minutes that passed, not the full phase. The timer goes on while the window is minimized, on another workspace, or in a hidden browser tab. Before, it stopped there and the app blocker stayed on.
 - Calendar, Tasks, Habits, Journal: a window that stays open past midnight shows the new day. Before, it kept yesterday as today, and a check-in or a new entry got the old date.
 - Calendar: a reminder follows its event when you move, change or delete the event, and imported events remind too. Before, the old reminder still came, and each save added one more.
+- Calendar: an event that repeats without an end stays in the calendar. Before, a daily event disappeared after two years, and a weekly one on chosen weekdays after four.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

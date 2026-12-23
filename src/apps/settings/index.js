@@ -1,7 +1,7 @@
 // Settings: every system setting and every app's settings, grouped in pages, with search and
 // deep links (from the command palette's @ mode, from apps and notifications). Nothing runs at
 // import time.
-import { h, icon } from '../../ui/dom.js';
+import { h, icon, isPressed } from '../../ui/dom.js';
 import { rowId, settingRow } from './form.js';
 import { apps, privacy, storage } from './pages/data.js';
 import { accessibility, desktop, language, notifications, personalization, windows } from './pages/general.js';
@@ -192,7 +192,7 @@ export function mount(container, ctx, args) {
     }
     if (mine !== renderToken) return;
     // Replacing a control between pointerdown and pointerup would lose its click.
-    if (!changedPage && !highlight && body.matches(':active')) return refreshSoon();
+    if (!changedPage && !highlight && isPressed(body)) return refreshSoon();
     // Keep keyboard focus on the same control when a page re-renders after a change.
     const focusedSetting = /** @type {HTMLElement | null} */ (document.activeElement?.closest?.('[data-setting]'));
     const controls = () => /** @type {HTMLElement[]} */ ([...body.querySelectorAll('input, select, textarea, button')]);
@@ -241,7 +241,7 @@ export function mount(container, ctx, args) {
   const refreshSoon = () => {
     clearTimeout(refreshTimer);
     refreshTimer = window.setTimeout(() => {
-      if (body.matches(':active')) refreshSoon();
+      if (isPressed(body)) refreshSoon();
       else void show(current);
     }, 60);
   };

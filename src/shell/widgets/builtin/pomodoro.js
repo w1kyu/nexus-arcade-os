@@ -2,7 +2,7 @@
 // Pomodoro widget: focus and break phases. The running state lives in the widget's config (end
 // time), so it survives a reload; the end of a phase is a scheduler job, so the notification
 // arrives even when the widget isn't on screen.
-import { h, icon, replaceKeepFocus } from '../../../ui/dom.js';
+import { h, icon, isPressed, replaceKeepFocus } from '../../../ui/dom.js';
 
 /**
  * @typedef {object} PomodoroState
@@ -141,7 +141,7 @@ export function mount(container, ctx, shell) {
     if (s.endAt !== null && s.endAt <= Date.now())
       next(s); // the scheduler job sends the notification
     // A redraw between pointerdown and pointerup would swallow the click.
-    else if (s.endAt !== null && !container.matches(':active')) render();
+    else if (s.endAt !== null && !isPressed(container)) render();
   }, 1000);
   ctx.widget.config.onChange((key) => key !== 'state' && render());
   render();

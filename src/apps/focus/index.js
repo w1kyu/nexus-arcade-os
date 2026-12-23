@@ -3,7 +3,7 @@
 // task linking & time logging, procedural 10-channel Web Audio ambient mixer with saved mixes,
 // automatic Do-Not-Disturb & window distraction blocking with override tracking, and stats.
 import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, released, replace } from '../../ui/dom.js';
+import { button, h, isPressed, released, replace } from '../../ui/dom.js';
 import { joinPath } from '../../ui/paths.js';
 import { AMBIENT_CHANNELS, createAmbientMixer } from './audio.js';
 import { computeFocusStats, formatTimerMMSS, getPhaseDurationSeconds, nextPomodoroPhase } from './model.js';
@@ -397,7 +397,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   function renderBody() {
-    if (bodyEl.matches(':active')) return void released(bodyEl).then(renderBody); // the end of a phase comes by itself
+    if (isPressed(bodyEl)) return void released(bodyEl).then(renderBody); // the end of a phase comes by itself
     ctx.window?.stateChanged();
     if (state.tab === 'sounds') {
       renderSoundsTab();

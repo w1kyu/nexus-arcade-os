@@ -789,6 +789,7 @@ export async function mount(container, ctx, args = {}) {
       for (const ev of imported) {
         const known = await eventsCol.get(ev.id);
         if (known) ev.calendarId = known.calendarId; // the user may have moved it since the last import
+        if (!calendars.some((cal) => cal.id === ev.calendarId)) ev.calendarId = 'personal';
         await eventsCol.put(ev);
         if (known || ev.reminders.length) await syncEventReminders(ev);
       }
@@ -807,8 +808,13 @@ export async function mount(container, ctx, args = {}) {
       title: t('exportICS'),
       suggestedName: 'nexus-calendar.ics',
     });
-    if (savePath) {
+    if (!savePath) return;
+    try {
       await ctx.fs.writeFile(savePath, icsText, { createParents: true });
+    } catch (error) {
+      ctx.log.warn('Could not export the events', error);
+      void ctx.dialog.alert(t('saveFailed', { name: savePath.split('/').pop() }));
+      return;
     }
     ctx.fs.downloadBlob(new Blob([icsText], { type: 'text/calendar;charset=utf-8' }), 'nexus-calendar.ics');
   }

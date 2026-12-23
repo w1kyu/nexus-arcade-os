@@ -695,7 +695,7 @@ function buildICSEvent(props, calendarId) {
   const triggers = props.filter((prop) => prop.name === 'TRIGGER').map((prop) => parseICSDuration(prop.value));
   const event = withValidEnd({
     id: uid,
-    calendarId,
+    calendarId: text('X-NEXUS-CALENDAR') || calendarId,
     title,
     location: text('LOCATION'),
     description: text('DESCRIPTION'),
@@ -801,9 +801,26 @@ export function serializeICS(events) {
     'CALSCALE:GREGORIAN',
   ];
 
-  for (const ev of events.map(withValidEnd)) {
+  // A changed occurrence is an event of its own with the UID of the series (RFC 5545, RECURRENCE-ID).
+  const all = events.flatMap((event) => {
+    const duration = daysBetween(event.startDate, event.endDate || event.startDate);
+    const changed = Object.entries(event.recurrence ? (event.overrides ?? {}) : {})
+      .filter(([date]) => !event.exdates?.includes(date))
+      .map(([date, own]) => {
+        const startDate = own.startDate ?? date;
+        const endDate = shiftDate(startDate, duration);
+        const recurrenceId = formatICSDateTime(date, event.startTime, event.allDay);
+        const single = { ...event, startDate, endDate, ...own, recurrence: null, exdates: [] };
+        return { ...single, recurrenceId: `RECURRENCE-ID${event.allDay ? ';VALUE=DATE' : ''}:${recurrenceId}` };
+      });
+    return [{ ...event, recurrenceId: '' }, ...changed];
+  });
+  for (const ev of all.map(withValidEnd)) {
     lines.push('BEGIN:VEVENT');
     lines.push(`UID:${ev.id}`);
+    lines.push(`DTSTAMP:${new Date(ev.updatedAt || 0).toISOString().replace(/[-:]|\.\d+/g, '')}`);
+    if (ev.recurrenceId) lines.push(ev.recurrenceId);
+    lines.push(`X-NEXUS-CALENDAR:${escapeICSText(ev.calendarId)}`);
     lines.push(`SUMMARY:${escapeICSText(ev.title)}`);
     if (ev.description) lines.push(`DESCRIPTION:${escapeICSText(ev.description)}`);
     if (ev.location) lines.push(`LOCATION:${escapeICSText(ev.location)}`);
@@ -826,9 +843,8 @@ export function serializeICS(events) {
         rparts.push(`BYDAY=${ev.recurrence.byDay.join(',')}`);
       }
       if (ev.recurrence.until) {
-        rparts.push(`UNTIL=${formatICSDateTime(ev.recurrence.until, '23:59', false)}`);
-      }
-      if (ev.recurrence.count) {
+        rparts.push(`UNTIL=${formatICSDateTime(ev.recurrence.until, '23:59', ev.allDay)}`);
+      } else if (ev.recurrence.count) {
         rparts.push(`COUNT=${ev.recurrence.count}`);
       }
       lines.push(`RRULE:${rparts.join(';')}`);
@@ -845,7 +861,7 @@ export function serializeICS(events) {
       lines.push('BEGIN:VALARM');
       lines.push('ACTION:DISPLAY');
       lines.push(`DESCRIPTION:${escapeICSText(ev.title)}`);
-      lines.push(`TRIGGER:-PT${Math.max(1, remMin)}M`);
+      lines.push(`TRIGGER:-PT${Math.max(0, remMin)}M`);
       lines.push('END:VALARM');
     }
 

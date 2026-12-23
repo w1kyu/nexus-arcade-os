@@ -63,5 +63,6 @@
   "next": "Next",
   "previousMonth": "Previous month",
   "nextMonth": "Next month",
+  "saveFailed": "“{name}” could not be saved.",
   "openFailed": "“{name}” cannot be opened. The file is damaged or has another format."
 }

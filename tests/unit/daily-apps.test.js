@@ -125,6 +125,29 @@ describe('Calendar', () => {
     await system.lifecycle.close(id, { force: true });
   });
 
+  it('exports nothing when the save dialog is cancelled, and reports a failed save', async () => {
+    await system.lifecycle.launch('nexus.calendar');
+    const download = vi.fn(() => 'blob:ics');
+    URL.createObjectURL = download;
+    URL.revokeObjectURL = () => {};
+    const save = vi.spyOn(system.dialogs, 'saveFile').mockResolvedValue(null);
+    const alert = answer('alert', undefined);
+    const click = () => (button('Export .ics').click(), new Promise((r) => setTimeout(r, 50)));
+    await click();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(download).not.toHaveBeenCalled();
+
+    save.mockResolvedValue(`${ctx.fs.home}`); // a folder cannot be written as a file
+    await click();
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining('could not be saved'));
+    expect(download).not.toHaveBeenCalled();
+
+    save.mockResolvedValue(`${ctx.fs.home}/my.ics`);
+    await click();
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(await ctx.fs.readText(`${ctx.fs.home}/my.ics`)).toContain('BEGIN:VEVENT');
+  });
+
   describe('in the last hour of a day', () => {
     const day = '2026-05-04';
     const next = '2026-05-05';

@@ -24,11 +24,13 @@ export async function mount(container, ctx) {
   const { t, root, audio } = shell;
   await shell.load();
 
-  const isDe = ctx?.i18n?.locale === 'de';
+  /** The bundled questions have a text per language, an imported pack has plain text. @param {any} value */
+  const loc = (value) => value?.[ctx.i18n.locale] ?? value?.en ?? value ?? '';
   let questions = [...BUNDLED_QUESTIONS];
   let currentQIdx = 0;
   let score = 0;
   let streak = 0;
+  let bestStreak = 0;
   let timeLeft = QUESTION_TIME;
   let answered = false;
   let used5050 = false;
@@ -63,7 +65,7 @@ export async function mount(container, ctx) {
     btnNext,
     gsButton(t('actions.customPack'), () => showImportPackDialog()),
     gsButton(shell.labels().stats, () =>
-      shell.statsDialog([{ mode: 'classic', label: 'Classic Quiz' }], { score: true }),
+      shell.statsDialog([{ mode: 'classic', label: t('app.title') }], { score: true }),
     ),
     gsButton('⏸', () => shell.pause(), { 'aria-label': shell.labels().pause }),
   );
@@ -92,6 +94,7 @@ export async function mount(container, ctx) {
     currentQIdx = 0;
     score = 0;
     streak = 0;
+    bestStreak = 0;
     used5050 = false;
     btn5050.disabled = false;
     showQuestion(0);
@@ -111,10 +114,10 @@ export async function mount(container, ctx) {
     scoreEl.textContent = String(score);
     streakEl.textContent = String(streak);
 
-    questionTextEl.textContent = isDe ? q.text.de : q.text.en;
+    questionTextEl.textContent = loc(q.text);
     optionsWrap.innerHTML = '';
 
-    const opts = isDe ? q.options.de : q.options.en;
+    const opts = loc(q.options);
     const letters = ['A', 'B', 'C', 'D'];
 
     for (let i = 0; i < opts.length; i++) {
@@ -140,7 +143,8 @@ export async function mount(container, ctx) {
   function startTimer() {
     // eslint-disable-next-line no-restricted-syntax -- cleared in shell.onDispose, which unmount runs
     timerInterval = window.setInterval(() => {
-      if (shell.paused || answered) return;
+      // An open dialog (import, statistics) covers the question.
+      if (shell.paused || answered || root.querySelector('[data-testid=game-dialog]')) return;
 
       timeLeft -= 0.1;
       const pct = Math.max(0, (timeLeft / QUESTION_TIME) * 100);
@@ -167,6 +171,7 @@ export async function mount(container, ctx) {
       buttons[index]?.classList.add('correct');
       audio.play('victory');
       streak++;
+      bestStreak = Math.max(bestStreak, streak);
       const mult = getStreakMultiplier(streak);
       const points = Math.round((100 + timeLeft * 10) * mult);
       score += points;
@@ -184,7 +189,7 @@ export async function mount(container, ctx) {
 
     // Show Explanation
     explanationEl.hidden = false;
-    explanationEl.textContent = isDe ? q.explanation.de : q.explanation.en;
+    explanationEl.textContent = loc(q.explanation);
 
     btnNext.disabled = false;
   }
@@ -201,7 +206,7 @@ export async function mount(container, ctx) {
     buttons[q.correct]?.classList.add('correct');
 
     explanationEl.hidden = false;
-    explanationEl.textContent = isDe ? q.explanation.de : q.explanation.en;
+    explanationEl.textContent = loc(q.explanation);
     btnNext.disabled = false;
   }
 
@@ -235,16 +240,16 @@ export async function mount(container, ctx) {
   function showImportPackDialog() {
     const area = /** @type {HTMLTextAreaElement} */ (
       h('textarea', {
-        placeholder: 'Paste custom quiz pack JSON...',
+        placeholder: t('pack.placeholder'),
         style: 'width: 100%; height: 160px; font-family: monospace; font-size: 11px;',
       })
     );
     shell.dialog(
-      'Import Quiz Pack',
+      t('actions.customPack'),
       [area],
       [
         {
-          label: 'Load Pack',
+          label: t('pack.load'),
           primary: true,
           onClick: () => {
             try {
@@ -252,16 +257,17 @@ export async function mount(container, ctx) {
               if (validateQuizPack(pack)) {
                 questions = pack.questions;
                 resetGame();
-                shell.toast('Custom pack loaded!');
+                shell.toast(t('pack.loaded'));
                 return true;
               }
             } catch {
               // Ignore
             }
-            shell.toast('Invalid quiz pack JSON');
+            shell.toast(t('pack.invalid'));
             return false;
           },
         },
+        { label: shell.labels().close },
       ],
     );
   }
@@ -272,7 +278,7 @@ export async function mount(container, ctx) {
       won: true,
       score,
       mode: 'classic',
-      scoreText: `${score} points (${streak} best streak)`,
+      scoreText: t('status.result', { score, streak: bestStreak }),
       onRestart: resetGame,
     });
   }

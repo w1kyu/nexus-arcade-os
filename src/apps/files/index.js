@@ -829,8 +829,9 @@ export async function mount(container, ctx, args) {
     }
     lastUndo = null;
     try {
-      await step.run();
-      ctx.notify({ title: t('undo.done', { action: t(`undo.${step.kind}`) }) });
+      const failed = (await step.run()) ?? [];
+      reportFailures(failed);
+      if (failed.length < step.count) ctx.notify({ title: t('undo.done', { action: t(`undo.${step.kind}`) }) });
     } catch (error) {
       notifyError(String(/** @type {Error} */ (error).message));
     }

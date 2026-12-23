@@ -17,7 +17,7 @@
  * @property {(path: string) => Promise<void>} deletePermanently
  */
 
-/** @typedef {{ kind: string, count: number, run: () => Promise<void> }} Undo */
+/** @typedef {{ kind: string, count: number, run: () => Promise<Failure[] | void> }} Undo  `run` resolves to what stayed */
 /** @typedef {{ path: string, error: Error }} Failure */
 
 const baseName = (/** @type {string} */ p) => p.slice(p.lastIndexOf('/') + 1);
@@ -85,29 +85,30 @@ export async function rename(fs, path, name) {
  * @param {'copy' | 'move'} mode
  */
 export async function transfer(fs, paths, dest, mode) {
-  /** @type {{ from: string, to: string }[]} */
-  const moved = [];
+  /** @type {Map<string, string>} new path → old path */
+  const moved = new Map();
   const { failed } = await each(paths, async (from) => {
     if (mode === 'move' && parent(from) === dest) return;
     const to = await fs.uniquePath(join(dest, baseName(from)));
     if (mode === 'move') await fs.move(from, to);
     else await fs.copy(from, to);
-    moved.push({ from, to });
+    moved.set(to, from);
   });
   /** @type {Undo | null} */
-  const undo = moved.length
+  const undo = moved.size
     ? {
         kind: mode,
-        count: moved.length,
+        count: moved.size,
         run: async () => {
-          for (const { from, to } of [...moved].reverse()) {
-            if (mode === 'move') await fs.move(to, from);
-            else await fs.trash(to); // it may have been edited since
-          }
+          const undone = await each([...moved.keys()].reverse(), (to) =>
+            // A copy goes to the trash: it may have been edited since.
+            mode === 'move' ? fs.move(to, /** @type {string} */ (moved.get(to))) : fs.trash(to),
+          );
+          return undone.failed;
         },
       }
     : null;
-  return { paths: moved.map((m) => m.to), failed, undo };
+  return { paths: [...moved.keys()], failed, undo };
 }
 
 /**
@@ -122,9 +123,13 @@ export async function trash(fs, paths) {
     ? {
         kind: 'trash',
         count: done.length,
-        run: async () => {
-          for (const node of done) await fs.restore(node.path);
-        },
+        run: async () =>
+          (
+            await each(
+              done.map((n) => n.path),
+              (p) => fs.restore(p),
+            )
+          ).failed,
       }
     : null;
   return { failed, undo };
@@ -142,9 +147,13 @@ export async function restore(fs, trashedPaths) {
     ? {
         kind: 'restore',
         count: done.length,
-        run: async () => {
-          for (const node of done) await fs.trash(node.path);
-        },
+        run: async () =>
+          (
+            await each(
+              done.map((n) => n.path),
+              (p) => fs.trash(p),
+            )
+          ).failed,
       }
     : null;
   return { paths: done.map((n) => /** @type {string} */ (n.path)), failed, undo };

@@ -2,6 +2,7 @@
 // Games in the running system: things that only show between a game's rules, its loop and its window.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { BUNDLED_PUZZLES } from '../../src/apps/nonogram/puzzles.js';
 import { BUILTIN_LEVELS, LEVEL_COLS, LEVEL_ROWS, TILE } from '../../src/apps/runner/logic.js';
 
 const grid = vi.hoisted(() => ({ step: null }));
@@ -107,6 +108,33 @@ it('Quiz Arena plays a custom pack', async () => {
   expect([...options].map((o) => o.lastChild.textContent)).toEqual(question.options);
   options[3].click();
   expect(options[3].classList).toContain('correct');
+});
+
+describe('Nonogram', () => {
+  const cell = (r, c) => document.querySelector(`.nx-ng-cell[data-row="${r}"][data-col="${c}"]`);
+  const press = (el, button = 0) => el.dispatchEvent(new MouseEvent('mousedown', { button }));
+
+  it('accepts every grid that fits the clues', async () => {
+    await system.lifecycle.launch('nexus.nonogram');
+    const sword = BUNDLED_PUZZLES.find((p) => p.id === 'sword-10');
+    const select = document.querySelector('[data-testid="ng-puzzle-select"]');
+    select.value = String(BUNDLED_PUZZLES.indexOf(sword));
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    // The first two rows of the blade have the same clues, so they can change places
+    const grid = [sword.solution[1], sword.solution[0], ...sword.solution.slice(2)];
+    for (const [r, row] of grid.entries()) {
+      for (const [c, filled] of row.entries()) if (filled) press(cell(r, c));
+    }
+    await vi.waitFor(() => expect(document.querySelector('[data-result]')).not.toBeNull());
+  });
+
+  it('crosses every cell of a drag with the right button', async () => {
+    await system.lifecycle.launch('nexus.nonogram');
+    press(cell(0, 0), 2);
+    cell(0, 1).dispatchEvent(new MouseEvent('mouseenter'));
+    expect(cell(0, 0).classList).toContain('crossed');
+    expect(cell(0, 1).classList).toContain('crossed');
+  });
 });
 
 describe('games stop while their window is minimized', () => {

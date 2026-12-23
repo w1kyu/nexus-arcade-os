@@ -570,7 +570,7 @@ export async function mount(container, ctx, args = {}) {
     applyViewerTransform();
   });
 
-  viewport.addEventListener('mousedown', (e) => {
+  viewport.addEventListener('pointerdown', (e) => {
     if (e.button === 0) {
       isPanning = true;
       startPanX = e.clientX - panX;
@@ -580,7 +580,7 @@ export async function mount(container, ctx, args = {}) {
   });
 
   window.addEventListener(
-    'mousemove',
+    'pointermove',
     (e) => {
       if (isPanning) {
         panX = e.clientX - startPanX;
@@ -592,7 +592,7 @@ export async function mount(container, ctx, args = {}) {
   );
 
   window.addEventListener(
-    'mouseup',
+    'pointerup',
     () => {
       if (isPanning) {
         isPanning = false;
@@ -884,7 +884,7 @@ export async function mount(container, ctx, args = {}) {
 
   function bindEditorDrawing() {
     if (!editorCanvas) return;
-    editorCanvas.onmousedown = (e) => {
+    editorCanvas.onpointerdown = (e) => {
       if (editorMode === 'adjust') return;
       const rect = editorCanvas?.getBoundingClientRect();
       if (!rect || !editorCanvas) return;
@@ -895,7 +895,7 @@ export async function mount(container, ctx, args = {}) {
       startY = (e.clientY - rect.top) * scaleY;
     };
 
-    editorCanvas.onmouseup = async (e) => {
+    editorCanvas.onpointerup = async (e) => {
       if (!isDrawing || !editorCanvas) return;
       isDrawing = false;
       const rect = editorCanvas.getBoundingClientRect();

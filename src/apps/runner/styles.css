@@ -49,6 +49,7 @@
   object-fit: contain;
   outline: none;
   image-rendering: pixelated;
+  touch-action: none;
 }
 
 .nx-runner-editor-bar {

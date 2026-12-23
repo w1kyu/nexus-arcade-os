@@ -113,6 +113,7 @@
   background-image: radial-gradient(var(--surface-1) 1.2px, transparent 1.2px);
   background-size: 24px 24px;
   cursor: default;
+  touch-action: none; /* a finger draws here; the browser must not take the stroke for a scroll */
 }
 
 [data-theme='dark'] .nx-whiteboard-viewport {

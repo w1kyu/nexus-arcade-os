@@ -496,7 +496,7 @@ export async function mount(container, ctx, args) {
       g.appendChild(label);
 
       // Node Event Listeners
-      g.addEventListener('mousedown', (ev) => {
+      g.addEventListener('pointerdown', (ev) => {
         ev.stopPropagation();
         if (activeTool === 'select') {
           draggedNode = n;
@@ -531,7 +531,7 @@ export async function mount(container, ctx, args) {
   }
 
   // Canvas interaction (drag node or click to add)
-  svg.addEventListener('mousemove', (e) => {
+  svg.addEventListener('pointermove', (e) => {
     if (draggedNode && activeTool === 'select') {
       const rect = svg.getBoundingClientRect();
       draggedNode.x = e.clientX - rect.left;
@@ -541,7 +541,7 @@ export async function mount(container, ctx, args) {
   });
 
   window.addEventListener(
-    'mouseup',
+    'pointerup',
     () => {
       if (draggedNode) doc.changed();
       draggedNode = null;

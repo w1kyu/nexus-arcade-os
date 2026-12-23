@@ -147,6 +147,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Grades: failed modules no longer count in the average, and the grading scale of the settings is used.
 - Flashcards: "Basic & Reversed" also asks from back to front, a cloze card asks each number (c1, c2, …), "Type the Answer" has a field for the answer, and the daily limits of the settings are used. Saved cards keep their progress.
 - Calendar: scrolling the week or day view with a finger no longer creates events. Before, the next tap anywhere made one event for each scroll.
+- Touch: Paint, Whiteboard, Pixel Art, Mind Map, Life, Bubbles, Pathfinding, Automata, Graph Lab, the Runner editor and Photos follow the whole stroke of a finger. Before, a stroke stopped after a few pixels.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

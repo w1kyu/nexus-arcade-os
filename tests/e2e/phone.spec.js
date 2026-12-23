@@ -54,3 +54,36 @@ test('Calendar: scrolling the week with a finger creates no events', async ({ pa
   await page.waitForTimeout(300);
   await expect(events).toHaveCount(before);
 });
+
+for (const [id, selector] of [
+  ['nexus.paint', '.nx-paint-stage'],
+  ['nexus.whiteboard', '.nx-whiteboard-viewport'],
+  ['nexus.pixelart', '.nx-pixelart-canvas'],
+  ['nexus.life', '.nx-life-canvas'],
+  ['nexus.pathfinding', '.nx-pathfinding-canvas'],
+  ['nexus.graphlab', '.nx-graphlab-svg'],
+])
+  test(`${id}: a finger draws the whole stroke`, async ({ page }) => {
+    await startNexus(page);
+    const win = await openApp(page, id);
+    await page.evaluate(() => {
+      const seen = /** @type {any} */ (window);
+      seen.strokes = [];
+      for (const type of ['pointermove', 'pointerup', 'pointercancel'])
+        window.addEventListener(type, () => seen.strokes.push(type), true);
+    });
+    // A free point of the surface, not near a button: the browser moves a tap to a control next to it.
+    const [x, y] = await win.locator(selector).evaluate((el) => {
+      const free = (/** @type {number} */ px, /** @type {number} */ py) =>
+        [-20, 0, 20].every((d) => el.contains(document.elementFromPoint(px + d, py + d)));
+      const r = el.getBoundingClientRect();
+      for (let py = Math.max(r.top, 90) + 4; py < innerHeight - 220; py += 8)
+        for (let px = Math.max(r.left, 0) + 4; px < innerWidth - 40; px += 8) if (free(px, py)) return [px, py];
+      return [0, 0];
+    });
+    expect(x, 'visible surface').toBeGreaterThan(0);
+    await drag(page, [x, y], [x + 20, y + 120]);
+    const strokes = await page.evaluate(() => /** @type {any} */ (window).strokes);
+    expect(strokes).not.toContain('pointercancel');
+    expect(strokes.at(-1)).toBe('pointerup');
+  });

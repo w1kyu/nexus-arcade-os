@@ -45,7 +45,9 @@
     "pinned": "Pinned",
     "recent": "Recent",
     "empty": "No conversations yet",
-    "untitled": "New Chat"
+    "untitled": "New Chat",
+    "label": "Chat history",
+    "confirmDelete": "Delete conversation \"{title}\"?"
   },
   "toolbar": {
     "model": "Model",
@@ -53,13 +55,15 @@
     "parameters": "Parameters",
     "useNotes": "Use Notes",
     "compare": "Compare",
-    "codePanel": "Code Panel"
+    "codePanel": "Code Panel",
+    "defaultModel": "Default Model"
   },
   "parameters": {
     "temperature": "Temperature: {val}",
     "topP": "Top P: {val}",
     "maxTokens": "Max Tokens: {val}",
-    "systemPrompt": "System Prompt"
+    "systemPrompt": "System Prompt",
+    "systemPlaceholder": "Custom system instructions for this chat..."
   },
   "emptyState": {
     "title": "No AI Provider Configured",
@@ -94,6 +98,25 @@
   "input": {
     "placeholder": "Type a message... (Shift+Enter for newline)",
     "tokenEstimate": "~{count} tokens",
-    "listening": "Listening..."
+    "listening": "Listening...",
+    "voiceUnsupported": "Voice input not supported in this browser.",
+    "valueFor": "Value for {name}"
+  },
+  "messages": {
+    "empty": "Send a message to start conversation.",
+    "you": "You",
+    "assistant": "Assistant",
+    "applyToCode": "Apply to Code",
+    "generating": "Generating response...",
+    "error": "Error: {error}",
+    "stopped": "[Stopped]",
+    "user": "User"
+  },
+  "prompts": {
+    "explain": "Explain this code in detail and walk through its logic:",
+    "findBugs": "Find bugs, security vulnerabilities, or edge-case issues in this code:",
+    "comments": "Add comprehensive documentation comments to this code:",
+    "tests": "Write unit tests for this code:",
+    "optimize": "Optimize this code for better performance and complexity:"
   }
 }

@@ -10,11 +10,11 @@ export const ai = {
   icon: 'bot',
   keys: [],
   async render(pc) {
-    const { ctx } = pc;
+    const { ctx, t } = pc;
     const aiService = ctx.ai;
 
     if (!aiService) {
-      return [infoRow('AI Service', 'AI Service is not available in this context.')];
+      return [infoRow(t('pages.ai.title'), t('ai.notAvailable'))];
     }
 
     const profiles = await aiService.listProfiles();
@@ -30,13 +30,13 @@ export const ai = {
       'select',
       {
         id: 'ai-active-provider-select',
-        'aria-label': 'Active Provider Profile',
+        'aria-label': t('ai.activeProfile'),
         class: 'nx-select',
         dataset: { testid: 'settings-active-provider' },
         onchange: async (e) => {
           const id = /** @type {HTMLSelectElement} */ (e.target).value;
           await aiService.setActiveProfile(id);
-          pc.toast('Active AI provider updated');
+          pc.toast(t('ai.activeChanged'));
           pc.refresh();
         },
       },
@@ -48,23 +48,23 @@ export const ai = {
     const activeToggle = h('input', {
       type: 'checkbox',
       role: 'switch',
-      'aria-label': 'AI provider enabled',
+      'aria-label': t('ai.enabledLabel'),
       checked: activeProfile?.enabled ?? false,
       dataset: { testid: 'settings-active-toggle' },
       onchange: async (e) => {
         if (!activeProfile) return;
         activeProfile.enabled = /** @type {HTMLInputElement} */ (e.target).checked;
         await aiService.saveProfile(activeProfile);
-        pc.toast(activeProfile.enabled ? 'AI Provider enabled' : 'AI Provider disabled');
+        pc.toast(activeProfile.enabled ? t('ai.turnedOn') : t('ai.turnedOff'));
         pc.refresh();
       },
     });
 
     const activeRow = infoRow(
-      'Active Provider Profile',
+      t('ai.activeProfile'),
       activeProfile
-        ? `${activeProfile.baseUrl} · Model: ${activeProfile.defaultModel || 'Default'}`
-        : 'No active profile',
+        ? `${activeProfile.baseUrl} · ${t('ai.modelShort')}: ${activeProfile.defaultModel || t('ai.default')}`
+        : t('ai.noActive'),
       h('label', { class: 'nx-toggle nx-set-switch' }, activeToggle, h('span')),
       activeSelect,
     );
@@ -83,7 +83,7 @@ export const ai = {
           onclick: async (e) => {
             const btn = /** @type {HTMLButtonElement} */ (e.target);
             btn.disabled = true;
-            btn.textContent = 'Testing...';
+            btn.textContent = t('ai.testing');
             try {
               const res = await aiService.testConnection(p.id);
               testResults.set(p.id, res);
@@ -93,12 +93,12 @@ export const ai = {
               testResults.set(p.id, { status: 'error', message: error.message });
             } finally {
               btn.disabled = false;
-              btn.textContent = 'Test';
+              btn.textContent = t('ai.test');
               pc.refresh();
             }
           },
         },
-        'Test',
+        t('ai.test'),
       );
 
       const editBtn = h(
@@ -108,7 +108,7 @@ export const ai = {
           class: 'nx-btn',
           onclick: () => showEditProfileModal(p),
         },
-        'Edit',
+        t('ai.edit'),
       );
 
       const deleteBtn = h(
@@ -117,15 +117,15 @@ export const ai = {
           type: 'button',
           class: 'nx-btn is-danger',
           onclick: async () => {
-            const confirmed = await pc.confirm(`Delete provider profile "${p.name}"?`, { danger: true });
+            const confirmed = await pc.confirm(t('ai.confirmDelete', { name: p.name }), { danger: true });
             if (confirmed) {
               await aiService.deleteProfile(p.id);
-              pc.toast(`Profile "${p.name}" deleted`);
+              pc.toast(t('ai.deleted', { name: p.name }));
               pc.refresh();
             }
           },
         },
-        'Delete',
+        t('ai.delete'),
       );
 
       const statusBadge = diag
@@ -153,7 +153,7 @@ export const ai = {
             h(
               'p',
               { class: 'nx-set-desc' },
-              `${p.type.toUpperCase()} · ${p.baseUrl} · Key: ${p.hasKey ? '•••••••• (Encrypted)' : 'None'} · ${p.enabled ? 'Enabled' : 'Disabled'}`,
+              `${p.type.toUpperCase()} · ${p.baseUrl} · ${t(p.hasKey ? 'ai.hasKey' : 'ai.noKey')} · ${t(p.enabled ? 'ai.enabled' : 'ai.disabled')}`,
             ),
             statusBadge,
           ),
@@ -172,15 +172,19 @@ export const ai = {
         onclick: () => showAddProfileModal(),
       },
       icon('plus', { size: 14 }),
-      'Add Provider Profile',
+      t('ai.add'),
     );
 
     // ─── 3. Knowledge Base (RAG) ───────────────────────────────────────
     const ragInfo = infoRow(
-      'Notes Vector Index (RAG)',
+      t('ai.index'),
       ragStatus
-        ? `${ragStatus.chunkCount} chunks indexed across ${ragStatus.documentCount} notes. Last updated: ${ragStatus.lastIndexedAt ? new Date(ragStatus.lastIndexedAt).toLocaleString() : 'Never'}`
-        : 'RAG indexer ready',
+        ? t('ai.indexText', {
+            chunks: ragStatus.chunkCount,
+            notes: ragStatus.documentCount,
+            date: ragStatus.lastIndexedAt ? ctx.i18n.dateTime(ragStatus.lastIndexedAt) : t('ai.never'),
+          })
+        : t('ai.indexReady'),
       h(
         'button',
         {
@@ -190,21 +194,21 @@ export const ai = {
           onclick: async (e) => {
             const btn = /** @type {HTMLButtonElement} */ (e.target);
             btn.disabled = true;
-            btn.textContent = 'Indexing...';
+            btn.textContent = t('ai.indexing');
             try {
               const res = await aiService.rag.indexFolder(pc.ctx.fs, `${pc.ctx.fs.home}/Documents/Notes`);
-              pc.toast(`Indexed ${res.indexedDocs} notes (${res.indexedChunks} chunks)`);
+              pc.toast(t('ai.indexed', { notes: res.indexedDocs, chunks: res.indexedChunks }));
             } catch (err) {
               const error = /** @type {Error} */ (err);
-              pc.toast(`Indexing failed: ${error.message}`);
+              pc.toast(t('ai.indexFailed', { error: error.message }));
             } finally {
               btn.disabled = false;
-              btn.textContent = 'Index Notes';
+              btn.textContent = t('ai.indexNotes');
               pc.refresh();
             }
           },
         },
-        'Index Notes',
+        t('ai.indexNotes'),
       ),
       h(
         'button',
@@ -213,23 +217,25 @@ export const ai = {
           class: 'nx-btn is-danger',
           onclick: async () => {
             await aiService.rag.clearIndex();
-            pc.toast('Notes vector index cleared');
+            pc.toast(t('ai.indexCleared'));
             pc.refresh();
           },
         },
-        'Clear Index',
+        t('ai.clearIndex'),
       ),
     );
 
     // ─── 4. Privacy & Statistics ───────────────────────────────────────
-    const privacyNotice = infoRow(
-      'Device Security & Privacy',
-      'API keys are encrypted at rest with an on-device key and never sent to logs or backups. Prompt queries are dispatched directly from your browser to your configured AI server URL only.',
-    );
+    const privacyNotice = infoRow(t('ai.privacy'), t('ai.privacyText'));
 
     const statsInfo = infoRow(
-      'Usage Statistics',
-      `Total requests: ${stats.totalRequests} · Tokens in: ${stats.totalTokensIn} · Tokens out: ${stats.totalTokensOut} · Avg latency: ${stats.averageLatencyMs}ms`,
+      t('ai.stats'),
+      t('ai.statsText', {
+        requests: stats.totalRequests,
+        in: stats.totalTokensIn,
+        out: stats.totalTokensOut,
+        latency: stats.averageLatencyMs,
+      }),
     );
 
     // ─── Modals for Add / Edit Profile ─────────────────────────────────
@@ -237,19 +243,19 @@ export const ai = {
       showProfileForm(
         {
           id: `profile-${Date.now()}`,
-          name: 'New Provider',
+          name: t('ai.newName'),
           type: 'ollama',
           baseUrl: 'http://localhost:11434',
           defaultModel: 'llama3:latest',
           enabled: true,
         },
-        'Add AI Provider',
+        t('ai.addTitle'),
       );
     }
 
     async function showEditProfileModal(profile) {
       const fullProfile = await aiService.getProfile(profile.id);
-      showProfileForm(fullProfile || profile, 'Edit AI Provider');
+      showProfileForm(fullProfile || profile, t('ai.editTitle'));
     }
 
     function showProfileForm(initial, title) {
@@ -267,7 +273,7 @@ export const ai = {
         id: 'ai-profile-key',
         class: 'nx-input',
         type: 'password',
-        placeholder: initial.apiKey ? '••••••••' : 'Enter API key (stored encrypted)',
+        placeholder: initial.apiKey ? '••••••••' : t('ai.keyPlaceholder'),
         value: initial.apiKey || '',
       });
       const modelInput = h('input', { id: 'ai-profile-model', class: 'nx-input', value: initial.defaultModel || '' });
@@ -286,7 +292,7 @@ export const ai = {
           class: 'nx-btn',
           onclick: async () => {
             testBtn.disabled = true;
-            testBtn.textContent = 'Testing...';
+            testBtn.textContent = t('ai.testing');
             try {
               const res = await aiService.testConnection({
                 ...initial,
@@ -300,15 +306,15 @@ export const ai = {
                 res.status === 'ok' ? 'var(--color-success, #4ade80)' : 'var(--color-danger, #f87171)';
             } catch (err) {
               const error = /** @type {Error} */ (err);
-              testResultEl.textContent = `Error: ${error.message}`;
+              testResultEl.textContent = t('ai.error', { error: error.message });
               testResultEl.style.color = 'var(--color-danger, #f87171)';
             } finally {
               testBtn.disabled = false;
-              testBtn.textContent = 'Test Connection';
+              testBtn.textContent = t('ai.testConnection');
             }
           },
         },
-        'Test Connection',
+        t('ai.testConnection'),
       );
 
       const field = (/** @type {string} */ label, /** @type {HTMLElement} */ control) =>
@@ -319,25 +325,25 @@ export const ai = {
         body: h(
           'div',
           { style: 'display: grid; gap: 12px;' },
-          field('Name:', nameInput),
-          field('Provider Type:', typeSelect),
-          field('Base URL:', urlInput),
-          field('API Key (Encrypted at rest):', keyInput),
-          field('Default Model:', modelInput),
+          field(t('ai.name'), nameInput),
+          field(t('ai.type'), typeSelect),
+          field(t('ai.url'), urlInput),
+          field(t('ai.key'), keyInput),
+          field(t('ai.model'), modelInput),
           h(
             'label',
             { style: 'font-size: 12px; display: flex; align-items: center; gap: 6px;' },
             enabledCheckbox,
-            'Enabled',
+            t('ai.enabled'),
           ),
           h('div', {}, testBtn),
           testResultEl,
         ),
         dismissValue: false,
         actions: [
-          { label: 'Cancel', value: false },
+          { label: t('confirm.cancel'), value: false },
           {
-            label: 'Save Profile',
+            label: t('ai.save'),
             value: true,
             variant: 'primary',
             accept: async () => {
@@ -358,19 +364,19 @@ export const ai = {
         ],
       }).then((saved) => {
         if (!saved) return;
-        pc.toast('Provider profile saved');
+        pc.toast(t('ai.saved'));
         pc.refresh();
       });
     }
 
-    const profilesGroup = group('Configured Provider Profiles', ...profileCards, addProfileBtn);
+    const profilesGroup = group(t('ai.groupProfiles'), ...profileCards, addProfileBtn);
     profilesGroup.dataset.setting = 'ai-profiles';
 
     return [
-      group('Active AI Provider', activeRow),
+      group(t('ai.groupActive'), activeRow),
       profilesGroup,
-      group('Knowledge Base (RAG)', ragInfo),
-      group('Security & Telemetry', privacyNotice, statsInfo),
+      group(t('ai.groupKnowledge'), ragInfo),
+      group(t('ai.groupSecurity'), privacyNotice, statsInfo),
     ];
   },
 };

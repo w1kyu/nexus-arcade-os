@@ -4,6 +4,7 @@ import { createEventBus } from '../../src/kernel/bus.js';
 import { createAi } from '../../src/services/ai/ai.js';
 import { chunkText, cosineSimilarity } from '../../src/services/ai/rag.js';
 import { decryptApiKey, encryptApiKey } from '../../src/services/ai/security.js';
+import { appI18n } from '../helpers/i18n.js';
 import { formatToolConfirmation, TOOL_DECLARATIONS } from '../../src/services/ai/tools.js';
 
 function createMockStore() {
@@ -19,6 +20,8 @@ function createMockStore() {
     has: (/** @type {string} */ key) => map.has(key),
   };
 }
+
+const { t } = await appI18n('system');
 
 describe('AI Security: device-key encryption at rest', () => {
   it('encrypts and decrypts API keys round-trip', async () => {
@@ -40,7 +43,7 @@ describe('AI Service: Provider Management', () => {
   it('initializes with default presets and isAvailable is false initially', async () => {
     const bus = createEventBus();
     const store = createMockStore();
-    const ai = createAi({ bus, store });
+    const ai = createAi({ bus, store, t });
     await ai.load();
 
     expect(ai.isAvailable()).toBe(false);
@@ -54,7 +57,7 @@ describe('AI Service: Provider Management', () => {
   it('saving an enabled profile updates isAvailable and notifies listeners', async () => {
     const bus = createEventBus();
     const store = createMockStore();
-    const ai = createAi({ bus, store });
+    const ai = createAi({ bus, store, t });
     await ai.load();
 
     let availabilityNotified = false;
@@ -131,7 +134,7 @@ describe('AI Service: Provider Management', () => {
   it('masks API keys when listing profiles', async () => {
     const bus = createEventBus();
     const store = createMockStore();
-    const ai = createAi({ bus, store });
+    const ai = createAi({ bus, store, t });
     await ai.load();
 
     await ai.saveProfile({
@@ -156,7 +159,7 @@ describe('AI Diagnostics', () => {
   it('correctly diagnoses unauthorized (401/403) errors', async () => {
     const bus = createEventBus();
     const store = createMockStore();
-    const ai = createAi({ bus, store });
+    const ai = createAi({ bus, store, t });
     await ai.load();
 
     const mockProfile = {
@@ -189,7 +192,7 @@ describe('AI Diagnostics', () => {
   it('correctly diagnoses not found (404) errors', async () => {
     const bus = createEventBus();
     const store = createMockStore();
-    const ai = createAi({ bus, store });
+    const ai = createAi({ bus, store, t });
     await ai.load();
 
     const mockProfile = {
@@ -221,7 +224,7 @@ describe('AI Diagnostics', () => {
   it('reports ok with model list and latency on success', async () => {
     const bus = createEventBus();
     const store = createMockStore();
-    const ai = createAi({ bus, store });
+    const ai = createAi({ bus, store, t });
     await ai.load();
 
     const mockProfile = {
@@ -278,7 +281,7 @@ describe('RAG Knowledge & Text Chunking', () => {
 });
 
 describe('OS Tools & Execution', () => {
-  it('exposes declared tools with schemas and confirmation metadata', () => {
+  it('exposes declared tools with schemas and confirmation metadata', async () => {
     expect(TOOL_DECLARATIONS.length).toBeGreaterThanOrEqual(8);
     const createNote = TOOL_DECLARATIONS.find((t) => t.name === 'create_note');
     expect(createNote).toBeDefined();
@@ -288,9 +291,15 @@ describe('OS Tools & Execution', () => {
     expect(searchNotes).toBeDefined();
     expect(searchNotes?.isReadOnly).toBe(true);
 
-    const summary = formatToolConfirmation('create_note', { title: 'Test Note', content: 'Hello' });
+    const summary = formatToolConfirmation('create_note', { title: 'Test Note', content: 'Hello' }, t);
     expect(summary.title).toBe('Create Note');
     expect(summary.summary).toContain('Test Note');
     expect(summary.isReadOnly).toBe(false);
+    const german = formatToolConfirmation(
+      'create_task',
+      { title: 'Lesen', priority: 'high' },
+      (await appI18n('system', 'de')).t,
+    );
+    expect(german).toMatchObject({ title: 'Aufgabe erstellen', details: 'Priorität: hoch · Fällig: heute' });
   });
 });

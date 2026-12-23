@@ -147,7 +147,7 @@ export function mount(container, ctx, args) {
     isStreaming = true;
     abortController = new AbortController();
     outputText = '';
-    outputEl.textContent = 'Thinking...';
+    outputEl.textContent = t('thinking');
     renderFooter();
 
     try {
@@ -171,10 +171,10 @@ export function mount(container, ctx, args) {
     } catch (err) {
       const error = /** @type {Error} */ (err);
       if (error.name !== 'AbortError') {
-        outputText = `Error: ${error.message}`;
+        outputText = t('error', { message: error.message });
         outputEl.textContent = outputText;
       } else {
-        outputText += ' [Stopped]';
+        outputText += ` ${t('stopped')}`;
         outputEl.textContent = outputText;
       }
     } finally {

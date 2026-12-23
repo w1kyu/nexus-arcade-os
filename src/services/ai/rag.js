@@ -83,8 +83,9 @@ export function cosineSimilarity(a, b) {
  * @param {object} options
  * @param {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void> }} options.store
  * @param {() => any} options.getEmbedder  returns active provider with .embed()
+ * @param {(key: string, vars?: Record<string, unknown>) => string} options.t system messages
  */
-export function createRagService({ store, getEmbedder }) {
+export function createRagService({ store, getEmbedder, t }) {
   /** @type {RagChunk[]} */
   let chunks = [];
   let isLoaded = false;
@@ -134,13 +135,11 @@ export function createRagService({ store, getEmbedder }) {
       await load();
       const embedder = getEmbedder();
       if (!embedder || typeof embedder.embed !== 'function') {
-        throw new Error(
-          'Active AI provider does not support embeddings. Please configure Ollama or an OpenAI-compatible endpoint with an embedding model.',
-        );
+        throw new Error(t('ai.noEmbeddings'));
       }
 
       if (!fs || !(await fs.exists(folderPath))) {
-        throw new Error(`Folder "${folderPath}" does not exist in VFS.`);
+        throw new Error(t('ai.noFolder', { path: folderPath }));
       }
 
       const nodes = /** @type {any[]} */ (await fs.walk(folderPath));

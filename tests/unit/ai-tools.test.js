@@ -8,6 +8,10 @@ import { parseFrontMatter } from '../../src/apps/notes/model.js';
 import { createPersonalize } from '../../src/shell/personalize/personalize.js';
 import { addDays } from '../../src/apps/tasks/model.js';
 import { formatLocalDate } from '../../src/ui/dates.js';
+import { appI18n } from '../helpers/i18n.js';
+
+const { t } = await appI18n('system');
+const confirmation = (/** @type {string} */ name, /** @type {any} */ args) => formatToolConfirmation(name, args, t);
 
 let system;
 /** @type {any} Chat's context */
@@ -60,7 +64,7 @@ describe('create_calendar_event', () => {
 
   it('adds an all-day event without a time, as the confirmation says', async () => {
     const args = { title: 'Holiday', date: inDays(5) };
-    expect(formatToolConfirmation('create_calendar_event', args).details).toContain('All day');
+    expect(confirmation('create_calendar_event', args).details).toContain('All day');
     expect((await tool('create_calendar_event', args)).success).toBe(true);
     const events = (await records('nexus.calendar', 'events')).filter((e) => e.title === 'Holiday');
     expect(events).toMatchObject([{ startDate: args.date, endDate: args.date, allDay: true }]);
@@ -217,7 +221,7 @@ describe('wrong arguments and failures', () => {
     const parameters = { type: 'object', properties: { loud: { type: 'boolean' } }, required: ['loud'] };
     const decl = { name: 'test_tool', description: '', isReadOnly: true, parameters };
     TOOL_DECLARATIONS.push(decl);
-    const problem = (/** @type {unknown} */ loud) => formatToolConfirmation('test_tool', { loud }).summary;
+    const problem = (/** @type {unknown} */ loud) => confirmation('test_tool', { loud }).summary;
     expect([true, false, 'true', 'false'].map(problem)).toEqual(['', '', '', '']);
     for (const wrong of ['yes', '1', 1]) expect(problem(wrong)).toBe('"loud" must be of type boolean');
     TOOL_DECLARATIONS.pop();
@@ -225,7 +229,7 @@ describe('wrong arguments and failures', () => {
 
   it('takes a number that the model sends as text', async () => {
     const args = { title: 'Gym', date: inDays(3), time: '10:00', duration: '90' };
-    expect(formatToolConfirmation('create_calendar_event', args).details).toBe('At 10:00 · 90 min');
+    expect(confirmation('create_calendar_event', args).details).toBe('At 10:00 · 90 min');
     expect((await tool('create_calendar_event', args)).success).toBe(true);
     const events = (await records('nexus.calendar', 'events')).filter((e) => e.title === 'Gym');
     expect(events).toMatchObject([{ startTime: '10:00', endTime: '11:30' }]);
@@ -257,7 +261,7 @@ describe('wrong arguments and failures', () => {
     const res = await tool(name, args);
     expect(res.success).toBe(false);
     expect(res.output).toBeTruthy();
-    expect(() => formatToolConfirmation(name, args)).not.toThrow();
+    expect(() => confirmation(name, args)).not.toThrow();
   });
 
   it('takes empty optional arguments as not given', async () => {

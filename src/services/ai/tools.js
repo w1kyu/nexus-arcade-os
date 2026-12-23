@@ -253,85 +253,104 @@ function checkArguments(toolName, rawArgs) {
  * Formats a user-facing summary of the proposed action for confirmation.
  * @param {string} toolName
  * @param {any} rawArgs
+ * @param {(key: string, vars?: Record<string, unknown>) => string} t system messages
  * @returns {{ title: string, summary: string, details: string, isReadOnly: boolean }}
  */
-export function formatToolConfirmation(toolName, rawArgs) {
+export function formatToolConfirmation(toolName, rawArgs, t) {
+  const joined = (/** @type {(string | false | undefined)[]} */ ...parts) => parts.filter(Boolean).join(' · ');
   const decl = TOOL_DECLARATIONS.find((t) => t.name === toolName);
   const isReadOnly = decl?.isReadOnly ?? false;
   const { args, problem } = checkArguments(toolName, rawArgs);
   if (problem) {
-    return { title: `Execute ${toolName}`, summary: problem, details: JSON.stringify(args, null, 2), isReadOnly };
+    return {
+      title: t('ai.tools.execute', { name: toolName }),
+      summary: problem,
+      details: JSON.stringify(args, null, 2),
+      isReadOnly,
+    };
   }
 
   switch (toolName) {
     case 'create_note':
       return {
-        title: 'Create Note',
-        summary: `Create note "${args.title || 'Untitled'}"`,
-        details: `Content length: ${(args.content || '').length} characters${args.tags?.length ? ` · Tags: ${args.tags.join(', ')}` : ''}`,
+        title: t('ai.tools.createNote'),
+        summary: t('ai.tools.createNoteText', { title: args.title }),
+        details: joined(
+          t('ai.tools.length', { count: (args.content || '').length }),
+          args.tags?.length && t('ai.tools.tags', { tags: args.tags.join(', ') }),
+        ),
         isReadOnly,
       };
     case 'append_to_note':
       return {
-        title: 'Append to Note',
-        summary: `Append to note at ${args.path}`,
-        details: `Appending ${(args.content || '').length} characters`,
+        title: t('ai.tools.appendNote'),
+        summary: t('ai.tools.appendNoteText', { path: args.path }),
+        details: t('ai.tools.appendNoteDetails', { count: (args.content || '').length }),
         isReadOnly,
       };
     case 'search_notes':
       return {
-        title: 'Search Notes',
-        summary: `Search notes for "${args.query}"`,
-        details: 'Read-only search query across VFS notes folder',
+        title: t('ai.tools.searchNotes'),
+        summary: t('ai.tools.searchNotesText', { query: args.query }),
+        details: t('ai.tools.searchNotesDetails'),
         isReadOnly,
       };
     case 'create_task':
       return {
-        title: 'Create Task',
-        summary: `Add task "${args.title}"`,
-        details: `Priority: ${args.priority || 'normal'} · Due: ${args.dueDate || 'today'}`,
+        title: t('ai.tools.createTask'),
+        summary: t('ai.tools.createTaskText', { title: args.title }),
+        details: joined(
+          t(`ai.tools.priority.${args.priority || 'normal'}`),
+          t('ai.tools.due', { date: args.dueDate || t('ai.tools.today') }),
+        ),
         isReadOnly,
       };
     case 'list_today_tasks':
       return {
-        title: 'List Tasks',
-        summary: 'List today’s tasks',
-        details: 'Read-only query of scheduled tasks',
+        title: t('ai.tools.listTasks'),
+        summary: t('ai.tools.listTasksText'),
+        details: t('ai.tools.listTasksDetails'),
         isReadOnly,
       };
     case 'create_calendar_event':
       return {
-        title: 'Create Event',
-        summary: `Add event "${args.title}" on ${args.date}`,
-        details: `${args.time ? `At ${args.time}` : 'All day'}${args.duration ? ` · ${args.duration} min` : ''}`,
+        title: t('ai.tools.createEvent'),
+        summary: t('ai.tools.createEventText', { title: args.title, date: args.date }),
+        details: joined(
+          args.time ? t('ai.tools.at', { time: args.time }) : t('ai.tools.allDay'),
+          args.duration && `${args.duration} min`,
+        ),
         isReadOnly,
       };
     case 'start_focus_session':
       return {
-        title: 'Start Focus Session',
-        summary: `Start ${args.durationMinutes || 25}-minute focus session`,
-        details: args.taskTitle ? `Task: ${args.taskTitle}` : 'General focus',
+        title: t('ai.tools.focus'),
+        summary: t('ai.tools.focusText', { minutes: args.durationMinutes || 25 }),
+        details: args.taskTitle ? t('ai.tools.focusTask', { title: args.taskTitle }) : t('ai.tools.focusGeneral'),
         isReadOnly,
       };
     case 'open_app':
       return {
-        title: 'Open App',
-        summary: `Launch app "${args.appId}"`,
-        details: 'Opens application window',
+        title: t('ai.tools.openApp'),
+        summary: t('ai.tools.openAppText', { app: args.appId }),
+        details: t('ai.tools.openAppDetails'),
         isReadOnly,
       };
     case 'set_theme_or_wallpaper':
       return {
-        title: 'Change Appearance',
-        summary: 'Change theme or wallpaper',
-        details: `${args.theme ? `Theme: ${args.theme}` : ''}${args.wallpaper ? ` · Wallpaper: ${args.wallpaper}` : ''}`,
+        title: t('ai.tools.appearance'),
+        summary: t('ai.tools.appearanceText'),
+        details: joined(
+          args.theme && t('ai.tools.theme', { theme: args.theme }),
+          args.wallpaper && t('ai.tools.wallpaper', { wallpaper: args.wallpaper }),
+        ),
         isReadOnly,
       };
     case 'create_flashcards':
       return {
-        title: 'Create Flashcards',
-        summary: `Add ${(args.cards || []).length} cards to deck "${args.deck}"`,
-        details: `Creates study flashcard deck in Flashcards`,
+        title: t('ai.tools.flashcards'),
+        summary: t('ai.tools.flashcardsText', { count: (args.cards || []).length, deck: args.deck }),
+        details: t('ai.tools.flashcardsDetails'),
         isReadOnly,
       };
     default:

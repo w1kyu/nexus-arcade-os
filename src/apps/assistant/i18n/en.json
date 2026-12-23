@@ -22,5 +22,8 @@
   "emptyState": {
     "title": "AI Not Configured",
     "message": "Configure an AI provider in Settings to use assistant features."
-  }
+  },
+  "thinking": "Thinking...",
+  "error": "Error: {message}",
+  "stopped": "[Stopped]"
 }

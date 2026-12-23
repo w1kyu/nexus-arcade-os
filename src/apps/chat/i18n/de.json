@@ -45,7 +45,9 @@
     "pinned": "Angeheftet",
     "recent": "Verlauf",
     "empty": "Noch keine Chats",
-    "untitled": "Neuer Chat"
+    "untitled": "Neuer Chat",
+    "label": "Chatverlauf",
+    "confirmDelete": "Chat „{title}“ löschen?"
   },
   "toolbar": {
     "model": "Modell",
@@ -53,17 +55,19 @@
     "parameters": "Parameter",
     "useNotes": "Notizen nutzen",
     "compare": "Vergleich",
-    "codePanel": "Code-Panel"
+    "codePanel": "Code-Panel",
+    "defaultModel": "Standardmodell"
   },
   "parameters": {
     "temperature": "Temperatur: {val}",
     "topP": "Top P: {val}",
     "maxTokens": "Max Tokens: {val}",
-    "systemPrompt": "System-Prompt"
+    "systemPrompt": "System-Prompt",
+    "systemPlaceholder": "Eigene Anweisungen für diesen Chat …"
   },
   "emptyState": {
     "title": "Kein KI-Provider konfiguriert",
-    "subtitle": "Nexus verbindet sich direkt mit Ihren lokalen oder Cloud-KI-Servern. Antworten werden niemals vorgetäuscht.",
+    "subtitle": "Nexus verbindet sich direkt mit deinem KI-Server, lokal oder in der Cloud. Antworten werden nie vorgetäuscht.",
     "button": "KI in den Einstellungen konfigurieren",
     "ollamaGuide": "Ollama: `ollama run llama3` ausführen und `OLLAMA_ORIGINS=\"*\"` setzen",
     "openaiGuide": "OpenAI / LM Studio: Verbindung zu einer beliebigen OpenAI-kompatiblen API"
@@ -94,6 +98,25 @@
   "input": {
     "placeholder": "Nachricht eingeben... (Umschalt+Eingabe für neue Zeile)",
     "tokenEstimate": "~{count} Tokens",
-    "listening": "Höre zu..."
+    "listening": "Höre zu...",
+    "voiceUnsupported": "Dieser Browser unterstützt keine Spracheingabe.",
+    "valueFor": "Wert für {name}"
+  },
+  "messages": {
+    "empty": "Schreib eine Nachricht, um den Chat zu beginnen.",
+    "you": "Du",
+    "assistant": "Assistent",
+    "applyToCode": "In Code übernehmen",
+    "generating": "Antwort wird erstellt …",
+    "error": "Fehler: {error}",
+    "stopped": "[Gestoppt]",
+    "user": "Du"
+  },
+  "prompts": {
+    "explain": "Erkläre diesen Code genau und gehe seine Logik Schritt für Schritt durch:",
+    "findBugs": "Finde Fehler, Sicherheitslücken und Probleme mit Grenzfällen in diesem Code:",
+    "comments": "Ergänze ausführliche Dokumentationskommentare in diesem Code:",
+    "tests": "Schreibe Unit-Tests für diesen Code:",
+    "optimize": "Optimiere diesen Code für bessere Laufzeit und Komplexität:"
   }
 }

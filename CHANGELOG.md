@@ -231,6 +231,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tasks: `tasks done` in the Terminal, the desktop widget and the board's Done column make the next recurring task and update the reminder, as the check box does. `tasks done` without an id, or with an id that fits several tasks, changes nothing; before, it completed the first task it found. `tasks add` sets the reminder and uses the @project. The widget no longer hides your tasks from Focus and Calendar.
 - AI: an event that the assistant creates is in the Calendar, with its length and reminder; without a time it lasts all day. Before, the assistant said "created" and nothing was saved.
 - Focus: the assistant and `focus start` in the Terminal start the timer, also if Focus is already open, and the assistant's session has the length that you asked for. Before, the timer of an open window did not start, and a session from the assistant never did.
+- AI: flashcards that the assistant creates are in Flashcards, in the deck with that name, also in an open window. Before, the assistant said "created" and nothing was saved.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

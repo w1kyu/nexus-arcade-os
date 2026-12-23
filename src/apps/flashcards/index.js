@@ -70,7 +70,32 @@ export const commands = {
       // An intent also reaches a window that is already open.
       args: { intent: { action: 'open', type: 'application/x-nexus-flashcards', data: { action: 'study' } } },
     }),
+  /** Adds cards to the deck with this name, or to a new one. */
+  'flashcards.create': async (ctx, args) => {
+    const { deck: name, cards } = /** @type {{ deck: string, cards: { front: string, back: string }[] }} */ (args);
+    const decksCol = /** @type {import('../../kernel/types').Collection<Deck>} */ (ctx.storage.collection('decks'));
+    let deck = (await decksCol.all()).find((d) => d.name.toLowerCase() === name.toLowerCase());
+    if (!deck) await decksCol.put((deck = newDeck(name)));
+    const now = Date.now();
+    for (const { front, back } of cards) {
+      await ctx.storage.collection('cards').put({
+        id: crypto.randomUUID(),
+        deckId: deck.id,
+        type: 'basic',
+        front,
+        back,
+        tags: [],
+        fsrs: createNewCardFSRS(),
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    ctx.events.emit('flashcards:added', {});
+  },
 };
+
+/** @param {string} name @returns {Deck} */
+const newDeck = (name) => ({ id: crypto.randomUUID(), name, color: 'cyan', createdAt: Date.now() });
 
 const TYPE_KEYS = { basic: 'typeBasic', reversed: 'typeReversed', cloze: 'typeCloze', type_answer: 'typeAnswer' };
 
@@ -546,13 +571,7 @@ export async function mount(container, ctx, args = {}) {
 
   /** @param {string} name */
   async function addDeck(name) {
-    /** @type {Deck} */
-    const d = {
-      id: crypto.randomUUID(),
-      name,
-      color: 'cyan',
-      createdAt: Date.now(),
-    };
+    const d = newDeck(name);
     await decksCol.put(d);
     decks.push(d);
     selectedDeckId = d.id;
@@ -700,6 +719,14 @@ export async function mount(container, ctx, args = {}) {
 
   await loadData();
   render();
+
+  // The command above adds cards while this window is open. Known ones stay: a study session holds them.
+  ctx.events.on('flashcards:added', async () => {
+    const [allDecks, allCards] = [await decksCol.all(), await cardsCol.all()];
+    decks.push(...allDecks.filter((d) => !decks.some((known) => known.id === d.id)));
+    cards.push(...allCards.filter((c) => !cards.some((known) => known.id === c.id)));
+    if (!isStudying) render();
+  });
 
   /** @param {import('../../kernel/types').Intent} intent */
   async function onIntent({ path, data }) {

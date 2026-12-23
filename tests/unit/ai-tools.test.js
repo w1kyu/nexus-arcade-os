@@ -113,3 +113,22 @@ describe('start_focus_session', () => {
     await vi.waitFor(() => expect(blocker()?.active).toBe(true));
   });
 });
+
+describe('create_flashcards', () => {
+  const cards = [
+    { front: 'chat', back: 'cat' },
+    { front: 'chien', back: 'dog' },
+  ];
+  it.each(['closed', 'open'])('stores the deck and its cards while Flashcards is %s', async (state) => {
+    if (state === 'open') await system.lifecycle.launch('nexus.flashcards');
+    expect((await tool('create_flashcards', { deck: 'French', cards })).success).toBe(true);
+    expect((await tool('create_flashcards', { deck: 'french', cards: [{ front: 'oui', back: 'yes' }] })).success).toBe(
+      true,
+    );
+    const decks = (await records('nexus.flashcards', 'decks')).filter((d) => /french/i.test(d.name));
+    expect(decks).toHaveLength(1);
+    const stored = (await records('nexus.flashcards', 'cards')).filter((c) => c.deckId === decks[0].id);
+    expect(stored.map((c) => c.back).sort()).toEqual(['cat', 'dog', 'yes']);
+    await vi.waitFor(() => expect(document.querySelector('.nx-fc')?.textContent).toContain('French'));
+  });
+});

@@ -60,6 +60,7 @@ export default {
       icon: 'cards',
       shortcut: 'Mod+Alt+D',
     },
+    { id: 'flashcards.create', title: { en: 'Add flashcards', de: 'Karteikarten hinzufügen' }, hidden: true },
   ],
   terminal: [
     {

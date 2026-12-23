@@ -393,13 +393,10 @@ export async function executeToolCall(ctx, toolName, args) {
       }
 
       case 'create_flashcards': {
-        ctx.events.emit('flashcards:import-deck', {
-          title: args.deck,
-          cards: args.cards,
-        });
+        await ctx.commands.execute('flashcards.create', { deck: args.deck, cards: args.cards });
         return {
           success: true,
-          output: `Flashcard deck "${args.deck}" created with ${(args.cards || []).length} cards`,
+          output: `${args.cards.length} cards added to the flashcard deck "${args.deck}"`,
         };
       }
 

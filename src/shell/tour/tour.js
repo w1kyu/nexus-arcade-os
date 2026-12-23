@@ -1,7 +1,7 @@
 // @ts-check
 // Interactive, skippable 5-step first-run tour (non-modal corner coachmark).
 // Steps: open app -> snap windows -> Ctrl+K command palette -> workspaces -> backup.
-import { h, icon } from '../../ui/dom.js';
+import { h, icon, replaceKeepFocus } from '../../ui/dom.js';
 import { registerCommand } from '../util.js';
 import './tour.css';
 
@@ -52,7 +52,8 @@ export function createTour(shell) {
     const nextBtn = h('button', {
       type: 'button',
       class: 'nx-btn is-primary',
-      dataset: { testid: isLast ? 'tour-finish' : 'tour-next' },
+      dataset: { testid: isLast ? 'tour-finish' : 'tour-next', key: 'next' },
+      'aria-describedby': 'nx-tour-title nx-tour-body',
       text: isLast ? t('tour.finish') : t('tour.next'),
       onclick: () => {
         if (isLast) void finish(true);
@@ -63,7 +64,8 @@ export function createTour(shell) {
       },
     });
 
-    card.replaceChildren(
+    replaceKeepFocus(
+      card,
       h(
         'div',
         { class: 'nx-tour-head' },
@@ -75,8 +77,8 @@ export function createTour(shell) {
           ...STEPS.map((_, idx) => h('span', { class: `nx-tour-dot${idx === step ? ' is-active' : ''}` })),
         ),
       ),
-      h('h3', { class: 'nx-tour-title', text: t(`tour.steps.${def.key}.title`) }),
-      h('p', { class: 'nx-tour-body', text: t(`tour.steps.${def.key}.body`) }),
+      h('h3', { id: 'nx-tour-title', class: 'nx-tour-title', text: t(`tour.steps.${def.key}.title`) }),
+      h('p', { id: 'nx-tour-body', class: 'nx-tour-body', text: t(`tour.steps.${def.key}.body`) }),
       h(
         'div',
         { class: 'nx-tour-actions' },
@@ -86,10 +88,13 @@ export function createTour(shell) {
           ? h('button', {
               type: 'button',
               class: 'nx-btn is-ghost',
+              dataset: { key: 'back' },
               text: t('tour.back'),
               onclick: () => {
                 step--;
                 render();
+                // The first step has no Back button; the one in its place would end the tour.
+                if (step === 0) /** @type {HTMLElement | null} */ (card?.querySelector('[data-key=next]'))?.focus();
               },
             })
           : null,

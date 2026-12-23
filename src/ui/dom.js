@@ -134,8 +134,8 @@ export function replace(el, ...children) {
 }
 
 /**
- * Like `replace` for a list of buttons with a `data-key`: the keyboard focus stays on the same button,
- * or goes to the one in its place when it is gone.
+ * Like `replace` for a list of buttons: the keyboard focus stays on the button with the same `data-key`,
+ * or goes to the one in its place when it has no key or is gone.
  * @param {Element} el @param {...(Node | string)} children
  */
 export function replaceKeepFocus(el, ...children) {
@@ -145,7 +145,8 @@ export function replaceKeepFocus(el, ...children) {
   replace(el, ...children);
   if (index === -1) return;
   const now = buttons();
-  (now.find((b) => b.dataset.key === focused.dataset.key) ?? now[index] ?? now.at(-1))?.focus({ preventScroll: true });
+  const { key } = focused.dataset;
+  ((key && now.find((b) => b.dataset.key === key)) || (now[index] ?? now.at(-1)))?.focus({ preventScroll: true });
 }
 
 /** Keeps a box inside the viewport. @param {number} x @param {number} y @param {number} w @param {number} h @param {number} [margin] */

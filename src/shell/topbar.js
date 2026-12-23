@@ -2,7 +2,7 @@
 // Top bar / system tray: launcher button, active app, workspace indicator, network state,
 // volume, clock with calendar, notifications bell and the profile menu.
 import { identiconSvg } from '../services/profiles/identicon.js';
-import { h, icon, replace } from '../ui/dom.js';
+import { h, icon, replace, replaceKeepFocus } from '../ui/dom.js';
 import { openMenu } from '../ui/menu.js';
 import { openPopover } from '../ui/overlay.js';
 import { appName } from './util.js';
@@ -128,7 +128,7 @@ export function createTopBar(shell) {
 
   // Workspaces ---------------------------------------------------------------
   const renderWorkspaces = () =>
-    replace(
+    replaceKeepFocus(
       workspaces,
       ...shell.wm.workspaces.map((ws) =>
         h(

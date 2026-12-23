@@ -197,6 +197,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Calendar: Export .ics writes changed dates of a series, the calendar of each event and what other calendars require, so that a later import gives the same events. It no longer downloads the file after you cancelled the save dialog, and a failed save is reported.
 - Calendar: you can reach each event in the day, week, month and agenda views with Tab and open it with Enter. After you save or close it, the focus is on the event again.
 - Popovers and menus: Shift+Tab right after opening stays inside, Arrow Up starts at the last entry, and a closed submenu gives the focus back to its entry. Before, the keyboard went to the page behind.
+- Launcher categories, the workspace buttons in the top bar and the tour keep the keyboard focus after a press. Before, it was lost each time.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

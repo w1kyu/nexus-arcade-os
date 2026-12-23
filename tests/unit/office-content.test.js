@@ -197,4 +197,19 @@ describe('office apps', () => {
     const shown = ['Page Size', 'Orientation', 'Margins', 'Font'].map((title) => $(`select[title="${title}"]`).value);
     expect(shown).toEqual(Object.values(settings));
   });
+
+  it('Write goes to the heading that was clicked in the outline', async () => {
+    await openFile('nexus.write', 'a.html', '<h1 id="1-intro">Intro</h1><h2>Same</h2><h1>B</h1><h2>Same</h2>');
+    /** @type {number[]} */
+    const seen = [];
+    const headings = [...$('.nx-write-page').children];
+    for (const [i, heading] of headings.entries()) heading.scrollIntoView = () => seen.push(i);
+    const items = await vi.waitFor(() => {
+      const found = [...document.querySelectorAll('.nx-write-outline-item')];
+      expect(found).toHaveLength(4);
+      return found;
+    });
+    for (const item of items) /** @type {HTMLElement} */ (item).click();
+    expect(seen).toEqual([0, 1, 2, 3]);
+  });
 });

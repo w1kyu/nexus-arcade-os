@@ -899,31 +899,19 @@ export async function mount(container, ctx, args) {
       return;
     }
 
-    outline.forEach((item) => {
+    outline.forEach((item, index) => {
       const li = h(
         'li',
         {
           class: `nx-write-outline-item level-${item.level}`,
           title: item.text,
-          onclick: () => {
-            const el = pageEl.querySelector(`#${item.id}`) || findHeadingByText(item.text);
-            if (el) {
-              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-          },
+          onclick: () =>
+            pageEl.querySelectorAll('h1, h2, h3')[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
         },
         item.text || t('outline.untitled'),
       );
       outlineList.appendChild(li);
     });
-  }
-
-  function findHeadingByText(text) {
-    const headings = pageEl.querySelectorAll('h1, h2, h3');
-    for (const hEl of headings) {
-      if ((hEl.textContent || '').trim() === text) return hEl;
-    }
-    return null;
   }
 
   // ─── Formatting Enhancements ────────────────────────────────────────────

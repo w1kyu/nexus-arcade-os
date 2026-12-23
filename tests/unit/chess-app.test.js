@@ -58,6 +58,13 @@ describe('Chess against the computer', () => {
     expect(moves()).toEqual(['d4', 'd5']);
   });
 
+  it('moves without the worker when the worker fails', async () => {
+    move('e2', 'e4');
+    const [{ id }] = worker.asked;
+    worker.onmessage({ data: { id, ok: false } });
+    await vi.waitFor(() => expect(moves()).toHaveLength(2));
+  });
+
   it('lets the computer move after an import with Black to move', () => {
     importPgn('1. e4');
     expect(worker.asked).toHaveLength(1);

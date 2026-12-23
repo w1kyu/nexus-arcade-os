@@ -96,3 +96,17 @@ describe('Solitaire by clicks', () => {
     expect(at('sol-table').textContent).toContain('1/8');
   });
 });
+
+it.each([
+  ['nexus.solitaire', 'sol-time'],
+  ['nexus.nonogram', 'ng-time'],
+])('%s: the clock stands still while the pause menu is open', async (appId, clock) => {
+  deal.change = () => {};
+  stubBrowserGaps();
+  ({ system } = await bootAllApps());
+  await system.lifecycle.launch(appId);
+  await vi.waitFor(() => expect(at(clock).textContent).toContain('0:01'), 3000);
+  at(clock).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  expect(at(clock).textContent).toContain('0:01');
+});

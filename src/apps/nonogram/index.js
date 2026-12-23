@@ -120,7 +120,7 @@ export async function mount(container, ctx) {
     elapsedSeconds = 0;
     statTime.set('0:00');
     stopTimer = ctx.timers.setInterval(() => {
-      if (isGameOver) return;
+      if (isGameOver || shell.paused) return;
       elapsedSeconds++;
       statTime.set(formatTime(elapsedSeconds));
     }, 1000);

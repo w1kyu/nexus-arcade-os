@@ -253,14 +253,12 @@ export function generateSolvableDeal(layoutId = 'turtle') {
     // Find slots that are currently "free" (removable in normal play)
     const availableSlots = remainingSlots.filter((slot) => isTileFree(slot, remainingSlots));
 
-    if (availableSlots.length < 2) {
-      // Fallback: pair arbitrary remaining slots if topology gets cornered
-      availableSlots.push(remainingSlots[0], remainingSlots[1]);
-    }
+    // Cornered: these last tiles could never be paired, so deal again
+    if (availableSlots.length < 2) return generateSolvableDeal(layoutId);
 
     const s1 = availableSlots[Math.floor(Math.random() * availableSlots.length)];
     const filtered = availableSlots.filter((s) => s.id !== s1.id);
-    const s2 = filtered[Math.floor(Math.random() * filtered.length)] || remainingSlots.find((s) => s.id !== s1.id);
+    const s2 = filtered[Math.floor(Math.random() * filtered.length)];
 
     const pair = pairs.pop() || [deck[0], deck[1]];
 

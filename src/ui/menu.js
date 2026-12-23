@@ -53,8 +53,9 @@ export function openMenu(entries, { x = 0, y = 0, anchor, onClose, label }) {
    * @param {MenuEntry[]} items
    * @param {{ x: number, y: number, flipX?: number }} at  flipX: x to use if it doesn't fit on the right
    * @param {number} level
+   * @param {HTMLElement} [opener]  the row that opened this submenu
    */
-  function render(items, at, level) {
+  function render(items, at, level, opener) {
     while (stack.length > level) stack.pop()?.remove();
     const menu = h('div', {
       class: 'nx-menu nx-glass',
@@ -104,7 +105,7 @@ export function openMenu(entries, { x = 0, y = 0, anchor, onClose, label }) {
       const openSub = () => {
         if (!entry.submenu || entry.disabled) return;
         const r = row.getBoundingClientRect();
-        const sub = render(entry.submenu, { x: r.right - 4, y: r.top - 4, flipX: r.left + 4 }, level + 1);
+        const sub = render(entry.submenu, { x: r.right - 4, y: r.top - 4, flipX: r.left + 4 }, level + 1, row);
         focusRow(sub, 0);
       };
       row.addEventListener('click', activate);
@@ -125,7 +126,7 @@ export function openMenu(entries, { x = 0, y = 0, anchor, onClose, label }) {
       menu.append(row);
       rows.push(row);
     }
-    menu.addEventListener('keydown', (e) => onKey(e, menu, rows, level));
+    menu.addEventListener('keydown', (e) => onKey(e, menu, rows, level, opener));
     menu.addEventListener('contextmenu', (e) => e.preventDefault());
     document.body.append(menu);
     stack.push(menu);
@@ -153,13 +154,15 @@ export function openMenu(entries, { x = 0, y = 0, anchor, onClose, label }) {
    * @param {HTMLElement} menu
    * @param {HTMLElement[]} rows
    * @param {number} level
+   * @param {HTMLElement} [opener]
    */
-  function onKey(e, menu, rows, level) {
+  function onKey(e, menu, rows, level, opener) {
     const current = rows.indexOf(/** @type {HTMLElement} */ (document.activeElement));
     const enabled = (/** @type {number} */ i) => rows[i] && rows[i].getAttribute('aria-disabled') !== 'true';
     const move = (/** @type {number} */ dir) => {
+      const from = current < 0 && dir < 0 ? rows.length : current; // no row yet: up starts at the last one
       for (let step = 1; step <= rows.length; step++) {
-        const i = (current + dir * step + rows.length * 2) % rows.length;
+        const i = (from + dir * step + rows.length * 2) % rows.length;
         if (enabled(i)) return rows[i].focus({ preventScroll: true });
       }
     };
@@ -188,9 +191,7 @@ export function openMenu(entries, { x = 0, y = 0, anchor, onClose, label }) {
         else if (level > 0) {
           menu.remove();
           stack.pop();
-          /** @type {HTMLElement | undefined} */ (
-            stack.at(-1)?.querySelector('.nx-menu-item[aria-haspopup]:focus-within, .nx-menu-item')
-          )?.focus();
+          opener?.focus();
         }
         break;
       case 'Tab':

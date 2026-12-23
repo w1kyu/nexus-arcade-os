@@ -196,6 +196,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Calendar: the import of .ics files puts a changed date into its series (before, it replaced the whole series), converts other time zones, and reads the length of events and reminders, "every second Tuesday" and the last day of a series correctly. Events with a damaged date are left out instead of set to today, a second import adds nothing twice and keeps the calendar, and a file that is no calendar is reported.
 - Calendar: Export .ics writes changed dates of a series, the calendar of each event and what other calendars require, so that a later import gives the same events. It no longer downloads the file after you cancelled the save dialog, and a failed save is reported.
 - Calendar: you can reach each event in the day, week, month and agenda views with Tab and open it with Enter. After you save or close it, the focus is on the event again.
+- Popovers and menus: Shift+Tab right after opening stays inside, Arrow Up starts at the last entry, and a closed submenu gives the focus back to its entry. Before, the keyboard went to the page behind.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -898,6 +898,10 @@ export async function mount(container, ctx, args) {
         drawingElement.height = Math.abs(drawingElement.height);
       }
 
+      // Without a length nothing is drawn: a click with the pen makes a dot.
+      const [first, second] = drawingElement.points ?? [];
+      if (first && !second) drawingElement.points?.push({ ...first, x: first.x + 0.01 });
+
       board.elements.push(drawingElement);
       // The next colour is for the next stroke, not for this one.
       if (activeTool !== 'pen' && activeTool !== 'highlighter') selectedIds = [drawingElement.id];

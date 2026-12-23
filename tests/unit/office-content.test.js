@@ -356,4 +356,15 @@ describe('office apps', () => {
     fire('pointermove', 90);
     expect(board().elements.map((el) => el.points.length)).toEqual([2]);
   });
+
+  it('Whiteboard makes a dot with a click of the pen, and the eraser finds it', async () => {
+    await openFile('nexus.whiteboard', 'a.nboard', JSON.stringify({ title: 'A', elements: [] }));
+    const [root, view] = [$('.nx-whiteboard'), $('.nx-whiteboard-viewport')];
+    key(root, 'p');
+    drag(view, [[50, 50]]);
+    expect(board().elements[0].points).toHaveLength(2);
+    key(root, 'e');
+    drag(view, [[50, 50]]);
+    expect(board().elements).toEqual([]);
+  });
 });

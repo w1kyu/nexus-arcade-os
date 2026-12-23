@@ -424,6 +424,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Whiteboard: a new color or width for the pen no longer changes the stroke that you drew before.
 - Whiteboard: hold Space and drag to move the view, as the help says. Ctrl+Shift+Z brings a step back, and Ctrl+A, Ctrl+P and others no longer change the tool.
 - Whiteboard: a click on a zoom button no longer draws below it. In Whiteboard and Mind Map a drag also ends when you let go outside the window.
+- Whiteboard: a click with the pen makes a dot. Before, it made an invisible element that nothing could remove.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -965,7 +965,7 @@ function fireTower(state, tower, target, inRangeCreeps) {
 function applyProjectileHit(state, p, target) {
   if (p.splashRadius) {
     state.burstEvents.push({ x: p.x, y: p.y, radius: p.splashRadius, color: p.color, time: 0.25 });
-    for (const creep of state.creeps) {
+    for (const creep of [...state.creeps]) {
       const d = Math.hypot(creep.x - p.x, creep.y - p.y);
       if (d <= p.splashRadius) {
         const falloff = 1 - d / p.splashRadius;

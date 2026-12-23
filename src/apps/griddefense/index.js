@@ -43,8 +43,6 @@ export async function mount(container, ctx) {
   let selectedBuildType = 'pulse';
   let hoverGx = -1;
   let hoverGy = -1;
-  let animId = 0;
-  let lastTime = performance.now();
 
   // Top Bar HUD
   const creditEl = h('b', {}, String(state.credits));
@@ -161,8 +159,12 @@ export async function mount(container, ctx) {
     }
   }
 
+  /** @type {HTMLButtonElement | null} */
+  let btnUpgrade = null;
+
   function updateSidebar() {
     sidebar.innerHTML = '';
+    btnUpgrade = null;
     const selIdx = state.selectedTowerIndex;
     if (selIdx < 0 || !state.towers[selIdx]) {
       sidebar.append(
@@ -203,7 +205,7 @@ export async function mount(container, ctx) {
       t(`targetModes.${targetModes[tower.targetMode]}`),
     );
 
-    const btnUpgrade = h(
+    btnUpgrade = h(
       'button',
       {
         class: 'nx-btn is-sm is-primary',
@@ -234,7 +236,8 @@ export async function mount(container, ctx) {
     sidebar.append(title, info, btnTarget, btnUpgrade, btnSell);
   }
 
-  function updateUI() {
+  /** Everything that changes while a wave runs. The sidebar is not rebuilt here: that would swallow clicks. */
+  function updateStatus() {
     creditEl.textContent = String(state.credits);
     livesEl.textContent = String(state.lives);
     waveEl.textContent = `${state.waveIndex}/${state.totalWaves}`;
@@ -248,6 +251,12 @@ export async function mount(container, ctx) {
         : t('actions.nextWave');
 
     updateBuildBar();
+    const selected = state.towers[state.selectedTowerIndex];
+    if (selected && btnUpgrade) btnUpgrade.disabled = selected.level >= 3 || state.credits < getUpgradeCost(selected);
+  }
+
+  function updateUI() {
+    updateStatus();
     updateSidebar();
   }
 
@@ -478,18 +487,19 @@ export async function mount(container, ctx) {
     }
   }
 
-  function loop(now) {
-    const dt = Math.min(0.1, (now - lastTime) / 1000);
-    lastTime = now;
+  // ctx.timers pauses the loop while the window is minimized
+  ctx.timers.loop((ms) => {
+    const dt = Math.min(0.1, ms / 1000);
 
     if (!shell.paused && !state.gameOver) {
-      const prevWaveIdx = state.waveIndex;
+      const prevCredits = state.credits;
       const prevLives = state.lives;
 
       stepSimulation(state, dt);
 
-      if (state.waveIndex !== prevWaveIdx || state.lives !== prevLives) {
-        updateUI();
+      // The end of a wave pays a bonus, so it changes the credits too
+      if (state.credits !== prevCredits || state.lives !== prevLives) {
+        updateStatus();
         if (state.waveIndex === 1 && state.spawnQueue.length === 0 && state.creeps.length === 0) {
           ctx.achievements.unlock('griddefense_first_wave');
         }
@@ -519,21 +529,10 @@ export async function mount(container, ctx) {
     }
 
     render();
-    animId = requestAnimationFrame(loop);
-  }
-
-  animId = requestAnimationFrame(loop);
+  });
 
   shell.enablePause({
     onRestart: newGame,
-    onPause: () => {},
-    onResume: () => {
-      lastTime = performance.now();
-    },
-  });
-
-  shell.onDispose(() => {
-    cancelAnimationFrame(animId);
   });
 
   updateUI();

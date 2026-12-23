@@ -4,12 +4,19 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 import { BUILTIN_LEVELS, LEVEL_COLS, LEVEL_ROWS, TILE } from '../../src/apps/runner/logic.js';
 
+const grid = vi.hoisted(() => ({ step: null }));
+vi.mock('../../src/apps/griddefense/logic.js', async (original) => {
+  const logic = await original();
+  return { ...logic, stepSimulation: (state, dt) => (grid.step ?? logic.stepSimulation)(state, dt) };
+});
+
 let system;
 beforeEach(async () => {
   stubBrowserGaps();
   ({ system } = await bootAllApps());
 });
 afterEach(async () => {
+  grid.step = null;
   await system.stop();
   document.body.replaceChildren();
   vi.unstubAllGlobals();
@@ -33,4 +40,17 @@ it('Pixel Runner shows the result of a level once', async () => {
   await vi.waitFor(() => expect(document.querySelector('[data-result]')).not.toBeNull());
   await wait(200);
   expect(document.querySelectorAll('[data-result]')).toHaveLength(1);
+});
+
+it('Grid Defense shows the credits and allows the next wave when a wave ends without a loss', async () => {
+  let ended = false;
+  grid.step = (state) => {
+    state.waveInProgress = !ended;
+    if (ended) state.credits = 777;
+  };
+  await system.lifecycle.launch('nexus.griddefense');
+  await wait(50);
+  ended = true;
+  await vi.waitFor(() => expect(document.body.textContent).toContain('777'));
+  expect(buttons('Start Wave')[0].disabled).toBe(false);
 });

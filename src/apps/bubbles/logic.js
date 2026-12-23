@@ -182,6 +182,14 @@ export function calculateTrajectory(startX, startY, angle, maxBounces = 2) {
 }
 
 /**
+ * The colors in a level, for its bubbles and for the shots
+ * @param {number} levelIndex
+ */
+export function levelColors(levelIndex) {
+  return BUBBLE_COLORS.slice(0, Math.min(4 + Math.floor(levelIndex / 2), 6));
+}
+
+/**
  * Creates level bubble arrangement
  * @param {number} levelIndex
  */
@@ -189,7 +197,7 @@ export function createLevelGrid(levelIndex = 0) {
   /** @type {Map<string, Bubble>} */
   const grid = new Map();
   const numRows = Math.min(6 + levelIndex, 9);
-  const colors = BUBBLE_COLORS.slice(0, Math.min(4 + Math.floor(levelIndex / 2), 6));
+  const colors = levelColors(levelIndex);
 
   for (let r = 0; r < numRows; r++) {
     const maxCols = r % 2 === 1 ? GRID_COLS - 1 : GRID_COLS;

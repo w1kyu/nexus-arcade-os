@@ -91,6 +91,11 @@ export async function mount(container, ctx, args) {
         thinking = false;
         applyMove(result.move);
       };
+      // The worker could not load (offline, blocked): the computer thinks on this thread from now on.
+      worker.onerror = () => {
+        worker = null;
+        fallbackAiMove(requestId);
+      };
       shell.onDispose(() => worker?.terminate());
     }
   } catch {

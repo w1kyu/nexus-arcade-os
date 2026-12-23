@@ -4,7 +4,7 @@
 import { button, h, icon, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { openModal } from '../../ui/overlay.js';
-import { renderMarkdown } from '../../ui/markdown.js';
+import { renderMarkdownInto } from '../../ui/markdown.js';
 import { computeMoodStats, countWords, findOnThisDay, MOOD_META, WRITING_PROMPTS } from './model.js';
 import './styles.css';
 
@@ -386,9 +386,8 @@ export async function mount(root, ctx) {
     );
 
     // Markdown rendered content
-    const rendered = renderMarkdown(entry.content || '_No content_');
     const contentEl = h('div', { class: 'nx-journal-markdown' });
-    contentEl.appendChild(rendered);
+    void renderMarkdownInto(contentEl, entry.content || '_No content_');
 
     // Photos
     const photosEl = h('div', { class: 'nx-journal-photos' });

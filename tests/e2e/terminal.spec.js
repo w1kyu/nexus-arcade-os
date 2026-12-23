@@ -77,7 +77,12 @@ test.describe('terminal', () => {
     const files = page.locator('.nx-windows [data-testid="files"]');
     await expect(files.getByTestId('files-crumbs')).toContainText('demo');
     await expect(files.locator('.nx-files-item', { hasText: 'fruit.txt' })).toBeVisible();
-    await page.locator('.nx-windows .nx-window[data-app="nexus.terminal"]').click({ position: { x: 200, y: 200 } });
+    // The Explorer is in front of the Terminal: the dock brings the Terminal back.
+    await page
+      .locator('.nx-dock')
+      .getByRole('button', { name: /^Terminal/ })
+      .click();
+    await expect(input(page)).toBeFocused();
     await run(page, 'kill nexus.files');
     await expect(files).toHaveCount(0);
 

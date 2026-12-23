@@ -147,6 +147,12 @@ export async function mount(container, ctx, args) {
   for (let n = 1; n <= 9; n++)
     ctx.shortcuts.register(`Alt+${n}`, () => n <= sessions.length && select(n - 1), { allowInInputs: true });
 
+  // The dock and Alt+Tab focus only the window: hand the keyboard to the prompt (not out of a dialog).
+  ctx.events.on('app:focused', (/** @type {{ id: string }} */ { id }) => {
+    const focused = document.activeElement;
+    if (id === ctx.app.instanceId && !root.contains(focused) && focused?.contains(root)) current()?.focus();
+  });
+
   ctx.i18n.onChange(() => {
     tabBar.setAttribute('aria-label', t('tabs'));
     addBtn.setAttribute('aria-label', t('newTab'));

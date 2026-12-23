@@ -78,6 +78,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Paint: Redo keeps every step, New starts without the steps of the old painting, and a click with the bucket or the text tool no longer draws a line afterwards. Present: the presenter view shows the slides again, and an arrow key moves the slide show by one slide. HTTP Client sends the parameters and the Basic login, the snippets show the same request, and New Request empties the form.
 - Terminal: an app that a command opens, such as `code`, stays in front, and a command that ends no longer takes the focus from the window you work in.
 - Code: Ctrl+S in the editor saves the file once, not twice (two versions in Local History).
+- Terminal: after a switch with the dock or Alt+Tab you can type at once. Before, the window was in front but the keys went nowhere.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

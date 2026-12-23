@@ -199,6 +199,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Popovers and menus: Shift+Tab right after opening stays inside, Arrow Up starts at the last entry, and a closed submenu gives the focus back to its entry. Before, the keyboard went to the page behind.
 - Launcher categories, the workspace buttons in the top bar and the tour keep the keyboard focus after a press. Before, it was lost each time.
 - Overview and window switcher: the keyboard focus stays when a window is closed or the workspace changes, and a screen reader reads the chosen window. Before, the focus was lost and the switcher was silent.
+- Lock screen: the keyboard focus stays on it, also after five wrong PINs, and goes back to where it was after unlocking. Before, Shift+Tab could reach the desktop behind it.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

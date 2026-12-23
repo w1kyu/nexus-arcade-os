@@ -7,7 +7,7 @@
 //                      desktop; shortcuts are off until it is unlocked.
 // A profile PIN is a privacy lock for shared devices, not encryption — the screen says so.
 import { identiconSvg } from '../../services/profiles/identicon.js';
-import { h, icon, replace } from '../../ui/dom.js';
+import { focusedElement, h, icon, replace } from '../../ui/dom.js';
 import { trapFocus } from '../../ui/overlay.js';
 import { registerCommand } from '../util.js';
 import './lock.css';
@@ -127,10 +127,10 @@ function unlockForm({ profile, t, verify, onSuccess }) {
     form.classList.add('is-shaking');
     if (attempts >= MAX_ATTEMPTS) {
       error.textContent = t('lock.tooMany', { seconds: COOLDOWN_MS / 1000 });
-      input.disabled = true;
+      input.readOnly = true; // a disabled field would drop the focus
       setTimeout(() => {
         attempts = 0;
-        input.disabled = false;
+        input.readOnly = false;
         submit.disabled = false;
         error.textContent = '';
         input.focus();
@@ -185,14 +185,13 @@ export async function loginScreen({ parent, kernel }) {
         h('h1', { class: 'nx-visually-hidden', text: t('lock.title') }),
         h(
           'div',
-          { class: 'nx-lock-profiles', role: 'list' },
+          { class: 'nx-lock-profiles' },
           ...list.map((p) =>
             h(
               'button',
               {
                 class: 'nx-lock-profile',
                 type: 'button',
-                role: 'listitem',
                 onclick: () => choose(p),
                 dataset: { profile: p.id },
               },
@@ -325,10 +324,12 @@ export function createLockScreen(shell) {
     );
     screen = h(
       'div',
-      { class: 'nx-lock', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('lock.title') },
+      // tabindex: a click on the background keeps the focus in here, so Shift+Tab cannot leave the screen.
+      { class: 'nx-lock', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('lock.title'), tabindex: '-1' },
       time.el,
       panel,
     );
+    const previousFocus = focusedElement();
     document.body.append(screen);
     trapFocus(screen);
     const unlock = () => {
@@ -338,6 +339,7 @@ export function createLockScreen(shell) {
       setTimeout(() => el?.remove(), 300);
       screen = null;
       sys.shortcuts.setEnabled(true, 'lock');
+      previousFocus?.focus?.({ preventScroll: true });
       resetIdle();
     };
     if (profile.locked) {

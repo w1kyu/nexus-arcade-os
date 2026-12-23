@@ -1,7 +1,7 @@
 // @ts-check
 // Timetable "Now & Next" desktop widget
 import { button, h, replace } from '../../ui/dom.js';
-import { computeNowAndNext, weekTypeFor } from './model.js';
+import { activeCourses, computeNowAndNext, weekTypeFor } from './model.js';
 
 /** @typedef {import('./model.js').Course} Course */
 
@@ -12,10 +12,8 @@ const withRoom = (/** @type {Course} */ c) => (c.room ? `${c.name} (${c.room})` 
  * @param {import('../../kernel/types').WidgetContext} ctx
  */
 export async function mount(root, ctx) {
-  const coursesCol = /** @type {import('../../kernel/types').Collection<Course>} */ (ctx.storage.collection('courses'));
-
   async function render() {
-    const courses = await coursesCol.all();
+    const courses = await activeCourses(ctx);
     const currentWeekType = weekTypeFor(ctx);
     const { current, next, minutesToNext } = computeNowAndNext(courses, new Date(), currentWeekType);
 
@@ -61,6 +59,6 @@ export async function mount(root, ctx) {
     );
   }
 
-  coursesCol.onChange(() => void render());
+  for (const name of ['courses', 'semesters']) ctx.storage.collection(name).onChange(() => void render());
   await render();
 }

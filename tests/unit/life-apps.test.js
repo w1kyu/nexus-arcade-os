@@ -822,6 +822,63 @@ it('Timetable: the command, the course dialog and the study links', async () => 
   expect(openNote).toHaveBeenCalled();
 });
 
+it('Timetable: a semester has its own courses, and the attendance is shown', async () => {
+  await open('timetable');
+  await vi.waitFor(() => expect(host.querySelectorAll('.nx-tt-card').length).toBeGreaterThan(0));
+  const { terminal } = await import('../../src/apps/timetable/index.js');
+  const list = async () => {
+    let printed = '';
+    const out = (/** @type {string} */ text) => (printed += text);
+    await terminal.timetable(ctx, /** @type {any} */ ({ args: ['list'], out, err: out }));
+    return printed;
+  };
+  expect(await list()).toContain('Operating Systems');
+
+  await click('New Semester');
+  await fill(0, 'Summer');
+  await fill(1, '2027-04-01');
+  await fill(2, '2027-09-30');
+  await save();
+  await vi.waitFor(() => expect(host.textContent).toContain('No courses'));
+  await click('New Course');
+  await fill(0, 'Networks');
+  await save();
+  const card = () => /** @type {HTMLElement} */ (host.querySelector('.nx-tt-card'));
+  await vi.waitFor(() => expect(card()?.textContent).toContain('Networks'));
+  expect(host.querySelector('.nx-tt-now-next-bar')?.textContent).toContain('Networks');
+  expect(await list()).toContain('Networks');
+  expect(await list()).not.toContain('Operating Systems');
+  await close();
+  await open('timetable'); // the chosen semester stays
+  await vi.waitFor(() => expect(card()?.textContent).toContain('Networks'));
+
+  const confirm = vi.fn(() => true);
+  vi.stubGlobal('confirm', confirm);
+  const entries = () => lastModal().querySelectorAll('li');
+  card().click();
+  await click('Attended', lastModal);
+  await vi.waitFor(() => expect(entries()).toHaveLength(1));
+  await click('Close', lastModal);
+  await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
+  card().click();
+  await vi.waitFor(() => expect(entries()[0]?.textContent).toContain('Attended'));
+  await click('Delete Entry', () => entries()[0]);
+  await vi.waitFor(async () => expect(await all('attendance')).toEqual([]));
+  expect(confirm).toHaveBeenCalledTimes(1);
+  await click('Cancelled', lastModal);
+  await vi.waitFor(async () => expect(await all('attendance')).toHaveLength(1));
+  await click('Close', lastModal);
+  await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
+
+  await click('Edit Semester');
+  await click('Delete Semester', lastModal);
+  await vi.waitFor(() => expect(host.textContent).toContain('Operating Systems'));
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(await all('semesters')).toMatchObject([{ active: true }]);
+  expect((await all('courses')).some((c) => c.name === 'Networks')).toBe(false);
+  expect(await all('attendance')).toEqual([]);
+});
+
 it('Timetable: a course in week B is in every second week of the Calendar', async () => {
   await open('timetable');
   const [course, ...rest] = await all('courses');

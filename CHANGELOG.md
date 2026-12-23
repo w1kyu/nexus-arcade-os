@@ -137,6 +137,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Search shows the results of an app again as soon as you turn the app on in App Center, and hides them when you turn it off. Before, both needed a reload.
 - Notification center: the action buttons of a notification show only while they work. Before, they stayed after a reload and did nothing. The keyboard focus also stays in the list and on the quick tiles when they are drawn again.
 - Dock and System Monitor: a refresh no longer swallows a click, and in the Dock the keyboard focus stays on its button. Before, both were lost when a window changed at that moment.
+- Timetable: week A and week B change on Monday. Before, they changed on Thursday, so Monday to Wednesday showed the courses of the wrong week.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

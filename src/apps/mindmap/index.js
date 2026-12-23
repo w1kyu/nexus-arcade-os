@@ -993,7 +993,7 @@ export async function mount(container, ctx, args) {
 
   function exportSvgFile() {
     const layout = computeLayout(mapData.root, mapData.layout);
-    const svgStr = exportMindmapToSvg(layout);
+    const svgStr = exportMindmapToSvg(layout, mapData.layout);
     downloadFile(`${mapData.title}.svg`, svgStr, 'image/svg+xml');
   }
 

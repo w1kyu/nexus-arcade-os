@@ -417,6 +417,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Diff: old Windows text files (no UTF-8) show their umlauts. Before, two different umlauts counted as equal.
 - Mind Map: a Markdown file keeps its text when you open and save it. Before, headings, paragraphs and code were lost, lists with tabs became flat, and notes changed with each save.
 - Mind Map: Undo also takes back a title and a layout, Ctrl+Shift+Z brings a step back, and after Undo you can add topics again. The layout list shows the layout of the map that you open.
+- Mind Map: the SVG of an org chart connects the topics as the screen does.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

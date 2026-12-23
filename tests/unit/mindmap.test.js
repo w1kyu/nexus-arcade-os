@@ -193,6 +193,15 @@ describe('Nexus Mind Map Model', () => {
   });
 
   describe('SVG Export', () => {
+    it('connects an org chart from the lower edge of a topic to the upper edge of the next', () => {
+      const map = createMindmap('Boss', 'org');
+      const layout = computeLayout(map.root, 'org');
+      const [child] = layout.children;
+      const svg = exportMindmapToSvg(layout, 'org');
+      expect(svg).toContain(`M ${layout.x + layout.width / 2} ${layout.y + layout.height} C`);
+      expect(svg).toContain(`${child.x + child.width / 2} ${child.y}"`);
+    });
+
     it('generates valid SVG graphic with connection paths and node rects', () => {
       const map = createMindmap('Brainstorming');
       const layout = computeLayout(map.root, 'right');

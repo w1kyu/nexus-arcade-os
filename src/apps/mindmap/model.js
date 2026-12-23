@@ -518,9 +518,10 @@ export function importFromMarkdown(markdown) {
 /**
  * Export layout tree to SVG.
  * @param {LayoutNode} rootLayout
+ * @param {LayoutMode} [mode]
  * @returns {string}
  */
-export function exportMindmapToSvg(rootLayout) {
+export function exportMindmapToSvg(rootLayout, mode = 'right') {
   /** @type {LayoutNode[]} */
   const allNodes = [];
   function collect(n) {
@@ -552,12 +553,18 @@ export function exportMindmapToSvg(rootLayout) {
   allNodes.forEach((n) => {
     if (n.parent) {
       const p = n.parent;
-      const x1 = p.x + p.width;
-      const y1 = p.y + p.height / 2;
-      const x2 = n.x;
-      const y2 = n.y + n.height / 2;
-      const midX = (x1 + x2) / 2;
-      curvesSvg += `<path d="M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}" fill="none" stroke="${n.color}" stroke-width="2.5" />\n`;
+      if (mode === 'org') {
+        const [px, py, x] = [p.x + p.width / 2, p.y + p.height, n.x + n.width / 2];
+        const midY = (py + n.y) / 2;
+        curvesSvg += `<path d="M ${px} ${py} C ${px} ${midY}, ${x} ${midY}, ${x} ${n.y}" fill="none" stroke="${n.color}" stroke-width="2.5" />\n`;
+      } else {
+        const x1 = p.x + p.width;
+        const y1 = p.y + p.height / 2;
+        const x2 = n.x;
+        const y2 = n.y + n.height / 2;
+        const midX = (x1 + x2) / 2;
+        curvesSvg += `<path d="M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}" fill="none" stroke="${n.color}" stroke-width="2.5" />\n`;
+      }
     }
 
     nodesSvg += `<g>

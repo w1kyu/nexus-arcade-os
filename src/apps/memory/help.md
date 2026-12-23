@@ -2,6 +2,8 @@
 
 Train working memory and recognition speed by flipping cards to match pairs.
 
+With the keyboard, Tab moves between the cards and Enter or Space flips one.
+
 ## Scoring & Combos
 
 - **Matches**: Each match awards 100 points multiplied by your active combo streak.

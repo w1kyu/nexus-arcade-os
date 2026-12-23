@@ -74,6 +74,42 @@ describe('Calendar', () => {
   });
 });
 
+describe('Calendar reminders', () => {
+  const field = (label) =>
+    [...host.querySelectorAll('.nx-field')].find((f) => f.firstChild.textContent === label).querySelector('input');
+  /** The times of the reminder jobs that are set. */
+  const times = async () => (await ctx.scheduler.list()).map((job) => new Date(job.nextAt).toTimeString().slice(0, 5));
+  /** Opens the form of an event. */
+  async function open() {
+    const id = await system.lifecycle.launch('nexus.calendar', { selectEventId: 'exam' });
+    await vi.waitFor(() => expect(button('Save')).toBeTruthy());
+    return id;
+  }
+
+  it('follow an event that is saved, moved and deleted', async () => {
+    let id = await system.lifecycle.launch('nexus.calendar');
+    const [sample] = (await all('events')).filter((e) => !e.recurrence); // tomorrow
+    await ctx.storage.collection('events').put({ ...sample, id: 'exam', startTime: '14:00', reminders: [15] });
+    await system.lifecycle.close(id, { force: true });
+
+    id = await open();
+    button('Save').click();
+    await vi.waitFor(async () => expect(await times()).toEqual(['13:45']));
+    await system.lifecycle.close(id, { force: true });
+
+    id = await open();
+    field('Start time').value = '00:30';
+    button('Save').click();
+    await vi.waitFor(async () => expect(await times()).toEqual(['00:15']));
+    await system.lifecycle.close(id, { force: true });
+
+    await open();
+    answer('confirm', true);
+    button('Delete').click();
+    await vi.waitFor(async () => expect(await times()).toEqual([]));
+  });
+});
+
 describe('Tasks', () => {
   const nav = (name) =>
     /** @type {HTMLElement} */ (

@@ -4,6 +4,7 @@
 import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, icon, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
+import { notStored } from '../../ui/import.js';
 import { openModal } from '../../ui/overlay.js';
 import {
   computeAccountBalances,
@@ -932,12 +933,18 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (!csvText.trim()) return false;
-            const imported = parseTransactionsCsv(csvText, { dateCol: dCol, amountCol: aCol, descCol }, targetAcc);
+            const rows = parseTransactionsCsv(csvText, { dateCol: dCol, amountCol: aCol, descCol }, targetAcc);
+            // Not the category: a person sorts the imported rows into categories.
+            const imported = notStored(rows, await transCol.all(), (t) =>
+              JSON.stringify([t.accountId, t.date, t.type, t.amount, t.note ?? '']),
+            );
             for (const t of imported) {
               await transCol.put(t);
             }
-            ctx.notify({ title: ctx.i18n.t('csvImport'), body: ctx.i18n.t('csvImported', { count: imported.length }) });
-            return imported.length > 0;
+            const skipped = rows.length - imported.length;
+            const body = ctx.i18n.t('csvImported', { count: imported.length, skipped });
+            ctx.notify({ title: ctx.i18n.t('csvImport'), body });
+            return rows.length > 0;
           },
         },
       ],

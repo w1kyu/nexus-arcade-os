@@ -26,5 +26,5 @@
   "titlePlaceholder": "Page title",
   "collectionPlaceholder": "e.g. Study, Dev, Reading",
   "importPlaceholder": "Paste the content of a bookmarks HTML file here",
-  "imported": "{count} bookmarks imported."
+  "imported": "{count} bookmarks imported. Already there: {skipped}."
 }

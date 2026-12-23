@@ -3,6 +3,7 @@
 // read/unread states, and standard Netscape Bookmarks HTML import/export.
 import { button, h, icon, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
+import { notStored } from '../../ui/import.js';
 import { openModal } from '../../ui/overlay.js';
 import { exportNetscapeBookmarksHtml, getLetterAvatar, linkFor, parseNetscapeBookmarksHtml } from './model.js';
 import './styles.css';
@@ -428,12 +429,15 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (!htmlText.trim()) return false;
-            const imported = parseNetscapeBookmarksHtml(htmlText);
+            const links = parseNetscapeBookmarksHtml(htmlText);
+            const imported = notStored(links, await col.all(), (b) => b.url);
             for (const b of imported) {
               await col.put(b);
             }
-            ctx.notify({ title: ctx.i18n.t('appTitle'), body: ctx.i18n.t('imported', { count: imported.length }) });
-            return imported.length > 0;
+            const skipped = links.length - imported.length;
+            const body = ctx.i18n.t('imported', { count: imported.length, skipped });
+            ctx.notify({ title: ctx.i18n.t('appTitle'), body });
+            return links.length > 0;
           },
         },
       ],

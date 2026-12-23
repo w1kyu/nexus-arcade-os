@@ -108,6 +108,46 @@ it('Bookmarks: the dialog makes and edits a bookmark', async () => {
   await vi.waitFor(async () => expect(await all('bookmarks')).toMatchObject([{ title: 'Example' }]));
 });
 
+it('Budget: importing the same CSV again adds only the new rows', async () => {
+  await open('budget');
+  await click('New Account');
+  await fill(0, 'Giro');
+  await save();
+  await vi.waitFor(() => expect(host.textContent).toContain('Giro'));
+  const importCsv = async (/** @type {string[]} */ ...rows) => {
+    await click('Import Bank CSV');
+    await fill(1, ['Date;Amount;Text', ...rows].join('\n'));
+    await click('Import Bank CSV', lastModal);
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
+  };
+  // Two equal payments on one day are two payments.
+  const rows = ['05.11.2026;-2,50;Coffee', '05.11.2026;-2,50;Coffee', '06.11.2026;-9,00;Book'];
+  await importCsv(...rows);
+  expect(await all('transactions')).toHaveLength(3);
+  const book = (await all('transactions')).find((x) => x.note === 'Book');
+  await ctx.storage.collection('transactions').put({ ...book, category: 'Study' });
+  await importCsv(...rows);
+  expect(await all('transactions')).toHaveLength(3);
+  await importCsv(...rows, '07.11.2026;-1,00;Bread');
+  expect(await all('transactions')).toHaveLength(4);
+});
+
+it('Bookmarks: importing the same file again adds only the new links', async () => {
+  await open('bookmarks');
+  const importHtml = async (/** @type {string[]} */ ...urls) => {
+    await click('Import HTML Bookmarks');
+    await fill(0, `<DL>${urls.map((url) => `<DT><A HREF="${url}">x</A>`).join('')}</DL>`);
+    await click('Import HTML Bookmarks', lastModal);
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
+  };
+  const before = (await all('bookmarks')).length;
+  await importHtml('https://a.example/', 'https://b.example/');
+  await importHtml('https://a.example/', 'https://b.example/');
+  expect(await all('bookmarks')).toHaveLength(before + 2);
+  await importHtml('https://a.example/', 'https://c.example/');
+  expect(await all('bookmarks')).toHaveLength(before + 3);
+});
+
 it('Exams and Flashcards: the edit dialog opens and changes the item', async () => {
   await open('exams');
   const before = (await all('exams')).length;

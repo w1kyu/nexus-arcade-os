@@ -26,5 +26,5 @@
   "titlePlaceholder": "Titel der Seite",
   "collectionPlaceholder": "z. B. Studium, Technik, Lesen",
   "importPlaceholder": "Inhalt einer Lesezeichen-HTML-Datei hier einfügen",
-  "imported": "{count} Lesezeichen importiert."
+  "imported": "{count} Lesezeichen importiert. Schon vorhanden: {skipped}."
 }

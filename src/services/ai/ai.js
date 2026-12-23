@@ -375,8 +375,8 @@ export function createAi({ bus, store, network, log, t = (key) => key }) {
         totalLatencyMs += result.stats?.latencyMs || 0;
         void saveStats();
 
-        networkTracker?.done({ status: 200 });
         if (!result.text && !result.toolCalls?.length && !options.signal?.aborted) throw new Error(t('ai.emptyAnswer'));
+        networkTracker?.done({ status: 200 });
         return result;
       } catch (err) {
         const error = /** @type {Error} */ (err);

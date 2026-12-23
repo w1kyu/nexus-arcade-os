@@ -18,6 +18,7 @@
   },
   "status": {
     "cleared": "Board Cleared! Victory!",
-    "noMoves": "No more matches available. Try shuffling!"
+    "noMoves": "No more matches available. Try shuffling!",
+    "shuffled": "Tiles reshuffled!"
   }
 }

@@ -187,6 +187,19 @@ describe('Nonogram', () => {
   });
 });
 
+it('the pause menu shuts off the game behind it, and Resume gives the focus back', async () => {
+  await system.lifecycle.launch('nexus.mahjong');
+  const hint = document.querySelector('[data-testid="mahjong-hint"]');
+  hint.focus();
+  hint.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  const resume = document.querySelector('[data-testid="game-resume"]');
+  expect(hint.closest('[inert]')).not.toBeNull();
+  expect(resume.closest('[inert]')).toBeNull();
+  resume.click();
+  expect(hint.closest('[inert]')).toBeNull();
+  expect(document.activeElement).toBe(hint);
+});
+
 it('Battleships asks before it ends a battle', async () => {
   await system.lifecycle.launch('nexus.battleships');
   const button = (id) => document.querySelector(`[data-testid="bs-${id}"]`);

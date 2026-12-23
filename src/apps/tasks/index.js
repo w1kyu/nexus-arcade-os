@@ -890,10 +890,8 @@ export async function mount(container, ctx, args = {}) {
           const taskId = e.dataTransfer?.getData('text/x-nexus-task-id');
           const item = tasks.find((x) => x.id === taskId);
           if (!item) return;
-          if (col.id === 'done' && !item.completed) return void toggleTaskComplete(item);
-          item.status = col.id;
-          item.completed = col.id === 'done';
-          item.completedAt = item.completed ? Date.now() : null;
+          if (col.id === 'done') return item.completed ? undefined : void toggleTaskComplete(item);
+          Object.assign(item, { status: col.id, completed: false, completedAt: null });
           await saveTask(item);
           renderSidebar();
           renderBody();

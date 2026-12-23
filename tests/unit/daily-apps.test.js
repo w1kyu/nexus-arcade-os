@@ -139,12 +139,12 @@ describe('Calendar', () => {
 
     save.mockResolvedValue(`${ctx.fs.home}`); // a folder cannot be written as a file
     await click();
-    expect(alert).toHaveBeenCalledWith(expect.stringContaining('could not be saved'));
+    await vi.waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringContaining('could not be saved')));
     expect(download).not.toHaveBeenCalled();
 
     save.mockResolvedValue(`${ctx.fs.home}/my.ics`);
     await click();
-    expect(download).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(download).toHaveBeenCalledTimes(1));
     expect(await ctx.fs.readText(`${ctx.fs.home}/my.ics`)).toContain('BEGIN:VEVENT');
   });
 

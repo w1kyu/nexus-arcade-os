@@ -2,6 +2,8 @@
 // What a user does every day in Calendar, Tasks, Calculator, Focus, Habits and Journal.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { addDays, expandEventsInRange } from '../../src/apps/calendar/model.js';
+import { occurrencesBetween } from '../../src/services/scheduler/recurrence.js';
 import { formatLocalDate } from '../../src/ui/dates.js';
 
 let system;
@@ -93,6 +95,13 @@ describe('Calendar', () => {
     );
     expect((await ctx.storage.collection('events').get('course')).recurrence).toEqual(recurrence);
   });
+
+  it('survives a change of the events while it still starts', async () => {
+    const wait = () => new Promise((r) => setTimeout(r, 400));
+    vi.spyOn(system.scheduler, 'list').mockImplementation(async () => (await wait(), []));
+    await system.lifecycle.launch('nexus.calendar'); // the first start stores the sample events
+    expect(host.querySelector('.nx-cal-body').childElementCount).toBe(1);
+  });
 });
 
 describe('Calendar reminders', () => {
@@ -127,6 +136,63 @@ describe('Calendar reminders', () => {
     await open();
     answer('confirm', true);
     button('Delete').click();
+    await vi.waitFor(async () => expect(await times()).toEqual([]));
+  });
+
+  it('ring for each occurrence of a repeating event, also of one made with an earlier version', async () => {
+    const id = await system.lifecycle.launch('nexus.calendar');
+    const sample = (await all('events')).find((e) => e.recurrence);
+    const day = (n) => formatLocalDate(addDays(new Date(), n));
+    const base = { ...sample, startDate: day(1), endDate: day(1), startTime: '14:00', reminders: [15], updatedAt: 1 };
+    const lastYear = new Date().getFullYear() - 1;
+    const events = [
+      { ...base, title: 'gym', exdates: [day(8)], overrides: { [day(22)]: { startTime: '16:00' } } },
+      { ...base, title: 'course', recurrence: { freq: 'weekly', interval: 2, byDay: ['MO', 'WE'], count: 9 } },
+      { ...base, title: 'pills', recurrence: { freq: 'daily', interval: 3, until: day(40) }, reminders: [1440] },
+      ...[`${lastYear}-01-31`, `${lastYear}-01-15`, `${lastYear}-05-01`].map((date) => ({
+        ...base,
+        title: `rent ${date}`,
+        startDate: date,
+        endDate: date,
+        recurrence: { freq: 'monthly' },
+        reminders: [1440],
+      })),
+    ].map((event) => ({ ...event, id: event.title }));
+    for (const event of events) await ctx.storage.collection('events').put(event);
+    await system.lifecycle.close(id, { force: true });
+    await system.lifecycle.launch('nexus.calendar');
+
+    const now = Date.now();
+    const jobs = await ctx.scheduler.list();
+    for (const event of events) {
+      const rings = jobs
+        .filter((job) => job.title === event.title)
+        .flatMap((job) => occurrencesBetween(job.rule ?? { freq: 'once' }, job.at, now, now + 400 * 864e5));
+      const expected = expandEventsInRange([event], day(0), day(402))
+        .map((o) => new Date(`${o.startDate}T${o.startTime}`))
+        .map((at) => at.setMinutes(at.getMinutes() - event.reminders[0]))
+        .filter((at) => at > now && at <= now + 400 * 864e5);
+      expect(rings.sort((a, b) => a - b).map((at) => new Date(at).toString())).toEqual(
+        expected.map((at) => new Date(at).toString()),
+      );
+    }
+    expect(jobs.find((job) => job.title === 'pills').body).toMatch(/^tomorrow 14:00/);
+    expect(jobs.length).toBeLessThan(60);
+    expect(jobs.map((job) => job.title)).not.toContain(sample.title); // a new user did not ask for it
+  });
+
+  it('stop when a new import of the event has no reminder', async () => {
+    const file = (alarm) =>
+      `BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:exam\nSUMMARY:Exam\nDTSTART:20990406T100000\nDTEND:20990406T110000\n${alarm}END:VEVENT\nEND:VCALENDAR`;
+    const id = await system.lifecycle.launch('nexus.calendar');
+    const path = `${ctx.fs.home}/exam.ics`;
+    await ctx.fs.writeFile(path, file('BEGIN:VALARM\nTRIGGER:-PT15M\nEND:VALARM\n'));
+    await system.lifecycle.close(id, { force: true });
+    const second = await system.lifecycle.launch('nexus.calendar', { intent: { path } });
+    await vi.waitFor(async () => expect(await times()).toEqual(['09:45']));
+    await ctx.fs.writeFile(path, file(''));
+    await system.lifecycle.close(second, { force: true });
+    await system.lifecycle.launch('nexus.calendar', { intent: { path } });
     await vi.waitFor(async () => expect(await times()).toEqual([]));
   });
 });

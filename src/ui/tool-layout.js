@@ -3,8 +3,58 @@ import { h, icon } from './dom.js';
 import { createAppFrame } from './frame/app-frame.js';
 import './tool-layout.css';
 
+const TEXTS = {
+  en: {
+    input: 'Input',
+    output: 'Output',
+    inputHint: 'Enter input here...',
+    outputHint: 'Output will appear here...',
+    recent: 'Recent Inputs',
+    clearTitle: 'Clear input',
+    clear: 'Clear',
+    pasteTitle: 'Paste from clipboard',
+    paste: 'Paste',
+    copyTitle: 'Copy output to clipboard',
+    copy: 'Copy',
+    copied: 'Copied to clipboard!',
+    downloadTitle: 'Download output',
+    download: 'Download',
+    swapTitle: 'Swap input and output',
+    swap: 'Swap',
+    layoutTitle: 'Toggle layout (side-by-side / stacked)',
+    historyTitle: 'History of recent inputs',
+    noHistory: 'No history yet',
+    chars: 'chars',
+    lines: 'lines',
+  },
+  de: {
+    input: 'Eingabe',
+    output: 'Ausgabe',
+    inputHint: 'Text hier eingeben…',
+    outputHint: 'Hier erscheint die Ausgabe…',
+    recent: 'Letzte Eingaben',
+    clearTitle: 'Eingabe leeren',
+    clear: 'Leeren',
+    pasteTitle: 'Aus der Zwischenablage einfügen',
+    paste: 'Einfügen',
+    copyTitle: 'Ausgabe in die Zwischenablage kopieren',
+    copy: 'Kopieren',
+    copied: 'In die Zwischenablage kopiert!',
+    downloadTitle: 'Ausgabe herunterladen',
+    download: 'Herunterladen',
+    swapTitle: 'Ausgabe als Eingabe verwenden',
+    swap: 'Tauschen',
+    layoutTitle: 'Anordnung wechseln (nebeneinander / übereinander)',
+    historyTitle: 'Verlauf der letzten Eingaben',
+    noHistory: 'Noch kein Verlauf',
+    chars: 'Zeichen',
+    lines: 'Zeilen',
+  },
+};
+
 /**
  * @typedef {object} ToolLayoutOptions
+ * @property {string} [locale] 'en' | 'de'
  * @property {string} [title]
  * @property {string} [iconName]
  * @property {string} [inputTitle]
@@ -27,6 +77,7 @@ import './tool-layout.css';
  * @param {ToolLayoutOptions} opts
  */
 export function createToolLayout(opts) {
+  const text = opts.locale === 'de' ? TEXTS.de : TEXTS.en;
   // 1. Header: the app frame's toolbar.
   const header = h('div', { class: 'nx-toolbar nx-tool-header', role: 'toolbar', 'aria-label': opts.title || '' });
   const titleEl = h(
@@ -58,7 +109,7 @@ export function createToolLayout(opts) {
   const inputHeader = h(
     'div',
     { class: 'nx-tool-pane-header' },
-    h('div', { class: 'nx-tool-pane-title' }, icon('edit', { size: 14 }), opts.inputTitle || 'Input'),
+    h('div', { class: 'nx-tool-pane-title' }, icon('edit', { size: 14 }), opts.inputTitle || text.input),
     inputStats,
     inputActions,
   );
@@ -67,7 +118,7 @@ export function createToolLayout(opts) {
   /** @type {HTMLTextAreaElement} */
   const inputTextarea = h('textarea', {
     class: 'nx-tool-textarea',
-    placeholder: opts.inputPlaceholder || 'Enter input here...',
+    placeholder: opts.inputPlaceholder || text.inputHint,
     spellcheck: 'false',
   });
 
@@ -85,7 +136,7 @@ export function createToolLayout(opts) {
   const outputHeader = h(
     'div',
     { class: 'nx-tool-pane-header' },
-    h('div', { class: 'nx-tool-pane-title' }, icon('terminal', { size: 14 }), opts.outputTitle || 'Output'),
+    h('div', { class: 'nx-tool-pane-title' }, icon('terminal', { size: 14 }), opts.outputTitle || text.output),
     outputStats,
     outputActions,
   );
@@ -94,7 +145,7 @@ export function createToolLayout(opts) {
   /** @type {HTMLTextAreaElement} */
   const outputTextarea = h('textarea', {
     class: 'nx-tool-textarea',
-    placeholder: opts.outputPlaceholder || 'Output will appear here...',
+    placeholder: opts.outputPlaceholder || text.outputHint,
     readonly: 'true',
     spellcheck: 'false',
   });
@@ -120,7 +171,7 @@ export function createToolLayout(opts) {
   const historyHeader = h(
     'div',
     { class: 'nx-tool-pane-header' },
-    h('div', { class: 'nx-tool-pane-title' }, icon('clock', { size: 14 }), 'Recent Inputs'),
+    h('div', { class: 'nx-tool-pane-title' }, icon('clock', { size: 14 }), text.recent),
   );
   const historyList = h('ul', { class: 'nx-tool-history-list' });
   historyDrawer.append(historyHeader, historyList);
@@ -128,6 +179,7 @@ export function createToolLayout(opts) {
 
   // A tool is an app frame: toolbar, content (options + panes), status line.
   const frame = createAppFrame({
+    locale: opts.locale,
     label: opts.title || '',
     toolbar: header,
     content: h('div', { class: 'nx-tool-body' }, optionsBar, panes),
@@ -139,9 +191,9 @@ export function createToolLayout(opts) {
   // Buttons & standard actions
   const clearBtn = h(
     'button',
-    { class: 'nx-btn is-sm is-ghost', title: 'Clear input' },
+    { class: 'nx-btn is-sm is-ghost', title: text.clearTitle },
     icon('trash', { size: 14 }),
-    'Clear',
+    text.clear,
   );
   clearBtn.addEventListener('click', () => {
     inputTextarea.value = '';
@@ -152,18 +204,18 @@ export function createToolLayout(opts) {
 
   const pasteBtn = h(
     'button',
-    { class: 'nx-btn is-sm is-ghost', title: 'Paste from clipboard' },
+    { class: 'nx-btn is-sm is-ghost', title: text.pasteTitle },
     icon('clipboard', { size: 14 }),
-    'Paste',
+    text.paste,
   );
   pasteBtn.addEventListener('click', async () => {
     try {
-      const text = await navigator.clipboard.readText();
-      if (text) {
-        inputTextarea.value = text;
+      const pasted = await navigator.clipboard.readText();
+      if (pasted) {
+        inputTextarea.value = pasted;
         updateStats();
-        recordHistory(text);
-        opts.onInput?.(text);
+        recordHistory(pasted);
+        opts.onInput?.(pasted);
       }
     } catch {
       // ignore
@@ -173,16 +225,16 @@ export function createToolLayout(opts) {
 
   const copyBtn = h(
     'button',
-    { class: 'nx-btn is-sm is-ghost', title: 'Copy output to clipboard' },
+    { class: 'nx-btn is-sm is-ghost', title: text.copyTitle },
     icon('copy', { size: 14 }),
-    'Copy',
+    text.copy,
   );
   copyBtn.addEventListener('click', async () => {
-    const text = outputTextarea.value;
-    if (!text) return;
+    const output = outputTextarea.value;
+    if (!output) return;
     try {
-      await navigator.clipboard.writeText(text);
-      setStatus('Copied to clipboard!', 'success', 2000);
+      await navigator.clipboard.writeText(output);
+      setStatus(text.copied, 'success', 2000);
     } catch {
       // fallback
     }
@@ -191,14 +243,14 @@ export function createToolLayout(opts) {
 
   const downloadBtn = h(
     'button',
-    { class: 'nx-btn is-sm is-ghost', title: 'Download output' },
+    { class: 'nx-btn is-sm is-ghost', title: text.downloadTitle },
     icon('download', { size: 14 }),
-    'Download',
+    text.download,
   );
   downloadBtn.addEventListener('click', () => {
-    const text = outputTextarea.value;
-    if (!text) return;
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const output = outputTextarea.value;
+    if (!output) return;
+    const blob = new Blob([output], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -211,9 +263,9 @@ export function createToolLayout(opts) {
   if (opts.allowSwap) {
     const swapBtn = h(
       'button',
-      { class: 'nx-btn is-sm is-ghost', title: 'Swap input and output' },
+      { class: 'nx-btn is-sm is-ghost', title: text.swapTitle },
       icon('arrow-left', { size: 14 }),
-      'Swap',
+      text.swap,
     );
     swapBtn.addEventListener('click', () => {
       const temp = outputTextarea.value;
@@ -228,7 +280,7 @@ export function createToolLayout(opts) {
   let isStacked = false;
   const layoutBtn = h(
     'button',
-    { class: 'nx-btn is-sm is-ghost', title: 'Toggle layout (side-by-side / stacked)' },
+    { class: 'nx-btn is-sm is-ghost', title: text.layoutTitle },
     icon('layout-split', { size: 14 }),
   );
   layoutBtn.addEventListener('click', () => {
@@ -241,7 +293,7 @@ export function createToolLayout(opts) {
   const historyItems = /** @type {string[]} */ ([]);
   const historyBtn = h(
     'button',
-    { class: 'nx-btn is-sm is-ghost', title: 'History of recent inputs' },
+    { class: 'nx-btn is-sm is-ghost', title: text.historyTitle },
     icon('clock', { size: 14 }),
   );
   historyBtn.addEventListener('click', () => {
@@ -261,7 +313,7 @@ export function createToolLayout(opts) {
   function renderHistory() {
     historyList.replaceChildren();
     if (historyItems.length === 0) {
-      historyList.append(h('li', { style: 'padding: 8px; color: var(--text-3); font-size: 11px;' }, 'No history yet'));
+      historyList.append(h('li', { style: 'padding: 8px; color: var(--text-3); font-size: 11px;' }, text.noHistory));
       return;
     }
     for (const item of historyItems) {
@@ -278,9 +330,9 @@ export function createToolLayout(opts) {
 
   function updateStats() {
     const inVal = inputTextarea.value;
-    inputStats.textContent = `${inVal.length} chars, ${inVal ? inVal.split('\n').length : 0} lines`;
+    inputStats.textContent = `${inVal.length} ${text.chars}, ${inVal ? inVal.split('\n').length : 0} ${text.lines}`;
     const outVal = outputTextarea.value;
-    outputStats.textContent = `${outVal.length} chars, ${outVal ? outVal.split('\n').length : 0} lines`;
+    outputStats.textContent = `${outVal.length} ${text.chars}, ${outVal ? outVal.split('\n').length : 0} ${text.lines}`;
   }
 
   inputTextarea.addEventListener('input', () => {

@@ -44,9 +44,9 @@ export async function mount(container, ctx) {
   sidebar.append(sidebarHeader, requestsList);
 
   const savedRequests = [
-    { id: '1', name: 'Get Todo Item', method: 'GET', url: '{{baseUrl}}/todos/1' },
-    { id: '2', name: 'List Users', method: 'GET', url: '{{baseUrl}}/users' },
-    { id: '3', name: 'Create Post', method: 'POST', url: '{{baseUrl}}/posts' },
+    { id: '1', name: t('samples.todo'), method: 'GET', url: '{{baseUrl}}/todos/1' },
+    { id: '2', name: t('samples.users'), method: 'GET', url: '{{baseUrl}}/users' },
+    { id: '3', name: t('samples.post'), method: 'POST', url: '{{baseUrl}}/posts' },
   ];
 
   function renderSavedRequests() {
@@ -157,7 +157,7 @@ export async function mount(container, ctx) {
   // Params Tab
   const paramsText = h('textarea', {
     class: 'nx-textarea is-mono nx-http-editor',
-    placeholder: 'Query parameters as key=value (one per line)...',
+    placeholder: t('request.paramsPlaceholder'),
     spellcheck: 'false',
   });
   reqTabPanes.params.append(paramsText);
@@ -165,7 +165,7 @@ export async function mount(container, ctx) {
   // Headers Tab
   const headersText = h('textarea', {
     class: 'nx-textarea is-mono nx-http-editor',
-    placeholder: 'Headers as Key: Value (one per line)...',
+    placeholder: t('request.headersPlaceholder'),
     spellcheck: 'false',
   });
   const defaultHeaders = 'Accept: application/json\nContent-Type: application/json';
@@ -175,7 +175,7 @@ export async function mount(container, ctx) {
   // Body Tab
   const bodyText = h('textarea', {
     class: 'nx-textarea is-mono nx-http-editor',
-    placeholder: 'Request body (JSON, form data, or raw text)...',
+    placeholder: t('request.bodyPlaceholder'),
     spellcheck: 'false',
   });
   bodyText.value = currentRequest.body;
@@ -186,20 +186,21 @@ export async function mount(container, ctx) {
   const authSelect = h(
     'select',
     { class: 'nx-select' },
-    h('option', { value: 'none' }, 'No Auth'),
-    h('option', { value: 'bearer' }, 'Bearer Token'),
-    h('option', { value: 'basic' }, 'Basic Auth'),
+    h('option', { value: 'none' }, t('request.noAuth')),
+    h('option', { value: 'bearer' }, t('request.bearer')),
+    h('option', { value: 'basic' }, t('request.basic')),
   );
   const tokenInput = h('input', {
     type: 'text',
     class: 'nx-input is-sm is-mono',
-    placeholder: 'Bearer token or {{token}}...',
+    placeholder: t('request.tokenPlaceholder'),
     value: '{{token}}',
   });
   authSelect.addEventListener('change', () => {
-    tokenInput.placeholder = authSelect.value === 'basic' ? 'user:password' : 'Bearer token or {{token}}...';
+    tokenInput.placeholder =
+      authSelect.value === 'basic' ? t('request.userPlaceholder') : t('request.tokenPlaceholder');
   });
-  authBox.append(h('label', { style: 'font-weight: 600;' }, 'Type:'), authSelect, tokenInput);
+  authBox.append(h('label', { style: 'font-weight: 600;' }, t('request.type')), authSelect, tokenInput);
   reqTabPanes.auth.append(authBox);
 
   // Snippets Tab
@@ -326,7 +327,7 @@ export async function mount(container, ctx) {
 
     resPlaceholder.style.display = 'none';
     statusTag.style.display = 'inline-block';
-    statusTag.textContent = `${res.status} ${res.statusText}`;
+    statusTag.textContent = `${res.status} ${res.error ? t(`failed.${res.error.type}`) : res.statusText}`;
     statusTag.className = `nx-http-status-tag ${res.ok ? 'ok' : 'error'}`;
 
     timeTag.textContent = `${res.timeMs} ms`;
@@ -341,7 +342,7 @@ export async function mount(container, ctx) {
       const titleEl = h(
         'div',
         { class: 'nx-http-diag-title' },
-        isCors ? t('error.corsTitle') : isOffline ? t('error.offlineTitle') : 'Request Error',
+        isCors ? t('error.corsTitle') : isOffline ? t('error.offlineTitle') : t('error.title'),
       );
       const descEl = h(
         'div',
@@ -444,7 +445,7 @@ function parseCurl(args, t) {
       data.push(value);
     }
   }
-  if (!url) throw new Error('no URL specified');
+  if (!url) throw new Error(t('terminal.noUrl'));
   if (data.length) {
     method ||= 'POST';
     if (method === 'GET' || method === 'HEAD') throw new Error(t('terminal.noBody', { method }));

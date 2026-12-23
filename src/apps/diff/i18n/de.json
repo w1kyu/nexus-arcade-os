@@ -10,10 +10,11 @@
     "swap": "Tauschen",
     "compare": "Vergleichen",
     "clear": "Löschen",
-    "path": "Pfad einer Datei"
+    "path": "Pfad einer Datei",
+    "pasted": "(eingefügter Text)"
   },
   "messages": {
-    "selectFiles": "Wählen Sie Dateien aus oder fügen Sie Text auf beiden Seiten ein, um Unterschiede zu sehen.",
+    "selectFiles": "Wähle Dateien aus oder füge auf beiden Seiten Text ein, um Unterschiede zu sehen.",
     "identical": "Die Dateien sind identisch. Keine Unterschiede gefunden.",
     "fileOpened": "Datei geöffnet: {name}",
     "fileError": "Datei konnte nicht gelesen werden: {name}"

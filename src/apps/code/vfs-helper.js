@@ -159,7 +159,7 @@ export async function bundleWebProject(fs, rootPath) {
   const rootIndex = `${rootPath}/index.html`;
   const indexPath = files.includes(rootIndex) ? rootIndex : files.find((f) => f.endsWith('/index.html'));
   if (!indexPath) {
-    throw new Error('No index.html found in project folder');
+    throw Object.assign(new Error('No index.html found in project folder'), { code: 'NO_INDEX' });
   }
 
   let indexContent = await fs.readFile(indexPath, { as: 'text' });

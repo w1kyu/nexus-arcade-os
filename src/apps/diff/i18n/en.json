@@ -10,7 +10,8 @@
     "swap": "Swap",
     "compare": "Compare",
     "clear": "Clear",
-    "path": "Path of a file"
+    "path": "Path of a file",
+    "pasted": "(pasted text)"
   },
   "messages": {
     "selectFiles": "Select or paste text into both sides to compare changes.",

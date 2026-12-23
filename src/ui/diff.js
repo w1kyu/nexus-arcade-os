@@ -2,6 +2,35 @@
 import { h, icon } from './dom.js';
 import './diff.css';
 
+const TEXTS = {
+  en: {
+    previous: 'Previous change',
+    next: 'Next change',
+    modeTitle: 'Toggle Split / Inline view',
+    split: 'Split',
+    inline: 'Inline',
+    spaceTitle: 'Ignore whitespace',
+    space: 'Ignore WS',
+    caseTitle: 'Ignore case',
+    case: 'Ignore Case',
+    patchTitle: 'Export .patch unified diff',
+    patch: 'Export Patch',
+  },
+  de: {
+    previous: 'Vorherige Änderung',
+    next: 'Nächste Änderung',
+    modeTitle: 'Zwischen geteilter und fortlaufender Ansicht wechseln',
+    split: 'Geteilt',
+    inline: 'Fortlaufend',
+    spaceTitle: 'Leerzeichen ignorieren',
+    space: 'Ohne Leerzeichen',
+    caseTitle: 'Groß-/Kleinschreibung ignorieren',
+    case: 'Ohne Groß/Klein',
+    patchTitle: 'Als .patch-Datei exportieren',
+    patch: 'Patch exportieren',
+  },
+};
+
 /**
  * Computes longest common subsequence between two arrays.
  * @template T
@@ -126,9 +155,11 @@ export function createUnifiedPatch(filename, oldText, newText, oldHeader = 'a/',
  * @param {string} [opts.oldTitle]
  * @param {string} [opts.newTitle]
  * @param {'split' | 'inline'} [opts.mode]
+ * @param {string} [opts.locale] 'en' | 'de'
  * @param {(patch: string) => void} [opts.onExportPatch]
  */
 export function createDiffViewer(opts = {}) {
+  const text = opts.locale === 'de' ? TEXTS.de : TEXTS.en;
   let oldText = opts.oldText || '';
   let newText = opts.newText || '';
   let mode = opts.mode || 'split';
@@ -146,14 +177,10 @@ export function createDiffViewer(opts = {}) {
 
   const prevBtn = h(
     'button',
-    { class: 'nx-btn is-sm is-ghost', title: 'Previous change' },
+    { class: 'nx-btn is-sm is-ghost', title: text.previous },
     icon('chevron-up', { size: 14 }),
   );
-  const nextBtn = h(
-    'button',
-    { class: 'nx-btn is-sm is-ghost', title: 'Next change' },
-    icon('chevron-down', { size: 14 }),
-  );
+  const nextBtn = h('button', { class: 'nx-btn is-sm is-ghost', title: text.next }, icon('chevron-down', { size: 14 }));
   const changeCountEl = h(
     'span',
     { style: 'font-size: 11px; color: var(--text-2); min-width: 48px; text-align: center;' },
@@ -162,26 +189,27 @@ export function createDiffViewer(opts = {}) {
   navEl.append(prevBtn, nextBtn, changeCountEl);
 
   // View toggles
+  const modeLabel = h('span', {}, mode === 'split' ? text.split : text.inline);
   const modeBtn = h(
     'button',
-    { class: 'nx-btn is-sm is-ghost', title: 'Toggle Split / Inline view' },
+    { class: 'nx-btn is-sm is-ghost', title: text.modeTitle },
     icon('layout-split', { size: 14 }),
-    'Split',
+    modeLabel,
   );
   modeBtn.addEventListener('click', () => {
     mode = mode === 'split' ? 'inline' : 'split';
-    modeBtn.textContent = mode === 'split' ? 'Split' : 'Inline';
+    modeLabel.textContent = mode === 'split' ? text.split : text.inline;
     render();
   });
 
-  const wsBtn = h('button', { class: 'nx-btn is-sm is-ghost', title: 'Ignore whitespace' }, 'Ignore WS');
+  const wsBtn = h('button', { class: 'nx-btn is-sm is-ghost', title: text.spaceTitle }, text.space);
   wsBtn.addEventListener('click', () => {
     ignoreWhitespace = !ignoreWhitespace;
     wsBtn.classList.toggle('primary', ignoreWhitespace);
     render();
   });
 
-  const caseBtn = h('button', { class: 'nx-btn is-sm is-ghost', title: 'Ignore case' }, 'Ignore Case');
+  const caseBtn = h('button', { class: 'nx-btn is-sm is-ghost', title: text.caseTitle }, text.case);
   caseBtn.addEventListener('click', () => {
     ignoreCase = !ignoreCase;
     caseBtn.classList.toggle('primary', ignoreCase);
@@ -190,9 +218,9 @@ export function createDiffViewer(opts = {}) {
 
   const patchBtn = h(
     'button',
-    { class: 'nx-btn is-sm is-ghost', title: 'Export .patch unified diff' },
+    { class: 'nx-btn is-sm is-ghost', title: text.patchTitle },
     icon('download', { size: 14 }),
-    'Export Patch',
+    text.patch,
   );
   patchBtn.addEventListener('click', () => {
     const patch = createUnifiedPatch('file.txt', oldText, newText);
@@ -240,22 +268,22 @@ export function createDiffViewer(opts = {}) {
       const item = diff[k];
       let lineCls = 'nx-diff-line';
       let prefix = ' ';
-      let text = '';
+      let line = '';
       let numText = '';
 
       if (item.type === 'equal') {
-        text = item.aItem ?? '';
+        line = item.aItem ?? '';
         numText = `${lineA++} ${lineB++}`;
       } else if (item.type === 'delete') {
         lineCls += ' nx-diff-deleted';
         prefix = '-';
-        text = item.aItem ?? '';
+        line = item.aItem ?? '';
         numText = `${lineA++}   `;
         changeIndices.push(rowIdx);
       } else if (item.type === 'insert') {
         lineCls += ' nx-diff-added';
         prefix = '+';
-        text = item.bItem ?? '';
+        line = item.bItem ?? '';
         numText = `   ${lineB++}`;
         changeIndices.push(rowIdx);
       }
@@ -265,7 +293,7 @@ export function createDiffViewer(opts = {}) {
         { class: lineCls, 'data-row-index': String(rowIdx) },
         h('span', { class: 'nx-diff-line-num' }, numText),
         h('span', { class: 'nx-diff-line-prefix' }, prefix),
-        h('span', { class: 'nx-diff-line-content' }, text),
+        h('span', { class: 'nx-diff-line-content' }, line),
       );
       container.append(row);
       rowIdx++;

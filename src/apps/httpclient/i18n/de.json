@@ -18,7 +18,16 @@
     "body": "Body",
     "auth": "Auth",
     "snippets": "Code-Snippets",
-    "method": "HTTP-Methode"
+    "method": "HTTP-Methode",
+    "paramsPlaceholder": "Query-Parameter als key=value (einer pro Zeile)…",
+    "headersPlaceholder": "Header als Name: Wert (einer pro Zeile)…",
+    "bodyPlaceholder": "Body der Anfrage (JSON, Formulardaten oder Text)…",
+    "noAuth": "Keine Anmeldung",
+    "bearer": "Bearer-Token",
+    "basic": "Basic Auth",
+    "tokenPlaceholder": "Bearer-Token oder {{token}}…",
+    "userPlaceholder": "Benutzer:Passwort",
+    "type": "Typ:"
   },
   "response": {
     "status": "Status",
@@ -26,7 +35,7 @@
     "size": "Größe",
     "body": "Antwort",
     "headers": "Header",
-    "empty": "Senden Sie eine Anfrage, um die Antwort zu sehen.",
+    "empty": "Sende eine Anfrage, um die Antwort zu sehen.",
     "copy": "Antwort kopieren",
     "copied": "In die Zwischenablage kopiert!"
   },
@@ -34,8 +43,9 @@
     "corsTitle": "CORS / Browser-Netzwerk-Einschränkung",
     "corsDesc": "Der Browser hat diese Cross-Origin-Anfrage blockiert, da der Server keine CORS-Header geliefert hat. Mit curl ausführen:",
     "offlineTitle": "Offline",
-    "offlineDesc": "Sie arbeiten derzeit offline. Stellen Sie eine Internetverbindung her, um HTTP-Anfragen zu senden.",
-    "url": "Die URL muss mit http:// oder https:// beginnen. Eine Variable wie {{baseUrl}} braucht einen Wert in der Umgebung."
+    "offlineDesc": "Du bist gerade offline. Stelle eine Internetverbindung her, um HTTP-Anfragen zu senden.",
+    "url": "Die URL muss mit http:// oder https:// beginnen. Eine Variable wie {{baseUrl}} braucht einen Wert in der Umgebung.",
+    "title": "Fehler bei der Anfrage"
   },
   "terminal": {
     "unknownOption": "unbekannte Option {option}. curl kennt hier -X, -H und -d.",
@@ -44,6 +54,18 @@
     "forbiddenHeader": "der Browser lässt den Header \"{header}\" aus einer App nicht zu",
     "noFile": "-d kann hier keine Datei (@) lesen. Gib die Daten selbst ein.",
     "noBody": "eine {method}-Anfrage kann im Browser keine Daten (-d) haben",
-    "oneUrl": "nur eine URL auf einmal"
+    "oneUrl": "nur eine URL auf einmal",
+    "noUrl": "keine URL angegeben"
+  },
+  "samples": {
+    "todo": "Aufgabe abrufen",
+    "users": "Benutzer auflisten",
+    "post": "Beitrag erstellen"
+  },
+  "failed": {
+    "url": "Ungültige URL",
+    "offline": "Offline",
+    "cors": "CORS- / Netzwerkfehler",
+    "network": "Anfrage fehlgeschlagen"
   }
 }

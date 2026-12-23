@@ -59,7 +59,7 @@ export async function mount(container, ctx, args = {}) {
 
   // Diff Viewer Body
   const body = h('div', { class: 'nx-diff-body' });
-  const diffViewer = createDiffViewer({ oldText, newText });
+  const diffViewer = createDiffViewer({ oldText, newText, locale: ctx.i18n.locale });
   body.append(diffViewer.root);
 
   root.append(bar, body);
@@ -100,7 +100,7 @@ export async function mount(container, ctx, args = {}) {
       const text = await navigator.clipboard.readText();
       if (text) {
         oldText = text;
-        inputA.value = '(pasted text)';
+        inputA.value = t('labels.pasted');
         show();
       }
     } catch {
@@ -113,7 +113,7 @@ export async function mount(container, ctx, args = {}) {
       const text = await navigator.clipboard.readText();
       if (text) {
         newText = text;
-        inputB.value = '(pasted text)';
+        inputB.value = t('labels.pasted');
         show();
       }
     } catch {

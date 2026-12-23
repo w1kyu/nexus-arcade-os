@@ -40,6 +40,145 @@
     "validate": "Validate",
     "format": "Format",
     "minify": "Minify",
-    "convert": "Convert"
+    "convert": "Convert",
+    "converted": "Converted successfully"
+  },
+  "json": {
+    "input": "JSON Input",
+    "output": "Formatted / Converted",
+    "paste": "Paste JSON here...",
+    "valid": "Valid JSON",
+    "syntaxError": "Syntax Error: {error} (line {line}, col {column})",
+    "formatted": "Formatted with 2 spaces",
+    "minified": "Minified JSON",
+    "sort": "Sort Keys",
+    "sorted": "Sorted JSON keys",
+    "toTypes": "JSON → TS Types",
+    "csv": "Converted to CSV",
+    "yaml": "Converted to YAML",
+    "types": "Generated TypeScript types"
+  },
+  "crypto": {
+    "input": "Input Text / Data",
+    "output": "Output Result",
+    "base64url": "Base64 URL-safe",
+    "hex": "Hexadecimal",
+    "binary": "Binary (01)",
+    "url": "URL Encode",
+    "html": "HTML Entities",
+    "unicode": "Unicode Escapes",
+    "md5": "MD5 Hash",
+    "sha256": "SHA-256 Hash",
+    "sha512": "SHA-512 Hash",
+    "crc32": "CRC32 Hash",
+    "aes": "AES-GCM (Password Encrypt)",
+    "rsa": "RSA KeyPair Generator",
+    "encode": "Encode / Hash",
+    "decode": "Decode / Decrypt",
+    "secret": "Secret Key / Password...",
+    "notBinary": "Not a binary byte: {byte}",
+    "done": "Processed successfully",
+    "aesFailed": "Could not decrypt. Check the password and the text."
+  },
+  "regex": {
+    "input": "Test String",
+    "output": "Matches & Replacement",
+    "pattern": "Regular expression pattern...",
+    "flags": "flags (g, i, m, s, u)",
+    "presets": "Presets...",
+    "patternLabel": "Pattern:",
+    "at": "[#{n}] at index {index}: \"{match}\"",
+    "captures": "Captures: {list}",
+    "named": "Named: {list}",
+    "explanation": "─── Pattern Explanation ───",
+    "status": {
+      "one": "{count} match found",
+      "other": "{count} matches found"
+    },
+    "found": {
+      "one": "Found {count} match:",
+      "other": "Found {count} matches:"
+    }
+  },
+  "jwt": {
+    "input": "Encoded Token",
+    "output": "Decoded Header & Payload",
+    "expired": "Token has expired!",
+    "valid": "Token valid & active",
+    "never": "Never",
+    "status": "Expired: {expired} (Expires: {expires})\nSignature: {signature}",
+    "yes": "true",
+    "no": "false"
+  },
+  "uuid": {
+    "title": "UUID / ULID / NanoID Generator",
+    "list": "Generated Identifiers",
+    "v4": "UUID v4 (Random)",
+    "v7": "UUID v7 (Time-Ordered)",
+    "type": "Type:",
+    "count": "Count:",
+    "done": "Generated {count} {type} IDs"
+  },
+  "timestamp": {
+    "input": "Timestamp / ISO Date Input",
+    "output": "Converted Formats",
+    "now": "Set to Current Time",
+    "result": "Unix Seconds:      {sec}\nUnix Milliseconds: {ms}\nISO 8601 (UTC):    {iso}\nLocal String:      {local}\nUTC String:        {utc}\nRelative:          {relative}"
+  },
+  "bases": {
+    "title": "Number Base Converter",
+    "input": "Number Input",
+    "output": "Bases & Representations",
+    "result": "Decimal:     {dec}\nHexadecimal: 0x{hex}\nBinary:      0b{bin}\nOctal:       0o{oct}\n\n─── Two's Complement ───\n8-bit:       {b8}\n16-bit:      {b16}\n32-bit:      {b32}\n\n─── Byte Order (32-bit) ───\nBig Endian:    {big}\nLittle Endian: {little}"
+  },
+  "cron": {
+    "title": "Cron Expression Tool",
+    "input": "Cron Expression (min hour dom mon dow)",
+    "output": "Explanation & Next Runs",
+    "result": "Explanation: {desc}\n\n─── Next 10 Runs ───\n{runs}",
+    "valid": "Valid cron expression"
+  },
+  "text": {
+    "input": "Input Text",
+    "output": "Transformed Output & Stats",
+    "stats": "{chars} chars, {words} words, {lines} lines, {bytes} bytes",
+    "titleCase": "Title Case",
+    "sort": "Sort Lines",
+    "dedupe": "Deduplicate Lines",
+    "lorem": "Lorem Ipsum (3 paragraphs)",
+    "apply": "Apply"
+  },
+  "table": {
+    "title": "Markdown Table Generator",
+    "output": "Generated Table Output",
+    "addRow": "+ Row",
+    "addCol": "+ Col",
+    "col": "Col {n}"
+  },
+  "css": {
+    "output": "Generated CSS",
+    "shadow": "Box Shadow",
+    "radius": "Border Radius",
+    "bezier": "Cubic Bezier"
+  },
+  "svg": {
+    "input": "SVG Input",
+    "output": "Optimized SVG & Data URI"
+  },
+  "qr": {
+    "input": "Text / URL to Encode",
+    "output": "Generated SVG QR Code"
+  },
+  "faker": {
+    "output": "Generated JSON / CSV Data",
+    "en": "English (US)",
+    "de": "German (DE)"
+  },
+  "cheatsheet": {
+    "title": "Reference List",
+    "text": "─── HTTP Status Codes ───\n200 OK — Standard response for successful requests\n201 Created — Request fulfilled, new resource created\n204 No Content — Successful request, no response body\n301 Moved Permanently — URI assigned to resource permanently\n304 Not Modified — Cached version is current\n400 Bad Request — Malformed request syntax\n401 Unauthorized — Authentication required\n403 Forbidden — Server refuses authorization\n404 Not Found — Resource not found\n422 Unprocessable Entity — Semantic errors in request\n500 Internal Server Error — Server generic error\n502 Bad Gateway — Invalid response from upstream\n503 Service Unavailable — Server overloaded or maintenance\n\n─── MIME Types ───\napplication/json       — JSON data\napplication/javascript — JavaScript code\ntext/html              — HTML document\ntext/css               — CSS stylesheet\nimage/svg+xml          — SVG graphic\nimage/png              — PNG image\nimage/jpeg             — JPEG image\napplication/pdf        — PDF document\n\n─── Keyboard Event Key Codes ───\nEnter: \"Enter\", Escape: \"Escape\", Space: \" \", Tab: \"Tab\"\nArrowUp: \"ArrowUp\", ArrowDown: \"ArrowDown\"\nMod Key: event.metaKey (macOS) || event.ctrlKey (Windows/Linux)"
+  },
+  "terminal": {
+    "unknownAlgorithm": "Unknown algorithm: {name}"
   }
 }

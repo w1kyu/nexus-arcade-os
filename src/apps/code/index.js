@@ -74,7 +74,7 @@ export const terminal = {
       return 1;
     }
     await ctx.commands.execute('shell.launchApp', { appId: 'nexus.code', args: { path: targetPath } });
-    io.out(`Opened ${targetPath} in Nexus Code\n`);
+    io.out(`${ctx.i18n.t('messages.opened', { path: targetPath })}\n`);
     return 0;
   },
 };
@@ -293,6 +293,7 @@ export async function mount(container, ctx, args = {}) {
         oldText: activeTab.content,
         newText: activeTab.editor.text,
         mode: 'inline',
+        locale: ctx.i18n.locale,
       });
       splitPane.replaceChildren(splitViewer.root);
     } else {
@@ -396,7 +397,7 @@ export async function mount(container, ctx, args = {}) {
       ),
     );
 
-    sidebarContent.replaceChildren(h('div', { style: 'padding: 12px; color: var(--text-2);' }, 'Loading files...'));
+    sidebarContent.replaceChildren(h('div', { style: 'padding: 12px; color: var(--text-2);' }, t('explorer.loading')));
     const tree = await buildTree(fs, projectPath);
 
     sidebarContent.replaceChildren();
@@ -631,7 +632,7 @@ export async function mount(container, ctx, args = {}) {
   // ─── 3. Local History View ─────────────────────────────────────────
   async function renderHistoryView() {
     sidebarTitle.textContent = t('history.title');
-    sidebarContent.replaceChildren(h('div', { style: 'padding: 12px; color: var(--text-2);' }, 'Loading history...'));
+    sidebarContent.replaceChildren(h('div', { style: 'padding: 12px; color: var(--text-2);' }, t('history.loading')));
 
     const snapshots = await loadSnapshots(ctx.storage, projectPath);
     sidebarContent.replaceChildren();
@@ -659,13 +660,14 @@ export async function mount(container, ctx, args = {}) {
                 oldText: snapFile.content,
                 newText: activeTab.editor.text,
                 mode: 'split',
+                locale: ctx.i18n.locale,
               });
               primaryPane.replaceChildren(diffViewer.root);
             }
           },
         },
         h('div', { class: 'nx-code-search-item-header' }, t('history.snapshotAt', { time: dateStr })),
-        h('div', { style: 'font-size: 11px; color: var(--text-2);' }, `${snap.files.length} file(s) recorded`),
+        h('div', { style: 'font-size: 11px; color: var(--text-2);' }, t('history.files', { count: snap.files.length })),
       );
       sidebarContent.append(snapItem);
     }
@@ -704,7 +706,7 @@ export async function mount(container, ctx, args = {}) {
       const iframe = h('iframe', {
         class: 'nx-code-preview-iframe',
         sandbox: 'allow-scripts',
-        title: 'Nexus Code Live Preview',
+        title: t('preview.frame'),
       });
 
       // Console
@@ -712,8 +714,12 @@ export async function mount(container, ctx, args = {}) {
       const consoleHeader = h(
         'div',
         { class: 'nx-code-console-header' },
-        h('span', {}, 'Preview Console'),
-        h('button', { class: 'nx-btn is-sm is-ghost', onclick: () => consoleLogs.replaceChildren() }, 'Clear'),
+        h('span', {}, t('preview.console')),
+        h(
+          'button',
+          { class: 'nx-btn is-sm is-ghost', onclick: () => consoleLogs.replaceChildren() },
+          t('preview.clear'),
+        ),
       );
       const consoleLogs = h('div', { class: 'nx-code-console-logs' });
       consolePane.append(consoleHeader, consoleLogs);
@@ -741,7 +747,7 @@ export async function mount(container, ctx, args = {}) {
         h(
           'div',
           { style: 'padding: 24px; color: var(--danger);' },
-          String(err.message || err),
+          err.code === 'NO_INDEX' ? t('preview.noIndex') : String(err.message || err),
           h('div', { style: 'margin-top: 12px;' }, [
             h(
               'button',
@@ -808,9 +814,11 @@ export async function mount(container, ctx, args = {}) {
           );
         }
         if (data.error) {
-          consoleLogs.append(h('div', { class: 'nx-code-log-entry error' }, `Error: ${data.error.message}`));
+          consoleLogs.append(
+            h('div', { class: 'nx-code-log-entry error' }, `${t('runner.error')}: ${data.error.message}`),
+          );
         } else if (data.result !== null) {
-          consoleLogs.append(h('div', { style: 'color: var(--success);' }, `Return => ${data.result}`));
+          consoleLogs.append(h('div', { style: 'color: var(--success);' }, `${t('runner.result')} => ${data.result}`));
         }
         consoleLogs.append(
           h('div', { style: 'color: var(--text-3); margin-top: 8px;' }, t('runner.finished', { ms: data.duration })),

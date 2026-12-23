@@ -21,7 +21,8 @@
     "favorite": "Favorite",
     "save": "Save",
     "exportJson": "Export JSON",
-    "importJson": "Import JSON"
+    "importJson": "Import JSON",
+    "codePlaceholder": "// Paste or write code snippet here..."
   },
   "messages": {
     "selectSnippet": "Select a snippet from the list or create a new one.",
@@ -30,6 +31,7 @@
     "imported": "{count} snippets imported",
     "confirmDelete": "Are you sure you want to delete this snippet?",
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
-    "importFailed": "This file has no snippets that can be imported."
+    "importFailed": "This file has no snippets that can be imported.",
+    "noMatch": "no snippet matching \"{query}\""
   }
 }

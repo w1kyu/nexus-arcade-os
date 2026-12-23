@@ -28,7 +28,7 @@ export async function mount(container, ctx, args) {
   // Templates select
   const templateSelect = h('select', { class: 'nx-select', 'aria-label': t('toolbar.templates') });
   for (const [key, item] of Object.entries(TEMPLATES)) {
-    templateSelect.append(h('option', { value: key }, item.name));
+    templateSelect.append(h('option', { value: key }, item.name[ctx.i18n.locale]));
   }
   templateSelect.value = templateKey;
 
@@ -77,7 +77,7 @@ export async function mount(container, ctx, args) {
             'button',
             {
               class: 'nx-btn is-sm is-ghost',
-              title: 'Ask AI Assistant',
+              title: t('toolbar.askAi'),
               onclick: () => {
                 const codeToAssist = jsCode ? `// JavaScript:\n${jsCode}` : htmlCode;
                 ctx.commands.execute('shell.launchApp', {
@@ -87,7 +87,7 @@ export async function mount(container, ctx, args) {
               },
             },
             icon('sparkles', { size: 14 }),
-            'AI',
+            t('toolbar.ai'),
           ),
         ]
       : []),
@@ -155,7 +155,7 @@ export async function mount(container, ctx, args) {
   const iframe = h('iframe', {
     class: 'nx-playground-iframe',
     sandbox: 'allow-scripts',
-    title: 'Playground Preview',
+    title: t('preview'),
   });
 
   // Console Panel

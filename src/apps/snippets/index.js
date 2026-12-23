@@ -182,7 +182,7 @@ export async function mount(container, ctx, args = {}) {
   const codeArea = h('div', { class: 'nx-snippets-code-area' });
   const codeTextarea = h('textarea', {
     class: 'nx-snippets-code',
-    placeholder: '// Paste or write code snippet here...',
+    placeholder: t('editor.codePlaceholder'),
     spellcheck: 'false',
   });
   codeArea.append(codeTextarea);
@@ -389,7 +389,7 @@ export const terminal = {
       io.out(`// ${match.title} (${match.language})\n${match.code}\n`);
       return 0;
     }
-    io.err(`snippet: no snippet matching "${query}"\n`);
+    io.err(`snippet: ${ctx.i18n.t('messages.noMatch', { query })}\n`);
     return 1;
   },
 };

@@ -22,7 +22,8 @@
     "newFolderPrompt": "Ordnername:",
     "rename": "Umbenennen",
     "delete": "Löschen",
-    "confirmDelete": "Möchten Sie \"{name}\" wirklich löschen?"
+    "confirmDelete": "Möchtest du „{name}“ wirklich löschen?",
+    "loading": "Dateien werden geladen…"
   },
   "search": {
     "title": "SUCHE",
@@ -36,11 +37,16 @@
   },
   "history": {
     "title": "Lokaler Verlauf",
-    "noSnapshots": "Noch keine Snapshots im Verlauf. Speichern Sie Dateien, um Änderungen aufzuzeichnen.",
+    "noSnapshots": "Noch keine Snapshots im Verlauf. Speichere Dateien, um Änderungen aufzuzeichnen.",
     "snapshotAt": "Snapshot von {time}",
     "diffTitle": "Diff: {file}",
     "revert": "Auf diesen Snapshot zurücksetzen",
-    "reverted": "Dateien auf Snapshot zurückgesetzt"
+    "reverted": "Dateien auf Snapshot zurückgesetzt",
+    "loading": "Verlauf wird geladen…",
+    "files": {
+      "one": "{count} Datei gespeichert",
+      "other": "{count} Dateien gespeichert"
+    }
   },
   "preview": {
     "title": "Web-Vorschau",
@@ -48,7 +54,10 @@
     "refresh": "Aktualisieren",
     "popout": "In neuem Tab öffnen",
     "noIndex": "Keine index.html im Projektordner gefunden.",
-    "createTemplate": "Web-Beispielprojekt anlegen"
+    "createTemplate": "Web-Beispielprojekt anlegen",
+    "frame": "Live-Vorschau von Nexus Code",
+    "console": "Konsole der Vorschau",
+    "clear": "Leeren"
   },
   "runner": {
     "title": "JavaScript ausführen (Node-lite)",
@@ -56,7 +65,9 @@
     "clear": "Konsole leeren",
     "running": "Wird im Worker ausgeführt...",
     "finished": "Ausgeführt in {ms}ms",
-    "noJsActive": "Aktive Datei ist kein JavaScript (.js)"
+    "noJsActive": "Aktive Datei ist kein JavaScript (.js)",
+    "error": "Fehler",
+    "result": "Rückgabe"
   },
   "tabs": {
     "close": "Schließen",
@@ -85,7 +96,8 @@
     "cannotReadBinary": "Binärdateien können nicht im Texteditor geöffnet werden",
     "fileDeleted": "{name} gelöscht",
     "notFound": "„{path}“ existiert nicht",
-    "changedSince": "„{name}“ wurde geändert, seit du diesen ungespeicherten Text getippt hast. Speichern ersetzt die neuere Datei."
+    "changedSince": "„{name}“ wurde geändert, seit du diesen ungespeicherten Text getippt hast. Speichern ersetzt die neuere Datei.",
+    "opened": "{path} in Nexus Code geöffnet"
   },
   "dialog": {
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",

@@ -180,7 +180,7 @@ describe('curl', () => {
     [['-X', 'GET', '-d', 'a=1', url], 'terminal.noBody'],
     [['-d', '@data.json', url], 'terminal.noFile'],
     [[url, url], 'terminal.oneUrl'],
-    [['-X', 'POST'], 'no URL'],
+    [['-X', 'POST'], 'terminal.noUrl'],
     [['example.com'], 'error.url'],
     [['/index.html'], 'error.url'],
   ])('refuses %j and sends nothing', async (args, message) => {

@@ -3,14 +3,14 @@
 
 export const TEMPLATES = {
   blank: {
-    name: 'Blank',
+    name: { en: 'Blank', de: 'Leer' },
     html: '<div class="container">\n  <h1>Hello, World!</h1>\n  <p>Start editing to see changes live.</p>\n</div>',
     css: 'body {\n  font-family: system-ui, sans-serif;\n  background: #0f172a;\n  color: #f8fafc;\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  height: 100vh;\n  margin: 0;\n}\n.container {\n  text-align: center;\n}',
     js: '// JavaScript code\nconsole.log("Hello from Code Playground!");',
   },
 
   canvas: {
-    name: 'Canvas Game Loop',
+    name: { en: 'Canvas Game Loop', de: 'Canvas-Spielschleife' },
     html: '<canvas id="gameCanvas" width="400" height="300"></canvas>',
     css: 'body {\n  margin: 0;\n  background: #111827;\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  height: 100vh;\n}\ncanvas {\n  border: 2px solid #3b82f6;\n  border-radius: 8px;\n  box-shadow: 0 4px 20px rgba(0,0,0,0.5);\n}',
     js: `const canvas = document.getElementById('gameCanvas');
@@ -48,7 +48,7 @@ console.log('Game loop started');`,
   },
 
   animation: {
-    name: 'CSS 3D Animation',
+    name: { en: 'CSS 3D Animation', de: 'CSS-3D-Animation' },
     html: '<div class="scene">\n  <div class="cube">\n    <div class="face front">Nexus</div>\n    <div class="face back">Arcade</div>\n    <div class="face right">OS</div>\n    <div class="face left">2026</div>\n    <div class="face top">HTML</div>\n    <div class="face bottom">CSS</div>\n  </div>\n</div>',
     css: `body {
   margin: 0;
@@ -95,7 +95,7 @@ console.log('Game loop started');`,
   },
 
   fetchJson: {
-    name: 'Fetch + JSON Demo',
+    name: { en: 'Fetch + JSON Demo', de: 'Fetch + JSON' },
     html: '<div class="app">\n  <h2>Users Directory</h2>\n  <button id="loadBtn">Load Users</button>\n  <ul id="list"></ul>\n</div>',
     css: `body {
   font-family: system-ui, sans-serif;
@@ -152,7 +152,7 @@ btn.addEventListener('click', () => {
   },
 
   webComponent: {
-    name: 'Web Component',
+    name: { en: 'Web Component', de: 'Web Component' },
     html: '<nexus-card title="Autonomous OS" tag="v1.0">\n  Nexus Arcade OS features full offline execution and complete kernel services.\n</nexus-card>',
     css: 'body {\n  font-family: system-ui, sans-serif;\n  background: #090d16;\n  color: #e2e8f0;\n  padding: 40px;\n  display: flex;\n  justify-content: center;\n}',
     js: `class NexusCard extends HTMLElement {
@@ -189,7 +189,7 @@ console.log('Registered <nexus-card> Web Component');`,
   },
 
   p5Helper: {
-    name: 'p5-like Drawing Helper',
+    name: { en: 'p5-like Drawing Helper', de: 'Zeichnen wie mit p5' },
     html: '<canvas id="art" width="400" height="400"></canvas>',
     css: 'body {\n  margin: 0;\n  background: #0a0a0c;\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  height: 100vh;\n}\ncanvas {\n  border-radius: 50%;\n  box-shadow: 0 0 30px rgba(236, 72, 153, 0.4);\n}',
     js: `const canvas = document.getElementById('art');

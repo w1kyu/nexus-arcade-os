@@ -10,14 +10,24 @@ export { generateQrSvg };
 
 // ─── 1. JWT DECODER ──────────────────────────────────────────────────────────
 
+/** The text for the language of the caller. */
+const pick = (/** @type {string} */ locale, /** @type {string} */ en, /** @type {string} */ de) =>
+  locale === 'de' ? de : en;
+
 /**
  * Decodes and inspects a JSON Web Token.
  * @param {string} token
  */
-export function decodeJwt(token) {
+export function decodeJwt(token, locale = 'en') {
   const parts = token.trim().split('.');
   if (parts.length !== 3) {
-    throw new Error('Invalid JWT format (must have 3 parts separated by dots)');
+    throw new Error(
+      pick(
+        locale,
+        'Invalid JWT format (must have 3 parts separated by dots)',
+        'Kein gültiges JWT (es braucht 3 Teile, getrennt durch Punkte)',
+      ),
+    );
   }
 
   const decodePart = (/** @type {string} */ b64) => {
@@ -25,7 +35,7 @@ export function decodeJwt(token) {
       const json = base64Decode(b64);
       return JSON.parse(json);
     } catch {
-      throw new Error('Could not decode base64 payload');
+      throw new Error(pick(locale, 'Could not decode base64 payload', 'Der Base64-Inhalt ist nicht lesbar'));
     }
   };
 
@@ -133,7 +143,7 @@ export function generateNanoId(size = 21) {
 // ─── 3. TIMESTAMP CONVERTER ─────────────────────────────────────────────────
 
 /** Converts Unix timestamps, ISO dates, and relative time */
-export function convertTimestamp(/** @type {string | number} */ input) {
+export function convertTimestamp(/** @type {string | number} */ input, locale = 'en') {
   let ms;
   if (typeof input === 'number' || /^\d+$/.test(String(input).trim())) {
     const num = Number(input);
@@ -143,24 +153,28 @@ export function convertTimestamp(/** @type {string | number} */ input) {
     ms = new Date(input).getTime();
   }
 
-  if (isNaN(ms)) throw new Error('Invalid date/timestamp');
+  if (isNaN(ms)) throw new Error(pick(locale, 'Invalid date/timestamp', 'Ungültiges Datum / ungültiger Zeitstempel'));
 
   const date = new Date(ms);
   const unixSec = Math.floor(ms / 1000);
   const unixMs = ms;
   const iso = date.toISOString();
-  const local = date.toLocaleString();
+  const local = date.toLocaleString(locale === 'de' ? 'de' : undefined);
   const utc = date.toUTCString();
 
   // Relative time
   const diffSec = Math.floor((Date.now() - ms) / 1000);
-  let relative;
-  if (Math.abs(diffSec) < 60) relative = `${Math.abs(diffSec)} seconds ${diffSec >= 0 ? 'ago' : 'from now'}`;
-  else if (Math.abs(diffSec) < 3600)
-    relative = `${Math.floor(Math.abs(diffSec) / 60)} minutes ${diffSec >= 0 ? 'ago' : 'from now'}`;
-  else if (Math.abs(diffSec) < 86400)
-    relative = `${Math.floor(Math.abs(diffSec) / 3600)} hours ${diffSec >= 0 ? 'ago' : 'from now'}`;
-  else relative = `${Math.floor(Math.abs(diffSec) / 86400)} days ${diffSec >= 0 ? 'ago' : 'from now'}`;
+  const distance = Math.abs(diffSec);
+  /** @type {[number, Intl.RelativeTimeFormatUnit]} */
+  const [size, unit] =
+    distance < 60
+      ? [1, 'second']
+      : distance < 3600
+        ? [60, 'minute']
+        : distance < 86400
+          ? [3600, 'hour']
+          : [86400, 'day'];
+  const relative = new Intl.RelativeTimeFormat(locale).format(-Math.sign(diffSec) * Math.floor(distance / size), unit);
 
   return { unixSec, unixMs, iso, local, utc, relative };
 }
@@ -168,9 +182,10 @@ export function convertTimestamp(/** @type {string | number} */ input) {
 // ─── 4. NUMBER BASE CONVERTER ───────────────────────────────────────────────
 
 /** Converts integer between bases 2-36 with 2's complement and byte order */
-export function convertNumberBase(/** @type {string} */ val, /** @type {number} */ fromBase) {
+export function convertNumberBase(/** @type {string} */ val, /** @type {number} */ fromBase, locale = 'en') {
   const num = parseInt(val.trim(), fromBase);
-  if (isNaN(num)) throw new Error(`Invalid number for base ${fromBase}`);
+  if (isNaN(num))
+    throw new Error(pick(locale, `Invalid number for base ${fromBase}`, `Keine gültige Zahl zur Basis ${fromBase}`));
 
   /** @type {Record<number, string>} */
   const bases = {};
@@ -197,11 +212,17 @@ export function convertNumberBase(/** @type {string} */ val, /** @type {number} 
 export function parseCron(/** @type {string} */ expression, locale = 'en') {
   const parts = expression.trim().split(/\s+/);
   if (parts.length !== 5) {
-    throw new Error('Cron expression must have exactly 5 fields (min hour dom month dow)');
+    throw new Error(
+      pick(
+        locale,
+        'Cron expression must have exactly 5 fields (min hour dom month dow)',
+        'Ein Cron-Ausdruck braucht genau 5 Felder (Minute Stunde Tag Monat Wochentag)',
+      ),
+    );
   }
   const [min, hour, dom, mon, dow] = parts;
 
-  const t = (/** @type {string} */ en, /** @type {string} */ de) => (locale === 'de' ? de : en);
+  const t = (/** @type {string} */ en, /** @type {string} */ de) => pick(locale, en, de);
 
   // Explanation
   let desc;

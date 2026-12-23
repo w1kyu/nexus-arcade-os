@@ -840,21 +840,20 @@ export async function mount(container, ctx, args) {
     onContentChange();
   });
 
-  pageEl.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-      e.preventDefault();
-      if (e.shiftKey) redoAction();
-      else undoAction();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
-      e.preventDefault();
-      redoAction();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-      e.preventDefault();
-      saveFile();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-      e.preventDefault();
-      findBtn.click();
-    }
+  // On the window: a click on a button or in the title takes the focus out of the page.
+  const onKey = (/** @type {KeyboardEvent} */ e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    const key = e.key.toLowerCase();
+    if (key === 's') saveFile();
+    else if (key === 'f') findBtn.click();
+    else if ((key !== 'z' && key !== 'y') || (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox'))
+      return; // a text field has its own undo
+    else if (key === 'y' || e.shiftKey) redoAction();
+    else undoAction();
+    e.preventDefault();
+  };
+  /** @type {HTMLElement} */ (container.closest('.nx-window') ?? container).addEventListener('keydown', onKey, {
+    signal: ctx.signal,
   });
 
   // Handle interactive checkboxes

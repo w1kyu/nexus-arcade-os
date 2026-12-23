@@ -109,4 +109,11 @@ describe('office apps', () => {
     $('[title="Replace All"]').click();
     expect(page.textContent).toBe('new text, $&5İ $&5');
   });
+
+  it('Write saves with Ctrl+S also from its title field', async () => {
+    const path = await openFile('nexus.write', 'a.ndoc', '{"title":"Old","content":"<p>x</p>"}');
+    const title = $('.nx-write-title-area input');
+    Object.assign(title, { value: 'New' }).dispatchEvent(new Event('input'));
+    expect(JSON.parse(await saved(title, path)).title).toBe('New');
+  });
 });

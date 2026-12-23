@@ -389,6 +389,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: Undo and Redo also work for typed, pasted and deleted text and for ticked boxes. Before, Ctrl+Z did nothing after typing, and after a format command it also threw away all text typed since then.
 - Write: the boxes of a task list in a Markdown file can be ticked. Before, they were locked.
 - Write: Replace puts in exactly the text you typed and goes on to the next place. Before, `$&` or `$1` became other text, a space at the start or end was ignored, Replace started from the top each time, and after an edit it could change the wrong place.
+- Write: Ctrl+S, Ctrl+F and Ctrl+Z also work when a button or the title has the focus. Before, they worked only with the caret in the page.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

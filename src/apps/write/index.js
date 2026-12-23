@@ -60,11 +60,14 @@ export async function mount(container, ctx, args) {
   let currentMatches = [];
 
   // Undo / Redo history
-  /** @type {string[]} */
+  /** @typedef {{ html: string, caret: number[] | null }} HistoryState */
+  /** @type {HistoryState[]} */
   const undoStack = [];
-  /** @type {string[]} */
+  /** @type {HistoryState[]} */
   const redoStack = [];
   const MAX_HISTORY = 100;
+  const MAX_HISTORY_CHARS = 5e7; // pictures are in the HTML
+  let lastTyped = 0; // 0: the next character starts a new undo step
 
   // Initialize document
   let doc = createDocument(t('app.untitled', 'Untitled Document'));
@@ -756,31 +759,58 @@ export async function mount(container, ctx, args) {
   root.appendChild(footer);
 
   // ─── History & Content Management ───────────────────────────────────────
+  /** The page with the place of the caret: child indexes from the page down, then the offset. @returns {HistoryState} */
+  function snapshot() {
+    pageEl.normalize(); // as the page will be when it comes back from its HTML
+    const selection = window.getSelection();
+    let node = selection?.focusNode ?? null;
+    /** @type {number[] | null} */
+    let caret = null;
+    if (selection && pageEl.contains(node)) {
+      caret = [selection.focusOffset];
+      for (; node && node !== pageEl; node = node.parentNode)
+        caret.unshift(Array.prototype.indexOf.call(node.parentNode?.childNodes, node));
+    }
+    return { html: pageEl.innerHTML, caret };
+  }
+
+  /** @param {HistoryState} state */
+  function showState({ html, caret }) {
+    pageEl.innerHTML = html;
+    pageEl.focus({ preventScroll: true });
+    /** @type {Node | undefined} */
+    let node = pageEl;
+    for (const index of caret?.slice(0, -1) ?? []) node = node?.childNodes[index];
+    if (caret && node) {
+      const length = node.nodeType === 3 ? (node.textContent ?? '').length : node.childNodes.length;
+      window.getSelection()?.collapse(node, Math.min(caret[caret.length - 1], length));
+    }
+    lastTyped = 0;
+    onContentChange();
+  }
+
   function saveHistoryState() {
-    undoStack.push(pageEl.innerHTML);
-    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    lastTyped = 0;
     redoStack.length = 0; // Clear redo on new action
+    const state = snapshot();
+    if (undoStack.at(-1)?.html === state.html) return;
+    undoStack.push(state);
+    let chars = undoStack.reduce((sum, { html }) => sum + html.length, 0);
+    while (undoStack.length > MAX_HISTORY || (undoStack.length > 1 && chars > MAX_HISTORY_CHARS))
+      chars -= undoStack.shift()?.html.length ?? 0;
   }
 
-  function undoAction() {
-    if (undoStack.length === 0) return;
-    redoStack.push(pageEl.innerHTML);
-    const prev = undoStack.pop();
-    if (prev !== undefined) {
-      pageEl.innerHTML = prev;
-      onContentChange();
-    }
+  /** @param {HistoryState[]} from @param {HistoryState[]} to */
+  function step(from, to) {
+    const now = snapshot();
+    let state = from.pop();
+    while (state?.html === now.html) state = from.pop(); // a command that changed nothing
+    if (!state) return;
+    to.push(now);
+    showState(state);
   }
-
-  function redoAction() {
-    if (redoStack.length === 0) return;
-    undoStack.push(pageEl.innerHTML);
-    const next = redoStack.pop();
-    if (next !== undefined) {
-      pageEl.innerHTML = next;
-      onContentChange();
-    }
-  }
+  const undoAction = () => step(undoStack, redoStack);
+  const redoAction = () => step(redoStack, undoStack);
 
   let outlineDebounce = 0;
   function onContentChange(recordHistory = true) {
@@ -794,12 +824,24 @@ export async function mount(container, ctx, args) {
     outlineDebounce = window.setTimeout(updateOutline, 300);
   }
 
+  pageEl.addEventListener('beforeinput', (e) => {
+    // The browser's own undo does not know the changes that Write makes.
+    if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
+      e.preventDefault();
+      if (e.inputType === 'historyUndo') undoAction();
+      else redoAction();
+      return;
+    }
+    const isTyping = /^(insertText|insertCompositionText|deleteContent(Back|For)ward)$/.test(e.inputType);
+    if (!isTyping || Date.now() - lastTyped > 1000) saveHistoryState();
+    if (isTyping) lastTyped = Date.now();
+  });
   pageEl.addEventListener('input', () => {
     onContentChange();
   });
 
   pageEl.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       if (e.shiftKey) redoAction();
       else undoAction();
@@ -819,6 +861,7 @@ export async function mount(container, ctx, args) {
   pageEl.addEventListener('change', (e) => {
     const target = /** @type {HTMLInputElement} */ (e.target);
     if (target && target.type === 'checkbox') {
+      saveHistoryState(); // the HTML still has the state before the click
       if (target.checked) target.setAttribute('checked', 'checked');
       else target.removeAttribute('checked');
       onContentChange();

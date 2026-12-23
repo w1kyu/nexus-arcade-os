@@ -386,6 +386,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Timetable: a course that is hours or days away shows "in 4 days 9 h". Before, it said "in 6,329 min".
 - Write: a Markdown file keeps nested lists, list numbers, code languages, table alignment, link titles, line breaks in table cells and characters with a backslash when you save it. Before, a save flattened or lost them.
 - Write: a Markdown file keeps its front matter. Before, the lines between the first two `---` became a heading, also in the file.
+- Write: Undo and Redo also work for typed, pasted and deleted text and for ticked boxes. Before, Ctrl+Z did nothing after typing, and after a format command it also threw away all text typed since then.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

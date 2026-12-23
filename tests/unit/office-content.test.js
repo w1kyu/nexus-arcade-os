@@ -51,4 +51,32 @@ describe('office apps', () => {
     expect(page.textContent).not.toContain('tags');
     expect((await saved(page, path)).trim()).toBe(text);
   });
+
+  it('Write takes back typed text and a ticked box, and brings them again', async () => {
+    await openFile('nexus.write', 'a.ndoc', '{"content":"<p>one</p><p><input type=\\"checkbox\\"> task</p>"}');
+    const page = $('.nx-write-page');
+    const type = (text) => {
+      page.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: text, bubbles: true }));
+      page.querySelector('p').append(text);
+      page.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: text, bubbles: true }));
+    };
+    const state = () => `${page.querySelector('p').textContent} ${page.querySelector('input').checked}`;
+    type(' t');
+    type('wo');
+    page.querySelector('input').click();
+    type('!');
+    const seen = [state()];
+    for (const init of [{}, {}, {}, { key: 'Z', shiftKey: true }, { key: 'Z', shiftKey: true }]) {
+      key(page, 'z', { ctrlKey: true, ...init });
+      seen.push(state());
+    }
+    expect(seen).toEqual([
+      'one two! true',
+      'one two true',
+      'one two false',
+      'one false',
+      'one two false',
+      'one two true',
+    ]);
+  });
 });

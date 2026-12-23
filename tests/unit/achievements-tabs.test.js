@@ -5,6 +5,7 @@ import { createEventBus } from '../../src/kernel/bus.js';
 import { createLogger } from '../../src/kernel/logger.js';
 import { connectOsAchievements } from '../../src/kernel/os-achievements.js';
 import { ACHIEVEMENTS_STORE_SCHEMA, createAchievements } from '../../src/services/achievements/achievements.js';
+import { repairBestScores } from '../../src/services/achievements/repair-best-scores.js';
 import { createKeyValue, KV_STORE_SCHEMA } from '../../src/services/storage/collections.js';
 import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
 
@@ -31,6 +32,35 @@ async function openTab() {
 }
 const twoTabs = () => Promise.all([openTab(), openTab()]);
 
+describe('repairBestScores', () => {
+  it('replaces added-up best scores by the best one of the score lists, once', async () => {
+    const kv = (scope) => createKeyValue({ db, scope, bus: createEventBus() });
+    const list = (...scores) => scores.map((score) => ({ score }));
+    await kv(GAME).set('highscores_classic', list(300, 100));
+    await kv(GAME).set('highscores_survival', list(500));
+    await kv('nexus.reaction').set('highscores_classic', list(240, 310)); // times: the lowest is best
+    await kv('nexus.typing').set('highscores_time', list(240));
+    await kv('nexus.typing').set('highscores_words', 'damaged');
+    await kv('system:xp').set('stats', {
+      [GAME]: { bestScore: 900, gamesPlayed: 3 },
+      'nexus.reaction': { bestScore: 550, gamesPlayed: 2 },
+      'nexus.typing': { bestScore: 400 },
+      'nexus.pong': { bestScore: 77 }, // its lists were deleted: nothing to compute from
+    });
+    await repairBestScores(db);
+    const repaired = {
+      [GAME]: { bestScore: 500, gamesPlayed: 3 },
+      'nexus.reaction': { gamesPlayed: 2 },
+      'nexus.typing': { bestScore: 240 },
+      'nexus.pong': { bestScore: 77 },
+    };
+    expect(await kv('system:xp').get('stats')).toEqual(repaired);
+    await kv(GAME).set('highscores_classic', list(1));
+    await repairBestScores(db);
+    expect(await kv('system:xp').get('stats')).toEqual(repaired);
+  });
+});
+
 describe('achievements in two tabs', () => {
   it('keeps the XP and the statistics of both', async () => {
     const [a, b] = await twoTabs();
@@ -39,6 +69,12 @@ describe('achievements in two tabs', () => {
     const { achievements } = await openTab();
     expect(achievements.level().xp).toBe(40);
     expect(achievements.stats(GAME)).toEqual({ gamesPlayed: 4 });
+  });
+
+  it('keeps the best score of both, not their sum', async () => {
+    const [a, b] = await twoTabs();
+    await Promise.all([a.achievements.best(GAME, 'bestScore', 700), b.achievements.best(GAME, 'bestScore', 200)]);
+    expect((await openTab()).achievements.stats(GAME)).toEqual({ bestScore: 700 });
   });
 
   it('unlocks and rewards an achievement once', async () => {

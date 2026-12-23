@@ -311,6 +311,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Pixel Art: the Export window shows its options again (it was empty). Photos no longer shows "null" in the details of a photo, Music names the playlist it is about to delete, Code finishes when you run an empty JavaScript file, and the event form of Calendar no longer shows the word "null".
 - Notes: the Templates, Import and Export buttons open their menus again (nothing happened before). The theme editor in Settings shows its status line again instead of "[object HTMLParagraphElement]".
 - XP, achievements and statistics earned in two browser tabs at the same time all count, and an achievement gives its XP once. Before, one tab overwrote what the other had earned.
+- The statistic "bestScore" in Profile is the best score. Before, every new record was added to the old one, so the number was far too high. Numbers that are already stored are corrected at the next start. Reaction Trainer counts only its memory tests here, as the other tests measure a time.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

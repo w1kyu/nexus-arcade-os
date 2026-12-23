@@ -90,6 +90,15 @@ export function createAchievements({ db, bus, log, store, onUnlock, now = Date.n
     return true;
   }
 
+  /** @param {string} app @param {string} key @param {(value: number) => number} change */
+  async function changeStat(app, key, change) {
+    stats = await store.update('stats', (saved) => ({
+      ...saved,
+      [app]: { ...saved?.[app], [key]: change(saved?.[app]?.[key] ?? 0) },
+    }));
+    return stats[app][key];
+  }
+
   return {
     async load() {
       xp = Number(await store.get('xp')) || 0;
@@ -135,13 +144,15 @@ export function createAchievements({ db, bus, log, store, onUnlock, now = Date.n
      * @param {string} key
      * @param {number} [delta]
      */
-    async stat(app, key, delta = 1) {
-      stats = await store.update('stats', (saved) => ({
-        ...saved,
-        [app]: { ...saved?.[app], [key]: (saved?.[app]?.[key] ?? 0) + delta },
-      }));
-      return stats[app][key];
-    },
+    stat: (app, key, delta = 1) => changeStat(app, key, (value) => value + delta),
+
+    /**
+     * Keeps the highest value of a per-app statistic (a best score).
+     * @param {string} app
+     * @param {string} key
+     * @param {number} value
+     */
+    best: (app, key, value) => changeStat(app, key, (saved) => Math.max(saved, value)),
 
     /** @param {string} app */
     stats: (app) => ({ ...(stats[app] ?? {}) }),

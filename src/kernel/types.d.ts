@@ -299,7 +299,10 @@ export interface AppContext {
   achievements: {
     unlock(id: string): Promise<boolean> | void;
     progress(id: string, value: number): Promise<void> | void;
+    /** Adds `delta` (default 1) to a counter. */
     stat(key: string, delta?: number): Promise<number> | void;
+    /** Keeps the highest value of a statistic, e.g. a best score. */
+    best?(key: string, value: number): Promise<number> | void;
     award?(amount: number): Promise<void> | void;
     list?(app?: string): Promise<
       Array<{

@@ -5,6 +5,7 @@
 // The shell runs the lock screen between the two stages, so a locked profile's data is only
 // opened after unlocking. `startSystem` does both for tests and the debug screen.
 import { createAchievements, ACHIEVEMENTS_STORE_SCHEMA } from '../services/achievements/achievements.js';
+import { repairBestScores } from '../services/achievements/repair-best-scores.js';
 import { createAi } from '../services/ai/ai.js';
 import { createBackup } from '../services/backup/backup.js';
 import { createClipboard } from '../services/clipboard/clipboard.js';
@@ -69,6 +70,7 @@ const RELAYED = [
   'scheduler:changed',
   'clipboard:',
   'session:',
+  'achievement:',
 ];
 
 /**
@@ -408,6 +410,7 @@ async function openProfile(options, k, profile) {
   for (const m of registry.list({ includeDisabled: true }))
     if (m.achievements?.length) achievements.register(m.id, m.achievements);
   const detachOsAchievements = connectOsAchievements({ bus, achievements, kv: kv('system:os-stats') });
+  await repairBestScores(db).catch((error) => log.warn('Could not repair the best scores', error));
   await achievements.load();
   if (/** @type {any} */ (profile).demo) {
     const profileMeta = kv('system:profile-meta');
@@ -716,7 +719,12 @@ async function openProfile(options, k, profile) {
     'system:permissions': permissions,
     'system:recent': recent,
     'system:shortcuts': shortcuts,
-    'system:xp': achievements,
+    'system:xp': {
+      async load() {
+        await achievements.load();
+        bus.emit('xp:changed', { ...achievements.level(), remote: true }); // open views show the new values
+      },
+    },
   };
   bus.on('storage:kv-changed', (p) => {
     if (!p?.remote) return;

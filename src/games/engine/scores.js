@@ -102,18 +102,17 @@ export class GameScoreService {
     const isNewHigh = best === undefined ? score > 0 || lower : lower ? score < best : score > best;
     const rank = top10.indexOf(entry) + 1;
 
+    // Update games played and best score stats (a time is no best score: the lowest one is best).
+    // They come before the XP, whose event tells open views to show the new values.
+    if (this.ctx?.achievements?.stat) {
+      await this.ctx.achievements.stat('gamesPlayed', 1);
+      if (isNewHigh && !lower) await this.ctx.achievements.best?.('bestScore', score);
+    }
+
     // Award XP based on score (capped at 50 XP per run); a time earns the minimum, as slower is not better
     if (this.ctx?.achievements?.award) {
       const xpEarned = lower ? 5 : Math.min(50, Math.max(5, Math.floor(score / 50)));
       await this.ctx.achievements.award(xpEarned);
-    }
-
-    // Update games played and best score stats
-    if (this.ctx?.achievements?.stat) {
-      await this.ctx.achievements.stat('gamesPlayed', 1);
-      if (isNewHigh) {
-        await this.ctx.achievements.stat('bestScore', score);
-      }
     }
 
     return { rank, isNewHigh, top10 };

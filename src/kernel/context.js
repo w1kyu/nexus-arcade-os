@@ -291,6 +291,7 @@ export function createAppContext(manifest, services, extras = {}) {
         unlock: (/** @type {string} */ id) => achievements.unlock(appId, id),
         progress: (/** @type {string} */ id, /** @type {number} */ value) => achievements.progress(appId, id, value),
         stat: (/** @type {string} */ key, /** @type {number} */ delta) => achievements.stat(appId, key, delta),
+        best: (/** @type {string} */ key, /** @type {number} */ value) => achievements.best(appId, key, value),
         award: (/** @type {number} */ amount) => achievements.award(appId, amount),
         list: (/** @type {string | undefined} */ targetApp) => achievements.list(targetApp ?? appId),
         listAll: () => achievements.list(),

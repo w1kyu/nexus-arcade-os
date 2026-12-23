@@ -198,4 +198,19 @@ describe('Calendar model', () => {
       '2026-01-25',
     ]);
   });
+
+  it('skips the months and years that do not have the day', () => {
+    const dates = (freq, startDate, to) =>
+      expandEventsInRange([series({ startDate, endDate: startDate, recurrence: { freq } })], startDate, to).map(
+        (o) => o.startDate,
+      );
+    expect(dates('monthly', '2026-01-31', '2026-08-31')).toEqual([
+      '2026-01-31',
+      '2026-03-31',
+      '2026-05-31',
+      '2026-07-31',
+      '2026-08-31',
+    ]);
+    expect(dates('yearly', '2024-02-29', '2032-12-31')).toEqual(['2024-02-29', '2028-02-29', '2032-02-29']);
+  });
 });

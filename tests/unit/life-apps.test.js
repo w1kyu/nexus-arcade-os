@@ -185,17 +185,16 @@ it('Typing: the command opens it, and a pause does not count', async () => {
   await vi.waitFor(() => expect(host.querySelector('.nx-typing-text-wrap')).toBeTruthy());
   const text = /** @type {HTMLElement} */ (host.querySelector('.nx-typing-text-wrap'));
   const key = (k) => text.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
-  const now = vi.spyOn(Date, 'now');
-  const start = 1_800_000_000_000;
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
   const keys = [...text.querySelectorAll('.nx-typing-char')].map((c) => c.textContent);
-  now.mockReturnValue(start);
   keys.slice(0, -1).forEach((k) => key(k));
   key('Escape');
-  now.mockReturnValue(start + 60_000);
+  vi.advanceTimersByTime(60_000);
   key('Escape');
   expect(document.querySelector('[data-testid="game-pause"]')).toBeNull();
-  now.mockReturnValue(start + 90_000);
+  vi.advanceTimersByTime(30_000);
   key(keys.at(-1));
+  vi.useRealTimers();
   // Half a minute of typing without the minute of pause.
   await vi.waitFor(() => expect(host.textContent).toContain('GAME OVER'));
   expect(host.querySelector('.nx-game-score-num')?.textContent).toBe(String(Math.round((keys.length / 5) * 2)));

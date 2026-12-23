@@ -13,6 +13,7 @@ function fakeTime(start) {
   const pending = new Map();
   return {
     now: () => t,
+    waitsUntil: (at) => [...pending.values()].some((p) => p.at === at),
     timers: {
       setTimeout: (fn, ms) => {
         const id = next++;
@@ -179,9 +180,10 @@ describe('scheduler', () => {
     await leading.scheduler.start();
     await new Promise((r) => setTimeout(r, 0));
     const other = await setup({ leader: false, db: leading.db });
-    await other.scheduler.schedule('a.b', { title: 'soon', at: leading.time.now() + MIN / 4 });
+    const at = leading.time.now() + MIN / 4;
+    await other.scheduler.schedule('a.b', { title: 'soon', at });
     leading.bus.emit('scheduler:changed', { app: 'a.b', remote: true }); // what the tab relay does
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => expect(leading.time.waitsUntil(at)).toBe(true));
     await leading.time.advance(MIN / 4);
     expect(leading.notifications.notify).toHaveBeenCalledTimes(1);
   });

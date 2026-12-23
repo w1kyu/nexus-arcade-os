@@ -327,7 +327,7 @@ describe('Calendar', () => {
     it('does not lose a move of the same series made by dragging', async () => {
       await openForm();
       const series = { ...(await stored('two')), id: 'series', recurrence: { freq: 'daily' }, startTime: '08:00' };
-      await ctx.storage.collection('events').put({ ...series, endTime: '09:00' });
+      await ctx.storage.collection('events').put({ ...series, endTime: '09:00', reminders: [5, 10, 15] });
       const day = (date) => host.querySelector(`[data-date="${date}"] [data-event-id="series"]`);
       await vi.waitFor(() => expect(day('2026-05-06')).toBeTruthy());
       day('2026-05-06').click();
@@ -344,6 +344,10 @@ describe('Calendar', () => {
           overrides: { '2026-05-07': { startTime: '09:00', endTime: '10:00' } },
         }),
       );
+      // Both changes set the reminders: once each, with the new title.
+      await new Promise((r) => setTimeout(r, 300));
+      const jobs = (await ctx.scheduler.list()).filter((job) => job.args.args.selectEventId === 'series');
+      expect(jobs.map((job) => job.title)).toEqual(['lecture', 'lecture', 'lecture']);
     });
   });
 

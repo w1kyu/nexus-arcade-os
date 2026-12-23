@@ -40,7 +40,14 @@ const CALENDAR_COLORS = ['cyan', 'emerald', 'purple', 'amber', 'rose', 'blue'];
  * @param {import('../../kernel/types').HeadlessContext} ctx
  * @param {CalendarEvent} ev
  */
-async function syncEventReminders(ctx, ev) {
+function syncEventReminders(ctx, ev) {
+  // One after the other: two at once for the same event would leave the reminders of both.
+  return (syncing = syncing.catch(() => {}).then(() => setEventReminders(ctx, ev)));
+}
+let syncing = Promise.resolve();
+
+/** @param {import('../../kernel/types').HeadlessContext} ctx @param {CalendarEvent} ev */
+async function setEventReminders(ctx, ev) {
   await cancelEventReminders(ctx, ev.id);
   const rec = ev.recurrence;
   const exceptions = [...(ev.exdates ?? []), ...Object.keys(ev.overrides ?? {})];

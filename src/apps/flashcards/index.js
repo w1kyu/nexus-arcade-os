@@ -48,20 +48,27 @@ export const terminal = {
     }
 
     if (sub === 'study') {
-      await ctx.commands.execute('shell.launchApp', { appId: 'nexus.flashcards', args: { startStudy: true } });
+      await commands['flashcards.study'](ctx);
       io.out('Started study session in Flashcards window.\n');
       return 0;
     }
 
-    return 0;
+    io.err('Usage: flashcards [study | stats | decks]\n');
+    return 1;
   },
 };
 
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
   'flashcards.study': (ctx) =>
-    ctx.commands.execute('shell.launchApp', { appId: 'nexus.flashcards', args: { startStudy: true } }),
+    ctx.commands.execute('shell.launchApp', {
+      appId: 'nexus.flashcards',
+      // An intent also reaches a window that is already open.
+      args: { intent: { action: 'open', type: 'application/x-nexus-flashcards', data: { action: 'study' } } },
+    }),
 };
+
+const TYPE_KEYS = { basic: 'typeBasic', reversed: 'typeReversed', cloze: 'typeCloze', type_answer: 'typeAnswer' };
 
 /**
  * Mounts the Flashcards window.
@@ -106,9 +113,13 @@ export async function mount(container, ctx, args = {}) {
       await decksCol.put(defaultDeck);
       decks = [defaultDeck];
     }
-    selectedDeckId = decks[0].id;
+    const lastDeck = /** @type {{ selectedDeckId?: string } | undefined} */ (args.restoredState)?.selectedDeckId;
+    selectedDeckId = (decks.find((d) => d.id === lastDeck) ?? decks[0]).id;
 
-    if (!cards.length) {
+    // The samples come once: a person who deletes them does not want them back.
+    const samplesAdded = await ctx.storage.kv.get('samplesAdded', false);
+    if (!samplesAdded) await ctx.storage.kv.set('samplesAdded', true);
+    if (!samplesAdded && !cards.length) {
       const seeded = [
         {
           id: crypto.randomUUID(),
@@ -231,7 +242,10 @@ export async function mount(container, ctx, args = {}) {
         'div',
         { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
         h('strong', { text: curDeck.name }),
-        h('span', { class: 'nx-grades-badge is-passed', text: `${deckCards.length} cards (${counts.dueCount} due)` }),
+        h('span', {
+          class: 'nx-grades-badge is-passed',
+          text: t('cardCount', { count: deckCards.length, due: counts.dueCount }),
+        }),
       ),
       h(
         'div',
@@ -285,12 +299,12 @@ export async function mount(container, ctx, args = {}) {
       const row = h(
         'tr',
         { class: 'nx-grades-module-row' },
-        h('td', {}, h('span', { class: 'nx-grades-badge is-planned', text: card.type })),
+        h('td', {}, h('span', { class: 'nx-grades-badge is-planned', text: t(TYPE_KEYS[card.type]) })),
         h('td', {
           style: { maxWidth: '360px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
           text: card.front,
         }),
-        h('td', { text: `${card.fsrs.stability ? `${card.fsrs.stability}d` : 'New'}` }),
+        h('td', { text: card.fsrs.stability ? `${card.fsrs.stability}d` : t('newCount') }),
         h(
           'td',
           { style: { textAlign: 'right' } },
@@ -437,20 +451,19 @@ export async function mount(container, ctx, args = {}) {
   }
 
   async function handleCardRating(/** @type {import('./fsrs.js').Rating} */ rating) {
+    if (!isFlipped) return; // a second click before the next card is drawn
     const card = studyQueue[currentCardIndex];
     lastUndo = { card, prevFSRS: { ...card.fsrs } };
 
     card.fsrs = scheduleCard(card.fsrs, rating);
     card.updatedAt = Date.now();
-    await cardsCol.put(card);
 
+    // Before the save: a second quick key press must not rate the same card again.
     currentCardIndex++;
     isFlipped = false;
-
-    if (currentCardIndex >= studyQueue.length) {
-      isStudying = false;
-      ctx.notify({ title: t('appTitle'), body: t('sessionComplete') });
-    }
+    if (currentCardIndex >= studyQueue.length) isStudying = false;
+    await cardsCol.put(card);
+    if (!isStudying) ctx.notify({ title: t('appTitle'), body: t('sessionComplete') });
     render();
   }
 
@@ -464,9 +477,7 @@ export async function mount(container, ctx, args = {}) {
   for (let r = 1; r <= 4; r++) {
     const rating = /** @type {import('./fsrs.js').Rating} */ (r);
     ctx.shortcuts?.register(String(r), () => {
-      if (isStudying && isFlipped) {
-        void handleCardRating(rating);
-      }
+      if (isStudying) void handleCardRating(rating);
     });
   }
 
@@ -522,13 +533,13 @@ export async function mount(container, ctx, args = {}) {
       class: 'nx-input',
       rows: '4',
       text: existing?.front || '',
-      placeholder: 'Front question or cloze {{c1::answer}}',
+      placeholder: t('frontPlaceholder'),
     });
     const backArea = h('textarea', {
       class: 'nx-input',
       rows: '4',
       text: existing?.back || '',
-      placeholder: 'Back answer (markdown & math)',
+      placeholder: t('backPlaceholder'),
     });
     const typeSelect = h('select', { class: 'nx-select' });
     typeSelect.append(
@@ -575,14 +586,15 @@ export async function mount(container, ctx, args = {}) {
             if (!front) return false;
             /** @type {Flashcard} */
             const item = {
-              id: existing?.id || crypto.randomUUID(),
+              id: crypto.randomUUID(),
               deckId: selectedDeckId,
+              tags: [],
+              fsrs: createNewCardFSRS(),
+              createdAt: Date.now(),
+              ...existing,
               type: /** @type {any} */ (typeSelect.value),
               front,
               back: backArea.value.trim(),
-              tags: [],
-              fsrs: existing?.fsrs || createNewCardFSRS(),
-              createdAt: existing?.createdAt || Date.now(),
               updatedAt: Date.now(),
             };
             await cardsCol.put(item);
@@ -610,10 +622,10 @@ export async function mount(container, ctx, args = {}) {
           await cardsCol.put(c);
           cards.push(c);
         }
-        ctx.notify({ title: t('appTitle'), body: `Imported ${imported.length} cards from Anki!` });
+        ctx.notify({ title: t('appTitle'), body: t('importedAnki', { count: imported.length }) });
         render();
       } catch (err) {
-        ctx.notify({ title: 'Anki Import Failed', body: String(err) });
+        ctx.notify({ title: t('importFailed'), body: String(err) });
       }
     });
   }
@@ -621,16 +633,17 @@ export async function mount(container, ctx, args = {}) {
   await loadData();
   render();
 
-  if (args.startStudy) {
-    setTimeout(() => startStudySession(false), 50);
-  } else if (args.intent?.path && !args.restoredState) {
-    await openCards(args.intent.path); // not again after a reload
+  /** @param {import('../../kernel/types').Intent} intent */
+  async function onIntent({ path, data }) {
+    if (path) await openCards(path);
+    else if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'study' && !isStudying) {
+      startStudySession(false);
+    }
   }
+  if (args.intent && !args.restoredState) await onIntent(args.intent); // not again after a reload
 
   return {
-    onIntent: (intent) => {
-      if (intent.path) void openCards(intent.path);
-    },
+    onIntent,
     saveState: () => ({ selectedDeckId }),
   };
 }

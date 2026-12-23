@@ -53,5 +53,10 @@
   "noCardsDue": "Glückwunsch! Aktuell sind keine Karten zur Wiederholung fällig.",
   "sessionComplete": "Lerneinheit abgeschlossen!",
   "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format.",
-  "importedCards": "{count} Karten in „{name}“ importiert."
+  "importedCards": "{count} Karten in „{name}“ importiert.",
+  "cardCount": "{count} Karten ({due} fällig)",
+  "frontPlaceholder": "Frage oder Lückentext wie {{c1::Antwort}}",
+  "backPlaceholder": "Antwort (Markdown & Mathe)",
+  "importedAnki": "{count} Karten aus Anki importiert.",
+  "importFailed": "Anki-Import fehlgeschlagen"
 }

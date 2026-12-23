@@ -2,8 +2,12 @@
 // Flashcards model: decks & subdecks, card types (basic, reversed, cloze, type_answer),
 // cloze parsing, CSV/TSV import/export, and Anki .apkg import via fflate + sqlite.js.
 import { unzipSync } from 'fflate';
+import { parseCsv } from '../../ui/csv.js';
 import { createNewCardFSRS } from './fsrs.js';
 import { readTable } from './sqlite.js';
+
+const CSV_HEADER = 'Front,Back,Type,Tags';
+const CLOZE = /\{\{c(\d+)::(.+?)(?:::(.+?))?\}\}/gs;
 
 /**
  * @typedef {'basic' | 'reversed' | 'cloze' | 'type_answer'} CardType
@@ -53,8 +57,7 @@ export function splitDeckHierarchy(deckName) {
  * @returns {string}
  */
 export function renderClozeFront(text, targetIndex = 1) {
-  const re = /\{\{c(\d+)::([^:]+?)(?:::([^}]+))?\}\}/g;
-  return text.replace(re, (_, indexStr, answer, hint) => {
+  return text.replace(CLOZE, (_, indexStr, answer, hint) => {
     const idx = Number.parseInt(indexStr, 10);
     if (idx === targetIndex) {
       return hint ? `[${hint}]` : '[ ... ]';
@@ -70,8 +73,7 @@ export function renderClozeFront(text, targetIndex = 1) {
  * @returns {string}
  */
 export function renderClozeBack(text, targetIndex = 1) {
-  const re = /\{\{c(\d+)::([^:]+?)(?:::([^}]+))?\}\}/g;
-  return text.replace(re, (_, indexStr, answer) => {
+  return text.replace(CLOZE, (_, indexStr, answer) => {
     const idx = Number.parseInt(indexStr, 10);
     if (idx === targetIndex) {
       return `**${answer}**`;
@@ -86,12 +88,12 @@ export function renderClozeBack(text, targetIndex = 1) {
  * @returns {string}
  */
 export function exportCardsToCSV(cards) {
-  const lines = ['Front,Back,Type,Tags'];
+  const lines = [CSV_HEADER];
   for (const c of cards) {
-    const escape = (/** @type {string} */ s) => `"${(s || '').replace(/"/g, '""').replace(/\n/g, '\\n')}"`;
+    const escape = (/** @type {string} */ s) => `"${(s || '').replace(/"/g, '""')}"`;
     lines.push([escape(c.front), escape(c.back), escape(c.type), escape(c.tags.join(';'))].join(','));
   }
-  return lines.join('\n');
+  return lines.join('\r\n');
 }
 
 /**
@@ -101,71 +103,32 @@ export function exportCardsToCSV(cards) {
  * @returns {Flashcard[]}
  */
 export function parseCardsCSV(text, deckId) {
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (!lines.length) return [];
-
-  const delimiter = lines[0].includes('\t') ? '\t' : ',';
-  const startIndex = lines[0].toLowerCase().includes('front') ? 1 : 0;
+  const rows = parseCsv(text, text.split('\n', 1)[0].includes('\t') ? '\t' : ',');
+  // Our older exports wrote a line break as "\n". Elsewhere that is the start of LaTeX, such as "\nabla".
+  const oldExport = text.startsWith(`${CSV_HEADER}\n`);
+  const read = (/** @type {string | undefined} */ s = '') => (oldExport ? s.replace(/\\n/g, '\n') : s).trim();
+  /** @type {Flashcard[]} */
   const cards = [];
 
-  for (let i = startIndex; i < lines.length; i++) {
-    const parts = splitCSVLine(lines[i], delimiter);
-    if (parts.length >= 2) {
-      const front = parts[0].replace(/\\n/g, '\n').trim();
-      const back = parts[1].replace(/\\n/g, '\n').trim();
-      const type = /** @type {CardType} */ (
-        ['basic', 'reversed', 'cloze', 'type_answer'].includes(parts[2]) ? parts[2] : 'basic'
-      );
-      const tags = parts[3]
-        ? parts[3]
-            .split(';')
-            .map((t) => t.trim())
-            .filter(Boolean)
-        : [];
-      if (front) {
-        cards.push({
-          id: crypto.randomUUID(),
-          deckId,
-          type,
-          front,
-          back,
-          tags,
-          fsrs: createNewCardFSRS(),
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        });
-      }
-    }
+  for (const row of rows[0]?.[0].trim().toLowerCase() === 'front' ? rows.slice(1) : rows) {
+    const [front, back, type, tags] = row.map(read);
+    if (!front || row.length < 2) continue;
+    cards.push({
+      id: crypto.randomUUID(),
+      deckId,
+      type: /** @type {CardType} */ (['basic', 'reversed', 'cloze', 'type_answer'].includes(type) ? type : 'basic'),
+      front,
+      back,
+      tags: (tags ?? '')
+        .split(';')
+        .map((t) => t.trim())
+        .filter(Boolean),
+      fsrs: createNewCardFSRS(),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
   }
   return cards;
-}
-
-/** @param {string} line @param {string} delimiter */
-function splitCSVLine(line, delimiter) {
-  const result = [];
-  let cur = '';
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        cur += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === delimiter && !inQuotes) {
-      result.push(cur);
-      cur = '';
-    } else {
-      cur += ch;
-    }
-  }
-  result.push(cur);
-  return result;
 }
 
 /**

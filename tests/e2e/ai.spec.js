@@ -76,13 +76,13 @@ test.describe('nexus ai workspace', () => {
     await page.locator('#ai-profile-model').fill('llama3.2');
 
     // Click test connection in modal
-    const testDiagBtn = page.locator('.nx-dialog-backdrop').getByRole('button', { name: /Test Connection/ });
+    const testDiagBtn = page.locator('.nx-modal-backdrop').getByRole('button', { name: /Test Connection/ });
     await testDiagBtn.click();
     const testResult = page.locator('#ai-test-result');
     await expect(testResult).toContainText('Connection successful');
 
     // Save profile
-    await page.locator('.nx-dialog-backdrop').getByRole('button', { name: 'Save Profile' }).click();
+    await page.locator('.nx-modal-backdrop').getByRole('button', { name: 'Save Profile' }).click();
 
     // Verify profile is listed in saved profiles
     await expect(settingsWin(page).locator('.nx-ai-profile-card', { hasText: 'Local LM' })).toBeVisible();

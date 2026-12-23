@@ -1,6 +1,7 @@
 // @ts-check
 // Settings page for AI Workspace: providers, encryption, diagnostics, and RAG knowledge.
 import { h, icon } from '../../../ui/dom.js';
+import { openModal } from '../../../ui/overlay.js';
 import { group, infoRow } from '../form.js';
 
 /** @type {import('./types.js').Page} */
@@ -29,6 +30,7 @@ export const ai = {
       'select',
       {
         id: 'ai-active-provider-select',
+        'aria-label': 'Active Provider Profile',
         class: 'nx-select',
         dataset: { testid: 'settings-active-provider' },
         onchange: async (e) => {
@@ -46,6 +48,7 @@ export const ai = {
     const activeToggle = h('input', {
       type: 'checkbox',
       role: 'switch',
+      'aria-label': 'AI provider enabled',
       checked: activeProfile?.enabled ?? false,
       dataset: { testid: 'settings-active-toggle' },
       onchange: async (e) => {
@@ -269,6 +272,7 @@ export const ai = {
 
       const testResultEl = h('div', {
         id: 'ai-test-result',
+        role: 'status',
         style: 'font-size: 12px; margin-top: 4px;',
       });
 
@@ -304,82 +308,56 @@ export const ai = {
         'Test Connection',
       );
 
-      const backdrop = h(
-        'div',
-        {
-          class: 'nx-dialog-backdrop',
-          style:
-            'position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 1000;',
-        },
-        h(
+      const field = (/** @type {string} */ label, /** @type {HTMLElement} */ control) =>
+        h('label', { class: 'nx-field' }, h('span', { text: label }), control);
+
+      void openModal({
+        title: initial.id ? 'Edit AI Provider' : 'Add AI Provider',
+        body: h(
           'div',
-          {
-            class: 'nx-dialog',
-            style:
-              'background: var(--bg-surface, #202028); padding: 20px; border-radius: 10px; width: 440px; display: flex; flex-direction: column; gap: 12px; border: 1px solid rgba(255,255,255,0.1);',
-          },
-          h('h3', { style: 'margin: 0; font-size: 16px;' }, initial.id ? 'Edit AI Provider' : 'Add AI Provider'),
-          h('label', { style: 'font-size: 12px;' }, 'Name:'),
-          nameInput,
-          h('label', { style: 'font-size: 12px;' }, 'Provider Type:'),
-          typeSelect,
-          h('label', { style: 'font-size: 12px;' }, 'Base URL:'),
-          urlInput,
-          h('label', { style: 'font-size: 12px;' }, 'API Key (Encrypted at rest):'),
-          keyInput,
-          h('label', { style: 'font-size: 12px;' }, 'Default Model:'),
-          modelInput,
+          { style: 'display: grid; gap: 12px;' },
+          field('Name:', nameInput),
+          field('Provider Type:', typeSelect),
+          field('Base URL:', urlInput),
+          field('API Key (Encrypted at rest):', keyInput),
+          field('Default Model:', modelInput),
           h(
             'label',
             { style: 'font-size: 12px; display: flex; align-items: center; gap: 6px;' },
             enabledCheckbox,
             'Enabled',
           ),
-          h(
-            'div',
-            { style: 'display: flex; align-items: center; justify-content: space-between; margin-top: 10px;' },
-            testBtn,
-            h(
-              'div',
-              { style: 'display: flex; gap: 8px;' },
-              h(
-                'button',
-                {
-                  class: 'nx-btn',
-                  onclick: () => backdrop.remove(),
-                },
-                'Cancel',
-              ),
-              h(
-                'button',
-                {
-                  class: 'nx-btn is-primary',
-                  onclick: async () => {
-                    const rawKey = keyInput.value.trim();
-                    await aiService.saveProfile({
-                      ...initial, // the form does not show the extra headers and the custom models
-                      name: nameInput.value.trim() || 'AI Provider',
-                      type: /** @type {any} */ (typeSelect.value),
-                      baseUrl: urlInput.value.trim(),
-                      apiKey: rawKey,
-                      rawApiKey: rawKey === '••••••••' ? undefined : rawKey,
-                      defaultModel: modelInput.value.trim(),
-                      enabled: enabledCheckbox.checked,
-                    });
-                    backdrop.remove();
-                    pc.toast('Provider profile saved');
-                    pc.refresh();
-                  },
-                },
-                'Save Profile',
-              ),
-            ),
-          ),
+          h('div', {}, testBtn),
           testResultEl,
         ),
-      );
-
-      document.body.appendChild(backdrop);
+        dismissValue: false,
+        actions: [
+          { label: 'Cancel', value: false },
+          {
+            label: 'Save Profile',
+            value: true,
+            variant: 'primary',
+            accept: async () => {
+              const rawKey = keyInput.value.trim();
+              await aiService.saveProfile({
+                ...initial, // the form does not show the extra headers and the custom models
+                name: nameInput.value.trim() || 'AI Provider',
+                type: /** @type {any} */ (typeSelect.value),
+                baseUrl: urlInput.value.trim(),
+                apiKey: rawKey,
+                rawApiKey: rawKey === '••••••••' ? undefined : rawKey,
+                defaultModel: modelInput.value.trim(),
+                enabled: enabledCheckbox.checked,
+              });
+              return true;
+            },
+          },
+        ],
+      }).then((saved) => {
+        if (!saved) return;
+        pc.toast('Provider profile saved');
+        pc.refresh();
+      });
     }
 
     const profilesGroup = group('Configured Provider Profiles', ...profileCards, addProfileBtn);

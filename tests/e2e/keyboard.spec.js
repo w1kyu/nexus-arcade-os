@@ -1,5 +1,6 @@
 // Keyboard and screen reader use of the shell and Settings: the focus stays where the user works,
 // controls have a name and a state, and text can be read in the default themes.
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { pressMod, startNexus } from '../helpers/nexus.js';
 
@@ -30,6 +31,14 @@ async function settingsPage(page, id) {
   await expect(page.locator(`[data-page="${id}"][aria-current="page"]`)).toBeVisible();
   // Settings opens on Personalization: only another page moves the focus to its heading.
   if (id !== 'personalization') await expect(page.locator('.nx-set-heading')).toBeFocused();
+}
+
+/** @param {Page} page @param {string} include @param {string[]} rules */
+async function violations(page, include, rules) {
+  // Opening animations would be measured half transparent.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const result = await new AxeBuilder({ page }).include(include).withRules(rules).analyze();
+  return result.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`));
 }
 
 test('Shift+Tab stays in the notification center, and menus move from the end and back to the parent', async ({
@@ -172,4 +181,21 @@ test('Settings keeps the focus on the control that was used', async ({ page }) =
   await row.getByRole('button', { name: /^Reset/ }).press('Enter');
   await page.waitForTimeout(250);
   await expect(row.getByRole('button', { name: /^Reset/ })).toBeFocused();
+});
+
+test('the AI provider form is a dialog, and every Settings switch has a name', async ({ page }) => {
+  await start(page);
+  await settingsPage(page, 'accessibility');
+  expect(await violations(page, '.nx-set-body', ['label', 'select-name'])).toEqual([]);
+  await settingsPage(page, 'ai');
+  expect(await violations(page, '.nx-set-body', ['label', 'select-name'])).toEqual([]);
+  const add = page.getByTestId('btn-add-profile');
+  await add.press('Enter');
+  const form = page.getByRole('dialog', { name: 'Edit AI Provider' });
+  await expect(form.getByRole('textbox', { name: 'Name:' })).toBeFocused();
+  await expect(form.getByLabel('Base URL:')).toHaveValue('http://localhost:11434');
+  expect(await violations(page, '.nx-modal', ['label', 'select-name'])).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(form).toHaveCount(0);
+  await expect(add).toBeFocused();
 });

@@ -247,7 +247,7 @@ export async function mount(container, ctx, args = {}) {
     root.append(toolbar, grid);
   }
 
-  async function promptEditExam(/** @type {ExamItem} */ [existing]) {
+  async function promptEditExam(/** @type {ExamItem | undefined} */ existing) {
     const nameInput = h('input', {
       class: 'nx-input',
       type: 'text',

@@ -419,22 +419,20 @@ export async function mount(root, ctx) {
       ),
     );
 
-    const modal = openModal({
+    void openModal({
       title: isEdit ? ctx.i18n.t('editHabit') : ctx.i18n.t('newHabit'),
-      content: form,
+      body: form,
       actions: [
-        {
-          label: ctx.i18n.t('cancel'),
-          variant: 'secondary',
-          onClick: () => modal.close(),
-        },
+        { label: ctx.i18n.t('cancel'), value: false },
         {
           label: ctx.i18n.t('save'),
+          value: true,
           variant: 'primary',
-          onClick: async () => {
-            if (!nameVal.trim()) return;
+          accept: async () => {
+            if (!nameVal.trim()) return false;
             const habitId = existing?.id ?? crypto.randomUUID();
             const habitItem = {
+              ...existing,
               id: habitId,
               name: nameVal.trim(),
               description: descVal.trim() || undefined,
@@ -449,7 +447,7 @@ export async function mount(root, ctx) {
               updatedAt: Date.now(),
             };
             await habitsCol.put(habitItem);
-            modal.close();
+            return true;
           },
         },
       ],

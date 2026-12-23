@@ -366,18 +366,20 @@ export async function mount(root, ctx) {
       ),
     );
 
-    const modal = openModal({
+    void openModal({
       title: existing ? ctx.i18n.t('editBookmark') : ctx.i18n.t('newBookmark'),
-      content: form,
+      body: form,
       actions: [
-        { label: ctx.i18n.t('cancel'), variant: 'secondary', onClick: () => modal.close() },
+        { label: ctx.i18n.t('cancel'), value: false },
         {
           label: ctx.i18n.t('save'),
+          value: true,
           variant: 'primary',
-          onClick: async () => {
-            if (!urlVal.trim()) return;
+          accept: async () => {
+            if (!urlVal.trim()) return false;
             const id = existing?.id ?? crypto.randomUUID();
             await col.put({
+              ...existing,
               id,
               url: urlVal.trim(),
               title: titleVal.trim() || urlVal.trim(),
@@ -391,7 +393,7 @@ export async function mount(root, ctx) {
               createdAt: existing?.createdAt ?? Date.now(),
               updatedAt: Date.now(),
             });
-            modal.close();
+            return true;
           },
         },
       ],
@@ -409,21 +411,22 @@ export async function mount(root, ctx) {
       htmlText = /** @type {HTMLTextAreaElement} */ (e.target).value;
     });
 
-    const modal = openModal({
+    void openModal({
       title: ctx.i18n.t('htmlImport'),
-      content: h('div', { style: { minWidth: '340px' } }, ta),
+      body: h('div', { style: { minWidth: '340px' } }, ta),
       actions: [
-        { label: ctx.i18n.t('cancel'), variant: 'secondary', onClick: () => modal.close() },
+        { label: ctx.i18n.t('cancel'), value: false },
         {
           label: ctx.i18n.t('htmlImport'),
+          value: true,
           variant: 'primary',
-          onClick: async () => {
-            if (!htmlText.trim()) return;
+          accept: async () => {
+            if (!htmlText.trim()) return false;
             const imported = parseNetscapeBookmarksHtml(htmlText);
             for (const b of imported) {
               await col.put(b);
             }
-            modal.close();
+            return true;
           },
         },
       ],

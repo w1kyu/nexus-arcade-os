@@ -81,6 +81,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Code: Ctrl+S in the editor saves the file once, not twice (two versions in Local History).
 - Terminal: after a switch with the dock or Alt+Tab you can type at once. Before, the window was in front but the keys went nowhere.
 - Buttons that did nothing work: the filters of Bookmarks, the number pad and the bit buttons of Calculator, the search and the tabs of Clipboard, the swap button of Converter and the entry list of Vault. Text that a dialog should start with is in its text field.
+- The dialogs of Habits, Budget, Bookmarks and Vault open with their fields and save. Before, New Habit, New Account, New Transaction, New Bookmark and others showed an empty dialog, so nothing could be added. Editing an exam or a flashcard opens the dialog again.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

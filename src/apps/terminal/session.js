@@ -6,7 +6,7 @@ import { tildePath } from '../../ui/paths.js';
 import { parseAnsi, plainStyle, runNode } from './ansi.js';
 import { builtins } from './commands/index.js';
 import { columns, ansi } from './commands/util.js';
-import { complete, expandHistory, searchHistory } from './input.js';
+import { complete, expandHistory, HistoryError, searchHistory } from './input.js';
 import { Shell } from './shell/shell.js';
 
 const SCROLLBACK = 5000;
@@ -169,7 +169,7 @@ export function createSession(host, { cwd } = {}) {
     try {
       lineToRun = expandHistory(raw, host.history());
     } catch (error) {
-      write(`${ansi.red(/** @type {Error} */ (error).message)}\n`);
+      write(`${ansi.red(error instanceof HistoryError ? t(`err.${error.key}`, error.vars) : String(error))}\n`);
       return;
     }
     if (lineToRun !== raw) write(`${ansi.dim(lineToRun)}\n`);

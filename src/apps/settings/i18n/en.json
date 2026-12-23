@@ -503,7 +503,8 @@
     "cardLayoutValue": "{dock} pinned dock apps, {widgets} desktop widgets",
     "cardApply": "Apply Profile Card",
     "cardApplied": "Profile card applied.",
-    "cardInvalid": "Not a valid Nexus Profile Card file."
+    "cardInvalid": "Not a valid Nexus Profile Card file.",
+    "fail": "FAIL"
   },
   "ai": {
     "notAvailable": "AI Service is not available in this context.",

@@ -248,7 +248,7 @@ describe('shell interpreter', () => {
     expect(r.status).toBe(1);
     expect(r.err).toContain('err.noEntry');
     expect((await run('cd Documents/notes.md')).err).toContain('err.notFolder');
-    expect((await run('grep -z x')).err).toMatch(/unknown option -z/);
+    expect((await run('grep -z x')).err).toContain('err.unknownOption');
     expect((await run('grep "(" Documents/notes.md')).err).toContain('err.badRegex');
   });
 

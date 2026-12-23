@@ -503,7 +503,8 @@
     "cardLayoutValue": "{dock} angepinnte Dock-Apps, {widgets} Schreibtisch-Widgets",
     "cardApply": "Profilkarte anwenden",
     "cardApplied": "Profilkarte angewendet.",
-    "cardInvalid": "Keine gültige Nexus-Profilkarte."
+    "cardInvalid": "Keine gültige Nexus-Profilkarte.",
+    "fail": "ZU SCHWACH"
   },
   "ai": {
     "notAvailable": "Der KI-Dienst ist hier nicht verfügbar.",

@@ -2,8 +2,9 @@
 // Pure input helpers for the terminal: history expansion (!!, !n, !-n, !prefix), reverse
 // history search (Ctrl+R) and Tab completion of commands, app ids and paths.
 import { resolvePath } from '../../ui/paths.js';
+import { KeyedError } from './shell/parse.js';
 
-export class HistoryError extends Error {
+export class HistoryError extends KeyedError {
   name = 'HistoryError';
 }
 
@@ -37,7 +38,7 @@ export function expandHistory(line, history) {
     } else if ((m = /^[A-Za-z_][\w.-]*/.exec(rest))) {
       const prefix = m[0];
       const found = [...history].reverse().find((h) => h.startsWith(prefix));
-      if (found === undefined) throw new HistoryError(`!${prefix}: event not found`);
+      if (found === undefined) throw new HistoryError(`!${prefix}: event not found`, 'noEvent', { ref: `!${prefix}` });
       out += found;
       i += prefix.length;
     } else out += c; // a lone "!" (e.g. "echo hi!") stays
@@ -48,7 +49,7 @@ export function expandHistory(line, history) {
 /** @param {string[]} history @param {number} n 1-based @param {string} ref */
 function pick(history, n, ref) {
   const entry = history[n - 1];
-  if (entry === undefined) throw new HistoryError(`${ref}: event not found`);
+  if (entry === undefined) throw new HistoryError(`${ref}: event not found`, 'noEvent', { ref });
   return entry;
 }
 

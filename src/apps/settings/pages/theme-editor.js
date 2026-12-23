@@ -286,7 +286,7 @@ export const themeEditor = {
             h('strong', { text: `${ch.ratio.toFixed(1)}:1` }),
             h('span', {
               class: 'nx-te-level',
-              text: ch.passAAA ? 'AAA' : ch.passAA ? 'AA' : 'FAIL',
+              text: ch.passAAA ? 'AAA' : ch.passAA ? 'AA' : t('themeEditor.fail'),
             }),
           ),
         ),

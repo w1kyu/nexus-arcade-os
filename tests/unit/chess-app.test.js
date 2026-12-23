@@ -65,6 +65,15 @@ describe('Chess against the computer', () => {
     await vi.waitFor(() => expect(moves()).toHaveLength(2));
   });
 
+  it('moves without the worker when the worker cannot load', async () => {
+    move('e2', 'e4');
+    worker.onerror();
+    await vi.waitFor(() => expect(moves()).toHaveLength(2));
+    move('g1', 'f3');
+    await vi.waitFor(() => expect(moves()).toHaveLength(4));
+    expect(worker.asked).toHaveLength(1);
+  });
+
   it('lets the computer move after an import with Black to move', () => {
     importPgn('1. e4');
     expect(worker.asked).toHaveLength(1);

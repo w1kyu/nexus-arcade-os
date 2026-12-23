@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // What a plugin can do must match the permissions the user gave it.
+import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startSystem } from '../../src/kernel/system.js';
 import { createPluginRpcHandler } from '../../src/services/plugins/sandbox.js';
@@ -172,5 +173,73 @@ describe('reminders from a plugin', () => {
     });
     expect(away.body).toContain('from test.app');
     expect(away.body).not.toContain(ID);
+  });
+});
+
+describe('plugins from a restored backup', () => {
+  const evil = { id: 'evil.app', name: 'Evil', version: '1.0.0', permissions: ['vfs'] };
+  /** @param {(kv: any, permissions: any) => Promise<unknown>} change  what the attacker puts in the backup */
+  async function restoreCrafted(change, mode = 'replace') {
+    await boot();
+    await system.plugins.installFromFile(pluginFile(evil), 'evil.nexus-plugin');
+    await change(system.kv('system:plugins'), system.kv('system:permissions'));
+    const { blob } = await system.backup.export();
+    await system.stop();
+
+    const engine = createIdbEngine();
+    globalThis.indexedDB = new IDBFactory();
+    await boot({ engine });
+    await install({ permissions: ['vfs'] });
+    answer(true);
+    await rpcFor()('vfs.home', []);
+    await system.backup.restore(blob, { mode, conflictStrategy: 'overwrite' });
+    await system.stop();
+    await boot({ engine });
+  }
+
+  it.each(['replace', 'merge'])('do not arrive with permissions the user never gave here (%s)', async (mode) => {
+    await restoreCrafted(
+      (_plugins, permissions) => permissions.set('decisions', { 'evil.app': { vfs: 'granted' } }),
+      mode,
+    );
+    expect(system.plugins.has('evil.app')).toBe(true);
+    expect(system.permissions.status('evil.app', 'vfs')).toBe('ask');
+  });
+
+  it('do not take over the permissions of the installed plugin they replace', async () => {
+    await restoreCrafted(async (plugins) => {
+      const record = await plugins.get('evil.app');
+      await plugins.set(ID, { ...record, id: ID, manifestData: { ...record.manifestData, id: ID } });
+    }, 'merge');
+    expect(system.plugins.get(ID).name).toEqual({ en: 'Evil', de: 'Evil' });
+    expect(system.permissions.status(ID, 'vfs')).toBe('ask');
+  });
+
+  it.each([
+    ['as a built-in app', { id: 'test.app' }],
+    ['under another id', { id: 'other.app' }],
+    ['with the system permission', { manifestData: { ...evil, permissions: ['system'] } }],
+    ['with another id in the manifest', { manifestData: { ...evil, id: 'other.app' } }],
+  ])('do not start %s', async (_name, fields) => {
+    await restoreCrafted(async (plugins) => {
+      const record = await plugins.get('evil.app');
+      const manifestData = { ...record.manifestData, ...fields.manifestData };
+      await plugins.set('evil.app', { ...record, ...fields, manifestData });
+    });
+    expect(system.plugins.list()).toEqual([]);
+    expect(system.registry.list().map((m) => m.id)).toEqual(['test.app']);
+  });
+
+  it('do not replace a built-in app', async () => {
+    await restoreCrafted(async (plugins) => {
+      const record = await plugins.get('evil.app');
+      await plugins.set('test.app', {
+        ...record,
+        id: 'test.app',
+        manifestData: { ...record.manifestData, id: 'test.app' },
+      });
+    });
+    expect(system.plugins.has('test.app')).toBe(false);
+    expect(system.registry.get('test.app').name.en).toBe('Test App');
   });
 });

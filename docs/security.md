@@ -44,6 +44,8 @@ form-action 'none';
 - **Privilege Boundaries:**
   - `system` permission is permanently rejected at manifest normalization and RPC dispatch (`PluginPermissionError`).
   - Built-in apps cannot be shadowed or overwritten by a plugin (`commitPackage` throws if `registry.has(id)`).
+  - A saved plugin record gets the same checks at every start, because a restored backup can hold any record.
+  - A backup never restores permission decisions: plugins ask again (`restore` in [`src/services/backup/backup.js`](../src/services/backup/backup.js)).
   - `kv` storage is namespaced to `plugin:<pluginId>`.
   - `vfs.writeFile` forces `{ system: false }` so plugins cannot mark system-protected files.
   - `scheduler.cancel` enforces `job.app === pluginId`. `scheduler.schedule` needs `scheduler` and `notifications`, and a reminder shows only while the plugin still has both.

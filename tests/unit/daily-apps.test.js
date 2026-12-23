@@ -125,6 +125,25 @@ describe('Calendar', () => {
     await system.lifecycle.close(id, { force: true });
   });
 
+  it('tells what an import left out', async () => {
+    await system.lifecycle.launch('nexus.calendar');
+    const path = `${ctx.fs.home}/a.ics`;
+    const event = (title, ...lines) =>
+      `BEGIN:VEVENT\nUID:${title}\nSUMMARY:${title}\nDTSTART:20260406T100000\n${lines.join('\n')}\nEND:VEVENT\n`;
+    const text = event('Lab', 'RRULE:FREQ=HOURLY') + event('Trip', 'STATUS:CANCELLED') + event('Match');
+    await ctx.fs.writeFile(path, text);
+    vi.spyOn(system.dialogs, 'openFile').mockResolvedValue(path);
+    const alert = answer('alert', undefined);
+    button('Import .ics').click();
+    await vi.waitFor(() => expect(alert).toHaveBeenCalled());
+    const [count, ...lines] = alert.mock.calls[0][0].split('\n');
+    expect(count).toBe('Imported 2 events.');
+    expect(lines).toEqual([
+      expect.stringMatching(/^Repeat rule.*: Lab$/),
+      expect.stringMatching(/^Cancelled.*: Trip$/),
+    ]);
+  });
+
   it('exports nothing when the save dialog is cancelled, and reports a failed save', async () => {
     await system.lifecycle.launch('nexus.calendar');
     const download = vi.fn(() => 'blob:ics');

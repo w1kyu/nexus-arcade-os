@@ -427,6 +427,131 @@ describe('Import of .ics files', () => {
     expect(rule('FREQ=DAILY;UNTIL=20260514T095959')).toEqual(['2026-05-12', '2026-05-13']);
   });
 
+  it('reads rules by day of the month and by position', () => {
+    const rule = (value, start = '20260529T100000') => {
+      const events = read(vevent(`DTSTART:${start}`, `RRULE:${value}`));
+      const found = dates(events, '2026-05-01', '2026-08-31');
+      expect(dates(parseICS(serializeICS(events)), '2026-05-01', '2026-08-31')).toEqual(found);
+      return found;
+    };
+    // The last weekday, the last day and two days of a month, a Friday 13, and the last Monday in May each year.
+    const weekdays = 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR';
+    expect(rule(`${weekdays};BYSETPOS=-1`)).toEqual(['2026-05-29', '2026-06-30', '2026-07-31', '2026-08-31']);
+    expect(rule(`${weekdays};BYSETPOS=1,-1;COUNT=3`)).toEqual(['2026-05-29', '2026-06-01', '2026-06-30']);
+    expect(rule('FREQ=MONTHLY;BYMONTHDAY=-1', '20260531T100000')).toEqual([
+      '2026-05-31',
+      '2026-06-30',
+      '2026-07-31',
+      '2026-08-31',
+    ]);
+    expect(rule('FREQ=MONTHLY;BYMONTHDAY=1,15;COUNT=4', '20260515T100000')).toEqual([
+      '2026-05-15',
+      '2026-06-01',
+      '2026-06-15',
+      '2026-07-01',
+    ]);
+    expect(dates(read(vevent('RRULE:FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13')), '2026-05-01', '2027-08-31')).toEqual([
+      '2026-11-13',
+      '2027-08-13',
+    ]);
+    const memorialDay = 'FREQ=YEARLY;BYMONTH=5;BYDAY=MO;BYSETPOS=-1';
+    expect(dates(read(vevent('DTSTART:20260525T100000', `RRULE:${memorialDay}`)), '2026-05-01', '2027-12-31')).toEqual([
+      '2026-05-25',
+      '2027-05-31',
+    ]);
+    for (const days of ['BYDAY=-1MO', 'BYMONTHDAY=1,25']) {
+      const yearly = `RRULE:FREQ=YEARLY;BYMONTH=5;${days}`;
+      expect(serializeICS(read(vevent('DTSTART:20260525T100000', yearly)))).toContain(yearly);
+    }
+    // RFC 5545: the week starts on Sunday, so Sunday 31 May and Tuesday 2 June are in one week.
+    expect(rule('FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU;WKST=SU;COUNT=4', '20260519T100000')).toEqual([
+      '2026-05-19',
+      '2026-05-31',
+      '2026-06-02',
+      '2026-06-14',
+    ]);
+    expect(rule('FREQ=DAILY;INTERVAL=2;BYDAY=MO,TU,WE,TH,FR;COUNT=3')).toEqual([
+      '2026-05-29',
+      '2026-06-02',
+      '2026-06-04',
+    ]);
+    // The day of the start needs no rule of its own, so that it stays editable.
+    expect(read(vevent('RRULE:FREQ=MONTHLY;BYMONTHDAY=4'))[0].recurrence).toEqual({ freq: 'monthly' });
+  });
+
+  it('reports what it does not support instead of guessing', () => {
+    const problems = (...lines) => {
+      /** @type {import('../../src/apps/calendar/model.js').ICSProblem[]} */
+      const found = [];
+      const events = parseICS(vevent(...lines), 'personal', found);
+      return [dates(events, '2026-05-01', '2027-12-31'), found.map(({ kind }) => kind)];
+    };
+    const rules = [
+      'FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO',
+      'FREQ=YEARLY;BYYEARDAY=124',
+      'FREQ=YEARLY;BYMONTH=5,9',
+      'FREQ=YEARLY;BYDAY=MO',
+      'FREQ=YEARLY;BYMONTHDAY=4',
+      'FREQ=MONTHLY;BYMONTH=5,6',
+      'FREQ=MONTHLY;BYDAY=6XX',
+      'FREQ=WEEKLY;BYSETPOS=1;BYDAY=MO',
+      'FREQ=DAILY;BYHOUR=9,17',
+      'FREQ=HOURLY',
+      'FREQ=DAILY;UNTIL=later',
+    ];
+    for (const rule of rules) expect([rule, ...problems(`RRULE:${rule}`)]).toEqual([rule, ['2026-05-04'], ['rule']]);
+    const two = ['RRULE:FREQ=DAILY;COUNT=2', 'EXRULE:FREQ=DAILY;INTERVAL=2'];
+    expect(problems(...two)).toEqual([['2026-05-04'], ['rule']]);
+
+    expect(problems('DTSTART;TZID=Mars/Base:20260504T100000')).toEqual([['2026-05-04'], ['zone']]);
+    expect(problems('DTSTART:tomorrow')).toEqual([[], ['date']]);
+    expect(problems('RECURRENCE-ID:soon')).toEqual([[], ['date']]);
+    expect(problems('RDATE;VALUE=PERIOD:20260505T100000/PT1H')).toEqual([['2026-05-04'], ['date']]);
+    expect(problems('STATUS:CANCELLED')).toEqual([[], ['cancelled']]);
+    const alarm = (...lines) => problems('BEGIN:VALARM', ...lines, 'END:VALARM')[1];
+    expect(alarm('TRIGGER;RELATED=END:-PT5M')).toEqual(['alarm']);
+    expect(alarm('TRIGGER:PT5M')).toEqual(['alarm']);
+    expect(alarm('TRIGGER:-PT5M')).toEqual([]);
+    // Apple writes this for "no reminder".
+    expect(alarm('TRIGGER;VALUE=DATE-TIME:19760401T005545Z', 'ACTION:NONE')).toEqual([]);
+    const at = ['DTSTART:20260504T100000Z', 'BEGIN:VALARM', 'TRIGGER;VALUE=DATE-TIME:20260504T093000Z', 'END:VALARM'];
+    expect(read(vevent(...at))[0].reminders).toEqual([30]);
+  });
+
+  it('leaves out cancelled events and cancelled dates of a series', () => {
+    const rule = vevent('RRULE:FREQ=WEEKLY;COUNT=3');
+    const off = vevent('RECURRENCE-ID:20260511T100000', 'DTSTART:20260511T100000', 'STATUS:CANCELLED');
+    expect(dates(read(rule, off))).toEqual(['2026-05-04', '2026-05-18']);
+    expect(dates(read(off, rule))).toEqual(['2026-05-04', '2026-05-18']);
+    const moved = vevent('RECURRENCE-ID:20260511T100000', 'DTSTART:20260512T100000');
+    expect(read(vevent('RRULE:FREQ=WEEKLY', 'STATUS:CANCELLED'), moved)).toEqual([]);
+    expect(read(vevent('STATUS:TENTATIVE'))).toHaveLength(1);
+  });
+
+  it('knows the time zone names of Windows', () => {
+    const start = (zone) => read(vevent(`DTSTART;TZID=${zone}:20260701T100000`))[0].startTime;
+    expect(start('Eastern Standard Time')).toBe(start('America/New_York'));
+    expect(start('"Tokyo Standard Time"')).toBe(start('Asia/Tokyo'));
+    expect(start('Eastern Standard Time')).not.toBe(start('Tokyo Standard Time'));
+  });
+
+  it('adds the additional dates of RDATE', () => {
+    const day = (event) => `${event.startDate} ${event.startTime}-${event.endTime}`;
+    const lines = ['RRULE:FREQ=WEEKLY;COUNT=2', 'EXDATE:20260507T100000'];
+    const extra = 'RDATE:20260504T100000,20260506T100000,20260507T100000,20260508T150000';
+    const events = read(vevent(...lines, extra));
+    const shown = ['2026-05-04 10:00-11:00', '2026-05-06 10:00-11:00', '2026-05-08 15:00-16:00'];
+    expect(expandEventsInRange(events, '2026-05-01', '2026-05-31').map(day)).toEqual([
+      ...shown,
+      '2026-05-11 10:00-11:00',
+    ]);
+    // A second import must not double them, and a changed additional date takes its place.
+    expect(read(vevent(...lines, extra)).map((e) => e.id)).toEqual(events.map((e) => e.id));
+    const moved = vevent('RECURRENCE-ID:20260506T100000', 'DTSTART:20260506T120000', 'DTEND:20260506T130000');
+    const changed = read(vevent(extra), moved);
+    expect(changed.map(day).sort()).toEqual([shown[0], '2026-05-06 12:00-13:00', '2026-05-07 10:00-11:00', shown[2]]);
+  });
+
   it('finds the end without DTEND, all lengths of reminders and all escaped characters', () => {
     const end = (...lines) => {
       const text = vevent(...lines).replace(/DTEND.*\r\n/, '');

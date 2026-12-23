@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Calendar: the .ics import understands more: several days of a month, the last day of a month, "the last workday", additional dates (`RDATE`), Windows time zone names from Outlook and reminders at a fixed time. Cancelled events are no longer added. A message lists what Calendar cannot take over, such as a repeat rule it does not support. Before, such events got wrong dates or times without a word.
 - Calendar: "This event only" also changes the reminders and the calendar of that one event. Before, it ignored them. The repeat rule belongs to the whole series, so the form no longer lets you change it for one event.
 - Calendar: text in the event form is no longer lost when you open another event, make a new one or close the window: Calendar saves it first. If it cannot be saved, the form stays open and you get a message. A reload brings unsaved input back, and the X asks before it drops it.
 - An app that starts slowly no longer jumps in front of an app you opened after it, and neither does a new Terminal. When you close the newer one, the slow one gets the keyboard.

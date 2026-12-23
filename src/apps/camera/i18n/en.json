@@ -12,6 +12,12 @@
     "capture": "Capture",
     "deviceName": "Camera {n}"
   },
+  "errors": {
+    "denied": "The camera is blocked. Allow it in the site settings of the browser, then press the shutter button.",
+    "unavailable": "No camera can be used. Connect a camera, or close other programs that use it.",
+    "noSound": "The video has no sound, because the microphone cannot be used.",
+    "noScanner": "This browser cannot scan codes."
+  },
   "dialog": {
     "saveFailed": "“{name}” could not be saved."
   },
@@ -37,8 +43,6 @@
     "qr": "Scan QR"
   },
   "messages": {
-    "error": "Camera Error",
-    "noAccess": "Could not access camera device.",
     "savedTo": "Saved to {path}",
     "photo": "Photo Captured",
     "video": "Video Clip Saved",

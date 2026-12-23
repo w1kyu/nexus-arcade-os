@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+// The media apps with files from the virtual disk.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+
+let system;
+/** @type {Map<string, any>} */
+let mounted;
+/** @type {any} */
+let dialog;
+let home;
+beforeEach(async () => {
+  stubBrowserGaps();
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue(undefined);
+  URL.createObjectURL = vi.fn(() => 'blob:x');
+  URL.revokeObjectURL = vi.fn();
+  mounted = new Map();
+  const onMount = (m, result, [, ctx]) => ((dialog = ctx.dialog), mounted.set(m.id, result), result);
+  ({ system } = await bootAllApps({ onMount }));
+  home = system.vfs.home;
+}, 20000);
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  await system?.stop();
+  document.body.innerHTML = '';
+});
+
+/** Starts an app, with a file as Files does it, and waits until it has mounted. */
+async function launch(appId, path) {
+  await system.lifecycle.launch(appId, path ? { intent: { action: 'open', path } } : {});
+  await vi.waitFor(() => expect(mounted.has(appId)).toBe(true));
+  return mounted.get(appId);
+}
+
+/** @param {string} selector @param {string} [text] @returns {Promise<any>} the element, once it is there */
+const find = (selector, text = '') =>
+  vi.waitFor(() => {
+    const el = [...document.querySelectorAll(selector)].find((e) => e.textContent?.includes(text));
+    if (!el) throw new Error(`${selector} "${text}" not found`);
+    return el;
+  });
+
+describe('Voice Recorder', () => {
+  const rate = 1000;
+  class FakeAudioBuffer {
+    constructor({ numberOfChannels, length, sampleRate }) {
+      Object.assign(this, { numberOfChannels, length, sampleRate, duration: length / sampleRate });
+      this.data = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
+    }
+    getChannelData(c) {
+      return this.data[c];
+    }
+    copyToChannel(source, c) {
+      this.data[c].set(source);
+    }
+  }
+  beforeEach(async () => {
+    vi.stubGlobal('AudioBuffer', FakeAudioBuffer);
+    vi.stubGlobal(
+      'OfflineAudioContext',
+      class {
+        async decodeAudioData() {
+          const audio = new FakeAudioBuffer({ numberOfChannels: 1, length: 3 * rate, sampleRate: rate });
+          audio.data[0].fill(0.5, rate); // silent in the first second
+          return audio;
+        }
+      },
+    );
+    await system.vfs.writeFile(`${home}/Music/Recordings/Gespräch.webm`, new Blob(['x']), { createParents: true });
+    await launch('nexus.recorder');
+    (await find('.nx-recorder-item')).click();
+  });
+
+  it('Trim saves the part as a new file, also with a German comma', async () => {
+    const answers = ['0,5', '1.7'];
+    dialog.prompt = vi.fn(async () => answers.shift());
+    (await find('button', 'Trim')).click();
+    const part = await vi.waitFor(() =>
+      system.vfs.readFile(`${home}/Music/Recordings/Gespräch_trim.wav`, { as: 'blob' }),
+    );
+    expect(part.size).toBe(44 + 1.2 * rate * 2);
+    const samples = new DataView(await part.arrayBuffer());
+    expect(samples.getInt16(44 + 499 * 2, true)).toBe(0);
+    expect(samples.getInt16(44 + 500 * 2, true)).toBeGreaterThan(16000);
+    expect(await system.vfs.readText(`${home}/Music/Recordings/Gespräch.webm`)).toBe('x');
+  });
+
+  it('“Download WAV” gives a WAV file', async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+    (await find('button', 'Download WAV')).click();
+    await vi.waitFor(() => expect(click).toHaveBeenCalled());
+    const link = /** @type {HTMLAnchorElement} */ (click.mock.contexts[0]);
+    expect(link.download).toBe('Gespräch.wav');
+    const blob = /** @type {any} */ (URL.createObjectURL).mock.calls.at(-1)[0];
+    expect(await blob.slice(0, 4).text()).toBe('RIFF');
+  });
+});

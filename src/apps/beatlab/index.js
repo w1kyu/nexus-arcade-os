@@ -6,7 +6,7 @@ import { BEAT_PRESETS } from './presets.js';
 import { BeatScheduler } from './scheduler.js';
 import './styles.css';
 import { DRUM_NAMES } from './synth-drums.js';
-import { audioBufferToWav } from './wav-export.js';
+import { audioBufferToWav } from '../../ui/wav.js';
 
 /** Starts or stops the beat of the newest window. @type {(() => unknown) | null} */
 let active = null;

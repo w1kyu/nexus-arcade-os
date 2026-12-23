@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { BeatScheduler } from '../../src/apps/beatlab/scheduler.js';
-import { audioBufferToWav } from '../../src/apps/beatlab/wav-export.js';
+import { audioBufferToWav } from '../../src/ui/wav.js';
 import { DEFAULT_DRUM_PARAMS, DRUM_NAMES } from '../../src/apps/beatlab/synth-drums.js';
 
 describe('Beat Lab Drum Synthesizer & WAV Export', () => {

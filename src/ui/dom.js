@@ -39,6 +39,8 @@ export function h(tag, props = {}, ...children) {
     else if (key === 'dataset') Object.assign(el.dataset, value);
     // A textarea has no value attribute: its text would stay empty.
     else if (key === 'value' && tag === 'textarea') /** @type {any} */ (el).value = value;
+    // As an attribute it only counts in a page's HTML: a camera preview would play its own sound.
+    else if (key === 'muted') /** @type {any} */ (el).muted = value;
     else if (key.startsWith('on') && typeof value === 'function')
       el.addEventListener(key.slice(2).toLowerCase(), value);
     else el.setAttribute(key, value === true ? '' : String(value));

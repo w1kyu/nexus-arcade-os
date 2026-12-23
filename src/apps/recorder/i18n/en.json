@@ -17,17 +17,16 @@
     "trimEnd": "Trim end time (seconds, max {max}):"
   },
   "dialog": {
+    "openFailed": "“{name}” cannot be opened. The file is damaged or has another format.",
+    "trimInvalid": "The end must be after the start.",
     "saveFailed": "“{name}” could not be saved."
   },
   "messages": {
     "micError": "Microphone Error",
     "noMic": "Could not access microphone.",
-    "bookmarkLabel": "Bookmark @ {time}",
     "bookmark": "Bookmark Added",
     "bookmarkAt": "Marker at {time}",
     "saved": "Recording Saved",
-    "savedTo": "Saved to {path}",
-    "trim": "Trim Configured",
-    "trimText": "Trim window set from {from}s to {to}s"
+    "savedTo": "Saved to {path}"
   }
 }

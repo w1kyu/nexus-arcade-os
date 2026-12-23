@@ -17,17 +17,16 @@
     "trimEnd": "Ende (Sekunden, höchstens {max}):"
   },
   "dialog": {
+    "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format.",
+    "trimInvalid": "Das Ende muss nach dem Anfang liegen.",
     "saveFailed": "„{name}“ konnte nicht gespeichert werden."
   },
   "messages": {
     "micError": "Mikrofonfehler",
     "noMic": "Kein Zugriff auf das Mikrofon.",
-    "bookmarkLabel": "Marke bei {time}",
     "bookmark": "Marke gesetzt",
     "bookmarkAt": "Marke bei {time}",
     "saved": "Aufnahme gespeichert",
-    "savedTo": "Gespeichert unter {path}",
-    "trim": "Zuschnitt gesetzt",
-    "trimText": "Von {from} s bis {to} s"
+    "savedTo": "Gespeichert unter {path}"
   }
 }

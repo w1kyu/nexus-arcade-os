@@ -122,7 +122,10 @@ export async function mount(container, ctx) {
     h('option', { value: 'cyberpunk', text: ctx.i18n.t('filters.cyberpunk') }),
   );
 
-  topbar.append(deviceSelect, h('div', { style: 'display: flex; gap: 8px;' }, timerSelect, burstBtn, filterSelect));
+  topbar.append(
+    deviceSelect,
+    h('div', { style: 'display: flex; gap: 8px; flex: none;' }, timerSelect, burstBtn, filterSelect),
+  );
 
   // Bottom Toolbar
   const toolbar = h('div', { class: 'nx-camera-toolbar' });
@@ -165,12 +168,18 @@ export async function mount(container, ctx) {
     modeVideoBtn.style.color = mode === 'video' ? '#818cf8' : '';
     modeQrBtn.style.color = mode === 'qr' ? '#818cf8' : '';
 
+    lastCode = '';
+    if (mode === 'qr' && !('BarcodeDetector' in window)) say('errors.noScanner');
+
     if (mode === 'video') {
       shutterBtn.classList.add('is-recording-mode');
     } else {
       shutterBtn.classList.remove('is-recording-mode');
     }
   }
+
+  /** Shows a message of the app. @param {string} key */
+  const say = (key) => ctx.notifications.show({ title: ctx.i18n.t('app.title'), body: ctx.i18n.t(key) });
 
   // Camera stream initialization
   /** Counts startCamera calls: only the newest request may keep its stream. */
@@ -183,13 +192,13 @@ export async function mount(container, ctx) {
 
   async function startCamera(deviceId = '') {
     const token = ++startToken;
+    stopVideoRecording();
     stopStream(currentStream);
     currentStream = null;
 
     try {
       const constraints = {
         video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' },
-        audio: true,
       };
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       // The permission prompt can outlive the window, and a newer request can overtake this
@@ -199,6 +208,9 @@ export async function mount(container, ctx) {
         return;
       }
       currentStream = stream;
+      const track = stream.getVideoTracks()[0];
+      // The camera was unplugged: what is recorded so far is saved.
+      track.onended = stopVideoRecording;
       video.srcObject = currentStream;
       await video.play();
       if (ctx.signal.aborted || token !== startToken) return;
@@ -211,9 +223,10 @@ export async function mount(container, ctx) {
           h('option', { value: d.deviceId, text: d.label || ctx.i18n.t('controls.deviceName', { n: i + 1 }) }),
         ),
       );
+      deviceSelect.value = track.getSettings().deviceId ?? '';
     } catch (err) {
-      console.warn('Camera stream error:', err);
-      ctx.notifications.show({ title: ctx.i18n.t('messages.error'), body: ctx.i18n.t('messages.noAccess') });
+      ctx.log.warn('Could not start the camera', err);
+      say(/** @type {any} */ (err)?.name === 'NotAllowedError' ? 'errors.denied' : 'errors.unavailable');
     }
   }
 
@@ -253,6 +266,19 @@ export async function mount(container, ctx) {
           data[i + 2] = Math.min(255, r * 0.272 + g * 0.534 + b * 0.131);
         }
         cctx.putImageData(imgData, 0, 0);
+      } else if (activeFilter === 'neon') {
+        // Bright lines where a pixel differs from its right and lower neighbours.
+        const data = cctx.getImageData(0, 0, w, h).data;
+        const edges = cctx.createImageData(w, h);
+        for (let i = 0; i < data.length; i += 4) {
+          const green = data[i + 1];
+          const edge = Math.abs(green - (data[i + 5] ?? green)) + Math.abs(green - (data[i + 4 * w + 1] ?? green));
+          edges.data[i] = edge;
+          edges.data[i + 1] = edge * 5;
+          edges.data[i + 2] = edge * 6;
+          edges.data[i + 3] = 255;
+        }
+        cctx.putImageData(edges, 0, 0);
       } else if (activeFilter === 'pixelate') {
         const size = 16;
         const subW = Math.max(1, Math.round(w / size));
@@ -318,9 +344,10 @@ export async function mount(container, ctx) {
   // Shutter action
   async function handleShutterClick() {
     if (mode === 'video') {
-      toggleVideoRecording();
+      await toggleVideoRecording();
       return;
     }
+    if (countdownSec > 0) return;
 
     const timerVal = parseInt(/** @type {HTMLSelectElement} */ (timerSelect).value, 10);
     if (timerVal > 0) {
@@ -357,11 +384,8 @@ export async function mount(container, ctx) {
   }
 
   async function capturePhoto() {
-    // Without a camera picture there is nothing to save.
-    if (!video.videoWidth) {
-      ctx.notifications.show({ title: ctx.i18n.t('messages.error'), body: ctx.i18n.t('messages.noAccess') });
-      return;
-    }
+    // Without a camera picture there is nothing to save: try to start the camera again.
+    if (!currentStream || !video.videoWidth) return startCamera();
     const numShots = isBurst ? 3 : 1;
     for (let s = 0; s < numShots; s++) {
       triggerFlash();
@@ -387,28 +411,53 @@ export async function mount(container, ctx) {
   }
 
   // Video recording
-  function toggleVideoRecording() {
-    if (!currentStream) return;
-    if (isRecording && videoRecorder) {
-      videoRecorder.stop();
+  function stopVideoRecording() {
+    if (isRecording) videoRecorder?.stop();
+  }
+
+  /** True while the microphone prompt is open, so a second click does not start twice. */
+  let askingMic = false;
+
+  async function toggleVideoRecording() {
+    if (askingMic) return;
+    if (isRecording) {
+      stopVideoRecording();
     } else {
+      const camera = currentStream;
+      if (!camera) return startCamera();
+      askingMic = true;
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+      askingMic = false;
+      if (ctx.signal.aborted || camera !== currentStream) return stopStream(mic);
+      if (!mic) say('errors.noSound');
+
+      // The preview canvas has the filter, but it stands still in a hidden tab: only used with a filter.
+      const picture = activeFilter === 'normal' ? camera : canvas.captureStream(30);
       recordedChunks = [];
-      videoRecorder = new MediaRecorder(currentStream);
+      videoRecorder = new MediaRecorder(
+        new MediaStream([...picture.getVideoTracks(), ...(mic?.getAudioTracks() ?? [])]),
+      );
       videoRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) recordedChunks.push(e.data);
       };
-      // Also runs when the stream ends by itself, for example after a change of the camera.
       videoRecorder.onstop = async () => {
         isRecording = false;
+        filterSelect.disabled = false;
+        stopStream(mic);
+        if (picture !== camera) stopStream(picture);
         shutterBtn.classList.remove('is-recording');
         const blob = new Blob(recordedChunks, { type: 'video/webm' });
         await saveCapture(blob, `Videos/VideoClip_${fileTimestamp()}.webm`, ctx.i18n.t('messages.video'));
       };
       videoRecorder.start();
       isRecording = true;
+      filterSelect.disabled = true;
       shutterBtn.classList.add('is-recording');
     }
   }
+
+  /** The code shown last, so that a code in view is shown once. */
+  let lastCode = '';
 
   // QR / Barcode detection loop
   async function checkQrCode() {
@@ -418,6 +467,8 @@ export async function mount(container, ctx) {
         const barcodes = await detector.detect(canvas);
         if (barcodes.length > 0) {
           const raw = barcodes[0].rawValue;
+          if (raw === lastCode) return;
+          lastCode = raw;
           ctx.notifications.show({ title: ctx.i18n.t('messages.qr'), body: raw });
         }
       } catch {
@@ -438,6 +489,7 @@ export async function mount(container, ctx) {
     unmount() {
       if (captureActive === capturePhoto) captureActive = null;
       startToken++;
+      stopVideoRecording();
       stopStream(currentStream);
       currentStream = null;
       if (animId) cancelAnimationFrame(animId);

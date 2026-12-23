@@ -135,6 +135,19 @@ export async function mount(container, ctx) {
     }
   }
 
+  /** Counts from the current time on. The clock gives the time, because a hidden tab slows timers down. */
+  function runTimer() {
+    const startedAt = performance.now() - elapsedSec * 1000;
+    const show = () => {
+      elapsedSec = (performance.now() - startedAt) / 1000;
+      const timerText = badge.querySelector('.nx-screenrecorder-timer-text');
+      if (timerText) timerText.textContent = `REC ${formatDuration(elapsedSec)}`;
+    };
+    show();
+    // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
+    timerInterval = setInterval(show, 250);
+  }
+
   /** True while a permission prompt is open, so a second click does not ask again. */
   let starting = false;
 
@@ -192,8 +205,10 @@ export async function mount(container, ctx) {
 
             combinedStream = new MediaStream([...displayStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
           }
-        } catch {
-          /* mic optional */
+        } catch (err) {
+          // The recording goes on without the microphone, but not in silence.
+          ctx.log.warn('Could not use the microphone', err);
+          ctx.notifications.show({ title: ctx.i18n.t('app.title'), body: ctx.i18n.t('errors.noMic') });
         }
         if (ctx.signal.aborted) return releaseLateStart();
       }
@@ -227,16 +242,16 @@ export async function mount(container, ctx) {
       btnPause.style.display = 'inline-flex';
       badge.style.display = 'flex';
 
-      // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
-      timerInterval = setInterval(() => {
-        elapsedSec++;
-        const timerText = badge.querySelector('.nx-screenrecorder-timer-text');
-        if (timerText) timerText.textContent = `REC ${formatDuration(elapsedSec)}`;
-      }, 1000);
+      runTimer();
     } catch (err) {
       // The recorder may fail after the streams arrived: release them, or capture stays on.
       releaseLateStart();
-      console.warn('Screen recording cancelled or failed:', err);
+      ctx.log.warn('Screen recording cancelled or failed', err);
+      // Chromium gives the same error name when the user cancels and when the system blocks the browser.
+      const { name, message = '' } = /** @type {any} */ (err) ?? {};
+      if (name !== 'NotAllowedError' || message.includes('system')) {
+        ctx.notifications.show({ title: ctx.i18n.t('app.title'), body: ctx.i18n.t('errors.failed') });
+      }
     } finally {
       starting = false;
     }
@@ -253,12 +268,7 @@ export async function mount(container, ctx) {
       mediaRecorder.resume();
       isPaused = false;
       btnPause.replaceChildren(icon('pause', { size: 18 }), h('span', { text: ctx.i18n.t('recorder.pause') }));
-      // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
-      timerInterval = setInterval(() => {
-        elapsedSec++;
-        const timerText = badge.querySelector('.nx-screenrecorder-timer-text');
-        if (timerText) timerText.textContent = `REC ${formatDuration(elapsedSec)}`;
-      }, 1000);
+      runTimer();
     }
   }
 

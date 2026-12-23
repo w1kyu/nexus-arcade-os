@@ -51,6 +51,16 @@ describe('Nexus Paint Model & Image Adjustments', () => {
     });
   });
 
+  it('blurs in both directions', () => {
+    const image = { width: 5, height: 5, data: new Uint8ClampedArray(100) };
+    image.data[(2 * 5 + 2) * 4] = 250;
+    applyBlur(/** @type {any} */ (image), 1);
+    const red = (x, y) => image.data[(y * 5 + x) * 4];
+    expect(red(3, 2)).toBeGreaterThan(20);
+    expect(red(2, 3)).toBe(red(3, 2));
+    expect(red(4, 2)).toBe(0);
+  });
+
   describe('Color Helpers', () => {
     it('parses hex colors to RGBA objects', () => {
       expect(parseColorToRgba('#ff0000', 1)).toEqual({ r: 255, g: 0, b: 0, a: 255 });

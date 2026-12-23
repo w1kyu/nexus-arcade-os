@@ -97,3 +97,23 @@ describe('Voice Recorder', () => {
     expect(await blob.slice(0, 4).text()).toBe('RIFF');
   });
 });
+
+it('Paint: the keys from the tooltips work, and Undo keeps the active layer', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob(['x'])));
+  vi.stubGlobal('createImageBitmap', async () => document.createElement('canvas'));
+  await launch('nexus.paint');
+  const press = (key, more = {}) =>
+    document.querySelector('.nx-paint').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...more }));
+  const eraser = await find('button[title*="(E)"]');
+  press('e');
+  expect(eraser.getAttribute('aria-pressed')).toBe('true');
+
+  const layers = () => [...document.querySelectorAll('.nx-paint-layer-item')];
+  const active = () => layers().findIndex((el) => el.matches('.active'));
+  (await find('button[title="Add Layer"]')).click();
+  (await find('button[title="Add Layer"]')).click();
+  expect([layers().length, active()]).toEqual([3, 2]);
+  press('z', { ctrlKey: true });
+  await vi.waitFor(() => expect(layers()).toHaveLength(2));
+  expect(active()).toBe(1);
+});

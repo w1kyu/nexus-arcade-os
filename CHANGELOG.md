@@ -343,6 +343,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Camera: a recorded video has the filter you see, "Neon Edges" works, the list shows the camera in use, and a second click during the countdown takes no second photo.
 - Camera: messages about a blocked or missing camera are in your language, and the shutter button tries to start the camera again. A QR code is shown once, and the app says when the browser cannot scan codes.
 - Screen Recorder: says when the microphone cannot be used or the recording cannot start.
+- Paint: Ctrl+Z, Ctrl+Y and the tool keys from the tooltips work. Undo keeps the active layer.
+- Paint: a stroke that leaves the picture no longer draws a line along its edge. You can scroll to every
+  corner of an enlarged picture.
+- Paint: blur works in both directions, transparent parts become white in a JPEG file, "Save As" keeps
+  umlauts in the file name, and a failed export shows a message.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

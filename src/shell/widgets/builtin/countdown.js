@@ -53,9 +53,7 @@ export function mount(container, ctx, shell) {
       container,
       h('strong', { text: value }),
       h('span', {
-        text:
-          label ||
-          new Intl.DateTimeFormat(shell.system().i18n.locale, { dateStyle: 'long' }).format(new Date(`${date}T00:00`)),
+        text: label || shell.system().i18n.format.date(new Date(`${date}T00:00`), { dateStyle: 'long' }),
       }),
     );
   }

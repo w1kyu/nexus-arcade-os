@@ -1,7 +1,7 @@
 // @ts-check
 // Habits desktop widget: quick daily check-ins and streaks overview.
 import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, icon, released, replace } from '../../ui/dom.js';
+import { button, h, icon, released, replace, replaceKeepFocus } from '../../ui/dom.js';
 import { computeHabitStreaks } from './model.js';
 
 /** @typedef {import('./model.js').HabitItem} HabitItem */
@@ -56,6 +56,28 @@ export async function mount(root, ctx) {
       const isDone = Boolean(todayLog?.completed || todayLog?.isRestDay);
       const { currentStreak } = computeHabitStreaks(habit, logs);
 
+      const check = button({
+        label: isDone ? '✓' : '○',
+        size: 'small',
+        variant: isDone ? 'primary' : 'secondary',
+        onClick: async () => {
+          if (isDone) {
+            if (todayLog) await logsCol.delete(todayLog.id);
+          } else {
+            await logsCol.put({
+              id: `${habit.id}:${today}`,
+              habitId: habit.id,
+              date: today,
+              value: habit.targetValue || 1,
+              completed: true,
+              isRestDay: false,
+            });
+          }
+        },
+      });
+      check.setAttribute('aria-label', habit.name);
+      check.setAttribute('aria-pressed', String(isDone));
+
       return h(
         'div',
         {
@@ -80,29 +102,11 @@ export async function mount(root, ctx) {
           }),
           h('span', { style: { fontSize: '11px', color: '#ff8a3d', fontWeight: '700' }, text: `🔥 ${currentStreak}` }),
         ),
-        button({
-          label: isDone ? '✓' : '○',
-          size: 'small',
-          variant: isDone ? 'primary' : 'secondary',
-          onClick: async () => {
-            if (isDone) {
-              if (todayLog) await logsCol.delete(todayLog.id);
-            } else {
-              await logsCol.put({
-                id: `${habit.id}:${today}`,
-                habitId: habit.id,
-                date: today,
-                value: habit.targetValue || 1,
-                completed: true,
-                isRestDay: false,
-              });
-            }
-          },
-        }),
+        check,
       );
     });
 
-    replace(
+    replaceKeepFocus(
       root,
       h(
         'div',

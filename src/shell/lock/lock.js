@@ -317,7 +317,7 @@ export function createLockScreen(shell) {
     if (screen) return;
     sys.shortcuts.setEnabled(false, 'lock');
     const profile = /** @type {any} */ (await sys.profiles.get(sys.profile.id)) ?? sys.profile;
-    const time = clock(sys.i18n.locale);
+    const time = clock(sys.i18n.region ?? sys.i18n.locale);
     const panel = h(
       'div',
       { class: 'nx-lock-panel' },

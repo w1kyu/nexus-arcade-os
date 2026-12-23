@@ -1,6 +1,6 @@
 // @ts-check
 // Calendar widget: a month view with today marked; arrows switch months.
-import { h, icon, replace } from '../../../ui/dom.js';
+import { h, icon, replaceKeepFocus } from '../../../ui/dom.js';
 
 /** First day of the week for a locale: 1 = Monday … 7 = Sunday. @param {string} locale */
 export function firstDayOfWeek(locale) {
@@ -38,7 +38,8 @@ export function monthGrid(year, month, firstDay) {
  */
 export function mount(container, ctx, shell) {
   const { t } = shell;
-  const locale = shell.system().i18n.locale;
+  const { i18n } = shell.system();
+  const locale = i18n.region ?? i18n.locale;
   const firstDay = firstDayOfWeek(locale);
   container.classList.add('nx-wcal');
   let shown = new Date();
@@ -55,7 +56,7 @@ export function mount(container, ctx, shell) {
     const weeks = monthGrid(shown.getFullYear(), shown.getMonth(), firstDay);
     const weekday = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
     const long = new Intl.DateTimeFormat(locale, { dateStyle: 'full' });
-    replace(
+    replaceKeepFocus(
       container,
       h(
         'header',

@@ -4,11 +4,10 @@ import {
   VisualizerEngine,
   exportPng,
   exportSvg,
-  loadStateFromVfs,
   renderPseudocodePanel,
   renderVisualizerControls,
-  saveStateToVfs,
 } from '../../ui/visualizer/engine.js';
+import { createLabDocument } from '../../ui/visualizer/lab-document.js';
 import { GRAPH_ALGORITHMS } from './algorithms.js';
 import {
   applyCircularLayout,
@@ -22,7 +21,7 @@ import { GRAPH_PRESETS } from './presets.js';
 import './styles.css';
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
 
   // Initialize with K5 preset
@@ -123,6 +122,26 @@ export async function mount(container, ctx) {
     floydMatrix = null;
   }
 
+  /** Shows another graph. */
+  function setGraph(newNodes, newEdges, directed) {
+    nodes = newNodes.map((n) => ({ ...n }));
+    edges = newEdges.map((e) => ({ ...e }));
+    isDirected = directed;
+    directedBtn.classList.toggle('primary', isDirected);
+    startNodeId = '';
+    updateStartSelect();
+    resetAlgorithm();
+  }
+
+  const doc = createLabDocument(ctx, {
+    suggestedName: () => 'graph.csstate',
+    get: () => ({ nodes, edges, isDirected }),
+    set: (data) => {
+      if (!Array.isArray(data?.nodes) || !Array.isArray(data.edges ?? [])) return false;
+      setGraph(data.nodes, data.edges ?? [], Boolean(data.isDirected));
+    },
+  });
+
   // UI Structure
   const root = h('div', { class: 'nx-graphlab-app' });
   const header = h('div', { class: 'nx-graphlab-header' });
@@ -146,6 +165,7 @@ export async function mount(container, ctx) {
   // Start Node select
   const startSelect = h('select', { class: 'nx-input small', title: t('info.startNode') });
   function updateStartSelect() {
+    if (!nodes.some((n) => n.id === startNodeId)) startNodeId = nodes[0]?.id || '';
     startSelect.innerHTML = '';
     for (const n of nodes) {
       startSelect.append(h('option', { value: n.id, selected: n.id === startNodeId }, n.label || n.id));
@@ -163,18 +183,12 @@ export async function mount(container, ctx) {
       h('option', { value: k }, p.name[ctx.i18n.locale === 'de' ? 'de' : 'en'] || p.name.en),
     ),
   ]);
-  presetSelect.addEventListener('change', () => {
+  presetSelect.addEventListener('change', async () => {
     const p = GRAPH_PRESETS[presetSelect.value];
-    if (p) {
-      nodes = p.nodes.map((n) => ({ ...n }));
-      edges = p.edges.map((e) => ({ ...e }));
-      isDirected = p.directed;
-      directedBtn.classList.toggle('primary', isDirected);
-      startNodeId = nodes[0]?.id || '';
-      updateStartSelect();
-      resetAlgorithm();
-    }
     presetSelect.selectedIndex = 0;
+    if (!p || !(await doc.mayDiscard())) return;
+    setGraph(p.nodes, p.edges, p.directed);
+    doc.markSaved();
   });
 
   // Layout select
@@ -196,6 +210,7 @@ export async function mount(container, ctx) {
 
     layoutSelect.selectedIndex = 0;
     renderSvg();
+    doc.changed();
   });
 
   // Directed toggle
@@ -224,11 +239,10 @@ export async function mount(container, ctx) {
 
   // Clear button
   const clearBtn = h('button', { class: 'nx-cs-btn', title: t('controls.clear') }, icon('trash', { size: 14 }));
-  clearBtn.addEventListener('click', () => {
-    nodes = [];
-    edges = [];
-    updateStartSelect();
-    resetAlgorithm();
+  clearBtn.addEventListener('click', async () => {
+    if (!(await doc.mayDiscard())) return;
+    setGraph([], [], isDirected);
+    doc.markSaved();
   });
 
   // Import / Export
@@ -238,7 +252,7 @@ export async function mount(container, ctx) {
     icon('file-text', { size: 14 }),
     h('span', {}, t('controls.importExport')),
   );
-  importExportBtn.addEventListener('click', () => {
+  importExportBtn.addEventListener('click', async () => {
     const choice = prompt('Choose action: "dot" (export DOT), "matrix" (export Matrix), "import" (import DOT):', 'dot');
     if (choice === 'dot') {
       alert(exportToDot(nodes, edges, isDirected));
@@ -248,56 +262,28 @@ export async function mount(container, ctx) {
       const code = prompt('Paste Graphviz DOT string:');
       if (code) {
         const parsed = parseDot(code);
-        nodes = parsed.nodes;
-        edges = parsed.edges;
-        isDirected = parsed.directed;
-        directedBtn.classList.toggle('primary', isDirected);
-        updateStartSelect();
-        resetAlgorithm();
+        if (!parsed.nodes.length) await ctx.dialog.alert(t('controls.invalidDot'));
+        else if (await doc.mayDiscard()) setGraph(parsed.nodes, parsed.edges, parsed.directed);
       }
     }
   });
 
   // Save / Load
   const saveBtn = h('button', { class: 'nx-cs-btn', title: t('controls.save') }, icon('download', { size: 14 }));
-  saveBtn.addEventListener('click', async () => {
-    const filename = `graph_${Date.now()}.csstate`;
-    await saveStateToVfs(ctx.fs, `${ctx.fs.home}/Documents/${filename}`, { nodes, edges, isDirected });
-    ctx.notify({ title: t('app.title'), message: `Saved ${filename}` });
-  });
+  saveBtn.addEventListener('click', () => doc.save());
 
   const loadBtn = h('button', { class: 'nx-cs-btn', title: t('controls.load') }, icon('folder-open', { size: 14 }));
-  loadBtn.addEventListener('click', async () => {
-    const path = prompt('Enter VFS file path:', `${ctx.fs.home}/Documents/graph_state.csstate`);
-    if (!path) return;
-    try {
-      const data = await loadStateFromVfs(ctx.fs, path);
-      if (data && data.nodes) {
-        nodes = data.nodes;
-        edges = data.edges || [];
-        isDirected = data.isDirected || false;
-        directedBtn.classList.toggle('primary', isDirected);
-        updateStartSelect();
-        resetAlgorithm();
-      }
-    } catch (err) {
-      alert(`Load failed: ${err}`);
-    }
-  });
+  loadBtn.addEventListener('click', () => doc.load());
 
   const exportPngBtn = h(
     'button',
     { class: 'nx-cs-btn', title: t('controls.exportPng') },
     icon('camera', { size: 14 }),
   );
-  exportPngBtn.addEventListener('click', () => {
-    exportPng(svg, 'graph.png', ctx.fs);
-  });
+  exportPngBtn.addEventListener('click', () => doc.run(() => exportPng(svg, 'graph.png', ctx.fs)));
 
   const exportSvgBtn = h('button', { class: 'nx-cs-btn', title: t('controls.exportSvg') }, icon('image', { size: 14 }));
-  exportSvgBtn.addEventListener('click', () => {
-    exportSvg(svg, 'graph.svg', ctx.fs);
-  });
+  exportSvgBtn.addEventListener('click', () => doc.run(() => exportSvg(svg, 'graph.svg', ctx.fs)));
 
   controlsRow.append(
     algoSelect,
@@ -333,7 +319,7 @@ export async function mount(container, ctx) {
 
   // Pseudocode panel
   const pseudoPanel = renderPseudocodePanel(
-    GRAPH_ALGORITHMS[currentAlgoKey].pseudocode,
+    () => GRAPH_ALGORITHMS[currentAlgoKey].pseudocode,
     () => {
       const step = engine.getCurrentStep();
       return step ? step.line || -1 : -1;
@@ -370,12 +356,11 @@ export async function mount(container, ctx) {
   function resetAlgorithm() {
     clearAlgorithmState();
     const meta = GRAPH_ALGORITHMS[currentAlgoKey];
-    if (meta && nodes.length > 0) {
-      engine.init(meta.generator, nodes, edges, isDirected, startNodeId);
-    }
+    engine.init(nodes.length > 0 ? meta.generator : function* () {}, nodes, edges, isDirected, startNodeId);
     updateInfo();
     pseudoPanel.setLocale(ctx.i18n.locale);
     renderSvg();
+    doc.changed();
   }
 
   // ─── SVG Rendering ───
@@ -527,12 +512,10 @@ export async function mount(container, ctx) {
           } else {
             if (edgeSourceNodeId !== n.id) {
               const w = prompt('Edge weight:', '1');
-              edges.push({
-                id: `e${Date.now()}`,
-                from: edgeSourceNodeId,
-                to: n.id,
-                weight: Number(w) || 1,
-              });
+              if (w !== null) {
+                const weight = w.trim() === '' || isNaN(Number(w)) ? 1 : Number(w);
+                edges.push({ id: `e${Date.now()}`, from: edgeSourceNodeId, to: n.id, weight });
+              }
               edgeSourceNodeId = null;
               resetAlgorithm();
             } else {
@@ -560,6 +543,7 @@ export async function mount(container, ctx) {
   window.addEventListener(
     'mouseup',
     () => {
+      if (draggedNode) doc.changed();
       draggedNode = null;
     },
     { signal: ctx.signal },
@@ -570,7 +554,9 @@ export async function mount(container, ctx) {
       const rect = svg.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      const id = String(nodes.length + 1);
+      let number = nodes.length + 1;
+      while (nodes.some((n) => n.id === String(number))) number++;
+      const id = String(number);
       nodes.push({ id, label: id, x, y });
       updateStartSelect();
       resetAlgorithm();
@@ -578,10 +564,9 @@ export async function mount(container, ctx) {
   });
 
   resetAlgorithm();
+  doc.restore(args?.restoredState);
 
-  return () => {
-    engine.pause();
-  };
+  return { canClose: doc.mayDiscard, saveState: doc.saveState, unmount: () => engine.pause() };
 }
 
 export const commands = {

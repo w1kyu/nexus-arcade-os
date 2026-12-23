@@ -1,13 +1,7 @@
 // @ts-check
 import { h, icon } from '../../ui/dom.js';
-import {
-  VisualizerEngine,
-  exportPng,
-  exportSvg,
-  loadStateFromVfs,
-  renderVisualizerControls,
-  saveStateToVfs,
-} from '../../ui/visualizer/engine.js';
+import { VisualizerEngine, exportPng, exportSvg, renderVisualizerControls } from '../../ui/visualizer/engine.js';
+import { createLabDocument } from '../../ui/visualizer/lab-document.js';
 import { BLANK, TURING_PRESETS, getVisibleTape, runTuringMachine } from './engine.js';
 import './styles.css';
 
@@ -20,18 +14,20 @@ export async function mount(container, ctx) {
   let inputTapeStr = activeMachine.defaultInput;
   let stepLimit = 2000;
 
-  /**
-   * Runs a save, load or export. A returned path is shown as "Saved to", an error as a notification.
-   * @param {() => Promise<string | null | void>} run
-   */
-  async function fileAction(run) {
-    try {
-      const path = await run();
-      if (typeof path === 'string') ctx.notify({ title: t('controls.saved', { path }) });
-    } catch (err) {
-      ctx.notify({ title: t('controls.failed'), body: err instanceof Error ? err.message : String(err) });
-    }
-  }
+  const doc = createLabDocument(ctx, {
+    suggestedName: () => `turing_${selectedPresetKey}.csstate`,
+    disposable: true,
+    get: () => ({ preset: selectedPresetKey, input: inputTapeStr }),
+    set: (data) => {
+      if (!Object.hasOwn(TURING_PRESETS, data?.preset)) return false;
+      selectedPresetKey = data.preset;
+      presetSelect.value = selectedPresetKey;
+      activeMachine = { ...TURING_PRESETS[selectedPresetKey] };
+      inputTapeStr = String(data.input ?? '');
+      tapeInput.value = inputTapeStr;
+      resetMachineState();
+    },
+  });
 
   // Runtime State
   let currentHead = 0;
@@ -122,43 +118,20 @@ export async function mount(container, ctx) {
 
   // Save / Load / Export
   const saveBtn = h('button', { class: 'nx-cs-btn', title: t('controls.save') }, icon('download', { size: 14 }));
-  saveBtn.addEventListener('click', async () => {
-    const filename = `turing_${selectedPresetKey}_${Date.now()}.csstate`;
-    await saveStateToVfs(ctx.fs, `${ctx.fs.home}/Documents/${filename}`, {
-      preset: selectedPresetKey,
-      input: inputTapeStr,
-    });
-    ctx.notify({ title: t('app.title'), message: `Saved ${filename}` });
-  });
+  saveBtn.addEventListener('click', () => doc.save());
 
   const loadBtn = h('button', { class: 'nx-cs-btn', title: t('controls.load') }, icon('folder-open', { size: 14 }));
-  loadBtn.addEventListener('click', async () => {
-    const path = prompt('Enter VFS path to load:', `${ctx.fs.home}/Documents/turing_state.csstate`);
-    if (!path) return;
-    try {
-      const data = await loadStateFromVfs(ctx.fs, path);
-      if (data && data.preset && TURING_PRESETS[data.preset]) {
-        presetSelect.value = data.preset;
-        selectedPresetKey = data.preset;
-        activeMachine = { ...TURING_PRESETS[selectedPresetKey] };
-        inputTapeStr = data.input || '';
-        tapeInput.value = inputTapeStr;
-        resetMachineState();
-      }
-    } catch (err) {
-      alert(`Load failed: ${err}`);
-    }
-  });
+  loadBtn.addEventListener('click', () => doc.load());
 
   const exportPngBtn = h(
     'button',
     { class: 'nx-cs-btn', title: t('controls.exportPng') },
     icon('camera', { size: 14 }),
   );
-  exportPngBtn.addEventListener('click', () => fileAction(() => exportPng(tapePane, 'turing_tape.png', ctx.fs)));
+  exportPngBtn.addEventListener('click', () => doc.run(() => exportPng(tapePane, 'turing_tape.png', ctx.fs)));
 
   const exportSvgBtn = h('button', { class: 'nx-cs-btn', title: t('controls.exportSvg') }, icon('image', { size: 14 }));
-  exportSvgBtn.addEventListener('click', () => fileAction(() => exportSvg(tapePane, 'turing_tape.svg', ctx.fs)));
+  exportSvgBtn.addEventListener('click', () => doc.run(() => exportSvg(tapePane, 'turing_tape.svg', ctx.fs)));
 
   controlsRow.append(presetSelect, inputLabel, tapeInput, resetBtn, saveBtn, loadBtn, exportPngBtn, exportSvgBtn);
   header.append(controlsRow);

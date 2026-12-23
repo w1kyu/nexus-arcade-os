@@ -1,12 +1,19 @@
 // @ts-check
 import { h } from '../../ui/dom.js';
-import { exportPng, exportSvg, loadStateFromVfs, saveStateToVfs } from '../../ui/visualizer/engine.js';
+import { exportPng, exportSvg } from '../../ui/visualizer/engine.js';
+import { createLabDocument } from '../../ui/visualizer/lab-document.js';
 import { CIRCUIT_PRESETS, generateTruthTable, simulateCircuit } from './circuits-engine.js';
-import { buildKarnaughMap, checkEquivalence, generateExpressionTruthTable, quineMcCluskey } from './boolean-engine.js';
+import {
+  buildKarnaughMap,
+  checkEquivalence,
+  generateExpressionTruthTable,
+  isValidExpression,
+  quineMcCluskey,
+} from './boolean-engine.js';
 import './styles.css';
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
 
   let activeTab = 'circuits'; // 'circuits' | 'boolean'
@@ -62,18 +69,18 @@ export async function mount(container, ctx) {
   // Initial boolean computation
   updateBooleanLab();
 
-  /**
-   * Runs a save, load or export. A returned path is shown as "Saved to", an error as a notification.
-   * @param {() => Promise<string | null | void>} run
-   */
-  async function fileAction(run) {
-    try {
-      const path = await run();
-      if (typeof path === 'string') ctx.notify({ title: t('controls.saved', { path }) });
-    } catch (err) {
-      ctx.notify({ title: t('controls.failed'), body: err instanceof Error ? err.message : String(err) });
-    }
-  }
+  const doc = createLabDocument(ctx, {
+    suggestedName: () => 'circuit.csstate',
+    get: () => ({ components, wires }),
+    set: (data) => {
+      if (!Array.isArray(data?.components) || !Array.isArray(data.wires)) throw new Error(t('controls.invalid'));
+      components = data.components;
+      wires = data.wires;
+      truthTableResult = null;
+      simulateCircuit(components, wires);
+      renderView();
+    },
+  });
 
   function renderView() {
     contentArea.innerHTML = '';
@@ -109,7 +116,11 @@ export async function mount(container, ctx) {
         ),
       ],
     );
-    presetSelect.addEventListener('change', () => {
+    presetSelect.addEventListener('change', async () => {
+      if (!(await doc.mayDiscard())) {
+        presetSelect.value = selectedPresetKey;
+        return;
+      }
       selectedPresetKey = presetSelect.value;
       const p = CIRCUIT_PRESETS[selectedPresetKey];
       components = JSON.parse(JSON.stringify(p.components));
@@ -118,6 +129,7 @@ export async function mount(container, ctx) {
       simulateCircuit(components, wires);
       renderCircuitCanvas();
       renderCircuitSidebar();
+      doc.markSaved();
     });
 
     const addSelect = h('select', { 'aria-label': t('controls.tool').replace(/:$/, ''), class: 'nx-input small' }, [
@@ -150,6 +162,7 @@ export async function mount(container, ctx) {
       simulateCircuit(components, wires);
       renderCircuitCanvas();
       renderCircuitSidebar();
+      doc.changed();
     });
 
     const tableBtn = h('button', { class: 'nx-cs-btn' }, t('controls.generateTable'));
@@ -159,45 +172,27 @@ export async function mount(container, ctx) {
     });
 
     const clearBtn = h('button', { class: 'nx-cs-btn danger' }, t('controls.clear'));
-    clearBtn.addEventListener('click', () => {
+    clearBtn.addEventListener('click', async () => {
+      if (doc.isDirty() && !(await doc.mayDiscard())) return;
       components = [];
       wires = [];
       truthTableResult = null;
       renderCircuitCanvas();
       renderCircuitSidebar();
+      doc.markSaved();
     });
 
     const saveBtn = h('button', { class: 'nx-cs-btn' }, t('controls.save'));
-    saveBtn.addEventListener('click', () =>
-      fileAction(async () => {
-        const path = await ctx.dialog.saveFile({ suggestedName: 'circuit.csstate' });
-        if (typeof path !== 'string') return;
-        await saveStateToVfs(ctx.fs, path, { components, wires });
-        return path;
-      }),
-    );
+    saveBtn.addEventListener('click', () => doc.save());
 
     const loadBtn = h('button', { class: 'nx-cs-btn' }, t('controls.load'));
-    loadBtn.addEventListener('click', () =>
-      fileAction(async () => {
-        const path = await ctx.dialog.openFile({ accept: ['.csstate'] });
-        if (typeof path !== 'string') return;
-        const state = await loadStateFromVfs(ctx.fs, path);
-        if (!Array.isArray(state?.components) || !Array.isArray(state?.wires)) throw new Error(t('controls.invalid'));
-        components = state.components;
-        wires = state.wires;
-        truthTableResult = null;
-        simulateCircuit(components, wires);
-        renderCircuitCanvas();
-        renderCircuitSidebar();
-      }),
-    );
+    loadBtn.addEventListener('click', () => doc.load());
 
     const pngBtn = h('button', { class: 'nx-cs-btn' }, t('controls.exportPng'));
-    pngBtn.addEventListener('click', () => fileAction(() => exportPng(svgEl, 'circuit.png', ctx.fs)));
+    pngBtn.addEventListener('click', () => doc.run(() => exportPng(svgEl, 'circuit.png', ctx.fs)));
 
     const svgBtn = h('button', { class: 'nx-cs-btn' }, t('controls.exportSvg'));
-    svgBtn.addEventListener('click', () => fileAction(() => exportSvg(svgEl, 'circuit.svg', ctx.fs)));
+    svgBtn.addEventListener('click', () => doc.run(() => exportSvg(svgEl, 'circuit.svg', ctx.fs)));
 
     toolbar.append(presetSelect, addSelect, tableBtn, clearBtn, saveBtn, loadBtn, pngBtn, svgBtn);
     canvasWrap.append(toolbar);
@@ -275,6 +270,7 @@ export async function mount(container, ctx) {
             simulateCircuit(components, wires);
             renderCircuitCanvas();
             renderCircuitSidebar();
+            doc.changed();
           });
         }
 
@@ -335,13 +331,11 @@ export async function mount(container, ctx) {
   // --- RENDER BOOLEAN VIEW ---
   function updateBooleanLab() {
     tableData = generateExpressionTruthTable(boolExpr);
-    kvData = buildKarnaughMap(boolExpr);
+    kvData = tableData && buildKarnaughMap(boolExpr);
     minData = tableData ? quineMcCluskey(tableData.minterms, tableData.variables) : null;
-    if (compareExpr.trim()) {
-      equivData = checkEquivalence(boolExpr, compareExpr);
-    } else {
-      equivData = null;
-    }
+    // Both sides together, so that their variables are counted once.
+    const canCompare = tableData && isValidExpression(`(${boolExpr}) | (${compareExpr})`);
+    equivData = canCompare ? checkEquivalence(boolExpr, compareExpr) : null;
   }
 
   function renderBooleanView() {
@@ -383,17 +377,19 @@ export async function mount(container, ctx) {
     evalBtn?.addEventListener('click', () => {
       boolExpr = /** @type {HTMLInputElement} */ (exprInput).value;
       updateBooleanLab();
-      renderBooleanView();
+      renderView();
     });
 
     equivBtn?.addEventListener('click', () => {
       boolExpr = /** @type {HTMLInputElement} */ (exprInput).value;
       compareExpr = /** @type {HTMLInputElement} */ (compareInput).value;
       updateBooleanLab();
-      renderBooleanView();
+      renderView();
     });
 
     mainWrap.append(inputCard);
+    if (!tableData || (compareExpr.trim() && !equivData))
+      mainWrap.append(h('p', { role: 'alert' }, t('controls.invalidExpression')));
 
     // Results container
     const cols = h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:12px;' });
@@ -493,8 +489,9 @@ export async function mount(container, ctx) {
   }
 
   renderView();
+  doc.restore(args?.restoredState);
 
-  return () => {};
+  return { canClose: doc.mayDiscard, saveState: doc.saveState };
 }
 
 export const commands = {

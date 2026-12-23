@@ -1,12 +1,7 @@
 // @ts-check
 import { h } from '../../ui/dom.js';
-import {
-  VisualizerEngine,
-  exportPng,
-  loadStateFromVfs,
-  renderVisualizerControls,
-  saveStateToVfs,
-} from '../../ui/visualizer/engine.js';
+import { VisualizerEngine, exportPng, renderVisualizerControls } from '../../ui/visualizer/engine.js';
+import { createLabDocument } from '../../ui/visualizer/lab-document.js';
 import {
   encodeIEEE754,
   explainFloatProblem,
@@ -18,7 +13,7 @@ import { CPU_PRESETS, Nexus8Cpu, assembleNexus8, runCpu } from './cpu-engine.js'
 import './styles.css';
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
 
   let activeTab = 'numbers'; // 'numbers' | 'cpu'
@@ -122,18 +117,17 @@ export async function mount(container, ctx) {
     renderCpuViews();
   }
 
-  /**
-   * Runs a save, load or export. A returned path is shown as "Saved to", an error as a notification.
-   * @param {() => Promise<string | null | void>} run
-   */
-  async function fileAction(run) {
-    try {
-      const path = await run();
-      if (typeof path === 'string') ctx.notify({ title: t('controls.saved', { path }) });
-    } catch (err) {
-      ctx.notify({ title: t('controls.failed'), body: err instanceof Error ? err.message : String(err) });
-    }
-  }
+  const doc = createLabDocument(ctx, {
+    suggestedName: () => 'program.csstate',
+    get: () => ({ asmCode }),
+    set: (data) => {
+      if (typeof data?.asmCode !== 'string') throw new Error(t('controls.invalid'));
+      asmCode = data.asmCode;
+      const editor = content.querySelector('textarea');
+      if (editor) editor.value = asmCode;
+      resetCpuState();
+    },
+  });
 
   function renderView() {
     content.innerHTML = '';
@@ -178,11 +172,13 @@ export async function mount(container, ctx) {
     intInput?.addEventListener('input', () => {
       intVal = parseInt(intInput.value, 10) || 0;
       updateIntegerCards();
+      updateBaseSteps();
     });
 
     bitsSelect?.addEventListener('change', () => {
       intBits = parseInt(bitsSelect.value, 10) || 8;
       updateIntegerCards();
+      updateAdditionResult();
     });
 
     wrap.append(controlsBar);
@@ -235,11 +231,22 @@ export async function mount(container, ctx) {
     updateIntegerCards();
 
     // 3. Binary Addition & Flags
-    const additionCard = h('div', { class: 'nx-archlab-panel' });
-    function updateAdditionCard() {
-      additionCard.innerHTML = '';
+    // The inputs stay in place while the user types; only the result is renewed.
+    const sumText = h('span', { style: 'font-family:var(--font-mono)' });
+    const flagsBar = h('div', { class: 'nx-flags-bar' });
+    function updateAdditionResult() {
       const addRes = simulateIntegerAddition(addA, addB, intBits);
-      additionCard.append(
+      sumText.textContent = `-> Sum: ${addRes.sum} (0b${addRes.binarySum})`;
+      flagsBar.replaceChildren(
+        h('div', { class: `nx-flag-badge${addRes.flags.C ? ' active' : ''}` }, `Carry (C): ${addRes.flags.C}`),
+        h('div', { class: `nx-flag-badge${addRes.flags.V ? ' active' : ''}` }, `Overflow (V): ${addRes.flags.V}`),
+        h('div', { class: `nx-flag-badge${addRes.flags.Z ? ' active' : ''}` }, `Zero (Z): ${addRes.flags.Z}`),
+        h('div', { class: `nx-flag-badge${addRes.flags.S ? ' active' : ''}` }, `Sign (S): ${addRes.flags.S}`),
+      );
+    }
+    updateAdditionResult();
+    wrap.append(
+      h('div', { class: 'nx-archlab-panel' }, [
         h('h4', {}, t('numbers.addition')),
         h('div', { style: 'display:flex;gap:8px;align-items:center;margin-bottom:8px;' }, [
           h('span', {}, 'A:'),
@@ -251,7 +258,7 @@ export async function mount(container, ctx) {
             style: 'width:80px',
             oninput: (e) => {
               addA = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10) || 0;
-              updateAdditionCard();
+              updateAdditionResult();
             },
           }),
           h('span', {}, 'B:'),
@@ -263,62 +270,53 @@ export async function mount(container, ctx) {
             style: 'width:80px',
             oninput: (e) => {
               addB = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10) || 0;
-              updateAdditionCard();
+              updateAdditionResult();
             },
           }),
-          h('span', { style: 'font-family:var(--font-mono)' }, `-> Sum: ${addRes.sum} (0b${addRes.binarySum})`),
+          sumText,
         ]),
-        h('div', { class: 'nx-flags-bar' }, [
-          h('div', { class: `nx-flag-badge${addRes.flags.C ? ' active' : ''}` }, `Carry (C): ${addRes.flags.C}`),
-          h('div', { class: `nx-flag-badge${addRes.flags.V ? ' active' : ''}` }, `Overflow (V): ${addRes.flags.V}`),
-          h('div', { class: `nx-flag-badge${addRes.flags.Z ? ' active' : ''}` }, `Zero (Z): ${addRes.flags.Z}`),
-          h('div', { class: `nx-flag-badge${addRes.flags.S ? ' active' : ''}` }, `Sign (S): ${addRes.flags.S}`),
-        ]),
-      );
-    }
-    updateAdditionCard();
-    wrap.append(additionCard);
+        flagsBar,
+      ]),
+    );
 
     // 4. IEEE 754 Inspector
-    const ieeeCard = h('div', { class: 'nx-archlab-panel' });
-    function updateIeeeCard() {
-      ieeeCard.innerHTML = '';
-      const ieee = encodeIEEE754(floatVal, floatPrec);
-
-      const headerRow = h('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
-        h('h4', { style: 'margin:0' }, t('numbers.ieeeTitle')),
-        h('div', { style: 'display:flex;gap:8px;align-items:center;' }, [
-          h('input', {
-            'aria-label': t('numbers.ieeeTitle'),
-            type: 'number',
-            step: 'any',
+    const ieeeResult = h('div');
+    const headerRow = h('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
+      h('h4', { style: 'margin:0' }, t('numbers.ieeeTitle')),
+      h('div', { style: 'display:flex;gap:8px;align-items:center;' }, [
+        h('input', {
+          'aria-label': t('numbers.ieeeTitle'),
+          type: 'number',
+          step: 'any',
+          class: 'nx-input small',
+          value: String(floatVal),
+          style: 'width:120px;',
+          oninput: (e) => {
+            floatVal = parseFloat(/** @type {HTMLInputElement} */ (e.target).value) || 0;
+            updateIeeeResult();
+          },
+        }),
+        h(
+          'select',
+          {
+            'aria-label': t('numbers.precision').replace(/:$/, ''),
             class: 'nx-input small',
-            value: String(floatVal),
-            style: 'width:120px;',
-            oninput: (e) => {
-              floatVal = parseFloat(/** @type {HTMLInputElement} */ (e.target).value) || 0;
-              updateIeeeCard();
+            onchange: (e) => {
+              floatPrec = /** @type {any} */ (/** @type {HTMLSelectElement} */ (e.target).value);
+              updateIeeeResult();
             },
-          }),
-          h(
-            'select',
-            {
-              'aria-label': t('numbers.precision').replace(/:$/, ''),
-              class: 'nx-input small',
-              onchange: (e) => {
-                floatPrec = /** @type {any} */ (/** @type {HTMLSelectElement} */ (e.target).value);
-                updateIeeeCard();
-              },
-            },
-            [
-              h('option', { value: 'half', selected: floatPrec === 'half' }, 'Half (16-bit)'),
-              h('option', { value: 'single', selected: floatPrec === 'single' }, 'Single (32-bit)'),
-              h('option', { value: 'double', selected: floatPrec === 'double' }, 'Double (64-bit)'),
-            ],
-          ),
-        ]),
-      ]);
+          },
+          [
+            h('option', { value: 'half', selected: floatPrec === 'half' }, 'Half (16-bit)'),
+            h('option', { value: 'single', selected: floatPrec === 'single' }, 'Single (32-bit)'),
+            h('option', { value: 'double', selected: floatPrec === 'double' }, 'Double (64-bit)'),
+          ],
+        ),
+      ]),
+    ]);
 
+    function updateIeeeResult() {
+      const ieee = encodeIEEE754(floatVal, floatPrec);
       const bitStrip = h('div', { class: 'nx-bit-strip' });
       // Sign bit
       bitStrip.append(
@@ -352,44 +350,41 @@ export async function mount(container, ctx) {
         ),
       ]);
 
-      const floatProbBtn = h(
-        'button',
-        { class: 'nx-cs-btn small', style: 'margin-top:8px;' },
-        t('numbers.floatProblem'),
-      );
-      const probExplainer = h('div', {
-        style: 'display:none;margin-top:8px;padding:8px;background:var(--surface-2);border-radius:6px;font-size:11px;',
-      });
-      floatProbBtn.addEventListener('click', () => {
-        const prob = explainFloatProblem();
-        probExplainer.style.display = probExplainer.style.display === 'none' ? 'block' : 'none';
-        probExplainer.innerHTML =
-          `<strong>0.1 + 0.2 === 0.3?</strong> ${prob.equal ? 'true' : 'false'}<br>` +
-          `0.1 = ${prob.a.exact}<br>` +
-          `0.2 = ${prob.b.exact}<br>` +
-          `Sum = ${prob.sum.exact}<br>` +
-          `Expected = ${prob.expected.exact}<br>` +
-          `Diff = ${prob.diff}<br><br>${prob.explanation}`;
-      });
-
-      ieeeCard.append(headerRow, bitStrip, formulaInfo, floatProbBtn, probExplainer);
+      ieeeResult.replaceChildren(bitStrip, formulaInfo);
     }
-    updateIeeeCard();
-    wrap.append(ieeeCard);
+    updateIeeeResult();
+
+    const floatProbBtn = h('button', { class: 'nx-cs-btn small', style: 'margin-top:8px;' }, t('numbers.floatProblem'));
+    const probExplainer = h('div', {
+      style: 'display:none;margin-top:8px;padding:8px;background:var(--surface-2);border-radius:6px;font-size:11px;',
+    });
+    floatProbBtn.addEventListener('click', () => {
+      const prob = explainFloatProblem();
+      probExplainer.style.display = probExplainer.style.display === 'none' ? 'block' : 'none';
+      probExplainer.innerHTML =
+        `<strong>0.1 + 0.2 === 0.3?</strong> ${prob.equal ? 'true' : 'false'}<br>` +
+        `0.1 = ${prob.a.exact}<br>` +
+        `0.2 = ${prob.b.exact}<br>` +
+        `Sum = ${prob.sum.exact}<br>` +
+        `Expected = ${prob.expected.exact}<br>` +
+        `Diff = ${prob.diff}<br><br>${prob.explanation}`;
+    });
+
+    wrap.append(h('div', { class: 'nx-archlab-panel' }, headerRow, ieeeResult, floatProbBtn, probExplainer));
 
     // 5. Step-by-Step Base Conversion
-    const baseCard = h('div', { class: 'nx-archlab-panel' }, [
-      h('h4', {}, t('numbers.baseConv')),
-      h('p', { style: 'color:var(--text-2)' }, `Division steps for integer part (${Math.abs(intVal)}):`),
-    ]);
-    const steps = getStepByStepDivision(Math.abs(intVal), 2);
-    const stepsList = h(
-      'ul',
-      { style: 'padding-left:16px;font-family:var(--font-mono);font-size:11px;margin:4px 0;' },
-      [...steps.map((s) => h('li', {}, s.division))],
-    );
-    baseCard.append(stepsList);
-    wrap.append(baseCard);
+    const stepsIntro = h('p', { style: 'color:var(--text-2)' });
+    const stepsList = h('ul', {
+      style: 'padding-left:16px;font-family:var(--font-mono);font-size:11px;margin:4px 0;',
+    });
+    function updateBaseSteps() {
+      stepsIntro.textContent = `Division steps for integer part (${Math.abs(intVal)}):`;
+      stepsList.replaceChildren(
+        ...getStepByStepDivision(Math.abs(intVal), 2).map((step) => h('li', {}, step.division)),
+      );
+    }
+    updateBaseSteps();
+    wrap.append(h('div', { class: 'nx-archlab-panel' }, h('h4', {}, t('numbers.baseConv')), stepsIntro, stepsList));
 
     content.append(wrap);
   }
@@ -454,48 +449,35 @@ export async function mount(container, ctx) {
         ),
       ),
     ]);
-    presetSelect.addEventListener('change', () => {
+    presetSelect.addEventListener('change', async () => {
+      if (!(await doc.mayDiscard())) {
+        presetSelect.value = selectedPresetKey;
+        return;
+      }
       selectedPresetKey = presetSelect.value;
       asmCode = CPU_PRESETS[selectedPresetKey].code;
-      if (editorTextarea) editorTextarea.value = asmCode;
+      editorTextarea.value = asmCode;
       resetCpuState();
+      doc.markSaved();
     });
 
     const assembleBtn = h('button', { class: 'nx-cs-btn primary' }, t('cpu.assemble'));
     assembleBtn.addEventListener('click', () => {
-      if (editorTextarea) asmCode = editorTextarea.value;
+      asmCode = editorTextarea.value;
       resetCpuState();
     });
 
     const saveBtn = h('button', { class: 'nx-cs-btn' }, t('controls.save'));
-    saveBtn.addEventListener('click', () =>
-      fileAction(async () => {
-        const path = await ctx.dialog.saveFile({ suggestedName: 'program.csstate' });
-        if (typeof path !== 'string') return;
-        if (editorTextarea) asmCode = editorTextarea.value;
-        await saveStateToVfs(ctx.fs, path, {
-          asmCode,
-          registers: { A: cpu.A, B: cpu.B, C: cpu.C, PC: cpu.PC, SP: cpu.SP },
-        });
-        return path;
-      }),
-    );
+    saveBtn.addEventListener('click', () => {
+      asmCode = editorTextarea.value;
+      return doc.save();
+    });
 
     const loadBtn = h('button', { class: 'nx-cs-btn' }, t('controls.load'));
-    loadBtn.addEventListener('click', () =>
-      fileAction(async () => {
-        const path = await ctx.dialog.openFile({ accept: ['.csstate'] });
-        if (typeof path !== 'string') return;
-        const state = await loadStateFromVfs(ctx.fs, path);
-        if (typeof state?.asmCode !== 'string') throw new Error(t('controls.invalid'));
-        asmCode = state.asmCode;
-        if (editorTextarea) editorTextarea.value = asmCode;
-        resetCpuState();
-      }),
-    );
+    loadBtn.addEventListener('click', () => doc.load());
 
     const pngBtn = h('button', { class: 'nx-cs-btn' }, t('controls.exportPng'));
-    pngBtn.addEventListener('click', () => fileAction(() => exportPng(split, 'cpu-state.png', ctx.fs)));
+    pngBtn.addEventListener('click', () => doc.run(() => exportPng(split, 'cpu-state.png', ctx.fs)));
 
     controlsRow.append(presetSelect, assembleBtn, saveBtn, loadBtn, pngBtn);
     wrap.append(controlsRow);
@@ -515,6 +497,10 @@ export async function mount(container, ctx) {
       style: 'flex:1;font-family:var(--font-mono);font-size:12px;line-height:1.4;resize:none;min-height:240px;',
     });
     editorTextarea.value = asmCode;
+    editorTextarea.addEventListener('input', () => {
+      asmCode = editorTextarea.value;
+      doc.changed();
+    });
     editorCard.append(editorTextarea);
 
     // Right: Status, Registers, Flags, Memory
@@ -549,10 +535,9 @@ export async function mount(container, ctx) {
   }
 
   renderView();
+  doc.restore(args?.restoredState);
 
-  return () => {
-    engine.pause();
-  };
+  return { canClose: doc.mayDiscard, saveState: doc.saveState, unmount: () => engine.pause() };
 }
 
 export const commands = {

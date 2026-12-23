@@ -1,13 +1,7 @@
 // @ts-check
 import { escapeHtml, h, icon } from '../../ui/dom.js';
-import {
-  VisualizerEngine,
-  exportPng,
-  exportSvg,
-  loadStateFromVfs,
-  renderVisualizerControls,
-  saveStateToVfs,
-} from '../../ui/visualizer/engine.js';
+import { VisualizerEngine, exportPng, exportSvg, renderVisualizerControls } from '../../ui/visualizer/engine.js';
+import { createLabDocument } from '../../ui/visualizer/lab-document.js';
 import {
   EPSILON,
   batchTestWords,
@@ -22,7 +16,7 @@ import { AUTOMATA_PRESETS } from './presets.js';
 import './styles.css';
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
 
   const defaultPreset = AUTOMATA_PRESETS.div3;
@@ -60,6 +54,16 @@ export async function mount(container, ctx) {
     },
   });
 
+  const doc = createLabDocument(ctx, {
+    suggestedName: () => 'automaton.csstate',
+    get: () => automaton,
+    set: (data) => {
+      if (!Array.isArray(data?.states) || !Array.isArray(data.transitions)) return false;
+      automaton = data;
+      resetSimulation();
+    },
+  });
+
   // UI Setup
   const root = h('div', { class: 'nx-automata-app' });
   const header = h('div', { class: 'nx-automata-header' });
@@ -72,9 +76,10 @@ export async function mount(container, ctx) {
       h('option', { value: k }, p.name[ctx.i18n.locale === 'de' ? 'de' : 'en'] || p.name.en),
     ),
   ]);
-  presetSelect.addEventListener('change', () => {
+  presetSelect.addEventListener('change', async () => {
     const p = AUTOMATA_PRESETS[presetSelect.value];
-    if (p) {
+    presetSelect.selectedIndex = 0;
+    if (p && (await doc.mayDiscard())) {
       automaton = {
         isDfa: p.isDfa,
         alphabet: [...p.alphabet],
@@ -82,8 +87,8 @@ export async function mount(container, ctx) {
         transitions: p.transitions.map((tr) => ({ ...tr })),
       };
       resetSimulation();
+      doc.markSaved();
     }
-    presetSelect.selectedIndex = 0;
   });
 
   // Tool Mode Select
@@ -141,40 +146,20 @@ export async function mount(container, ctx) {
 
   // Save / Load / Export
   const saveBtn = h('button', { class: 'nx-cs-btn', title: t('controls.save') }, icon('download', { size: 14 }));
-  saveBtn.addEventListener('click', async () => {
-    const filename = `automaton_${Date.now()}.csstate`;
-    await saveStateToVfs(ctx.fs, `${ctx.fs.home}/Documents/${filename}`, automaton);
-    ctx.notify({ title: t('app.title'), message: `Saved ${filename}` });
-  });
+  saveBtn.addEventListener('click', () => doc.save());
 
   const loadBtn = h('button', { class: 'nx-cs-btn', title: t('controls.load') }, icon('folder-open', { size: 14 }));
-  loadBtn.addEventListener('click', async () => {
-    const path = prompt('Enter VFS path to load automaton:', `${ctx.fs.home}/Documents/automaton_state.csstate`);
-    if (!path) return;
-    try {
-      const data = await loadStateFromVfs(ctx.fs, path);
-      if (data && data.states && data.transitions) {
-        automaton = data;
-        resetSimulation();
-      }
-    } catch (err) {
-      alert(`Load failed: ${err}`);
-    }
-  });
+  loadBtn.addEventListener('click', () => doc.load());
 
   const exportPngBtn = h(
     'button',
     { class: 'nx-cs-btn', title: t('controls.exportPng') },
     icon('camera', { size: 14 }),
   );
-  exportPngBtn.addEventListener('click', () => {
-    exportPng(svg, 'automaton.png', ctx.fs);
-  });
+  exportPngBtn.addEventListener('click', () => doc.run(() => exportPng(svg, 'automaton.png', ctx.fs)));
 
   const exportSvgBtn = h('button', { class: 'nx-cs-btn', title: t('controls.exportSvg') }, icon('image', { size: 14 }));
-  exportSvgBtn.addEventListener('click', () => {
-    exportSvg(svg, 'automaton.svg', ctx.fs);
-  });
+  exportSvgBtn.addEventListener('click', () => doc.run(() => exportSvg(svg, 'automaton.svg', ctx.fs)));
 
   controlsRow.append(presetSelect, toolSelect, convertSelect, batchBtn, saveBtn, loadBtn, exportPngBtn, exportSvgBtn);
   header.append(controlsRow);
@@ -228,6 +213,7 @@ export async function mount(container, ctx) {
     engine.init(simulateWord, automaton, inputWord);
     updateInfo();
     renderSvg();
+    doc.changed();
   }
 
   function updateInfo() {
@@ -413,7 +399,9 @@ export async function mount(container, ctx) {
           automaton.transitions = automaton.transitions.filter((t) => t.from !== s.id && t.to !== s.id);
           resetSimulation();
         } else if (activeTool === 'toggleStart') {
-          s.isStart = !s.isStart;
+          const isStart = !s.isStart;
+          for (const st of automaton.states) st.isStart = false; // an automaton has one start state
+          s.isStart = isStart;
           resetSimulation();
         } else if (activeTool === 'toggleFinal') {
           s.isAccepting = !s.isAccepting;
@@ -457,6 +445,7 @@ export async function mount(container, ctx) {
   window.addEventListener(
     'mouseup',
     () => {
+      if (draggedState) doc.changed();
       draggedState = null;
     },
     { signal: ctx.signal },
@@ -467,17 +456,18 @@ export async function mount(container, ctx) {
       const rect = svg.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      const id = `q${automaton.states.length}`;
+      let number = automaton.states.length;
+      while (automaton.states.some((s) => s.id === `q${number}`)) number++;
+      const id = `q${number}`;
       automaton.states.push({ id, label: id, isStart: false, isAccepting: false, x, y });
       resetSimulation();
     }
   });
 
   resetSimulation();
+  doc.restore(args?.restoredState);
 
-  return () => {
-    engine.pause();
-  };
+  return { canClose: doc.mayDiscard, saveState: doc.saveState, unmount: () => engine.pause() };
 }
 
 export const commands = {

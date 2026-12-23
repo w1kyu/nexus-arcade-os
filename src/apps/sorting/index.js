@@ -4,11 +4,11 @@ import {
   VisualizerEngine,
   exportPng,
   exportSvg,
-  loadStateFromVfs,
   renderPseudocodePanel,
   renderVisualizerControls,
-  saveStateToVfs,
 } from '../../ui/visualizer/engine.js';
+import { iconSvg } from '../../ui/icons/icons.js';
+import { createLabDocument } from '../../ui/visualizer/lab-document.js';
 import { SORTING_ALGORITHMS, generateInputArray } from './algorithms.js';
 import { SortingAudioSynthesizer } from './audio.js';
 import './styles.css';
@@ -43,7 +43,7 @@ export async function mount(container, ctx) {
       sorted: Array.from(sortedIndices),
     }),
     restoreSnapshot: (snap) => {
-      array = [...snap.array];
+      array.splice(0, array.length, ...snap.array); // the running algorithm sorts this very array
       comparingIndices = new Set(snap.comparing);
       swappingIndices = new Set(snap.swapping);
       sortedIndices = new Set(snap.sorted);
@@ -80,6 +80,22 @@ export async function mount(container, ctx) {
     },
   });
 
+  const doc = createLabDocument(ctx, {
+    suggestedName: () => `sorting_${selectedAlgorithmKey}.csstate`,
+    disposable: true,
+    get: () => ({ algorithm: selectedAlgorithmKey, array, counters: engine.counters }),
+    set: (data) => {
+      if (!Array.isArray(data?.array) || !data.array.length || !data.array.every(Number.isFinite)) return false;
+      if (Object.hasOwn(SORTING_ALGORITHMS, data.algorithm)) selectedAlgorithmKey = data.algorithm;
+      algoSelect.value = selectedAlgorithmKey;
+      // As own numbers, so that another algorithm sorts the same ones.
+      inputType = 'custom';
+      inputSelect.value = inputType;
+      customInputStr = data.array.join(', ');
+      resetInput();
+    },
+  });
+
   // Root UI
   const root = h('div', { class: 'nx-sorting-app' });
 
@@ -112,10 +128,16 @@ export async function mount(container, ctx) {
     h('option', { value: 'custom' }, t('inputs.custom')),
   ]);
   inputSelect.addEventListener('change', async () => {
+    const previous = inputType;
     inputType = inputSelect.value;
     if (inputType === 'custom') {
       const val = prompt(t('controls.customPrompt'), customInputStr || '15, 8, 42, 4, 16, 23');
-      if (val) customInputStr = val;
+      if (!val) {
+        inputSelect.value = previous;
+        inputType = previous;
+        return;
+      }
+      customInputStr = val;
     }
     resetInput();
   });
@@ -158,7 +180,7 @@ export async function mount(container, ctx) {
     soundBtn.classList.toggle('primary', on);
     const existingSvg = soundBtn.querySelector('.nx-icon');
     if (existingSvg) {
-      existingSvg.outerHTML = icon(on ? 'volume' : 'volume-off', { size: 14 });
+      existingSvg.outerHTML = iconSvg(on ? 'volume' : 'volume-off', { size: 14 });
     }
   });
 
@@ -177,43 +199,19 @@ export async function mount(container, ctx) {
 
   // Export / Save buttons
   const saveBtn = h('button', { class: 'nx-cs-btn', title: t('controls.save') }, icon('download', { size: 14 }));
-  saveBtn.addEventListener('click', async () => {
-    const filename = `sorting_${selectedAlgorithmKey}_${Date.now()}.csstate`;
-    await saveStateToVfs(ctx.fs, `${ctx.fs.home}/Documents/${filename}`, {
-      algorithm: selectedAlgorithmKey,
-      array,
-      counters: engine.counters,
-    });
-    ctx.notify({ title: t('app.title'), message: `Saved ${filename}` });
-  });
+  saveBtn.addEventListener('click', () => doc.save());
 
   const loadBtn = h('button', { class: 'nx-cs-btn', title: t('controls.load') }, icon('folder-open', { size: 14 }));
-  loadBtn.addEventListener('click', async () => {
-    const path = prompt('Enter VFS path to load state:', `${ctx.fs.home}/Documents/sorting_state.csstate`);
-    if (!path) return;
-    try {
-      const data = await loadStateFromVfs(ctx.fs, path);
-      if (data && data.array) {
-        array = data.array;
-        if (data.algorithm && SORTING_ALGORITHMS[data.algorithm]) {
-          selectedAlgorithmKey = data.algorithm;
-          algoSelect.value = selectedAlgorithmKey;
-        }
-        updateAlgorithm(false);
-      }
-    } catch (err) {
-      alert(`Failed to load state: ${err}`);
-    }
-  });
+  loadBtn.addEventListener('click', () => doc.load());
 
   const exportPngBtn = h(
     'button',
     { class: 'nx-cs-btn', title: t('controls.exportPng') },
     icon('camera', { size: 14 }),
   );
-  exportPngBtn.addEventListener('click', () => {
-    exportPng(canvas, `sorting_${selectedAlgorithmKey}.png`, ctx.fs);
-  });
+  exportPngBtn.addEventListener('click', () =>
+    doc.run(() => exportPng(canvas, `sorting_${selectedAlgorithmKey}.png`, ctx.fs)),
+  );
 
   const exportSvgBtn = h('button', { class: 'nx-cs-btn', title: t('controls.exportSvg') }, icon('image', { size: 14 }));
   exportSvgBtn.addEventListener('click', () => {
@@ -236,7 +234,7 @@ export async function mount(container, ctx) {
       rect.setAttribute('fill', '#3ef0ff');
       svg.appendChild(rect);
     }
-    exportSvg(svg, `sorting_${selectedAlgorithmKey}.svg`, ctx.fs);
+    doc.run(() => exportSvg(svg, `sorting_${selectedAlgorithmKey}.svg`, ctx.fs));
   });
 
   controlsRow.append(
@@ -280,7 +278,7 @@ export async function mount(container, ctx) {
 
   // Pseudocode Panel
   const pseudoPanel = renderPseudocodePanel(
-    SORTING_ALGORITHMS[selectedAlgorithmKey].pseudocode,
+    () => SORTING_ALGORITHMS[selectedAlgorithmKey].pseudocode,
     () => {
       const step = engine.getCurrentStep();
       return step ? step.line || -1 : -1;

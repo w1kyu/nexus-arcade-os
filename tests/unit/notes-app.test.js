@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Notes saves by itself. Typed text must end up in its note, and only there.
 import { locks } from 'node:worker_threads';
+import { undo } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
@@ -249,4 +250,16 @@ describe('Notes', () => {
     await system.vfs.writeFile(path, serializeFrontMatter(meta, ''));
     await vi.waitFor(() => expect(host.querySelector('input[type=password]')).toBeTruthy(), 5000);
   }, 15000);
+
+  it('does not bring the text of another note with undo', async () => {
+    const other = path.replace('Plan', 'Other');
+    await system.vfs.writeFile(other, 'other');
+    app.onLaunch({ path: other });
+    await vi.waitFor(() => expect(editor().state.doc.toString()).toBe('other'));
+    undo(editor());
+    expect(editor().state.doc.toString()).toBe('other');
+    type(' text');
+    undo(editor());
+    expect(editor().state.doc.toString()).toBe('other');
+  });
 });

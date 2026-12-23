@@ -398,6 +398,7 @@ export async function mount(container, ctx, args = {}) {
   );
 
   // Create shared CodeMirror note editor instance
+  let shownPath = ''; // the note whose text and undo history the editor holds
   const previewPaneEl = h('div', { class: 'nx-notes-preview-pane nx-markdown' });
   const editorPaneEl = h('div', { class: 'nx-notes-editor-pane' });
   const workspaceEl = h('div', { class: `nx-notes-workspace mode-${state.mode}` }, editorPaneEl, previewPaneEl);
@@ -1283,7 +1284,11 @@ export async function mount(container, ctx, args = {}) {
         : []),
     );
 
-    cmEditor.setText(active.body);
+    if (shownPath === active.path) cmEditor.setText(active.body);
+    else {
+      shownPath = active.path;
+      cmEditor.openText(active.body);
+    }
     workspaceEl.className = `nx-notes-workspace mode-${state.mode}`;
     editorPaneEl.hidden = state.mode === 'preview';
     previewPaneEl.hidden = state.mode === 'edit';

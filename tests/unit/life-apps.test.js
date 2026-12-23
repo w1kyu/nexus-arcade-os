@@ -490,3 +490,23 @@ it('Timetable: a course in week B is in every second week of the Calendar', asyn
   expect(shown).toBeGreaterThanOrEqual(2);
   expect(shown).toBeLessThanOrEqual(3); // of the 5 or 6 weeks that a month shows
 });
+
+it('Quiz: an imported pack can be played, the time waits for the dialog, the best streak is shown', async () => {
+  await open('quiz');
+  const options = () => /** @type {HTMLElement[]} */ ([...host.querySelectorAll('.nx-quiz-option')]);
+  const bar = () => /** @type {HTMLElement} */ (host.querySelector('.nx-quiz-timer-bar')).style.width;
+  await click('Import Pack');
+  const before = bar();
+  await new Promise((r) => setTimeout(r, 350));
+  expect(bar()).toBe(before);
+  const question = { options: ['1', '2', '3', '4'], correct: 1 };
+  const questions = ['One?', 'Two?', 'Three?'].map((text) => ({ ...question, text }));
+  await fill(0, JSON.stringify({ title: 'Mine', questions }), () => host);
+  await click('Load Pack');
+  await vi.waitFor(() => expect(host.textContent).toContain('One?'));
+  for (const answer of [1, 1, 0]) {
+    options()[answer].click();
+    await click('Next Question');
+  }
+  await vi.waitFor(() => expect(document.body.textContent).toContain('best streak: 2'));
+});

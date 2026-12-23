@@ -19,6 +19,13 @@
     "correct": "Richtig! +{pts} Pkt. ({mult}x Serie)",
     "incorrect": "Falsch! Die richtige Antwort war: {ans}",
     "timeOut": "Zeit abgelaufen!",
-    "complete": "Runde abgeschlossen!"
+    "complete": "Runde abgeschlossen!",
+    "result": "{score} Punkte (beste Serie: {streak})"
+  },
+  "pack": {
+    "placeholder": "JSON eines Quizpakets einfügen ...",
+    "load": "Laden",
+    "loaded": "Quizpaket geladen!",
+    "invalid": "Ungültiges Quizpaket"
   }
 }

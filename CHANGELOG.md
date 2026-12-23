@@ -96,6 +96,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Calculator: a digit after "=" or after an error starts a new calculation. Before, it was added to the old result (2+3= and then 7 gave 57). AND, OR and XOR in Programmer mode take hex numbers such as FF; before, these stopped with an error.
 - Grade Tracker: deleting all modules no longer brings the samples back, the target grade that you typed is still there after a reload, and the terminal command shows its usage for an unknown word. The module simulator works again after its module was deleted, and the German texts are complete.
 - Timetable: weeks A and B follow the start week from the settings, and "Next" finds a course that is up to two weeks away. The .ics export starts each course on its own weekday and week. "Open Notes" works, "Open Flashcards" goes to the deck with the name of the course, and both close the dialog. "New course" also works when the window is open. Courses before or after the hours of the grid are visible. An end time before the start time is refused. Deleted samples do not come back, and the Calendar shows a course of week A or B every second week only.
+- Quiz: your own question packs can be played (before, a valid pack was reported as invalid and stopped the game), the import dialog can be closed without a pack, the time stops while a dialog is open, and the result shows your best streak instead of the last one.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -19,6 +19,13 @@
     "correct": "Correct! +{pts} pts ({mult}x streak)",
     "incorrect": "Incorrect! The correct answer was: {ans}",
     "timeOut": "Time is up!",
-    "complete": "Round Complete!"
+    "complete": "Round Complete!",
+    "result": "{score} points (best streak: {streak})"
+  },
+  "pack": {
+    "placeholder": "Paste custom quiz pack JSON...",
+    "load": "Load Pack",
+    "loaded": "Custom pack loaded!",
+    "invalid": "Invalid quiz pack JSON"
   }
 }

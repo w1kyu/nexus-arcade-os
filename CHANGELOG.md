@@ -154,6 +154,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Phone: buttons in the header and tool rows of many apps (Write, Paint, Music, Beat Lab, Bookmarks, Budget, Journal and others) are no longer cut off at the right edge; the rows wrap.
 - Phone: opening the Turing Machine or the event editor in the Calendar no longer moves the whole window to the left.
 - Notes on a phone: the text area is no longer squeezed to nothing; the format tools and filters stay in one row that scrolls sideways.
+- Calendar on a phone: the event editor uses the whole width and its date fields are no longer cut.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

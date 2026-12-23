@@ -1,6 +1,7 @@
 // @ts-check
 // Nexus Journal: daily Markdown entries, 5-point mood tracking,
 // "On this day" historical recall, VFS photos, writing prompts, and AES-GCM password encryption.
+import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, icon, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { openModal } from '../../ui/overlay.js';
@@ -21,7 +22,7 @@ export const terminal = {
       ctx.storage.collection('entries')
     );
     const entries = await entriesCol.all();
-    const today = new Date().toISOString().split('T')[0];
+    const today = formatLocalDate();
     const sub = io.args[0] ?? 'today';
 
     if (sub === 'today') {
@@ -440,7 +441,7 @@ export async function mount(root, ctx) {
    * @param {boolean} isEncrypted
    */
   function renderEditor(host, entry, isEncrypted) {
-    let dateVal = entry?.date ?? new Date().toISOString().split('T')[0];
+    let dateVal = entry?.date ?? formatLocalDate();
     let titleVal = entry?.title ?? '';
     let contentVal = entry?.content ?? '';
     let moodVal = /** @type {MoodLevel} */ (entry?.mood ?? 3);

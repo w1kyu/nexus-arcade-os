@@ -1,6 +1,7 @@
 // @ts-check
 // Timetable model: course scheduling, semester periods, biweekly A/B calculations,
 // Now & Next detection, attendance stats, and RFC 5545 .ics / JSON import & export.
+import { formatLocalDate } from '../../ui/dates.js';
 
 /**
  * @typedef {'lecture' | 'tutorial' | 'lab' | 'seminar' | 'other'} CourseType
@@ -159,7 +160,7 @@ export function exportTimetableToICS(courses, semester) {
   const DOW_MAP = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
   const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  const semStart = semester?.startDate || new Date().toISOString().split('T')[0];
+  const semStart = semester?.startDate || formatLocalDate();
   const semEnd = semester?.endDate || '2027-04-01';
 
   for (const c of courses) {

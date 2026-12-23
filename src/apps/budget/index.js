@@ -1,6 +1,7 @@
 // @ts-check
 // Nexus Budget: personal accounts, transactions, category budgets, reports,
 // CSV bank import/export with column mapping, and expense splitting.
+import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, icon, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { openModal } from '../../ui/overlay.js';
@@ -44,7 +45,7 @@ export const terminal = {
     }
 
     if (sub === 'summary') {
-      const curMonth = new Date().toISOString().slice(0, 7);
+      const curMonth = formatLocalDate().slice(0, 7);
       const { totalIncome, totalExpenses, netBalance, byCategory } = computeMonthlySpending(transactions, curMonth);
       io.out(`--- Summary for ${curMonth} ---\n`);
       io.out(`Income:   +${formatCurrency(totalIncome)}\n`);
@@ -69,7 +70,7 @@ export const terminal = {
         io.err('No account created yet. Open Budget app to create an account first.\n');
         return 1;
       }
-      const today = new Date().toISOString().split('T')[0];
+      const today = formatLocalDate();
       await transCol.put({
         id: crypto.randomUUID(),
         accountId: primaryAcc.id,
@@ -130,7 +131,7 @@ export async function mount(root, ctx) {
     const accounts = await accountsCol.all();
     const transactions = await transCol.all();
     const budgets = await budgetsCol.all();
-    const curMonth = new Date().toISOString().slice(0, 7);
+    const curMonth = formatLocalDate().slice(0, 7);
 
     const { balances, netWorth } = computeAccountBalances(accounts, transactions);
     const { byCategory, totalIncome, totalExpenses, netBalance } = computeMonthlySpending(transactions, curMonth);
@@ -643,7 +644,7 @@ export async function mount(root, ctx) {
     let type = 'expense';
     let amount = 0;
     let category = ctx.i18n.t('categoryGroceries');
-    let date = new Date().toISOString().split('T')[0];
+    let date = formatLocalDate();
     let note = '';
 
     const typeSel = h(

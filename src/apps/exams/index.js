@@ -1,6 +1,7 @@
 // @ts-check
 // Nexus Exam Planner: countdown cards, topic checklists, readiness scores,
 // and automated study plan generation distributed into Tasks.
+import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import { computeDaysRemaining, computeReadinessScore, generateStudyPlan } from './model.js';
@@ -76,8 +77,8 @@ export async function mount(container, ctx, args = {}) {
 
     if (!exams.length) {
       const now = new Date();
-      const in14Days = new Date(now.getTime() + 14 * 86400000).toISOString().split('T')[0];
-      const in28Days = new Date(now.getTime() + 28 * 86400000).toISOString().split('T')[0];
+      const in14Days = formatLocalDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 14));
+      const in28Days = formatLocalDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 28));
 
       const seeded = [
         {
@@ -262,7 +263,7 @@ export async function mount(container, ctx, args = {}) {
     const dateInput = h('input', {
       class: 'nx-input',
       type: 'date',
-      value: existing?.date || new Date().toISOString().split('T')[0],
+      value: existing?.date || formatLocalDate(),
     });
     const timeInput = h('input', { class: 'nx-input', type: 'time', value: existing?.time || '09:00' });
     const roomInput = h('input', {
@@ -340,7 +341,7 @@ export async function mount(container, ctx, args = {}) {
               id: existing?.id || crypto.randomUUID(),
               moduleName: name,
               moduleCode: codeInput.value.trim(),
-              date: dateInput.value || new Date().toISOString().split('T')[0],
+              date: dateInput.value || formatLocalDate(),
               time: timeInput.value || '09:00',
               room: roomInput.value.trim(),
               type: existing?.type || 'written',

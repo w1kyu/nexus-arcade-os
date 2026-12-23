@@ -2,6 +2,7 @@
 // Nexus Notes (4.1): Markdown knowledge base with CodeMirror 6 editor, live/split preview,
 // KaTeX math, GFM tables/tasklists/footnotes, wiki links + backlinks, image paste/drop,
 // per-note AES-GCM encryption + auto-lock, nested folders, search/filter/sort, and import/export.
+import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, icon, iconButton, replace } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
@@ -105,7 +106,7 @@ export const commands = {
   },
   async 'notes.daily'(ctx) {
     const root = await ensureNotesRoot(ctx.fs);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = formatLocalDate();
     const path = joinPath(root, `${today}.md`);
     if (!(await ctx.fs.exists(path))) {
       const tpl = NOTE_TEMPLATES[0];
@@ -1672,7 +1673,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   async function openDailyNote() {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = formatLocalDate();
     const existing = [...notesMap.values()].find((n) => n.title === today);
     if (existing) {
       selectNote(existing.path);
@@ -1689,7 +1690,7 @@ export async function mount(container, ctx, args = {}) {
   /** @param {HTMLElement} anchor */
   function openTemplatesMenu(anchor) {
     const r = anchor.getBoundingClientRect();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = formatLocalDate();
     openMenu(r.left, r.bottom + 4, [
       {
         label: t('templateDaily'),

@@ -202,7 +202,8 @@ export async function mount(container, ctx, args) {
 
   // ─── Fullscreen Slide Show Mode ──────────────────────────────────────────
   function launchFullscreenSlideShow() {
-    const overlay = h('div', { class: 'nx-present-fullscreen-overlay' });
+    const overlay = h('div', { class: 'nx-present-fullscreen-overlay', tabindex: '-1' });
+    const focusBefore = /** @type {HTMLElement | null} */ (document.activeElement);
     const fullFrame = h('div', { class: 'nx-present-slide-frame' });
     const fullBody = h('div', { class: 'nx-present-slide-body' });
     const fullFooter = h('div', { class: 'nx-present-slide-footer' });
@@ -216,6 +217,8 @@ export async function mount(container, ctx, args) {
 
     overlay.append(fullFrame, exitBtn);
     document.body.appendChild(overlay);
+    // With the focus outside of the window its own arrow keys do not move the slides a second time.
+    overlay.focus();
 
     function updateFullscreenSlide() {
       applySlideTheme(fullFrame);
@@ -257,19 +260,24 @@ export async function mount(container, ctx, args) {
         document.exitFullscreen().catch(() => {});
       }
       overlay.remove();
+      focusBefore?.focus();
     }
 
     window.addEventListener('keydown', handleFullscreenKeys, { signal: ctx.signal });
     window.addEventListener('resize', updateFullscreenSlide, { signal: ctx.signal });
+    ctx.signal.addEventListener('abort', closeFullscreen, { once: true });
+    // In fullscreen the browser takes the Esc key: the slideshow ends with it.
+    overlay.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement) closeFullscreen();
+    });
     updateFullscreenSlide();
 
-    if (container.requestFullscreen) {
-      container.requestFullscreen().catch(() => {});
+    if (overlay.requestFullscreen) {
+      overlay.requestFullscreen().catch(() => {});
     }
   }
 
   // ─── Presenter Mode View ─────────────────────────────────────────────────
-  let presenterModalInstance = null;
   const currentPreviewEl = h('div', { class: 'nx-presenter-current-preview' });
   const nextPreviewEl = h('div', { class: 'nx-presenter-next-preview' });
   const notesBodyEl = h('div', { class: 'nx-presenter-notes-body' });
@@ -321,7 +329,7 @@ export async function mount(container, ctx, args) {
     startTimer();
   }
 
-  function openPresenterMode() {
+  async function openPresenterMode() {
     isPresenterOpen = true;
     if (!timerRunning) startTimer();
 
@@ -363,24 +371,16 @@ export async function mount(container, ctx, args) {
     ]);
 
     presenterRoot.append(timerHeader, bodyEl);
-
-    presenterModalInstance = openModal({
-      title: `${t('presenter.title', 'Presenter View')} — ${doc.title}`,
-      content: presenterRoot,
-      buttons: [
-        {
-          label: 'Close',
-          primary: false,
-          onClick: () => {
-            isPresenterOpen = false;
-            stopTimer();
-            presenterModalInstance.close();
-          },
-        },
-      ],
-    });
-
     renderPresenterContent();
+
+    await openModal({
+      title: `${t('presenter.title', 'Presenter View')} — ${doc.title}`,
+      body: presenterRoot,
+      actions: [{ label: 'Close', value: undefined, variant: 'ghost' }],
+      size: 'lg',
+    });
+    isPresenterOpen = false;
+    stopTimer();
   }
 
   // ─── Toolbar ─────────────────────────────────────────────────────────────

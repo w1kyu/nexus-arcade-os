@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
+  buildRequest,
   generateCurlSnippet,
   generateFetchSnippet,
   interpolateVariables,
@@ -35,5 +36,22 @@ describe('http-core', () => {
     });
     expect(js).toContain('fetch("https://api.example.com/items"');
     expect(js).toContain('"method": "GET"');
+  });
+
+  it('sends the parameters and the Basic login of the form', () => {
+    const form = {
+      method: 'GET',
+      url: '{{baseUrl}}/users?page=2#top',
+      params: 'limit=10\nq={{q}} & b\n',
+      headers: 'A: b',
+    };
+    const request = buildRequest({ ...form, authType: 'basic', secret: 'jö:{{token}}' }, { token: 'pw' });
+    expect(request.url).toBe('{{baseUrl}}/users?page=2&limit=10&q={{q}}%20%26%20b#top');
+    expect(request.headers).toEqual({ A: 'b', Authorization: 'Basic asO2OnB3' });
+    expect(buildRequest({ method: 'GET', url: 'https://a.example/' }).url).toBe('https://a.example/');
+    // The name of a variable stays: it is filled in when the request is sent.
+    expect(buildRequest({ ...form, authType: 'bearer', secret: '{{token}}' }).headers.Authorization).toBe(
+      'Bearer {{token}}',
+    );
   });
 });

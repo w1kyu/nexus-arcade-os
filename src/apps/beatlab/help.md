@@ -9,4 +9,4 @@ Compose drum beats and rhythms with pure Web Audio synthesis.
 - **Groove Controls:** Tempo slider (50–200 BPM) and adjustable swing.
 - **Pattern Arrangements:** Create multiple patterns (A, B, C, D) and arrange song chains.
 - **Lossless WAV Export:** Renders entire songs offline directly to 16-bit 44.1kHz WAV files in `/Music`.
-- **Project Files:** Save and reopen `.nbeat` project files.
+- **Project Files:** Save `.nbeat` project files and open them again from Files.

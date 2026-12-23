@@ -15,7 +15,7 @@ export default {
   handles: [
     {
       action: 'open',
-      types: ['application/vnd.nexus.pixelart', '.npixel', 'image/gif', '.gif'],
+      types: ['application/vnd.nexus.pixelart', '.npixel'],
     },
   ],
   commands: [

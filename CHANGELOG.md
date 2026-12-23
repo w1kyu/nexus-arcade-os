@@ -37,6 +37,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write keeps the doctype, the head and the styles of an HTML file that you open and save again. Before, only the text of the page was left. If the page contains parts that Write cannot keep (scripts, forms, comments), it asks before it saves.
 - The file dialogs of Calendar (Import .ics, Export) and Chat (attach a text file) show only the files that fit and suggest a file name. Before, they listed every file and the name was empty.
 - Calendar and Focus come back after a reload as you left them (view, date and overlays; tab, phase, task and blocked apps). Before, they started from the beginning.
+- Opening a file from Files works in Beat Lab (.nbeat), Synth (.nsynth), Music (audio files), Calendar (.ics, adds the events) and Flashcards (.apkg and .csv, into a new deck). Before, these apps started and ignored the file. The Load button of Synth lets you choose the preset; before, it always took the first one.
+- Files no longer offers Whiteboard for SVG files or Pixel Art for GIF files: they can export these formats, but not open them. Flashcards is no longer offered for shared text, which it ignored.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

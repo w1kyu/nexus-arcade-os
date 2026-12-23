@@ -35,5 +35,6 @@
     "speed": "Playback speed",
     "sleepTimer": "Sleep timer",
     "volume": "Volume"
-  }
+  },
+  "openFailed": "“{name}” cannot be opened. The file is damaged or has another format."
 }

@@ -1,4 +1,5 @@
 // @ts-check
+import { checkDocument } from '../../ui/document.js';
 import { h, icon, isForeignKey } from '../../ui/dom.js';
 import { Arpeggiator } from './arpeggiator.js';
 import { SynthEngine } from './engine.js';
@@ -36,8 +37,9 @@ const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 
  * Synthesizer main application.
  * @param {HTMLElement} container
  * @param {import('../../kernel/types').AppContext} ctx
+ * @param {import('../../kernel/types').LaunchArgs} [args]
  */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args = {}) {
   const AudioCtxClass = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
   let audioCtx = AudioCtxClass ? new AudioCtxClass() : null;
 
@@ -116,22 +118,22 @@ export async function mount(container, ctx) {
 
   const btnLoadPreset = h('button', { class: 'nx-btn' }, icon('folder'), 'Load');
   btnLoadPreset.onclick = async () => {
-    try {
-      const files = await ctx.fs.list(`${ctx.fs.home}/Music`);
-      const nsynthFiles = files.filter((f) => f.name.endsWith('.nsynth'));
-      if (nsynthFiles.length === 0) {
-        ctx.notifications.show({ title: 'No Presets', body: 'No .nsynth files found in /Music' });
-        return;
-      }
-      const raw = await ctx.fs.readText(nsynthFiles[0].path);
-      const parsed = JSON.parse(raw);
-      Object.assign(engine.patch, parsed);
-      syncDashboard();
-      ctx.notifications.show({ title: 'Preset Loaded', body: `Loaded ${nsynthFiles[0].name}` });
-    } catch {
-      /* ignore */
-    }
+    const path = await ctx.dialog.openFile({ accept: ['.nsynth'], startIn: `${ctx.fs.home}/Music` });
+    if (path) await openPreset(path);
   };
+
+  /** @param {string} path */
+  async function openPreset(path) {
+    const name = path.split('/').pop();
+    try {
+      Object.assign(engine.patch, JSON.parse(checkDocument(await ctx.fs.readText(path), 'osc1')));
+      syncDashboard();
+      ctx.notifications.show({ title: 'Preset Loaded', body: `Loaded ${name}` });
+    } catch (error) {
+      ctx.log.warn('Could not open the preset', error);
+      void ctx.dialog.alert(ctx.i18n.t('openFailed', { name }));
+    }
+  }
 
   topbar.append(
     h('div', { style: 'display:flex;align-items:center;gap:8px;' }, icon('activity'), h('strong', {}, 'Synth')),
@@ -637,6 +639,7 @@ export async function mount(container, ctx) {
   }
 
   container.append(root);
+  if (args.intent?.path) await openPreset(args.intent.path);
 
   return {
     unmount() {

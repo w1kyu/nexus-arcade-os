@@ -10,6 +10,7 @@ import {
   computeDeckStudyCounts,
   exportCardsToCSV,
   importAnkiApkg,
+  parseCardsCSV,
   renderClozeBack,
   renderClozeFront,
 } from './model.js';
@@ -472,20 +473,48 @@ export async function mount(container, ctx, args = {}) {
   async function promptNewDeck() {
     const name = await ctx.dialog.prompt(t('deckName'), 'Computer Science');
     if (name?.trim()) {
-      /** @type {Deck} */
-      const d = {
-        id: crypto.randomUUID(),
-        name: name.trim(),
-        color: 'cyan',
-        newLimit: 20,
-        reviewLimit: 100,
-        createdAt: Date.now(),
-      };
-      await decksCol.put(d);
-      decks.push(d);
-      selectedDeckId = d.id;
+      await addDeck(name.trim());
       render();
     }
+  }
+
+  /** @param {string} name */
+  async function addDeck(name) {
+    /** @type {Deck} */
+    const d = {
+      id: crypto.randomUUID(),
+      name,
+      color: 'cyan',
+      newLimit: 20,
+      reviewLimit: 100,
+      createdAt: Date.now(),
+    };
+    await decksCol.put(d);
+    decks.push(d);
+    selectedDeckId = d.id;
+  }
+
+  /** Imports an .apkg or .csv file from the VFS into a new deck. @param {string} path */
+  async function openCards(path) {
+    const file = path.split('/').pop() ?? '';
+    const name = file.replace(/\.\w+$/, '');
+    try {
+      const imported = /\.apkg$/i.test(file)
+        ? await importAnkiApkg(new Uint8Array(await (await ctx.fs.readFile(path, { as: 'blob' })).arrayBuffer()), '')
+        : parseCardsCSV(await ctx.fs.readText(path), '');
+      if (!imported.length) throw new Error('No cards in the file');
+      await addDeck(name);
+      for (const c of imported) {
+        c.deckId = selectedDeckId;
+        await cardsCol.put(c);
+        cards.push(c);
+      }
+      ctx.notify({ title: t('appTitle'), body: t('importedCards', { count: imported.length, name }) });
+    } catch (error) {
+      ctx.log.warn('Could not import the file', error);
+      void ctx.dialog.alert(t('openFailed', { name: file }));
+    }
+    render();
   }
 
   async function promptEditCard(/** @type {Flashcard} */ [existing]) {
@@ -594,9 +623,14 @@ export async function mount(container, ctx, args = {}) {
 
   if (args.startStudy) {
     setTimeout(() => startStudySession(false), 50);
+  } else if (args.intent?.path && !args.restoredState) {
+    await openCards(args.intent.path); // not again after a reload
   }
 
   return {
+    onIntent: (intent) => {
+      if (intent.path) void openCards(intent.path);
+    },
     saveState: () => ({ selectedDeckId }),
   };
 }

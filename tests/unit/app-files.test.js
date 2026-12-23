@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 // What the apps say about files must be true: the options of the file dialogs and the types they open.
 import { readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { getSharedAudioEngine } from '../../src/apps/music/player.js';
 
 describe('file dialogs', () => {
   // The options that src/shell/dialogs/dialogs.js reads. It ignores every other name without a word.
@@ -25,5 +27,112 @@ describe('file dialogs', () => {
     expect(calls.length).toBeGreaterThan(20);
     const unknown = calls.filter((c) => c.names.some((name) => !options[c.method].includes(name)));
     expect(unknown).toEqual([]);
+  });
+});
+
+describe('opening files', () => {
+  let system;
+  /** @type {any} */
+  let ctx;
+  /** @type {HTMLElement} */
+  let host;
+  beforeEach(async () => {
+    stubBrowserGaps();
+    ({ system } = await bootAllApps({ onMount: (_m, result, args) => (([host, ctx] = args), result) }));
+  }, 20000);
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    await system?.stop();
+    document.body.innerHTML = '';
+  });
+
+  /** Opens a file the way Files does. @returns {Promise<string>} the window */
+  async function open(appId, name, data) {
+    const path = `${system.vfs.home}/Documents/${name}`;
+    await system.vfs.writeFile(path, data);
+    return system.lifecycle.launch(appId, { intent: { action: 'open', path } });
+  }
+  const all = (name) => ctx.storage.collection(name).all();
+
+  it('Beat Lab shows the saved project', async () => {
+    const kick = Array(16).fill(0);
+    kick[1] = 0.85;
+    const trackConfig = { kick: { mute: true } };
+    await open(
+      'nexus.beatlab',
+      'a.nbeat',
+      JSON.stringify({ bpm: 77, swing: 20, patterns: { A: { kick } }, trackConfig }),
+    );
+    expect(host.textContent).toContain('77 BPM');
+    expect(host.textContent).toContain('20% Swing');
+    const row = /** @type {HTMLElement} */ (host.querySelector('.nx-beatlab-track'));
+    expect([...row.querySelectorAll('.is-active')].map((e) => /** @type {HTMLElement} */ (e).dataset.step)).toEqual([
+      '1',
+    ]);
+    expect(row.querySelector('.is-active-mute')).not.toBeNull();
+  });
+
+  it('Synth shows the opened preset, and Load asks which one', async () => {
+    const attack = () => /** @type {HTMLInputElement} */ (host.querySelector('[aria-label="Attack"]')).value;
+    const preset = (value) => JSON.stringify({ osc1: { type: 'square' }, ampEnv: { attack: value } });
+    await open('nexus.synth', 'a.nsynth', preset(1.5));
+    expect(attack()).toBe('1.5');
+    const path = `${system.vfs.home}/Music/b.nsynth`;
+    await system.vfs.writeFile(path, preset(0.5), { createParents: true });
+    ctx.dialog.openFile = vi.fn(async () => path);
+    [...host.querySelectorAll('button')].find((b) => b.textContent === 'Load')?.click();
+    await vi.waitFor(() => expect(attack()).toBe('0.5'));
+  });
+
+  it('Music plays the opened file, also in a window that is already open', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    URL.createObjectURL = () => 'blob:song';
+    URL.revokeObjectURL = () => {};
+    const playing = () => getSharedAudioEngine().currentTrack?.path;
+    const id = await open('nexus.music', 'one.mp3', new Blob(['x']));
+    await vi.waitFor(() => expect(playing()).toMatch(/one\.mp3$/));
+    expect(await open('nexus.music', 'two.mp3', new Blob(['x']))).toBe(id);
+    await vi.waitFor(() => expect(playing()).toMatch(/two\.mp3$/));
+  });
+
+  it('Calendar adds the events once', async () => {
+    const event = (title) => `BEGIN:VEVENT\nSUMMARY:${title}\nDTSTART:20260406T100000\nEND:VEVENT`;
+    const id = await open('nexus.calendar', 'a.ics', event('Lecture'));
+    const titles = async () => (await all('events')).map((e) => e.title).filter((x) => /^(Lecture|Exam)$/.test(x));
+    expect(await titles()).toEqual(['Lecture']);
+    await open('nexus.calendar', 'b.ics', event('Exam'));
+    await vi.waitFor(async () => expect((await titles()).sort()).toEqual(['Exam', 'Lecture']));
+
+    const { args } = system.lifecycle.get(id);
+    const restoredState = structuredClone(system.lifecycle.appState(id));
+    await system.lifecycle.close(id, { force: true });
+    await system.lifecycle.launch('nexus.calendar', { ...args, restoredState });
+    expect(await titles()).toHaveLength(2);
+  });
+
+  it('Flashcards puts the cards of a CSV file into a new deck', async () => {
+    await open('nexus.flashcards', 'Biology.csv', 'Front,Back\ncell,Zelle\n"a,b",c');
+    const deck = (await all('decks')).find((d) => d.name === 'Biology');
+    const cards = (await all('cards')).filter((c) => c.deckId === deck.id);
+    expect(cards.map((c) => c.front).sort()).toEqual(['a,b', 'cell']);
+  });
+
+  it.each([
+    ['nexus.beatlab', 'a.nbeat'],
+    ['nexus.synth', 'a.nsynth'],
+    ['nexus.flashcards', 'a.apkg'],
+  ])('%s says so when the file is damaged', async (appId, name) => {
+    const alert = vi.fn();
+    vi.stubGlobal('alert', alert);
+    await open(appId, name, '{"cut of');
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining(`“${name}” cannot be opened`));
+  });
+
+  it('Files offers only apps that can open the file', () => {
+    const openers = (path) => system.intents.openersFor(path).map((m) => m.id);
+    expect(openers('/a.svg')).not.toContain('nexus.whiteboard');
+    expect(openers('/a.gif')).not.toContain('nexus.pixelart');
+    expect(system.intents.shareTargetsFor('text/plain').map((m) => m.id)).not.toContain('nexus.flashcards');
   });
 });

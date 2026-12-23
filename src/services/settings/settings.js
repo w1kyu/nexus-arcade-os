@@ -48,6 +48,9 @@ export function createSettings({ db, bus, log }) {
     else values.set(id(scope, decl.key), value);
   }
 
+  /** Writes run one after another: each compares its value with the one that the write before it left. */
+  let lastWrite = Promise.resolve();
+
   // Changes from other tabs: update the cache before anyone else reacts.
   bus.on('settings:changed', (p) => {
     if (!p?.remote) return;
@@ -104,16 +107,20 @@ export function createSettings({ db, bus, log }) {
       const result = validateSetting(decl, value);
       if (!result.ok) throw new SettingError(`Setting "${key}" ${result.error}`);
       const k = id(scope, key);
-      const previous = values.has(k) ? values.get(k) : decl.default;
-      if (sameValue(previous, result.value)) return;
-      if (sameValue(result.value, decl.default)) {
-        await db.delete(STORE, [scope, key]);
-        values.delete(k);
-      } else {
-        await db.put(STORE, { scope, key, value: result.value });
-        values.set(k, result.value);
-      }
-      bus.emit('settings:changed', { scope, key, value: result.value });
+      const write = lastWrite.then(async () => {
+        const previous = values.has(k) ? values.get(k) : decl.default;
+        if (sameValue(previous, result.value)) return;
+        if (sameValue(result.value, decl.default)) {
+          await db.delete(STORE, [scope, key]);
+          values.delete(k);
+        } else {
+          await db.put(STORE, { scope, key, value: result.value });
+          values.set(k, result.value);
+        }
+        bus.emit('settings:changed', { scope, key, value: result.value });
+      });
+      lastWrite = write.catch(() => {});
+      await write;
     },
 
     /** @param {string} scope @param {string} key */

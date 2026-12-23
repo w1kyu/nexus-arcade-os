@@ -226,6 +226,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Chat no longer loads its conversations several times when you change the AI provider, and a closed Chat window leaves the memory.
 - Notes opens about three times faster with thousands of notes.
 - Themes: a preview in the command palette saves nothing, so your custom theme survives a quick Escape or a reload. Before, it could be lost, and this setting is its only copy. A built-in theme now also replaces a custom theme when it was the one chosen before it; that did nothing.
+- Settings: when a setting changes twice in quick succession, the last change wins. Before, Escape right after a live preview (accent color, font size, wallpaper) could keep the previewed value.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -96,6 +96,50 @@ it('Budget: the dialogs make an account, a transaction and a budget', async () =
   await vi.waitFor(async () => expect(await all('budgets')).toMatchObject([{ category: 'Food', monthlyLimit: 100 }]));
 });
 
+it('Budget: accounts and budgets can be changed and deleted, after a question', async () => {
+  await open('budget');
+  const base = { type: 'bank', initialBalance: 0, currency: 'USD' };
+  await ctx.storage.collection('accounts').put({ ...base, id: 'a', name: 'Giro' });
+  await ctx.storage.collection('accounts').put({ ...base, id: 'b', name: 'Cash' });
+  const paid = { type: 'expense', amount: 5, category: 'Food', date: '2026-12-01', createdAt: 1 };
+  await ctx.storage.collection('transactions').put({ ...paid, id: 'own', accountId: 'a' });
+  const moved = { ...paid, id: 'moved', type: 'transfer', accountId: 'a', targetAccountId: 'b' };
+  await ctx.storage.collection('transactions').put(moved);
+  await ctx.storage.collection('budgets').put({ id: 'Food', category: 'Food', monthlyLimit: 100 });
+  await vi.waitFor(() => expect(host.textContent).toContain('Cash'));
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal('confirm', confirm);
+  const closed = () => vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
+
+  await click('Edit Account: Giro');
+  await fill(0, 'Main');
+  await save();
+  await closed();
+  expect(await ctx.storage.collection('accounts').get('a')).toEqual({ ...base, id: 'a', name: 'Main' });
+  await click('Edit Account: Main');
+  await save('Delete Account');
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+  expect(await all('accounts')).toHaveLength(2);
+  confirm.mockReturnValue(true);
+  await save('Delete Account');
+  await closed();
+  expect((await all('accounts')).map((a) => a.id)).toEqual(['b']);
+  // The transfer still counts for the other account.
+  expect((await all('transactions')).map((x) => x.id)).toEqual(['moved']);
+
+  await click('Monthly Budgets');
+  await click('Edit Budget: Food');
+  await fill(0, 'Meals');
+  await fill(1, '80');
+  await save();
+  await closed();
+  expect(await all('budgets')).toEqual([{ id: 'Meals', category: 'Meals', monthlyLimit: 80 }]);
+  await click('Edit Budget: Meals');
+  await save('Delete');
+  await closed();
+  expect(await all('budgets')).toEqual([]);
+});
+
 it('Bookmarks: the dialog makes and edits a bookmark', async () => {
   await open('bookmarks');
   await click('New Bookmark');

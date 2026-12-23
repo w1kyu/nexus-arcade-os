@@ -145,6 +145,7 @@ export async function mount(root, ctx, args = {}) {
     const transactions = await transCol.all();
     const budgets = await budgetsCol.all();
     const curMonth = formatLocalDate().slice(0, 7);
+    if (!accounts.some((a) => a.id === selectedAccountId)) selectedAccountId = null;
 
     const { balances, netWorth } = computeAccountBalances(accounts, transactions);
     const { byCategory, totalIncome, totalExpenses, netBalance } = computeMonthlySpending(transactions, curMonth);
@@ -234,6 +235,16 @@ export async function mount(root, ctx, args = {}) {
           h('span', {
             style: { fontWeight: '700', color: bal >= 0 ? '#4ade80' : '#f87171' },
             text: formatCurrency(bal, acc.currency),
+          }),
+          button({
+            icon: 'edit',
+            title: `${ctx.i18n.t('editAccount')}: ${acc.name}`,
+            variant: 'ghost',
+            size: 'sm',
+            onClick: (e) => {
+              e.stopPropagation(); // the row selects the account
+              showAccountModal(acc);
+            },
           }),
         );
       }),
@@ -455,6 +466,13 @@ export async function mount(root, ctx, args = {}) {
             },
             `${bp.percent}%`,
           ),
+          button({
+            icon: 'edit',
+            title: `${ctx.i18n.t('editBudget')}: ${bp.category}`,
+            variant: 'ghost',
+            size: 'sm',
+            onClick: () => showBudgetModal(bp),
+          }),
         ),
         h(
           'div',
@@ -585,14 +603,19 @@ export async function mount(root, ctx, args = {}) {
 
   /**
    * Modal for creating/editing an Account.
+   * @param {Account} [account]
    */
-  function showAccountModal() {
-    let name = '';
-    let type = 'bank';
-    let balance = 0;
-    let curr = 'EUR';
+  function showAccountModal(account) {
+    let name = account?.name ?? '';
+    let type = account?.type ?? 'bank';
+    let balance = account?.initialBalance ?? 0;
 
-    const nameIn = h('input', { type: 'text', class: 'nx-input', placeholder: ctx.i18n.t('accountPlaceholder') });
+    const nameIn = h('input', {
+      type: 'text',
+      class: 'nx-input',
+      value: name,
+      placeholder: ctx.i18n.t('accountPlaceholder'),
+    });
     nameIn.addEventListener('input', (e) => {
       name = /** @type {HTMLInputElement} */ (e.target).value;
     });
@@ -605,11 +628,12 @@ export async function mount(root, ctx, args = {}) {
       h('option', { value: 'savings', text: ctx.i18n.t('typeSavings') }),
       h('option', { value: 'credit', text: ctx.i18n.t('typeCredit') }),
     );
+    typeSel.value = type;
     typeSel.addEventListener('change', (e) => {
       type = /** @type {import('./model.js').AccountType} */ (/** @type {HTMLSelectElement} */ (e.target).value);
     });
 
-    const balIn = h('input', { type: 'number', step: '0.01', class: 'nx-input', value: '0' });
+    const balIn = h('input', { type: 'number', step: '0.01', class: 'nx-input', value: String(balance) });
     balIn.addEventListener('input', (e) => {
       balance = parseFloat(/** @type {HTMLInputElement} */ (e.target).value) || 0;
     });
@@ -623,9 +647,10 @@ export async function mount(root, ctx, args = {}) {
     );
 
     void openModal({
-      title: ctx.i18n.t('newAccount'),
+      title: ctx.i18n.t(account ? 'editAccount' : 'newAccount'),
       body: form,
       actions: [
+        ...(account ? [deleteAction('deleteAccount', () => deleteAccount(account.id))] : []),
         { label: ctx.i18n.t('cancel'), value: false },
         {
           label: ctx.i18n.t('save'),
@@ -635,16 +660,42 @@ export async function mount(root, ctx, args = {}) {
             if (!name.trim()) return false;
             await accountsCol.put({
               id: crypto.randomUUID(),
+              currency: 'EUR',
+              ...account,
               name: name.trim(),
-              type: /** @type {import('./model.js').AccountType} */ (type),
+              type,
               initialBalance: balance,
-              currency: curr,
             });
             return true;
           },
         },
       ],
     });
+  }
+
+  /** @param {string} label @param {() => Promise<boolean>} accept */
+  const deleteAction = (label, accept) => ({
+    label: ctx.i18n.t(label),
+    value: true,
+    variant: /** @type {const} */ ('danger'),
+    accept,
+  });
+
+  /**
+   * Deletes an account with its transactions. A transfer from or to another account stays: it counts there.
+   * @param {string} id
+   * @returns {Promise<boolean>} false if the person says no
+   */
+  async function deleteAccount(id) {
+    const others = (await accountsCol.all()).map((a) => a.id).filter((other) => other !== id);
+    const gone = (await transCol.all()).filter((t) => {
+      const ids = [t.accountId, t.targetAccountId ?? ''];
+      return ids.includes(id) && !ids.some((other) => others.includes(other));
+    });
+    if (!(await ctx.dialog.confirm(ctx.i18n.t('confirmDeleteAccount', { count: gone.length })))) return false;
+    for (const t of gone) await transCol.delete(t.id);
+    await accountsCol.delete(id);
+    return true;
   }
 
   /**
@@ -743,18 +794,24 @@ export async function mount(root, ctx, args = {}) {
   }
 
   /**
-   * Modal to set Category Budget.
+   * Modal to set or edit a Category Budget.
+   * @param {{ category: string, limit: number }} [budget]
    */
-  function showBudgetModal() {
-    let cat = '';
-    let limit = 100;
+  function showBudgetModal(budget) {
+    let cat = budget?.category ?? '';
+    let limit = budget?.limit ?? 100;
 
-    const catIn = h('input', { type: 'text', class: 'nx-input', placeholder: ctx.i18n.t('categoryGroceries') });
+    const catIn = h('input', {
+      type: 'text',
+      class: 'nx-input',
+      value: cat,
+      placeholder: ctx.i18n.t('categoryGroceries'),
+    });
     catIn.addEventListener('input', (e) => {
       cat = /** @type {HTMLInputElement} */ (e.target).value;
     });
 
-    const limIn = h('input', { type: 'number', step: '10', class: 'nx-input', value: '100' });
+    const limIn = h('input', { type: 'number', step: '10', class: 'nx-input', value: String(limit) });
     limIn.addEventListener('input', (e) => {
       limit = parseFloat(/** @type {HTMLInputElement} */ (e.target).value);
     });
@@ -767,9 +824,18 @@ export async function mount(root, ctx, args = {}) {
     );
 
     void openModal({
-      title: ctx.i18n.t('newBudget'),
+      title: ctx.i18n.t(budget ? 'editBudget' : 'newBudget'),
       body: form,
       actions: [
+        ...(budget
+          ? [
+              deleteAction('delete', async () => {
+                if (!(await ctx.dialog.confirm(ctx.i18n.t('confirmDelete')))) return false;
+                await budgetsCol.delete(budget.category);
+                return true;
+              }),
+            ]
+          : []),
         { label: ctx.i18n.t('cancel'), value: false },
         {
           label: ctx.i18n.t('save'),
@@ -777,11 +843,14 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (!cat.trim() || !(limit >= 0)) return false;
+            const renamed = budget && budget.category !== cat.trim();
+            if (renamed && (await budgetsCol.get(cat.trim()))) return false; // that category has its own budget
             await budgetsCol.put({
               id: cat.trim(),
               category: cat.trim(),
               monthlyLimit: limit,
             });
+            if (renamed) await budgetsCol.delete(budget.category);
             return true;
           },
         },

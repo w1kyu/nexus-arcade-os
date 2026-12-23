@@ -460,6 +460,115 @@ test('a new window takes the keyboard focus, and only one window is on the scree
   await expect(page.locator('.nx-windows .nx-window').filter({ visible: true })).toHaveCount(1);
 });
 
+for (const [width, height] of [
+  [390, 844],
+  [360, 640],
+])
+  test(`nothing is cut or out of reach on a ${width}x${height} phone`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    await startNexus(page);
+    /** @type {Record<string, string[]>} */
+    const faults = {};
+    for (const [id, parts] of [
+      ['2048', '.nx-2048-hint'],
+      ['calendar', '.nx-cal-timegrid-allday-cell'],
+      ['camera', '.nx-camera-topbar select, .nx-camera-toolbar'],
+      ['chess', '.nx-chess-sq'],
+      ['code', '.nx-code-status-group'],
+      ['datastructures', '.nx-ds-view-pane text'],
+      ['files', '.nx-files-toolbar button'],
+      ['monitor', '.nx-mon-note'],
+      ['photos', '.nx-photos-toolbar button'],
+      ['playground', '.nx-playground-console-field'],
+      ['profile', '.nx-profile-xp-block, .nx-profile-tabs > *'],
+      ['reaction', '.nx-reaction-title, .nx-reaction-card'],
+      ['screenrecorder', '.nx-screenrecorder-preview-wrap > :first-child'],
+      ['synth', '.nx-synth-key-white'],
+      ['typing', '.nx-typing-key'],
+    ]) {
+      const win = await openApp(page, `nexus.${id}`);
+      if (id === 'calendar') await win.getByRole('button', { name: 'Week', exact: true }).tap();
+      const body = win.locator('.nx-window-body');
+      await expect(body.locator(parts).filter({ visible: true }).first()).toBeAttached();
+      const lost = await body.evaluate((app, selector) => {
+        /** Walks up to the app: a scroller hides only what lies before its start, other boxes cut what sticks out. */
+        const isLost = (/** @type {Element} */ el) => {
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) return false;
+          if (r.width > innerWidth) return true;
+          let [x, y] = [true, true]; // false: a scroller already takes care of this direction
+          for (
+            let p = /** @type {Element} */ (el.parentElement);
+            p !== app;
+            p = /** @type {Element} */ (p.parentElement)
+          ) {
+            const [style, box] = [getComputedStyle(p), p.getBoundingClientRect()];
+            const cuts = (/** @type {string} */ overflow) => /hidden|clip/.test(overflow);
+            const scrolls = (/** @type {string} */ overflow) => /auto|scroll/.test(overflow);
+            if (x && cuts(style.overflowX) && (r.left < box.left - 2 || r.right > box.right + 2)) return true;
+            if (y && cuts(style.overflowY) && (r.top < box.top - 2 || r.bottom > box.bottom + 2)) return true;
+            if (x && scrolls(style.overflowX) && p.scrollWidth > p.clientWidth) {
+              if (r.left - box.left + p.scrollLeft < -2) return true;
+              x = false;
+            }
+            if (y && scrolls(style.overflowY) && p.scrollHeight > p.clientHeight) {
+              if (r.top - box.top + p.scrollTop < -2) return true;
+              y = false;
+            }
+          }
+          return x && (r.left < -2 || r.right > innerWidth + 2);
+        };
+        return [...app.querySelectorAll(selector)]
+          .filter(isLost)
+          .map((el) => `${el.getAttribute('class') ?? el.tagName} ${el.textContent?.trim().slice(0, 20)}`);
+      }, parts);
+      if (lost.length) faults[id] = lost;
+    }
+    expect(faults).toEqual({});
+  });
+
+test('an app scrolls up and down, not sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startNexus(page);
+  for (const [id, scroller] of [
+    ['arcade', '.nx-arcade-app'],
+    ['budget', '.nx-budget-main'],
+    ['colorlab', '.nx-colorlab-content'],
+    ['profile', '.nx-window-body'],
+  ]) {
+    const win = await openApp(page, `nexus.${id}`);
+    const extra = await win.locator(scroller).evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect.soft(extra, id).toBeLessThanOrEqual(1);
+  }
+});
+
+test('the parts of an app keep their room on a small phone', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startNexus(page);
+  for (const [id, part, width, height] of /** @type {[string, string, number, number][]} */ ([
+    ['automata', '.nx-automata-canvas-wrap', 320, 110],
+    ['circuits', '.nx-circuits-svg', 320, 110],
+    ['converter', '.nx-conv-grid select', 240, 40],
+    ['datastructures', '.nx-ds-view-pane', 320, 110],
+    ['graphlab', '.nx-graphlab-canvas-wrap', 320, 110],
+    ['pathfinding', '.nx-pathfinding-grid-wrap', 320, 110],
+    ['playground', '.nx-playground-preview-container', 120, 200],
+    ['recorder', '.nx-recorder-sidebar', 340, 60],
+    ['sorting', '.nx-sorting-canvas-wrap', 320, 110],
+    ['synth', '.nx-synth-dashboard', 320, 110],
+    ['turing', '.nx-turing-tape-pane', 320, 110],
+  ])) {
+    const win = await openApp(page, `nexus.${id}`);
+    const box = await win.locator(part).first().boundingBox();
+    expect.soft(box?.width, id).toBeGreaterThan(width);
+    expect.soft(box?.height, id).toBeGreaterThan(height);
+    // The highlighted line of the pseudocode does not scroll the app away from its start.
+    expect.soft(await win.locator('.nx-window-body').evaluate((el) => el.scrollTop), id).toBeLessThan(5);
+  }
+});
+
 test('CS labs: every button is big enough for a finger', async ({ page }) => {
   test.setTimeout(90_000);
   await startNexus(page);

@@ -80,7 +80,7 @@
   background: var(--surface-sunken);
   border-top: 1px solid color-mix(in srgb, var(--text-1) 10%, transparent);
   display: flex;
-  justify-content: center;
+  justify-content: safe center;
   padding: 10px 20px;
   position: relative;
   overflow-x: auto;
@@ -139,4 +139,11 @@
   background: var(--info);
 
   color: var(--bg);
+}
+
+/* The controls keep their room between the tools and the keys: the app scrolls. */
+@media (max-width: 600px) {
+  .nx-synth {
+    --sheet-min-height: 680px;
+  }
 }

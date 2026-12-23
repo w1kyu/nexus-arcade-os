@@ -170,3 +170,20 @@
   color: var(--text-2);
   margin-top: 2px;
 }
+
+@media (max-width: 600px) {
+  .nx-profile-app {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
+  .nx-profile-hero {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .nx-profile-xp-block {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .nx-profile-tabs {
+    flex-wrap: wrap;
+  }
+}

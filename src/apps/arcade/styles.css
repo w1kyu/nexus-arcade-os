@@ -479,3 +479,18 @@
   color: var(--accent-contrast);
   transform: translateY(-1px);
 }
+
+@media (max-width: 600px) {
+  .nx-arcade-header,
+  .nx-arcade-content {
+    padding-inline: 16px;
+  }
+  .nx-arcade-featured {
+    margin-inline: 16px;
+  }
+  .nx-arcade-banner,
+  .nx-arcade-filters {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}

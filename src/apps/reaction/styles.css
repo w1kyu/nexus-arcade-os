@@ -205,3 +205,17 @@
   color: var(--danger-contrast);
   box-shadow: 0 0 16px var(--danger);
 }
+
+@media (max-width: 600px) {
+  .nx-reaction-menu {
+    justify-content: safe center;
+    overflow-y: auto;
+  }
+  .nx-reaction-title,
+  .nx-reaction-subtitle {
+    text-align: center;
+  }
+  .nx-reaction-tests-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

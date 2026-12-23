@@ -198,3 +198,9 @@
   box-sizing: border-box;
   overflow-y: auto;
 }
+
+@media (max-width: 600px) {
+  .nx-budget-main > :first-child {
+    flex-wrap: wrap;
+  }
+}

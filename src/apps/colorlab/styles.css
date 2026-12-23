@@ -81,7 +81,10 @@
 
 @media (max-width: 640px) {
   .nx-colorlab-grid-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-colorlab-content input {
+    min-width: 0;
   }
 }
 

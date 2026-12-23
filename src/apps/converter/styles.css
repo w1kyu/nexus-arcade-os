@@ -84,3 +84,12 @@
   flex-direction: column;
   gap: 12px;
 }
+
+@media (max-width: 600px) {
+  .nx-conv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-conv-swap {
+    justify-self: center;
+  }
+}

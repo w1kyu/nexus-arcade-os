@@ -305,6 +305,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - On phones, a new window gets the keyboard. Before, a screen reader or a connected keyboard stayed on the app bar.
 - Sheets: a finger selects a range (drag from the selected cell) and fills cells (drag the handle at its corner, which is bigger on phones). Everywhere else a finger scrolls as before.
 - Data Structures, Automata, Graph Lab, Circuits, Pathfinding, Sorting, Turing Machine and CS Lab: the buttons are big enough for a finger on phones. On a small phone the app scrolls, so the drawing keeps its room, and the tools of Circuits no longer cover the circuit.
+- Profile, Arcade, Budget and Color Lab no longer scroll sideways on phones.
+- On phones, nothing is cut any more in the text of Screen Recorder, the keyboard of Typing Trainer, the tool rows of Camera, Files, Photos, Code and Playground, the units of the converter, the text of the System Monitor, the controls and keys of Synth, the list of Voice Recorder, the menu of Reaction Trainer, the board of Chess, the help line of 2048 and the all-day events of Calendar.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -496,6 +496,10 @@
 
 /* A phone has no room for the calendar and the event editor side by side. */
 @media (max-width: 600px) {
+  /* A long title must not widen its day. */
+  .nx-cal-timegrid-allday-cell {
+    min-width: 0;
+  }
   .nx-cal {
     position: relative;
   }

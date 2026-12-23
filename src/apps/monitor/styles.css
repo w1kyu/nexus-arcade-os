@@ -299,3 +299,10 @@
     color: var(--warning);
   }
 }
+
+/* The table is wider than the phone, the text below it is not. */
+@media (max-width: 600px) {
+  .nx-mon-note {
+    max-width: calc(100vw - 2 * var(--space-3));
+  }
+}

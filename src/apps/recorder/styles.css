@@ -159,3 +159,10 @@
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--text-1) 8%, transparent);
 }
+
+@media (max-width: 600px) {
+  .nx-recorder-sidebar {
+    width: auto;
+    border-left: 0;
+  }
+}

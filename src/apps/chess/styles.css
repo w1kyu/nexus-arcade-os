@@ -29,6 +29,7 @@
   .nx-chess-layout {
     flex-direction: column;
     overflow-y: auto;
+    justify-content: safe center;
   }
 }
 

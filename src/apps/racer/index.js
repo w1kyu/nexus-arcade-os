@@ -1,7 +1,7 @@
 // @ts-check
 import { createGameShell, gsButton, gsSelect } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
-import { CANVAS_H, CANVAS_W, TRACKS, createRacerState, stepRacer } from './logic.js';
+import { CANVAS_H, CANVAS_W, TRACKS, createRacerState, rankCars, stepRacer } from './logic.js';
 import './styles.css';
 
 const APP_ID = 'nexus.racer';
@@ -108,11 +108,7 @@ export async function mount(container, ctx) {
     speedEl.textContent = `${Math.round(Math.abs(state.player.speed) * 0.7)} km/h`;
 
     // Calculate position
-    const sorted = [...state.allCars].sort((a, b) => {
-      if (b.lap !== a.lap) return b.lap - a.lap;
-      return b.currentWaypoint - a.currentWaypoint;
-    });
-    const playerRank = sorted.indexOf(state.player) + 1;
+    const playerRank = rankCars(state).indexOf(state.player) + 1;
     const suffixes = ['st', 'nd', 'rd', 'th'];
     posEl.textContent = `${playerRank}${suffixes[playerRank - 1] || 'th'}`;
   }
@@ -263,11 +259,7 @@ export async function mount(container, ctx) {
 
       if (state.gameOver) {
         audio.play('victory');
-        const sorted = [...state.allCars].sort((a, b) => {
-          if (b.lap !== a.lap) return b.lap - a.lap;
-          return b.currentWaypoint - a.currentWaypoint;
-        });
-        const playerRank = sorted.indexOf(state.player) + 1;
+        const playerRank = rankCars(state).indexOf(state.player) + 1;
         const won = playerRank === 1;
 
         if (won) ctx.achievements.unlock('racer_first_win');

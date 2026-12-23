@@ -604,14 +604,28 @@ export async function mount(container, ctx, args = {}) {
       }));
   }
 
+  /** Encrypts the text that other windows, open or closed, keep for `note`. */
+  async function lockDrafts(/** @type {NoteEntry} */ note, /** @type {string} */ password) {
+    for (const draft of (await drafts.list()).all.filter((d) => d.path === note.path)) {
+      const { meta, body } = parseFrontMatter(draft.text);
+      const encrypted = await ctx.crypto.encrypt(body, password);
+      await ctx.storage.kv.set(`draft:${draft.id}`, {
+        ...draft,
+        text: serializeFrontMatter({ ...meta, encrypted }, ''),
+      });
+    }
+  }
+
   /** Saves the text that a closed or reloaded browser tab left behind. */
   async function restoreDrafts() {
     for (const { id, path, text, at } of (await drafts.list()).left) {
       try {
         const node = await fs.stat(path);
         const newer = node?.modified > at; // changed since: keep both texts
+        const { meta, body } = parseFrontMatter(text);
+        // Nobody can compare an encrypted text here.
         const same =
-          newer && parseFrontMatter(await fs.readFile(path, { as: 'text' })).body === parseFrontMatter(text).body;
+          newer && !meta.encrypted && parseFrontMatter(await fs.readFile(path, { as: 'text' })).body === body;
         if (!same) await fs.writeFile(newer ? await fs.uniquePath(path) : path, text, { createParents: true });
         await drafts.drop(id);
       } catch (error) {
@@ -1624,6 +1638,7 @@ export async function mount(container, ctx, args = {}) {
       },
     );
     if (!pw) return;
+    await lockDrafts(note, pw);
     note.meta.encrypted = await ctx.crypto.encrypt(note.body, pw);
     await drafts.drop(draftId(note)); // also if the save fails: it holds the text readable
     unlockedSessions.set(note.path, { password: pw, body: note.body, timer: null });
@@ -1906,6 +1921,7 @@ export async function mount(container, ctx, args = {}) {
           ctx.notify({ title: t('conflictCopy', { name: baseName(copy).replace(/\.md$/i, '') }) });
           return;
         }
+        const wasLocked = notesMap.get(event.path)?.locked;
         const entry = await readNoteEntry(event.path);
         const session = unlockedSessions.get(event.path);
         if (session && entry.meta.encrypted) {
@@ -1915,7 +1931,8 @@ export async function mount(container, ctx, args = {}) {
             await lockNoteInMemory(event.path); // another password now
           }
         }
-        if (state.activePath === event.path && !entry.locked) {
+        if (state.activePath === event.path && entry.locked !== wasLocked) renderMain();
+        else if (state.activePath === event.path && !entry.locked) {
           if (cmEditor.text !== entry.body) {
             cmEditor.setText(entry.body);
             state.saveStatus = 'conflict';

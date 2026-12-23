@@ -108,6 +108,44 @@ const daysBetween = (from, to) =>
   Math.round((parseLocalDate(to).getTime() - parseLocalDate(from).getTime()) / 86400000);
 
 /**
+ * Minutes on the clock, without daylight saving time: the difference of two is the length that the user sees.
+ * @param {string} date  YYYY-MM-DD
+ * @param {string} time  HH:MM, also 24:00
+ */
+export function toClock(date, time) {
+  const [y, m, d] = date.split('-').map(Number);
+  const [hours, mins] = time.split(':').map(Number);
+  return Date.UTC(y, m - 1, d, hours || 0, mins || 0) / 60000;
+}
+
+/** The date and the time of {@link toClock}. @param {number} mins @returns {[date: string, time: string]} */
+export function fromClock(mins) {
+  const iso = new Date(mins * 60000).toISOString();
+  return [iso.slice(0, 10), iso.slice(11, 16)];
+}
+
+/**
+ * Puts the end of an event after its start: 22:00-01:00 ends on the next day, and so does 24:00 (as 00:00).
+ * @template {Pick<CalendarEvent, 'allDay' | 'startDate' | 'endDate' | 'startTime' | 'endTime'>} T
+ * @param {T} event
+ * @returns {T}
+ */
+export function withValidEnd(event) {
+  const { allDay, startDate, startTime, endTime } = event;
+  const endDate = event.endDate > startDate ? event.endDate : startDate;
+  const end = toClock(endDate, endTime);
+  if (allDay || Number.isNaN(end)) return { ...event, endDate };
+  const [date, time] = fromClock(end < toClock(startDate, startTime) ? end + 1440 : end);
+  return { ...event, endDate: date, endTime: time };
+}
+
+/** An event that ends at 00:00 is not on that day any more. @param {ExpandedOccurrence} occ @param {string} date */
+export function occursOn(occ, date) {
+  if (occ.startDate > date || occ.endDate < date) return false;
+  return occ.allDay || occ.startDate === date || occ.endDate > date || occ.endTime !== '00:00';
+}
+
+/**
  * Returns the start of the week for `d`.
  * @param {Date} d
  * @param {0 | 1} weekStart  0 = Sunday, 1 = Monday
@@ -287,64 +325,47 @@ export function expandEventsInRange(events, rangeStartStr, rangeEndStr, calendar
 
     const durationDays = Math.max(0, daysBetween(ev.startDate, ev.endDate || ev.startDate));
 
-    if (!ev.recurrence) {
-      if (ev.endDate >= rangeStartStr && ev.startDate <= rangeEndStr && !exdateSet.has(ev.startDate)) {
-        out.push({
-          occurrenceId: `${ev.id}@${ev.startDate}`,
-          eventId: ev.id,
-          occurrenceDate: ev.startDate,
-          calendarId: ev.calendarId,
-          title: ev.title,
-          location: ev.location,
-          description: ev.description,
-          allDay: ev.allDay,
-          startDate: ev.startDate,
-          endDate: ev.endDate || ev.startDate,
-          startTime: ev.startTime || '09:00',
-          endTime: ev.endTime || '10:00',
-          color,
-          isRecurring: false,
-          kind: 'event',
-          rawEvent: ev,
-        });
-      }
-      continue;
-    }
-
-    const effective = (/** @type {string} */ date) => {
-      const start = overrides[date]?.startDate ?? date;
-      return { start, end: overrides[date]?.endDate ?? shiftDate(start, durationDays) };
+    const timesOf = (/** @type {string} */ date) => {
+      const own = ev.recurrence ? (overrides[date] ?? {}) : {};
+      const startDate = own.startDate ?? date;
+      return withValidEnd({
+        allDay: own.allDay ?? ev.allDay,
+        startDate,
+        endDate: own.endDate ?? shiftDate(startDate, durationDays),
+        startTime: own.startTime ?? (ev.startTime || '09:00'),
+        endTime: own.endTime ?? (ev.endTime || '10:00'),
+      });
     };
-    const inRange = (/** @type {string} */ date) =>
-      effective(date).end >= rangeStartStr && effective(date).start <= rangeEndStr;
-    // An occurrence can be moved into the range from a date outside of it.
-    const moved = Object.keys(overrides).filter(inRange).sort();
-    const from = [shiftDate(rangeStartStr, -durationDays), ...moved].sort()[0];
-    const to = [rangeEndStr, ...moved].sort().at(-1) ?? rangeEndStr;
-    for (const occDateStr of recurrenceDates(ev, parseLocalDate(from), to)) {
-      if (exdateSet.has(occDateStr)) continue;
-      const ov = overrides[occDateStr] ?? {};
-      const { start: effStart, end: effEnd } = effective(occDateStr);
-      if (inRange(occDateStr)) {
-        out.push({
-          occurrenceId: `${ev.id}@${occDateStr}`,
-          eventId: ev.id,
-          occurrenceDate: occDateStr,
-          calendarId: ev.calendarId,
-          title: ov.title ?? ev.title,
-          location: ov.location ?? ev.location,
-          description: ov.description ?? ev.description,
-          allDay: ov.allDay ?? ev.allDay,
-          startDate: effStart,
-          endDate: effEnd,
-          startTime: ov.startTime ?? ev.startTime ?? '09:00',
-          endTime: ov.endTime ?? ev.endTime ?? '10:00',
-          color,
-          isRecurring: true,
-          kind: 'event',
-          rawEvent: ev,
-        });
-      }
+    const inRange = (/** @type {string} */ date) => {
+      const { startDate, endDate } = timesOf(date);
+      return endDate >= rangeStartStr && startDate <= rangeEndStr;
+    };
+    /** @type {Iterable<string>} */
+    let dates = [ev.startDate];
+    if (ev.recurrence) {
+      // An occurrence can be moved into the range from a date outside of it.
+      const moved = Object.keys(overrides).filter(inRange).sort();
+      const from = [shiftDate(rangeStartStr, -durationDays - 1), ...moved].sort()[0];
+      const to = [rangeEndStr, ...moved].sort().at(-1) ?? rangeEndStr;
+      dates = recurrenceDates(ev, parseLocalDate(from), to);
+    }
+    for (const date of dates) {
+      if (exdateSet.has(date) || !inRange(date)) continue;
+      const own = ev.recurrence ? (overrides[date] ?? {}) : {};
+      out.push({
+        occurrenceId: `${ev.id}@${date}`,
+        eventId: ev.id,
+        occurrenceDate: date,
+        calendarId: ev.calendarId,
+        title: own.title ?? ev.title,
+        location: own.location ?? ev.location,
+        description: own.description ?? ev.description,
+        ...timesOf(date),
+        color,
+        isRecurring: Boolean(ev.recurrence),
+        kind: 'event',
+        rawEvent: ev,
+      });
     }
   }
 
@@ -412,7 +433,16 @@ function editSeries(event, occurrenceDate, patch) {
     ),
     recurrence,
     exdates: (event.exdates ?? []).map(move),
-    overrides: Object.fromEntries(overrides.map(([date, ov]) => [move(date), ov])),
+    overrides: Object.fromEntries(
+      overrides.map(([date, ov]) => [
+        move(date),
+        {
+          ...ov,
+          ...(ov.startDate ? { startDate: move(ov.startDate) } : {}),
+          ...(ov.endDate ? { endDate: move(ov.endDate) } : {}),
+        },
+      ]),
+    ),
   };
 }
 
@@ -727,7 +757,7 @@ export function serializeICS(events) {
     'CALSCALE:GREGORIAN',
   ];
 
-  for (const ev of events) {
+  for (const ev of events.map(withValidEnd)) {
     lines.push('BEGIN:VEVENT');
     lines.push(`UID:${ev.id}`);
     lines.push(`SUMMARY:${escapeICSText(ev.title)}`);
@@ -816,8 +846,7 @@ export function parseEventQuickAdd(rawInput, now = new Date()) {
       const min = timeMatch[2] ? Number.parseInt(timeMatch[2], 10) : 0;
       if (/pm/i.test(timeMatch[0]) && hr < 12) hr += 12;
       startTime = `${String(hr).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-      const endHr = Math.min(23, hr + 1);
-      endTime = `${String(endHr).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+      endTime = `${String((hr + 1) % 24).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
       working = working.replace(timeMatch[0], ' ');
     }
   }
@@ -872,7 +901,7 @@ export function parseEventQuickAdd(rawInput, now = new Date()) {
   }
 
   const title = working.replace(/\s+/g, ' ').trim() || 'New Event';
-  return {
+  return withValidEnd({
     title,
     startDate,
     endDate: startDate,
@@ -880,5 +909,5 @@ export function parseEventQuickAdd(rawInput, now = new Date()) {
     endTime,
     allDay,
     location,
-  };
+  });
 }

@@ -102,6 +102,82 @@ describe('Calendar', () => {
     await system.lifecycle.launch('nexus.calendar'); // the first start stores the sample events
     expect(host.querySelector('.nx-cal-body').childElementCount).toBe(1);
   });
+
+  describe('in the last hour of a day', () => {
+    const day = '2026-05-04';
+    const next = '2026-05-05';
+    /** The part of an event on a day of the week view. */
+    const card = (date, id = 'late') =>
+      /** @type {HTMLElement} */ (host.querySelector(`[data-date="${date}"] [data-event-id="${id}"]`));
+    /** Drags by hours; one hour is 48 px high. */
+    const drag = (el, hours, from = 0) => {
+      const pointer = (type, clientY) => new MouseEvent(type, { bubbles: true, button: 0, clientY });
+      el.dispatchEvent(pointer('pointerdown', from * 48));
+      if (hours) window.dispatchEvent(pointer('pointermove', (from + hours) * 48));
+      window.dispatchEvent(pointer('pointerup', (from + hours) * 48));
+    };
+    const stored = () => ctx.storage.collection('events').get('late');
+    /** Opens the week with an event. */
+    async function openWeek(changes) {
+      const id = await system.lifecycle.launch('nexus.calendar');
+      const [sample] = await all('events');
+      const event = { ...sample, startDate: day, endDate: day, startTime: '21:00', endTime: '22:00', recurrence: null };
+      await ctx.storage.collection('events').put({ ...event, id: 'late', ...changes });
+      await system.lifecycle.close(id, { force: true });
+      await system.lifecycle.launch('nexus.calendar', { focusDate: day });
+    }
+
+    it('creates, moves and resizes an event up to midnight', async () => {
+      await openWeek({});
+      drag(host.querySelector(`.nx-cal-day-col[data-date="${day}"]`), 0, 23);
+      const made = await vi.waitFor(async () => {
+        const event = (await all('events')).find((e) => e.startTime === '23:00');
+        if (!event) throw new Error('no new event');
+        return event;
+      });
+      expect(made).toMatchObject({ startDate: day, endDate: next, endTime: '00:00' });
+
+      drag(card(day), 5);
+      const moved = { startDate: day, startTime: '23:00', endDate: next, endTime: '00:00' };
+      await vi.waitFor(async () => expect(await stored()).toMatchObject(moved));
+      await vi.waitFor(() => expect(card(day).textContent).toContain('23:00 – 00:00'));
+      expect(card(next)).toBeNull();
+      drag(card(day), -3);
+      await vi.waitFor(async () => expect(await stored()).toMatchObject({ endDate: day, endTime: '21:00' }));
+      await vi.waitFor(() => expect(card(day).textContent).toContain('20:00 – 21:00'));
+      drag(card(day).querySelector('.nx-cal-resize-handle'), 5);
+      await vi.waitFor(async () => expect(await stored()).toMatchObject({ ...moved, startTime: '20:00' }));
+    });
+
+    it('shows an event over midnight on both days and changes its end on the second', async () => {
+      await openWeek({ startTime: '23:00', endTime: '02:00', recurrence: { freq: 'weekly' } });
+      expect([card(day), card(next)].map((el) => el.style.height)).toEqual(['48px', '96px']);
+      const handle = (date) => card(date).querySelector('.nx-cal-resize-handle');
+      expect(handle(day)).toBeNull();
+      drag(handle(next), 0); // a click only
+      drag(handle(next), 1);
+      await vi.waitFor(async () => expect((await stored()).overrides).toEqual({ [day]: { endTime: '03:00' } }));
+    });
+
+    it('moves the end with the start in the form', async () => {
+      await openWeek({});
+      card(day).click();
+      const input = (label) =>
+        [...host.querySelectorAll('.nx-field')].find((f) => f.firstChild.textContent === label).querySelector('input');
+      for (const [label, value] of [
+        ['Start date', '2026-06-10'],
+        ['Start time', '23:30'],
+      ]) {
+        input(label).value = value;
+        input(label).dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      expect([input('End date').value, input('End time').value]).toEqual(['2026-06-11', '00:30']);
+      button('Save').click();
+      await vi.waitFor(async () =>
+        expect(await stored()).toMatchObject({ startDate: '2026-06-10', endDate: '2026-06-11', endTime: '00:30' }),
+      );
+    });
+  });
 });
 
 describe('Calendar reminders', () => {

@@ -2,6 +2,7 @@
 // The 2048 window adds the points of each move to its score display. moveBoard() reports them as
 // `scoreGained`; reading another field made the score NaN after the first move.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GameScoreService } from '../../src/games/engine/index.js';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 
 const over = vi.hoisted(() => ({ value: false }));
@@ -53,12 +54,11 @@ describe('2048 window', () => {
   });
 
   it.each([
-    ['says that the game is over', false, 1],
+    ['says that the game is over, and an Undo does not save the score again', false, 1],
     ['does not say that a new game is over', true, 0],
-  ])('%s', { timeout: 20000 }, async (_name, restart, alerts) => {
+  ])('%s', { timeout: 20000 }, async (_name, restart, dialogs) => {
     stubBrowserGaps();
-    const alert = vi.fn();
-    vi.stubGlobal('alert', alert);
+    const submit = vi.spyOn(GameScoreService.prototype, 'submitScore');
     ({ system } = await bootAllApps());
     await system.lifecycle.launch('nexus.2048');
     const app = await vi.waitFor(() => {
@@ -72,7 +72,15 @@ describe('2048 window', () => {
     }
     over.value = false;
     if (restart) [...app.querySelectorAll('button')].at(-1).click();
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    expect(Math.min(alert.mock.calls.length, 1)).toBe(alerts);
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    await submit.mock.results[0].value;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.querySelectorAll('[data-testid="game-over"]')).toHaveLength(dialogs);
+    if (restart) return;
+    const score = app.querySelector('.nx-val-score');
+    const board = app.querySelector('.nx-2048-board').textContent;
+    app.querySelector('button').click(); // Undo
+    expect(app.querySelector('.nx-2048-board').textContent).toBe(board);
+    expect(app.querySelector('.nx-val-best').textContent).toBe(score.textContent);
   });
 });

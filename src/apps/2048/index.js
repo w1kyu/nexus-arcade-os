@@ -1,5 +1,12 @@
 // @ts-check
-import { GameAudio, GameScoreService, SeededRng } from '../../games/engine/index.js';
+import {
+  createGameOverModal,
+  engineLabels,
+  GameAudio,
+  GameScoreService,
+  openModal,
+  SeededRng,
+} from '../../games/engine/index.js';
 import { h, isForeignKey } from '../../ui/dom.js';
 import { cloneBoard, createEmptyBoard, getHighestTile, isGameOver, moveBoard, spawnTile } from './logic.js';
 import './styles.css';
@@ -20,6 +27,7 @@ export async function mount(container, ctx) {
   /** @type {{ board: number[][], score: number }[]} */
   let history = [];
   let reached2048 = false;
+  let over = false;
 
   const root = h('div', { class: 'nx-2048-app' });
 
@@ -86,6 +94,7 @@ export async function mount(container, ctx) {
     score = 0;
     history = [];
     reached2048 = false;
+    over = false;
     spawnTile(board, rng);
     spawnTile(board, rng);
     renderGrid();
@@ -119,6 +128,7 @@ export async function mount(container, ctx) {
    * @param {'left' | 'right' | 'up' | 'down'} dir
    */
   async function handleMove(dir) {
+    if (over) return;
     const res = moveBoard(board, dir);
     if (!res.changed) return;
 
@@ -150,17 +160,21 @@ export async function mount(container, ctx) {
 
     // Check game over
     if (isGameOver(board)) {
+      over = true;
       audio.play('gameover');
       const finished = board;
-      await scores.submitScore(score, String(boardSize));
-      setTimeout(() => {
-        if (board === finished) alert(t('ui.gameOver'));
-      }, 300);
+      const { isNewHigh, rank } = await scores.submitScore(score, String(boardSize));
+      if (board !== finished || ctx.signal.aborted) return;
+      updateHighScoreDisplay();
+      openModal(
+        root,
+        createGameOverModal({ labels: engineLabels(ctx), score, isNewHigh, rank, xpEarned: 0, onRestart: initGame }),
+      );
     }
   }
 
   function handleUndo() {
-    if (history.length === 0) return;
+    if (history.length === 0 || over) return; // a finished game counts once
     const prev = history.pop();
     if (prev) {
       board = prev.board;

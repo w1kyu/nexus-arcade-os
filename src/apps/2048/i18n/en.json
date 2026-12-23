@@ -10,7 +10,6 @@
     "restart": "Restart",
     "boardSize": "Size",
     "hint": "Controls: Arrow Keys / WASD / Swipe gestures to slide tiles",
-    "gameOver": "Game Over! No more moves possible.",
     "victory": "You reached 2048! Keep going for higher scores."
   }
 }

@@ -49,5 +49,6 @@
   "unreadable": "Dieser Eintrag lässt sich mit deinem Passwort nicht entschlüsseln. Sein verschlüsselter Text bleibt unverändert erhalten.",
   "encryptFailed": "Einige Einträge sind noch nicht verschlüsselt",
   "encryptFailedBody": "Es ist nichts verloren. Das Tagebuch versucht es beim nächsten Entsperren erneut.",
-  "encrypting": "Deine Einträge werden verschlüsselt …"
+  "encrypting": "Deine Einträge werden verschlüsselt …",
+  "unlocking": "Deine Einträge werden entschlüsselt …"
 }

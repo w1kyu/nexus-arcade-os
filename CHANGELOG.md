@@ -166,6 +166,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Quiz Arena: an imported pack is still there after the window closes, until you delete it or load another one. Before, it was gone.
 - Calculator: "^" works on a German keyboard in the Scientific mode, and Backspace deletes the last entry. Before, both keys did nothing.
 - Present: Print prints every slide, one per page. Before, it printed only the slide on the screen.
+- Journal: the entries in the list and under "On this day" can be reached and opened with the keyboard. Before, only the mouse could do it.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

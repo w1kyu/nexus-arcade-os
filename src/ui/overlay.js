@@ -78,6 +78,7 @@ export function openModal({ title, body, actions = [], dismissValue, onOpen, cla
     );
     const backdrop = h('div', { class: 'nx-modal-backdrop' }, dialog);
     let done = false;
+    let accepting = false;
     /** @param {T} value */
     const close = (value) => {
       if (done) return;
@@ -94,7 +95,14 @@ export function openModal({ title, body, actions = [], dismissValue, onOpen, cla
         type: 'button',
         text: action.label,
         onclick: async () => {
-          if (!action.accept || (await action.accept())) close(action.value);
+          if (!action.accept) return close(action.value);
+          if (accepting || done) return; // a double click must not save twice
+          accepting = true;
+          try {
+            if (await action.accept()) close(action.value);
+          } finally {
+            accepting = false;
+          }
         },
       });
       if (action.disabled) {

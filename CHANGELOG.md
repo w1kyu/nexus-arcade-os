@@ -98,6 +98,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Timetable: weeks A and B follow the start week from the settings, and "Next" finds a course that is up to two weeks away. The .ics export starts each course on its own weekday and week. "Open Notes" works, "Open Flashcards" goes to the deck with the name of the course, and both close the dialog. "New course" also works when the window is open. Courses before or after the hours of the grid are visible. An end time before the start time is refused. Deleted samples do not come back, and the Calendar shows a course of week A or B every second week only.
 - Quiz: your own question packs can be played (before, a valid pack was reported as invalid and stopped the game), the import dialog can be closed without a pack, the time stops while a dialog is open, and the result shows your best streak instead of the last one.
 - Password Vault: another entry shows at once. Before, the window decrypted every entry again on each click; until that ended, Delete removed the entry that was open before. Save pressed twice no longer stores a new entry twice.
+- A double click on Save or Import in a dialog stores the entry once, in every app. Before, it was stored twice.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

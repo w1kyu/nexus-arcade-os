@@ -5,6 +5,7 @@ import { createDialogs } from '../../src/shell/dialogs/dialogs.js';
 import { createMemoryEngine } from '../../src/services/storage/engine-memory.js';
 import { THEMES } from '../../src/services/theme/themes.js';
 import { createVfs, VFS_STORE_SCHEMA } from '../../src/services/vfs/vfs.js';
+import { openModal } from '../../src/ui/overlay.js';
 
 async function setup() {
   const db = await createMemoryEngine().open('profile', VFS_STORE_SCHEMA);
@@ -55,6 +56,27 @@ describe('system dialogs', () => {
     const no = dialogs.confirm('Sure?');
     modal()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(await no).toBe(false);
+  });
+
+  it('a double click on Save saves once; a refused save can be tried again', async () => {
+    const answers = [false, true, true];
+    let saves = 0;
+    const accept = async () => {
+      await flush();
+      return answers[saves++];
+    };
+    const result = openModal({ title: 'New', actions: [{ label: 'Save', value: 'saved', accept }] });
+    const save = button('Save');
+    save.click();
+    save.click();
+    await flush();
+    await flush();
+    expect(saves).toBe(1);
+    save.click();
+    expect(await result).toBe('saved');
+    save.click(); // while the dialog fades out
+    await flush();
+    expect(saves).toBe(2);
   });
 
   it('prompt returns the typed value, or null when cancelled', async () => {
@@ -116,6 +138,7 @@ describe('system dialogs', () => {
     button('dialog.cancel').click();
     await until(() => modal() === outer);
     expect(document.body.contains(/** @type {Node} */ (outer))).toBe(true);
+    await flush(); // the first save has ended; a click is always an event of its own
 
     const name = /** @type {HTMLInputElement} */ (outer?.querySelector('.nx-field input'));
     name.value = 'c.txt';

@@ -172,6 +172,110 @@ describe('Calendar', () => {
     }
   });
 
+  describe('with input in the form that is not saved yet', () => {
+    const stored = (id) => ctx.storage.collection('events').get(id);
+    const title = () => /** @type {HTMLInputElement} */ (host.querySelector('[aria-label="Event title"]'));
+    const type = (text) => {
+      title().value = text;
+      title().dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const card = (id) => /** @type {HTMLElement} */ (host.querySelector(`[data-event-id="${id}"]`));
+    /** Opens the form of the event "one"; there is also an event "two" on that day. */
+    async function openForm() {
+      const first = await system.lifecycle.launch('nexus.calendar');
+      const sample = (await all('events')).find((e) => !e.recurrence);
+      const dates = { startDate: '2026-05-05', endDate: '2026-05-05' };
+      for (const id of ['one', 'two'])
+        await ctx.storage.collection('events').put({ ...sample, ...dates, id, title: id });
+      await system.lifecycle.close(first, { force: true });
+      const id = await system.lifecycle.launch('nexus.calendar', { focusDate: '2026-05-05', selectEventId: 'one' });
+      expect(title().value).toBe('one');
+      return id;
+    }
+
+    it('stores it when another event, a reminder or "New event" takes its place', async () => {
+      const id = await openForm();
+      type('by click');
+      card('two').click();
+      await vi.waitFor(() => expect(title().value).toBe('two'));
+      expect(await stored('one')).toMatchObject({ title: 'by click' });
+
+      type('by reminder');
+      await system.lifecycle.launch('nexus.calendar', { selectEventId: 'one' });
+      await vi.waitFor(() => expect(title().value).toBe('by click'));
+      expect(await stored('two')).toMatchObject({ title: 'by reminder' });
+
+      type('by command');
+      await system.lifecycle.launch('nexus.calendar', { createNew: true });
+      await vi.waitFor(() => expect(title().value).toBe('New Event'));
+      expect(await stored('one')).toMatchObject({ title: 'by command' });
+
+      type('by window');
+      await system.lifecycle.close(id);
+      expect((await all('events')).map((e) => e.title)).toContain('by window');
+    });
+
+    it('keeps it when the same event is clicked, and asks before the X drops it', async () => {
+      await openForm();
+      type('longer');
+      card('one').click();
+      expect(title().value).toBe('longer');
+      const confirm = answer('confirm', false);
+      button('Close').click();
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+      expect(title().value).toBe('longer');
+      confirm.mockResolvedValue(true);
+      button('Close').click();
+      await vi.waitFor(() => expect(title()).toBeNull());
+      expect(await stored('one')).toMatchObject({ title: 'one' });
+    });
+
+    it('keeps the form and the window open when it cannot be stored', async () => {
+      const id = await openForm();
+      type('important');
+      const alert = answer('alert', undefined);
+      const put = vi.spyOn(system.db, 'transaction').mockRejectedValue(new Error('disk full'));
+      vi.spyOn(system.db, 'put').mockRejectedValue(new Error('disk full'));
+      card('two').click();
+      await vi.waitFor(() => expect(alert).toHaveBeenCalledWith('“important” could not be saved.'));
+      expect(title().value).toBe('important');
+      expect(await system.lifecycle.close(id)).toBe(false);
+      put.mockRestore();
+    });
+
+    it('brings it back after a reload', async () => {
+      const id = await openForm();
+      type('half');
+      button('Add reminder').click(); // 15 minutes, next to the 30 of the sample
+      await reload('nexus.calendar', id);
+      expect(title().value).toBe('half');
+      button('Save').click();
+      await vi.waitFor(async () => expect(await stored('one')).toMatchObject({ title: 'half', reminders: [30, 15] }));
+    });
+
+    it('does not lose a move of the same series made by dragging', async () => {
+      await openForm();
+      const series = { ...(await stored('two')), id: 'series', recurrence: { freq: 'daily' }, startTime: '08:00' };
+      await ctx.storage.collection('events').put({ ...series, endTime: '09:00' });
+      const day = (date) => host.querySelector(`[data-date="${date}"] [data-event-id="series"]`);
+      await vi.waitFor(() => expect(day('2026-05-06')).toBeTruthy());
+      day('2026-05-06').click();
+      type('lecture');
+      const pointer = (kind, clientY) => new MouseEvent(kind, { bubbles: true, button: 0, clientY });
+      const moved = day('2026-05-07');
+      moved.dispatchEvent(pointer('pointerdown', 0));
+      window.dispatchEvent(pointer('pointermove', 48));
+      window.dispatchEvent(pointer('pointerup', 48));
+      moved.click(); // the browser sends one after a drag
+      await vi.waitFor(async () =>
+        expect(await stored('series')).toMatchObject({
+          title: 'lecture',
+          overrides: { '2026-05-07': { startTime: '09:00', endTime: '10:00' } },
+        }),
+      );
+    });
+  });
+
   describe('in the last hour of a day', () => {
     const day = '2026-05-04';
     const next = '2026-05-05';

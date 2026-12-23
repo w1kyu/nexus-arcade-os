@@ -59,7 +59,7 @@ export async function mount(container, ctx, args) {
     renderView();
   });
 
-  const contentArea = h('div', { class: 'nx-circuits-main' });
+  const contentArea = h('div', { class: 'nx-circuits-main nx-side-split' });
 
   tabHeader.append(h('div', { style: 'display:flex;gap:6px;' }, tabCircuitsBtn, tabBooleanBtn));
 
@@ -94,7 +94,7 @@ export async function mount(container, ctx, args) {
   // --- RENDER CIRCUIT VIEW ---
   function renderCircuitView() {
     const canvasWrap = h('div', { class: 'nx-circuits-canvas-wrap' });
-    const sidebar = h('div', { class: 'nx-circuits-sidebar' });
+    const sidebar = h('div', { class: 'nx-circuits-sidebar nx-side-panel' });
 
     // Toolbar
     const toolbar = h('div', {

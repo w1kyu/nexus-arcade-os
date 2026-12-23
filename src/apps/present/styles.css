@@ -93,8 +93,8 @@
 .nx-present-stage {
   flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
   padding: 24px;
   overflow: auto;
   position: relative;
@@ -371,5 +371,12 @@
     height: 100% !important;
     box-shadow: none !important;
     page-break-after: always;
+  }
+}
+
+@media (max-width: 600px) {
+  .nx-side-split > .nx-present-editor-panel.nx-side-panel {
+    height: 45%;
+    max-height: none;
   }
 }

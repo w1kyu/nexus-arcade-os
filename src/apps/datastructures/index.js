@@ -198,13 +198,13 @@ export async function mount(container, ctx, args) {
   const engineToolbar = renderVisualizerControls(engine, { locale: () => ctx.i18n.locale });
 
   // Main Panes
-  const main = h('div', { class: 'nx-ds-main' });
+  const main = h('div', { class: 'nx-ds-main nx-side-split' });
   const viewPane = h('div', { class: 'nx-ds-view-pane' });
   const displayArea = h('div', { class: 'nx-ds-display' });
   viewPane.append(displayArea);
 
   // Sidebar
-  const sidebar = h('div', { class: 'nx-ds-sidebar' });
+  const sidebar = h('div', { class: 'nx-ds-sidebar nx-side-panel' });
   const infoPanel = h('div', { class: 'nx-ds-info' });
   infoPanel.append(h('h4', {}, t('info.title')));
   const infoContent = h('div');

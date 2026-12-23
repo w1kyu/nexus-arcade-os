@@ -44,6 +44,12 @@
   grid-template-columns: 1fr;
 }
 
+@media (max-width: 600px) {
+  .nx-focus-timer-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .nx-focus.is-compact .nx-focus-side-card,
 .nx-focus.is-compact .nx-focus-tabs {
   display: none;

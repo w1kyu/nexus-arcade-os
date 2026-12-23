@@ -155,6 +155,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Phone: opening the Turing Machine or the event editor in the Calendar no longer moves the whole window to the left.
 - Notes on a phone: the text area is no longer squeezed to nothing; the format tools and filters stay in one row that scrolls sideways.
 - Calendar on a phone: the event editor uses the whole width and its date fields are no longer cut.
+- Phone: side panels go below the main area in Paint, Pixel Art, Write, Present, Code, Focus, Dev Tools, Grid Defense and the CS labs, so the canvas or text keeps the full width.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

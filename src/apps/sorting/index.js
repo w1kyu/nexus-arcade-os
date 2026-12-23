@@ -255,7 +255,7 @@ export async function mount(container, ctx) {
   const engineToolbar = renderVisualizerControls(engine, { locale: () => ctx.i18n.locale });
 
   // ─── Main Content ───
-  const main = h('div', { class: 'nx-sorting-main' });
+  const main = h('div', { class: 'nx-sorting-main nx-side-split' });
   const viewPane = h('div', { class: 'nx-sorting-view-pane' });
   const canvasWrap = h('div', { class: 'nx-sorting-canvas-wrap' });
   const canvas = document.createElement('canvas');
@@ -268,7 +268,7 @@ export async function mount(container, ctx) {
   viewPane.append(raceGrid);
 
   // ─── Sidebar ───
-  const sidebar = h('div', { class: 'nx-sorting-sidebar' });
+  const sidebar = h('div', { class: 'nx-sorting-sidebar nx-side-panel' });
 
   // Complexity Panel
   const complexityPanel = h('div', { class: 'nx-sorting-complexity' });

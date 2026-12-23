@@ -191,13 +191,13 @@ export async function mount(container, ctx, args) {
   const engineToolbar = renderVisualizerControls(engine, { locale: () => ctx.i18n.locale });
 
   // Main Canvas & Sidebar
-  const main = h('div', { class: 'nx-automata-main' });
+  const main = h('div', { class: 'nx-automata-main nx-side-split' });
   const canvasWrap = h('div', { class: 'nx-automata-canvas-wrap' });
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'nx-automata-svg');
   canvasWrap.append(svg);
 
-  const sidebar = h('div', { class: 'nx-automata-sidebar' });
+  const sidebar = h('div', { class: 'nx-automata-sidebar nx-side-panel' });
   const infoPanel = h('div', { class: 'nx-automata-panel' });
   infoPanel.append(h('h4', {}, t('info.title')));
   const infoContent = h('div');

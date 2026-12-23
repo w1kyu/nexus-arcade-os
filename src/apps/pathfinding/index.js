@@ -296,7 +296,7 @@ export async function mount(container, ctx, args) {
   const engineToolbar = renderVisualizerControls(engine, { locale: () => ctx.i18n.locale });
 
   // Main Canvas Pane
-  const main = h('div', { class: 'nx-pathfinding-main' });
+  const main = h('div', { class: 'nx-pathfinding-main nx-side-split' });
   const gridWrap = h('div', {
     class: 'nx-pathfinding-grid-wrap',
     tabindex: '0',
@@ -310,7 +310,7 @@ export async function mount(container, ctx, args) {
   gridWrap.append(canvas);
 
   // Sidebar with stats & pseudocode
-  const sidebar = h('div', { class: 'nx-pathfinding-sidebar' });
+  const sidebar = h('div', { class: 'nx-pathfinding-sidebar nx-side-panel' });
   const statsPanel = h('div', { class: 'nx-pathfinding-stats' });
   statsPanel.append(h('h4', {}, t('stats.title')));
 

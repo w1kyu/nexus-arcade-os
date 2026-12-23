@@ -660,10 +660,11 @@ async function openProfile(options, k, profile) {
     store: kv('system:search'),
   });
   await search.load();
-  for (const m of registry.list()) {
+  for (const m of registry.list({ includeDisabled: true })) {
     const loadProvider = m.search;
     if (!loadProvider) continue;
     search.registerProvider(m.id, async (query) => {
+      if (!registry.isEnabled(m.id)) return [];
       const [provider] = await Promise.all([loadProvider(), i18n.load(m.id)]);
       return provider.default(query, headless(m));
     });

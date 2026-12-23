@@ -45,6 +45,9 @@ export async function mount(container, ctx) {
   const errorHeatmap = {};
   let isCompleted = false;
   let isPaused = false;
+  let pausedAt = 0;
+  /** @type {HTMLElement | null} */
+  let pauseModal = null;
 
   // Toolbar
   const toolbar = h('div', { class: 'nx-typing-toolbar' });
@@ -222,7 +225,10 @@ export async function mount(container, ctx) {
         if (['Backspace', 'Tab', 'Caps', 'Enter', 'Shift'].includes(key)) keyEl.classList.add('wide');
 
         // Check if this key matches next character
-        const isMatch = (key === 'Space' && nextChar === ' ') || key.toLowerCase() === nextChar.toLowerCase();
+        const isMatch =
+          (key === 'Space' && nextChar === ' ') ||
+          (key === 'Enter' && nextChar === '\n') ||
+          key.toLowerCase() === nextChar.toLowerCase();
 
         if (isMatch && !isCompleted) {
           keyEl.classList.add('highlight-next');
@@ -244,12 +250,13 @@ export async function mount(container, ctx) {
   }
 
   function handleKeyInput(/** @type {KeyboardEvent} */ e) {
-    if (isCompleted || isPaused) return;
+    if (isCompleted) return;
 
     if (e.key === 'Escape') {
       togglePause();
       return;
     }
+    if (isPaused) return;
 
     if (e.key === 'Backspace') {
       e.preventDefault();
@@ -263,8 +270,9 @@ export async function mount(container, ctx) {
       return;
     }
 
-    // Only process printable single character inputs
-    if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) {
+    // Only process printable single character inputs; code has line breaks
+    const typed = e.key === 'Enter' ? '\n' : e.key;
+    if (typed.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) {
       return;
     }
 
@@ -272,7 +280,6 @@ export async function mount(container, ctx) {
     if (startTime === 0) startTimer();
 
     const expected = targetText[currentIndex];
-    const typed = e.key;
     totalKeystrokes++;
 
     if (typed === expected) {
@@ -300,6 +307,7 @@ export async function mount(container, ctx) {
   function finishSession() {
     isCompleted = true;
     stopTimer();
+    elapsedSeconds = (Date.now() - startTime) / 1000; // the last tick can be a second old
     audio.play('victory');
 
     const finalWpm = calculateWpm(correctKeystrokes, elapsedSeconds);
@@ -331,22 +339,30 @@ export async function mount(container, ctx) {
     }
   }
 
+  function resume() {
+    isPaused = false;
+    if (startTime > 0) startTime += Date.now() - pausedAt; // the pause does not count
+    textWrap.focus();
+  }
+
   function togglePause() {
-    isPaused = !isPaused;
     if (isPaused) {
-      const modal = createPauseModal({
-        onResume: () => {
-          isPaused = false;
-        },
-        onRestart: () => {
-          isPaused = false;
-          startSession();
-        },
-        audio,
-        title: 'TYPING TRAINER PAUSED',
-      });
-      root.append(modal);
+      pauseModal?.remove();
+      resume();
+      return;
     }
+    isPaused = true;
+    pausedAt = Date.now();
+    pauseModal = createPauseModal({
+      onResume: resume,
+      onRestart: () => {
+        isPaused = false;
+        startSession();
+      },
+      audio,
+      title: 'TYPING TRAINER PAUSED',
+    });
+    root.append(pauseModal);
   }
 
   textWrap.addEventListener('keydown', handleKeyInput);
@@ -364,12 +380,16 @@ export async function mount(container, ctx) {
   };
 }
 
+/** @type {import('../../kernel/types').AppModule['commands']} */
+export const commands = {
+  'typing.open': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.typing' }),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
 export const terminal = {
-  typing: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.println('Launching Typing Trainer...');
-    if (ctx.commands) {
-      await ctx.commands.execute('typing.open');
-    }
+  typing: async (ctx, io) => {
+    io.out('Launching Typing Trainer...\n');
+    await ctx.commands.execute('typing.open');
     return 0;
   },
 };

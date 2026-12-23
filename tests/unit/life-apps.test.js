@@ -136,3 +136,56 @@ it('Vault: a new entry does not overwrite the first one, and the commands reach 
   await new Promise((r) => setTimeout(r, 500));
   expect(host.textContent).toContain('Vault is Locked');
 });
+
+it('Snippets: stores new, changed and deleted snippets, and the samples come once', async () => {
+  await open('snippets');
+  const titles = async () => (await all('snippets')).map((s) => s.title);
+  await vi.waitFor(async () => expect(await titles()).toHaveLength(3));
+  const main = () => /** @type {HTMLElement} */ (host.querySelector('.nx-snippets-main'));
+  await fill(0, 'Changed', main);
+  await click('Save');
+  await vi.waitFor(async () => expect(await titles()).toContain('Changed'));
+  await system.commands.execute('snippets.new');
+  await vi.waitFor(async () => expect(await titles()).toHaveLength(4));
+
+  // `snippet <name>` in the terminal finds it.
+  const { terminal } = await import('../../src/apps/snippets/index.js');
+  let printed = '';
+  const out = (text) => (printed += text);
+  expect(await terminal.snippet(ctx, { args: ['changed'], out, err: out })).toBe(0);
+  expect(printed).toContain('fetchWithTimeout');
+
+  for (let left = 4; left; left--) {
+    const shown = main().querySelector('input')?.value;
+    await click('Delete');
+    await vi.waitFor(() => expect(main().querySelector('input')?.value).not.toBe(shown));
+    expect(await titles()).toHaveLength(left - 1);
+  }
+  expect(host.querySelector('textarea')?.value).toBe('');
+  await open('snippets');
+  await new Promise((r) => setTimeout(r, 50));
+  expect(await titles()).toEqual([]);
+});
+
+it('Typing: the command opens it, and a pause does not count', async () => {
+  const { terminal } = await import('../../src/apps/typing/index.js');
+  await open('snippets');
+  await terminal.typing(ctx, { args: [], out: () => {} });
+  await vi.waitFor(() => expect(host.querySelector('.nx-typing-text-wrap')).toBeTruthy());
+  const text = /** @type {HTMLElement} */ (host.querySelector('.nx-typing-text-wrap'));
+  const key = (k) => text.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+  const now = vi.spyOn(Date, 'now');
+  const start = 1_800_000_000_000;
+  const keys = [...text.querySelectorAll('.nx-typing-char')].map((c) => c.textContent);
+  now.mockReturnValue(start);
+  keys.slice(0, -1).forEach((k) => key(k));
+  key('Escape');
+  now.mockReturnValue(start + 60_000);
+  key('Escape');
+  expect(document.querySelector('[data-testid="game-pause"]')).toBeNull();
+  now.mockReturnValue(start + 90_000);
+  key(keys.at(-1));
+  // Half a minute of typing without the minute of pause.
+  await vi.waitFor(() => expect(host.textContent).toContain('GAME OVER'));
+  expect(host.querySelector('.nx-game-score-num')?.textContent).toBe(String(Math.round((keys.length / 5) * 2)));
+});

@@ -64,6 +64,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Files: a folder with ":" in its name, such as "Uni: Mathe", works like every other folder. Before, New, Paste, Up and the search did not work in it.
 - Desktop: a rename goes on when another app or tab changes a file on the desktop. Before, the half-typed name was saved. Cut and paste in place no longer renames "a.txt" to "a (2).txt".
 - Clipboard: the history also shows what you copy in another tab, and no longer overwrites it. The search works (before, typing in it did nothing), and a snippet editor that is open stays open when something is copied.
+- PDF Tools asks before collected pages are lost, brings them back after a reload, and saves the pages as you see them. Before, Save wrote the old PDF when you had turned, moved or removed a page after Create PDF. Images can be dropped into the window, and a file that is not an image or a failed save is reported.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -31,6 +31,9 @@
   "dialog": {
     "confirmClear": "Alle geladenen Seiten entfernen?",
     "generatedSuccess": "PDF-Dokument erfolgreich generiert",
-    "errorLoading": "PDF-Datei konnte nicht gelesen werden"
+    "errorLoading": "PDF-Datei konnte nicht gelesen werden",
+    "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
+    "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",
+    "saveFailed": "„{name}“ konnte nicht gespeichert werden."
   }
 }

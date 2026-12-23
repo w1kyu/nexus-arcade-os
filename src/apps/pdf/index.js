@@ -1,5 +1,7 @@
 // @ts-check
 import { h, icon } from '../../ui/dom.js';
+import { draggedPaths, PATHS_MIME } from '../../ui/file-icons.js';
+import { baseName, resolvePath } from '../../ui/paths.js';
 import { addPage, createPdfDoc, generatePdfBinary, movePage, removePage, rotatePage } from './model.js';
 import './styles.css';
 
@@ -11,6 +13,15 @@ export const commands = {
   'pdf.open': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.pdf' }),
 };
 
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  pdf: async (ctx, io) => {
+    const paths = io.args.map((path) => resolvePath(path, io.cwd, ctx.fs.home));
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.pdf', args: { paths } });
+    return 0;
+  },
+};
+
 /**
  * Main application mount for PDF Tools.
  * @type {import('../../kernel/types').AppModule['mount']}
@@ -19,9 +30,24 @@ export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>=} */ vars) => ctx.i18n.t(key, vars);
   const fs = /** @type {any} */ (ctx.fs);
 
-  let currentPath = /** @type {string | null} */ (args.intent?.path ?? args.path ?? null);
+  const restored = args.restoredState;
+  let currentPath = /** @type {string | null} */ (null);
 
   let doc = createPdfDoc(t('app.untitled', 'Untitled Document'));
+  /** The pages have changed since they were last saved as a PDF. */
+  let isDirty = false;
+  /** `doc.pdfBytes` was made from the pages, not read from a file. */
+  let isFromPages = false;
+
+  /** A PDF made from the old pages is out of date; the session keeps the unsaved pages. */
+  function pagesChanged() {
+    doc.pdfBytes = null;
+    isDirty = doc.pages.length > 0;
+    ctx.window?.stateChanged();
+  }
+
+  /** Asks before unsaved pages are lost. */
+  const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
 
   // ─── DOM Elements ────────────────────────────────────────────────────────
   const root = h('div', { class: 'nx-pdf' });
@@ -85,6 +111,7 @@ export async function mount(container, ctx, args) {
       ]);
       rotateBtn.addEventListener('click', () => {
         rotatePage(doc, idx);
+        pagesChanged();
         img.style.transform = `rotate(${page.rotation}deg)`;
       });
 
@@ -99,6 +126,7 @@ export async function mount(container, ctx, args) {
       );
       moveUpBtn.addEventListener('click', () => {
         movePage(doc, idx, idx - 1);
+        pagesChanged();
         renderCombinerGrid();
       });
 
@@ -113,6 +141,7 @@ export async function mount(container, ctx, args) {
       );
       moveDownBtn.addEventListener('click', () => {
         movePage(doc, idx, idx + 1);
+        pagesChanged();
         renderCombinerGrid();
       });
 
@@ -121,6 +150,7 @@ export async function mount(container, ctx, args) {
       ]);
       deleteBtn.addEventListener('click', () => {
         removePage(doc, idx);
+        pagesChanged();
         renderCombinerGrid();
       });
 
@@ -154,28 +184,53 @@ export async function mount(container, ctx, args) {
   }
 
   async function importImageFile(filePath) {
+    const name = baseName(filePath);
     try {
       const data = await fs.readFile(filePath);
-      let dataUrl = '';
-      if (typeof data === 'string' && data.startsWith('data:')) {
-        dataUrl = data;
-      } else {
-        const ext = filePath.split('.').pop()?.toLowerCase() || 'png';
-        const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'webp' ? 'image/webp' : 'image/png';
-        const blob = new Blob([data], { type: mime });
-        dataUrl = await blobToDataUrl(blob);
-      }
-
-      const img = new Image();
-      img.onload = () => {
-        addPage(doc, filePath.split('/').pop() || 'Page', dataUrl, img.naturalWidth, img.naturalHeight);
-        setViewMode('combiner');
-      };
-      img.src = dataUrl;
+      const ext = name.split('.').pop()?.toLowerCase() || 'png';
+      const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'webp' ? 'image/webp' : 'image/png';
+      const blob = new Blob([data], { type: mime });
+      await importImage(name, typeof data === 'string' && data.startsWith('data:') ? data : await blobToDataUrl(blob));
     } catch {
-      ctx.dialog.alert('Failed to read image file');
+      await ctx.dialog.alert(t('dialog.openFailed', { name }));
     }
   }
+
+  /** Adds an image as the last page; throws when the data is not an image. */
+  async function importImage(name, dataUrl) {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = dataUrl;
+    });
+    addPage(doc, name, dataUrl, img.naturalWidth, img.naturalHeight);
+    pagesChanged();
+    setViewMode('combiner');
+  }
+
+  /** Opens PDFs in the viewer and adds images as pages, in the given order. @param {string[]} paths */
+  async function openPaths(paths) {
+    for (const path of paths) await (/\.pdf$/i.test(path) ? loadPdf(path) : importImageFile(path));
+  }
+
+  root.addEventListener('dragover', (e) => {
+    const types = e.dataTransfer?.types ?? [];
+    if (types.includes(PATHS_MIME) || types.includes('Files')) e.preventDefault();
+  });
+  root.addEventListener('drop', async (e) => {
+    const dt = e.dataTransfer;
+    if (!dt) return;
+    e.preventDefault();
+    if (dt.types.includes(PATHS_MIME)) return openPaths(draggedPaths(dt.getData(PATHS_MIME)));
+    for (const file of [...dt.files]) {
+      try {
+        await importImage(file.name, await blobToDataUrl(file));
+      } catch {
+        await ctx.dialog.alert(t('dialog.openFailed', { name: file.name }));
+      }
+    }
+  });
 
   function blobToDataUrl(blob) {
     return new Promise((resolve) => {
@@ -199,6 +254,7 @@ export async function mount(container, ctx, args) {
       }
       doc.pdfBlobUrl = URL.createObjectURL(blob);
       doc.pdfBytes = bytes;
+      isFromPages = false;
       doc.title =
         filePath
           .split('/')
@@ -207,6 +263,7 @@ export async function mount(container, ctx, args) {
       pdfFrame.src = doc.pdfBlobUrl;
       currentPath = filePath;
       setViewMode('viewer');
+      ctx.window?.stateChanged();
     } catch {
       ctx.dialog.alert(t('dialog.errorLoading', 'Could not read PDF file'));
     }
@@ -220,6 +277,7 @@ export async function mount(container, ctx, args) {
     try {
       const pdfBytes = await generatePdfBinary(doc);
       doc.pdfBytes = pdfBytes;
+      isFromPages = true;
       const blob = new Blob([pdfBytes], { type: 'application/pdf' });
       if (doc.pdfBlobUrl) {
         URL.revokeObjectURL(doc.pdfBlobUrl);
@@ -237,6 +295,7 @@ export async function mount(container, ctx, args) {
     if (!doc.pdfBytes) {
       if (doc.pages.length > 0) {
         await compileAndPreviewPdf();
+        if (!doc.pdfBytes) return;
       } else {
         ctx.dialog.alert('No PDF generated yet.');
         return;
@@ -244,7 +303,16 @@ export async function mount(container, ctx, args) {
     }
     const path = await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'document'}.pdf` });
     if (typeof path === 'string') {
-      await fs.writeFile(path, doc.pdfBytes);
+      try {
+        await fs.writeFile(path, doc.pdfBytes);
+      } catch {
+        await ctx.dialog.alert(t('dialog.saveFailed', { name: baseName(path) }));
+        return;
+      }
+      if (isFromPages) {
+        isDirty = false;
+        ctx.window?.stateChanged();
+      }
       ctx.notify({ title: 'PDF saved successfully' });
     }
   }
@@ -309,6 +377,7 @@ export async function mount(container, ctx, args) {
       if (!ok) return;
     }
     doc.pages = [];
+    pagesChanged();
     renderCombinerGrid();
   });
 
@@ -323,6 +392,7 @@ export async function mount(container, ctx, args) {
   sizeSelect.value = doc.pageSize;
   sizeSelect.addEventListener('change', () => {
     doc.pageSize = /** @type {any} */ (sizeSelect.value);
+    if (doc.pages.length) pagesChanged();
   });
 
   const orientSelect = /** @type {HTMLSelectElement} */ (
@@ -334,6 +404,7 @@ export async function mount(container, ctx, args) {
   orientSelect.value = doc.orientation;
   orientSelect.addEventListener('change', () => {
     doc.orientation = /** @type {any} */ (orientSelect.value);
+    if (doc.pages.length) pagesChanged();
   });
 
   toolbar.append(
@@ -361,18 +432,31 @@ export async function mount(container, ctx, args) {
 
   renderCombinerGrid();
 
-  if (currentPath) {
-    if (currentPath.toLowerCase().endsWith('.pdf')) {
-      loadPdf(currentPath);
-    } else {
-      importImageFile(currentPath);
-    }
+  if (restored?.pages) {
+    Object.assign(doc, { pages: restored.pages, pageSize: restored.pageSize, orientation: restored.orientation });
+    sizeSelect.value = doc.pageSize;
+    orientSelect.value = doc.orientation;
+    isDirty = true;
+    renderCombinerGrid();
+  }
+  if (restored) {
+    if (restored.path) void loadPdf(restored.path);
+  } else {
+    const path = args.intent?.path ?? args.path;
+    void openPaths(args.paths ?? (path ? [path] : []));
   }
 
-  // Teardown
-  return () => {
-    if (doc.pdfBlobUrl) {
-      URL.revokeObjectURL(doc.pdfBlobUrl);
-    }
+  return {
+    canClose: mayDiscard,
+    // Paths of images are not kept: the pages hold the images.
+    saveState: () => ({
+      path: currentPath,
+      ...(isDirty && { pages: doc.pages, pageSize: doc.pageSize, orientation: doc.orientation }),
+    }),
+    unmount() {
+      if (doc.pdfBlobUrl) {
+        URL.revokeObjectURL(doc.pdfBlobUrl);
+      }
+    },
   };
 }

@@ -110,7 +110,15 @@ function unlockForm({ profile, t, verify, onSuccess }) {
     e.preventDefault();
     if (!input.value) return;
     submit.disabled = true;
-    const ok = await verify(input.value);
+    let ok;
+    try {
+      ok = await verify(input.value);
+    } catch (err) {
+      // The check itself failed: this is no wrong attempt.
+      error.textContent = /** @type {Error} */ (err).message;
+      submit.disabled = false;
+      return;
+    }
     if (ok) return onSuccess();
     attempts++;
     input.value = '';

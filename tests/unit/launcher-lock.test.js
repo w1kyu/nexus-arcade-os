@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 // The launcher opens when the Mod key is tapped alone. Behind the lock screen (shortcuts off)
 // that tap must do nothing.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createEventBus } from '../../src/kernel/bus.js';
 import { createLogger } from '../../src/kernel/logger.js';
 import { createCommands } from '../../src/services/commands/commands.js';
 import { createShortcuts } from '../../src/services/commands/shortcuts.js';
 import { createLauncher } from '../../src/shell/launcher/launcher.js';
+import { createLockScreen } from '../../src/shell/lock/lock.js';
 
 function setup() {
   const bus = createEventBus();
@@ -39,7 +40,7 @@ function setup() {
     session: { data: { pinned: [], recentApps: [], recentFiles: [] }, schedule() {} },
     ui: {},
   });
-  return { launcher: createLauncher(shell), shortcuts, bus, shell };
+  return { launcher: createLauncher(shell), shortcuts, bus, shell, sys };
 }
 
 /** Press and release Control alone. */
@@ -73,5 +74,28 @@ describe('launcher recent files', () => {
     bus.emit('session:recent-files-changed', { recentFiles: [{ path: '/b', name: 'b' }], remote: true });
     expect(shell.session.data.recentFiles).toEqual([{ path: '/b', name: 'b' }]);
     launcher.close();
+  });
+});
+
+describe('unlock', () => {
+  it('can be tried again after the check of the password failed', async () => {
+    const { shell, sys } = setup();
+    const profile = { id: 'p', name: 'Ada', accent: '#39f', avatar: { kind: 'identicon', seed: 'a' }, locked: 'pin' };
+    const unlock = vi.fn().mockRejectedValueOnce(new Error('no storage')).mockResolvedValueOnce(true);
+    sys.profile = profile;
+    sys.profiles = { get: async () => profile, unlock };
+    sys.settings.onChange = () => {};
+    const screen = createLockScreen(shell);
+    await screen.lock();
+    const form = document.querySelector('.nx-lock form');
+    const submit = form.querySelector('[type=submit]');
+    form.querySelector('input').value = '1234';
+    form.requestSubmit(submit);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(form.querySelector('.nx-lock-error').textContent).toBe('no storage');
+    expect(submit.disabled).toBe(false);
+    form.requestSubmit(submit);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(document.querySelector('.nx-lock.is-leaving')).not.toBeNull();
   });
 });

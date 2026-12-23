@@ -89,6 +89,25 @@ describe('Logic Circuit Simulator Engine', () => {
 });
 
 describe('Boolean Algebra & Karnaugh Map Engine', () => {
+  it.each([
+    ["AB + C'", '10101011'],
+    ["(A+B)'", '1000'],
+    ['A ^ B', '0110'],
+    ['A xor B', '0110'],
+    ['not A and B', '0100'],
+    ['A(B+C)', '00000111'],
+  ])('reads %s', (expr, column) => {
+    expect(
+      generateExpressionTruthTable(expr)
+        ?.rows.map((r) => r.result)
+        .join(''),
+    ).toBe(column);
+  });
+
+  it.each(['A &', '(A & B', 'A $ B', 'A | | B', ''])('has no table for the wrong expression "%s"', (expr) => {
+    expect(generateExpressionTruthTable(expr)).toBeNull();
+  });
+
   it('standardizes and evaluates expressions', () => {
     expect(standardizeExpression('A ∧ B ∨ ¬C')).toContain('&&');
     const vars = extractVariables('A ∧ B ∨ ¬C');

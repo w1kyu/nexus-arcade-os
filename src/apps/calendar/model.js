@@ -244,6 +244,7 @@ function* recurrenceDates(ev, from, toStr) {
       ? new Date(first.getFullYear(), first.getMonth() + k * step, first.getDate(), 12)
       : addDays(first, k * step);
     if (!(base <= last)) return; // also ends on an invalid date
+    if (inMonths && base.getDate() !== first.getDate()) continue; // RFC 5545: a month without this day is skipped
     const dates =
       weekly && byDay
         ? [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(base, i)).filter((d) => byDay.includes(DAY_CODES[d.getDay()]))

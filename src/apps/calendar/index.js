@@ -46,7 +46,7 @@ async function syncEventReminders(ctx, ev) {
   // shortcut: rings for 10 years, or 24 times where `sameDay` fails; opening Calendar after that sets new jobs.
   const end = rec ? formatLocalDate(addDays(new Date(), 3660)) : '9999-12-31';
   const upcoming = expandEventsInRange([ev], formatLocalDate(), end);
-  for (const mins of ev.reminders ?? []) {
+  for (const mins of new Set([ev, ...Object.values(ev.overrides ?? {})].flatMap((own) => own.reminders ?? []))) {
     const fireAt = (/** @type {ExpandedOccurrence} */ occ) => {
       const at = new Date(`${occ.startDate}T${occ.startTime}`);
       return at.setMinutes(at.getMinutes() - mins); // on the clock, as the rules of the scheduler
@@ -65,7 +65,7 @@ async function syncEventReminders(ctx, ev) {
     /** @type {Map<string, ExpandedOccurrence[]>} */
     const groups = new Map();
     for (const occ of upcoming) {
-      if (occ.allDay || !(fireAt(occ) > Date.now())) continue;
+      if (occ.allDay || !occ.reminders?.includes(mins) || !(fireAt(occ) > Date.now())) continue;
       const date = occ.occurrenceDate;
       const single = !rec || (rec.interval ?? 1) > 1000 || ev.overrides?.[date] || !sameDay(occ);
       if (single && rec && !ev.overrides?.[date] && groups.size >= 24) continue;
@@ -672,13 +672,16 @@ export async function mount(container, ctx, args = {}) {
 
   /** Deletes a calendar; its events move to the calendar "personal". @param {CalendarSource} cal */
   async function deleteCalendar(cal) {
-    const own = () => events.filter((ev) => ev.calendarId === cal.id);
+    // One occurrence of a series can be in another calendar.
+    const parts = (/** @type {CalendarEvent} */ ev) =>
+      [ev, ...Object.values(ev.overrides ?? {})].filter((part) => part.calendarId === cal.id);
+    const own = () => events.filter((ev) => parts(ev).length);
     const target = calendars.find((c) => c.id === 'personal')?.name ?? '';
     const question = t('confirmDeleteCalendar', { name: cal.name, target, count: own().length });
     if (!(await ctx.dialog.confirm(question))) return;
     if (form?.isDirty() && !(await form.save())) return;
     for (const ev of own()) {
-      ev.calendarId = 'personal';
+      for (const part of parts(ev)) part.calendarId = 'personal';
       ev.updatedAt = Date.now();
       await eventsCol.put(ev);
     }
@@ -858,9 +861,12 @@ export async function mount(container, ctx, args = {}) {
       for (const ev of imported) {
         const known = await eventsCol.get(ev.id);
         if (known) ev.calendarId = known.calendarId; // the user may have moved it since the last import
-        if (!calendars.some((cal) => cal.id === ev.calendarId)) ev.calendarId = 'personal';
+        const occurrences = Object.values(ev.overrides);
+        const isKnown = (/** @type {string} */ id) => calendars.some((cal) => cal.id === id);
+        if (!isKnown(ev.calendarId)) ev.calendarId = 'personal';
+        for (const own of occurrences) if (own.calendarId && !isKnown(own.calendarId)) delete own.calendarId;
         await eventsCol.put(ev);
-        if (known || ev.reminders.length) await syncEventReminders(ctx, ev);
+        if (known || [ev, ...occurrences].some((part) => part.reminders?.length)) await syncEventReminders(ctx, ev);
       }
       events = await eventsCol.all();
       ctx.notify({ title: t('appTitle'), body: t('importedCount', { count: imported.length }) });
@@ -1476,17 +1482,26 @@ export async function mount(container, ctx, args = {}) {
       h('input', { class: 'nx-input', type: 'date', value: rawEv.recurrence?.until ?? '' })
     );
 
+    const scopeThis = /** @type {HTMLOptionElement} */ (h('option', { value: 'this', text: t('scopeThis') }));
     const scopeSelect = /** @type {HTMLSelectElement} */ (
       h(
         'select',
         { class: 'nx-select' },
         h('option', { value: 'all', text: t('scopeAll') }),
-        h('option', { value: 'this', text: t('scopeThis') }),
+        scopeThis,
         h('option', { value: 'following', text: t('scopeFollowing') }),
       )
     );
 
-    let reminders = [...(rawEv.reminders ?? [])];
+    /** The repeat rule is one for the whole series: a single event cannot change it. */
+    const matchScope = () => {
+      recSelect.disabled = untilInput.disabled = scopeSelect.value === 'this';
+      scopeThis.disabled =
+        recSelect.value !== (rawEv.recurrence?.freq ?? 'none') || untilInput.value !== (rawEv.recurrence?.until ?? '');
+    };
+    for (const input of [recSelect, untilInput, scopeSelect]) input.addEventListener('change', matchScope);
+
+    let reminders = [...(occ.reminders ?? [])];
     const remListEl = h('div', { class: 'nx-cal-reminders-list' });
     const remAddSelect = /** @type {HTMLSelectElement} */ (
       h(
@@ -1545,6 +1560,7 @@ export async function mount(container, ctx, args = {}) {
       allDayCheck.checked = draft.allDay;
       reminders = draft.reminders;
       scopeSelect.value = draft.scope;
+      matchScope();
     }
     renderRemindersList();
 

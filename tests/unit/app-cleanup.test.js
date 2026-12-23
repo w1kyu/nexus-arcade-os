@@ -8,6 +8,7 @@ let system;
 afterEach(async () => {
   vi.unstubAllGlobals();
   await system?.stop();
+  vi.restoreAllMocks();
   system = undefined;
   document.body.innerHTML = '';
 });
@@ -93,4 +94,29 @@ describe('app cleanup on close', () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(writes).not.toHaveBeenCalled();
   });
+
+  it.each(['glide', 'invaders', 'blockfall', 'pong', 'drifter'])(
+    '%s leaves no focus listener on the window',
+    async (app) => {
+      stubBrowserGaps();
+      ({ system } = await bootAllApps());
+      const left = new Set();
+      const [add, remove] = [window.addEventListener, window.removeEventListener];
+      const watched = (type) => type === 'blur' || type === 'focus';
+      vi.spyOn(window, 'addEventListener').mockImplementation(function (type, fn, options) {
+        if (watched(type) && !(/** @type {any} */ (options)?.signal)) left.add(fn);
+        return add.call(window, type, fn, options);
+      });
+      vi.spyOn(window, 'removeEventListener').mockImplementation(function (type, fn, options) {
+        left.delete(fn);
+        return remove.call(window, type, fn, options);
+      });
+      const id = await system.lifecycle.launch(`nexus.${app}`);
+      await new Promise((r) => setTimeout(r, 10));
+      /** @type {HTMLElement | null} */ (document.querySelector('[data-testid="play"]'))?.click();
+      expect(left.size).toBeGreaterThan(0);
+      await system.lifecycle.close(id, { force: true });
+      expect(left.size).toBe(0);
+    },
+  );
 });

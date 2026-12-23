@@ -728,7 +728,7 @@ export class DrifterGame {
   }
 
   dispose() {
-    this.loop.stop();
+    this.loop.dispose();
     this.input.dispose();
   }
 }

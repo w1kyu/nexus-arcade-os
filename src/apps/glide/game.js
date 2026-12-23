@@ -293,7 +293,7 @@ export class GlideGame {
   }
 
   dispose() {
-    this.loop.stop();
+    this.loop.dispose();
     this.input.dispose();
     this.audio.dispose();
   }

@@ -222,6 +222,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Budget with thousands of transactions opens and changes the account without a pause. Before, each click built the row of every transaction again. The table now loads more rows while you scroll.
 - Paint no longer stops three times per stroke on a large photo, and the undo steps no longer fill the memory (about 25 MB per stroke with a 12-megapixel photo).
 - Locking the screen pauses the apps, as a hidden browser tab does. Before, a running game went on behind the lock screen: the time ran out and races were lost.
+- Glide, Invaders, Blockfall, Pong and Drifter leave the memory when their window closes. Before, each closed game stayed until the next reload.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

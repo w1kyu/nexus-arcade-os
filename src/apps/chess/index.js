@@ -80,13 +80,14 @@ export async function mount(container, ctx, args) {
 
   /** @type {Worker | null} */
   let worker = null;
+  let requestId = 0;
   try {
     if (typeof Worker !== 'undefined') {
       worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
       worker.onmessage = (e) => {
-        if (!thinking) return;
+        const { id, result, ok } = e.data;
+        if (!thinking || id !== requestId) return; // the answer to a game that was given up
         thinking = false;
-        const { result, ok } = e.data;
         if (ok && result?.move) {
           applyMove(result.move);
         } else {
@@ -230,9 +231,9 @@ export async function mount(container, ctx, args) {
   function undoMove() {
     if (thinking || viewPly !== -1) return;
     if (mode === 'ai') {
-      // Undo both AI and human moves
+      // Undo both AI and human moves, but only the human one after it ended the game
       game.undo();
-      game.undo();
+      if (game.pos.turn === BLACK) game.undo();
     } else {
       game.undo();
     }
@@ -432,14 +433,17 @@ export async function mount(container, ctx, args) {
       return;
     }
 
-    if (mode === 'ai' && game.pos.turn === BLACK) {
-      thinking = true;
-      updateStatus();
-      if (worker) {
-        worker.postMessage({ id: Date.now(), fen: game.pos.fen(), level: difficulty });
-      } else {
-        setTimeout(fallbackAiMove, 60);
-      }
+    askAi();
+  }
+
+  function askAi() {
+    if (mode !== 'ai' || game.pos.turn !== BLACK || game.status().state !== 'playing') return;
+    thinking = true;
+    updateStatus();
+    if (worker) {
+      worker.postMessage({ id: ++requestId, fen: game.pos.fen(), level: difficulty });
+    } else {
+      setTimeout(fallbackAiMove, 60);
     }
   }
 
@@ -464,6 +468,7 @@ export async function mount(container, ctx, args) {
         won,
         score: won ? 1000 * difficulty : 200,
         mode: `chess-lvl-${difficulty}`,
+        ranked: mode === 'ai',
         title: t('turn.checkmate', { winner: winnerName }),
         onRestart: () => newGame(),
       });
@@ -478,6 +483,7 @@ export async function mount(container, ctx, args) {
         draw: true,
         score: 300,
         mode: `chess-lvl-${difficulty}`,
+        ranked: mode === 'ai',
         title: t(`turn.${reasonKey}`),
         onRestart: () => newGame(),
       });
@@ -608,9 +614,14 @@ export async function mount(container, ctx, args) {
                 if (!newG.playText(tk)) throw new Error(t('pgn.invalid'));
               }
               game = newG;
+              thinking = false;
+              viewPly = -1;
+              selectedSq = -1;
+              legalTargets = [];
               renderBoard();
               updateStatus();
               updateHistory();
+              askAi();
             } catch {
               shell.toast(t('pgn.invalid'));
               return false;

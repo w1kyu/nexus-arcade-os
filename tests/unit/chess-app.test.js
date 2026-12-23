@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+// Chess played by clicks, with a worker that answers when the test says so.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { Position, squareFromName, to64 } from '../../src/apps/chess/engine.js';
+
+let system;
+let worker;
+beforeEach(async () => {
+  stubBrowserGaps();
+  vi.stubGlobal(
+    'Worker',
+    class {
+      constructor() {
+        worker = this;
+        this.asked = [];
+      }
+      postMessage(message) {
+        this.asked.push(message);
+      }
+      terminate() {}
+      /** Answers a request with a move in SAN */
+      answer({ id, fen }, san) {
+        this.onmessage({ data: { id, ok: true, result: { move: new Position(fen).parseMove(san) } } });
+      }
+    },
+  );
+  ({ system } = await bootAllApps());
+  await system.lifecycle.launch('nexus.chess');
+});
+afterEach(async () => {
+  await system.stop();
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const button = (text) => [...document.querySelectorAll('button')].filter((b) => b.textContent === text).at(-1);
+const square = (name) => /** @type {any} */ (document.querySelector(`[data-index="${to64(squareFromName(name))}"]`));
+const move = (from, to) => (square(from).click(), square(to).click());
+const moves = () => [...document.querySelectorAll('.nx-chess-move')].map((el) => el.textContent);
+const importPgn = (pgn) => {
+  button('Import PGN').click();
+  document.querySelector('textarea').value = pgn;
+  button('Import').click();
+};
+const result = () => vi.waitFor(() => expect(document.querySelector('[data-result]')).not.toBeNull());
+
+describe('Chess against the computer', () => {
+  it('ignores the answer to a game that was given up', () => {
+    move('e2', 'e4');
+    button('New Game').click();
+    move('d2', 'd4');
+    const [old, current] = worker.asked;
+    worker.answer(old, 'e5');
+    expect(moves()).toEqual(['d4']);
+    worker.answer(current, 'd5');
+    expect(moves()).toEqual(['d4', 'd5']);
+  });
+
+  it('lets the computer move after an import with Black to move', () => {
+    importPgn('1. e4');
+    expect(worker.asked).toHaveLength(1);
+  });
+
+  it('gives the move back to the player with Undo after a mate', async () => {
+    importPgn('1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6');
+    move('h5', 'f7');
+    await result();
+    button('Undo').click();
+    expect(moves()).toEqual(['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6']);
+  });
+});
+
+it('Chess for two on one device is not ranked', async () => {
+  button('Local 2P').click();
+  importPgn('1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6');
+  move('h5', 'f7');
+  await result();
+  expect(document.querySelector('[data-result]').textContent).not.toMatch(/leaderboard/i);
+});

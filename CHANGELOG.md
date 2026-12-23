@@ -212,6 +212,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Ultimate Tic-Tac-Toe: Hard looks at your best answer before it moves. Before, it played the same moves as Medium.
 - Match-3: when no swap can make a match, you get new gems and a message, and a level never starts like that. Before, the level could not go on. Score and moves stay.
 - Games: a gamepad controls only the game in the active window. Before, all open games and the Arcade hub behind them reacted to the same button.
+- Nonogram: the error penalty counts a fill only when no solution is left with it. Before, puzzles with more than one solution punished right cells.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

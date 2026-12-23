@@ -146,8 +146,9 @@ describe('Nonogram', () => {
   const cell = (r, c) => document.querySelector(`.nx-ng-cell[data-row="${r}"][data-col="${c}"]`);
   const press = (el, button = 0) => el.dispatchEvent(new MouseEvent('mousedown', { button }));
 
-  it('accepts every grid that fits the clues', async () => {
+  it('accepts every grid that fits the clues, also with the penalty on', async () => {
     await system.lifecycle.launch('nexus.nonogram');
+    document.querySelector('[data-testid="ng-penalty"]').click();
     const sword = BUNDLED_PUZZLES.find((p) => p.id === 'sword-10');
     const select = document.querySelector('[data-testid="ng-puzzle-select"]');
     select.value = String(BUNDLED_PUZZLES.indexOf(sword));
@@ -158,6 +159,7 @@ describe('Nonogram', () => {
       for (const [c, filled] of row.entries()) if (filled) press(cell(r, c));
     }
     await vi.waitFor(() => expect(document.querySelector('[data-result]')).not.toBeNull());
+    expect(document.querySelector('[data-testid="ng-errors"]').textContent).toContain('0');
   });
 
   it('crosses every cell of a drag with the right button', async () => {

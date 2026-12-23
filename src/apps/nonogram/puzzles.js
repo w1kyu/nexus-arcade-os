@@ -65,6 +65,78 @@ export function createPuzzleFromSolution(id, title, solution) {
 }
 
 /**
+ * What is certain in one line: 1 filled, 0 empty, -1 open.
+ * @param {number[]} line known cells, same values
+ * @param {number[]} clues
+ * @returns {number[] | null} null when the clues do not fit the known cells
+ */
+function solveLine(line, clues) {
+  const runs = clues[0] === 0 ? [] : clues;
+  const n = line.length;
+  const canFill = new Array(n).fill(false);
+  const canEmpty = new Array(n).fill(false);
+  /** @type {Map<number, boolean>} */
+  const memo = new Map();
+  /** Do the runs from `k` on fit into the cells from `i` on? Marks what each cell can be. */
+  const place = (/** @type {number} */ i, /** @type {number} */ k) => {
+    if (i >= n) return k === runs.length;
+    const key = i * (n + 1) + k;
+    const known = memo.get(key);
+    if (known !== undefined) return known;
+    let fits = false;
+    if (line[i] !== 1 && place(i + 1, k)) {
+      canEmpty[i] = true;
+      fits = true;
+    }
+    const end = i + runs[k];
+    if (k < runs.length && end <= n && line[end] !== 1 && !line.slice(i, end).includes(0) && place(end + 1, k + 1)) {
+      canFill.fill(true, i, end);
+      if (end < n) canEmpty[end] = true;
+      fits = true;
+    }
+    memo.set(key, fits);
+    return fits;
+  };
+  return place(0, 0) ? line.map((_, i) => (canFill[i] ? (canEmpty[i] ? -1 : 1) : 0)) : null;
+}
+
+/**
+ * Can the puzzle still be solved with these filled cells? A puzzle can have more than one solution.
+ * @param {NonogramPuzzle} puzzle
+ * @param {number[][]} grid 1 = filled; every other cell counts as open
+ * @returns {boolean}
+ */
+export function isSolvable(puzzle, grid) {
+  const solve = (/** @type {number[][]} */ cells) => {
+    for (let before = ''; before !== String(cells);) {
+      before = String(cells);
+      for (let r = 0; r < puzzle.height; r++) {
+        const row = solveLine(cells[r], puzzle.rowClues[r]);
+        if (!row) return false;
+        cells[r] = row;
+      }
+      for (let c = 0; c < puzzle.width; c++) {
+        const col = solveLine(
+          cells.map((row) => row[c]),
+          puzzle.colClues[c],
+        );
+        if (!col) return false;
+        col.forEach((cell, r) => (cells[r][c] = cell));
+      }
+    }
+    const r = cells.findIndex((row) => row.includes(-1));
+    if (r < 0) return true;
+    const c = cells[r].indexOf(-1);
+    return [1, 0].some((guess) => {
+      const next = cells.map((row) => [...row]);
+      next[r][c] = guess;
+      return solve(next);
+    });
+  };
+  return solve(grid.map((row) => row.map((cell) => (cell === 1 ? 1 : -1))));
+}
+
+/**
  * Procedurally generates a nonogram puzzle of given size.
  * @param {number} width
  * @param {number} height

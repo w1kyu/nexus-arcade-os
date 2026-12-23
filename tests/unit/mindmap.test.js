@@ -118,6 +118,12 @@ describe('Nexus Mind Map Model', () => {
     });
   });
 
+  it('shows every level in the Radial layout', () => {
+    const root = importFromMarkdown('# A\n- b\n  - c\n    - d\n      - e');
+    const names = (/** @type {any} */ node) => [node.text, ...node.children.flatMap(names)];
+    expect(names(computeLayout(root, 'radial'))).toEqual(['A', 'b', 'c', 'd', 'e']);
+  });
+
   describe('Markdown Import & Export', () => {
     it('exports mindmap tree to Markdown bullet outline', () => {
       const map = createMindmap('Project Alpha');

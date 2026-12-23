@@ -380,6 +380,34 @@ function computeRadialLayout(rootNode, measure) {
     children: /** @type {LayoutNode[]} */ ([]),
   };
 
+  /**
+   * Puts the topics below `node` on the next ring, side by side around the direction of `node`.
+   * @param {MindmapNode} node @param {LayoutNode} parent @param {number} angle @param {number} radius
+   */
+  function addOuter(node, parent, angle, radius) {
+    if (node.collapsed) return;
+    node.children.forEach((c, idx) => {
+      const cAngle = angle + (idx - (node.children.length - 1) / 2) * (147 / radius);
+      const m = measure(c.text);
+      const cNode = {
+        id: c.id,
+        text: c.text,
+        x: Math.round(Math.cos(cAngle) * radius - m.w / 2),
+        y: Math.round(Math.sin(cAngle) * radius - m.h / 2),
+        width: m.w,
+        height: m.h,
+        color: c.color || parent.color,
+        note: c.note,
+        collapsed: Boolean(c.collapsed),
+        hasChildren: c.children.length > 0,
+        parent,
+        children: /** @type {LayoutNode[]} */ ([]),
+      };
+      parent.children.push(cNode);
+      addOuter(c, cNode, cAngle, radius + 180);
+    });
+  }
+
   if (!rootNode.collapsed && rootNode.children.length > 0) {
     const total = rootNode.children.length;
     rootNode.children.forEach((c, idx) => {
@@ -404,31 +432,7 @@ function computeRadialLayout(rootNode, measure) {
         children: /** @type {LayoutNode[]} */ ([]),
       };
 
-      if (!c.collapsed && c.children.length > 0) {
-        c.children.forEach((gc, gIdx) => {
-          const gAngle = angle + (gIdx - (c.children.length - 1) / 2) * 0.35;
-          const gRadius = 420;
-          const gm = measure(gc.text);
-          const gx = Math.cos(gAngle) * gRadius - gm.w / 2;
-          const gy = Math.sin(gAngle) * gRadius - gm.h / 2;
-
-          cNode.children.push({
-            id: gc.id,
-            text: gc.text,
-            x: Math.round(gx),
-            y: Math.round(gy),
-            width: gm.w,
-            height: gm.h,
-            color: gc.color || cNode.color,
-            note: gc.note,
-            collapsed: false,
-            hasChildren: false,
-            parent: cNode,
-            children: [],
-          });
-        });
-      }
-
+      addOuter(c, cNode, angle, 420);
       root.children.push(cNode);
     });
   }

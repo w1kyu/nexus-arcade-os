@@ -418,6 +418,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Mind Map: a Markdown file keeps its text when you open and save it. Before, headings, paragraphs and code were lost, lists with tabs became flat, and notes changed with each save.
 - Mind Map: Undo also takes back a title and a layout, Ctrl+Shift+Z brings a step back, and after Undo you can add topics again. The layout list shows the layout of the map that you open.
 - Mind Map: the SVG of an org chart connects the topics as the screen does.
+- Mind Map: the radial layout shows all levels. Before, the third level and deeper were missing, also in the exported picture.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

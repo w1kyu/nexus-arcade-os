@@ -113,7 +113,7 @@ export async function mount(container, ctx, args) {
     h('option', { value: 'regexToNfa' }, t('controls.regexToNfa')),
     h('option', { value: 'complement' }, t('controls.complement')),
   ]);
-  convertSelect.addEventListener('change', () => {
+  convertSelect.addEventListener('change', async () => {
     const val = convertSelect.value;
     try {
       if (val === 'nfaToDfa') {
@@ -122,7 +122,8 @@ export async function mount(container, ctx, args) {
         automaton = minimizeDfa(automaton);
       } else if (val === 'regexToNfa') {
         const regex = prompt('Enter regular expression (e.g. (a|b)*abb):', '(a|b)*abb');
-        if (regex) automaton = regexToNfa(regex.trim());
+        const nfa = regex && regexToNfa(regex.trim());
+        if (nfa && (await doc.mayDiscard())) automaton = nfa;
       } else if (val === 'complement') {
         automaton = complementDfa(automaton);
       }

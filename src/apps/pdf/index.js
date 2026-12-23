@@ -292,24 +292,27 @@ export async function mount(container, ctx, args) {
   }
 
   async function savePdfToVfs() {
-    if (!doc.pdfBytes) {
+    // Next to the pages, Save means the pages, also when another PDF is open in the viewer.
+    const showsPages = combinerContainer.style.display !== 'none' && doc.pages.length > 0;
+    if (!doc.pdfBytes || (showsPages && !isFromPages)) {
       if (doc.pages.length > 0) {
         await compileAndPreviewPdf();
-        if (!doc.pdfBytes) return;
+        if (!isFromPages || !doc.pdfBytes) return;
       } else {
         ctx.dialog.alert('No PDF generated yet.');
         return;
       }
     }
+    const bytes = doc.pdfBytes;
     const path = await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'document'}.pdf` });
     if (typeof path === 'string') {
       try {
-        await fs.writeFile(path, doc.pdfBytes);
+        await fs.writeFile(path, bytes);
       } catch {
         await ctx.dialog.alert(t('dialog.saveFailed', { name: baseName(path) }));
         return;
       }
-      if (isFromPages) {
+      if (isFromPages && doc.pdfBytes === bytes) {
         isDirty = false;
         ctx.window?.stateChanged();
       }

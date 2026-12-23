@@ -166,7 +166,8 @@ export async function mount(container, ctx) {
     placeholder: 'Headers as Key: Value (one per line)...',
     spellcheck: 'false',
   });
-  headersText.value = 'Accept: application/json\nContent-Type: application/json';
+  const defaultHeaders = 'Accept: application/json\nContent-Type: application/json';
+  headersText.value = defaultHeaders;
   reqTabPanes.headers.append(headersText);
 
   // Body Tab
@@ -228,8 +229,11 @@ export async function mount(container, ctx) {
     methodSelect.value = currentRequest.method = 'GET';
     urlInput.value = currentRequest.url = '';
     paramsText.value = '';
+    headersText.value = defaultHeaders;
     bodyText.value = '';
     authSelect.value = 'none';
+    tokenInput.value = '{{token}}';
+    updateSnippets();
     renderSavedRequests();
     urlInput.focus();
   }

@@ -51,6 +51,19 @@ export class ShellError extends Error {
   name = 'ShellError';
 }
 
+/**
+ * Old file content plus text: a string, or bytes when the old content is not UTF-8 (so it stays as it is).
+ * @param {ArrayBuffer} old
+ * @param {string} text
+ */
+function appendText(old, text) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(old) + text;
+  } catch {
+    return new Blob([old, text]);
+  }
+}
+
 export class Shell {
   /** @param {ShellOptions} options */
   constructor({
@@ -88,6 +101,8 @@ export class Shell {
 
   /** Absolute path for something the user typed. @param {string} path */
   resolve(path) {
+    // An empty argument ("$UNSET") is no path: `rm -r "$UNSET"` must not mean the current folder.
+    if (!path.trim()) throw new ShellError(this.t('err.noEntry', { path: `"${path}"` }));
     return resolvePath(path, this.cwd, this.home);
   }
 
@@ -252,13 +267,12 @@ export class Shell {
 
     for (const file of files) {
       try {
-        let text = file.text;
-        if (file.append) {
-          const existing = await this.fs.stat(file.path);
-          if (existing?.type === 'file')
-            text = /** @type {string} */ (await this.fs.readFile(file.path, { as: 'text' })) + text;
-        }
-        await this.fs.writeFile(file.path, text);
+        const existing = file.append ? await this.fs.stat(file.path) : null;
+        const old =
+          existing?.type === 'file'
+            ? /** @type {ArrayBuffer} */ (await this.fs.readFile(file.path, { as: 'arraybuffer' }))
+            : new ArrayBuffer(0);
+        await this.fs.writeFile(file.path, appendText(old, file.text));
       } catch (error) {
         io.err(`nsh: ${file.path}: ${/** @type {Error} */ (error).message}\n`);
         status = 1;

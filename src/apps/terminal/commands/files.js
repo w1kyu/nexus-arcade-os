@@ -433,6 +433,8 @@ async function transfer(io, mode) {
   if (sources.length > 1 && destNode?.type !== 'folder') throw fail(io, 'notFolder', { path: rest.at(-1) });
   let status = 0;
   for (const source of sources) {
+    /** The overwritten file, in the trash. @type {any} */
+    let trashed = null;
     try {
       const node = await mustStat(io, source);
       if (mode === 'copy' && node.type === 'folder' && !opts.recursive)
@@ -444,11 +446,12 @@ async function transfer(io, mode) {
         if (opts.noClobber) continue;
         if (existing.type === 'folder') throw fail(io, 'exists', { path: target });
         // Overwrite a file: the old one goes to the trash, so nothing is lost by accident.
-        await io.shell.fs.trash(target);
+        trashed = await io.shell.fs.trash(target);
       }
       if (mode === 'move') await io.shell.fs.move(node.path, target);
       else await io.shell.fs.copy(node.path, target);
     } catch (error) {
+      if (trashed) await io.shell.fs.restore(trashed.path).catch(() => {}); // it stays in the trash then
       const message = /** @type {Error} */ (error).message;
       io.err(`${message.startsWith(`${io.name}:`) ? '' : `${io.name}: `}${message}\n`);
       status = 1;

@@ -178,6 +178,34 @@ describe('shell interpreter', () => {
     expect((await run('tree a')).out).toBe('a\n└── b/\n    └── c/\n        └── x.txt\n\nout.treeSummary\n');
   });
 
+  it('does not take an empty argument for the current folder', async () => {
+    const { run, vfs } = await setup();
+    await run('mkdir work && cd work && touch a.txt');
+    for (const line of ['rm -r "$UNSET"', 'rm -rfP $UNSET', 'mv a.txt "$UNSET"', 'echo x > $UNSET'])
+      expect((await run(line)).status, line).toBe(1);
+    expect(await vfs.exists('/home/ada/work/a.txt')).toBe(true);
+    expect((await run('cd "" && pwd')).out).toBe('/home/ada\n');
+  });
+
+  it('keeps the old target of mv and cp when the operation fails', async () => {
+    const { run, vfs } = await setup();
+    await vfs.writeFile('/home/ada/keep.txt', 'keep');
+    expect((await run('mv Documents keep.txt')).status).toBe(1); // protected folder
+    expect(await vfs.readText('/home/ada/keep.txt')).toBe('keep');
+    await vfs.writeFile('/home/ada/a/in.txt', 'in', { createParents: true });
+    expect((await run('cp -r a a/in.txt')).status).toBe(1); // into itself
+    expect(await vfs.readText('/home/ada/a/in.txt')).toBe('in');
+    expect(await vfs.listTrash()).toEqual([]);
+  });
+
+  it('>> keeps the bytes of a file that is not UTF-8', async () => {
+    const { run, vfs } = await setup();
+    await vfs.writeFile('/home/ada/latin1.txt', new Uint8Array([0x67, 0xfc, 0x6e])); // "gün" in Latin-1
+    await run('echo x >> latin1.txt');
+    const bytes = new Uint8Array(await vfs.readFile('/home/ada/latin1.txt', { as: 'arraybuffer' }));
+    expect([...bytes]).toEqual([0x67, 0xfc, 0x6e, 0x78, 0x0a]);
+  });
+
   it('lists files with ls', async () => {
     const { run } = await setup();
     expect((await run('ls Documents')).out).toBe('sub/  notes.md  todo.txt\n');

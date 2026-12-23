@@ -96,6 +96,24 @@ describe('system boot', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('two tabs do not undo the changes of each other', async () => {
+    const engine = createIdbEngine();
+    const { system: one } = await boot({ engine });
+    const { system: two } = await boot({ engine });
+    const provider = { type: 'openai', baseUrl: 'http://localhost:1', enabled: false };
+    await one.ai.saveProfile({ ...provider, id: 'mine', name: 'Mine', rawApiKey: 'k' });
+    await one.notifications.mute('nexus.dev.test', true);
+    await waitFor(() => expect(two.notifications.isMuted('nexus.dev.test')).toBe(true));
+    await waitFor(async () => expect(await two.ai.getProfile('mine')).toBeTruthy());
+
+    await two.ai.saveProfile({ ...provider, id: 'other', name: 'Other' });
+    await two.notifications.mute('nexus.other', true);
+    const { system: later } = await boot({ engine });
+    expect(await later.ai.getProfile('mine')).toMatchObject({ apiKey: 'k' });
+    expect(await later.ai.getProfile('other')).toBeTruthy();
+    expect(later.notifications.isMuted('nexus.dev.test')).toBe(true);
+  });
 });
 
 describe('the test app', () => {

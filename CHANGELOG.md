@@ -104,6 +104,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Reminders ring in every open profile. Before, with two profiles open in two tabs, only the tab that you opened first had reminders and alarms.
 - Messages that Nexus sends while it starts appear on the desktop: "Nothing will be saved", "Storage is limited", "While you were away" and the backup reminder. Before, they were only in the notification center.
 - Your own theme from the theme editor survives a look at other themes in the command palette (Escape brings it back) and the high-contrast switch. Before, it was gone for good.
+- Two browser tabs with the same profile no longer undo the changes of each other to AI providers and their keys, plugin permissions, muted apps, shortcuts, XP and recent files. Before, one chat message in the first tab removed a key that you had entered in the second one.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

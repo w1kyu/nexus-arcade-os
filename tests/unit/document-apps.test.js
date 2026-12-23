@@ -4,6 +4,7 @@ import { locks } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InputManager } from '../../src/games/engine/input.js';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { runNumberMemory } from '../../src/apps/reaction/tests.js';
 import { formatOf, htmlToText } from '../../src/apps/write/model.js';
 
 let system;
@@ -301,6 +302,8 @@ it('games leave the keys of another window alone', async () => {
 
 it.each([
   ['nexus.sudoku', { key: 'ArrowDown' }],
+  ['nexus.sudoku', { key: 's', code: 'KeyS' }],
+  ['nexus.sudoku', { key: 'n', code: 'KeyN' }],
   ['nexus.minesweeper', { key: 'Escape' }],
   ['nexus.synth', { code: 'KeyA' }],
   ['nexus.reaction', { code: 'ArrowLeft' }],
@@ -322,6 +325,21 @@ it.each([
   expect(own.innerHTML).toBe(before);
   press(own);
   expect(own.innerHTML).not.toBe(before);
+});
+
+it('Reaction: the number memory test takes the answer', async () => {
+  vi.useFakeTimers();
+  try {
+    const done = vi.fn();
+    const box = document.createElement('div');
+    runNumberMemory(box, /** @type {any} */ ({ play: () => {} }), done);
+    vi.advanceTimersByTime(5000);
+    /** @type {HTMLInputElement} */ (box.querySelector('input')).value = 'wrong';
+    box.querySelector('button')?.click();
+    expect(done).toHaveBeenCalledWith(2);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it.each(['nexus.whiteboard', 'nexus.mindmap', 'nexus.pixelart'])(

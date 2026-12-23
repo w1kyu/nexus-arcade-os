@@ -410,27 +410,27 @@ export async function mount(container, ctx) {
 
   // Keyboard controls
   const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
-    if (isGameOver || isForeignKey(e, container)) return;
+    if (isGameOver || e.ctrlKey || e.metaKey || e.altKey || isForeignKey(e, container)) return;
     if (e.key >= '1' && e.key <= '9') {
       handleNumberInput(parseInt(e.key, 10));
     } else if (e.key === 'Backspace' || e.key === 'Delete') {
       eraseCell();
-    } else if (e.key === 'ArrowUp' || e.key === 'KeyW') {
+    } else if (e.key === 'ArrowUp' || e.code === 'KeyW') {
       selectedR = (selectedR + 8) % 9;
       updateHighlights();
-    } else if (e.key === 'ArrowDown' || e.key === 'KeyS') {
+    } else if (e.key === 'ArrowDown' || e.code === 'KeyS') {
       selectedR = (selectedR + 1) % 9;
       updateHighlights();
-    } else if (e.key === 'ArrowLeft' || e.key === 'KeyA') {
+    } else if (e.key === 'ArrowLeft' || e.code === 'KeyA') {
       selectedC = (selectedC + 8) % 9;
       updateHighlights();
-    } else if (e.key === 'ArrowRight' || e.key === 'KeyD') {
+    } else if (e.key === 'ArrowRight' || e.code === 'KeyD') {
       selectedC = (selectedC + 1) % 9;
       updateHighlights();
-    } else if (e.key === 'KeyN') {
+    } else if (e.code === 'KeyN') {
       notesMode = !notesMode;
       btnNotes.setAttribute('aria-pressed', String(!!notesMode));
-    } else if (e.key === 'KeyH') {
+    } else if (e.code === 'KeyH') {
       showHint();
     } else if (e.key === 'Escape') {
       if (isPaused) {

@@ -82,8 +82,10 @@ export function createLauncher(shell) {
     chips.hidden = !!search.value.trim();
   }
 
+  let timer = 0; // draws the results of the typed text
   function close() {
     if (!isOpen()) return;
+    clearTimeout(timer);
     backdrop.hidden = true;
     previousFocus?.focus?.({ preventScroll: true });
   }
@@ -287,7 +289,6 @@ export function createLauncher(shell) {
       target.scrollIntoView({ block: 'nearest' });
     }
   });
-  let timer = 0;
   search.addEventListener('input', () => {
     clearTimeout(timer);
     timer = window.setTimeout(render, 60);

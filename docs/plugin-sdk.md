@@ -100,11 +100,20 @@ Inside `mount(root, ctx, args)`, headless `commands[id](ctx, args)`, and `termin
 | `ctx.scheduler`  | `'scheduler'` (scoped)           | `schedule(job)`, `cancel(id)` (own jobs only), `list()`                                                                                              |
 | `ctx.ai`         | `'ai'`                           | `hasProvider()`, `chat(messages, opts)`                                                                                                              |
 | `ctx.dialog`     | Always allowed                   | `alert(msg)`, `confirm(msg)`, `prompt(msg, defaultVal)`                                                                                              |
-| `ctx.commands`   | Always allowed (`dev.*` blocked) | `execute(id, args)`                                                                                                                                  |
+| `ctx.commands`   | `'commands'` (exceptions: below) | `execute(id, args)`                                                                                                                                  |
 | `ctx.window`     | Always allowed (window mode)     | `setTitle(t)`, `setBadge(n)`, `setProgress(v)`, `close()`, `focus()`                                                                                 |
 | `ctx.widget`     | Always allowed (widget mode)     | `id`, `size()`, `onResize(fn)`, `config.get(k)`, `config.set(k, v)`                                                                                  |
 | `ctx.theme`      | Always allowed                   | `current`, `scheme`, `token(name)`, `onChange(fn)` — OS CSS variables (`--bg`, `--surface-*`, `--text-*`, `--accent`, etc.) are synced automatically |
 | `ctx.i18n`       | Always allowed                   | `locale` (`'en' \| 'de'`), `t(key, vars)`                                                                                                            |
+
+### Commands of other apps
+
+`ctx.commands.execute(id, args)` needs `"commands"` in `permissions`, and the user must allow it. Two things work without it:
+
+- the commands that your own manifest declares;
+- opening an app without arguments: `execute('shell.launchApp', { appId: 'nexus.notes' })` or `execute('files.open')`.
+
+Without the permission, `execute` rejects with an error. `dev.*` commands are always blocked.
 
 ### Terminal Commands (`terminal[name](ctx, io)`)
 

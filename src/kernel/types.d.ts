@@ -12,7 +12,8 @@ export type Unsub = () => void;
 export type AppCategory = 'productivity' | 'study' | 'office' | 'dev' | 'cslab' | 'games' | 'media' | 'ai' | 'system';
 
 /** Scoped storage is always granted. Enforced for plugins (phase 13), shown for all apps. */
-export type Permission = 'vfs' | 'notifications' | 'clipboard' | 'network' | 'ai' | 'scheduler' | 'intents' | 'system';
+export type Permission =
+  'vfs' | 'notifications' | 'clipboard' | 'network' | 'ai' | 'scheduler' | 'intents' | 'commands' | 'system';
 
 // ─── Manifest ──────────────────────────────────────────────────────────────────────────────
 // Data only, plus lazy imports. Manifests are loaded eagerly at boot, so they must stay small

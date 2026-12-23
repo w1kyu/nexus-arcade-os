@@ -47,7 +47,7 @@ form-action 'none';
   - `kv` storage is namespaced to `plugin:<pluginId>`.
   - `vfs.writeFile` forces `{ system: false }` so plugins cannot mark system-protected files.
   - `scheduler.cancel` enforces `job.app === pluginId`.
-  - `commands.execute` blocks `dev.*` commands.
+  - `commands.execute` needs the `commands` permission. Without it a plugin can only run its own commands and open an app (`shell.launchApp` or `<app>.open`, without arguments). `dev.*` commands are always blocked.
   - `.nexus-plugin` zip extraction (`parseZipPlugin` in [`src/services/plugins/package.js`](../src/services/plugins/package.js)) rejects path traversal (`..`), absolute paths (`/`), and null bytes (`\0`).
 
 ### Code Playground & Nexus Code Previews

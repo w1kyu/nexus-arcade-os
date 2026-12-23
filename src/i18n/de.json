@@ -84,7 +84,8 @@
       "network": "Mit konfigurierten Servern verbinden.",
       "ai": "Anfragen an deinen eingerichteten KI-Anbieter senden.",
       "scheduler": "Erinnerungen und Zeitpläne anlegen.",
-      "intents": "Dateien in anderen Apps öffnen und Daten teilen."
+      "intents": "Dateien in anderen Apps öffnen und Daten teilen.",
+      "commands": "Befehle von Nexus und von anderen Apps ausführen. Sie können deine Daten lesen, ändern oder löschen."
     }
   },
   "commands": {

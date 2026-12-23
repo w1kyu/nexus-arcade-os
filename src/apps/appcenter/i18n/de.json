@@ -77,6 +77,10 @@
     "ai": { "title": "KI", "body": "Den eingerichteten KI-Server nutzen." },
     "scheduler": { "title": "Erinnerungen", "body": "Erinnerungen und Wecker planen." },
     "intents": { "title": "Öffnen mit", "body": "Dateien in anderen Apps öffnen und Daten mit ihnen teilen." },
+    "commands": {
+      "title": "Befehle",
+      "body": "Befehle von Nexus und von anderen Apps ausführen. Sie können deine Daten lesen, ändern oder löschen."
+    },
     "system": { "title": "System", "body": "Nexus selbst verwalten (nur eingebaute System-Apps)." }
   }
 }

@@ -77,6 +77,10 @@
     "ai": { "title": "AI", "body": "Use the AI server you configured." },
     "scheduler": { "title": "Reminders", "body": "Schedule reminders and alarms." },
     "intents": { "title": "Open with", "body": "Open files in other apps and share data with them." },
+    "commands": {
+      "title": "Commands",
+      "body": "Run the commands of Nexus and of other apps. They can read, change or delete your data."
+    },
     "system": { "title": "System", "body": "Manage Nexus itself (built-in system apps only)." }
   }
 }

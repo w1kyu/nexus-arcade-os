@@ -247,6 +247,19 @@ describe('Journal', () => {
     expect(await stored()).not.toContain('typed before');
   }, 20000);
 
+  it('the dialog for the password closes, and the text stays, when the open draft cannot be encrypted', async () => {
+    await find('textarea');
+    await write('typed before');
+    const failing = vi.spyOn(ctx.crypto, 'encrypt').mockRejectedValueOnce(new Error('stopped'));
+    await encryptWith('geheim');
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull(), 5000);
+    expect(failing).toHaveBeenCalled();
+    expect(text()).toBe('typed before');
+    await press('Lock Journal');
+    await find('.nx-journal-lock-screen');
+    expect(await stored()).not.toContain('typed before');
+  }, 20000);
+
   it('an entry that cannot be decrypted says so and cannot be edited', async () => {
     const encryptedPayload = await ctx.crypto.encrypt('from a backup', 'another password');
     await entries.put(entry('a', '2026-08-01', '', { isEncrypted: true, encryptedPayload }));

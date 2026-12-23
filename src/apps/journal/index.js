@@ -6,7 +6,15 @@ import { button, h, icon, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { openModal } from '../../ui/overlay.js';
 import { renderMarkdownInto } from '../../ui/markdown.js';
-import { computeMoodStats, countWords, findOnThisDay, MOOD_META, WRITING_PROMPTS } from './model.js';
+import {
+  byNewest,
+  computeMoodStats,
+  countWords,
+  findOnThisDay,
+  MOOD_META,
+  recordMood,
+  WRITING_PROMPTS,
+} from './model.js';
 import './styles.css';
 
 /** @typedef {import('./model.js').JournalEntry} JournalEntry */
@@ -26,21 +34,23 @@ export const terminal = {
     const sub = io.args[0] ?? 'today';
 
     if (sub === 'today') {
-      const todayEntry = entries.find((e) => e.date === today);
-      if (!todayEntry) {
+      const todayEntries = entries.filter((e) => e.date === today).sort(byNewest);
+      if (!todayEntries.length) {
         io.out(`No journal entry for today (${today}). Use 'journal mood <1-5>' or open the Journal app.\n`);
         return 0;
       }
-      const m = MOOD_META[todayEntry.mood];
-      io.out(`--- Journal: ${today} ${m.emoji} (${m.label.en}) ---\n`);
-      if (todayEntry.title) io.out(`Title: ${todayEntry.title}\n`);
-      io.out(`\n${todayEntry.content || '[Encrypted]'}\n`);
+      for (const todayEntry of todayEntries) {
+        const m = MOOD_META[todayEntry.mood];
+        io.out(`--- Journal: ${today} ${m.emoji} (${m.label.en}) ---\n`);
+        if (todayEntry.title) io.out(`Title: ${todayEntry.title}\n`);
+        io.out(`\n${todayEntry.content || '[Encrypted]'}\n`);
+      }
       return 0;
     }
 
     if (sub === 'list') {
       io.out(`--- Journal Entries (${entries.length}) ---\n`);
-      const sorted = [...entries].sort((a, b) => b.date.localeCompare(a.date));
+      const sorted = [...entries].sort(byNewest);
       for (const e of sorted.slice(0, 15)) {
         const m = MOOD_META[e.mood] || MOOD_META[3];
         io.out(`• ${e.date} ${m.emoji} — ${e.title || 'Untitled'} (${countWords(e.content)} words)\n`);
@@ -55,20 +65,7 @@ export const terminal = {
         return 1;
       }
       const lvl = /** @type {MoodLevel} */ (val);
-      const existing = entries.find((e) => e.date === today);
-      if (existing) {
-        await entriesCol.put({ ...existing, mood: lvl, updatedAt: Date.now() });
-      } else {
-        await entriesCol.put({
-          id: today,
-          date: today,
-          title: '',
-          content: '',
-          mood: lvl,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        });
-      }
+      await recordMood(entriesCol, lvl);
       const m = MOOD_META[lvl];
       io.out(`Recorded today's mood as ${m.emoji} ${m.label.en}!\n`);
       return 0;
@@ -156,7 +153,7 @@ export async function mount(root, ctx) {
       }
     }
 
-    entries.sort((a, b) => b.date.localeCompare(a.date));
+    entries.sort(byNewest);
 
     if (!selectedEntryId && entries.length > 0) {
       selectedEntryId = entries[0].id;

@@ -3,6 +3,8 @@
 import { locks } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { terminal } from '../../src/apps/journal/index.js';
+import { computeMoodStats } from '../../src/apps/journal/model.js';
 
 let system;
 /** @type {any} */
@@ -75,5 +77,25 @@ describe('Journal', () => {
     await press('Edit Entry');
     await find('textarea');
     expect(text()).toBe('old text');
+  });
+
+  it('mood on a day with several entries goes to the one written last, whose text stays', async () => {
+    const { formatLocalDate } = await import('../../src/ui/dates.js');
+    const today = formatLocalDate();
+    await entries.put(entry('b', today, 'morning', { createdAt: 1 }));
+    await entries.put(entry('a', today, 'evening', { createdAt: 2 }));
+    await entries.put(entry(today, '2026-08-01', 'moved to August'));
+    const io = (...args) => ({ args, out: (s) => (io.text += s), err: () => {}, text: '' });
+    io.text = '';
+    expect(await terminal.journal(ctx, /** @type {any} */ (io('mood', '5')))).toBe(0);
+    expect(await entries.get('a')).toMatchObject({ mood: 5, content: 'evening' });
+    expect(await entries.get('b')).toMatchObject({ mood: 3 });
+    await terminal.journal(ctx, /** @type {any} */ (io('today')));
+    expect(io.text).toMatch(/evening[^]*morning/);
+    expect(computeMoodStats(await entries.all()).recentTimeline.at(-1)?.mood).toBe(5);
+    await entries.delete('a');
+    await entries.delete('b');
+    await terminal.journal(ctx, /** @type {any} */ (io('mood', '4')));
+    expect(await contents()).toEqual(['', 'moved to August']);
   });
 });

@@ -68,6 +68,36 @@ export function countWords(text) {
 }
 
 /**
+ * Sorts the newest day first, and within a day the entry written last.
+ * @param {JournalEntry} a
+ * @param {JournalEntry} b
+ */
+export const byNewest = (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt;
+
+/**
+ * The entry that stands for a day: of several, the one written last.
+ * @param {JournalEntry[]} entries
+ * @param {string} date
+ */
+export const entryOfDay = (entries, date) => entries.filter((e) => e.date === date).sort(byNewest)[0];
+
+/**
+ * Notes the mood of today, in the entry of today or in a new one.
+ * @param {import('../../kernel/types').Collection<JournalEntry>} entriesCol
+ * @param {MoodLevel} mood
+ */
+export async function recordMood(entriesCol, mood) {
+  const date = formatLocalDate();
+  const entries = await entriesCol.all();
+  const now = Date.now();
+  const existing = entryOfDay(entries, date);
+  if (existing) return entriesCol.update(existing.id, { mood, updatedAt: now });
+  // The date as id: two quick clicks make one entry. An entry that was moved to another day may have it.
+  const id = entries.some((e) => e.id === date) ? crypto.randomUUID() : date;
+  return entriesCol.put({ id, date, title: '', content: '', mood, createdAt: now, updatedAt: now });
+}
+
+/**
  * Finds entries from previous years on the exact same month and day.
  * @param {JournalEntry[]} entries
  * @param {Date} [currentDate]
@@ -114,7 +144,12 @@ export function computeMoodStats(entries, now = new Date()) {
   const averageMood = totalEntries > 0 ? Number((sum / totalEntries).toFixed(2)) : 0;
 
   // Build 30-day timeline
-  const entryByDate = new Map(entries.map((e) => [e.date, e.mood]));
+  const entryByDate = new Map(
+    [...entries]
+      .sort(byNewest)
+      .reverse()
+      .map((e) => [e.date, e.mood]),
+  );
   const recentTimeline = [];
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
   start.setDate(start.getDate() - 29);

@@ -27,7 +27,7 @@ export default {
         en: 'Simulate words on automata or launch automata lab',
         de: 'Wörter auf Automaten simulieren oder Labor öffnen',
       },
-      usage: 'automata [div3|endsab|even] [word]',
+      usage: 'automata [div3|endsAb|evenZeros] [word]',
     },
   ],
   messages: { en: () => import('./i18n/en.json'), de: () => import('./i18n/de.json') },

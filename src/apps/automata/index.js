@@ -491,7 +491,11 @@ export const terminal = {
 
     const presetKey = Object.keys(AUTOMATA_PRESETS).find((k) => k.toLowerCase() === args[0].toLowerCase());
     const word = args[1] || '110';
-    const preset = AUTOMATA_PRESETS[presetKey] || AUTOMATA_PRESETS.div3;
+    const preset = AUTOMATA_PRESETS[presetKey];
+    if (!preset) {
+      io.err(`Usage: automata [${Object.keys(AUTOMATA_PRESETS).join('|')}] [word]\n`);
+      return 1;
+    }
 
     io.out(`Simulating word "${word}" on ${preset.name.en}...\n`);
     const gen = simulateWord(

@@ -27,7 +27,7 @@ export default {
         en: 'Run Turing Machine preset on input string',
         de: 'Turing-Maschine auf Eingabe ausführen',
       },
-      usage: 'turing [inc|palindrome|add|bb2] [input]',
+      usage: 'turing [binaryIncrement|palindrome|unaryAddition|busyBeaver2|busyBeaver3] [input]',
     },
   ],
   messages: { en: () => import('./i18n/en.json'), de: () => import('./i18n/de.json') },

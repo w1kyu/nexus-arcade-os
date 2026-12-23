@@ -278,8 +278,8 @@ export const terminal = {
         return 1;
       }
       const fullId = target.startsWith('nexus.') ? target : `nexus.${target}`;
-      await ctx.commands?.execute?.('shell.launchApp', { appId: fullId });
-      return 0;
+      // null: the app did not open, and the shell has told the user why.
+      return (await ctx.commands?.execute?.('shell.launchApp', { appId: fullId })) ? 0 : 1;
     }
 
     io.err(`Unknown subcommand: ${sub}. Usage: cslab [list | open <appId>]\n`);

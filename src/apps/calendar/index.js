@@ -162,12 +162,16 @@ export const terminal = {
     if (sub === 'add') {
       const raw = io.args.slice(1).join(' ');
       if (!raw) {
-        io.err('Usage: cal add <text>\n');
+        io.err('Usage: cal-events add <text>\n');
         return 1;
       }
       const created = await addEvent(ctx, parseEventQuickAdd(raw));
       io.out(`Added event: ${created.title} (${created.startDate} ${created.startTime})\n`);
       return 0;
+    }
+    if (sub !== 'agenda') {
+      io.err('Usage: cal-events [agenda | add <text>]\n');
+      return 1;
     }
 
     const all = await eventsCol.all();

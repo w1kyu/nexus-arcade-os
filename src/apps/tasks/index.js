@@ -107,6 +107,10 @@ export const terminal = {
       io.out(`Completed: ${matches[0].title}${next ? ` (next: ${next.dueDate})` : ''}\n`);
       return 0;
     }
+    if (sub !== 'list') {
+      io.err('Usage: tasks [list | add <text> | done <id>]\n');
+      return 1;
+    }
     const all = await tasksCol.all();
     for (const t of all.filter((x) => !x.completed)) {
       io.out(`[P${t.priority}] ${t.title}${t.dueDate ? ` (due ${t.dueDate})` : ''} [${t.id.slice(0, 6)}]\n`);

@@ -17,7 +17,7 @@ export const terminal = {
       io.err('Usage: convert <value> <from> to <to> (e.g. convert 100 km to mi)\n');
       return 1;
     }
-    const val = parseFloat(args[0]);
+    const val = Number(args[0]);
     const from = args[1];
     const to = args[3];
 

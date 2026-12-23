@@ -40,7 +40,7 @@ export default {
         en: 'Evaluate boolean expression or simulate circuit preset',
         de: 'Booleschen Ausdruck auswerten oder Schaltung simulieren',
       },
-      usage: 'circuits [eval <expr> | preset <name>]',
+      usage: 'circuits [eval <expr> | preset <halfAdder|fullAdder|srLatch>]',
     },
   ],
   messages: { en: () => import('./i18n/en.json'), de: () => import('./i18n/de.json') },

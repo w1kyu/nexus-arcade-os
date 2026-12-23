@@ -27,7 +27,7 @@ export default {
         en: 'Run pathfinding or open pathfinding lab',
         de: 'Pfadfindung ausführen oder Labor öffnen',
       },
-      usage: 'pathfind [bfs|dfs|dijkstra|astar]',
+      usage: 'pathfind [bfs|dfs|dijkstra|astar|greedy|bidirectional]',
     },
   ],
   messages: { en: () => import('./i18n/en.json'), de: () => import('./i18n/de.json') },

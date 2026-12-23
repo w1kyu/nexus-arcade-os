@@ -269,7 +269,11 @@ export const terminal = {
 
     const presetKey = Object.keys(TURING_PRESETS).find((k) => k.toLowerCase() === args[0].toLowerCase());
     const inputStr = args[1] || '';
-    const preset = TURING_PRESETS[presetKey] || TURING_PRESETS.binaryIncrement;
+    const preset = TURING_PRESETS[presetKey];
+    if (!preset) {
+      io.err(`Usage: turing [${Object.keys(TURING_PRESETS).join('|')}] [input]\n`);
+      return 1;
+    }
 
     io.out(`Running Turing Machine "${preset.name.en}" with input "${inputStr}"...\n`);
     const gen = runTuringMachine(preset, inputStr, 2000);

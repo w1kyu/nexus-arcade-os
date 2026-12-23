@@ -27,7 +27,7 @@ export default {
         en: 'Inspect data structures or open visualizer',
         de: 'Datenstrukturen untersuchen oder Visualisierer öffnen',
       },
-      usage: 'ds [tree|avl|heap|array|hash]',
+      usage: 'ds [tree|avl|heap]',
     },
   ],
   messages: { en: () => import('./i18n/en.json'), de: () => import('./i18n/de.json') },

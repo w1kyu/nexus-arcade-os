@@ -34,6 +34,10 @@ export const terminal = {
       io.out('Launched Focus timer.\n');
       return 0;
     }
+    if (sub !== 'stats') {
+      io.err('Usage: focus [stats | start]\n');
+      return 1;
+    }
     const all = await sessionsCol.all();
     const goal = Number(ctx.settings.get('dailyGoalMinutes')) || 240;
     const stats = computeFocusStats(all, goal);

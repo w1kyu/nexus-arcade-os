@@ -526,8 +526,11 @@ export const terminal = {
     }
 
     if (sub === 'preset') {
-      const key = args[1] || 'halfAdder';
-      const preset = CIRCUIT_PRESETS[key] || CIRCUIT_PRESETS.halfAdder;
+      const preset = CIRCUIT_PRESETS[args[1] || 'halfAdder'];
+      if (!preset) {
+        io.err(`Usage: circuits preset <${Object.keys(CIRCUIT_PRESETS).join('|')}>\n`);
+        return 1;
+      }
       const comps = JSON.parse(JSON.stringify(preset.components));
       const wires = JSON.parse(JSON.stringify(preset.wires));
       const table = generateTruthTable(comps, wires);

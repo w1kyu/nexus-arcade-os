@@ -605,6 +605,10 @@ export const terminal = {
     }
 
     const type = args[0].toLowerCase();
+    if (!['tree', 'avl', 'heap'].includes(type)) {
+      io.err('Usage: ds [tree|avl|heap]\n');
+      return 1;
+    }
     io.out(`Demonstrating ${type} operations...\n`);
     if (type === 'avl' || type === 'tree') {
       const tree = new TreeModel(true);
@@ -617,15 +621,13 @@ export const terminal = {
         }
       }
       io.out(`Root value after AVL balancing: ${tree.root?.val}\n`);
-    } else if (type === 'heap') {
+    } else {
       const heap = new BinaryHeapModel('max');
       for (const x of [10, 40, 20, 50]) {
         const g = heap.insert(x);
         while (!g.next().done);
       }
       io.out(`Max heap contents: [${heap.heap.join(', ')}]\n`);
-    } else {
-      io.out(`Type "${type}" supported in UI.\n`);
     }
     return 0;
   },

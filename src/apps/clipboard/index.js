@@ -418,6 +418,9 @@ export async function mount(root, ctx, args) {
                   class: 'nx-btn is-xs is-icon',
                   title: t('actions.unpin'),
                   onClick: async () => {
+                    // The history drops old entries: then the pin is the only copy.
+                    const kept = ctx.clipboard.history().some((entry) => entry.text === item.text);
+                    if (!kept && !(await ctx.dialog.confirm(t('actions.unpinConfirm')))) return;
                     await pinnedCol.delete(item.id);
                     render();
                   },

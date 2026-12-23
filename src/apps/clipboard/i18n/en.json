@@ -12,6 +12,7 @@
     "copied": "Copied!",
     "pin": "Pin",
     "unpin": "Unpin",
+    "unpinConfirm": "Unpin this clip? It is no longer in the history, so its text is deleted.",
     "delete": "Delete",
     "clear": "Clear History",
     "clearConfirm": "Are you sure you want to clear clipboard history? Pinned clips will not be deleted.",

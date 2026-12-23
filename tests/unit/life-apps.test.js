@@ -24,7 +24,9 @@ afterEach(async () => {
 });
 
 /** Opens an app; its window and context are in `host` and `ctx` then. */
-const open = (app, args) => system.lifecycle.launch(`nexus.${app}`, args);
+let last = '';
+const open = async (app, args) => (last = await system.lifecycle.launch(`nexus.${app}`, args));
+const close = () => system.lifecycle.close(last, { force: true });
 const all = (name) => ctx.storage.collection(name).all();
 const lastModal = () => /** @type {HTMLElement} */ ([...document.querySelectorAll('.nx-modal')].at(-1));
 /** Clicks a button in `where()` by its text or label. */
@@ -251,4 +253,33 @@ it('Budget: the commands open the dialogs, also in an open window, and the split
   await fill(0, 'Deniz, Kim');
   await fill(1, '30');
   expect(lastModal().textContent).toMatch(/Kim pays Deniz 15,00/);
+});
+
+it('Flashcards: deleted samples stay deleted, an edit keeps the tags, two quick keys rate one card', async () => {
+  await open('flashcards');
+  const cards = await all('cards');
+  expect(cards.length).toBeGreaterThan(1);
+  for (const c of cards) await ctx.storage.collection('cards').delete(c.id);
+  await close();
+  await open('flashcards');
+  await vi.waitFor(() => expect(host.textContent).toContain('0 cards'));
+  expect(await all('cards')).toEqual([]);
+
+  await close();
+  for (const id of ['1', '2']) await ctx.storage.collection('cards').put({ ...cards[0], id, tags: ['exam'] });
+  await open('flashcards');
+  await click('Edit Card');
+  await fill(1, 'Changed');
+  await save();
+  await vi.waitFor(async () =>
+    expect(await all('cards')).toContainEqual(expect.objectContaining({ front: 'Changed', tags: ['exam'] })),
+  );
+
+  await system.commands.execute('flashcards.study'); // the window is already open
+  await click('Flip Card (Space)');
+  const good = [...host.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Good'));
+  good?.click();
+  good?.click();
+  await vi.waitFor(() => expect(host.textContent).toContain('2 / 2'));
+  expect((await all('cards')).filter((c) => c.fsrs.reps)).toHaveLength(1);
 });

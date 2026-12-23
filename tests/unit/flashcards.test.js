@@ -172,3 +172,27 @@ describe('Anki import', () => {
     await expect(load({ 'collection.anki2': good, 'collection.anki21b': strToU8('x') })).rejects.toThrow('older Anki');
   });
 });
+
+describe('CSV and cloze with real text', () => {
+  const card = (/** @type {any} */ c) => ({ type: 'basic', back: 'b', tags: [], ...c });
+
+  it('gives the same cards back, with line breaks, quotes and LaTeX', () => {
+    const cards = [
+      card({ front: 'What is "front"?\nTwo lines, one comma', back: '$\\nabla f$', tags: ['math', 'exam'] }),
+      card({ front: 'b', type: 'cloze' }),
+    ];
+    const pick = (/** @type {any[]} */ list) =>
+      list.map(({ front, back, type, tags }) => ({ front, back, type, tags }));
+    expect(pick(parseCardsCSV(exportCardsToCSV(cards), 'd'))).toEqual(pick(cards));
+  });
+
+  it('keeps a first card that contains "front", and reads the line breaks of an older export', () => {
+    expect(parseCardsCSV('Frontend?,HTML\nBackend?,SQL', 'd').map((c) => c.front)).toEqual(['Frontend?', 'Backend?']);
+    expect(parseCardsCSV('Front,Back,Type,Tags\n"a\\nb","c","basic",""', 'd')[0].front).toBe('a\nb');
+  });
+
+  it('hides a cloze answer with a colon', () => {
+    expect(renderClozeFront('At {{c1::10:30::time}} in {{c1::A}}', 1)).toBe('At [time] in [ ... ]');
+    expect(renderClozeBack('At {{c1::10:30::time}}', 1)).toBe('At **10:30**');
+  });
+});

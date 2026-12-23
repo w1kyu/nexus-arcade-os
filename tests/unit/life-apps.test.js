@@ -379,3 +379,28 @@ it('Clipboard: Copy says so, search finds a snippet, and a new clip leaves the s
   await new Promise((r) => setTimeout(r, 50));
   expect(/** @type {any} */ (host.querySelector('.nx-cb-modal input'))?.value).toBe('Greeting');
 });
+
+it('Calculator: a digit after "=" or an error starts new, and AND takes a hex number', async () => {
+  await open('calculator');
+  const display = () => host.querySelector('.nx-calc-display')?.textContent;
+  const keys = async (/** @type {string} */ s) => {
+    for (const k of s) await click(k);
+    return display();
+  };
+  expect(await keys('2+3=')).toBe('5');
+  expect(await keys('+1=')).toBe('6');
+  expect(await keys('7')).toBe('7');
+  expect(await keys('+=')).toBe('Error');
+  expect(await keys('=')).toBe('Error');
+  expect(await keys('5')).toBe('5');
+
+  await click('Programmer');
+  const alert = vi.fn();
+  vi.stubGlobal('alert', alert);
+  const or = async (/** @type {string} */ text) => (vi.stubGlobal('prompt', () => text), click('OR'));
+  await or('FF');
+  await vi.waitFor(() => expect(host.textContent).toContain('255'));
+  await or('xyz');
+  await vi.waitFor(() => expect(alert).toHaveBeenCalled());
+  expect(host.textContent).toContain('255');
+});

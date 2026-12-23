@@ -27,5 +27,18 @@
   "statsSum": "Summe",
   "statsCount": "Anzahl",
   "clear": "Löschen",
-  "history": "Verlauf"
+  "history": "Verlauf",
+  "error": "Fehler",
+  "operand": "Operand (hex oder dez):",
+  "operandInvalid": "„{text}“ ist keine Zahl.",
+  "programmerTitle": "Programmierer-Rechner",
+  "bitHint": "Klicke auf ein Bit, um es umzuschalten (Bit {max}..0):",
+  "rootNear": "Nullstelle in [0, 5]: x = {x}",
+  "noRoot": "Keine Nullstelle in [0, 5] gefunden",
+  "linearResult": "Ergebnis: x = {x}, y = {y}",
+  "noSolution": "Keine eindeutige Lösung (System ist singulär)",
+  "complexRoots": "Komplexe Lösungen: {re} ± {im}i",
+  "roots": "Lösungen: x1 = {x1}, x2 = {x2}",
+  "row": "Zeile",
+  "equation": "Gleichung"
 }

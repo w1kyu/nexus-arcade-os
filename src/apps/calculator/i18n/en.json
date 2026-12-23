@@ -27,5 +27,18 @@
   "statsSum": "Sum",
   "statsCount": "Count",
   "clear": "Clear",
-  "history": "History Tape"
+  "history": "History Tape",
+  "error": "Error",
+  "operand": "Operand (hex or dec):",
+  "operandInvalid": "“{text}” is not a number.",
+  "programmerTitle": "Programmer Math",
+  "bitHint": "Click any bit to toggle (Bit {max}..0):",
+  "rootNear": "Root near [0, 5]: x = {x}",
+  "noRoot": "No root found in [0, 5]",
+  "linearResult": "Result: x = {x}, y = {y}",
+  "noSolution": "No unique solution (system is singular)",
+  "complexRoots": "Complex roots: {re} ± {im}i",
+  "roots": "Roots: x1 = {x1}, x2 = {x2}",
+  "row": "Row",
+  "equation": "Equation"
 }

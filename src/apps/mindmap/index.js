@@ -933,31 +933,23 @@ export async function mount(container, ctx, args) {
 
   async function promptOpenMap() {
     if (!(await mayDiscard())) return;
-    const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/map.nmap`, class: 'nx-input' });
-    const ok = await openModal({
-      title: t('file.open', 'Open Mind Map'),
-      body: h('div', {}, h('label', {}, t('dialog.path'), input)),
-      actions: [
-        { label: t('common.cancel'), value: false, variant: 'ghost' },
-        { label: t('common.open'), value: true, variant: 'primary' },
-      ],
-      dismissValue: false,
-    });
+    const path = await ctx.dialog.openFile({ title: t('file.open'), accept: ['.nmap', '.md'] });
+    if (typeof path === 'string') await openPath(path);
+  }
 
-    if (ok && input.value.trim() && fs) {
-      const path = input.value.trim();
-      try {
-        mapData = await readMap(path);
-      } catch (e) {
-        return openFailed(path, e);
-      }
-      currentPath = path;
-      titleInput.value = mapData.title;
-      selectedId = 'root';
-      undoStack.length = redoStack.length = 0; // they belong to the document before
-      updateStatus(false);
-      fitAllContent();
+  /** @param {string} path */
+  async function openPath(path) {
+    try {
+      mapData = await readMap(path);
+    } catch (e) {
+      return openFailed(path, e);
     }
+    currentPath = path;
+    titleInput.value = mapData.title;
+    selectedId = 'root';
+    undoStack.length = redoStack.length = 0; // they belong to the document before
+    updateStatus(false);
+    fitAllContent();
   }
 
   async function promptImportMarkdown() {

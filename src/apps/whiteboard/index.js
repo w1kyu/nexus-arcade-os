@@ -1158,31 +1158,23 @@ export async function mount(container, ctx, args) {
 
   async function promptOpenBoard() {
     if (!(await mayDiscard())) return;
-    const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/board.nboard`, class: 'nx-input' });
-    const ok = await openModal({
-      title: t('file.open', 'Open Whiteboard'),
-      body: h('div', {}, h('label', {}, t('dialog.path'), input)),
-      actions: [
-        { label: t('common.cancel'), value: false, variant: 'ghost' },
-        { label: t('common.open'), value: true, variant: 'primary' },
-      ],
-      dismissValue: false,
-    });
+    const path = await ctx.dialog.openFile({ title: t('file.open'), accept: ['.nboard'] });
+    if (typeof path === 'string') await openPath(path);
+  }
 
-    if (ok && input.value.trim() && fs) {
-      const path = input.value.trim();
-      try {
-        board = await readBoard(path);
-      } catch (e) {
-        return openFailed(path, e);
-      }
-      currentPath = path;
-      titleInput.value = board.title;
-      selectedIds = [];
-      undoStack.length = redoStack.length = 0; // they belong to the document before
-      updateStatus(false);
-      render();
+  /** @param {string} path */
+  async function openPath(path) {
+    try {
+      board = await readBoard(path);
+    } catch (e) {
+      return openFailed(path, e);
     }
+    currentPath = path;
+    titleInput.value = board.title;
+    selectedIds = [];
+    undoStack.length = redoStack.length = 0; // they belong to the document before
+    updateStatus(false);
+    render();
   }
 
   async function showTemplatesDialog() {

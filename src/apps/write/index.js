@@ -1275,32 +1275,27 @@ export async function mount(container, ctx, args) {
 
   async function promptOpenFile() {
     if (!(await mayDiscard())) return;
-    const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/doc.ndoc`, class: 'nx-input' });
-    const ok = await openModal({
-      title: t('file.open', 'Open Document'),
-      body: h('div', {}, h('label', {}, t('dialog.path'), input)),
-      actions: [
-        { label: t('common.cancel'), value: false, variant: 'ghost' },
-        { label: t('common.open'), value: true, variant: 'primary' },
-      ],
-      dismissValue: false,
+    const path = await ctx.dialog.openFile({
+      title: t('file.open'),
+      accept: ['.ndoc', '.md', '.markdown', '.html', '.htm', '.txt'],
     });
+    if (typeof path === 'string') await openPath(path);
+  }
 
-    if (ok && input.value.trim() && fs) {
-      const path = input.value.trim();
-      try {
-        doc = await readDocument(path);
-      } catch (e) {
-        return openFailed(path, e);
-      }
-      currentPath = path;
-      titleInput.value = doc.title;
-      pageEl.innerHTML = doc.content;
-      applyPageSettings();
-      undoStack.length = redoStack.length = 0; // they belong to the document before
-      updateStatus(false);
-      onContentChange(false);
+  /** @param {string} path */
+  async function openPath(path) {
+    try {
+      doc = await readDocument(path);
+    } catch (e) {
+      return openFailed(path, e);
     }
+    currentPath = path;
+    titleInput.value = doc.title;
+    pageEl.innerHTML = doc.content;
+    applyPageSettings();
+    undoStack.length = redoStack.length = 0; // they belong to the document before
+    updateStatus(false);
+    onContentChange(false);
   }
 
   async function promptImport(type) {

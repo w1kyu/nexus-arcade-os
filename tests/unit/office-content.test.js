@@ -128,4 +128,18 @@ describe('office apps', () => {
       /^<!doctype html>[^]*<meta charset="utf-8">[^]*<title>Grüße<[^]*<body>\s*<p>Käse<\/p>\s*<\/body>/,
     );
   });
+
+  it.each([
+    ['nexus.write', 'b.ndoc', '{"title":"B","content":"<p>b</p>"}'],
+    ['nexus.whiteboard', 'b.nboard', '{"title":"B","elements":[]}'],
+    ['nexus.mindmap', 'b.nmap', '{"title":"B","root":{"id":"root","text":"B"}}'],
+  ])('%s opens the file chosen in the file dialog', async (appId, name, data) => {
+    await system.vfs.writeFile(`${dir}/${name}`, data);
+    await system.lifecycle.launch(appId);
+    dialog.openFile = vi.fn(async () => `${dir}/${name}`);
+    $('[title=File]').click();
+    [...document.querySelectorAll('[role=menuitem]')].find((item) => item.textContent?.startsWith('Open')).click();
+    await vi.waitFor(() => expect(mounted.get(appId).saveState().path).toBe(`${dir}/${name}`));
+    expect($('input[type=text]').value).toBe('B');
+  });
 });

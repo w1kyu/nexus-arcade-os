@@ -391,6 +391,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: Replace puts in exactly the text you typed and goes on to the next place. Before, `$&` or `$1` became other text, a space at the start or end was ignored, Replace started from the top each time, and after an edit it could change the wrong place.
 - Write: Ctrl+S, Ctrl+F and Ctrl+Z also work when a button or the title has the focus. Before, they worked only with the caret in the page.
 - Write: umlauts and emoji in an exported or newly saved HTML file are correct in a browser. Before, the file did not name its charset.
+- Write, Whiteboard, Mind Map: Open… shows the file dialog. Before, you had to type the path of the file.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

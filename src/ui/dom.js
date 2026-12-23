@@ -4,6 +4,13 @@ import './controls.css';
 import { iconSvg } from './icons/icons.js';
 
 /**
+ * Escapes text for use inside an HTML string.
+ * @param {string} s
+ */
+export const escapeHtml = (s) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+
+/**
  * Creates an element. Props: `class`, `text`, `html` (trusted markup only), `on*` listeners,
  * `style` (object), `dataset` (object), and any attribute (true → empty, false/null → skipped).
  * @template {keyof HTMLElementTagNameMap} K

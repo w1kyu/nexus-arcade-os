@@ -1,5 +1,5 @@
 // @ts-check
-import { h, icon } from '../../ui/dom.js';
+import { escapeHtml, h, icon } from '../../ui/dom.js';
 import {
   VisualizerEngine,
   exportPng,
@@ -237,7 +237,7 @@ export async function mount(container, ctx) {
     if (batchResults.length > 0) {
       const rows = batchResults.map(
         (r) =>
-          `<tr><td>${r.word || 'ε'}</td><td><span class="${r.accepted ? 'nx-badge-accept' : 'nx-badge-reject'}">${r.accepted ? 'Accepted' : 'Rejected'}</span></td></tr>`,
+          `<tr><td>${escapeHtml(r.word) || 'ε'}</td><td><span class="${r.accepted ? 'nx-badge-accept' : 'nx-badge-reject'}">${r.accepted ? 'Accepted' : 'Rejected'}</span></td></tr>`,
       );
       batchHtml = `
         <h4 style="margin-top:12px;">${t('info.batchTitle')}</h4>
@@ -251,9 +251,9 @@ export async function mount(container, ctx) {
     infoContent.innerHTML = `
       <div>${t('info.type')}: <strong>${automaton.isDfa ? 'DFA' : 'NFA (with ε)'}</strong></div>
       <div>${t('info.states')}: <strong>${automaton.states.length}</strong></div>
-      <div>${t('info.alphabet')}: <strong>{${val.alphabet.join(', ')}}</strong></div>
+      <div>${t('info.alphabet')}: <strong>{${escapeHtml(val.alphabet.join(', '))}}</strong></div>
       <div>${t('info.complete')}: <strong>${val.isCompleteDfa ? t('info.yes') : t('info.no')}</strong></div>
-      ${simulationMessage ? `<div style="margin-top:8px;color:var(--accent)"><strong>${t('info.simulation')}:</strong><br>${simulationMessage}</div>` : ''}
+      ${simulationMessage ? `<div style="margin-top:8px;color:var(--accent)"><strong>${t('info.simulation')}:</strong><br>${escapeHtml(simulationMessage)}</div>` : ''}
       ${batchHtml}
     `;
   }

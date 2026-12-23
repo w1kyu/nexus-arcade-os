@@ -1,5 +1,5 @@
 // @ts-check
-import { h, icon } from '../../ui/dom.js';
+import { escapeHtml, h, icon } from '../../ui/dom.js';
 import {
   VisualizerEngine,
   exportPng,
@@ -352,7 +352,9 @@ export async function mount(container, ctx) {
     let matrixHtml = '';
     if (floydMatrix && floydMatrix.length > 0) {
       const labels = nodes.map((n) => n.label || n.id);
-      const rows = floydMatrix.map((r, i) => `${labels[i]}: ${r.map((v) => (v === Infinity ? '∞' : v)).join(' ')}`);
+      const rows = floydMatrix.map(
+        (r, i) => `${escapeHtml(String(labels[i]))}: ${r.map((v) => (v === Infinity ? '∞' : v)).join(' ')}`,
+      );
       matrixHtml = `<div class="nx-matrix-view"><strong>Dist Matrix:</strong>\n${rows.join('\n')}</div>`;
     }
 
@@ -360,7 +362,7 @@ export async function mount(container, ctx) {
       <div>${t('info.nodes')}: <strong>${nodes.length}</strong></div>
       <div>${t('info.edges')}: <strong>${edges.length}</strong></div>
       <div>${t('info.status')}: <strong>${algorithmStatus}</strong></div>
-      ${algorithmResult ? `<div>${t('info.result')}: <strong style="color:var(--accent)">${algorithmResult}</strong></div>` : ''}
+      ${algorithmResult ? `<div>${t('info.result')}: <strong style="color:var(--accent)">${escapeHtml(String(algorithmResult))}</strong></div>` : ''}
       ${matrixHtml}
     `;
   }

@@ -1,5 +1,6 @@
 // @ts-check
 import { marked } from 'marked';
+import { escapeHtml } from '../../ui/dom.js';
 
 /**
  * @typedef {object} PageSettings
@@ -217,7 +218,7 @@ export function generateTocHtml(outline, title = 'Table of Contents') {
   const items = outline
     .map(
       (item) =>
-        `<li class="nx-write-toc-item nx-write-toc-h${item.level}"><a href="#${item.id}" data-target-id="${item.id}">${item.text || 'Untitled Section'}</a></li>`,
+        `<li class="nx-write-toc-item nx-write-toc-h${item.level}"><a href="#${escapeHtml(item.id)}" data-target-id="${escapeHtml(item.id)}">${escapeHtml(item.text || 'Untitled Section')}</a></li>`,
     )
     .join('\n');
 

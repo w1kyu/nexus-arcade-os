@@ -181,19 +181,19 @@
   }
 }
 
-@media (max-width: 767px) {
-  .nx-launcher-backdrop {
-    inset: 36px 0 0;
+:root[data-mobile] {
+  & .nx-launcher-backdrop {
+    inset: 36px 0 var(--mbar-height); /* the app bar stays free */
     padding: 0;
     align-content: stretch;
   }
-  .nx-launcher {
+  & .nx-launcher {
     width: 100%;
     height: 100%;
     max-height: none;
     border-radius: 0;
   }
-  .nx-launcher-tile {
+  & .nx-launcher-tile {
     min-height: 96px;
   }
 }

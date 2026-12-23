@@ -146,8 +146,12 @@
   }
 }
 
-@media (max-width: 767px) {
-  .nx-center {
+:root[data-mobile] {
+  /* The app bar stays free. */
+  & .nx-center-backdrop {
+    bottom: var(--mbar-height);
+  }
+  & .nx-center {
     top: 0;
     right: 0;
     bottom: 0;

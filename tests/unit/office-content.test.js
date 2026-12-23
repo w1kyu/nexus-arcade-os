@@ -142,4 +142,42 @@ describe('office apps', () => {
     await vi.waitFor(() => expect(mounted.get(appId).saveState().path).toBe(`${dir}/${name}`));
     expect($('input[type=text]').value).toBe('B');
   });
+
+  it.each([
+    ['nexus.write', 'a.ndoc', (title) => `{"title":"${title}","content":"<p>x</p>"}`],
+    ['nexus.whiteboard', 'a.nboard', (title) => `{"title":"${title}","elements":[]}`],
+    ['nexus.mindmap', 'a.nmap', (title) => `{"title":"${title}","root":{"id":"root","text":"${title}"}}`],
+    ['nexus.present', 'a.npresent', (title) => `{"title":"${title}","source":"# ${title}"}`],
+  ])('%s and its file stay together when the file changes elsewhere', async (appId, name, data) => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    await system.vfs.mkdir(`${dir}/sub`);
+    let path = await openFile(appId, `sub/${name}`, data('One'));
+    const state = () => mounted.get(appId).saveState();
+    // Another window saves: a window without changes shows it.
+    await system.vfs.writeFile(path, data('Two'));
+    await vi.waitFor(() => expect(JSON.stringify(state())).toContain('Two'));
+    expect(state().dirty).toBe(false);
+    // A rename of the folder: the next save goes to the new place.
+    await system.vfs.rename(`${dir}/sub`, 'moved');
+    path = `${dir}/moved/${name}`;
+    expect(state().path).toBe(path);
+    // Both windows have changes: Ctrl+S asks first.
+    const field = $('.nx-present textarea') ?? $('input[type=text]');
+    Object.assign(field, { value: 'Mine' }).dispatchEvent(new Event('input', { bubbles: true }));
+    await system.vfs.writeFile(path, data('Three'));
+    const press = () =>
+      key($('.nx-write-page, .nx-whiteboard, .nx-mindmap, .nx-present textarea'), 's', { ctrlKey: true });
+    press();
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(await system.vfs.readText(path)).toBe(data('Three'));
+    expect(state().dirty).toBe(true);
+    confirm.mockReturnValue(true);
+    press();
+    await vi.waitFor(() => expect(state().dirty).toBe(false));
+    expect(await system.vfs.readText(path)).toContain('Mine');
+    // The file is gone: the window has the only copy.
+    await system.vfs.trash(path);
+    expect(state().dirty).toBe(true);
+  });
 });

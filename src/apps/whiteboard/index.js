@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument } from '../../ui/document.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
@@ -82,8 +82,18 @@ export async function mount(container, ctx, args) {
   const redoStack = [];
   const MAX_HISTORY = 100;
 
-  const readBoard = async (/** @type {string} */ path) =>
-    parseBoard(checkDocument(await fs.readText(path), 'elements'));
+  const file = followFile(ctx, {
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: () => updateStatus(true),
+    reload: (path) => openPath(path),
+  });
+
+  const readBoard = async (/** @type {string} */ path) => parseBoard(checkDocument(await file.read(path), 'elements'));
 
   /** @param {string} path @param {unknown} error */
   function openFailed(path, error) {
@@ -1041,10 +1051,11 @@ export async function mount(container, ctx, args) {
     }
 
     if (fs) {
-      isDirty = false; // a change during the save sets it again
       try {
+        if (!(await file.mayWrite(path))) return;
+        isDirty = false; // a change during the save sets it again
         board.metadata.modified = Date.now();
-        await fs.writeFile(path, serializeBoard(board));
+        await file.write(path, serializeBoard(board));
       } catch (error) {
         ctx.log.warn('Could not save the file', error);
         updateStatus(true);

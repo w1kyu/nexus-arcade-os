@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument, readUtf8 } from '../../ui/document.js';
+import { checkDocument, followFile, readUtf8 } from '../../ui/document.js';
 import { escapeHtml, h, icon } from '../../ui/dom.js';
 import { sanitizeHtml } from '../../ui/markdown.js';
 import { openMenu } from '../../ui/menu.js';
@@ -72,13 +72,23 @@ export async function mount(container, ctx, args) {
   // Initialize document
   let doc = createDocument(t('app.untitled', 'Untitled Document'));
 
+  const file = followFile(ctx, {
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: () => updateStatus(true),
+    reload: (path) => openPath(path),
+  });
+
   /**
    * Reads a file into a document. Its HTML is sanitized: a file must not run scripts here.
    * @param {string} path
    */
   async function readDocument(path) {
-    const data = await readUtf8(await fs.readFile(path, { as: 'blob' }));
-    if (data === null) throw new Error('Not UTF-8 text');
+    const data = await file.read(path);
     const name = path.split('/').pop() ?? '';
     /** @type {import('./model.js').DocumentData} */
     let read;
@@ -1120,6 +1130,7 @@ export async function mount(container, ctx, args) {
       try {
         let serialized = '';
         const format = formatOf(path);
+        if (!(await file.mayWrite(path))) return;
         const html = format === 'html' ? await toHtml() : '';
         if (html === null) return;
         isDirty = false; // a change during the save sets it again
@@ -1134,7 +1145,7 @@ export async function mount(container, ctx, args) {
           doc.metadata.modified = Date.now();
           serialized = serializeDocument(doc);
         }
-        await fs.writeFile(path, serialized);
+        await file.write(path, serialized);
       } catch (error) {
         ctx.log.warn('Could not save the file', error);
         updateStatus(true);

@@ -63,6 +63,7 @@
   },
   "dialog": {
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
+    "confirmChanged": "„{name}“ wurde in einem anderen Fenster geändert. Diese Version ersetzen?",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",
     "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
     "editText": "Text bearbeiten",

@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument, readUtf8 } from '../../ui/document.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
@@ -74,10 +74,20 @@ export async function mount(container, ctx, args) {
   const redoStack = [];
   const MAX_HISTORY = 100;
 
+  const file = followFile(ctx, {
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: () => updateStatus(true),
+    reload: (path) => openPath(path),
+  });
+
   /** @param {string} path */
   async function readMap(path) {
-    const data = await readUtf8(await fs.readFile(path, { as: 'blob' }));
-    if (data === null) throw new Error('Not UTF-8 text');
+    const data = await file.read(path);
     if (!/\.md$/i.test(path)) return parseMindmap(checkDocument(data, 'root'));
     const root = importFromMarkdown(data);
     return { ...createMindmap(root.text), root };
@@ -801,11 +811,12 @@ export async function mount(container, ctx, args) {
     }
 
     if (fs) {
-      isDirty = false; // a change during the save sets it again
       try {
+        if (!(await file.mayWrite(path))) return;
+        isDirty = false; // a change during the save sets it again
         mapData.metadata.modified = Date.now();
         const content = /\.md$/i.test(path) ? exportToMarkdown(mapData.root) : serializeMindmap(mapData);
-        await fs.writeFile(path, content);
+        await file.write(path, content);
       } catch (error) {
         ctx.log.warn('Could not save the file', error);
         updateStatus(true);

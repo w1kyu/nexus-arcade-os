@@ -45,6 +45,7 @@
     "importMd": "Import Markdown Outline",
     "pasteMd": "Paste markdown outline (# or - bullets):",
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
+    "confirmChanged": "“{name}” was changed in another window. Replace that version with yours?",
     "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed.",
     "saveFailed": "“{name}” could not be saved.",
     "tasks": "Tasks extracted from selected branch:",

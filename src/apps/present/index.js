@@ -3,7 +3,7 @@ import { h, icon } from '../../ui/dom.js';
 import { renderMarkdown } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
 import { resolvePath } from '../../ui/paths.js';
-import { checkDocument, readUtf8 } from '../../ui/document.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import {
   createPresentDoc,
   generateStandaloneHtml,
@@ -71,6 +71,17 @@ export async function mount(container, ctx, args) {
     // The session keeps the unsaved work for the next start.
     if (isDirty) ctx.window?.stateChanged();
   }
+
+  const file = followFile(ctx, {
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: () => updateStatus(true),
+    reload: (path) => loadFile(path),
+  });
 
   /** Asks before unsaved changes are lost. */
   const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
@@ -525,10 +536,11 @@ export async function mount(container, ctx, args) {
     const path =
       currentPath ?? (await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'presentation'}.npresent` }));
     if (!path) return;
-    isDirty = false; // a change during the save sets it again
     try {
+      if (!(await file.mayWrite(path))) return;
+      isDirty = false; // a change during the save sets it again
       // A Markdown file stays Markdown (theme and ratio are only kept in .npresent files).
-      await fs.writeFile(path, /\.(md|markdown)$/i.test(path) ? doc.source : serializePresentDoc(doc));
+      await file.write(path, /\.(md|markdown)$/i.test(path) ? doc.source : serializePresentDoc(doc));
     } catch (error) {
       ctx.log.warn('Could not save the file', error);
       updateStatus(true);
@@ -542,8 +554,7 @@ export async function mount(container, ctx, args) {
 
   async function loadFile(filePath) {
     try {
-      const content = await readUtf8(await fs.readFile(filePath, { as: 'blob' }));
-      if (content === null) throw new Error('Not UTF-8 text');
+      const content = await file.read(filePath);
       doc = parsePresentDoc(/\.(md|markdown)$/i.test(filePath) ? content : checkDocument(content, 'source'));
       currentPath = filePath;
       textarea.value = doc.source;

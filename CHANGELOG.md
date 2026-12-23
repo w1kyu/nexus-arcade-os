@@ -392,6 +392,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: Ctrl+S, Ctrl+F and Ctrl+Z also work when a button or the title has the focus. Before, they worked only with the caret in the page.
 - Write: umlauts and emoji in an exported or newly saved HTML file are correct in a browser. Before, the file did not name its charset.
 - Write, Whiteboard, Mind Map: Open… shows the file dialog. Before, you had to type the path of the file.
+- Write, Whiteboard, Mind Map, Present: a window follows its file. A rename of the file or its folder keeps the connection, a change from another window appears, and Save asks before it replaces such a change. Before, the older window silently replaced the newer text, and a renamed file came back under its old name.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

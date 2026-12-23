@@ -41,7 +41,7 @@ export async function mount(container, ctx, args) {
   );
   let isDirty = false;
   let isSpellcheck = true;
-  let isOutlineOpen = true;
+  let isOutlineOpen = !globalThis.matchMedia?.('(max-width: 600px)').matches; // no room for both on a phone
   let isFindOpen = false;
   let currentZoom = 1;
   let currentFindIndex = -1;
@@ -673,7 +673,7 @@ export async function mount(container, ctx, args) {
   const outlineList = h('ul', { class: 'nx-write-outline-list' });
   const sidebar = h(
     'div',
-    { class: 'nx-write-sidebar' },
+    { class: `nx-write-sidebar${isOutlineOpen ? '' : ' collapsed'}` },
     h(
       'div',
       { class: 'nx-write-sidebar-header' },

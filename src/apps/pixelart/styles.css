@@ -246,3 +246,9 @@
   color: var(--text-1);
   text-shadow: 0 1px 2px var(--shadow-ink);
 }
+
+@media (max-width: 600px) {
+  .nx-pixelart-tools {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

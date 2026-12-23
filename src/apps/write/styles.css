@@ -528,3 +528,24 @@
 .nx-write-find-field {
   width: 160px;
 }
+
+/* A phone: the tools stay in one row that scrolls sideways, the text uses the width there is (paper is twice as wide). */
+@media screen and (max-width: 600px) {
+  .nx-write-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    & > * {
+      flex: none;
+    }
+  }
+
+  .nx-write-viewport {
+    padding: 12px;
+  }
+
+  .nx-write-page:is(.portrait, .landscape):is(.size-a4, .size-letter) {
+    width: 100%;
+    min-height: 100%;
+    padding: 20px 16px;
+  }
+}

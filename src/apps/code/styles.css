@@ -278,6 +278,10 @@
   border-left: 1px solid var(--border);
 }
 
+.nx-code-editor-pane[hidden] {
+  display: none;
+}
+
 .nx-code-editor-host {
   flex: 1;
   height: 100%;
@@ -361,6 +365,7 @@
   font-size: var(--text-xs);
   font-family: var(--font-mono);
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .nx-code-status-group {
@@ -412,4 +417,21 @@
 .nx-code-modal-item.active {
   background: var(--accent);
   color: var(--accent-contrast);
+}
+
+@media (max-width: 600px) {
+  .nx-code-main {
+    display: grid;
+    grid-template: minmax(0, 2fr) minmax(0, 3fr) / auto minmax(0, 1fr);
+  }
+
+  .nx-code-activity-bar {
+    grid-row: 1 / -1;
+  }
+
+  .nx-code-sidebar {
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
 }

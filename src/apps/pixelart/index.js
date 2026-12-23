@@ -134,7 +134,7 @@ export async function mount(container, ctx, args) {
   viewport.appendChild(canvasContainer);
 
   // Left Sidebar
-  const sidebar = h('aside', { class: 'nx-pixelart-sidebar' });
+  const sidebar = h('aside', { class: 'nx-pixelart-sidebar nx-side-panel' });
 
   // Tool buttons
   const toolButtons = {
@@ -1050,7 +1050,7 @@ export async function mount(container, ctx, args) {
   (container.closest('.nx-window') ?? container).addEventListener('keydown', handleKeyDown, { signal: ctx.signal });
 
   // ─── Assembly & Initial Render ───────────────────────────────────────────
-  const workspace = h('div', { class: 'nx-pixelart-workspace' }, [sidebar, viewport]);
+  const workspace = h('div', { class: 'nx-pixelart-workspace nx-side-split' }, [sidebar, viewport]);
   root.append(toolbar, workspace, timeline);
   container.appendChild(root);
 

@@ -304,14 +304,14 @@ export async function mount(container, ctx, args) {
   const engineToolbar = renderVisualizerControls(engine, { locale: () => ctx.i18n.locale });
 
   // Main canvas wrap & SVG
-  const main = h('div', { class: 'nx-graphlab-main' });
+  const main = h('div', { class: 'nx-graphlab-main nx-side-split' });
   const canvasWrap = h('div', { class: 'nx-graphlab-canvas-wrap' });
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'nx-graphlab-svg');
   canvasWrap.append(svg);
 
   // Sidebar info & pseudocode
-  const sidebar = h('div', { class: 'nx-graphlab-sidebar' });
+  const sidebar = h('div', { class: 'nx-graphlab-sidebar nx-side-panel' });
   const infoPanel = h('div', { class: 'nx-graphlab-info' });
   infoPanel.append(h('h4', {}, t('info.title')));
   const infoContent = h('div');

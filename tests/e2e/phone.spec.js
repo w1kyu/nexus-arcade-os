@@ -242,3 +242,32 @@ test('Calendar: the event editor uses the whole width and no field is cut', asyn
   await editor.locator('button').first().tap(); // close
   await expect(editor).toBeHidden();
 });
+
+test('a side panel does not squeeze the main area of an app', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startNexus(page);
+  for (const [id, main] of [
+    ['automata', '.nx-automata-canvas-wrap'],
+    ['circuits', '.nx-circuits-canvas-wrap'],
+    ['code', '.nx-code-editor-pane'],
+    ['datastructures', '.nx-ds-view-pane'],
+    ['devtools', '.nx-tool-pane'],
+    ['focus', '.nx-focus-timer-layout > *'],
+    ['graphlab', '.nx-graphlab-canvas-wrap'],
+    ['griddefense', '.nx-gd-viewport'],
+    ['paint', '.nx-paint-viewport'],
+    ['pathfinding', '.nx-pathfinding-grid-wrap'],
+    ['pixelart', '.nx-pixelart-workspace > :last-child'],
+    ['present', '.nx-present-stage'],
+    ['sorting', '.nx-sorting-canvas-wrap'],
+    ['turing', '.nx-turing-tape-pane'],
+    ['write', '.nx-write-page'],
+  ]) {
+    const win = await openApp(page, `nexus.${id}`);
+    const box = await win.locator(main).filter({ visible: true }).first().boundingBox();
+    expect.soft(box?.width, id).toBeGreaterThan(320);
+    expect.soft(box?.height, id).toBeGreaterThan(110);
+    expect.soft(box?.x, id).toBeGreaterThanOrEqual(0);
+  }
+});

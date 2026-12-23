@@ -139,12 +139,12 @@ export async function mount(container, ctx) {
   const engineToolbar = renderVisualizerControls(engine, { locale: () => ctx.i18n.locale });
 
   // Main Panes
-  const main = h('div', { class: 'nx-turing-main' });
+  const main = h('div', { class: 'nx-turing-main nx-side-split' });
   const tapePane = h('div', { class: 'nx-turing-tape-pane' });
   const tapeTrack = h('div', { class: 'nx-tape-track' });
   tapePane.append(tapeTrack);
 
-  const sidebar = h('div', { class: 'nx-turing-sidebar' });
+  const sidebar = h('div', { class: 'nx-turing-sidebar nx-side-panel' });
   const infoPanel = h('div', { class: 'nx-cs-pseudo-panel', style: 'padding:12px;' });
   infoPanel.append(h('h4', { style: 'margin:0 0 8px 0;color:var(--accent)' }, t('info.title')));
   const infoContent = h('div');

@@ -117,9 +117,9 @@ export async function mount(container, ctx) {
   const ctx2d = canvas.getContext('2d');
 
   // Sidebar for Selected Tower Info
-  const sidebar = h('div', { class: 'nx-gd-sidebar' });
+  const sidebar = h('div', { class: 'nx-gd-sidebar nx-side-panel' });
   const viewport = h('div', { class: 'nx-gd-viewport' }, canvas);
-  const main = h('div', { class: 'nx-gd-main' }, viewport, sidebar);
+  const main = h('div', { class: 'nx-gd-main nx-side-split' }, viewport, sidebar);
 
   // Bottom Build Bar
   const buildBar = h('div', { class: 'nx-gd-build-bar' });

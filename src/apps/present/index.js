@@ -149,7 +149,7 @@ export async function mount(container, ctx, args) {
   }
 
   // ─── Left Panel: Markdown Editor ─────────────────────────────────────────
-  const editorPanel = h('div', { class: 'nx-present-editor-panel' });
+  const editorPanel = h('div', { class: 'nx-present-editor-panel nx-side-panel' });
   const editorHeader = h('div', { class: 'nx-present-editor-header' }, [
     h('span', {}, 'Markdown Slides (use --- for new slide)'),
     h('span', {}, `${parsedSlides.length} slides`),
@@ -597,7 +597,7 @@ export async function mount(container, ctx, args) {
   // ─── Assembly & Initial Refresh ──────────────────────────────────────────
   const root = h('div', { class: 'nx-present' }, [
     toolbar,
-    h('div', { class: 'nx-present-workspace' }, [editorPanel, previewPanel]),
+    h('div', { class: 'nx-present-workspace nx-side-split' }, [editorPanel, previewPanel]),
   ]);
   container.appendChild(root);
 

@@ -633,6 +633,25 @@
   }
 }
 
+/* ── Main area with a side panel: on a phone the panel goes below or above, at full width ──── */
+@media (max-width: 600px) {
+  .nx-side-split {
+    flex-direction: column;
+    & > * {
+      min-height: 0;
+    }
+  }
+
+  .nx-side-split > .nx-side-panel {
+    flex: none;
+    width: auto;
+    min-width: 0;
+    max-height: 35%;
+    border-inline: 0;
+    border-block: 1px solid var(--border);
+  }
+}
+
 /* ── Glass, icons, utilities ───────────────────────────────────────────────────────────── */
 .nx-glass {
   background: var(--glass);

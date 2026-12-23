@@ -131,8 +131,8 @@
     10px -10px,
     -10px 0px;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
   padding: 40px;
   cursor: crosshair;
   position: relative;
@@ -254,4 +254,31 @@
   display: flex;
   align-items: center;
   gap: 16px;
+}
+
+@media (max-width: 600px) {
+  .nx-paint-props-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    & > * {
+      flex: none;
+    }
+  }
+
+  .nx-paint-body {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr);
+  }
+
+  .nx-paint-viewport {
+    padding: 12px;
+  }
+
+  .nx-paint-layers-panel {
+    grid-column: 1 / -1;
+    width: auto;
+    max-height: 150px;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
 }

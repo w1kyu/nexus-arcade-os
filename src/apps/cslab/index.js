@@ -146,12 +146,16 @@ export async function mount(container, ctx) {
   // Completed syllabus topics
   /** @type {Set<string>} */
   const completedTopics = new Set();
-  try {
-    const raw = localStorage.getItem('nexus_cslab_syllabus');
-    if (raw) JSON.parse(raw).forEach((id) => completedTopics.add(id));
-  } catch {
-    // Ignore storage errors
+  function loadTopics() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('nexus_cslab_syllabus') ?? '[]');
+      completedTopics.clear();
+      for (const id of saved) completedTopics.add(id);
+    } catch {
+      // Ignore storage errors
+    }
   }
+  loadTopics();
 
   const root = h('div', { class: 'nx-cslab-app' });
 
@@ -250,6 +254,7 @@ export async function mount(container, ctx) {
       checked: isChecked,
     });
     cb.addEventListener('change', () => {
+      loadTopics(); // another window may have ticked some
       if (cb.checked) {
         completedTopics.add(item.id);
       } else {

@@ -66,6 +66,60 @@ describe('records changed elsewhere', () => {
     expect((await events.get('e1')).location).toBe('Room 5');
   });
 
+  it('Arcade Hub keeps the favorites that another window added', async () => {
+    await system.lifecycle.launch('nexus.arcade');
+    const star = await vi.waitFor(() => {
+      const el = host.querySelector('.nx-card-favorite');
+      if (!el) throw new Error('no games shown');
+      return /** @type {HTMLElement} */ (el);
+    });
+    await ctx.storage.kv.set('arcade_favorites', ['nexus.pong']);
+    star.click();
+    await vi.waitFor(async () =>
+      expect(await ctx.storage.kv.get('arcade_favorites')).toEqual(['nexus.pong', 'nexus.snake']),
+    );
+    star.click();
+    await vi.waitFor(async () => expect(await ctx.storage.kv.get('arcade_favorites')).toEqual(['nexus.pong']));
+  });
+
+  it('the search keeps what another tab learned about the picked results', async () => {
+    const store = system.kv('system:search');
+    await store.set('usage', { 'app:other': { count: 3, last: 1 } });
+    system.bus.emit('storage:kv-changed', { scope: 'system:search', key: 'usage', remote: true });
+    await new Promise((r) => setTimeout(r, 100));
+    await system.search.recordUse('app:here');
+    await vi.waitFor(async () => expect(await store.get('usage')).toHaveProperty('app:here'), { timeout: 3000 });
+    expect(await store.get('usage')).toHaveProperty('app:other');
+  });
+
+  it('CS Lab keeps the topics that another window ticked', async () => {
+    const saved = () => JSON.parse(localStorage.getItem('nexus_cslab_syllabus') ?? '[]');
+    await system.lifecycle.launch('nexus.cslab');
+    const box = /** @type {HTMLInputElement} */ (host.querySelector('.nx-checklist-item input'));
+    localStorage.setItem('nexus_cslab_syllabus', '["from-the-other-window"]');
+    box.click();
+    expect(saved()).toHaveLength(2);
+    box.click();
+    expect(saved()).toEqual(['from-the-other-window']);
+    localStorage.removeItem('nexus_cslab_syllabus');
+  });
+
+  it('Flashcards counts the cards studied in another window for the daily limit', async () => {
+    await system.lifecycle.launch('nexus.flashcards');
+    const press = (label) =>
+      vi.waitFor(() => {
+        const el = [...host.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(label));
+        if (!el) throw new Error(`no button ${label}`);
+        el.click();
+      });
+    const { formatLocalDate } = await import('../../src/ui/dates.js');
+    await press('Start Review');
+    await ctx.storage.kv.set('studied', { date: formatLocalDate(), new: 7, review: 2 });
+    await press('Flip');
+    await press('Good');
+    await vi.waitFor(async () => expect(await ctx.storage.kv.get('studied')).toMatchObject({ new: 8, review: 2 }));
+  });
+
   it.each([
     ['nexus.tasks', 'tasks', { id: 't9', title: 'New', tags: [], subtasks: [], projectId: 'inbox', priority: 4 }],
     ['nexus.calendar', 'events', { id: 'e9', calendarId: 'personal', title: 'New', startDate: '2026-05-05' }],

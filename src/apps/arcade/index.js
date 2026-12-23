@@ -438,7 +438,8 @@ export async function mount(container, ctx) {
 
       favBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
-        if (favorites.has(g.id)) {
+        const add = !favorites.has(g.id);
+        if (!add) {
           favorites.delete(g.id);
           favBtn.textContent = '☆';
           favBtn.classList.remove('favorited');
@@ -448,7 +449,13 @@ export async function mount(container, ctx) {
           favBtn.classList.add('favorited');
         }
         if (ctx.storage?.kv) {
-          await ctx.storage.kv.set('arcade_favorites', [...favorites]);
+          const saved = await ctx.storage.kv.update('arcade_favorites', (stored) => {
+            const next = new Set(Array.isArray(stored) ? stored : []); // another window may have changed it
+            if (add) next.add(g.id);
+            else next.delete(g.id);
+            return [...next];
+          });
+          favorites = new Set(saved);
         }
         if (activeFilter === 'favorites') renderGameGrid();
       });

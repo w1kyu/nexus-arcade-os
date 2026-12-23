@@ -126,27 +126,29 @@ export async function mount(container, ctx, args = {}) {
   let typedAnswer = '';
   /** @type {{ card: Flashcard, side: number, prevFSRS: import('./fsrs.js').FSRSCardData } | null} */
   let lastUndo = null;
-  /** How many new cards and reviews were rated on `date`, for the daily limits. */
-  let studied = { date: '', new: 0, review: 0 };
 
-  function studiedToday() {
+  /**
+   * How many new cards and reviews were rated today, for the daily limits. Every window counts in this record.
+   * @typedef {{ date: string, new: number, review: number }} Studied
+   * @param {Studied | undefined} saved @returns {Studied}
+   */
+  function today(saved) {
     const date = formatLocalDate();
-    if (studied.date !== date) studied = { date, new: 0, review: 0 };
-    return studied;
+    return saved?.date === date ? saved : { date, new: 0, review: 0 };
   }
 
   /** @param {import('./fsrs.js').CardState} state  before the rating @param {1 | -1} by */
   function countStudied(state, by) {
     if (state !== 'new' && state !== 'review') return; // learning steps have no limit
-    const today = studiedToday();
-    today[state] = Math.max(0, today[state] + by);
-    void ctx.storage.kv.set('studied', today);
+    void ctx.storage.kv.update('studied', (saved) => {
+      const count = today(saved);
+      return { ...count, [state]: Math.max(0, count[state] + by) };
+    });
   }
 
   async function loadData() {
     decks = await decksCol.all();
     cards = await cardsCol.all();
-    studied = await ctx.storage.kv.get('studied', studied);
 
     if (!decks.length) {
       await addDeck('Informatik::Betriebssysteme');
@@ -367,7 +369,8 @@ export async function mount(container, ctx, args = {}) {
     main.append(toolbar, content);
   }
 
-  function startStudySession(cram = false) {
+  async function startStudySession(cram = false) {
+    const count = today(await ctx.storage.kv.get('studied'));
     const curDeck = decks.find((d) => d.id === selectedDeckId) || decks[0];
     const deckCards = cards.filter((c) => c.deckId === curDeck.id);
     const now = Date.now();
@@ -375,10 +378,9 @@ export async function mount(container, ctx, args = {}) {
     studyQueue = deckCards.flatMap((card) => cardSides(card).map((side) => ({ card, side })));
     let isLimited = false;
     if (!cram) {
-      const today = studiedToday();
       const left = {
-        new: Number(ctx.settings.get('dailyNewLimit')) - today.new,
-        review: Number(ctx.settings.get('dailyReviewLimit')) - today.review,
+        new: Number(ctx.settings.get('dailyNewLimit')) - count.new,
+        review: Number(ctx.settings.get('dailyReviewLimit')) - count.review,
       };
       studyQueue = studyQueue.filter(({ card, side }) => {
         const { state, due } = getSchedule(card, side);
@@ -732,7 +734,7 @@ export async function mount(container, ctx, args = {}) {
   async function onIntent({ path, data }) {
     if (path) await openCards(path);
     else if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'study' && !isStudying) {
-      startStudySession(false);
+      await startStudySession(false);
     }
     const name = /** @type {{ deckName?: string } | undefined} */ (data)?.deckName?.toLowerCase();
     const deck = name && decks.find((d) => [d.name, d.name.split('::').at(-1)].some((n) => n?.toLowerCase() === name));

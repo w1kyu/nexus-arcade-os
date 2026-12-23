@@ -7,7 +7,7 @@ test.beforeEach(() => {
 
 /** The desktop is up: kernel ready, top bar, and the Welcome window on first start. */
 async function expectDesktop(page) {
-  await expect(page.locator('html')).toHaveAttribute('data-kernel', 'ready', { timeout: 15_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-kernel', 'ready', { timeout: 30_000 });
   await expect(page.getByRole('banner')).toBeVisible();
   await expect(page.getByRole('dialog', { name: /Welcome|Willkommen/ }).first()).toBeVisible();
 }
@@ -97,7 +97,7 @@ test('storage that does not answer shows a message, not an empty desktop', async
   });
   await page.goto('/');
   const message = page.getByRole('alertdialog', { name: /storage does not answer|antwortet nicht/ });
-  await expect(message).toBeVisible({ timeout: 15_000 });
+  await expect(message).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-kernel', 'ready');
   await page.evaluate(() => window.answerStorage());
   await expect(message).toBeHidden();

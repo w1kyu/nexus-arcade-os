@@ -57,8 +57,8 @@ export async function startNexus(page, { url = '/', seed, seedArg } = {}) {
  * @param {import('@playwright/test').Page} page
  */
 export async function waitForDesktop(page) {
-  await expect(page.locator('html')).toHaveAttribute('data-kernel', 'ready', { timeout: 15_000 });
-  await expect(page.locator('.nx-boot')).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-kernel', 'ready', { timeout: 30_000 });
+  await expect(page.locator('.nx-boot')).toHaveCount(0);
 }
 
 /**

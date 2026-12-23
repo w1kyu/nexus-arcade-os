@@ -108,6 +108,7 @@ export class PongGame {
     this.loop = new GameLoop({
       update: (dt) => this.update(dt),
       render: (_alpha) => this.render(),
+      input: this.input,
     });
     this.loop.start();
   }

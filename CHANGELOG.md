@@ -110,6 +110,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Security: a plugin can no longer create folders in places that only Nexus may change.
 - Uninstalling a plugin also deletes its reminders. Before, they kept ringing, and nothing could stop them.
 - Starting an app that is open already shows its window when it is minimized or on another workspace. Before, sometimes nothing happened. A second file that you open while the app still starts is opened, too.
+- Blockfall, Breakout, Snake, Pong, Drifter, Glide and Invaders: Resume goes on with the game, and one key press acts once. Before, the pause screen came back at once, and one press of Space dropped every Blockfall piece.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -117,6 +117,7 @@ export class BlockfallGame {
     this.loop = new GameLoop({
       update: (dt) => this.update(dt),
       render: (alpha) => this.render(alpha),
+      input: this.input,
     });
     this.loop.start();
 

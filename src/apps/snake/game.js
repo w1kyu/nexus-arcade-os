@@ -98,6 +98,7 @@ export class SnakeGame {
     this.loop = new GameLoop({
       update: (dt) => this.update(dt),
       render: (alpha) => this.render(alpha),
+      input: this.input,
       focusTarget: container,
     });
 
@@ -182,10 +183,7 @@ export class SnakeGame {
    * @param {number} dt Delta time in seconds
    */
   update(dt) {
-    if (this.gameOver) {
-      this.input.update();
-      return;
-    }
+    if (this.gameOver) return;
 
     this.elapsedTime += dt;
     this.particles.update(dt);
@@ -271,8 +269,6 @@ export class SnakeGame {
       this.tickTimer -= tickInterval;
       this._step();
     }
-
-    this.input.update();
   }
 
   /**

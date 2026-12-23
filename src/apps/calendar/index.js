@@ -1455,7 +1455,8 @@ export async function mount(container, ctx, args = {}) {
     calendars = await calendarsCol.all();
     events = await eventsCol.all();
     renderSidebar();
-    renderMain();
+    // Not the header: it holds the quick-add and search boxes, and text typed there would be lost.
+    renderViewBody(/** @type {HTMLElement} */ (mainEl.querySelector('.nx-cal-body')));
     const occ = state.selectedOccurrence;
     if (occ?.kind !== 'event' || formTouched || inspectorEl.contains(document.activeElement)) return;
     const fresh = expandEventsInRange(

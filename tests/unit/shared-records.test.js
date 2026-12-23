@@ -65,4 +65,24 @@ describe('records changed elsewhere', () => {
     await new Promise((r) => setTimeout(r, 100));
     expect((await events.get('e1')).location).toBe('Room 5');
   });
+
+  it.each([
+    ['nexus.tasks', 'tasks', { id: 't9', title: 'New', tags: [], subtasks: [], projectId: 'inbox', priority: 4 }],
+    ['nexus.calendar', 'events', { id: 'e9', calendarId: 'personal', title: 'New', startDate: '2026-05-05' }],
+  ])('%s leaves the text and the focus in the quick-add box', async (app, name, record) => {
+    await system.lifecycle.launch(app, { focusDate: '2026-05-05' });
+    const quick = /** @type {HTMLInputElement} */ (
+      await vi.waitFor(() => {
+        const el = host.querySelector('.nx-tasks-quickadd input, .nx-cal-quick-input');
+        if (!el) throw new Error('no quick-add box');
+        return el;
+      })
+    );
+    quick.focus();
+    quick.value = 'half a sen';
+    await ctx.storage.collection(name).put({ endDate: '2026-05-05', exdates: [], overrides: {}, ...record });
+    await vi.waitFor(() => expect(host.querySelector('main')?.textContent).toContain('New'));
+    expect(quick.isConnected).toBe(true);
+    expect(document.activeElement).toBe(quick);
+  });
 });

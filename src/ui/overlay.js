@@ -28,7 +28,8 @@ export function trapFocus(root) {
     }
     const first = items[0];
     const last = /** @type {HTMLElement} */ (items.at(-1));
-    if (e.shiftKey && document.activeElement === first) {
+    // A panel that opens with the focus on itself: Shift+Tab would leave it.
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === root)) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && document.activeElement === last) {

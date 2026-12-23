@@ -17,7 +17,12 @@ afterEach(async () => {
   document.body.innerHTML = '';
 });
 
-async function boot({ engine = createIdbEngine(), manifests = [testApp], languages = ['en'] } = {}) {
+async function boot({
+  engine = createIdbEngine(),
+  manifests = [testApp],
+  languages = ['en'],
+  whenLeader = (fn) => fn(),
+} = {}) {
   const root = document.createElement('div');
   document.body.append(root);
   /** @type {any} */
@@ -30,7 +35,7 @@ async function boot({ engine = createIdbEngine(), manifests = [testApp], languag
     manifests,
     host,
     engine,
-    whenLeader: (fn) => fn(),
+    whenLeader,
     searchBackend: mainThreadBackend(),
     languages,
     AudioContextImpl: null,
@@ -66,6 +71,30 @@ describe('system boot', () => {
     expect(second.system.profile.id).toBe(id);
     // The log survived the restart.
     expect(second.system.logger.entries().filter((e) => e.message.startsWith('Ready:')).length).toBe(2);
+  });
+
+  it('fires the reminders of every open profile, not only of the tab that came first', async () => {
+    /** Two tabs share the browser's locks: a second request for a held name waits. */
+    const held = new Set();
+    vi.stubGlobal('navigator', {
+      languages: ['en'],
+      locks: {
+        request(/** @type {string} */ name, /** @type {() => void} */ fn) {
+          if (!held.has(name)) fn();
+          held.add(name);
+        },
+      },
+    });
+    try {
+      const one = await boot({ whenLeader: null });
+      const other = await one.system.profiles.create({ name: 'Other' });
+      await one.system.systemDb.put('system-kv', other.id, 'lastProfile');
+      const two = await boot({ whenLeader: null });
+      expect(two.system.profile.id).not.toBe(one.system.profile.id);
+      await waitFor(() => expect([one, two].map((t) => t.system.scheduler.isLeader)).toEqual([true, true]));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

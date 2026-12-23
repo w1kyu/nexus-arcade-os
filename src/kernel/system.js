@@ -14,7 +14,7 @@ import { createI18n, detectLocale } from '../services/i18n/i18n.js';
 import { createNotifications, NOTIFICATIONS_STORE_SCHEMA } from '../services/notifications/notifications.js';
 import { createPermissions } from '../services/permissions/permissions.js';
 import { createProfiles, profileDbName, PROFILES_STORE_SCHEMA } from '../services/profiles/profiles.js';
-import { createScheduler, JOBS_STORE_SCHEMA } from '../services/scheduler/scheduler.js';
+import { createScheduler, JOBS_STORE_SCHEMA, webLocksLeader } from '../services/scheduler/scheduler.js';
 import { createSearch } from '../services/search/search.js';
 import { connectSearchSources } from '../services/search/sources.js';
 import { createSettings, SETTINGS_STORE_SCHEMA } from '../services/settings/settings.js';
@@ -427,7 +427,8 @@ async function openProfile(options, k, profile) {
     bus,
     log: logger.child('scheduler'),
     notifications,
-    whenLeader: options.whenLeader,
+    // One leader per profile: a tab only knows the jobs of its own.
+    whenLeader: options.whenLeader ?? webLocksLeader(`nexus-scheduler:${profileDbName(profile.id)}`),
   });
   const network = createNetworkLog({ bus });
   const ai = createAi({

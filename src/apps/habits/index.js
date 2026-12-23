@@ -1,7 +1,7 @@
 // @ts-check
 // Nexus Habits: habit tracking, streak counters, 52-week heatmaps, rest days,
 // and quick check-ins from widget, command palette, and terminal.
-import { formatLocalDate } from '../../ui/dates.js';
+import { formatLocalDate, onNewDay } from '../../ui/dates.js';
 import { button, h, icon, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import { computeHabitStreaks, generateHabitHeatmap } from './model.js';
@@ -508,6 +508,7 @@ export async function mount(root, ctx, args = {}) {
 
   habitsCol.onChange(() => void render());
   logsCol.onChange(() => void render());
+  onNewDay(ctx, () => void render());
   // Earlier versions stored the time of a reminder but never set it.
   for (const habit of await habitsCol.all()) {
     if (habit.reminderTime && !habit.schedulerJobId) await habitsCol.put(await withReminder(habit));

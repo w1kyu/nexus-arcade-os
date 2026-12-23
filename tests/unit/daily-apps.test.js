@@ -254,3 +254,71 @@ describe('Focus', () => {
     await vi.waitFor(async () => expect(await minutes()).toEqual([25]));
   });
 });
+
+describe('A window that stays open past midnight', () => {
+  beforeEach(() =>
+    vi.useFakeTimers({
+      toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'],
+      now: new Date(2026, 2, 10, 23, 59, 30),
+    }),
+  );
+  afterEach(() => vi.useRealTimers());
+  const midnight = async () => {
+    await vi.advanceTimersByTimeAsync(1000); // the reload after the first records, still on the old day
+    for (let i = 0; i < 50; i++) await new Promise((done) => setImmediate(done));
+    await vi.advanceTimersByTimeAsync(60_000);
+  };
+
+  it('Calendar moves on to the new day and keeps the typed text', async () => {
+    await system.lifecycle.launch('nexus.calendar', { focusDate: '2026-03-10' });
+    button('Day').click();
+    host.querySelector('.nx-cal-quick-input').value = 'Lunch 13:00';
+    await midnight();
+    expect(host.querySelector('.nx-cal-mini-day.is-today').textContent).toBe('11');
+    expect(host.querySelector('.nx-cal-period-title').textContent).toContain('March 11');
+    expect(host.querySelector('.nx-cal-quick-input').value).toBe('Lunch 13:00');
+  });
+
+  it('Calendar stays on the day that the user opened', async () => {
+    await system.lifecycle.launch('nexus.calendar', { focusDate: '2026-03-20' });
+    button('Day').click();
+    await midnight();
+    expect(host.querySelector('.nx-cal-period-title').textContent).toContain('March 20');
+  });
+
+  it('Tasks moves a task of yesterday to Overdue', async () => {
+    await system.lifecycle.launch('nexus.tasks');
+    const overdue = () => host.querySelectorAll('.nx-tasks-nav-item')[3].textContent;
+    const before = overdue();
+    await midnight();
+    await vi.waitFor(() => expect(overdue()).not.toBe(before));
+  });
+
+  it('Habits checks in for the new day', async () => {
+    await system.lifecycle.launch('nexus.habits');
+    await ctx.storage
+      .collection('habits')
+      .put({ id: 'read', name: 'Read', freq: 'daily', color: 'blue', icon: 'book' });
+    await vi.waitFor(() => expect(button('Check in')).toBeTruthy());
+    button('Check in').click();
+    await vi.waitFor(() => expect(button('Check in')).toBeUndefined());
+    await midnight();
+    await vi.waitFor(() => expect(button('Check in')).toBeTruthy());
+    button('Check in').click();
+    await vi.waitFor(async () => expect((await all('logs')).map((l) => l.date)).toEqual(['2026-03-10', '2026-03-11']));
+  });
+
+  it('Journal dates an empty new entry with the new day, but keeps the date of a started one', async () => {
+    await system.lifecycle.launch('nexus.journal');
+    const date = () => host.querySelector('input[type="date"]').value;
+    expect(date()).toBe('2026-03-10');
+    await midnight();
+    await vi.waitFor(() => expect(date()).toBe('2026-03-11'));
+    const text = host.querySelector('textarea');
+    text.value = 'Late again';
+    text.dispatchEvent(new Event('input', { bubbles: true }));
+    vi.setSystemTime(new Date(2026, 2, 12, 0, 1));
+    await midnight();
+    expect(date()).toBe('2026-03-11');
+  });
+});

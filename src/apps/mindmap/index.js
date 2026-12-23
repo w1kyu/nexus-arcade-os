@@ -398,6 +398,7 @@ export async function mount(container, ctx, args) {
       mapData = parseMindmap(prev);
       titleInput.value = mapData.title;
       render();
+      updateStatus(true);
     }
   }
 
@@ -409,6 +410,7 @@ export async function mount(container, ctx, args) {
       mapData = parseMindmap(next);
       titleInput.value = mapData.title;
       render();
+      updateStatus(true);
     }
   }
 

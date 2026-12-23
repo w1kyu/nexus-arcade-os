@@ -42,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A window that you open, move or close right before a page reload is no longer forgotten. Before, the changes of the last 0.6 seconds were lost.
 - Pixel Art waits until an opened file is loaded. Before, a save right after the start could replace the file with an empty sprite.
 - Notes keeps the text of every note that could not be saved, shows the failure and asks before it closes. Before, a failed save was forgotten when you worked on the next note already.
+- Undo and Redo count as a change in Write, Whiteboard and Mind Map. Before, a document that you changed with Undo after the last save closed without a question, and the undone state was lost.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

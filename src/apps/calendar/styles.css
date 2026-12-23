@@ -448,7 +448,7 @@
 
 .nx-cal-field-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -466,6 +466,21 @@
   border-radius: 4px;
   background: color-mix(in srgb, var(--text-1) 5%, transparent);
   font-size: var(--text-xs);
+}
+
+/* A phone has no room for the calendar and the event editor side by side. */
+@media (max-width: 600px) {
+  .nx-cal {
+    position: relative;
+  }
+
+  .nx-cal-inspector {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    width: auto;
+    border-left: 0;
+  }
 }
 
 @media print {

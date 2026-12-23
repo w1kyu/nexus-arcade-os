@@ -224,3 +224,21 @@ test('Notes: there is room to read and write on a small phone', async ({ page })
   const bar = /** @type {{ y: number }} */ (await page.locator('.nx-mbar').boundingBox());
   expect(Math.min(box.y + box.height, bar.y) - box.y).toBeGreaterThan(120);
 });
+
+test('Calendar: the event editor uses the whole width and no field is cut', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.calendar');
+  await win.getByRole('button', { name: 'Add', exact: true }).tap();
+  const editor = win.locator('.nx-cal-inspector');
+  await expect(editor).toBeVisible();
+  const cut = await editor.evaluate((el) =>
+    [...el.querySelectorAll('input, select, textarea, button')]
+      .map((field) => field.getBoundingClientRect())
+      .filter((box) => box.width && (box.left < 0 || box.right > innerWidth)),
+  );
+  expect(cut).toEqual([]);
+  expect((await editor.boundingBox())?.width).toBeGreaterThan(370);
+  await editor.locator('button').first().tap(); // close
+  await expect(editor).toBeHidden();
+});

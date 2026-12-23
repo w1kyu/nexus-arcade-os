@@ -3,6 +3,7 @@
 // "On this day" historical recall, VFS photos, writing prompts, and AES-GCM password encryption.
 import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, icon, replace } from '../../ui/dom.js';
+import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { openModal } from '../../ui/overlay.js';
 import { renderMarkdownInto } from '../../ui/markdown.js';
@@ -19,6 +20,20 @@ import './styles.css';
 
 /** @typedef {import('./model.js').JournalEntry} JournalEntry */
 /** @typedef {import('./model.js').MoodLevel} MoodLevel */
+/** @typedef {Pick<JournalEntry, 'date' | 'title' | 'content' | 'mood'>} EntryText */
+
+/**
+ * The open editor.
+ * @typedef {object} Editor
+ * @property {string} draftId
+ * @property {string} id              of the entry that a save writes
+ * @property {JournalEntry | null} base  the entry as it was opened; null = a new entry
+ * @property {EntryText} text         what the editor shows
+ * @property {boolean} dirty
+ * @property {HTMLElement} el
+ */
+
+const SEAL_DELAY_MS = 800;
 
 /**
  * Terminal command handler: `journal [today | list | mood <1-5> | onthisday]`.
@@ -102,13 +117,6 @@ export const commands = {
  * @param {import('../../kernel/types').AppContext} ctx
  */
 export async function mount(root, ctx) {
-  const frame = createAppFrame({
-    label: ctx.i18n.t('appTitle'),
-    locale: () => ctx.i18n.locale,
-    sidebar: h('div'),
-    content: h('div'),
-    bare: true,
-  });
   const entriesCol = /** @type {import('../../kernel/types').Collection<JournalEntry>} */ (
     ctx.storage.collection('entries')
   );
@@ -118,41 +126,75 @@ export async function mount(root, ctx) {
   let activePassword = null;
   /** @type {string | null} */
   let selectedEntryId = null;
-  let isEditing = false;
+  /** The open editor. It outlives every render, so that typed text stays. @type {Editor | null} */
+  let editor = null;
+  let isProtected = false;
   let searchQuery = '';
+  let renders = 0;
+  const drafts = createDrafts(ctx);
+  // ctx.timers.setTimeout returns the function that cancels the timer.
+  let cancelSeal = /** @type {(() => void) | null} */ (null);
 
   const container = h('div', { class: 'nx-journal' });
   replace(root, container);
 
-  async function render() {
+  // Created once, so that the search box and the editor keep the focus and their text.
+  const toolbar = h('header', { class: 'nx-journal-toolbar' });
+  const searchInput = h('input', { type: 'text', class: 'nx-input', style: { width: '100%' } });
+  searchInput.addEventListener('input', () => {
+    searchQuery = searchInput.value;
+    render();
+  });
+  const list = h('div', { class: 'nx-journal-entries-list' });
+  const mainPane = h('main', { class: 'nx-journal-main' });
+  // App frame (phase 14.5): the sidebar becomes a sheet in narrow windows and on phones.
+  const frame = createAppFrame({
+    label: ctx.i18n.t('appTitle'),
+    locale: () => ctx.i18n.locale,
+    sidebar: h(
+      'aside',
+      { class: 'nx-journal-sidebar' },
+      h('div', { class: 'nx-journal-sidebar-search' }, searchInput),
+      list,
+    ),
+    content: mainPane,
+    bare: true,
+  });
+  const body = h('div', { class: 'nx-journal-body' }, frame.root);
+
+  /** Reads whether the journal has a password. */
+  async function loadSecurity() {
     /** @type {{ id: string, hasPassword?: boolean, passwordHash?: import('../../services/crypto.js').SecretHash } | null} */
     const secConfig = (await configCol.get('security')) ?? null;
-    const isEncrypted = Boolean(secConfig?.hasPassword && secConfig?.passwordHash);
+    isProtected = Boolean(secConfig?.hasPassword && secConfig?.passwordHash);
+    return secConfig;
+  }
+
+  /** The entry with its text decrypted. @param {JournalEntry} raw @returns {Promise<JournalEntry>} */
+  async function decrypted(raw) {
+    if (!raw.isEncrypted || !raw.encryptedPayload || !activePassword) return raw;
+    try {
+      return { ...raw, content: await ctx.crypto.decryptText(raw.encryptedPayload, activePassword) };
+    } catch {
+      return raw;
+    }
+  }
+
+  async function render() {
+    const run = ++renders;
+    const secConfig = await loadSecurity();
+    if (run !== renders) return; // a newer one runs, maybe for a journal that is locked now
 
     // If encrypted and locked, show lock screen
-    if (isEncrypted && !activePassword) {
-      renderLockScreen(secConfig);
+    if (isProtected && !activePassword) {
+      // Another browser tab has set the password: the text waits here, but not readable on the disk.
+      if (editor) void drafts.drop(editor.draftId);
+      if (!container.querySelector('.nx-journal-lock-screen')) renderLockScreen(secConfig);
       return;
     }
 
-    const rawEntries = await entriesCol.all();
-    /** @type {JournalEntry[]} */
-    const entries = [];
-
-    // Decrypt if needed
-    for (const raw of rawEntries) {
-      if (raw.isEncrypted && raw.encryptedPayload && activePassword) {
-        try {
-          const plain = await ctx.crypto.decryptText(raw.encryptedPayload, activePassword);
-          entries.push({ ...raw, content: plain });
-        } catch {
-          entries.push(raw);
-        }
-      } else {
-        entries.push(raw);
-      }
-    }
-
+    const entries = await Promise.all((await entriesCol.all()).map(decrypted));
+    if (run !== renders) return;
     entries.sort(byNewest);
 
     if (!selectedEntryId && entries.length > 0) {
@@ -161,10 +203,8 @@ export async function mount(root, ctx) {
 
     const selectedEntry = entries.find((e) => e.id === selectedEntryId) ?? entries[0] ?? null;
 
-    // Toolbar
-    const toolbar = h(
-      'header',
-      { class: 'nx-journal-toolbar' },
+    replace(
+      toolbar,
       h(
         'div',
         { class: 'nx-journal-toolbar-title' },
@@ -178,25 +218,18 @@ export async function mount(root, ctx) {
           label: ctx.i18n.t('newEntry'),
           icon: 'plus',
           variant: 'primary',
-          onClick: () => {
-            selectedEntryId = null;
-            isEditing = true;
-            render();
-          },
+          onClick: () => void newEntry(),
         }),
         button({
           label: ctx.i18n.t('moodStats'),
           icon: 'activity',
           onClick: () => showMoodStatsModal(entries),
         }),
-        isEncrypted
+        isProtected
           ? button({
               label: ctx.i18n.t('lockNow'),
               icon: 'lock',
-              onClick: () => {
-                activePassword = null;
-                render();
-              },
+              onClick: () => void lock(),
             })
           : button({
               label: ctx.i18n.t('enableEncryption'),
@@ -207,6 +240,7 @@ export async function mount(root, ctx) {
     );
 
     // Sidebar entries list
+    searchInput.placeholder = ctx.i18n.t('searchPlaceholder');
     const filteredEntries = searchQuery
       ? entries.filter(
           (e) =>
@@ -218,14 +252,14 @@ export async function mount(root, ctx) {
 
     const entryItems = filteredEntries.map((e) => {
       const m = MOOD_META[e.mood] || MOOD_META[3];
-      const isSelected = selectedEntry?.id === e.id && !isEditing;
+      const isSelected = selectedEntry?.id === e.id && !editor;
       return h(
         'div',
         {
           class: `nx-journal-entry-item${isSelected ? ' is-selected' : ''}`,
-          onclick: () => {
+          onclick: async () => {
+            if (!(await leaveEditor())) return;
             selectedEntryId = e.id;
-            isEditing = false;
             render();
           },
         },
@@ -234,40 +268,158 @@ export async function mount(root, ctx) {
         h('div', { class: 'nx-journal-entry-snippet', text: e.content ? e.content.slice(0, 60) : '...' }),
       );
     });
+    replace(list, ...entryItems);
 
-    const searchInput = h('input', {
-      type: 'text',
-      class: 'nx-input',
-      value: searchQuery,
-      placeholder: ctx.i18n.t('searchPlaceholder'),
-      style: { width: '100%' },
-    });
-    searchInput.addEventListener('input', (ev) => {
-      searchQuery = /** @type {HTMLInputElement} */ (ev.target).value;
-      render();
-    });
-
-    const sidebar = h(
-      'aside',
-      { class: 'nx-journal-sidebar' },
-      h('div', { class: 'nx-journal-sidebar-search' }, searchInput),
-      h('div', { class: 'nx-journal-entries-list' }, ...entryItems),
-    );
-
-    // Main Pane
-    const mainPane = h('main', { class: 'nx-journal-main' });
-
-    if (isEditing || !selectedEntry) {
-      renderEditor(mainPane, selectedEntry, isEncrypted);
+    // Main Pane. The empty editor of an empty journal becomes `editor` with the first change.
+    if (editor || !selectedEntry) {
+      const { el } = editor ?? createEditor(null);
+      if (mainPane.firstChild !== el) replace(mainPane, el);
     } else {
       renderViewer(mainPane, selectedEntry, entries);
     }
 
-    // App frame (phase 14.5): the sidebar becomes a sheet in narrow windows and on phones.
-    frame.setSidebar(sidebar);
-    frame.setContent(mainPane);
-    const body = h('div', { class: 'nx-journal-body' }, frame.root);
-    replace(container, toolbar, body);
+    if (!container.contains(body)) replace(container, toolbar, body);
+  }
+
+  // ─── Unsaved text ──────────────────────────────────────────────────────
+  /** Keeps the text of the editor for the next start, encrypted if the journal has a password. */
+  function keepDraft() {
+    if (!editor?.dirty) return;
+    const { draftId, id, base, text } = editor;
+    if (isProtected) cancelSeal ??= ctx.timers.setTimeout(() => void sealDraft(), SEAL_DELAY_MS);
+    else drafts.set(draftId, () => ({ entry: { id, base, text } }));
+  }
+
+  async function sealDraft() {
+    cancelSeal = null;
+    const [sealing, password] = [editor, activePassword];
+    if (!sealing || !password) return;
+    const { draftId, id, base, text } = sealing;
+    const secret = await ctx.crypto.encrypt(JSON.stringify({ id, base, text }), password);
+    if (editor === sealing) drafts.set(draftId, () => ({ secret })); // not saved or thrown away meanwhile
+  }
+
+  /** Opens the text that a closed or reloaded browser tab left behind. The next one waits for the next start. */
+  async function restoreDraft() {
+    for (const { id: draftId, entry, secret } of (await drafts.list()).left) {
+      try {
+        const { id, base, text } = secret
+          ? JSON.parse(await ctx.crypto.decryptText(secret, /** @type {string} */ (activePassword)))
+          : entry;
+        const raw = await entriesCol.get(id);
+        const saved = raw && (await decrypted(raw));
+        if (saved && saved.content === text.content && saved.title === text.title.trim()) {
+          await drafts.drop(draftId); // the browser closed right after the save
+          continue;
+        }
+        if (editor) return;
+        editor = createEditor(base, { draftId, id, text, dirty: true });
+        keepDraft(); // it belongs to this window now
+        return;
+      } catch (error) {
+        ctx.log.warn('Could not restore a draft', error); // stays for the next start
+      }
+    }
+  }
+
+  function closeEditor() {
+    const closing = editor;
+    editor = null;
+    cancelSeal?.();
+    cancelSeal = null;
+    return closing ? drafts.drop(closing.draftId) : undefined;
+  }
+
+  /** Closes the editor; asks before typed text is lost. @returns {Promise<boolean>} false to stay */
+  async function leaveEditor() {
+    if (editor?.dirty) {
+      const choice = await openModal({
+        title: ctx.i18n.t('unsavedTitle'),
+        body: ctx.i18n.t('unsavedBody'),
+        actions: [
+          { label: ctx.i18n.t('cancel'), value: 'cancel' },
+          { label: ctx.i18n.t('discard'), value: 'discard', variant: 'danger' },
+          { label: ctx.i18n.t('save'), value: 'save', variant: 'primary' },
+        ],
+        dismissValue: 'cancel',
+      });
+      if (choice === 'cancel') return false;
+      if (choice === 'save') return saveEditor();
+    }
+    await closeEditor();
+    return true;
+  }
+
+  async function newEntry() {
+    if (!(await leaveEditor())) return;
+    editor = createEditor(null);
+    render();
+  }
+
+  /** Locks the journal, once the text of the editor is saved. */
+  async function lock() {
+    if (editor?.dirty && !(await saveEditor())) return;
+    await closeEditor();
+    activePassword = null;
+    render();
+  }
+
+  /** Saves the text of the editor and closes it. @returns {Promise<boolean>} false if it is not saved */
+  async function saveEditor() {
+    if (!editor) return true;
+    const { id, base, text, el } = editor;
+    el.inert = true; // text typed now would be lost
+    try {
+      await loadSecurity();
+      if (isProtected && !activePassword) {
+        render(); // another browser tab has just set the password
+        return false;
+      }
+      const raw = await entriesCol.get(id);
+      const stored = raw && (await decrypted(raw));
+      const before = /** @type {Partial<JournalEntry>} */ (base ?? {});
+      // Changed here and elsewhere: keep both texts.
+      const conflict =
+        !!stored &&
+        /** @type {const} */ (['title', 'content']).some(
+          (key) => text[key] !== before[key] && stored[key] !== before[key] && stored[key] !== text[key],
+        );
+      const current = (conflict ? undefined : stored) ?? base;
+      /** What was not changed here stays as it is stored now. @template {keyof EntryText} K @param {K} key */
+      const pick = (key) => (current && text[key] === before[key] ? current[key] : text[key]);
+      const content = pick('content');
+      /** @type {JournalEntry} */
+      const toSave = {
+        id: conflict ? crypto.randomUUID() : id,
+        date: pick('date') || base?.date || formatLocalDate(),
+        title: pick('title').trim(),
+        content,
+        mood: pick('mood'),
+        tags: current?.tags ?? [],
+        photos: current?.photos ?? [],
+        wordCount: countWords(content),
+        createdAt: current?.createdAt ?? Date.now(),
+        updatedAt: Date.now(),
+      };
+
+      if (isProtected && activePassword) {
+        toSave.isEncrypted = true;
+        toSave.encryptedPayload = await ctx.crypto.encrypt(content, activePassword);
+        toSave.content = ''; // Clear plaintext on disk
+      }
+
+      await entriesCol.put(toSave);
+      if (conflict) ctx.notify({ title: ctx.i18n.t('conflictCopy') });
+      selectedEntryId = toSave.id;
+      await closeEditor();
+      return true;
+    } catch (error) {
+      ctx.log.warn('Could not save the entry', error);
+      ctx.notify({ title: ctx.i18n.t('saveFailed'), body: String(/** @type {Error} */ (error).message) });
+      return false;
+    } finally {
+      el.inert = false;
+    }
   }
 
   /**
@@ -293,6 +445,8 @@ export async function mount(root, ctx) {
       const ok = await ctx.crypto.verifySecret(enteredPass, secConfig.passwordHash);
       if (ok) {
         activePassword = enteredPass;
+        await restoreDraft();
+        keepDraft(); // text that waited behind the lock screen
         render();
       } else {
         errorMsg.textContent = ctx.i18n.t('wrongPassword');
@@ -358,7 +512,7 @@ export async function mount(root, ctx) {
           label: ctx.i18n.t('editEntry'),
           icon: 'edit',
           onClick: () => {
-            isEditing = true;
+            editor = createEditor(entry);
             render();
           },
         }),
@@ -433,64 +587,80 @@ export async function mount(root, ctx) {
 
   /**
    * Editor for new or existing entry.
-   * @param {HTMLElement} host
-   * @param {JournalEntry | null} entry
-   * @param {boolean} isEncrypted
+   * @param {JournalEntry | null} base
+   * @param {Partial<Editor>} [restored]
+   * @returns {Editor}
    */
-  function renderEditor(host, entry, isEncrypted) {
-    let dateVal = entry?.date ?? formatLocalDate();
-    let titleVal = entry?.title ?? '';
-    let contentVal = entry?.content ?? '';
-    let moodVal = /** @type {MoodLevel} */ (entry?.mood ?? 3);
-    let tagsVal = entry?.tags ? entry.tags.join(', ') : '';
+  function createEditor(base, restored) {
+    const text = restored?.text ?? {
+      date: base?.date ?? formatLocalDate(),
+      title: base?.title ?? '',
+      content: base?.content ?? '',
+      mood: base?.mood ?? 3,
+    };
+    const el = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px', height: '100%' } });
+    /** @type {Editor} */
+    const self = {
+      draftId: crypto.randomUUID(),
+      id: base?.id ?? crypto.randomUUID(),
+      base,
+      dirty: false,
+      ...restored,
+      text,
+      el,
+    };
+    function changed() {
+      editor = self;
+      self.dirty = true;
+      keepDraft();
+    }
 
     const dateInput = h('input', {
       type: 'date',
       class: 'nx-input',
-      value: dateVal,
+      value: text.date,
       style: { width: '180px' },
       'aria-label': ctx.i18n.t('date'),
     });
     dateInput.addEventListener('input', (e) => {
-      dateVal = /** @type {HTMLInputElement} */ (e.target).value;
+      text.date = /** @type {HTMLInputElement} */ (e.target).value;
+      changed();
     });
 
     const titleInput = h('input', {
       type: 'text',
       class: 'nx-input',
-      value: titleVal,
+      value: text.title,
       placeholder: ctx.i18n.t('titlePlaceholder'),
       style: { flex: '1' },
     });
     titleInput.addEventListener('input', (e) => {
-      titleVal = /** @type {HTMLInputElement} */ (e.target).value;
+      text.title = /** @type {HTMLInputElement} */ (e.target).value;
+      changed();
     });
 
-    const moodButtons = [1, 2, 3, 4, 5].map((lvl) => {
-      const m = MOOD_META[/** @type {MoodLevel} */ (lvl)];
-      return button({
-        label: `${m.emoji} ${m.label[ctx.i18n.locale] ?? m.label.en}`,
-        size: 'small',
-        variant: moodVal === lvl ? 'primary' : 'secondary',
-        onClick: () => {
-          moodVal = /** @type {MoodLevel} */ (lvl);
-          renderEditor(
-            host,
-            {
-              ...entry,
-              date: dateVal,
-              title: titleVal,
-              content: contentVal,
-              mood: moodVal,
-              id: entry?.id || dateVal,
-              createdAt: entry?.createdAt || Date.now(),
-              updatedAt: Date.now(),
-            },
-            isEncrypted,
-          );
-        },
+    const moodRow = h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } });
+    function renderMoods() {
+      const moodButtons = /** @type {MoodLevel[]} */ ([1, 2, 3, 4, 5]).map((lvl) => {
+        const m = MOOD_META[lvl];
+        return button({
+          label: `${m.emoji} ${m.label[ctx.i18n.locale] ?? m.label.en}`,
+          size: 'small',
+          variant: text.mood === lvl ? 'primary' : 'secondary',
+          onClick: () => {
+            text.mood = lvl;
+            changed();
+            renderMoods();
+          },
+        });
       });
-    });
+      replace(
+        moodRow,
+        h('span', { style: { fontSize: '12px', fontWeight: '600' } }, ctx.i18n.t('mood')),
+        ...moodButtons,
+      );
+    }
+    renderMoods();
 
     const prompts = WRITING_PROMPTS[ctx.i18n.locale === 'de' ? 'de' : 'en'];
     const promptSelect = h(
@@ -502,8 +672,9 @@ export async function mount(root, ctx) {
     promptSelect.addEventListener('change', (e) => {
       const sel = /** @type {HTMLSelectElement} */ (e.target).value;
       if (sel) {
-        contentVal = contentVal ? `${contentVal}\n\n**${sel}**\n` : `**${sel}**\n`;
-        textarea.value = contentVal;
+        text.content = text.content ? `${text.content}\n\n**${sel}**\n` : `**${sel}**\n`;
+        textarea.value = text.content;
+        changed();
         updateWordCount();
       }
     });
@@ -513,13 +684,14 @@ export async function mount(root, ctx) {
       placeholder: ctx.i18n.t('contentPlaceholder'),
       style: { width: '100%', minHeight: '340px', fontFamily: 'monospace', fontSize: '13px' },
     });
-    textarea.value = contentVal;
+    textarea.value = text.content;
     const wordCountSpan = h('span', { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' } });
     function updateWordCount() {
       wordCountSpan.textContent = ctx.i18n.t('wordCount', { count: countWords(textarea.value) });
     }
     textarea.addEventListener('input', (e) => {
-      contentVal = /** @type {HTMLTextAreaElement} */ (e.target).value;
+      text.content = /** @type {HTMLTextAreaElement} */ (e.target).value;
+      changed();
       updateWordCount();
     });
     updateWordCount();
@@ -529,38 +701,8 @@ export async function mount(root, ctx) {
       variant: 'primary',
       icon: 'check',
       onClick: async () => {
-        const id = entry?.id ?? dateVal;
-        const tagsArr = tagsVal
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean);
-        const wCount = countWords(contentVal);
-
-        /** @type {JournalEntry} */
-        const toSave = {
-          id,
-          date: dateVal,
-          title: titleVal.trim(),
-          content: contentVal,
-          mood: moodVal,
-          tags: tagsArr,
-          photos: entry?.photos ?? [],
-          wordCount: wCount,
-          createdAt: entry?.createdAt ?? Date.now(),
-          updatedAt: Date.now(),
-        };
-
-        if (isEncrypted && activePassword) {
-          const encPayload = await ctx.crypto.encrypt(contentVal, activePassword);
-          toSave.isEncrypted = true;
-          toSave.encryptedPayload = encPayload;
-          toSave.content = ''; // Clear plaintext on disk
-        }
-
-        await entriesCol.put(toSave);
-        selectedEntryId = id;
-        isEditing = false;
-        render();
+        editor = self;
+        if (await saveEditor()) render();
       },
     });
 
@@ -568,14 +710,12 @@ export async function mount(root, ctx) {
       label: ctx.i18n.t('cancel'),
       variant: 'secondary',
       onClick: () => {
-        isEditing = false;
+        void closeEditor();
         render();
       },
     });
 
-    const form = h(
-      'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '14px', height: '100%' } },
+    el.append(
       h(
         'div',
         { style: { display: 'flex', gap: '12px', alignItems: 'center' } },
@@ -584,18 +724,12 @@ export async function mount(root, ctx) {
         saveBtn,
         cancelBtn,
       ),
-      h(
-        'div',
-        { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
-        h('span', { style: { fontSize: '12px', fontWeight: '600' } }, ctx.i18n.t('mood')),
-        ...moodButtons,
-      ),
+      moodRow,
       h('div', {}, promptSelect),
       textarea,
       h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } }, wordCountSpan),
     );
-
-    replace(host, form);
+    return self;
   }
 
   /**
@@ -723,6 +857,11 @@ export async function mount(root, ctx) {
               passwordHash: hash,
             });
             activePassword = p1;
+            isProtected = true;
+            if (editor?.dirty) {
+              await drafts.drop(editor.draftId); // it is readable
+              keepDraft();
+            }
             render();
             return true;
           },
@@ -732,5 +871,13 @@ export async function mount(root, ctx) {
   }
 
   entriesCol.onChange(() => void render());
+  configCol.onChange(() => void render());
+  await loadSecurity();
+  if (!isProtected) await restoreDraft();
   await render();
+
+  return {
+    canClose: leaveEditor,
+    unmount: () => drafts.close(),
+  };
 }

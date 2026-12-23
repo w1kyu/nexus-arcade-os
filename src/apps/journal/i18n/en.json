@@ -40,5 +40,10 @@
   "delete": "Delete",
   "confirmDelete": "Are you sure you want to delete this entry?",
   "noEntriesYet": "No journal entries yet. Start by writing your first entry!",
-  "openApp": "Open Journal"
+  "openApp": "Open Journal",
+  "discard": "Discard",
+  "unsavedTitle": "Save this entry?",
+  "unsavedBody": "Your latest changes are not saved yet.",
+  "saveFailed": "The entry could not be saved",
+  "conflictCopy": "The entry was changed elsewhere, so your text is now an entry of its own"
 }

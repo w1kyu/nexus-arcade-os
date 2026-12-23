@@ -245,4 +245,31 @@ describe('office apps', () => {
     await vi.waitFor(() => expect($('.nx-diff-deleted')?.textContent).toContain('März'));
     await vi.waitFor(() => expect($('.nx-diff-added')?.textContent).toContain('Mörz'));
   });
+
+  it('Mind Map takes back a title, a layout and a new topic, and goes on from there', async () => {
+    await openFile('nexus.mindmap', 'a.nmap', '{"title":"A","root":{"id":"root","text":"A"}}');
+    const map = $('.nx-mindmap');
+    const [title, layout] = [map.querySelector('.nx-mindmap-title-area input'), map.querySelector('select')];
+    const state = () => {
+      const { root, layout: mode } = JSON.parse(mounted.get('nexus.mindmap').saveState().mapData);
+      return [root.text, mode, root.children.length, title.value, layout.value].join(' ');
+    };
+    title.dispatchEvent(new Event('focus'));
+    title.value = 'B';
+    title.dispatchEvent(new Event('input'));
+    layout.value = 'org';
+    layout.dispatchEvent(new Event('change'));
+    key(map, 'Tab');
+    expect(state()).toBe('B org 1 B org');
+    const seen = [];
+    for (let i = 0; i < 3; i++) {
+      key(map, 'z', { ctrlKey: true });
+      seen.push(state());
+    }
+    expect(seen).toEqual(['B org 0 B org', 'B right 0 B right', 'A right 0 A right']);
+    key(map, 'Z', { ctrlKey: true, shiftKey: true });
+    expect(state()).toBe('B right 0 B right');
+    key(map, 'Tab'); // the topic that was selected is gone, the main topic is selected again
+    expect(state()).toBe('B right 1 B right');
+  });
 });

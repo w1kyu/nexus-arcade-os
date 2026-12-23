@@ -138,7 +138,11 @@ export async function mount(container, ctx, args) {
   /** Asks before unsaved changes are lost. */
   const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
 
+  let titleStep = false; // one undo step for each visit of the field
+  titleInput.onfocus = () => (titleStep = false);
   titleInput.oninput = () => {
+    if (!titleStep) saveHistory();
+    titleStep = true;
     mapData.title = titleInput.value.trim() || t('app.untitled', 'Untitled Mind Map');
     if (mapData.root) mapData.root.text = mapData.title;
     updateStatus(true);
@@ -172,8 +176,8 @@ export async function mount(container, ctx, args) {
   layoutSelect.value = mapData.layout || 'right';
   layoutSelect.onchange = () => {
     const val = layoutSelect.value;
+    saveHistory();
     mapData.layout = val === 'radial' || val === 'org' ? val : 'right';
-    updateStatus(true);
     render();
   };
 
@@ -411,29 +415,25 @@ export async function mount(container, ctx, args) {
     updateStatus(true);
   }
 
-  function undoAction() {
-    if (undoStack.length === 0) return;
-    redoStack.push(serializeMindmap(mapData));
-    const prev = undoStack.pop();
-    if (prev) {
-      mapData = parseMindmap(prev);
-      titleInput.value = mapData.title;
-      render();
-      updateStatus(true);
-    }
+  /** Brings the header and the selection in line with another map. */
+  function showMap() {
+    titleInput.value = mapData.title;
+    layoutSelect.value = mapData.layout;
+    if (!findNode(mapData.root, selectedId)) selectedId = 'root';
+    render();
   }
 
-  function redoAction() {
-    if (redoStack.length === 0) return;
-    undoStack.push(serializeMindmap(mapData));
-    const next = redoStack.pop();
-    if (next) {
-      mapData = parseMindmap(next);
-      titleInput.value = mapData.title;
-      render();
-      updateStatus(true);
-    }
+  /** @param {string[]} from @param {string[]} to */
+  function travel(from, to) {
+    const map = from.pop();
+    if (!map) return;
+    to.push(serializeMindmap(mapData));
+    mapData = parseMindmap(map);
+    showMap();
+    updateStatus(true);
   }
+  const undoAction = () => travel(undoStack, redoStack);
+  const redoAction = () => travel(redoStack, undoStack);
 
   // ─── Rendering ───────────────────────────────────────────────────────────
   let currentLayoutRoot = /** @type {import('./model.js').LayoutNode | null} */ (null);
@@ -788,7 +788,7 @@ export async function mount(container, ctx, args) {
           selectedId = parent.id;
           render();
         }
-      } else if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) redoAction();
         else undoAction();
@@ -846,9 +846,9 @@ export async function mount(container, ctx, args) {
         run: async () => {
           if (!(await mayDiscard())) return;
           mapData = newMap();
-          titleInput.value = mapData.title;
           currentPath = null;
           selectedId = 'root';
+          showMap();
           undoStack.length = redoStack.length = 0; // they belong to the document before
           updateStatus(false);
           fitAllContent();
@@ -956,8 +956,8 @@ export async function mount(container, ctx, args) {
       return openFailed(path, e);
     }
     currentPath = path;
-    titleInput.value = mapData.title;
     selectedId = 'root';
+    showMap();
     undoStack.length = redoStack.length = 0; // they belong to the document before
     updateStatus(false);
     fitAllContent();
@@ -984,8 +984,8 @@ export async function mount(container, ctx, args) {
       saveHistory();
       mapData.root = importFromMarkdown(textarea.value);
       mapData.title = mapData.root.text;
-      titleInput.value = mapData.title;
       selectedId = 'root';
+      showMap();
       updateStatus(true);
       fitAllContent();
     }

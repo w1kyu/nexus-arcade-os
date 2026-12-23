@@ -482,6 +482,7 @@ export async function mount(container, ctx, args) {
       board = parseBoard(prev);
       selectedIds = [];
       render();
+      updateStatus(true);
     }
   }
 
@@ -493,6 +494,7 @@ export async function mount(container, ctx, args) {
       board = parseBoard(next);
       selectedIds = [];
       render();
+      updateStatus(true);
     }
   }
 

@@ -748,7 +748,7 @@ export async function mount(container, ctx, args) {
     const prev = undoStack.pop();
     if (prev !== undefined) {
       pageEl.innerHTML = prev;
-      onContentChange(false);
+      onContentChange();
     }
   }
 
@@ -758,7 +758,7 @@ export async function mount(container, ctx, args) {
     const next = redoStack.pop();
     if (next !== undefined) {
       pageEl.innerHTML = next;
-      onContentChange(false);
+      onContentChange();
     }
   }
 

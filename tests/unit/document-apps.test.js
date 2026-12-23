@@ -198,6 +198,36 @@ describe('unsaved work', () => {
     expect(await system.lifecycle.close(restored)).toBe(true);
   });
 
+  it.each([
+    ['nexus.whiteboard', 'a.nboard', { title: 'My board', elements: [] }],
+    ['nexus.mindmap', 'a.nmap', { title: 'My map', root: { id: 'root', text: 'My map' } }],
+    ['nexus.write', 'a.ndoc', { title: 'My text', content: '<p>x</p>' }],
+  ])('%s has unsaved work after a saved change was undone', async (appId, name, data) => {
+    document.execCommand = vi.fn(); // jsdom has none
+    await openFile(appId, name, JSON.stringify(data));
+    const press = (key, ctrlKey = false) =>
+      document
+        .querySelector('.nx-write [contenteditable], .nx-whiteboard, .nx-mindmap')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true, cancelable: true }));
+    const dirty = () => mounted.get(appId).saveState().dirty;
+    /** @type {Record<string, () => unknown>} */
+    const change = {
+      'nexus.whiteboard': () => {
+        press('s');
+        const canvas = document.querySelector('.nx-whiteboard-viewport');
+        canvas?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+      },
+      'nexus.mindmap': () => press('Tab'),
+      'nexus.write': () => document.querySelector('.nx-write-toolbar select')?.dispatchEvent(new Event('change')),
+    };
+    change[appId]();
+    expect(dirty()).toBe(true);
+    press('s', true);
+    await vi.waitFor(() => expect(dirty()).toBe(false));
+    press('z', true); // the file still has the change
+    expect(dirty()).toBe(true);
+  });
+
   describe('Code', () => {
     let path;
     beforeEach(async () => {

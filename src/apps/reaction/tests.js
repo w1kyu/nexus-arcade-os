@@ -312,8 +312,9 @@ export function runVisualMemory(container, audio, onComplete) {
   let lives = 3;
 
   function startRound() {
-    const size = level <= 2 ? 3 : level <= 5 ? 4 : 5;
     const targetCount = level + 2;
+    // At least one cell stays free: with more targets than cells the loop below would never end
+    const size = Math.max(level <= 2 ? 3 : level <= 5 ? 4 : 5, Math.ceil(Math.sqrt(targetCount + 1)));
 
     const allIndices = Array.from({ length: size * size }, (_, i) => i);
     const targets = new Set();
@@ -346,10 +347,12 @@ export function runVisualMemory(container, audio, onComplete) {
           cell.classList.add('correct');
           audio.play('coin');
           if (clicked.size === targets.size) {
+            canClick = false;
             level++;
             setTimeout(startRound, 600);
           }
         } else {
+          canClick = false; // one mistake ends the round
           cell.classList.add('wrong');
           audio.play('hit');
           lives--;

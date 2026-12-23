@@ -208,6 +208,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Calendar in the top bar: a screen reader reads the days as text. Before, it announced a table without rows.
 - Sudoku: a hint is right also when the board has a wrong entry: it shows that entry first, with the right number. Before, the hint for another cell could be wrong. Apply Solution enters the number also while Notes is on.
 - Block Pusher: Export writes the player and the boxes of a level. Before, a level that you played came out without them. A level without a player, a box or enough goals is no longer exported, imported or called solvable; you get a message. The editor moves the player instead of adding a second one, and keeps your drawing when you leave it. The first row of an imported level keeps its spaces.
+- Reaction Trainer: Visual Memory goes on after level 23, with a larger grid. Before, the whole page froze. A wrong round costs one life, also when you click more than one wrong cell.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

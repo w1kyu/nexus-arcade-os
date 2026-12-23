@@ -160,7 +160,8 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
     layoutWorkspaces(false);
     // Windows that moved onto the new current workspace were suspended on the way.
     for (const w of windows.values()) syncWorkspaceSuspend(w);
-    if (current !== previous) emit('workspace:changed', { index: current, previous });
+    // Also when the index stays: the number of workspaces is new, and the top bar shows one button for each.
+    emit('workspace:changed', { index: current, previous });
     // Also when the index stays: the new layers dropped the DOM focus, and windows may have moved here.
     focusTopmost();
   }

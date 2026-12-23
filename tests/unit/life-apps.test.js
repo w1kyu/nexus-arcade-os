@@ -601,7 +601,7 @@ it('Flashcards: "Type the Answer" compares the typed answer', async () => {
     { type: 'type_answer', front: 'cell', back: 'Zelle' },
     { type: 'type_answer', front: 'sun', back: 'Sonne' },
   );
-  expect(document.activeElement?.tagName).toBe('INPUT');
+  await vi.waitFor(() => expect(document.activeElement?.tagName).toBe('INPUT'));
   await fill(0, ' zelle ', () => host.querySelector('.nx-fc-study-box'));
   await click('Check Answer');
   await vi.waitFor(() => expect(host.querySelector('.nx-fc-study-box')?.textContent).toContain('Correct!'));

@@ -1,6 +1,6 @@
 // @ts-check
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus } from '../helpers/nexus.js';
+import { collectErrors, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -340,4 +340,33 @@ test.describe('Phase 9 — Game Engine & Arcade Hub', () => {
 
     expect(errors).toEqual([]);
   });
+});
+
+test('two browser tabs keep and show what both earn', async ({ page, context, isMobile }) => {
+  test.skip(isMobile, 'window flows');
+  test.setTimeout(60_000);
+  const errors = collectErrors(page);
+  await startNexus(page);
+  await page.keyboard.press('Escape');
+  const hub = await openAppFromPalette(page, 'Arcade Hub', 'nexus.arcade');
+  const snake = hub.locator('.nx-game-card', { hasText: 'Snake Evolution' }).locator('.nx-card-stats strong');
+  await expect(snake).toHaveText(['–', '0']);
+
+  const other = await context.newPage();
+  await other.goto('/');
+  await waitForDesktop(other);
+  await other.keyboard.press('Escape');
+  const game = await openAppFromPalette(other, 'Snake Evolution', 'nexus.snake');
+  await game.getByTestId('play').click();
+  let best = 0;
+  for (const played of ['1', '2']) {
+    // The snake runs into the wall by itself, sometimes through food.
+    const score = game.getByTestId('game-over').locator('.nx-game-score-num');
+    await expect(score).toBeVisible({ timeout: 20_000 });
+    best = Math.max(best, Number(await score.textContent()));
+    await expect(snake.nth(1)).toHaveText(played);
+    await expect.poll(async () => Number(await snake.nth(0).textContent()) || 0).toBe(best);
+    await game.getByTestId('game-again').click();
+  }
+  expect(errors).toEqual([]);
 });

@@ -104,4 +104,32 @@ describe('Ultimate Tic-Tac-Toe Logic & Rules', () => {
     expect(moveHard.board).toBeGreaterThanOrEqual(0);
     expect(moveHard.cell).toBeGreaterThanOrEqual(0);
   });
+
+  it('hard does not send the opponent to a sub-board that the opponent can win, medium does', () => {
+    const state = createUTTTState();
+    state.cells[4 * 9] = PLAYER_X;
+    state.cells[4 * 9 + 1] = PLAYER_X;
+    state.turn = PLAYER_O;
+    state.activeBoard = 0;
+    expect(chooseAIMove(state, 'medium')).toEqual({ board: 0, cell: 4 });
+    expect(chooseAIMove(state, 'hard')?.cell).not.toBe(4);
+  });
+
+  it('hard beats medium', () => {
+    const points = { hard: 0, medium: 0 };
+    for (let opening = 0; opening < 81; opening++) {
+      for (const first of /** @type {const} */ (['hard', 'medium'])) {
+        const second = first === 'hard' ? 'medium' : 'hard';
+        const state = createUTTTState();
+        makeMove(state, Math.floor(opening / 9), opening % 9);
+        while (state.winner === EMPTY) {
+          const move = chooseAIMove(state, state.turn === PLAYER_O ? first : second);
+          makeMove(state, move.board, move.cell);
+        }
+        if (state.winner === PLAYER_O) points[first]++;
+        if (state.winner === PLAYER_X) points[second]++;
+      }
+    }
+    expect(points.hard).toBeGreaterThan(points.medium * 2);
+  });
 });

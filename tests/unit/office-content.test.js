@@ -1,0 +1,54 @@
+// @vitest-environment jsdom
+// The office apps with a real file: what a person typed or opened must come out of the app again.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+
+let system;
+/** @type {Map<string, any>} */
+let mounted;
+/** @type {any} */
+let dialog;
+let dir;
+beforeEach(async () => {
+  stubBrowserGaps();
+  mounted = new Map();
+  const onMount = (m, result, [, ctx]) => ((dialog = ctx.dialog), mounted.set(m.id, result), result);
+  ({ system } = await bootAllApps({ onMount }));
+  dir = `${system.vfs.home}/Documents`;
+}, 20000);
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  await system?.stop();
+  document.body.innerHTML = '';
+});
+
+/** Opens a file the way Files does and waits until the app has mounted. */
+async function openFile(appId, name, data) {
+  const path = `${dir}/${name}`;
+  await system.vfs.writeFile(path, data);
+  await system.lifecycle.launch(appId, { intent: { action: 'open', path } });
+  await vi.waitFor(() => expect(mounted.has(appId)).toBe(true));
+  return path;
+}
+/** @returns {any} */
+const $ = (selector) => document.querySelector(selector);
+const key = (el, name, init = {}) =>
+  el.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init }));
+/** Saves with Ctrl+S and gives the text that is then in the file. */
+async function saved(el, path) {
+  const changed = new Promise((done) => system.vfs.watch(path, done));
+  key(el, 's', { ctrlKey: true });
+  await changed;
+  return system.vfs.readText(path);
+}
+
+describe('office apps', () => {
+  it('Write keeps the front matter of a Markdown file', async () => {
+    const text = '---\ntitle: My page\ntags: [a, b]\n---\n\n# Head\n\ntext';
+    const path = await openFile('nexus.write', 'page.md', text);
+    const page = $('.nx-write-page');
+    expect(page.textContent).not.toContain('tags');
+    expect((await saved(page, path)).trim()).toBe(text);
+  });
+});

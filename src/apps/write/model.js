@@ -26,6 +26,7 @@ import { escapeHtml } from '../../ui/dom.js';
  * @property {PageSettings} settings
  * @property {string} content
  * @property {DocumentMetadata} metadata
+ * @property {string} [frontMatter]  the YAML head of a Markdown file; the page does not show it
  */
 
 /**
@@ -113,6 +114,7 @@ export function parseDocument(jsonStr) {
         modified: typeof data.metadata?.modified === 'number' ? data.metadata.modified : Date.now(),
         author: typeof data.metadata?.author === 'string' ? data.metadata.author : 'User',
       },
+      ...(typeof data.frontMatter === 'string' && { frontMatter: data.frontMatter }),
     };
   } catch {
     return createDocument();
@@ -255,6 +257,16 @@ export function generateTocHtml(
     .join('\n');
 
   return `<div class="nx-write-toc" contenteditable="false"><div class="nx-write-toc-title">${title}</div><ul class="nx-write-toc-list">\n${items}\n</ul></div><p><br></p>`;
+}
+
+/**
+ * Splits the YAML front matter from a Markdown text. Text between two rules is no front matter.
+ * @param {string} markdown
+ * @returns {[frontMatter: string, body: string]}
+ */
+export function splitFrontMatter(markdown) {
+  const head = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n\s*|$)/.exec(markdown);
+  return head && /^[\w-]+:(\s|$)/.test(head[1]) ? [head[0], markdown.slice(head[0].length)] : ['', markdown];
 }
 
 /**

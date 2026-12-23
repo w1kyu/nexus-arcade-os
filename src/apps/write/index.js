@@ -16,6 +16,7 @@ import {
   markdownToHtml,
   parseDocument,
   serializeDocument,
+  splitFrontMatter,
   TEMPLATES,
 } from './model.js';
 import './styles.css';
@@ -81,8 +82,11 @@ export async function mount(container, ctx, args) {
     const format = formatOf(path);
     const title = name.replace(/\.(md|markdown|html?)$/i, '');
     if (format === 'ndoc') read = parseDocument(checkDocument(data, 'content'));
-    else if (format === 'markdown') read = createDocument(title, markdownToHtml(data));
-    else if (format === 'html') read = createDocument(title, data);
+    else if (format === 'markdown') {
+      const [frontMatter, body] = splitFrontMatter(data);
+      read = createDocument(title, markdownToHtml(body));
+      read.frontMatter = frontMatter;
+    } else if (format === 'html') read = createDocument(title, data);
     else read = createDocument(name, `<p>${escapeHtml(data).replace(/\n/g, '<br>')}</p>`);
     read.content = await sanitizeHtml(read.content);
     return read;
@@ -107,6 +111,8 @@ export async function mount(container, ctx, args) {
       .map((node) => (node instanceof Element ? node.outerHTML : new XMLSerializer().serializeToString(node)))
       .join('\n');
   }
+
+  const toMarkdown = () => (doc.frontMatter ?? '') + htmlToMarkdown(pageEl);
 
   /** @param {string} path @param {unknown} error */
   function openFailed(path, error) {
@@ -1091,7 +1097,7 @@ export async function mount(container, ctx, args) {
         if (html === null) return;
         isDirty = false; // a change during the save sets it again
         if (format === 'markdown') {
-          serialized = htmlToMarkdown(pageEl);
+          serialized = toMarkdown();
         } else if (format === 'html') {
           serialized = html;
         } else if (format === 'text') {
@@ -1168,7 +1174,7 @@ export async function mount(container, ctx, args) {
           },
           {
             label: t('file.exportMd', 'Export as Markdown (.md)'),
-            run: () => downloadFile(`${doc.title}.md`, htmlToMarkdown(pageEl), 'text/markdown'),
+            run: () => downloadFile(`${doc.title}.md`, toMarkdown(), 'text/markdown'),
           },
           {
             label: t('file.exportHtml', 'Export as HTML (.html)'),

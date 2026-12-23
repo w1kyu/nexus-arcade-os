@@ -58,6 +58,8 @@ describe('strict app context', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) =>
       done(new Blob(['jpeg'], { type: 'image/jpeg' })),
     );
+    // jsdom has no camera: without a picture Camera saves nothing.
+    vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(640);
     const id = await system.lifecycle.launch('nexus.camera');
     const shutter = /** @type {HTMLButtonElement} */ (document.querySelector('.nx-camera-shutter'));
     shutter.click();

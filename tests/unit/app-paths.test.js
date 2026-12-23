@@ -36,7 +36,13 @@ describe('app file paths', () => {
 
   it('Turing Machine saves its state to the Documents folder', { timeout: 20000 }, async () => {
     stubBrowserGaps();
-    ({ system } = await bootAllApps());
+    // The bare host has no file dialog: accept the suggested name in the Documents folder.
+    ({ system } = await bootAllApps({
+      onMount: (m, result, [, ctx]) => {
+        ctx.dialog.saveFile = async ({ suggestedName }) => `${ctx.fs.home}/Documents/${suggestedName}`;
+        return result;
+      },
+    }));
     await system.lifecycle.launch('nexus.turing');
     const save = await vi.waitFor(() => {
       const el = document.querySelector('button[title="Save State"]');

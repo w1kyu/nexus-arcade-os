@@ -271,12 +271,13 @@ export async function mount(container, ctx) {
 
   /**
    * @param {number} num
+   * @param {boolean} [asNote]
    */
-  function handleNumberInput(num) {
+  function handleNumberInput(num, asNote = notesMode) {
     if (initialPuzzle[selectedR][selectedC] !== 0 || isGameOver) return;
     saveHistory();
 
-    if (notesMode) {
+    if (asNote) {
       // Toggle note candidate
       const set = userNotes[selectedR][selectedC];
       if (set.has(num)) set.delete(num);
@@ -353,7 +354,7 @@ export async function mount(container, ctx) {
 
     btnApply.addEventListener('click', () => {
       overlay.remove();
-      handleNumberInput(hint.value);
+      handleNumberInput(hint.value, false);
     });
 
     modal.append(title, desc, btnApply);

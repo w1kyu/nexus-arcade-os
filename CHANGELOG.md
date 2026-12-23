@@ -206,6 +206,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Lock screen and shortcuts overlay: text has enough contrast in light themes, the desktop behind the lock is blurred again, and a wrong PIN does not shake with reduced motion.
 - Desktop: the icon keeps the keyboard focus after a rename and gets it when you tab back to the desktop. Before, no icon showed the focus.
 - Calendar in the top bar: a screen reader reads the days as text. Before, it announced a table without rows.
+- Sudoku: a hint is right also when the board has a wrong entry: it shows that entry first, with the right number. Before, the hint for another cell could be wrong. Apply Solution enters the number also while Notes is on.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

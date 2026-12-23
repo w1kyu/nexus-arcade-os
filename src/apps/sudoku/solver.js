@@ -183,12 +183,27 @@ export function computeCandidates(board) {
 }
 
 /**
- * Finds a technique-based hint: Naked Single, Hidden Single, or candidate reduction.
+ * Finds a hint: a wrong entry first, then technique-based: Naked Single, Hidden Single, or candidate reduction.
  * @param {number[][]} board
  * @param {number[][]} solution
  * @returns {{ r: number, c: number, value: number, technique: string, explanation: string } | null}
  */
 export function findHint(board, solution) {
+  // A wrong entry makes every candidate below unreliable, so it has to go first
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (board[r][c] !== 0 && board[r][c] !== solution[r][c]) {
+        return {
+          r,
+          c,
+          value: solution[r][c],
+          technique: 'Wrong Entry',
+          explanation: `The ${board[r][c]} at Row ${r + 1}, Column ${c + 1} is wrong. The right number is ${solution[r][c]}.`,
+        };
+      }
+    }
+  }
+
   const candidates = computeCandidates(board);
 
   // 1. Technique: Naked Single (cell has only 1 candidate)

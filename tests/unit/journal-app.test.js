@@ -149,6 +149,10 @@ describe('Journal', () => {
     await vi.waitFor(() => expect(host.querySelectorAll('.nx-journal-entry-item')).toHaveLength(1));
     expect(text()).toBe('typed');
 
+    await press('Cancel');
+    await answer('Cancel');
+    await settle();
+    expect(text()).toBe('typed');
     (await find('.nx-journal-entry-item', 'Title a')).click();
     await answer('Cancel');
     await settle();
@@ -231,6 +235,16 @@ describe('Journal', () => {
     (await find('.nx-journal-entry-item', 'first secret')).click();
     await find('.nx-journal-markdown', 'first secret');
     await find('.nx-journal-entry-item', 'second secret');
+  }, 20000);
+
+  it('text that is not saved yet when the password is set is kept, encrypted, before the dialog closes', async () => {
+    await find('textarea');
+    await write('typed before');
+    await vi.waitFor(async () => expect(await stored()).toContain('typed before'));
+    await encryptWith('geheim');
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull(), { timeout: 5000, interval: 5 });
+    expect(await stored()).toContain('"secret"');
+    expect(await stored()).not.toContain('typed before');
   }, 20000);
 
   it('an entry that cannot be decrypted says so and cannot be edited', async () => {

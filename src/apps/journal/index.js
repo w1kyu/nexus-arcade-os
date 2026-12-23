@@ -511,8 +511,8 @@ export async function mount(root, ctx) {
           await encryptStored();
           await restoreDraft();
           keepDraft(); // text that waited behind the lock screen
-          if (newAfterUnlock) await newEntry();
           await render();
+          if (newAfterUnlock) await newEntry();
         } finally {
           screen.inert = false;
         }
@@ -783,9 +783,8 @@ export async function mount(root, ctx) {
     const cancelBtn = button({
       label: ctx.i18n.t('cancel'),
       variant: 'secondary',
-      onClick: () => {
-        void closeEditor();
-        render();
+      onClick: async () => {
+        if (await leaveEditor()) render();
       },
     });
 
@@ -945,8 +944,8 @@ export async function mount(root, ctx) {
               return false;
             }
             if (editor?.dirty) {
-              await drafts.drop(editor.draftId); // it is readable
-              keepDraft();
+              await sealDraft(); // replaces the readable draft
+              drafts.flush();
             }
             await encryptStored();
             render();

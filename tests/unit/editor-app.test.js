@@ -78,6 +78,16 @@ describe('Edit', () => {
     expect((await open()).texts()).toEqual(['']);
   });
 
+  it('does not bring back text that was undone right before closing', async () => {
+    const one = await open();
+    one.type('nonsense');
+    await new Promise((r) => setTimeout(r, 1000)); // the draft is written
+    one.views()[0].dispatch({ changes: { from: 0, to: 8 } });
+    expect(await one.app.canClose()).toBe(true);
+    one.close();
+    expect((await open()).texts()).toEqual(['']);
+  });
+
   it('says so when the file changed since the draft was written', async () => {
     const path = `${system.vfs.home}/Documents/a.txt`;
     await system.vfs.writeFile(path, 'base');

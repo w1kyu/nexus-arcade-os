@@ -50,6 +50,7 @@ describe('opening files', () => {
     ['nexus.write', 'a.ndoc'],
     ['nexus.whiteboard', 'a.nboard'],
     ['nexus.mindmap', 'a.nmap'],
+    ['nexus.present', 'a.npresent'],
   ])('%s does not take a damaged file as the save target', async (appId, name) => {
     const alert = vi.fn();
     vi.stubGlobal('alert', alert);
@@ -60,12 +61,16 @@ describe('opening files', () => {
 
   // Saving such a text would destroy it.
   const latin1 = new Blob([new Uint8Array([0x47, 0x72, 0xfc, 0xdf, 0x65])]);
-  it('Write does not open text that is not UTF-8', async () => {
+  it.each([
+    ['nexus.write', 'old.txt'],
+    ['nexus.mindmap', 'old.md'],
+    ['nexus.present', 'old.md'],
+  ])('%s does not open text that is not UTF-8', async (appId, name) => {
     const alert = vi.fn();
     vi.stubGlobal('alert', alert);
-    await openFile('nexus.write', 'old.txt', latin1);
-    expect(mounted.get('nexus.write').saveState().path).toBeNull();
-    expect(alert).toHaveBeenCalledWith(expect.stringContaining('“old.txt” cannot be opened'));
+    await openFile(appId, name, latin1);
+    expect(mounted.get(appId).saveState().path).toBeNull();
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining(`“${name}” cannot be opened`));
   });
 
   it('Code does not open text that is not UTF-8', async () => {

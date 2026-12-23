@@ -66,6 +66,7 @@ export function mount(container, ctx) {
                     item.completed = true;
                     item.completedAt = Date.now();
                     item.status = 'done';
+                    item.updatedAt = Date.now();
                     await tasksCol.put(item);
                     await syncSharedSnapshot();
                     ctx.events.emit('tasks:changed', {});

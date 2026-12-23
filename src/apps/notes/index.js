@@ -164,6 +164,8 @@ export async function mount(container, ctx, args = {}) {
   let cancelPreview = /** @type {(() => void) | null} */ (null);
   /** The note with changes that are not on disk yet. */
   let unsaved = /** @type {NoteEntry | null} */ (null);
+  /** The newest save, running or done. */
+  let saving = Promise.resolve(true);
   let selfWritingPaths = new Set();
   let syncScrolling = false;
 
@@ -265,6 +267,7 @@ export async function mount(container, ctx, args = {}) {
 
   /** Locks an encrypted note in memory, once its text is saved. @param {string} path */
   async function lockNoteInMemory(path) {
+    await saving; // if it fails, the text is unsaved again
     while (unsaved?.path === path) if (!(await saveUnsaved())) return;
     const session = unlockedSessions.get(path);
     if (session?.timer) session.timer();
@@ -507,7 +510,10 @@ export async function mount(container, ctx, args = {}) {
   }
 
   /** Saves `note` immediately to VFS. @param {NoteEntry} note @returns {Promise<boolean>} false if it failed */
-  async function saveNoteNow(note) {
+  const saveNoteNow = (note) => (saving = writeNote(note));
+
+  /** @param {NoteEntry} note @returns {Promise<boolean>} */
+  async function writeNote(note) {
     if (note.locked) return true;
     if (unsaved?.path === note.path) {
       cancelSave?.();
@@ -542,8 +548,8 @@ export async function mount(container, ctx, args = {}) {
     return true;
   }
 
-  /** Writes changes that wait for the autosave. @returns {Promise<boolean>} false if it failed */
-  const saveUnsaved = async () => !unsaved || saveNoteNow(unsaved);
+  /** Writes changes that wait for the autosave, or waits for a running save. @returns {Promise<boolean>} false if it failed */
+  const saveUnsaved = () => (unsaved ? saveNoteNow(unsaved) : saving);
 
   /** Schedules an autosave for `note` after `autosaveMs`. @param {NoteEntry} note */
   function scheduleAutosave(note) {
@@ -1814,13 +1820,17 @@ export async function mount(container, ctx, args = {}) {
   fs.watch(
     notesRoot,
     async (/** @type {any} */ event) => {
-      if (!event?.path || selfWritingPaths.has(event.path)) return;
+      const gone = event?.type === 'trashed' ? event.oldPath : event?.path; // the new path is in the trash
+      if (!gone || selfWritingPaths.has(gone)) return;
       if (event.type === 'deleted' || event.type === 'trashed') {
-        notesMap.delete(event.path);
+        // Text that waits for the autosave is not in the trash: that save writes the note back.
+        if (unsaved?.path !== gone) {
+          notesMap.delete(gone);
+          if (state.activePath === gone) selectNote([...notesMap.keys()][0] ?? null);
+        }
         await loadTrash();
         renderSidebar();
         renderList();
-        if (state.activePath === event.path) selectNote([...notesMap.keys()][0] ?? null);
         return;
       }
       if (event.path.endsWith('.md') && (await fs.exists(event.path))) {

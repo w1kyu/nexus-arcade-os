@@ -245,3 +245,27 @@
   width: 100%;
   height: 100%;
 }
+
+/* A finger drags the active cell and its handle; everywhere else it scrolls. */
+.nx-sheets-cell.is-active {
+  touch-action: none;
+}
+
+:root[data-mobile] {
+  & .nx-sheets-cell.is-active {
+    overflow: clip;
+    overflow-clip-margin: 22px; /* room for the handle */
+  }
+  & .nx-sheets-fill-handle {
+    width: 12px;
+    height: 12px;
+    right: -6px;
+    bottom: -6px;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -16px;
+    }
+  }
+}

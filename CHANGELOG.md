@@ -303,6 +303,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Launcher: an app that you remove from the dock leaves the "Pinned" list at once.
 - Menus and popovers stay inside the window: the calendar in the top bar was cut off at the right edge. In the notification center, the time of a notification without text no longer sticks to its title.
 - On phones, a new window gets the keyboard. Before, a screen reader or a connected keyboard stayed on the app bar.
+- Sheets: a finger selects a range (drag from the selected cell) and fills cells (drag the handle at its corner, which is bigger on phones). Everywhere else a finger scrolls as before.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

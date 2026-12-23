@@ -459,3 +459,38 @@ test('a new window takes the keyboard focus, and only one window is on the scree
   }
   await expect(page.locator('.nx-windows .nx-window').filter({ visible: true })).toHaveCount(1);
 });
+
+test('Sheets: a finger selects a range, fills cells with the handle, and still scrolls', async ({ page }) => {
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.sheets');
+  const active = win.locator('.nx-sheets-cell.is-active');
+  const selected = win.locator('.nx-sheets-cell.is-selected');
+  const fives = win.locator('.nx-sheets-cell', { hasText: /^5$/ });
+  const box = async () =>
+    /** @type {{ x: number, y: number, width: number, height: number }} */ (await active.boundingBox());
+
+  const a1 = await box();
+  /** @type {[number, number]} */
+  const middle = [a1.x + a1.width / 2, a1.y + a1.height / 2];
+  await drag(page, middle, [middle[0] + a1.width, middle[1] + 2 * a1.height]);
+  await expect(selected).toHaveCount(6);
+
+  await page.touchscreen.tap(...middle);
+  await expect(selected).toHaveCount(1);
+  const formula = win.locator('.nx-sheets-formula');
+  await formula.fill('5');
+  await formula.press('Enter');
+  await page.touchscreen.tap(...middle);
+  await expect(fives).toHaveCount(1);
+
+  /** @type {[number, number]} */
+  const nextToHandle = [a1.x + a1.width - 2, a1.y + a1.height + 12];
+  await page.touchscreen.tap(...nextToHandle);
+  await expect(fives).toHaveCount(1); // a tap fills nothing
+  await drag(page, nextToHandle, [nextToHandle[0], nextToHandle[1] + 2 * a1.height]);
+  await expect(fives).toHaveCount(3);
+
+  const viewport = win.locator('.nx-sheets-viewport');
+  await drag(page, [middle[0] + a1.width, middle[1] + 9 * a1.height], [middle[0] + a1.width, middle[1] + a1.height]);
+  await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(50);
+});

@@ -1,6 +1,6 @@
 // @ts-check
 import { checkDocument } from '../../ui/document.js';
-import { h, icon } from '../../ui/dom.js';
+import { capturePointer, h, icon } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import { colToLetters, shiftFormula, parseRangeAddress, formatCellAddress } from './engine.js';
 import { SpreadsheetModel, formatValue } from './model.js';
@@ -495,6 +495,8 @@ export async function mount(container, ctx, args = {}) {
             class: `nx-sheets-cell ${isAct ? 'is-active' : ''} ${isSel ? 'is-selected' : ''}`,
             style: cellStyle,
             onmousedown: (e) => onCellMouseDown(c, r, e),
+            // A finger drags from the active cell; from any other cell it scrolls.
+            onpointerdown: (e) => isAct && e.pointerType !== 'mouse' && onCellMouseDown(c, r, e),
             ondblclick: () => startInlineEdit(c, r),
           },
           displayVal,
@@ -505,6 +507,7 @@ export async function mount(container, ctx, args = {}) {
           const fillHandle = h('div', {
             class: 'nx-sheets-fill-handle',
             onmousedown: onFillHandleMouseDown,
+            onpointerdown: (e) => e.pointerType !== 'mouse' && onFillHandleMouseDown(e),
           });
           cellEl.appendChild(fillHandle);
         }
@@ -648,6 +651,21 @@ export async function mount(container, ctx, args = {}) {
     }
   }
 
+  /** Follows the mouse or the finger that pressed, until it is released. */
+  function trackDrag(down, onMove, onDrop = () => {}) {
+    const mouse = down.type === 'mousedown';
+    if (!mouse) capturePointer(viewport, down.pointerId); // the drag redraws the cells
+    const [move, up] = mouse ? ['mousemove', 'mouseup'] : ['pointermove', 'pointerup'];
+    const types = [move, up, 'pointercancel'];
+    const follow = (ev) => {
+      if (ev.pointerId !== down.pointerId) return; // another finger
+      if (ev.type === move) return onMove(ev);
+      for (const type of types) window.removeEventListener(type, follow);
+      if (ev.type === up) onDrop(ev);
+    };
+    for (const type of types) window.addEventListener(type, follow, { signal: ctx.signal });
+  }
+
   function onCellMouseDown(col, row, e) {
     if (isEditing) commitInlineEdit();
 
@@ -691,13 +709,7 @@ export async function mount(container, ctx, args = {}) {
       renderGrid();
     };
 
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-    };
-
-    window.addEventListener('mousemove', onMove, { signal: ctx.signal });
-    window.addEventListener('mouseup', onUp, { signal: ctx.signal });
+    trackDrag(e, onMove);
   }
 
   function onFillHandleMouseDown(e) {
@@ -709,14 +721,12 @@ export async function mount(container, ctx, args = {}) {
     const minRow = Math.min(activeRow, selectStartRow);
     const maxRow = Math.max(activeRow, selectStartRow);
 
-    const onMove = () => {};
+    // A finger presses next to the small handle: only the way it moves counts.
+    const offset = e.clientY - e.currentTarget.parentElement.getBoundingClientRect().bottom + 1;
 
     const onUp = (ev) => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-
       const rect = viewport.getBoundingClientRect();
-      const y = ev.clientY - rect.top + viewport.scrollTop;
+      const y = ev.clientY - offset - rect.top + viewport.scrollTop;
 
       let r = 0;
       let curY = HEADER_HEIGHT;
@@ -746,8 +756,7 @@ export async function mount(container, ctx, args = {}) {
       }
     };
 
-    window.addEventListener('mousemove', onMove, { signal: ctx.signal });
-    window.addEventListener('mouseup', onUp, { signal: ctx.signal });
+    trackDrag(e, () => {}, onUp);
   }
 
   function startInlineEdit(col, row) {

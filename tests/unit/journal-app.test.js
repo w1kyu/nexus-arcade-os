@@ -242,4 +242,27 @@ describe('Journal', () => {
     await find('.nx-journal-markdown', 'cannot be decrypted');
     expect((await entries.get('a')).encryptedPayload).toEqual(encryptedPayload);
   }, 20000);
+
+  it('the commands New Entry and Lock work in a new window and in the open one', async () => {
+    // The bare host has no shell: the same command as in src/shell/commands.js.
+    system.commands.register({
+      id: 'shell.launchApp',
+      title: 'Launch',
+      run: ({ appId, args }) => system.lifecycle.launch(appId, args),
+    });
+    await entries.put(entry('a', '2026-08-01', 'old text'));
+    await find('.nx-journal-markdown', 'old text');
+    await ctx.commands.execute('journal.new');
+    await find('textarea');
+    expect(text()).toBe('');
+    await system.lifecycle.close(id);
+    await ctx.commands.execute('journal.new');
+    await vi.waitFor(() => expect(text()).toBe(''));
+    await encryptWith('geheim');
+    await ctx.commands.execute('journal.lock');
+    await find('.nx-journal-lock-screen');
+    await ctx.commands.execute('journal.new');
+    await unlock('geheim');
+    await vi.waitFor(() => expect(text()).toBe(''));
+  }, 20000);
 });

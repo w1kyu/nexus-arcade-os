@@ -829,7 +829,7 @@ export async function mount(container, ctx, args) {
   }
 
   async function saveAsMap() {
-    const defaultName = `${mapData.title.toLowerCase().replace(/[^a-z0-9]/gi, '_') || 'mindmap'}.nmap`;
+    const defaultName = `${mapData.title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '_') || 'mindmap'}.nmap`;
     const path = await ctx.dialog.saveFile({
       title: t('file.saveAs', 'Save As...'),
       suggestedName: currentPath?.split('/').pop() ?? defaultName,

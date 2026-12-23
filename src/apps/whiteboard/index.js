@@ -1068,7 +1068,7 @@ export async function mount(container, ctx, args) {
   }
 
   async function saveAsBoard() {
-    const defaultName = `${board.title.toLowerCase().replace(/[^a-z0-9]/gi, '_') || 'whiteboard'}.nboard`;
+    const defaultName = `${board.title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '_') || 'whiteboard'}.nboard`;
     const path = await ctx.dialog.saveFile({
       title: t('file.saveAs', 'Save As...'),
       suggestedName: currentPath?.split('/').pop() ?? defaultName,

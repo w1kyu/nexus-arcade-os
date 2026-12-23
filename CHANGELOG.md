@@ -396,6 +396,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: saving a text file from Windows keeps its lines. Before, each line got an empty line after it.
 - Write: the lists for page size, orientation, margins and font show the values of the document after New, Open and a template. Before, they kept the values of the document before.
 - Write: a click in the outline goes to the right heading. Before, headings with the same text all went to the first one, and an id such as `1-intro` did nothing.
+- Write, Whiteboard, Mind Map: the suggested file name keeps umlauts and other letters. Before, “Grüße” became `gr__e`.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

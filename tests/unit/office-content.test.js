@@ -212,4 +212,17 @@ describe('office apps', () => {
     for (const item of items) /** @type {HTMLElement} */ (item).click();
     expect(seen).toEqual([0, 1, 2, 3]);
   });
+
+  it.each(['nexus.write', 'nexus.whiteboard', 'nexus.mindmap'])(
+    '%s suggests a file name in any language',
+    async (id) => {
+      await system.lifecycle.launch(id);
+      dialog.saveFile = vi.fn(async () => null);
+      const title = $('input[type=text]');
+      Object.assign(title, { value: 'Grüße an 東京' }).dispatchEvent(new Event('input'));
+      key($('.nx-write-page, .nx-whiteboard, .nx-mindmap'), 's', { ctrlKey: true });
+      await vi.waitFor(() => expect(dialog.saveFile).toHaveBeenCalled());
+      expect(dialog.saveFile.mock.calls[0][0].suggestedName).toMatch(/^grüße_an_東京\./);
+    },
+  );
 });

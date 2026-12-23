@@ -147,7 +147,8 @@ describe('the test app', () => {
     await waitFor(() => expect(text(root, 'devtest-count')).toBe('1 item'));
     const path = '/home/user/Documents/kernel-test-1.nexustest';
     expect(await system.vfs.readFile(path)).toBe('Item 1');
-    expect(system.achievements.level().xp).toBe(25);
+    // The app shows the item before it unlocks the achievement.
+    await waitFor(() => expect(system.achievements.level().xp).toBe(25));
 
     // Found by search: its file (indexed by name), its provider result, and the app itself.
     await waitFor(async () => {
@@ -207,6 +208,7 @@ describe('the test app', () => {
     await waitFor(() => expect(text(first.root, 'devtest-count')).toBe('No items yet'));
     click(first.root, 'add');
     await waitFor(() => expect(text(first.root, 'devtest-count')).toBe('1 item'));
+    await waitFor(() => expect(first.system.achievements.level().xp).toBe(25));
     const { blob } = await first.system.backup.export({ password: 'pw' });
     const profileId = first.system.profile.id;
     await first.system.stop();

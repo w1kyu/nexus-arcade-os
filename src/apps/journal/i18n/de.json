@@ -45,5 +45,9 @@
   "unsavedTitle": "Diesen Eintrag speichern?",
   "unsavedBody": "Deine letzten Änderungen sind noch nicht gespeichert.",
   "saveFailed": "Der Eintrag konnte nicht gespeichert werden",
-  "conflictCopy": "Der Eintrag wurde anderswo geändert, daher ist dein Text jetzt ein eigener Eintrag"
+  "conflictCopy": "Der Eintrag wurde anderswo geändert, daher ist dein Text jetzt ein eigener Eintrag",
+  "unreadable": "Dieser Eintrag lässt sich mit deinem Passwort nicht entschlüsseln. Sein verschlüsselter Text bleibt unverändert erhalten.",
+  "encryptFailed": "Einige Einträge sind noch nicht verschlüsselt",
+  "encryptFailedBody": "Es ist nichts verloren. Das Tagebuch versucht es beim nächsten Entsperren erneut.",
+  "encrypting": "Deine Einträge werden verschlüsselt …"
 }

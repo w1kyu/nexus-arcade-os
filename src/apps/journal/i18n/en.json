@@ -45,5 +45,9 @@
   "unsavedTitle": "Save this entry?",
   "unsavedBody": "Your latest changes are not saved yet.",
   "saveFailed": "The entry could not be saved",
-  "conflictCopy": "The entry was changed elsewhere, so your text is now an entry of its own"
+  "conflictCopy": "The entry was changed elsewhere, so your text is now an entry of its own",
+  "unreadable": "This entry cannot be decrypted with your password. Its encrypted text is kept as it is.",
+  "encryptFailed": "Some entries are not encrypted yet",
+  "encryptFailedBody": "Nothing is lost. The Journal tries again the next time you unlock it.",
+  "encrypting": "Encrypting your entries…"
 }

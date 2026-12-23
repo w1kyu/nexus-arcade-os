@@ -205,4 +205,41 @@ describe('Journal', () => {
     await unlock('geheim');
     await find('.nx-journal-markdown', 'my secret');
   }, 20000);
+
+  it('setting a password encrypts the entries and drafts that exist; a failure half way loses nothing', async () => {
+    await entries.put(entry('a', '2026-08-01', 'first secret'));
+    await entries.put(entry('b', '2026-08-02', 'second secret'));
+    const draft = { id: 'c', base: null, text: { date: '2026-08-03', title: '', content: 'third secret', mood: 3 } };
+    await ctx.storage.kv.set('draft:d', { id: 'd', owner: 'a closed window', entry: draft });
+    const { encrypt } = ctx.crypto;
+    const failing = vi.spyOn(ctx.crypto, 'encrypt').mockImplementation((text, ...rest) => {
+      if (text === 'first secret') return Promise.reject(new Error('stopped'));
+      return encrypt(text, ...rest);
+    });
+    await encryptWith('geheim');
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull(), 5000);
+    failing.mockRestore();
+    expect(await entries.get('a')).toMatchObject({ content: 'first secret' });
+    expect(await stored()).not.toMatch(/second secret|third secret/);
+
+    await press('Lock Journal');
+    await unlock('geheim');
+    await vi.waitFor(() => expect(text()).toBe('third secret'), 5000);
+    expect(await stored()).not.toMatch(/first secret|second secret|third secret/);
+    await press('Save');
+    await find('.nx-journal-markdown', 'third secret');
+    (await find('.nx-journal-entry-item', 'first secret')).click();
+    await find('.nx-journal-markdown', 'first secret');
+    await find('.nx-journal-entry-item', 'second secret');
+  }, 20000);
+
+  it('an entry that cannot be decrypted says so and cannot be edited', async () => {
+    const encryptedPayload = await ctx.crypto.encrypt('from a backup', 'another password');
+    await entries.put(entry('a', '2026-08-01', '', { isEncrypted: true, encryptedPayload }));
+    await find('.nx-journal-markdown', 'cannot be decrypted');
+    expect([...host.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Edit Entry');
+    await encryptWith('geheim');
+    await find('.nx-journal-markdown', 'cannot be decrypted');
+    expect((await entries.get('a')).encryptedPayload).toEqual(encryptedPayload);
+  }, 20000);
 });

@@ -11,6 +11,9 @@
     "restart": "Restart",
     "close": "Close"
   },
+  "ai": {
+    "emptyAnswer": "The AI server sent an empty answer. Check the provider and the model in Settings."
+  },
   "storage": {
     "localstorageTitle": "Storage is limited",
     "localstorageBody": "IndexedDB isn't available here, so Nexus uses localStorage (about 5 MB). Export a backup regularly.",

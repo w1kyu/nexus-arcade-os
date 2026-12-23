@@ -282,6 +282,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - HTTP Client and `curl`: an address without http:// or https://, or with a variable that has no value, is an error. Before, the start page of Nexus came back as the answer.
 - Assistant: when an OpenAI-compatible server or Ollama reports an error in the middle of an answer, you see the error; before, the answer only looked complete. Several actions that Ollama asks for in one answer all arrive; before, only the last one did.
 - Terminal: a word that a command does not know is an error. Before, `tasks delete x`, `notes delete x`, `focus stop` and others printed their list as if it had worked, `graph mst` and `turing add` ran something else, and `convert 1,5 km to m` converted 1 km. The usage texts name what really exists. `touch -x`, `tree -L abc`, `history abc`, `uuid -v9` and `cslab open` with an unknown app are errors too.
+- Chat, Assistant and the `ai` command say so when the AI server sends an empty answer. Before, they showed nothing.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

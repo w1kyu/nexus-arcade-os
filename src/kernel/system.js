@@ -436,6 +436,7 @@ async function openProfile(options, k, profile) {
     store: kv('system:ai'),
     network,
     log: logger.child('ai'),
+    t: (key) => i18n.t('system', key),
   });
   await ai.load();
   progress('services');

@@ -202,4 +202,17 @@ describe('Nexus Whiteboard Model', () => {
       expect(stickies.length).toBeGreaterThan(0);
     });
   });
+
+  it('exports the highlighter and arrows to SVG as the board shows them', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 9, y: 9 },
+    ];
+    const svg = exportToSvg([
+      { id: 'h', type: 'highlighter', x: 0, y: 0, stroke: '#16a34a', points },
+      { id: 'a', type: 'arrow', x: 0, y: 0, x2: 100, y2: 0, stroke: '#dc2626' },
+    ]);
+    expect(svg).toMatch(/<path [^>]*opacity="0.35"/);
+    expect(svg).toMatch(/<polygon points="100,0 [^"]*" fill="#dc2626"/);
+  });
 });

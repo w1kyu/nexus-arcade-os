@@ -301,6 +301,18 @@ function distanceToSegment(px, py, x1, y1, x2, y2) {
 }
 
 /**
+ * The three corners of the head of an arrow.
+ * @param {BoardElement} el
+ * @returns {Point[]}
+ */
+export function getArrowHead(el) {
+  const tip = { x: el.x2 ?? el.x, y: el.y2 ?? el.y };
+  const angle = Math.atan2(tip.y - el.y, tip.x - el.x);
+  const corner = (/** @type {number} */ a) => ({ x: tip.x - 12 * Math.cos(a), y: tip.y - 12 * Math.sin(a) });
+  return [tip, corner(angle - Math.PI / 6), corner(angle + Math.PI / 6)];
+}
+
+/**
  * Render elements to standalone SVG string.
  * @param {BoardElement[]} elements
  * @param {{ minX?: number, minY?: number, width?: number, height?: number }} [viewBox]
@@ -317,18 +329,14 @@ export function exportToSvg(elements, viewBox) {
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${width} ${height}" width="${width}" height="${height}">
-  <defs>
-    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
-      <polygon points="0 0, 10 3.5, 0 7" fill="#3b82f6" />
-    </marker>
-  </defs>
   <rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="#ffffff" />
   ${svgItems}
 </svg>`;
 }
 
 function renderElementToSvg(el) {
-  const opacity = typeof el.opacity === 'number' ? `opacity="${el.opacity}"` : '';
+  const alpha = el.type === 'highlighter' ? 0.35 : el.opacity;
+  const opacity = typeof alpha === 'number' ? `opacity="${alpha}"` : '';
   const stroke = el.stroke || '#000000';
   const strokeWidth = el.strokeWidth || 2;
   const fill = el.fill || 'none';
@@ -354,7 +362,10 @@ function renderElementToSvg(el) {
       return `<line x1="${el.x}" y1="${el.y}" x2="${el.x2 ?? el.x}" y2="${el.y2 ?? el.y}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" ${opacity} />`;
     }
     case 'arrow': {
-      return `<line x1="${el.x}" y1="${el.y}" x2="${el.x2 ?? el.x}" y2="${el.y2 ?? el.y}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" marker-end="url(#arrowhead)" ${opacity} />`;
+      const head = getArrowHead(el)
+        .map((p) => `${p.x},${p.y}`)
+        .join(' ');
+      return `<g ${opacity}><line x1="${el.x}" y1="${el.y}" x2="${el.x2 ?? el.x}" y2="${el.y2 ?? el.y}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" /><polygon points="${head}" fill="${stroke}" /></g>`;
     }
     case 'sticky': {
       const color = STICKY_COLORS[el.color || 'yellow'] || STICKY_COLORS.yellow;

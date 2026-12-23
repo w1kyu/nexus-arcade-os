@@ -9,6 +9,7 @@ import {
   exportToSvg,
   generateElementId,
   getBoardBounds,
+  getArrowHead,
   getElementBounds,
   getStickyLines,
   hitTestElement,
@@ -634,13 +635,9 @@ export async function mount(container, ctx, args) {
         ctx.stroke();
 
         // Draw Arrowhead
-        const angle = Math.atan2(ty - el.y, tx - el.x);
-        const headLength = 12;
         ctx.fillStyle = el.stroke || '#2563eb';
         ctx.beginPath();
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(tx - headLength * Math.cos(angle - Math.PI / 6), ty - headLength * Math.sin(angle - Math.PI / 6));
-        ctx.lineTo(tx - headLength * Math.cos(angle + Math.PI / 6), ty - headLength * Math.sin(angle + Math.PI / 6));
+        for (const p of getArrowHead(el)) ctx.lineTo(p.x, p.y);
         ctx.closePath();
         ctx.fill();
         break;

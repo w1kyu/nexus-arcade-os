@@ -144,3 +144,32 @@ test('the lock screen keeps the focus, also after five wrong PINs, and gives it 
   await page.keyboard.type('2468');
   await expect(pin).toHaveValue('');
 });
+
+test('Settings keeps the focus on the control that was used', async ({ page }) => {
+  await start(page);
+  await settingsPage(page, 'personalization');
+  const motion = page.locator('[data-setting="system/animation"] [role=radio]');
+  await motion.first().focus();
+  for (let i = 1; i <= 3; i++) {
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('html')).toHaveAttribute('data-motion', ['', 'full', 'reduced', 'off'][i]);
+    await page.waitForTimeout(250); // the page redraws after the change
+    await expect(motion.nth(i)).toBeFocused();
+  }
+
+  await settingsPage(page, 'privacy');
+  await page.getByTestId('clear-log').press('Enter');
+  await page.waitForTimeout(250);
+  await expect(page.getByTestId('clear-log')).toBeFocused();
+
+  await settingsPage(page, 'shortcuts');
+  const row = page.locator('[data-command="shell.palette"]');
+  await row.getByRole('button', { name: 'Change' }).press('Enter');
+  await expect(page.locator('.nx-set-record')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(row.getByRole('button', { name: 'Change' })).toBeFocused();
+  await expect(row.getByRole('button', { name: 'Change' })).toHaveAccessibleDescription('Command palette');
+  await row.getByRole('button', { name: /^Reset/ }).press('Enter');
+  await page.waitForTimeout(250);
+  await expect(row.getByRole('button', { name: /^Reset/ })).toBeFocused();
+});

@@ -195,6 +195,8 @@ export function mount(container, ctx, args) {
     if (!changedPage && !highlight && body.matches(':active')) return refreshSoon();
     // Keep keyboard focus on the same control when a page re-renders after a change.
     const focusedSetting = /** @type {HTMLElement | null} */ (document.activeElement?.closest?.('[data-setting]'));
+    const controls = () => /** @type {HTMLElement[]} */ ([...body.querySelectorAll('input, select, textarea, button')]);
+    const focusedIndex = controls().indexOf(/** @type {HTMLElement} */ (document.activeElement));
     body.replaceChildren(
       h('p', { class: 'nx-set-intro', text: t(`pages.${page.id}.intro`) }),
       ...nodes.filter(Boolean).map((n) => /** @type {Node} */ (n)),
@@ -202,9 +204,12 @@ export function mount(container, ctx, args) {
     root.classList.add('is-page');
     if (changedPage) content.scrollTop = 0;
     else content.scrollTop = scrollTop;
-    if (focusedSetting && !changedPage) {
-      const again = body.querySelector(`[data-setting="${focusedSetting.dataset.setting}"]`);
-      /** @type {HTMLElement | null} */ (again?.querySelector('input, select, button'))?.focus({ preventScroll: true });
+    if (focusedIndex !== -1 && !changedPage) {
+      const again = focusedSetting && body.querySelector(`[data-setting="${focusedSetting.dataset.setting}"]`);
+      const control = again?.querySelector('[aria-checked="true"]') ?? again?.querySelector('input, select, button');
+      // Outside a setting row: the control in the same place, or the last one when the page got shorter.
+      const target = /** @type {HTMLElement | undefined} */ (control ?? controls()[focusedIndex] ?? controls().at(-1));
+      target?.focus({ preventScroll: true });
     }
     if (highlight) {
       const [scope, key] = highlight.split('/');

@@ -667,6 +667,7 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
       min: { minW: manifest.window?.minWidth ?? 280, minH: manifest.window?.minHeight ?? 180 },
     };
     if (manifest.window?.resizable === false) el.classList.add('is-fixed-size');
+    el.style.setProperty('--win-min-height', `${w.min.minH}px`); // for the phone layout (mobile.css)
 
     titlebar.addEventListener('pointerdown', (e) => {
       if (/** @type {HTMLElement} */ (e.target).closest('.nx-window-controls')) return;

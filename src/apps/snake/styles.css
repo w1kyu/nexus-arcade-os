@@ -1,6 +1,7 @@
 /* Snake Evolution UI Styles */
 
 .nx-snake-app {
+  --sheet-min-height: 0px;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -37,7 +38,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
+  overflow: auto;
   background: radial-gradient(circle at center, var(--surface-sunken) 0%, var(--bg) 100%);
   z-index: 10;
   gap: 20px;

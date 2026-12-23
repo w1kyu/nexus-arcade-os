@@ -1,6 +1,7 @@
 /* Neon Pong styles */
 
 .nx-pong-app {
+  --sheet-min-height: 0px;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -35,7 +36,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
+  overflow: auto;
   background: color-mix(in srgb, var(--bg) 95%, transparent);
   z-index: 20;
   padding: 24px;

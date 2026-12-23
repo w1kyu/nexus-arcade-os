@@ -6,8 +6,9 @@
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   backdrop-filter: blur(6px);
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
+  overflow: auto;
   z-index: 100;
   animation: nx-game-fade-in 0.2s ease-out;
 }

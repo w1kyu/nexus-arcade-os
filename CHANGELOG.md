@@ -150,6 +150,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Touch: Paint, Whiteboard, Pixel Art, Mind Map, Life, Bubbles, Pathfinding, Automata, Graph Lab, the Runner editor and Photos follow the whole stroke of a finger. Before, a stroke stopped after a few pixels.
 - Blockfall, Neon Pong and Void Drifter scale to their window. Before, half of the field was outside of a phone screen. All arcade games follow a turned phone or a resized window.
 - On phones, the app bar stays free under the launcher and the notification center, and Home, Apps and Switcher leave them. Before, both covered it.
+- A phone held sideways keeps the phone layout. Before, it got the desktop with the dock and about 250 px for a window. An app that needs more height than the screen has scrolls, so all of its controls can be reached.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

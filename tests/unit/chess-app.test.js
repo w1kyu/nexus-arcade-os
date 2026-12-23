@@ -99,6 +99,55 @@ it('a Chess puzzle that was left does not come back', async () => {
   expect(moves()).toEqual(['e4']);
 });
 
+describe('Undo in a Chess puzzle', () => {
+  beforeEach(() => {
+    button('Puzzles').click();
+    const select = /** @type {any} */ (document.querySelector('[data-testid="chess-puzzle-select"]'));
+    select.value = '1'; // Re8+ Rxe8 Rxe8#
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('takes back the move and its reply, and the puzzle can still be solved', () => {
+    move('e2', 'e8');
+    vi.advanceTimersByTime(400);
+    expect(moves()).toEqual(['Re8+', 'Rxe8']);
+    button('Undo').click();
+    expect(moves()).toEqual([]);
+    move('e2', 'e8');
+    vi.advanceTimersByTime(400);
+    move('e1', 'e8');
+    expect(moves()).toEqual(['Re8+', 'Rxe8', 'Rxe8#']);
+  });
+
+  it('before the reply takes back the move only, and no reply comes', () => {
+    move('e2', 'e8');
+    button('Undo').click();
+    vi.advanceTimersByTime(400);
+    expect(moves()).toEqual([]);
+  });
+
+  it('after the last move keeps the puzzle', () => {
+    move('e2', 'e8');
+    vi.advanceTimersByTime(400);
+    move('e1', 'e8');
+    button('Undo').click();
+    vi.advanceTimersByTime(2000);
+    expect(moves()).toEqual(['Re8+', 'Rxe8']);
+    move('e1', 'e8');
+    expect(moves()).toHaveLength(3);
+  });
+
+  it('the player cannot move for Black', () => {
+    move('e2', 'e8');
+    move('d8', 'e8');
+    expect(moves()).toEqual(['Re8+']);
+    vi.advanceTimersByTime(400);
+    expect(moves()).toEqual(['Re8+', 'Rxe8']);
+  });
+});
+
 it('Chess for two on one device is not ranked', async () => {
   button('Local 2P').click();
   importPgn('1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6');

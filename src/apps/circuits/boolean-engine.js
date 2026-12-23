@@ -1,47 +1,40 @@
 // @ts-check
 
+/** More variables than this make a table that nobody can read and that blocks the page. */
+const MAX_VARIABLES = 10;
+
 /**
  * Standardizes boolean expression symbols into JavaScript operators.
  * @param {string} expr
  */
 export function standardizeExpression(expr) {
-  let s = expr.trim();
-  // Replace boolean operators
-  s = s.replace(/∧|·|\*|&+/g, ' && ');
-  s = s.replace(/∨|\+|\|+/g, ' || ');
-  s = s.replace(/¬|!+|~/g, ' ! ');
-  s = s.replace(/⊕/g, ' !== ');
-
-  // Handle postfix prime notation: A' -> !A, (A+B)' -> !(A+B)
-  s = s.replace(/([A-Za-z0-9_]+)'/g, '!$1');
-  s = s.replace(/\)'/g, ') !');
-
-  // Handle adjacent letters (implied AND): AB -> A && B
-  s = s.replace(/([A-Za-z0-9_])\s*([A-Za-z0-9_])/g, '$1 && $2');
-  s = s.replace(/([A-Za-z0-9_])\s*\(/g, '$1 && (');
-  s = s.replace(/\)\s*([A-Za-z0-9_])/g, ') && $1');
-
-  return s;
+  return expr
+    .trim()
+    .replace(/\btrue\b/gi, '1')
+    .replace(/\bfalse\b/gi, '0')
+    .replace(/∧|·|\*|&+|\band\b/gi, ' && ')
+    .replace(/∨|\+|\|+|\bor\b/gi, ' || ')
+    .replace(/¬|!|~|\bnot\b/gi, ' ! ')
+    .replace(/⊕|\^|\bxor\b/gi, ' !== ');
 }
 
 /**
- * Extracts unique variable names sorted alphabetically.
+ * Extracts unique variable names sorted alphabetically. A name is one letter with optional digits
+ * (A, B, C1), so that AB means A AND B.
  * @param {string} expr
  * @returns {string[]}
  */
 export function extractVariables(expr) {
-  const matches = expr.match(/\b[A-Za-z][A-Za-z0-9_]*\b/g) || [];
-  const reserved = new Set(['true', 'false', 'and', 'or', 'not', 'xor']);
-  const vars = Array.from(new Set(matches.filter((m) => !reserved.has(m.toLowerCase())))).sort();
-  return vars;
+  return Array.from(new Set(standardizeExpression(expr).match(/[A-Za-z][0-9_]*/g) || [])).sort();
 }
 
 /**
  * Evaluates expression with variable assignments using a safe recursive descent parser.
+ * Throws when the expression has an error.
  * @param {string} expr
  * @param {Record<string, number>} vars
  */
-export function evaluateBoolean(expr, vars) {
+function evaluate(expr, vars) {
   const std = standardizeExpression(expr);
   let pos = 0;
 
@@ -50,47 +43,48 @@ export function evaluateBoolean(expr, vars) {
   }
 
   function parsePrimary() {
+    let value = parseOperand();
     skipWhitespace();
-    if (pos >= std.length) return false;
+    // Postfix prime notation: A' -> !A, (A+B)' -> !(A+B)
+    while (std[pos] === "'") {
+      pos++;
+      value = !value;
+      skipWhitespace();
+    }
+    return value;
+  }
 
+  function parseOperand() {
+    skipWhitespace();
     if (std[pos] === '(') {
       pos++; // consume '('
       const val = parseOr();
       skipWhitespace();
-      if (std[pos] === ')') pos++; // consume ')'
+      if (std[pos] !== ')') throw new Error('Missing )');
+      pos++; // consume ')'
       return val;
     }
 
-    if (std[pos] === '!') {
+    if (std[pos] === '!' && std[pos + 1] !== '=') {
       pos++;
       return !parsePrimary();
     }
 
-    // Match identifier or literal
-    let token = '';
-    while (pos < std.length && /[A-Za-z0-9_]/.test(std[pos])) {
-      token += std[pos++];
-    }
-
-    if (token === '1' || token.toLowerCase() === 'true') return true;
-    if (token === '0' || token.toLowerCase() === 'false') return false;
-    if (token in vars) return Boolean(vars[token]);
-
-    return false;
+    const [token] = std.slice(pos).match(/^(?:[A-Za-z][0-9_]*|[01])/) ?? [];
+    if (!token) throw new Error(`Unexpected "${std[pos] ?? 'end'}"`);
+    pos += token.length;
+    return token === '1' || Boolean(vars[token]);
   }
 
   function parseAnd() {
     let left = parsePrimary();
     skipWhitespace();
     while (pos < std.length) {
-      if (std.startsWith('&&', pos)) {
-        pos += 2;
-        const right = parsePrimary();
-        left = left && right;
-        skipWhitespace();
-      } else {
-        break;
-      }
+      if (std.startsWith('&&', pos)) pos += 2;
+      else if (!/^(?:[A-Za-z0-9(]|!(?!=))/.test(std.slice(pos))) break; // AB, A(B+C) and A !B are an AND
+      const right = parsePrimary();
+      left = left && right;
+      skipWhitespace();
     }
     return left;
   }
@@ -116,10 +110,33 @@ export function evaluateBoolean(expr, vars) {
     return left;
   }
 
+  const result = parseOr();
+  if (pos < std.length) throw new Error(`Unexpected "${std[pos]}"`);
+  return result ? 1 : 0;
+}
+
+/**
+ * Evaluates expression with variable assignments. An expression with an error is 0.
+ * @param {string} expr
+ * @param {Record<string, number>} vars
+ */
+export function evaluateBoolean(expr, vars) {
   try {
-    return parseOr() ? 1 : 0;
+    return evaluate(expr, vars);
   } catch {
     return 0;
+  }
+}
+
+/** Can the expression be shown as a table? @param {string} expr */
+export function isValidExpression(expr) {
+  const count = extractVariables(expr).length;
+  if (count === 0 || count > MAX_VARIABLES) return false;
+  try {
+    evaluate(expr, {});
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -128,9 +145,9 @@ export function evaluateBoolean(expr, vars) {
  * @param {string} expr
  */
 export function generateExpressionTruthTable(expr) {
+  if (!isValidExpression(expr)) return null;
   const vars = extractVariables(expr);
   const n = vars.length;
-  if (n === 0) return null;
 
   const numRows = Math.pow(2, n);
   const rows = [];

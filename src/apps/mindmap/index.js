@@ -40,6 +40,7 @@ export async function mount(container, ctx, args) {
   let currentPath = /** @type {string | null} */ (
     restored ? (restored.path ?? null) : (args.intent?.path ?? args.path ?? null)
   );
+  let isDirty = false;
 
   let mapData = createMindmap(t('app.untitled', 'Untitled Mind Map'));
   let selectedId = 'root';
@@ -76,8 +77,9 @@ export async function mount(container, ctx, args) {
     void ctx.dialog.alert(t('dialog.openFailed', { name: path.split('/').pop() }));
   }
 
-  // Load restored state or an existing file
-  if (restored) {
+  // Unsaved work comes from the restored state, everything else from the file.
+  const unsaved = !!restored && (restored.dirty !== false || !currentPath);
+  if (unsaved) {
     mapData = parseMindmap(restored.mapData);
   } else if (currentPath) {
     try {
@@ -103,9 +105,16 @@ export async function mount(container, ctx, args) {
   const statusLabel = h('span', { class: 'nx-mindmap-status' }, '');
 
   function updateStatus(dirty) {
+    isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
     statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
+    // The session keeps the unsaved work for the next start.
+    if (dirty) ctx.window?.stateChanged();
   }
+  if (unsaved) updateStatus(restored.dirty !== false);
+
+  /** Asks before unsaved changes are lost. */
+  const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
 
   titleInput.oninput = () => {
     mapData.title = titleInput.value.trim() || t('app.untitled', 'Untitled Mind Map');
@@ -812,7 +821,8 @@ export async function mount(container, ctx, args) {
       {
         label: t('file.new', 'New Mind Map'),
         icon: 'file-plus',
-        run: () => {
+        run: async () => {
+          if (!(await mayDiscard())) return;
           mapData = createMindmap(t('app.untitled', 'Untitled Mind Map'));
           titleInput.value = mapData.title;
           currentPath = null;
@@ -910,6 +920,7 @@ export async function mount(container, ctx, args) {
   }
 
   async function promptOpenMap() {
+    if (!(await mayDiscard())) return;
     const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/map.nmap`, class: 'nx-input' });
     const ok = await openModal({
       title: t('file.open', 'Open Mind Map'),
@@ -1033,9 +1044,11 @@ export async function mount(container, ctx, args) {
   render();
 
   return {
+    canClose: mayDiscard,
     saveState: () => ({
       mapData: serializeMindmap(mapData),
       path: currentPath,
+      dirty: isDirty,
     }),
   };
 }

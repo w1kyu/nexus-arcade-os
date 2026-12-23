@@ -29,11 +29,16 @@ export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>=} */ vars) => ctx.i18n.t(key, vars);
   const fs = /** @type {any} */ (ctx.fs);
 
-  let currentPath = /** @type {string | null} */ (args.intent?.path ?? args.path ?? null);
+  const restored = args.restoredState;
+  let currentPath = /** @type {string | null} */ (
+    restored ? (restored.path ?? null) : (args.intent?.path ?? args.path ?? null)
+  );
   let isDirty = false;
 
   /** @type {import('./model.js').PresentDoc} */
-  let doc = createPresentDoc(t('app.untitled', 'Untitled Presentation'));
+  let doc = restored?.dirty
+    ? parsePresentDoc(restored.doc)
+    : createPresentDoc(t('app.untitled', 'Untitled Presentation'));
   let currentSlideIndex = 0;
   let parsedSlides = parseSlides(doc.source);
   /** @type {string[]} */
@@ -52,7 +57,12 @@ export async function mount(container, ctx, args) {
     isDirty = dirty;
     statusLabel.textContent = isDirty ? '●' : '';
     statusLabel.title = isDirty ? 'Unsaved changes' : 'All changes saved';
+    // The session keeps the unsaved work for the next start.
+    if (isDirty) ctx.window?.stateChanged();
   }
+
+  /** Asks before unsaved changes are lost. */
+  const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
 
   // ─── Slide Rendering ─────────────────────────────────────────────────────
   async function refreshRenderedSlides() {
@@ -368,12 +378,7 @@ export async function mount(container, ctx, args) {
   // File buttons
   const newBtn = h('button', { class: 'nx-btn is-xs' }, [icon('plus'), h('span', {}, t('toolbar.new', 'New'))]);
   newBtn.addEventListener('click', async () => {
-    if (isDirty) {
-      const ok = await ctx.dialog.confirm(
-        t('dialog.confirmNew', 'Create new presentation? Any unsaved edits will be lost.'),
-      );
-      if (!ok) return;
-    }
+    if (!(await mayDiscard())) return;
     doc = createPresentDoc(t('app.untitled', 'Untitled Presentation'));
     currentPath = null;
     textarea.value = doc.source;
@@ -385,6 +390,7 @@ export async function mount(container, ctx, args) {
 
   const openBtn = h('button', { class: 'nx-btn is-xs' }, [icon('folder'), h('span', {}, t('toolbar.open', 'Open'))]);
   openBtn.addEventListener('click', async () => {
+    if (!(await mayDiscard())) return;
     const path = await ctx.dialog.openFile({ accept: ['.npresent', '.md', '.markdown'] });
     if (typeof path === 'string') loadFile(path);
   });
@@ -578,13 +584,15 @@ export async function mount(container, ctx, args) {
 
   await refreshRenderedSlides();
 
-  if (currentPath) {
-    loadFile(currentPath);
-  }
+  if (restored?.dirty) updateStatus(true);
+  else if (currentPath) loadFile(currentPath);
 
-  // Teardown
-  return () => {
-    stopTimer();
-    window.removeEventListener('keydown', handleKeyDown);
+  return {
+    canClose: mayDiscard,
+    saveState: () => ({ doc: serializePresentDoc(doc), path: currentPath, dirty: isDirty }),
+    unmount() {
+      stopTimer();
+      window.removeEventListener('keydown', handleKeyDown);
+    },
   };
 }

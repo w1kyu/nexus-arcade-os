@@ -81,8 +81,9 @@ export async function mount(container, ctx, args) {
     void ctx.dialog.alert(t('dialog.openFailed', { name: path.split('/').pop() }));
   }
 
-  // Load restored state or an existing file
-  if (restored) {
+  // Unsaved work comes from the restored state, everything else from the file.
+  const unsaved = !!restored && (restored.dirty !== false || !currentPath);
+  if (unsaved) {
     board = parseBoard(restored.board);
   } else if (currentPath) {
     try {
@@ -111,7 +112,13 @@ export async function mount(container, ctx, args) {
     isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
     statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
+    // The session keeps the unsaved work for the next start.
+    if (dirty) ctx.window?.stateChanged();
   }
+  if (unsaved) updateStatus(restored.dirty !== false);
+
+  /** Asks before unsaved changes are lost. */
+  const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
 
   titleInput.oninput = () => {
     board.title = titleInput.value.trim() || t('app.untitled', 'Untitled Whiteboard');
@@ -1055,7 +1062,8 @@ export async function mount(container, ctx, args) {
       {
         label: t('file.new', 'New Whiteboard'),
         icon: 'file-plus',
-        run: () => {
+        run: async () => {
+          if (!(await mayDiscard())) return;
           board = createBoard(t('app.untitled', 'Untitled Whiteboard'));
           titleInput.value = board.title;
           currentPath = null;
@@ -1139,6 +1147,7 @@ export async function mount(container, ctx, args) {
   }
 
   async function promptOpenBoard() {
+    if (!(await mayDiscard())) return;
     const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/board.nboard`, class: 'nx-input' });
     const ok = await openModal({
       title: t('file.open', 'Open Whiteboard'),
@@ -1272,9 +1281,11 @@ export async function mount(container, ctx, args) {
   render();
 
   return {
+    canClose: mayDiscard,
     saveState: () => ({
       board: serializeBoard(board),
       path: currentPath,
+      dirty: isDirty,
     }),
   };
 }

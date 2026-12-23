@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Security: a document from somewhere else can no longer run scripts. Before, Write ran the scripts in an opened HTML, Markdown or .ndoc file, with access to everything in the profile; Automata and Graph Lab had the same problem with a loaded state file.
 - Opening a document from Files shows it. Before, Write, Whiteboard, Mind Map, Pixel Art, Present, Sheets and PDF started empty. A damaged, foreign or imported file also opened as a blank document, and the next save wiped it: now imported files open, and for the others you get a message and the file stays as it is. Present keeps an opened Markdown file Markdown, and Write keeps the line breaks and the format of text files.
 - Top bar: removing or adding a workspace updates the workspace buttons at once, also when another workspace is open.
+- Write, Whiteboard, Mind Map, Present, Pixel Art, Sheets and Code ask before unsaved changes are lost (close, New, Open), and all but Code bring unsaved work back after a reload. Sheets can save its workbook (.nsheet).
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

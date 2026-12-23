@@ -34,7 +34,10 @@ export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>=} */ vars) => ctx.i18n.t(key, vars);
   const fs = /** @type {any} */ (ctx.fs);
 
-  let currentPath = /** @type {string | null} */ (args.intent?.path ?? args.path ?? null);
+  const restored = args.restoredState;
+  let currentPath = /** @type {string | null} */ (
+    restored ? (restored.path ?? null) : (args.intent?.path ?? args.path ?? null)
+  );
   let isDirty = false;
 
   // Active state
@@ -55,7 +58,9 @@ export async function mount(container, ctx, args) {
 
   // Document state
   /** @type {import('./model.js').PixelDoc} */
-  let doc = createPixelDoc(t('app.untitled', 'Untitled Sprite'), 16, 16);
+  let doc = restored?.dirty
+    ? parsePixelDoc(restored.doc)
+    : createPixelDoc(t('app.untitled', 'Untitled Sprite'), 16, 16);
 
   // Undo/Redo stack (stores serialized frames arrays)
   /** @type {string[]} */
@@ -67,8 +72,7 @@ export async function mount(container, ctx, args) {
     undoStack.push(JSON.stringify(doc.frames));
     if (undoStack.length > 30) undoStack.shift();
     redoStack.length = 0;
-    isDirty = true;
-    updateStatus();
+    markDirty();
   }
 
   function undo() {
@@ -80,6 +84,7 @@ export async function mount(container, ctx, args) {
       if (currentFrameIndex >= doc.frames.length) {
         currentFrameIndex = doc.frames.length - 1;
       }
+      markDirty();
       renderCanvas();
       renderTimeline();
     }
@@ -94,6 +99,7 @@ export async function mount(container, ctx, args) {
       if (currentFrameIndex >= doc.frames.length) {
         currentFrameIndex = doc.frames.length - 1;
       }
+      markDirty();
       renderCanvas();
       renderTimeline();
     }
@@ -108,6 +114,16 @@ export async function mount(container, ctx, args) {
     statusLabel.textContent = isDirty ? '●' : '';
     statusLabel.title = isDirty ? 'Unsaved changes' : 'All changes saved';
   }
+
+  function markDirty() {
+    isDirty = true;
+    updateStatus();
+    // The session keeps the unsaved work for the next start.
+    ctx.window?.stateChanged();
+  }
+
+  /** Asks before unsaved changes are lost. */
+  const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
 
   // Viewport & Canvases
   const viewport = h('div', { class: 'nx-pixelart-viewport' });
@@ -188,6 +204,7 @@ export async function mount(container, ctx, args) {
     activePaletteKey = paletteSelect.value;
     if (activePaletteKey in RETRO_PALETTES) {
       doc.palette = [...RETRO_PALETTES[activePaletteKey].colors];
+      markDirty();
       activeColorIndex = 0;
       renderPaletteSwatches();
       renderCanvas();
@@ -279,6 +296,7 @@ export async function mount(container, ctx, args) {
   fpsSelect.value = String(doc.fps);
   fpsSelect.addEventListener('change', () => {
     doc.fps = parseInt(fpsSelect.value, 10);
+    markDirty();
     const delay = Math.round(1000 / doc.fps);
     doc.frames.forEach((f) => {
       f.durationMs = delay;
@@ -626,6 +644,7 @@ export async function mount(container, ctx, args) {
   canvas.addEventListener('pointerup', (e) => {
     if (!isPointerDown) return;
     isPointerDown = false;
+    ctx.window?.stateChanged();
     const { x, y } = getGridCoords(e);
     const frame = doc.frames[currentFrameIndex];
     if (!frame) return;
@@ -667,12 +686,7 @@ export async function mount(container, ctx, args) {
   // File menu
   const newBtn = h('button', { class: 'nx-btn is-xs' }, [icon('plus'), h('span', {}, t('toolbar.new', 'New'))]);
   newBtn.addEventListener('click', async () => {
-    if (isDirty) {
-      const ok = await ctx.dialog.confirm(
-        t('dialog.confirmNew', 'Create new sprite? Any unsaved changes will be lost.'),
-      );
-      if (!ok) return;
-    }
+    if (!(await mayDiscard())) return;
     doc = createPixelDoc(t('app.untitled', 'Untitled Sprite'), doc.width, doc.height, doc.palette);
     currentPath = null;
     isDirty = false;
@@ -684,6 +698,7 @@ export async function mount(container, ctx, args) {
 
   const openBtn = h('button', { class: 'nx-btn is-xs' }, [icon('folder'), h('span', {}, t('toolbar.open', 'Open'))]);
   openBtn.addEventListener('click', async () => {
+    if (!(await mayDiscard())) return;
     const path = await ctx.dialog.openFile({ accept: ['.npixel', '.json'] });
     if (typeof path === 'string') loadFile(path);
   });
@@ -1035,14 +1050,17 @@ export async function mount(container, ctx, args) {
   updateCanvasDimensions();
   renderTimeline();
 
-  // If opened with path
-  if (currentPath) {
-    loadFile(currentPath);
-  }
+  if (restored?.dirty) {
+    sizeSelect.value = String(doc.width);
+    markDirty();
+  } else if (currentPath) loadFile(currentPath);
 
-  // Teardown
-  return () => {
-    stopPlayback();
-    window.removeEventListener('keydown', handleKeyDown);
+  return {
+    canClose: mayDiscard,
+    saveState: () => ({ doc: serializePixelDoc(doc), path: currentPath, dirty: isDirty }),
+    unmount() {
+      stopPlayback();
+      window.removeEventListener('keydown', handleKeyDown);
+    },
   };
 }

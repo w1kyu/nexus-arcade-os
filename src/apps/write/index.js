@@ -83,8 +83,9 @@ export async function mount(container, ctx, args) {
     void ctx.dialog.alert(t('dialog.openFailed', { name: path.split('/').pop() }));
   }
 
-  // Load restored state or an existing file
-  if (restored) {
+  // Unsaved work comes from the restored state, everything else from the file.
+  const unsaved = !!restored && (restored.dirty !== false || !currentPath);
+  if (unsaved) {
     doc = parseDocument(restored.doc);
     doc.content = await sanitizeHtml(doc.content);
   } else if (currentPath) {
@@ -114,7 +115,13 @@ export async function mount(container, ctx, args) {
     isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
     statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
+    // The session keeps the unsaved work for the next start.
+    if (dirty) ctx.window?.stateChanged();
   }
+  if (unsaved) updateStatus(restored.dirty !== false);
+
+  /** Asks before unsaved changes are lost. */
+  const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
 
   titleInput.oninput = () => {
     doc.title = titleInput.value.trim() || t('app.untitled', 'Untitled Document');
@@ -1091,7 +1098,8 @@ export async function mount(container, ctx, args) {
       {
         label: t('file.new', 'New Document'),
         icon: 'file-plus',
-        run: () => {
+        run: async () => {
+          if (!(await mayDiscard())) return;
           doc = createDocument(t('app.untitled', 'Untitled Document'));
           titleInput.value = doc.title;
           pageEl.innerHTML = doc.content;
@@ -1202,6 +1210,7 @@ export async function mount(container, ctx, args) {
   ]);
 
   async function promptOpenFile() {
+    if (!(await mayDiscard())) return;
     const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/doc.ndoc`, class: 'nx-input' });
     const ok = await openModal({
       title: t('file.open', 'Open Document'),
@@ -1382,9 +1391,11 @@ export async function mount(container, ctx, args) {
 
   // Return state snapshot for session restore
   return {
+    canClose: mayDiscard,
     saveState: () => ({
       doc: serializeDocument(doc),
       path: currentPath,
+      dirty: isDirty,
     }),
   };
 }

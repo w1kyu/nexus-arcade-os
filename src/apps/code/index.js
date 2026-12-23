@@ -69,6 +69,10 @@ export const terminal = {
   code: async (ctx, io) => {
     const home = /** @type {string} */ (ctx.fs?.home);
     const targetPath = io.args[0] ? resolvePath(io.args[0], io.cwd, home) : `${home}/Projects`;
+    if (io.args[0] && !(await ctx.fs.exists(targetPath))) {
+      io.err(`code: ${ctx.i18n.t('messages.notFound', { path: io.args[0] })}\n`);
+      return 1;
+    }
     await ctx.commands.execute('shell.launchApp', { appId: 'nexus.code', args: { path: targetPath } });
     io.out(`Opened ${targetPath} in Nexus Code\n`);
     return 0;

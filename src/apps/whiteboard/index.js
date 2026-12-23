@@ -3,6 +3,7 @@ import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
+import { resolvePath } from '../../ui/paths.js';
 import {
   createBoard,
   exportToSvg,
@@ -24,6 +25,15 @@ import './styles.css';
 export const commands = {
   'whiteboard.new': (ctx) =>
     ctx.commands.execute('shell.launchApp', { appId: 'nexus.whiteboard', args: { newFile: true } }),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  whiteboard: async (ctx, io) => {
+    const args = io.args[0] ? { path: resolvePath(io.args[0], io.cwd, ctx.fs.home) } : {};
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.whiteboard', args });
+    return 0;
+  },
 };
 
 /**

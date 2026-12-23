@@ -1,5 +1,6 @@
 // @ts-check
 import { h, icon } from '../../ui/dom.js';
+import { resolvePath } from '../../ui/paths.js';
 import {
   applyAdjustments,
   DEFAULT_ADJUSTMENTS,
@@ -28,6 +29,25 @@ import './styles.css';
  * @property {boolean} isFavorite
  * @property {import('./exif').ExifData | null} [exif]
  */
+
+/** @type {import('../../kernel/types').AppModule['commands']} */
+export const commands = {
+  'photos.slideshow': (ctx) =>
+    ctx.commands.execute('shell.launchApp', { appId: 'nexus.photos', args: { slideshow: true } }),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  photos: async (ctx, io) => {
+    const args = io.args[0] ? { path: resolvePath(io.args[0], io.cwd, ctx.fs.home) } : {};
+    if (args.path && !(await ctx.fs.exists(args.path))) {
+      io.err(`photos: ${ctx.i18n.t('notFound', { path: io.args[0] })}\n`);
+      return 1;
+    }
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.photos', args });
+    return 0;
+  },
+};
 
 /**
  * Nexus Photos main application.
@@ -942,11 +962,21 @@ export async function mount(container, ctx, args = {}) {
       })
       .catch(() => {})
       .then(scanVfsPictures); // after it, or a picture from /Pictures appears twice
-  } else scanVfsPictures();
+  } else {
+    const scanned = scanVfsPictures();
+    if (args.slideshow && !args.restoredState) {
+      void scanned.then(() => {
+        if (!photos.length || !root.isConnected) return;
+        openViewer(0);
+        btnSlideshow.click();
+      });
+    }
+  }
 
   container.append(root);
 
   return {
+    saveState: () => ({}), // tells a reload from a launch
     unmount() {
       closeViewer();
       for (const url of objectUrls) URL.revokeObjectURL(url);

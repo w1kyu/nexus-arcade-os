@@ -93,6 +93,10 @@ export async function mount(container, ctx) {
   };
 }
 
+export const commands = {
+  'snake.open': (/** @type {any} */ ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.snake' }),
+};
+
 export const terminal = {
   snake: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
     io.println('Launching Snake Evolution...');

@@ -205,6 +205,10 @@ export async function mount(container, ctx) {
   };
 }
 
+export const commands = {
+  'reaction.open': (/** @type {any} */ ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.reaction' }),
+};
+
 export const terminal = {
   reaction: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
     io.println('Launching Reaction Trainer...');

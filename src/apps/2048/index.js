@@ -269,6 +269,10 @@ export async function mount(container, ctx) {
   };
 }
 
+export const commands = {
+  '2048.open': (/** @type {any} */ ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.2048' }),
+};
+
 export const terminal = {
   play2048: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
     io.println('Launching 2048 Cyber...');

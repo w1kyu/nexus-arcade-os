@@ -1,6 +1,7 @@
 // @ts-check
 import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
+import { resolvePath } from '../../ui/paths.js';
 import { colToLetters, shiftFormula, parseRangeAddress, formatCellAddress } from './engine.js';
 import { SpreadsheetModel, formatValue } from './model.js';
 import './styles.css';
@@ -9,6 +10,20 @@ const DEFAULT_ROW_HEIGHT = 24;
 const DEFAULT_COL_WIDTH = 80;
 const HEADER_WIDTH = 44;
 const HEADER_HEIGHT = 24;
+
+/** @type {import('../../kernel/types').AppModule['commands']} */
+export const commands = {
+  'sheets.new': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.sheets', args: { newFile: true } }),
+};
+
+/** @type {import('../../kernel/types').AppModule['terminal']} */
+export const terminal = {
+  sheets: async (ctx, io) => {
+    const args = io.args[0] ? { path: resolvePath(io.args[0], io.cwd, ctx.fs.home) } : {};
+    await ctx.commands.execute('shell.launchApp', { appId: 'nexus.sheets', args });
+    return 0;
+  },
+};
 
 /**
  * Named mount function required by kernel registry.

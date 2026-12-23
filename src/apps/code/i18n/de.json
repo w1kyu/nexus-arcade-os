@@ -84,6 +84,7 @@
     "projectCreated": "Web-Beispielprojekt erstellt in {path}",
     "cannotReadBinary": "Binärdateien können nicht im Texteditor geöffnet werden",
     "fileDeleted": "{name} gelöscht",
+    "notFound": "„{path}“ existiert nicht",
     "changedSince": "„{name}“ wurde geändert, seit du diesen ungespeicherten Text getippt hast. Speichern ersetzt die neuere Datei."
   },
   "dialog": {

@@ -1174,7 +1174,7 @@ export async function mount(container, ctx, args = {}) {
     const occs = getOccurrencesInRange(startStr, endStr);
     const todayStr = formatLocalDate(new Date());
     const locale = ctx.i18n.locale === 'de' ? 'de-DE' : 'en-US';
-    const colTemplate = `56px repeat(${numDays}, 1fr)`;
+    const colTemplate = `56px repeat(${numDays}, minmax(0, 1fr))`;
 
     const headEl = h(
       'div',

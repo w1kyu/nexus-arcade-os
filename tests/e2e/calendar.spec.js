@@ -74,6 +74,23 @@ test.describe('calendar', () => {
     expect(errors).toEqual([]);
   });
 
+  test('the all-day row of the week lines up with the days while the form is open', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-23T10:00:00') }); // a week with holidays
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    await openCalendar(page);
+    const win = calWin(page);
+    await win
+      .getByRole('button', { name: /New Event|Neuer Termin/i })
+      .first()
+      .click();
+    await expect(win.locator('.nx-cal-inspector')).toBeVisible();
+    await expect(win.locator('.nx-cal-timegrid-allday .nx-cal-pill').first()).toBeVisible();
+    const lefts = (/** @type {string} */ row) =>
+      win.locator(`${row} > *`).evaluateAll((cells) => cells.map((c) => Math.round(c.getBoundingClientRect().left)));
+    expect(await lefts('.nx-cal-timegrid-allday')).toEqual(await lefts('.nx-cal-timegrid-head'));
+  });
+
   test('"New event" and "New task" from the palette reach the open apps', async ({ page }) => {
     const errors = collectErrors(page);
     await startNexus(page);

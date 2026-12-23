@@ -77,6 +77,25 @@ describe('launcher recent files', () => {
   });
 });
 
+describe('launcher pinned apps', () => {
+  it('leave the open list when they are removed from the dock', async () => {
+    const { launcher, shell, sys } = setup();
+    const app = { id: 'notes', name: { en: 'Notes' }, icon: 'apps' };
+    Object.assign(sys.registry, { list: () => [app], get: () => app });
+    Object.assign(sys, { localize: (n) => n.en, t: (k) => k });
+    const { session } = shell;
+    session.data.pinned = ['notes'];
+    session.setPinned = (ids) => (session.data.pinned = ids);
+    launcher.open();
+    const tile = () => document.querySelector('.nx-launcher:last-of-type .nx-launcher-tile');
+    await vi.waitFor(() => expect(tile()).toBeTruthy());
+    tile().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    [...document.querySelectorAll('[role=menuitem]')].find((el) => el.textContent.includes('shell.unpin')).click();
+    await vi.waitFor(() => expect(tile()).toBeNull());
+    launcher.close();
+  });
+});
+
 describe('launcher search', () => {
   it('opens the match of the typed text when Enter is faster than the list', async () => {
     const { launcher, shell, sys } = setup();

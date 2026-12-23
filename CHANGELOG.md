@@ -296,6 +296,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Games: two games that end at the same moment in two browser tabs both keep their score and both count in the statistics. Before, the later one replaced the entry of the other.
 - Minesweeper works with the keyboard: Tab goes to the field, the arrow keys move, Enter or Space digs, F sets a flag. Screen readers get a name for every tile, in English and German.
 - Minesweeper: a lost game no longer adds a score of 0 to the leaderboard, the result of a win shows the XP that you really get, and the face stops looking surprised after each click.
+- Desktop icons: a click inside the name field no longer ends the rename. The keyboard stays on the desktop after you delete a file, when another tab changes the files and when the window size changes. An icon outside a smaller window moves into view and goes back to its place in a large one. A drag that the system interrupts puts the icon back.
+- The Pomodoro, Calendar and Habits widgets and the launcher keep the keyboard on the button you use. Before, it was lost at every redraw.
+- The Clock, Calendar and Countdown widgets, the calendar in the top bar and the lock screen follow the region in Settings. Before, some of them followed the language only.
+- After a change of the language, the names of the top bar buttons change too. The music buttons in the notification center have names for screen readers.
+- Launcher: an app that you remove from the dock leaves the "Pinned" list at once.
+- Menus and popovers stay inside the window: the calendar in the top bar was cut off at the right edge. In the notification center, the time of a notification without text no longer sticks to its title.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

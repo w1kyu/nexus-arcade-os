@@ -282,6 +282,7 @@ export function createNotificationCenter(shell) {
       {
         class: 'nx-btn is-ghost',
         type: 'button',
+        'aria-label': t(engine.isPlaying ? 'center.pause' : 'center.play'),
         onclick: () => {
           engine.togglePlay();
           renderMediaCard();
@@ -295,6 +296,7 @@ export function createNotificationCenter(shell) {
       {
         class: 'nx-btn is-ghost',
         type: 'button',
+        'aria-label': t('center.next'),
         onclick: () => {
           engine.next();
           renderMediaCard();
@@ -303,7 +305,8 @@ export function createNotificationCenter(shell) {
       icon('skip-forward', { size: 16 }),
     );
 
-    mediaCard.replaceChildren(
+    replaceKeepFocus(
+      mediaCard,
       icon('music', { size: 20 }),
       h(
         'div',

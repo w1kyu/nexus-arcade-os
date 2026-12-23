@@ -340,6 +340,28 @@ test.describe('desktop', () => {
     await expect(bar.locator('.nx-tb-menu')).toHaveCount(0);
   });
 
+  test('top bar and widgets take over a new language and region at once', async ({ page }) => {
+    await startNexus(page);
+    await pressMod(page, 'k');
+    await page.locator('.nx-palette-input').fill('Settings');
+    await page.locator('.nx-palette-list').getByRole('option', { name: 'Settings' }).first().click();
+    await page
+      .locator('.nx-window')
+      .getByRole('button', { name: /Language/ })
+      .first()
+      .click();
+    await page.locator('[data-setting="system/language"]').getByRole('radio', { name: 'German' }).click();
+    await expect(page.locator('.nx-tb-profile')).toHaveAttribute('aria-label', 'Profil');
+    await expect(page.locator('.nx-topbar [aria-label="Arbeitsflächen"]')).toBeVisible();
+    // The region decides on the first day of the week, not the language.
+    await page.locator('[data-setting="system/region"] select').selectOption('en-US');
+    await page.locator('.nx-tb-clock').click();
+    await expect(page.locator('.nx-tb-cal-dow').first()).toHaveText(/^S/);
+    // Measured while it still grows, the popover went past the edge of the screen.
+    const right = () => page.locator('.nx-popover').evaluate((el) => innerWidth - el.getBoundingClientRect().right);
+    await expect.poll(right).toBe(4);
+  });
+
   test('dock folders: group pinned apps into a stack, launch from the popover, and ungroup', async ({ page }) => {
     await startNexus(page);
     const dock = page.locator('.nx-dock');

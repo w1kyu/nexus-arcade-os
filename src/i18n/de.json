@@ -272,7 +272,10 @@
     "away": "Während du weg warst",
     "system": "Nexus",
     "clearGroup": "{group} löschen",
-    "clear": "Löschen"
+    "clear": "Löschen",
+    "play": "Wiedergabe",
+    "pause": "Pause",
+    "next": "Nächster Titel"
   },
   "personalize": {
     "tab": {

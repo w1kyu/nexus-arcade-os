@@ -163,10 +163,10 @@ export async function mount(container, ctx, args = {}) {
   // ctx.timers.setTimeout returns the function that cancels the timer.
   let cancelSave = /** @type {(() => void) | null} */ (null);
   let cancelPreview = /** @type {(() => void) | null} */ (null);
-  /** The note with changes that are not on disk yet. */
-  let unsaved = /** @type {NoteEntry | null} */ (null);
-  /** The newest save, running or done. */
-  let saving = Promise.resolve(true);
+  /** The notes with changes that are not on disk yet, by path. @type {Map<string, NoteEntry>} */
+  const unsaved = new Map();
+  /** All running saves. */
+  let saving = /** @type {Promise<unknown>} */ (Promise.resolve());
   const drafts = createDrafts(ctx);
   const windowId = crypto.randomUUID();
   const draftId = (/** @type {NoteEntry} */ note) => `${windowId}:${note.path}`;
@@ -225,7 +225,7 @@ export async function mount(container, ctx, args = {}) {
       }
     }
 
-    if (unsaved) notesMap.set(unsaved.path, unsaved); // could not be saved: keep the text
+    for (const [path, note] of unsaved) notesMap.set(path, note); // could not be saved: keep the text
 
     await loadTrash();
   }
@@ -272,7 +272,7 @@ export async function mount(container, ctx, args = {}) {
   /** Locks an encrypted note in memory, once its text is saved. @param {string} path */
   async function lockNoteInMemory(path) {
     await saving; // if it fails, the text is unsaved again
-    while (unsaved?.path === path) if (!(await saveUnsaved())) return;
+    while (unsaved.has(path)) if (!(await saveNoteNow(/** @type {NoteEntry} */ (unsaved.get(path))))) return;
     const session = unlockedSessions.get(path);
     if (session?.timer) session.timer();
     unlockedSessions.delete(path);
@@ -514,15 +514,16 @@ export async function mount(container, ctx, args = {}) {
   }
 
   /** Saves `note` immediately to VFS. @param {NoteEntry} note @returns {Promise<boolean>} false if it failed */
-  const saveNoteNow = (note) => (saving = writeNote(note));
+  function saveNoteNow(note) {
+    const save = writeNote(note);
+    saving = Promise.all([saving, save]);
+    return save;
+  }
 
   /** @param {NoteEntry} note @returns {Promise<boolean>} */
   async function writeNote(note) {
     if (note.locked) return true;
-    if (unsaved?.path === note.path) {
-      cancelSave?.();
-      unsaved = null;
-    }
+    unsaved.delete(note.path);
     state.saveStatus = 'saving';
     renderStatus();
     note.meta.updated = new Date().toISOString();
@@ -535,12 +536,12 @@ export async function mount(container, ctx, args = {}) {
       selfWritingPaths.add(note.path);
       await fs.writeFile(note.path, serialized, { createParents: true });
       await fs.setTags(note.path, note.meta.tags).catch(() => {});
-      state.saveStatus = unsaved ? 'unsaved' : 'saved';
-      if (unsaved?.path !== note.path) void drafts.drop(draftId(note));
+      state.saveStatus = unsaved.size ? 'unsaved' : 'saved';
+      if (!unsaved.has(note.path)) void drafts.drop(draftId(note));
       ctx.events.emit('notes:saved', { path: note.path, title: note.title });
     } catch (error) {
       ctx.log.warn('Could not save the note', error);
-      unsaved ??= note;
+      if (!unsaved.has(note.path)) unsaved.set(note.path, note);
       state.saveStatus = 'failed';
       renderStatus();
       return false;
@@ -553,19 +554,19 @@ export async function mount(container, ctx, args = {}) {
     return true;
   }
 
-  /** Writes changes that wait for the autosave, or waits for a running save. @returns {Promise<boolean>} false if it failed */
-  const saveUnsaved = () => (unsaved ? saveNoteNow(unsaved) : saving);
+  /** Waits for running saves, then writes all that is not on disk. @returns {Promise<boolean>} false if it failed */
+  async function saveUnsaved() {
+    await saving;
+    return (await Promise.all([...unsaved.values()].map(saveNoteNow))).every(Boolean);
+  }
 
   /** Schedules an autosave for `note` after `autosaveMs`. @param {NoteEntry} note */
   function scheduleAutosave(note) {
-    if (unsaved && unsaved.path !== note.path) void saveUnsaved();
     state.saveStatus = 'unsaved';
     cancelSave?.();
-    unsaved = note;
+    unsaved.set(note.path, note);
     const delay = Math.max(200, Number(ctx.settings.get('autosaveMs')) || 800);
-    cancelSave = ctx.timers.setTimeout(() => {
-      void saveNoteNow(note);
-    }, delay);
+    cancelSave = ctx.timers.setTimeout(() => void saveUnsaved(), delay);
     // The text of an encrypted note must not be stored readable, so it has no draft.
     if (!note.meta.encrypted)
       drafts.set(draftId(note), () => ({
@@ -1853,7 +1854,7 @@ export async function mount(container, ctx, args = {}) {
       if (!gone || selfWritingPaths.has(gone)) return;
       if (event.type === 'deleted' || event.type === 'trashed') {
         // Text that waits for the autosave is not in the trash: that save writes the note back.
-        if (unsaved?.path !== gone) {
+        if (!unsaved.has(gone)) {
           notesMap.delete(gone);
           if (state.activePath === gone) selectNote([...notesMap.keys()][0] ?? null);
         }
@@ -1863,7 +1864,7 @@ export async function mount(container, ctx, args = {}) {
         return;
       }
       if (event.path.endsWith('.md') && (await fs.exists(event.path))) {
-        if (unsaved?.path === event.path) {
+        if (unsaved.has(event.path)) {
           // Changed here and elsewhere: this window keeps its text, the other version becomes a copy.
           cancelSave?.();
           const copy = await fs.uniquePath(event.path);
@@ -1924,7 +1925,7 @@ export async function mount(container, ctx, args = {}) {
     async canClose() {
       if (await saveUnsaved()) return true;
       if (!(await ctx.dialog.confirm(t('closeUnsaved')))) return false;
-      if (unsaved) await drafts.drop(draftId(unsaved)); // thrown away
+      for (const note of unsaved.values()) await drafts.drop(draftId(note)); // thrown away
       return true;
     },
     saveState: () => ({
@@ -1943,7 +1944,7 @@ export async function mount(container, ctx, args = {}) {
       if (intent.path) {
         const { path } = intent;
         void saveUnsaved()
-          .then(() => readNoteEntry(path))
+          .then(() => (unsaved.has(path) ? null : readNoteEntry(path))) // could not be saved: keep the text
           .then(() => selectNote(path));
       } else if (intent.action === 'share' && typeof intent.data === 'string') {
         void createNewNote({ body: intent.data });

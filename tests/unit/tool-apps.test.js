@@ -507,6 +507,27 @@ describe('Paint', () => {
     }
   });
 
+  it('gives the session the last change at once, and encodes nothing after the window is closed', async () => {
+    const { id, host, ctx, result } = await open('nexus.paint');
+    const width = () => JSON.parse(result.saveState().paintDoc).width;
+    const resize = async (/** @type {number} */ next) => {
+      button(host, 'Resize Canvas...').click();
+      const modal = await vi.waitFor(() => document.querySelector('.nx-modal') ?? expect.fail());
+      modal.querySelector('input').value = String(next);
+      button(modal, 'Resize').click();
+      await vi.waitFor(() => expect(host.textContent).toContain(`${next} × `));
+    };
+    const encoded = vi.spyOn(ctx.window, 'stateChanged');
+    await resize(400);
+    await vi.waitFor(() => expect(encoded).toHaveBeenCalled(), 5000);
+    await resize(200);
+    expect(width()).toBe(200);
+    const toBlob = vi.mocked(HTMLCanvasElement.prototype.toBlob).mockClear();
+    await system.lifecycle.close(id, { force: true });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(toBlob).not.toHaveBeenCalled();
+  });
+
   it('does not draw after a click with the bucket', async () => {
     const lineTo = vi.fn();
     const context = document.createElement('canvas').getContext('2d');

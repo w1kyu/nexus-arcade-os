@@ -7,10 +7,10 @@
   justify-items: center;
   gap: var(--space-5);
   padding: var(--space-5);
-  background: rgb(5 6 13 / 0.55);
+  background: rgb(5 6 13 / 0.7);
   backdrop-filter: blur(28px) saturate(120%);
-  -webkit-backdrop-filter: blur(28px) saturate(120%);
   color: #fff;
+  outline: none;
   animation: nx-fade-in var(--dur-slow) var(--ease-out);
   transition: opacity var(--dur-med) var(--ease-out);
 
@@ -52,6 +52,11 @@
   align-content: start;
   gap: var(--space-3);
   width: min(560px, 100%);
+
+  /* The scrim is dark in every theme. */
+  & .nx-btn.is-ghost {
+    color: #fff;
+  }
 }
 
 .nx-lock-avatar {
@@ -117,6 +122,9 @@
 
   &.is-shaking {
     animation: nx-lock-shake 320ms;
+  }
+  [data-motion='reduced'] &.is-shaking {
+    animation: none;
   }
 }
 

@@ -605,4 +605,38 @@ describe('Terminal', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(document.activeElement).toBe(other);
   });
+
+  it('two windows keep the aliases and the history of each other', async () => {
+    const start = async () => {
+      const { id, host, ctx } = await open('nexus.terminal');
+      const input = await vi.waitFor(() => host.querySelector('[data-testid="term-input"]') ?? expect.fail());
+      const run = async (line) => {
+        input.value = line;
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        await vi.waitFor(() => expect(input.closest('[hidden]')).toBe(null));
+      };
+      return { id, ctx, run };
+    };
+    const one = await start();
+    const two = await start();
+    await one.run('alias one=pwd');
+    await two.run('alias two=pwd');
+    await two.run('unalias ll');
+    await one.run('alias three=pwd');
+    await system.lifecycle.close(one.id);
+    await system.lifecycle.close(two.id);
+    const { kv } = one.ctx.storage;
+    await vi.waitFor(async () => {
+      expect(await kv.get('history')).toEqual(
+        expect.arrayContaining(['alias one=pwd', 'alias two=pwd', 'unalias ll', 'alias three=pwd']),
+      );
+      expect(Object.keys(await kv.get('aliases')).sort()).toEqual(['..', 'la', 'one', 'three', 'two']);
+    });
+
+    const later = await start();
+    await later.run('history -c');
+    await later.run('pwd');
+    await system.lifecycle.close(later.id);
+    await vi.waitFor(async () => expect(await kv.get('history')).toEqual(['pwd']));
+  });
 });

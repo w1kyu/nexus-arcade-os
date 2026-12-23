@@ -305,3 +305,92 @@ describe('Calendar model', () => {
     }
   });
 });
+
+describe('Import of .ics files', () => {
+  /** A VEVENT, with an own start and end where `lines` has none. @param {string[]} lines */
+  const vevent = (...lines) => {
+    const own = lines.map((line) => line.split(/[;:]/)[0]);
+    const all = ['UID:a', 'SUMMARY:A', 'DTSTART:20260504T100000', 'DTEND:20260504T110000'].filter(
+      (line) => !own.includes(line.split(':')[0]),
+    );
+    return ['BEGIN:VEVENT', ...all, ...lines, 'END:VEVENT'].join('\r\n');
+  };
+  const read = (...events) => parseICS(['BEGIN:VCALENDAR', ...events, 'END:VCALENDAR'].join('\r\n'));
+  const dates = (events, from = '2026-05-01', to = '2026-07-31') =>
+    expandEventsInRange(events, from, to).map((o) => o.startDate);
+
+  it('puts a changed occurrence into its series, in any order', () => {
+    const rule = vevent('RRULE:FREQ=WEEKLY;COUNT=3', 'LOCATION:H1');
+    const moved = vevent('RECURRENCE-ID:20260511T100000', 'DTSTART:20260512T140000', 'DTEND:20260512T150000');
+    for (const file of [
+      [rule, moved],
+      [moved, rule],
+    ]) {
+      const events = read(...file);
+      expect(events).toHaveLength(1);
+      expect(
+        expandEventsInRange(events, '2026-05-01', '2026-05-31').map((o) => `${o.startDate} ${o.startTime}`),
+      ).toEqual(['2026-05-04 10:00', '2026-05-12 14:00', '2026-05-18 10:00']);
+    }
+    // The series itself is not in the file.
+    expect(read(moved)).toMatchObject([{ id: 'a@2026-05-11', startDate: '2026-05-12' }]);
+  });
+
+  it('converts times of other zones into local time', () => {
+    const at = (event) => new Date(`${event.startDate}T${event.startTime}`).toISOString();
+    const start = (line) => read(vevent(line))[0];
+    expect(at(start('DTSTART:20260701T140000Z'))).toBe('2026-07-01T14:00:00.000Z');
+    expect(at(start('DTSTART;TZID=America/New_York:20260701T100000'))).toBe('2026-07-01T14:00:00.000Z');
+    expect(at(start('DTSTART;TZID="America/New_York":20261201T100000'))).toBe('2026-12-01T15:00:00.000Z');
+    expect(start('DTSTART;TZID="Zone: unknown":20260701T100000')).toMatchObject({ startTime: '10:00' });
+    // Monday 02:00 on Kiritimati is Sunday in Europe and America; so are the weekday and the deleted date.
+    const zone = 'TZID=Pacific/Kiritimati';
+    const [island] = read(
+      vevent(`DTSTART;${zone}:20260504T020000`, 'RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=3', `EXDATE;${zone}:20260511T020000`),
+    );
+    expect(dates([island])).toEqual([island.startDate, '2026-05-17']);
+    expect(island.startDate).toBe('2026-05-03');
+  });
+
+  it('reads rules by weekday of the month, and ends them in time', () => {
+    const rule = (value, start = '20260512T100000') => dates(read(vevent(`DTSTART:${start}`, `RRULE:${value}`)));
+    const secondTuesday = ['2026-05-12', '2026-06-09', '2026-07-14'];
+    expect(rule('FREQ=MONTHLY;BYDAY=2TU')).toEqual(secondTuesday);
+    expect(rule('FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2')).toEqual(secondTuesday);
+    expect(rule('FREQ=MONTHLY;BYDAY=-1FR', '20260529T100000')).toEqual(['2026-05-29', '2026-06-26', '2026-07-31']);
+    expect(rule('FREQ=DAILY;BYDAY=MO,TU;COUNT=3')).toEqual(['2026-05-12', '2026-05-18', '2026-05-19']);
+    expect(rule('FREQ=DAILY;UNTIL=20260514T100000')).toEqual(['2026-05-12', '2026-05-13', '2026-05-14']);
+    expect(rule('FREQ=DAILY;UNTIL=20260514T095959')).toEqual(['2026-05-12', '2026-05-13']);
+  });
+
+  it('finds the end without DTEND, all lengths of reminders and all escaped characters', () => {
+    const end = (...lines) => {
+      const text = vevent(...lines).replace(/DTEND.*\r\n/, '');
+      const [event] = read(text);
+      return `${event.endDate} ${event.allDay ? 'all day' : event.endTime}`;
+    };
+    expect(end('DURATION:PT1H30M')).toBe('2026-05-04 11:30');
+    expect(end()).toBe('2026-05-04 10:00');
+    expect(end('DTSTART;VALUE=DATE:20260504')).toBe('2026-05-04 all day');
+    expect(end('DTSTART;VALUE=DATE:20260504', 'DURATION:P3D')).toBe('2026-05-06 all day');
+
+    const alarms = ['-P0DT0H30M0S', '-PT1H30M', '-P1D', '-P1W', 'PT0S', 'PT5M'];
+    const [event] = read(
+      vevent(
+        ...alarms.flatMap((trigger) => ['BEGIN:VALARM', 'DESCRIPTION:Alarm', `TRIGGER:${trigger}`, 'END:VALARM']),
+        'DESCRIPTION:C:\\\\new\\, a\\; b\\nlong',
+        ' er line',
+      ),
+    );
+    expect(event.reminders).toEqual([30, 90, 1440, 10080, 0]);
+    expect(event.description).toBe('C:\\new, a; b\nlonger line');
+  });
+
+  it('leaves out damaged dates and gives an event without a UID the same id each time', () => {
+    expect(read(vevent('DTSTART:tomorrow'), vevent('DTSTART:20261399T100000'))).toEqual([]);
+    const [event] = read(vevent('RRULE:FREQ=DAILY;COUNT=3', 'EXDATE:oops,20260505T100000'));
+    expect(event.exdates).toEqual(['2026-05-05']);
+    const noUid = vevent().replace('UID:a\r\n', '');
+    expect(read(noUid)[0].id).toBe(read(noUid)[0].id);
+  });
+});

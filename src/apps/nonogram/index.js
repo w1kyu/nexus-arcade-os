@@ -128,6 +128,23 @@ export async function mount(container, ctx) {
   boardEl.addEventListener('pointercancel', endDrag);
   boardEl.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  // Keyboard: Enter or Space uses the tool on the cell (such a click has no pointer: detail 0), arrows move the focus
+  boardEl.addEventListener('click', (e) => {
+    const cell = cellOf(/** @type {Element} */ (e.target));
+    if (!cell || e.detail !== 0 || isGameOver) return;
+    const [r, c] = [Number(cell.dataset.row), Number(cell.dataset.col)];
+    const value = activeTool === 'cross' ? CELL_CROSSED : CELL_FILLED;
+    applyCellAction(r, c, userGrid[r][c] === value ? CELL_EMPTY : value);
+  });
+  boardEl.addEventListener('keydown', (e) => {
+    const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+    const cell = cellOf(/** @type {Element} */ (e.target));
+    if (!step || !cell) return;
+    e.preventDefault();
+    const [row, col] = [Number(cell.dataset.row) + step[0], Number(cell.dataset.col) + step[1]];
+    /** @type {HTMLElement | null} */ (boardEl.querySelector(`[data-row="${row}"][data-col="${col}"]`))?.focus();
+  });
+
   function dragTo(/** @type {HTMLElement | null} */ cell) {
     if (!cell || !boardEl.contains(cell) || isGameOver) return;
     const [r, c] = [Number(cell.dataset.row), Number(cell.dataset.col)];

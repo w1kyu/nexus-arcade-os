@@ -185,6 +185,19 @@ describe('Nonogram', () => {
     moveTo(cell(0, 3));
     expect([0, 1, 2, 3].map((c) => cell(0, c).classList.contains('filled'))).toEqual([true, true, true, false]);
   });
+
+  it('is played with the keyboard, and a mouse click still acts once', async () => {
+    await system.lifecycle.launch('nexus.nonogram');
+    const click = (el, detail) => el.dispatchEvent(new MouseEvent('click', { detail, bubbles: true }));
+    cell(0, 0).focus();
+    cell(0, 0).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(cell(0, 1));
+    click(cell(0, 1), 0); // what Enter and Space do
+    expect(cell(0, 1).classList).toContain('filled');
+    press(cell(0, 2));
+    click(cell(0, 2), 1);
+    expect(cell(0, 2).classList).toContain('filled');
+  });
 });
 
 it('the pause menu shuts off the game behind it, and Resume gives the focus back', async () => {

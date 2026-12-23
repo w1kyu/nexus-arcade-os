@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { runVisualMemory } from '../../src/apps/reaction/tests.js';
+import { runClassicTest, runVisualMemory } from '../../src/apps/reaction/tests.js';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -37,4 +37,31 @@ it('visual memory: a wrong round costs one life', () => {
   vi.advanceTimersByTime(800);
   expect(box.querySelector('h3')?.textContent).toBe('Level 1 — Lives: 2');
   expect(done).not.toHaveBeenCalled();
+});
+
+it('the Classic test takes Space and Enter; a key on a button only presses that button', () => {
+  const box = document.createElement('div');
+  document.body.append(box);
+  const stop = runClassicTest(box, /** @type {any} */ ({ play: () => {} }), () => {});
+  const key = (code, target = document.body, repeat = false) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { code, repeat, bubbles: true, cancelable: true }));
+  const color = () => box.firstElementChild?.className.split('nx-state-')[1];
+
+  key('Space'); // too soon
+  const retry = box.querySelector('button');
+  expect(document.activeElement).toBe(retry);
+  expect(key('Enter', /** @type {any} */ (retry))).toBe(true); // not prevented: the button gets its click
+  retry?.click();
+  expect(color()).toBe('red');
+
+  vi.advanceTimersByTime(4500);
+  expect(color()).toBe('green');
+  key('Space');
+  expect(color()).toBe('blue');
+  key('Space', document.body, true); // the key is held down
+  expect(color()).toBe('blue');
+  key('Enter');
+  expect(color()).toBe('red');
+  stop();
+  box.remove();
 });

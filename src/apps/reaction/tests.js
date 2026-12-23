@@ -272,7 +272,7 @@ export function runNumberMemory(container, audio, onComplete) {
       </div>
     `;
 
-    const input = /** @type {HTMLInputElement} */ (root.querySelector('.nx-input nx-reaction-answer'));
+    const input = /** @type {HTMLInputElement} */ (root.querySelector('.nx-reaction-answer'));
     const btn = root.querySelector('button');
     input?.focus();
 

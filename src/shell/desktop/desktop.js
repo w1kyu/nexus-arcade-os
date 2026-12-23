@@ -196,8 +196,8 @@ export function createDesktop(shell) {
       const value = input.value.trim().replace(/\n/g, ' ');
       if (save && value && value !== name) {
         try {
-          positions[value] = positions[name];
           await sys.vfs.rename(path, value);
+          positions[value] = positions[name];
           selected = new Set([`${dir}/${value}`]);
         } catch (error) {
           await sys.notifications.notify({

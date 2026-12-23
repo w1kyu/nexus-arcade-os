@@ -120,4 +120,23 @@ describe('Edit', () => {
     expect(views()[0].state.readOnly).toBe(true);
     expect(host.querySelector('.nx-edit-notice')?.textContent).toContain('read-only');
   });
+
+  it('is unchanged again when the line end goes back, and says nothing false after a reload', async () => {
+    const path = `${system.vfs.home}/Documents/a.txt`;
+    await system.vfs.writeFile(path, 'a\nb');
+    const one = await open({ path });
+    const eol = () => /** @type {HTMLElement} */ (one.host.querySelector('[data-testid=edit-eol]'));
+    const dirty = (host) => !!host.querySelector('.nx-edit-tab.is-dirty');
+    eol().click();
+    expect(dirty(one.host)).toBe(true);
+    await new Promise((r) => setTimeout(r, 300));
+    const session = one.app.saveState();
+    const again = await open({ restoredState: session });
+    expect(dirty(again.host)).toBe(true);
+    expect(again.host.querySelector('.nx-edit-notice')).toBeNull();
+    eol().click();
+    eol().click();
+    expect(eol().textContent).toBe('LF');
+    expect(dirty(one.host)).toBe(false);
+  });
 });

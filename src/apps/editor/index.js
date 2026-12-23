@@ -27,6 +27,7 @@ export const commands = {
  * @property {import('./editor.js').Editor} editor
  * @property {string} saved           text at the last save/load ("\n" line ends)
  * @property {import('./model.js').Eol} eol
+ * @property {import('./model.js').Eol} savedEol  line end at the last save/load
  * @property {boolean} readOnly
  * @property {'changed' | 'deleted' | null} conflict
  * @property {boolean} saving
@@ -120,13 +121,15 @@ export async function mount(container, ctx, args) {
   container.replaceChildren(root);
 
   // ─── Tabs ──────────────────────────────────────────────────────────────
-  const isDirty = (/** @type {Tab} */ tab) => tab.editor.text !== tab.saved || (!tab.path && tab.editor.text !== '');
+  const isDirty = (/** @type {Tab} */ tab) =>
+    tab.editor.text !== tab.saved || (tab.path ? tab.eol !== tab.savedEol : tab.editor.text !== '');
   const titles = () => tabTitles(tabs.map((x) => ({ id: x.id, path: x.path, untitled: x.untitled })));
 
   /**
-   * @param {{ path?: string | null, text?: string, saved?: string, eol?: import('./model.js').Eol, readOnly?: boolean, untitled?: string }} init
+   * @param {{ path?: string | null, text?: string, saved?: string, eol?: import('./model.js').Eol, savedEol?: import('./model.js').Eol, readOnly?: boolean, untitled?: string }} init
    */
-  function addTab({ path = null, text = '', saved: savedText = text, eol = 'LF', readOnly = false, untitled }) {
+  function addTab(init) {
+    const { path = null, text = '', saved: savedText = text, eol = 'LF', readOnly = false, untitled } = init;
     const name = path
       ? fileName(path)
       : (untitled ??
@@ -143,6 +146,7 @@ export async function mount(container, ctx, args) {
       untitled: path ? '' : name,
       saved: savedText,
       eol,
+      savedEol: init.savedEol ?? eol,
       readOnly,
       conflict: null,
       saving: false,
@@ -384,11 +388,13 @@ export async function mount(container, ctx, args) {
 
   /** @param {Tab} tab @param {string} path */
   async function writeTo(tab, path) {
-    const text = tab.editor.text;
+    const { eol } = tab;
+    const { text } = tab.editor;
     tab.saving = true;
     try {
-      await fs.writeFile(path, withEol(text, tab.eol));
+      await fs.writeFile(path, withEol(text, eol));
       tab.saved = text;
+      tab.savedEol = eol;
       tab.conflict = null;
       keepDraft(tab); // text typed while the file was written stays a draft
       renderNotice(tab);
@@ -413,7 +419,7 @@ export async function mount(container, ctx, args) {
     }
     const text = raw.replace(/\r\n?/g, '\n');
     tab.saved = text;
-    tab.eol = detectEol(raw);
+    tab.eol = tab.savedEol = detectEol(raw);
     tab.editor.setText(text);
     tab.conflict = null;
     renderNotice(tab);
@@ -518,8 +524,6 @@ export async function mount(container, ctx, args) {
     if (!active) return;
     const order = /** @type {const} */ (['LF', 'CRLF', 'CR']);
     active.eol = order[(order.indexOf(active.eol) + 1) % order.length] ?? 'LF';
-    // A different line ending is a change that needs saving.
-    active.saved = `${active.saved}\u0000`;
     renderTabs();
     renderStatus();
     keepDraft(active);
@@ -642,7 +646,8 @@ export async function mount(container, ctx, args) {
         path: s.path,
         text: draft?.text ?? diskText,
         saved: disk === null ? '\u0000' : (draft?.base ?? diskText),
-        eol: draft?.eol ?? s.eol ?? 'LF',
+        eol: draft?.eol ?? detectEol(disk?.raw ?? ''),
+        savedEol: detectEol(disk?.raw ?? ''),
         readOnly: !!node?.readOnly || !!disk?.lossy,
       });
       if (disk === null) tab.conflict = 'deleted';

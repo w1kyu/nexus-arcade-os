@@ -52,6 +52,8 @@ export async function mount(root, ctx) {
   // Standard/Scientific State
   let currentExpr = '';
   let currentDisplay = '0';
+  /** What the display shows after "=": a digit then starts a new calculation. */
+  let ended = /** @type {'' | 'result' | 'error'} */ ('');
 
   // Programmer State
   let progVal = 0n;
@@ -158,7 +160,10 @@ export async function mount(root, ctx) {
     const pad = h('div', { class: `nx-calc-pad${isScientific ? ' nx-calc-pad-scientific' : ''}` });
 
     function pushChar(char) {
-      if (currentDisplay === '0' && !['+', '-', '*', '/', '%', '^'].includes(char)) {
+      const isOp = ['+', '-', '*', '/', '%', '^'].includes(char);
+      if (ended === 'error' || (ended === 'result' && !isOp)) currentDisplay = '0';
+      ended = '';
+      if (currentDisplay === '0' && !isOp) {
         currentDisplay = char;
       } else {
         currentDisplay += char;
@@ -171,9 +176,11 @@ export async function mount(root, ctx) {
       if (res !== null) {
         currentExpr = `${currentDisplay} =`;
         currentDisplay = formatResult(res, (n) => String(n));
-      } else {
+        ended = 'result';
+      } else if (ended !== 'error') {
         currentExpr = currentDisplay;
-        currentDisplay = 'Error';
+        currentDisplay = ctx.i18n.t('error');
+        ended = 'error';
       }
       renderStandardOrScientific(host, isScientific);
     }
@@ -181,6 +188,7 @@ export async function mount(root, ctx) {
     function clear() {
       currentExpr = '';
       currentDisplay = '0';
+      ended = '';
       renderStandardOrScientific(host, isScientific);
     }
 
@@ -323,39 +331,34 @@ export async function mount(root, ctx) {
 
     const bitGrid = h('div', { class: 'nx-calc-bits-grid' }, ...bitCells);
 
+    /** @param {'AND' | 'OR' | 'XOR'} op */
+    async function withOperand(op) {
+      const text = (await ctx.dialog.prompt(ctx.i18n.t('operand')))?.trim();
+      if (!text) return;
+      if (!/^(0x[0-9a-f]+|0o[0-7]+|0b[01]+|-?\d+|[0-9a-f]+)$/i.test(text)) {
+        await ctx.dialog.alert(ctx.i18n.t('operandInvalid', { text }));
+        return;
+      }
+      const isHex = /[a-f]/i.test(text) && !/^0[xob]/i.test(text);
+      progVal = performBitwiseOp(op, progVal, BigInt(isHex ? `0x${text}` : text), progWordSize);
+      renderProgrammer(host);
+    }
+
     // Bitwise operators
     const opsBar = h(
       'div',
       { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
       button({
         label: 'AND',
-        onClick: () => {
-          const val = prompt('Operand (hex or dec):');
-          if (val) {
-            progVal = performBitwiseOp('AND', progVal, BigInt(val), progWordSize);
-            renderProgrammer(host);
-          }
-        },
+        onClick: () => withOperand('AND'),
       }),
       button({
         label: 'OR',
-        onClick: () => {
-          const val = prompt('Operand (hex or dec):');
-          if (val) {
-            progVal = performBitwiseOp('OR', progVal, BigInt(val), progWordSize);
-            renderProgrammer(host);
-          }
-        },
+        onClick: () => withOperand('OR'),
       }),
       button({
         label: 'XOR',
-        onClick: () => {
-          const val = prompt('Operand (hex or dec):');
-          if (val) {
-            progVal = performBitwiseOp('XOR', progVal, BigInt(val), progWordSize);
-            renderProgrammer(host);
-          }
-        },
+        onClick: () => withOperand('XOR'),
       }),
       button({
         label: 'NOT',
@@ -394,13 +397,13 @@ export async function mount(root, ctx) {
       h(
         'div',
         { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
-        h('span', { style: { fontWeight: '600' }, text: 'Programmer Math' }),
+        h('span', { style: { fontWeight: '600' }, text: ctx.i18n.t('programmerTitle') }),
         sizeSel,
       ),
       basesGrid,
       h('span', {
         style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
-        text: 'Click any bit to toggle (Bit 63..0):',
+        text: ctx.i18n.t('bitHint', { max: progWordSize - 1 }),
       }),
       bitGrid,
       opsBar,
@@ -483,9 +486,9 @@ export async function mount(root, ctx) {
         drawPlot();
         const root = findRoot(fnExpr, 0, 5);
         if (root !== null) {
-          rootLabel.textContent = `Root near [0, 5]: x = ${root}`;
+          rootLabel.textContent = ctx.i18n.t('rootNear', { x: root });
         } else {
-          rootLabel.textContent = 'No root found in [0, 5]';
+          rootLabel.textContent = ctx.i18n.t('noRoot');
         }
       },
     });
@@ -522,9 +525,9 @@ export async function mount(root, ctx) {
     function solveSys() {
       const sol = solveLinear2x2(a1, b1, c1, a2, b2, c2);
       if (sol) {
-        resLinear.textContent = `Result: x = ${sol.x}, y = ${sol.y}`;
+        resLinear.textContent = ctx.i18n.t('linearResult', { x: sol.x, y: sol.y });
       } else {
-        resLinear.textContent = 'No unique solution (system is singular)';
+        resLinear.textContent = ctx.i18n.t('noSolution');
       }
     }
     solveSys();
@@ -538,9 +541,9 @@ export async function mount(root, ctx) {
     function solveQ() {
       const q = solveQuadratic(qa, qb, qc);
       if (q.isComplex) {
-        resQuad.textContent = `Complex roots: ${q.real1} ± ${q.real2}i`;
+        resQuad.textContent = ctx.i18n.t('complexRoots', { re: q.real1, im: q.real2 });
       } else {
-        resQuad.textContent = `Roots: x1 = ${q.real1}, x2 = ${q.real2}`;
+        resQuad.textContent = ctx.i18n.t('roots', { x1: q.real1, x2: q.real2 });
       }
     }
     solveQ();
@@ -561,8 +564,8 @@ export async function mount(root, ctx) {
           },
         },
         h('strong', { text: ctx.i18n.t('linearSolver') }),
-        h('div', { text: 'Row 1: 2x + 3y = 8' }),
-        h('div', { text: 'Row 2: 1x - 1y = 1' }),
+        h('div', { text: `${ctx.i18n.t('row')} 1: 2x + 3y = 8` }),
+        h('div', { text: `${ctx.i18n.t('row')} 2: 1x - 1y = 1` }),
         resLinear,
       ),
       h(
@@ -578,7 +581,7 @@ export async function mount(root, ctx) {
           },
         },
         h('strong', { text: ctx.i18n.t('quadSolver') }),
-        h('div', { text: 'Equation: 1x² - 5x + 6 = 0' }),
+        h('div', { text: `${ctx.i18n.t('equation')}: 1x² - 5x + 6 = 0` }),
         resQuad,
       ),
     );

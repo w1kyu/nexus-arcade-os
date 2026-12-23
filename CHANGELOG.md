@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A click on a reminder opens what it is about: Calendar shows the event on its date, Tasks shows the task, and other apps open. It works on the message on the desktop, in the notification center (also after a reload) and on a system notification, and with the keyboard. Before, the click did nothing. A plugin's reminder can only run what the plugin itself may run.
 - Calendar: the command palette finds events by title, place and description, and opens them on their date. Before, it did not find them.
 - Calendar: in the day and week view, the all-day row stays in line with the days when the event form is open. Before, a long title pushed holidays and events under the wrong day.
 - Calendar: the start and end date in the event form no longer overlap.

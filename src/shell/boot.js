@@ -57,9 +57,7 @@ export function boot(root) {
     },
     // Before the profile opens: storage warnings and missed reminders are sent while it does.
     onKernel: (kernel) => {
-      showNotificationToasts(kernel.bus, toasts, t.dismiss, (id, actionId) =>
-        system.then((sys) => sys.notifications.triggerAction(id, actionId)),
-      );
+      showNotificationToasts(kernel.bus, toasts, t.dismiss, (run) => system.then((sys) => run(sys.notifications)));
     },
   })
     .then(async (shell) => {
@@ -83,6 +81,11 @@ export function boot(root) {
       shell.ui.overview = createOverview(shell);
       shell.ui.switcher = createSwitcher(shell);
       shell.ui.lock = createLockScreen(shell);
+      sys.bus.on('notification:clicked', (n) => {
+        if (shell.ui.lock.locked) return; // a system notification; the app would get the keys of the PIN
+        shell.ui.center.close();
+        sys.openNotification(n).catch((error) => sys.logger.child('shell').warn('Could not open notification', error));
+      });
       shell.ui.shortcuts = createShortcutsOverlay(shell);
       await yieldMain();
       shell.ui.mobile = createMobileShell(shell);
@@ -146,9 +149,9 @@ export function boot(root) {
  * @param {import('../kernel/bus.js').EventBus} bus
  * @param {ReturnType<typeof createToastHost>} toasts
  * @param {string} dismissLabel
- * @param {(id: string, actionId: string) => void} triggerAction
+ * @param {(run: (notifications: import('../services/notifications/notifications.js').Notifications) => void) => void} whenReady
  */
-function showNotificationToasts(bus, toasts, dismissLabel, triggerAction) {
+function showNotificationToasts(bus, toasts, dismissLabel, whenReady) {
   /** @type {Map<string, () => void>} */
   const open = new Map();
   bus.on('notification:shown', (n) => {
@@ -162,7 +165,11 @@ function showNotificationToasts(bus, toasts, dismissLabel, triggerAction) {
       // One toast per app (and one for achievements); alarms first, achievements last.
       group: achievement ? 'achievement' : n.app !== 'system' ? `app:${n.app}` : undefined,
       priority: n.urgent ? 'high' : achievement ? 'low' : 'normal',
-      action: action && { label: action.label, run: () => triggerAction(n.id, action.id) },
+      action: action && {
+        label: action.label,
+        run: () => whenReady((notifications) => notifications.triggerAction(n.id, action.id)),
+      },
+      open: n.command && (() => whenReady((notifications) => notifications.click(n))),
     });
     open.set(n.id, close);
   });

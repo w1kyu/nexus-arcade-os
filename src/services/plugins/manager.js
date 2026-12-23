@@ -494,6 +494,12 @@ export function createPluginManager(deps) {
       bus.emit('plugins:changed', { action: 'uninstalled', id });
     },
 
+    /** Runs a command as the plugin itself would, with no more than its permissions. */
+    async execute(/** @type {string} */ id, /** @type {string} */ command, /** @type {unknown} */ args) {
+      const record = records.get(id);
+      if (record) await rpcFor(record)('commands.execute', [command, args]);
+    },
+
     has: (/** @type {string} */ id) => records.has(id),
     list: () => [...records.values()].map(describe),
     get: (/** @type {string} */ id) => {

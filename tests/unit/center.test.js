@@ -28,14 +28,14 @@ function tab(db) {
     settings,
     notifications,
     theme: { scheme: 'dark' },
-    registry: { get: () => undefined },
+    registry: { get: () => undefined, has: (id) => id !== 'gone' },
     localize: (n) => n.en,
     i18n: { format: { ago: () => '' } },
     commands: { register: () => () => {} },
     shortcuts: { setDefault() {} },
   };
   const center = createNotificationCenter(/** @type {any} */ ({ system: () => sys, t: (k) => k, ui: {} }));
-  return { center, notifications };
+  return { bus, center, notifications };
 }
 const item = (title) => [...document.querySelectorAll('.nx-center-item')].find((el) => titleOf(el) === title);
 const titleOf = (el) => el?.querySelector('strong')?.textContent;
@@ -58,6 +58,27 @@ describe('notification center', () => {
     tab(db).center.open(); // after a reload
     await vi.waitFor(() => expect(item('Tip')).toBeTruthy());
     expect(tryButton()).toBeNull();
+  });
+
+  it('opens a notification that has a command, also after a reload', async () => {
+    const db = await open();
+    const target = { command: 'demo.open', args: { id: 1 } };
+    const { notifications } = tab(db);
+    await notifications.notify({ title: 'Reminder', app: 'demo', ...target });
+    await notifications.notify({ title: 'Of a removed plugin', app: 'gone', ...target });
+    await notifications.notify({ title: 'Saved' });
+
+    document.body.innerHTML = '';
+    const { bus, center } = tab(db); // after a reload
+    const clicked = vi.fn();
+    bus.on('notification:clicked', clicked);
+    center.open();
+    await vi.waitFor(() => expect(item('Reminder')).toBeTruthy());
+    const opener = (title) => item(title).querySelector('strong').closest('button');
+    expect(opener('Saved')).toBeNull();
+    expect(opener('Of a removed plugin')).toBeNull();
+    opener('Reminder').click();
+    expect(clicked.mock.calls[0][0]).toMatchObject({ app: 'demo', ...target });
   });
 
   it('keeps the keyboard focus when the list or the tiles are drawn again', async () => {

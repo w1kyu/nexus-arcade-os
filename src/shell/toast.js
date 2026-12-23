@@ -12,6 +12,7 @@ const RANK = { high: 0, normal: 1, low: 2 };
  * @property {string} message      title line
  * @property {string} [body]
  * @property {{ label: string, run: () => void }} [action]
+ * @property {() => void} [open]   makes the text a button
  * @property {number} [timeoutMs]  0 = sticky until dismissed
  * @property {string} dismissLabel
  * @property {string} [group]      toasts of one group (e.g. per app) merge into one
@@ -41,11 +42,17 @@ export function createToastHost(root) {
 
   /** @param {Entry} entry */
   function render(entry) {
-    const { message, body, action, dismissLabel } = entry.options;
+    const { message, body, action, open, dismissLabel } = entry.options;
     const toast = entry.el ?? document.createElement('div');
     toast.className = 'nx-toast';
-    const text = document.createElement('span');
+    const text = document.createElement(open ? 'button' : 'span');
     text.className = 'nx-toast-text';
+    if (open) {
+      text.addEventListener('click', () => {
+        close(entry);
+        open();
+      });
+    }
     const title = document.createElement('strong');
     title.textContent = message;
     if (entry.count > 1) {

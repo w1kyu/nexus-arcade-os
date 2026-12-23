@@ -110,6 +110,8 @@ Inside `mount(root, ctx, args)`, headless `commands[id](ctx, args)`, and `termin
 
 A scheduled job ends in a notification. So `ctx.scheduler.schedule` needs `"scheduler"` and `"notifications"` in `permissions`. `cancel` and `list` need only `"scheduler"`. If the user takes one of the two back, the reminder does not show.
 
+A click on the reminder opens your plugin. To do something else, give the job a `command` and `args`. The click runs them under the same rules as `ctx.commands.execute`.
+
 ### Command ids
 
 Start the ids in `manifest.commands` with the name of your plugin, for example `hello-world.greet`. An id that is already taken stops the installation. The prefixes `shell.`, `wm.`, `workspace.`, `system.` and `dev.` are reserved.

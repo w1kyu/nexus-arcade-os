@@ -51,6 +51,7 @@ form-action 'none';
   - `vfs.writeFile` forces `{ system: false }` so plugins cannot mark system-protected files.
   - `scheduler.cancel` enforces `job.app === pluginId`. `scheduler.schedule` needs `scheduler` and `notifications`, and a reminder shows only while the plugin still has both.
   - `commands.execute` needs the `commands` permission. Without it a plugin can only run its own commands and open an app (`shell.launchApp` or `<app>.open`, without arguments). `dev.*` commands are always blocked.
+  - A click on a reminder of a plugin runs its command through the same `commands.execute` check, at the time of the click (`openNotification` in [`src/kernel/system.js`](../src/kernel/system.js)). If the plugin was removed, the click does nothing.
   - `.nexus-plugin` zip extraction (`parseZipPlugin` in [`src/services/plugins/package.js`](../src/services/plugins/package.js)) rejects path traversal (`..`), absolute paths (`/`), and null bytes (`\0`).
 
 ### Code Playground & Nexus Code Previews

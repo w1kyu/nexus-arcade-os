@@ -70,6 +70,26 @@ it('Tasks: "New task" goes to the box for a new task, also from the statistics',
   expect(document.activeElement).not.toBe(document.body);
 });
 
+it('Tasks: a click on a reminder opens its task, open or not', async () => {
+  const { putTask } = await import('../../src/apps/tasks/store.js');
+  let id = await launch('nexus.tasks');
+  const { ctx } = apps['nexus.tasks'];
+  const [one, two] = await ctx.storage.collection('tasks').all();
+  const due = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString('sv');
+  for (const task of [one, two])
+    await putTask(ctx, { ...task, completed: false, dueDate: due, reminderMinutesBefore: 5 });
+  const click = async (task) => {
+    const { command, args } = (await system.scheduler.list('nexus.tasks')).find((job) => job.title === task.title);
+    await system.openNotification({ app: 'nexus.tasks', command, args });
+  };
+  await click(one);
+  await vi.waitFor(() => expect(system.lifecycle.appState(id).selectedId).toBe(one.id));
+  await system.lifecycle.close(id, { force: true });
+  await click(two);
+  ({ id } = system.lifecycle.list().find((w) => w.appId === 'nexus.tasks'));
+  expect(system.lifecycle.appState(id).selectedId).toBe(two.id);
+});
+
 it('Calendar: the search finds an event and opens it, open or not', async () => {
   const id = await launch('nexus.calendar');
   const events = await apps['nexus.calendar'].ctx.storage.collection('events').all();

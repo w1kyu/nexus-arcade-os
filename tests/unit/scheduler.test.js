@@ -57,6 +57,15 @@ async function setup({ start = Date.UTC(2026, 9, 15, 8), leader = true, db, rech
 }
 
 describe('scheduler', () => {
+  it('hands the command of a job to its notification', async () => {
+    const { scheduler, time, notifications } = await setup();
+    await scheduler.start();
+    const target = { command: 'demo.open', args: { id: 1 } };
+    await scheduler.schedule('demo', { title: 'Call mum', at: time.now() + MIN, ...target });
+    await time.advance(2 * MIN);
+    expect(notifications.notify).toHaveBeenCalledWith(expect.objectContaining(target));
+  });
+
   it('fires a one-off reminder on time and removes it', async () => {
     const { scheduler, time, notifications, bus } = await setup();
     await scheduler.start();

@@ -60,6 +60,8 @@
 /**
  * @typedef {object} OpenOptions
  * @property {() => void} [onVersionChange]  another tab upgraded the schema; the connection reopens itself
+ * @property {(reopened: Promise<unknown>) => void} [onClose]  the browser closed the connection (data cleared, disk
+ *   problem); `reopened` rejects when the database is gone or cannot be opened again
  * @property {() => void} [onBlocked]        our upgrade waits for another tab to close its connection
  */
 

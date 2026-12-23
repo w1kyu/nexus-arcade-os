@@ -96,10 +96,14 @@ export function createIdbEngine(env = {}) {
    * @param {string} name
    * @param {DbSchema} schema
    * @param {import('./types.js').OpenOptions} options
+   * @param {boolean} reconnect the database was open before: do not create it again when it is gone
    * @returns {Promise<IDBDatabase>}
    */
-  async function connect(name, schema, options) {
-    let db = await done(factory.open(name));
+  async function connect(name, schema, options, reconnect) {
+    const first = factory.open(name);
+    // An empty new database would take writes that no later start looks for.
+    if (reconnect) first.onupgradeneeded = () => first.transaction?.abort();
+    let db = await done(first);
     if (needsUpgrade(db, schema)) {
       const version = db.version + 1;
       db.close();
@@ -112,7 +116,7 @@ export function createIdbEngine(env = {}) {
       } catch (error) {
         // Another tab upgraded first (VersionError): its schema includes ours or will be retried.
         if (/** @type {Error} */ (error)?.name !== 'VersionError') throw error;
-        return connect(name, schema, options);
+        return connect(name, schema, options, reconnect);
       }
     }
     return db;
@@ -132,12 +136,17 @@ export function createIdbEngine(env = {}) {
       const getDb = () => {
         if (closed) return Promise.reject(new StorageError('InvalidStateError', `Database "${name}" is closed`));
         if (!connection) {
-          connection = connect(name, schema, options).then((db) => {
+          connection = connect(name, schema, options, Boolean(current)).then((db) => {
             current = db;
             db.onversionchange = () => {
               db.close();
               connection = null;
               options.onVersionChange?.();
+            };
+            // The browser closed it: its data was cleared, or the disk has a problem.
+            db.onclose = () => {
+              connection = null;
+              if (!closed) options.onClose?.(getDb());
             };
             return db;
           });

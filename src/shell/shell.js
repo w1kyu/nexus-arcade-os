@@ -30,10 +30,10 @@ const TOP_BAR_HEIGHT = 36;
 
 /**
  * @param {HTMLElement} root
- * @param {{ onProgress?: (step: string) => void, onLog?: (entry: any) => void, beforeLogin?: () => void, onStorageStalled?: (answered: Promise<unknown>) => Promise<void> }} [options]
+ * @param {{ onProgress?: (step: string) => void, onLog?: (entry: any) => void, beforeLogin?: () => void, onStorageStalled?: (answered: Promise<unknown>) => Promise<void>, onStorageLost?: (reopened: Promise<unknown>) => void }} [options]
  * @returns {Promise<ShellContext>}
  */
-export async function startShell(root, { onProgress, onLog, beforeLogin, onStorageStalled } = {}) {
+export async function startShell(root, { onProgress, onLog, beforeLogin, onStorageStalled, onStorageLost } = {}) {
   const layers = {
     wallpaper: h('div', { class: 'nx-wallpaper', 'aria-hidden': 'true' }),
     desktop: h('div', { class: 'nx-desktop' }),
@@ -79,6 +79,7 @@ export async function startShell(root, { onProgress, onLog, beforeLogin, onStora
     onProgress,
     onLog,
     onStorageStalled,
+    onStorageLost,
   });
   shell.kernel = kernel;
   // Login screen when the last profile is locked, or after "Switch profile" / "Log out".

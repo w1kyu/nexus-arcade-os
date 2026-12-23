@@ -26,7 +26,7 @@ import { META_STORE_SCHEMA } from '../services/storage/migrations.js';
 import { requestPersistence } from '../services/storage/persist.js';
 import { QUARANTINE_STORE_SCHEMA } from '../services/storage/quarantine.js';
 import { storageBreakdown, withQuotaReporting } from '../services/storage/quota.js';
-import { selectEngine } from '../services/storage/select.js';
+import { selectEngine, withTimeout } from '../services/storage/select.js';
 import { createThemeService } from '../services/theme/engine.js';
 import { createNetworkLog } from '../services/network/network.js';
 import { createPluginManager } from '../services/plugins/manager.js';
@@ -111,7 +111,7 @@ export async function startSystem(options) {
 
 /**
  * Stage 1: logging, storage and the profile list. Nothing profile-specific is opened yet.
- * @param {StartOptions & { onProgress?: (step: BootStep) => void, onLog?: (entry: import('./logger.js').LogEntry) => void, onStorageStalled?: (answered: Promise<unknown>) => Promise<void> }} options
+ * @param {StartOptions & { onProgress?: (step: BootStep) => void, onLog?: (entry: import('./logger.js').LogEntry) => void, onStorageStalled?: (answered: Promise<unknown>) => Promise<void>, onStorageLost?: (reopened: Promise<unknown>) => void }} options
  */
 export async function bootKernel(options) {
   const { edition, version, dev } = options;
@@ -147,7 +147,22 @@ export async function bootKernel(options) {
     : await selectEngine({ onStalled: options.onStorageStalled });
   for (const reason of selected.reasons) log.warn(reason);
   const { engine } = selected;
-  systemDb = await engine.open(SYSTEM_DB, SYSTEM_DB_SCHEMA);
+  let lost = false;
+  /** Both databases use this; the user gets one message. @param {Promise<unknown>} reopened */
+  const onClose = (reopened) => {
+    log.warn('The browser closed the database; reconnecting');
+    withTimeout(reopened, 5000).catch((error) => {
+      log.error('The database cannot be opened again', error);
+      if (lost) return;
+      lost = true;
+      reopened.then(
+        () => (lost = false),
+        () => {},
+      );
+      options.onStorageLost?.(reopened);
+    });
+  };
+  systemDb = await engine.open(SYSTEM_DB, SYSTEM_DB_SCHEMA, { onClose });
   logger.restore(await systemDb.get('log', 'entries'));
   log.info(`Nexus ${version} (${edition}) starting; storage: ${engine.kind}`);
   const systemKv = {
@@ -200,7 +215,7 @@ export async function bootKernel(options) {
     openProfile: (profile) =>
       openProfile(
         { ...options, progress },
-        { logger, log, bus, engine, selected, systemDb, systemKv, win, doc },
+        { logger, log, bus, engine, selected, systemDb, systemKv, onClose, win, doc },
         profile,
       ),
   };
@@ -216,6 +231,7 @@ export async function bootKernel(options) {
  *   selected: { warning: null | 'localstorage' | 'memory' },
  *   systemDb: import('../services/storage/types.js').Database,
  *   systemKv: { get(key: string): Promise<any>, set(key: string, value: unknown): Promise<unknown> },
+ *   onClose: (reopened: Promise<unknown>) => void,
  *   win: (Window & typeof globalThis) | undefined,
  *   doc: Document | undefined,
  * }} k  stage 1 objects
@@ -223,7 +239,7 @@ export async function bootKernel(options) {
  */
 async function openProfile(options, k, profile) {
   const { edition, version, dev, manifests, host, progress } = options;
-  const { logger, log, bus, engine, selected, systemDb, systemKv, win, doc } = k;
+  const { logger, log, bus, engine, selected, systemDb, systemKv, onClose, win, doc } = k;
   const languages = options.languages ?? globalThis.navigator?.languages ?? ['en'];
   const profiles = createProfiles({ systemDb, engine, bus });
   progress('profile');
@@ -244,6 +260,7 @@ async function openProfile(options, k, profile) {
     { ...PROFILE_BASE_SCHEMA, ...appSchemas },
     {
       onVersionChange: () => log.info('Another tab upgraded the database; reconnecting'),
+      onClose,
     },
   );
   const db = withQuotaReporting(rawDb, ({ store }) => {

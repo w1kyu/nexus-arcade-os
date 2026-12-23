@@ -32,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Notes and Edit keep the last words typed before the browser tab is closed or reloaded. Before, up to 0.8 seconds of typing were lost. (An encrypted note still needs that time: its text is never stored readable.)
 - Sync Folder: a file that cannot be read or written no longer stops the whole sync; Settings lists the files that were left out. On a disk that ignores upper and lower case (macOS, Windows), two files such as Note.md and note.md no longer overwrite each other, and renaming a file only in case no longer deletes it.
 - A backup shows one moment in time. Before, a change during the export could be in one part of the backup and missing in another.
+- When the browser closes the storage while Nexus runs (its data was deleted, or the disk has a problem), Nexus reconnects, or tells you that changes can no longer be saved. Before, every later save failed without a word.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

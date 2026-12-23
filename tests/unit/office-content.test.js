@@ -225,4 +225,15 @@ describe('office apps', () => {
       expect(dialog.saveFile.mock.calls[0][0].suggestedName).toMatch(/^grüße_an_東京\./);
     },
   );
+
+  it('Write prints the document with its page setup, and not the desktop', async () => {
+    const settings = { pageSize: 'Letter', orientation: 'landscape', margins: 'narrow' };
+    await openFile('nexus.write', 'a.ndoc', JSON.stringify({ content: '<h1>Head</h1><p>text</p>', settings }));
+    window.dispatchEvent(new Event('beforeprint'));
+    const paper = $('body > .nx-write-print');
+    expect(paper.querySelector('.nx-write-page').innerHTML).toBe('<h1>Head</h1><p>text</p>');
+    expect(paper.querySelector('style').textContent).toMatch(/size: Letter landscape; margin: 12.7mm/);
+    window.dispatchEvent(new Event('afterprint'));
+    expect($('.nx-write-print')).toBeNull();
+  });
 });

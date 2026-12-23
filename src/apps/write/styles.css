@@ -474,54 +474,36 @@
   color: var(--text-1);
 }
 
-/* Print styles */
+/* Print: only the document, from the copy that index.js puts in <body> while the browser prints */
+.nx-write-print {
+  display: none;
+}
+
 @media print {
-  body,
-  html,
-  #app,
-  .nx-desktop,
-  .nx-window-manager,
-  .nx-window {
-    background: transparent !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    box-shadow: none !important;
-    border: none !important;
+  :is(html, body):has(> .nx-write-print, > body > .nx-write-print) {
+    height: auto;
+    overflow: visible;
+    background: none;
   }
 
-  .nx-write-header,
-  .nx-write-toolbar,
-  .nx-write-find-bar,
-  .nx-write-sidebar,
-  .nx-write-footer,
-  .nx-window-titlebar,
-  .nx-taskbar {
+  body:has(> .nx-write-print) > :not(.nx-write-print) {
     display: none !important;
   }
 
-  .nx-write,
-  .nx-write-workspace,
-  .nx-write-viewport {
-    display: block !important;
-    width: 100% !important;
-    height: auto !important;
-    overflow: visible !important;
-    background: transparent !important;
-    padding: 0 !important;
-    margin: 0 !important;
+  .nx-write-print {
+    display: block;
+    page: nx-write;
+    color-scheme: light;
   }
 
-  .nx-write-page {
-    width: 100% !important;
-    min-height: auto !important;
-    box-shadow: none !important;
-    border: none !important;
-    background: transparent !important;
-    color: var(--bg) !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    transform: none !important;
-    page-break-after: always;
+  .nx-write-print .nx-write-page.nx-write-page.nx-write-page {
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    box-shadow: none;
+    background: none;
+    color: #000;
+    transform: none;
   }
 }
 

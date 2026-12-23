@@ -745,6 +745,22 @@ export async function mount(container, ctx, args) {
   }
   applyPageSettings();
 
+  // The paper gets the document and nothing else of the desktop. The events also come for the browser's own print command.
+  const paper = h('div', { class: 'nx-write-print' });
+  const fillPaper = () => {
+    if (ctx.window?.isFocused === false) return;
+    const copy = /** @type {HTMLElement} */ (pageEl.cloneNode(true));
+    copy.removeAttribute('contenteditable');
+    const { pageSize, orientation, margins } = doc.settings;
+    const margin = { normal: '25mm', narrow: '12.7mm', wide: '38mm' }[margins];
+    const setup = h('style', {}, `@page nx-write { size: ${pageSize} ${orientation}; margin: ${margin}; }`);
+    paper.replaceChildren(setup, copy);
+    document.body.append(paper);
+  };
+  window.addEventListener('beforeprint', fillPaper, { signal: ctx.signal });
+  window.addEventListener('afterprint', () => paper.remove(), { signal: ctx.signal });
+  ctx.signal.addEventListener('abort', () => paper.remove());
+
   // ─── Footer / Status Bar ────────────────────────────────────────────────
   const wordsStat = h('span', { class: 'nx-write-stat-item' });
   const charsStat = h('span', { class: 'nx-write-stat-item' });

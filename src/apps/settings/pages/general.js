@@ -304,7 +304,12 @@ export const accessibility = {
   render(pc) {
     const { t, system } = pc;
     const high = String(pc.value('theme')) === 'high-contrast';
-    const contrast = h('input', { type: 'checkbox', role: 'switch', id: 'nx-set-high-contrast' });
+    const contrast = h('input', {
+      type: 'checkbox',
+      role: 'switch',
+      id: 'nx-set-high-contrast',
+      'aria-label': t('a11y.highContrast'),
+    });
     contrast.checked = high;
     contrast.addEventListener('change', async () => {
       // Remember the theme to go back to when high contrast is turned off again.

@@ -449,3 +449,13 @@ test('Reaction Trainer: the tests with buttons, an answer field and arrow keys c
   }
   await expect(app.locator('.nx-game-score-num')).toContainText('ms');
 });
+
+test('a new window takes the keyboard focus, and only one window is on the screen', async ({ page }) => {
+  await startNexus(page);
+  const focused = () => page.evaluate(() => document.activeElement?.closest('.nx-window')?.getAttribute('data-app'));
+  for (const id of ['nexus.calculator', 'nexus.notes']) {
+    await openApp(page, id);
+    await expect.poll(focused).toBe(id);
+  }
+  await expect(page.locator('.nx-windows .nx-window').filter({ visible: true })).toHaveCount(1);
+});

@@ -572,8 +572,8 @@ export function createWindowManager({ layer, system, workArea, dockIconRect = ()
       flyout.append(group);
     }
     document.body.append(flyout);
-    const fr = flyout.getBoundingClientRect();
-    flyout.style.left = `${Math.min(window.innerWidth - fr.width - 6, Math.max(6, r.right - fr.width))}px`;
+    const width = flyout.offsetWidth; // not the rectangle: it opens scaled down
+    flyout.style.left = `${Math.min(window.innerWidth - width - 6, Math.max(6, r.right - width))}px`;
     flyout.style.top = `${r.bottom + 6}px`;
     const remove = () => {
       flyout.remove();

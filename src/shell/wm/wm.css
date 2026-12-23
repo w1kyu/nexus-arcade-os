@@ -2,7 +2,8 @@
   position: absolute;
   inset: 0;
   z-index: var(--z-windows);
-  overflow: hidden;
+  overflow: hidden; /* for browsers without clip */
+  overflow: clip; /* not hidden: focus() or scrollIntoView() in an app must not slide in the next workspace */
   pointer-events: none;
 }
 

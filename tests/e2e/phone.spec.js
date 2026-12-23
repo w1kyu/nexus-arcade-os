@@ -201,3 +201,15 @@ test('every button in the header and tool rows of an app is on the screen', asyn
   }
   expect(cut).toEqual({});
 });
+
+test('an app that scrolls to one of its parts does not push its window off the screen', async ({ page }) => {
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.calculator');
+  const x = (await win.boundingBox())?.x;
+  // Turing Machine and the Calendar editor do this with scrollIntoView() and focus().
+  await win
+    .locator('.nx-calc-key')
+    .last()
+    .evaluate((el) => el.scrollIntoView({ inline: 'start' }));
+  expect((await win.boundingBox())?.x).toBe(x);
+});

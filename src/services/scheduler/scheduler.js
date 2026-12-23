@@ -55,6 +55,12 @@ export function createScheduler({
   let started = false;
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
+  /** Counts arm() calls: only the newest one may set the timer. */
+  let armed = 0;
+  /** @type {Promise<void> | undefined} */
+  let running;
+  /** @type {(() => void) | undefined} */
+  let offChanged;
 
   /** @param {Job} job */
   function advance(job, after = now()) {
@@ -77,7 +83,10 @@ export function createScheduler({
       .catch((error) => log.warn('Reminder notification failed', error));
   }
 
-  async function runDue() {
+  /** One run at a time: a second one would read the same due jobs and fire them again. */
+  const runDue = () => (running ??= fireDue().finally(() => (running = undefined)));
+
+  async function fireDue() {
     const t = now();
     /** @type {Job[]} */
     const due = await db.getAll(STORE, { index: 'nextAt', range: { upper: t } });
@@ -96,8 +105,10 @@ export function createScheduler({
 
   async function arm() {
     timers.clearTimeout(timer);
+    const mine = ++armed;
     if (!leader) return;
     const [next] = await db.getAll(STORE, { index: 'nextAt', limit: 1 });
+    if (mine !== armed || !leader) return;
     const wait = next ? Math.max(0, Math.min(next.nextAt - now(), recheckMs)) : recheckMs;
     timer = timers.setTimeout(async () => {
       try {
@@ -131,6 +142,8 @@ export function createScheduler({
     async start() {
       if (started) return [];
       started = true;
+      // A job added or cancelled in another tab moves the leader's next run.
+      offChanged = bus.on('scheduler:changed', (p) => p?.remote && void arm());
       return new Promise((resolve) => {
         let resolved = false;
         whenLeader(async () => {
@@ -150,6 +163,7 @@ export function createScheduler({
     },
 
     stop() {
+      offChanged?.();
       timers.clearTimeout(timer);
       leader = false;
     },

@@ -123,6 +123,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Mahjong: every deal can be cleared. Before, up to a quarter of the deals (Monument) could end in tiles that no match removes.
 - Chess: the computer moves after a PGN import with Black to move, and a late answer no longer lands in a new game. Undo after a mate gives you your move back. Games for two on one device no longer count as wins against the computer, and the puzzle "Rook Invasion" can be solved.
 - Undo in Files goes on when one item cannot be undone, and names that item. Before, the items after it stayed as they were.
+- The Clipboard app asks before it closes while the snippet editor has unsaved text, and the text is still there after a reload. Before, it was lost.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

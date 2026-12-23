@@ -119,8 +119,9 @@ export const commands = {
 /**
  * @param {HTMLElement} root
  * @param {import('../../kernel/types').AppContext} ctx
+ * @param {import('../../kernel/types').LaunchArgs} [args]
  */
-export async function mount(root, ctx) {
+export async function mount(root, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>} */ vars) => ctx.i18n.t(key, vars);
   const pinnedCol = /** @type {import('../../kernel/types').Collection<PinnedClip>} */ (
     ctx.storage.collection('pinned')
@@ -135,6 +136,8 @@ export async function mount(root, ctx) {
   /** @type {SnippetItem | null} */
   let editingSnippet = null;
   let isEditingNew = false;
+  /** The snippet editor holds text that is not saved. */
+  let isDirty = false;
 
   const container = h('div', { class: 'nx-clipboard' });
   replace(root, container);
@@ -542,9 +545,27 @@ export async function mount(root, ctx) {
     );
     bodyTextarea.value = editingSnippet.body;
 
+    const close = () => {
+      editingSnippet = null;
+      isDirty = false;
+      modal.remove();
+      ctx.window?.stateChanged();
+    };
+
     const modal = h(
       'div',
-      { class: 'nx-cb-modal' },
+      {
+        class: 'nx-cb-modal',
+        oninput: () => {
+          Object.assign(/** @type {SnippetItem} */ (editingSnippet), {
+            title: titleInput.value,
+            shortcut: shortcutInput.value,
+            body: bodyTextarea.value,
+          });
+          isDirty = true;
+          ctx.window?.stateChanged(); // the session keeps the text for the next start
+        },
+      },
       h(
         'div',
         { class: 'nx-cb-modal-box' },
@@ -555,10 +576,7 @@ export async function mount(root, ctx) {
           btn(
             {
               class: 'nx-btn is-xs is-icon',
-              onClick: () => {
-                editingSnippet = null;
-                modal.remove();
-              },
+              onClick: close,
             },
             icon('x', 14),
           ),
@@ -587,10 +605,7 @@ export async function mount(root, ctx) {
           btn(
             {
               class: 'nx-btn is-xs',
-              onClick: () => {
-                editingSnippet = null;
-                modal.remove();
-              },
+              onClick: close,
             },
             t('actions.cancel'),
           ),
@@ -609,8 +624,7 @@ export async function mount(root, ctx) {
                   shortcut,
                   createdAt: editingSnippet.createdAt || Date.now(),
                 });
-                editingSnippet = null;
-                modal.remove();
+                close();
                 render();
               },
             },
@@ -630,4 +644,17 @@ export async function mount(root, ctx) {
   });
 
   await render();
+
+  const restored = /** @type {{ snippet: SnippetItem, isNew: boolean } | null | undefined} */ (args?.restoredState);
+  if (restored) {
+    editingSnippet = restored.snippet;
+    isEditingNew = restored.isNew;
+    isDirty = true;
+    renderModal();
+  }
+
+  return {
+    canClose: async () => !isDirty || ctx.dialog.confirm(t('snippet.confirmUnsaved')),
+    saveState: () => (isDirty ? { snippet: editingSnippet, isNew: isEditingNew } : null),
+  };
 }

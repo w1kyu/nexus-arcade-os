@@ -7,8 +7,9 @@ import { button, h, icon, iconButton, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdownInto } from '../../ui/markdown.js';
 import { attachContextMenu } from '../../ui/menu.js';
-import { baseName, joinPath } from '../../ui/paths.js';
-import { addDays, computeTaskStats, nextTaskDueDate, parseQuickAdd } from './model.js';
+import { baseName } from '../../ui/paths.js';
+import { addDays, completeTask, computeTaskStats, parseQuickAdd } from './model.js';
+import { putTask, syncTaskReminder, writeSharedTasksSnapshot } from './store.js';
 import './styles.css';
 
 /** @typedef {import('./model.js').TaskItem} TaskItem */
@@ -18,42 +19,13 @@ const STANDARD_COLUMNS = ['todo', 'doing', 'done'];
 const PROJECT_COLORS = ['cyan', 'emerald', 'amber', 'purple', 'rose', 'blue'];
 
 /**
- * Shared snapshot file in VFS so Calendar (task overlay) and Focus (task picker/time logging)
- * can read tasks even when the Tasks window isn't open.
- * @param {import('../../kernel/types').VFS} fs
- * @param {TaskItem[]} tasks
- * @param {TaskProject[]} projects
- */
-async function writeSharedTasksSnapshot(fs, tasks, projects) {
-  await fs.writeFile(
-    joinPath(String(fs.home), '.config/tasks-snapshot.json'),
-    JSON.stringify({
-      updatedAt: Date.now(),
-      projects: projects.map((p) => ({ id: p.id, name: p.name, color: p.color })),
-      tasks: tasks.map((t) => ({
-        id: t.id,
-        title: t.title,
-        projectId: t.projectId,
-        dueDate: t.dueDate,
-        dueTime: t.dueTime,
-        priority: t.priority,
-        completed: t.completed,
-        trackedMinutes: t.trackedMinutes ?? 0,
-      })),
-    }),
-    { createParents: true },
-  );
-}
-
-/**
- * Adds a task to the inbox, also while the Tasks window is closed.
- * @param {import('../../kernel/types').HeadlessContext} ctx
+ * A new task with the defaults of every field that is not given.
  * @param {Partial<TaskItem> & { title: string }} fields
+ * @returns {TaskItem}
  */
-async function addTask(ctx, fields) {
+function newTask(fields) {
   const now = Date.now();
-  /** @type {TaskItem} */
-  const item = {
+  return {
     id: crypto.randomUUID(),
     description: '',
     projectId: 'inbox',
@@ -79,19 +51,20 @@ async function addTask(ctx, fields) {
     order: now,
     ...fields,
   };
-  await putTask(ctx, item);
-  return item;
 }
 
-/** @param {import('../../kernel/types').HeadlessContext} ctx @param {TaskItem} item */
-async function putTask(ctx, item) {
-  const tasksCol = /** @type {import('../../kernel/types').Collection<TaskItem>} */ (ctx.storage.collection('tasks'));
-  const projectsCol = /** @type {import('../../kernel/types').Collection<TaskProject>} */ (
-    ctx.storage.collection('projects')
-  );
-  await tasksCol.put(item);
-  await writeSharedTasksSnapshot(ctx.fs, await tasksCol.all(), await projectsCol.all());
-  ctx.events.emit('tasks:changed', {});
+/**
+ * A new task from typed text. The project is set only if one has the name after the "@".
+ * @param {import('./model.js').QuickAddParseResult} parsed
+ * @param {TaskProject[]} projects
+ */
+function taskFromQuickAdd({ projectHint, ...fields }, projects) {
+  const project = projects.find((p) => p.name.toLowerCase() === projectHint?.toLowerCase());
+  return newTask({
+    ...fields,
+    projectId: project?.id ?? 'inbox',
+    reminderMinutesBefore: fields.dueTime ? 0 : null,
+  });
 }
 
 /**
@@ -109,32 +82,29 @@ export const terminal = {
         return 1;
       }
       const parsed = parseQuickAdd(raw);
-      const item = await addTask(ctx, {
-        title: parsed.title,
-        priority: parsed.priority,
-        dueDate: parsed.dueDate,
-        dueTime: parsed.dueTime,
-        tags: parsed.tags,
-        estimateMinutes: parsed.estimateMinutes,
-        recurrence: parsed.recurrence,
-      });
+      const projects = /** @type {TaskProject[]} */ (await ctx.storage.collection('projects').all());
+      const item = taskFromQuickAdd(parsed, projects);
+      await putTask(ctx, item);
       io.out(`Added: ${item.title} (${item.id.slice(0, 6)})\n`);
+      if (parsed.projectHint && item.projectId === 'inbox')
+        io.out(`No project "${parsed.projectHint}": the task is in the Inbox.\n`);
       return 0;
     }
     if (sub === 'done') {
-      const prefix = io.args[1] ?? '';
-      const all = await tasksCol.all();
-      const target = all.find((t) => t.id.startsWith(prefix));
-      if (!target) {
-        io.err(`No task matching "${prefix}"\n`);
+      const prefix = io.args[1];
+      if (!prefix) {
+        io.err('Usage: tasks done <id>\n');
         return 1;
       }
-      target.completed = true;
-      target.completedAt = Date.now();
-      target.status = 'done';
-      target.updatedAt = Date.now();
-      await putTask(ctx, target);
-      io.out(`Completed: ${target.title}\n`);
+      const matches = (await tasksCol.all()).filter((t) => !t.completed && t.id.startsWith(prefix));
+      if (matches.length !== 1) {
+        io.err(`${matches.length ? 'More than one' : 'No'} open task matching "${prefix}"\n`);
+        return 1;
+      }
+      const next = completeTask(matches[0]);
+      await putTask(ctx, matches[0]);
+      if (next) await putTask(ctx, next);
+      io.out(`Completed: ${matches[0].title}${next ? ` (next: ${next.dueDate})` : ''}\n`);
       return 0;
     }
     const all = await tasksCol.all();
@@ -153,13 +123,15 @@ export const commands = {
     const { id = crypto.randomUUID(), title, dueDate, priority, notePath } = /** @type {any} */ (args);
     const existing = await ctx.storage.collection('tasks').get(id);
     if (existing) return existing; // the caller's id: this task is already there, maybe changed since
-    return addTask(ctx, {
+    const item = newTask({
       id,
       title: String(title),
       priority: /** @type {const} */ ({ high: 2, low: 4 })[priority] ?? 3,
       dueDate: dueDate || formatLocalDate(new Date()),
       noteLinks: notePath ? [String(notePath)] : [],
     });
+    await putTask(ctx, item);
+    return item;
   },
   'tasks.track': async (ctx, args) => {
     const { taskId, minutes } = /** @type {any} */ (args);
@@ -309,35 +281,10 @@ export async function mount(container, ctx, args = {}) {
     ctx.window?.setBadge(dueOrOverdue > 0 ? dueOrOverdue : null);
   }
 
-  /** Schedules or cancels the OS reminder job for `task`. @param {TaskItem} task */
-  async function syncTaskReminder(task) {
-    if (task.schedulerJobId) {
-      await ctx.scheduler.cancel(task.schedulerJobId).catch(() => {});
-      task.schedulerJobId = null;
-    }
-    if (task.completed || !task.dueDate || task.reminderMinutesBefore === null) return;
-    const timeStr = task.dueTime || '09:00';
-    const dueTs = new Date(`${task.dueDate}T${timeStr}:00`).getTime();
-    const fireAt = dueTs - task.reminderMinutesBefore * 60_000;
-    if (fireAt > Date.now()) {
-      try {
-        task.schedulerJobId = await ctx.scheduler.schedule({
-          title: task.title,
-          body: `${task.dueDate} ${timeStr}`,
-          kind: 'task',
-          at: fireAt,
-          data: { taskId: task.id },
-        });
-      } catch {
-        // Ignore if time already passed.
-      }
-    }
-  }
-
   /** Saves `task`, updates snapshot & badge, and emits `tasks:changed`. @param {TaskItem} task */
   async function saveTask(task) {
     task.updatedAt = Date.now();
-    await syncTaskReminder(task);
+    await syncTaskReminder(ctx, task);
     await tasksCol.put(task);
     const idx = tasks.findIndex((x) => x.id === task.id);
     if (idx === -1) tasks.push(task);
@@ -428,41 +375,9 @@ export async function mount(container, ctx, args = {}) {
     const raw = quickInput.value.trim();
     if (!raw) return;
     const parsed = parseQuickAdd(raw);
-    let projectId = state.nav.startsWith('project:') ? state.nav.slice(8) : 'inbox';
-    if (parsed.projectHint) {
-      const match = projects.find((p) => p.name.toLowerCase() === parsed.projectHint?.toLowerCase());
-      if (match) projectId = match.id;
-    }
-    const todayStr = formatLocalDate(new Date());
-    const dueDate = parsed.dueDate ?? (state.nav === 'today' ? todayStr : null);
-    const now = Date.now();
-    /** @type {TaskItem} */
-    const item = {
-      id: crypto.randomUUID(),
-      title: parsed.title,
-      description: '',
-      projectId,
-      sectionId: '',
-      status: 'todo',
-      priority: parsed.priority,
-      dueDate,
-      dueTime: parsed.dueTime,
-      startDate: null,
-      tags: parsed.tags,
-      subtasks: [],
-      estimateMinutes: parsed.estimateMinutes,
-      trackedMinutes: 0,
-      attachments: [],
-      noteLinks: [],
-      recurrence: parsed.recurrence,
-      reminderMinutesBefore: parsed.dueTime ? 0 : null,
-      schedulerJobId: null,
-      completed: false,
-      completedAt: null,
-      createdAt: now,
-      updatedAt: now,
-      order: now,
-    };
+    const item = taskFromQuickAdd(parsed, projects);
+    if (item.projectId === 'inbox' && state.nav.startsWith('project:')) item.projectId = state.nav.slice(8);
+    if (state.nav === 'today') item.dueDate ??= formatLocalDate(new Date());
     quickInput.value = '';
     state.quickAddText = '';
     renderQuickPreview();
@@ -975,6 +890,7 @@ export async function mount(container, ctx, args = {}) {
           const taskId = e.dataTransfer?.getData('text/x-nexus-task-id');
           const item = tasks.find((x) => x.id === taskId);
           if (!item) return;
+          if (col.id === 'done' && !item.completed) return void toggleTaskComplete(item);
           item.status = col.id;
           item.completed = col.id === 'done';
           item.completedAt = item.completed ? Date.now() : null;
@@ -1109,35 +1025,13 @@ export async function mount(container, ctx, args = {}) {
       ctx.achievements.stat('tasks_completed', 1);
     }
 
-    item.completed = !prevCompleted;
-    item.completedAt = item.completed ? Date.now() : null;
-    item.status = item.completed ? 'done' : 'todo';
+    const nextTask = prevCompleted ? null : completeTask(item);
+    if (prevCompleted) Object.assign(item, { completed: false, completedAt: null, status: 'todo' });
     await saveTask(item);
-
-    /** @type {string | undefined} */
-    let createdNextId;
-    if (item.completed && item.recurrence) {
-      const nextDue = nextTaskDueDate(item.dueDate, item.recurrence);
-      const now = Date.now();
-      /** @type {TaskItem} */
-      const nextTask = {
-        ...structuredClone(item),
-        id: crypto.randomUUID(),
-        dueDate: nextDue,
-        completed: false,
-        completedAt: null,
-        status: 'todo',
-        subtasks: item.subtasks.map((s) => ({ ...s, done: false })),
-        schedulerJobId: null,
-        createdAt: now,
-        updatedAt: now,
-      };
-      await saveTask(nextTask);
-      createdNextId = nextTask.id;
-    }
+    if (nextTask) await saveTask(nextTask);
 
     if (item.completed) {
-      lastUndo = { task: item, prevCompleted, prevStatus, createdNextId };
+      lastUndo = { task: item, prevCompleted, prevStatus, createdNextId: nextTask?.id };
     } else {
       lastUndo = null;
     }

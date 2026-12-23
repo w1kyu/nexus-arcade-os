@@ -49,3 +49,74 @@ describe('cal-events', () => {
     ]);
   });
 });
+
+describe('tasks', () => {
+  /** A task of the test: Tasks also has two examples of its own after the first start. */
+  const mine = async (title) => (await (await records('nexus.tasks', 'tasks')).all()).filter((x) => x.title === title);
+  const idOf = (out) => /** @type {RegExpMatchArray} */ (out.match(/\((\w{6})\)/))[1];
+
+  it('done makes the next recurring task and moves the reminder', async () => {
+    const day = inDays(2);
+    const added = await run('nexus.tasks', 'tasks', 'add', 'Water plants', day, '10:00', 'every week');
+    expect(await jobs('nexus.tasks')).toMatchObject([
+      { title: 'Water plants', nextAt: new Date(`${day}T10:00`).getTime() },
+    ]);
+    expect((await run('nexus.tasks', 'tasks', 'done', idOf(added.out))).status).toBe(0);
+    const next = inDays(9);
+    expect((await mine('Water plants')).sort((a, b) => a.dueDate.localeCompare(b.dueDate))).toMatchObject([
+      { dueDate: day, completed: true, status: 'done' },
+      { dueDate: next, completed: false, status: 'todo' },
+    ]);
+    expect(await jobs('nexus.tasks')).toMatchObject([{ nextAt: new Date(`${next}T10:00`).getTime() }]);
+  });
+
+  it('done needs the id of exactly one open task', async () => {
+    const tasks = await records('nexus.tasks', 'tasks');
+    const example = { ...(await tasks.all())[0], recurrence: null };
+    await tasks.put({ ...example, id: 'aa-1', title: 'One' });
+    await tasks.put({ ...example, id: 'aa-2', title: 'Two' });
+    const open = async () => (await tasks.all()).filter((x) => !x.completed).length;
+    const before = await open();
+    expect((await run('nexus.tasks', 'tasks', 'done')).status).toBe(1);
+    expect((await run('nexus.tasks', 'tasks', 'done', 'aa')).status).toBe(1);
+    expect(await open()).toBe(before);
+    expect((await run('nexus.tasks', 'tasks', 'done', 'aa-1')).status).toBe(0);
+    expect((await run('nexus.tasks', 'tasks', 'done', 'aa-1')).status).toBe(1); // it is done already
+    expect(await open()).toBe(before - 1);
+  });
+
+  it('add uses the @project, and says so when there is none with this name', async () => {
+    const projects = await records('nexus.tasks', 'projects');
+    await projects.put({ id: 'p1', name: 'Garden', color: 'cyan', columns: [], createdAt: 1 });
+    await run('nexus.tasks', 'tasks', 'add', 'Mow', '@garden');
+    expect(await mine('Mow')).toMatchObject([{ projectId: 'p1' }]);
+    expect((await run('nexus.tasks', 'tasks', 'add', 'Paint', '@nowhere')).out).toContain('nowhere');
+    expect(await mine('Paint')).toMatchObject([{ projectId: 'inbox' }]);
+  });
+});
+
+it('the Tasks widget makes the next recurring task and keeps the snapshot readable for other apps', async () => {
+  const added = await run('nexus.tasks', 'tasks', 'add', 'Backup', inDays(0), 'every day');
+  expect(added.status).toBe(0);
+  const { mount } = await import('../../src/apps/tasks/widget.js');
+  const box = document.createElement('div');
+  document.body.append(box); // a checkbox outside the page sends no change event
+  await records('nexus.tasks', 'tasks');
+  mount(box, contexts.get('nexus.tasks'));
+  const checkbox = await vi.waitFor(() => {
+    const row = [...box.querySelectorAll('li')].find((li) => li.textContent?.includes('Backup'));
+    if (!row) throw new Error('not shown yet');
+    return /** @type {HTMLInputElement} */ (row.querySelector('input'));
+  });
+  checkbox.click();
+  await vi.waitFor(async () => {
+    const all = (await (await records('nexus.tasks', 'tasks')).all()).filter((x) => x.title === 'Backup');
+    expect(all.map((x) => [x.dueDate, x.completed]).sort()).toEqual([
+      [inDays(0), true],
+      [inDays(1), false],
+    ]);
+  });
+  await new Promise((r) => setTimeout(r, 200));
+  const snapshot = JSON.parse(await os.fs.readText(`${system.vfs.home}/.config/tasks-snapshot.json`));
+  expect(snapshot.tasks.filter((x) => x.title === 'Backup' && !x.completed)).toHaveLength(1);
+});

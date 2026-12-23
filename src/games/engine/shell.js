@@ -6,6 +6,7 @@ import { h } from '../../ui/dom.js';
 import { GameAudio } from './audio.js';
 import de from './i18n/de.json';
 import en from './i18n/en.json';
+import { activeGamepads } from './input.js';
 import { GameScoreService } from './scores.js';
 import { createGameOverModal, createPauseModal } from './ui.js';
 
@@ -490,10 +491,10 @@ export class GridCursor {
 
     const poll = () => {
       this.frame = requestAnimationFrame(poll);
-      if (!this.enabled() || typeof navigator === 'undefined' || !navigator.getGamepads) return;
-      const pads = navigator.getGamepads();
+      if (!this.enabled()) return;
+      const pads = activeGamepads(this.target);
       const wanted = this.gamepad();
-      const pad = wanted === null ? [...pads].find((p) => p) : pads[wanted];
+      const pad = wanted === null ? pads.find((p) => p) : pads[wanted];
       if (!pad) return;
       const now = performance.now();
       const ax = pad.axes[0] ?? 0;

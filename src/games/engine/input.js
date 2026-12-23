@@ -19,6 +19,17 @@ export const DEFAULT_ACTION_MAP = {
   restart: ['KeyR'],
 };
 
+/**
+ * The gamepads, for a game in the active window. Every game polls the same pads, so the others get none.
+ * @param {Element} target element of the game
+ * @returns {(Gamepad | null)[]}
+ */
+export function activeGamepads(target) {
+  if (typeof navigator === 'undefined' || !navigator.getGamepads) return [];
+  const win = target.closest('.nx-window');
+  return win && !win.classList.contains('is-focused') ? [] : [...navigator.getGamepads()];
+}
+
 export class InputManager {
   /**
    * @param {HTMLElement} target
@@ -253,13 +264,13 @@ export class InputManager {
   }
 
   _pollGamepad() {
-    if (typeof navigator === 'undefined' || !navigator.getGamepads) return;
-    const gamepads = navigator.getGamepads();
+    const gamepads = activeGamepads(this.target);
     const gp = this.gamepadIndex >= 0 ? gamepads[this.gamepadIndex] : gamepads.find((g) => g !== null);
 
     if (!gp) {
       this.gamepadButtonsDown.clear();
       this.gamepadButtonsJustPressed.clear();
+      this.gamepadAxes = [0, 0, 0, 0];
       return;
     }
 

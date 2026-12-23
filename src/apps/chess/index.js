@@ -87,12 +87,9 @@ export async function mount(container, ctx, args) {
       worker.onmessage = (e) => {
         const { id, result, ok } = e.data;
         if (!thinking || id !== requestId) return; // the answer to a game that was given up
+        if (!ok || !result?.move) return fallbackAiMove(id);
         thinking = false;
-        if (ok && result?.move) {
-          applyMove(result.move);
-        } else {
-          fallbackAiMove();
-        }
+        applyMove(result.move);
       };
       shell.onDispose(() => worker?.terminate());
     }
@@ -440,15 +437,17 @@ export async function mount(container, ctx, args) {
     if (mode !== 'ai' || game.pos.turn !== BLACK || game.status().state !== 'playing') return;
     thinking = true;
     updateStatus();
+    const id = ++requestId;
     if (worker) {
-      worker.postMessage({ id: ++requestId, fen: game.pos.fen(), level: difficulty });
+      worker.postMessage({ id, fen: game.pos.fen(), level: difficulty });
     } else {
-      setTimeout(fallbackAiMove, 60);
+      setTimeout(() => fallbackAiMove(id), 60);
     }
   }
 
-  function fallbackAiMove() {
-    if (!thinking) return;
+  /** @param {number} id */
+  function fallbackAiMove(id) {
+    if (!thinking || id !== requestId) return;
     thinking = false;
     const opts = LEVELS[difficulty] ?? LEVELS[3];
     const res = search(game.pos, opts);

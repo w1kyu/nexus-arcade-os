@@ -2,8 +2,9 @@
 // Games in the running system: things that only show between a game's rules, its loop and its window.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
-import { openModal } from '../../src/games/engine/index.js';
+import { GameScoreService, openModal } from '../../src/games/engine/index.js';
 import { BUNDLED_PUZZLES } from '../../src/apps/nonogram/puzzles.js';
+import { MinesweeperBoard } from '../../src/apps/minesweeper/logic.js';
 import { BUILTIN_LEVELS, LEVEL_COLS, LEVEL_ROWS, TILE } from '../../src/apps/runner/logic.js';
 
 const grid = vi.hoisted(() => ({ step: null }));
@@ -295,6 +296,70 @@ it('Minesweeper: Escape opens and closes one pause menu', async () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(document.querySelectorAll('.nx-game-modal-overlay')).toHaveLength(open);
   }
+});
+
+describe('Minesweeper', () => {
+  const cell = (r, c) => document.querySelector(`.nx-minesweeper-cell[data-row="${r}"][data-col="${c}"]`);
+  const press = (key) =>
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+  it('works with the keyboard and names every cell', async () => {
+    await system.lifecycle.launch('nexus.minesweeper');
+    expect(document.querySelectorAll('.nx-minesweeper-cell[tabindex="0"]')).toHaveLength(1);
+    cell(0, 0).focus();
+    press('ArrowLeft'); // the edge
+    press('ArrowRight');
+    press('ArrowDown');
+    expect(document.activeElement).toBe(cell(1, 1));
+    expect([cell(0, 0).tabIndex, cell(1, 1).tabIndex]).toEqual([-1, 0]);
+    expect(cell(1, 1).getAttribute('aria-label')).toBe('Row 2, column 2: covered');
+    press('f');
+    expect(cell(1, 1).getAttribute('aria-label')).toBe('Row 2, column 2: flag');
+    press('F');
+    press('f');
+    document.activeElement.click(); // what Enter and Space do on a button
+    expect(cell(1, 1).getAttribute('aria-label')).toBe('Row 2, column 2: empty'); // the first dig is safe
+    document.querySelector('.nx-minesweeper-face').click();
+    expect(document.activeElement).toBe(cell(1, 1));
+    expect(cell(1, 1).getAttribute('aria-label')).toBe('Row 2, column 2: covered');
+  });
+
+  it('the face stops looking surprised after every click', async () => {
+    await system.lifecycle.launch('nexus.minesweeper');
+    const face = document.querySelector('.nx-minesweeper-face');
+    for (const target of [cell(0, 0), cell(8, 8)]) {
+      target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(face.textContent).toBe('😮');
+      target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      expect(face.textContent).toBe('🙂');
+    }
+  });
+
+  it('a lost game earns XP but no leaderboard entry, a won game gets both', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const plan = new MinesweeperBoard(9, 9, 10); // the same mines as in the window
+    plan.reveal(0, 0);
+    const submit = vi.spyOn(GameScoreService.prototype, 'submitScore');
+    const over = () => document.querySelector('[data-testid="game-over"]');
+    const dig = (mine) =>
+      plan.grid.forEach((row, r) => row.forEach((c, col) => c.mine === mine && !over() && cell(r, col).click()));
+    await system.lifecycle.launch('nexus.minesweeper');
+    cell(0, 0).click();
+    dig(true);
+    expect(over().querySelector('.nx-game-score-num').textContent).toBe('0');
+    expect(over().querySelector('.nx-game-xp-badge').textContent).toBe('+5 XP Earned');
+    expect(submit).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(system.achievements.level().xp).toBe(5));
+
+    document.querySelector('[data-testid="game-again"]').click();
+    const before = system.achievements.level().xp;
+    cell(0, 0).click();
+    dig(false);
+    await vi.waitFor(() => expect(over()).toBeTruthy());
+    expect(submit).toHaveBeenCalledOnce();
+    expect(over().querySelector('.nx-game-xp-badge').textContent).toBe('+20 XP Earned');
+    expect(system.achievements.level().xp - before).toBeGreaterThanOrEqual(20); // and the achievement of the win
+  });
 });
 
 it('Ultimate Tic-Tac-Toe: no result dialog of the old game over a new game', async () => {

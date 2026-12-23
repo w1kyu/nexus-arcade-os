@@ -2,6 +2,7 @@
 // Games in the running system: things that only show between a game's rules, its loop and its window.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { openModal } from '../../src/games/engine/index.js';
 import { BUNDLED_PUZZLES } from '../../src/apps/nonogram/puzzles.js';
 import { BUILTIN_LEVELS, LEVEL_COLS, LEVEL_ROWS, TILE } from '../../src/apps/runner/logic.js';
 
@@ -136,6 +137,18 @@ describe('Bubble Shooter', () => {
     canvas.dispatchEvent(new MouseEvent('pointerdown', { clientX: 0, clientY: canvas.height - 24 - canvas.width / 2 }));
     await vi.waitFor(() => expect(bubbles.aim).toBeCloseTo((-3 * Math.PI) / 4));
   });
+});
+
+it('keys pressed in the result dialog do not reach the game behind it', async () => {
+  const root = document.createElement('div');
+  const overlay = document.createElement('div');
+  const onKey = vi.fn();
+  root.addEventListener('keydown', onKey);
+  document.body.append(root);
+  openModal(root, overlay);
+  expect(document.activeElement).toBe(overlay);
+  overlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true }));
+  expect(onKey).not.toHaveBeenCalled();
 });
 
 describe('Block Pusher', () => {

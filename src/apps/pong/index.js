@@ -78,12 +78,12 @@ export async function mount(container, ctx, args) {
     const btnPowerups = h(
       'button',
       { class: 'nx-btn is-sm', 'aria-pressed': String(!!powerUpsEnabled) },
-      t('menu.powerups') + ': ' + (powerUpsEnabled ? 'ON' : 'OFF'),
+      t(powerUpsEnabled ? 'menu.powerupsOn' : 'menu.powerupsOff'),
     );
     btnPowerups.addEventListener('click', () => {
       powerUpsEnabled = !powerUpsEnabled;
       btnPowerups.setAttribute('aria-pressed', String(!!powerUpsEnabled));
-      btnPowerups.textContent = t('menu.powerups') + ': ' + (powerUpsEnabled ? 'ON' : 'OFF');
+      btnPowerups.textContent = t(powerUpsEnabled ? 'menu.powerupsOn' : 'menu.powerupsOff');
     });
 
     optionsWrap.append(modeGroup, diffGroup, btnPowerups);

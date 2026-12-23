@@ -2,25 +2,42 @@
 // Standardized Game UI: Pause Menu, Game Over Modal, and HUD components
 
 import { h } from '../../ui/dom.js';
+import de from './i18n/de.json';
+import en from './i18n/en.json';
 import './styles.css';
 
-/** English fallbacks; games pass localized `labels`. */
-const DEFAULT_LABELS = {
-  paused: 'PAUSED',
-  resume: 'Resume',
-  restart: 'Restart',
-  soundOn: 'Sound: ON',
-  soundOff: 'Sound: OFF',
-  quit: 'Quit',
-  gameOver: 'GAME OVER',
-  finalScore: 'FINAL SCORE',
-  newHigh: '★ NEW HIGH SCORE! ★',
-  rank: 'Rank #{rank} on Leaderboard',
-  xp: '+{xp} XP Earned',
-  playAgain: 'Play Again',
-  leaderboard: 'Leaderboard',
-  menu: 'Menu',
-};
+/** The shared engine texts in the OS language. @param {import('../../kernel/types').AppContext} [ctx] */
+export const engineLabels = (ctx) => (ctx?.i18n?.locale === 'de' ? de : en);
+
+/**
+ * Shows an overlay over a game and shuts off everything behind it, also for the keyboard, until it is removed.
+ * The focus goes to the overlay and not to a button: a key of the game must not press "Play Again".
+ * @param {HTMLElement} root of the game
+ * @param {HTMLElement} overlay
+ */
+export function openModal(root, overlay) {
+  const before = document.activeElement;
+  // Not when the player works in another window
+  const own = root.contains(before) || (before === document.body && !root.closest('.nx-window:not(.is-focused)'));
+  const behind = [...root.children].filter((el) => !el.hasAttribute('inert'));
+  for (const el of behind) el.setAttribute('inert', '');
+  overlay.tabIndex = -1;
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', overlay.querySelector('.nx-game-modal-title')?.textContent ?? '');
+  overlay.addEventListener('keydown', (e) => e.stopPropagation()); // the game behind does not get them
+  root.append(overlay);
+  if (own) overlay.focus({ preventScroll: true });
+  const observer = new MutationObserver(() => {
+    if (overlay.isConnected) return;
+    observer.disconnect();
+    for (const el of behind) el.removeAttribute('inert');
+    // The focus is on body when it was in the overlay
+    if (own && document.activeElement === document.body)
+      /** @type {HTMLElement} */ (before)?.focus?.({ preventScroll: true });
+  });
+  observer.observe(root, { childList: true });
+}
 
 /**
  * Creates a standardized arcade pause overlay.
@@ -30,11 +47,11 @@ const DEFAULT_LABELS = {
  * @param {() => void} [options.onQuit]
  * @param {import('./audio.js').GameAudio} [options.audio]
  * @param {string} [options.title]
- * @param {Partial<typeof DEFAULT_LABELS>} [options.labels] Localized texts
+ * @param {Partial<typeof en>} [options.labels] Localized texts
  * @returns {HTMLElement}
  */
 export function createPauseModal({ onResume, onRestart, onQuit, audio, title, labels }) {
-  const L = { ...DEFAULT_LABELS, ...labels };
+  const L = { ...en, ...labels };
   let soundMuted = audio ? audio.muted : false;
 
   const overlay = h('div', { class: 'nx-game-modal-overlay', 'data-testid': 'game-pause' });
@@ -47,6 +64,13 @@ export function createPauseModal({ onResume, onRestart, onQuit, audio, title, la
   const btnQuit = onQuit ? h('button', { class: 'nx-game-btn nx-btn-danger' }, L.quit) : null;
 
   btnResume.addEventListener('click', () => {
+    overlay.remove();
+    onResume();
+  });
+
+  overlay.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.repeat) return;
+    e.stopPropagation(); // the same key press must not open the menu again
     overlay.remove();
     onResume();
   });
@@ -92,7 +116,7 @@ export function createPauseModal({ onResume, onRestart, onQuit, audio, title, la
  * @param {boolean} [options.won] Uses the positive title color
  * @param {string} [options.scoreLabel] Replaces "FINAL SCORE"
  * @param {string} [options.scoreText] Shown instead of the raw score (e.g. a time)
- * @param {Partial<typeof DEFAULT_LABELS>} [options.labels] Localized texts
+ * @param {Partial<typeof en>} [options.labels] Localized texts
  * @returns {HTMLElement}
  */
 export function createGameOverModal({
@@ -109,11 +133,15 @@ export function createGameOverModal({
   scoreText,
   labels,
 }) {
-  const L = { ...DEFAULT_LABELS, ...labels };
+  const L = { ...en, ...labels };
   const overlay = h('div', { class: 'nx-game-modal-overlay', 'data-testid': 'game-over' });
   const modal = h('div', { class: 'nx-game-modal' });
 
-  const titleEl = h('h2', { class: `nx-game-modal-title ${won ? '' : 'nx-text-danger'}` }, title ?? L.gameOver);
+  const titleEl = h(
+    'h2',
+    { class: `nx-game-modal-title ${won ? '' : 'nx-text-danger'}` },
+    title ?? (won ? L.youWin : L.gameOver),
+  );
 
   const scoreBox = h(
     'div',

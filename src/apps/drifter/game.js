@@ -12,6 +12,8 @@ import {
   circleIntersects,
   createGameOverModal,
   createPauseModal,
+  engineLabels,
+  openModal,
 } from '../../games/engine/index.js';
 import { Asteroid, PowerUp, Projectile, Ship, UFO } from './entities.js';
 
@@ -458,6 +460,7 @@ export class DrifterGame {
 
     this.scores.submitScore(this.score, 'classic', { details: { wave: this.wave } }).then((res) => {
       const modal = createGameOverModal({
+        labels: engineLabels(this.ctx),
         score: this.score,
         isNewHigh: res.isNewHigh,
         rank: res.rank,
@@ -465,7 +468,7 @@ export class DrifterGame {
         onRestart: () => this.restart(),
         onQuit: () => this.onQuit?.(),
       });
-      this.container.append(modal);
+      openModal(this.container, modal);
     });
 
     if (this.ctx?.achievements?.unlock) {
@@ -479,6 +482,7 @@ export class DrifterGame {
     if (this.isPaused) {
       this.loop.pause();
       const modal = createPauseModal({
+        labels: engineLabels(this.ctx),
         onResume: () => this.togglePause(),
         onRestart: () => {
           this.isPaused = false;
@@ -489,9 +493,8 @@ export class DrifterGame {
           this.onQuit?.();
         },
         audio: this.audio,
-        title: 'VOID DRIFTER PAUSED',
       });
-      this.container.append(modal);
+      openModal(this.container, modal);
     } else {
       this.loop.resume();
     }
@@ -684,6 +687,7 @@ export class DrifterGame {
   }
 
   _drawHUD(ctx) {
+    const { t } = this.ctx.i18n;
     // Score
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 20px monospace';
@@ -693,7 +697,7 @@ export class DrifterGame {
     // Wave
     ctx.fillStyle = '#00f0ff';
     ctx.font = 'bold 16px sans-serif';
-    ctx.fillText(`WAVE ${this.wave}`, 24, 60);
+    ctx.fillText(t('hud.wave', { wave: this.wave }), 24, 60);
 
     // Lives icons
     for (let i = 0; i < this.lives; i++) {
@@ -722,7 +726,7 @@ export class DrifterGame {
       ctx.textAlign = 'center';
       ctx.shadowColor = '#00f0ff';
       ctx.shadowBlur = 16;
-      ctx.fillText(`— WAVE ${this.wave} —`, ARENA_W / 2, ARENA_H / 2 + 10);
+      ctx.fillText(`— ${t('hud.wave', { wave: this.wave })} —`, ARENA_W / 2, ARENA_H / 2 + 10);
       ctx.restore();
     }
   }

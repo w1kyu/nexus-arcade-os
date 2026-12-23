@@ -15,6 +15,15 @@
   "menu": {
     "powerups": "Power-ups",
     "play": "Match starten",
-    "controls": "Steuerung: Spieler 1 nutzt W / S (oder Pfeile vs KI). Spieler 2 nutzt Oben / Unten. Esc für Pause."
+    "controls": "Steuerung: Spieler 1 nutzt W / S (oder Pfeile vs KI). Spieler 2 nutzt Oben / Unten. Esc für Pause.",
+    "powerupsOn": "Power-ups: AN",
+    "powerupsOff": "Power-ups: AUS"
+  },
+  "hud": {
+    "rally": "BALLWECHSEL"
+  },
+  "result": {
+    "won": "GEWONNEN!",
+    "lost": "MATCH VERLOREN"
   }
 }

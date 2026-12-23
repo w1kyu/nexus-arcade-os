@@ -8,6 +8,8 @@ import {
   ParticleSystem,
   createGameOverModal,
   createPauseModal,
+  engineLabels,
+  openModal,
 } from '../../games/engine/index.js';
 import { ARENA_H, ARENA_W, GhostRecorder, Glider, checkGateCollision, createGate } from './physics.js';
 
@@ -180,23 +182,27 @@ export class GlideGame {
         this.ghost.saveBest();
         this.ctx.storage?.kv?.set('glide_best_ghost', this.ghost.bestTrack).catch(() => {});
       }
+      const { t } = this.ctx.i18n;
       const modal = createGameOverModal({
+        labels: engineLabels(this.ctx),
         score: this.score,
         rank: res.rank,
         isNewHigh: res.isNewHigh,
-        scoreLabel: 'GATES PASSED',
-        scoreText: `${this.gatesPassed} Gates (${this.score} pts)`,
+        scoreLabel: t('result.label'),
+        scoreText: t('result.text', { gates: this.gatesPassed, score: this.score }),
         xpEarned: Math.min(50, Math.max(5, Math.floor(this.score / 40))),
         onRestart: () => this.restart(),
         onQuit: this.onQuit,
       });
-      this.container.append(modal);
+      openModal(this.container, modal);
     });
   }
 
   pause() {
+    if (this.isPaused || this.gameOver) return;
     this.isPaused = true;
     const modal = createPauseModal({
+      labels: engineLabels(this.ctx),
       audio: this.audio,
       onResume: () => {
         this.isPaused = false;
@@ -204,7 +210,7 @@ export class GlideGame {
       onRestart: () => this.restart(),
       onQuit: this.onQuit,
     });
-    this.container.append(modal);
+    openModal(this.container, modal);
   }
 
   render() {
@@ -284,12 +290,13 @@ export class GlideGame {
     this.particles.render(ctx);
 
     // HUD
+    const { t } = this.ctx.i18n;
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 20px ui-monospace, monospace';
     ctx.shadowBlur = 8;
     ctx.shadowColor = '#00f0ff';
-    ctx.fillText(`GATES: ${this.gatesPassed}`, 24, 36);
-    ctx.fillText(`SCORE: ${this.score}`, ARENA_W - 180, 36);
+    ctx.fillText(`${t('hud.gates')}: ${this.gatesPassed}`, 24, 36);
+    ctx.fillText(`${t('hud.score')}: ${this.score}`, ARENA_W - 180, 36);
   }
 
   dispose() {

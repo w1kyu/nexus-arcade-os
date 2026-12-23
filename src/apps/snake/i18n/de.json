@@ -26,5 +26,18 @@
     "portals": "Quantenportale",
     "moving": "Gefahren-Patrouille",
     "wrap": "Torus-Drift"
+  },
+  "hud": {
+    "score": "Punkte",
+    "time": "Zeit"
+  },
+  "powerUps": {
+    "speed": "Tempo",
+    "slow": "Zeitlupe",
+    "ghost": "Geist",
+    "magnet": "Magnet",
+    "double": "Doppelt",
+    "shield": "Schild",
+    "shrink": "Schrumpfen"
   }
 }

@@ -104,6 +104,8 @@ export class InputManager {
       // Don't intercept shortcuts if modifying text inputs outside canvas
       if (['INPUT', 'TEXTAREA'].includes(/** @type {HTMLElement} */ (e.target)?.tagName)) return;
       if (isForeignKey(e, this.target)) return;
+      // The keys of a pause menu or result press its buttons
+      if (/** @type {Element} */ (e.target).closest?.('.nx-game-modal-overlay')) return;
 
       const code = e.code;
       if (!this.keysDown.has(code)) {

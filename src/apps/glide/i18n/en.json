@@ -2,5 +2,13 @@
   "app": {
     "title": "Neon Glide",
     "description": "Tap to fly through a neon tunnel and beat your best run"
+  },
+  "hud": {
+    "gates": "GATES",
+    "score": "SCORE"
+  },
+  "result": {
+    "label": "GATES PASSED",
+    "text": "{gates} gates ({score} points)"
   }
 }

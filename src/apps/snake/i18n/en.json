@@ -26,5 +26,18 @@
     "portals": "Quantum Portals",
     "moving": "Hazard Patrol",
     "wrap": "Torus Drift"
+  },
+  "hud": {
+    "score": "Score",
+    "time": "Time"
+  },
+  "powerUps": {
+    "speed": "Speed",
+    "slow": "Slow-Mo",
+    "ghost": "Ghost",
+    "shrink": "Shrink",
+    "magnet": "Magnet",
+    "double": "Double Points",
+    "shield": "Shield"
   }
 }

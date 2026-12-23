@@ -11,6 +11,8 @@ import {
   SeededRng,
   createGameOverModal,
   createPauseModal,
+  engineLabels,
+  openModal,
 } from '../../games/engine/index.js';
 import { SHAPES, TETROMINO_COLORS, createSevenBag, getWallKicks } from './srs.js';
 
@@ -241,7 +243,7 @@ export class BlockfallGame {
       if (this.clearingLines.timer <= 0) {
         this._finishLineClear(this.clearingLines.rows);
         this.clearingLines = null;
-        this._spawnPiece();
+        if (!this.gameOver) this._spawnPiece();
       }
       return;
     }
@@ -249,6 +251,7 @@ export class BlockfallGame {
     if (!this.currentPiece) return;
 
     this._handleInput(dt);
+    if (this.isPaused || this.gameOver || this.clearingLines) return; // the key ended this piece's fall
 
     // Gravity fall
     const gravity = this.isSoftDropping ? 0.04 : this._getGravityInterval();
@@ -609,6 +612,8 @@ export class BlockfallGame {
 
     this.scores.submitScore(finalScore, this.mode, { details: { lines: this.linesCleared } }).then((res) => {
       const modal = createGameOverModal({
+        labels: engineLabels(this.ctx),
+        won,
         score: finalScore,
         isNewHigh: res.isNewHigh,
         rank: res.rank,
@@ -616,7 +621,7 @@ export class BlockfallGame {
         onRestart: () => this.restart(),
         onQuit: () => this.onQuit?.(),
       });
-      this.container.append(modal);
+      openModal(this.container, modal);
     });
 
     // Check achievements
@@ -634,6 +639,7 @@ export class BlockfallGame {
     if (this.isPaused) {
       this.loop.pause();
       const modal = createPauseModal({
+        labels: engineLabels(this.ctx),
         onResume: () => this.togglePause(),
         onRestart: () => {
           this.isPaused = false;
@@ -644,9 +650,8 @@ export class BlockfallGame {
           this.onQuit?.();
         },
         audio: this.audio,
-        title: 'BLOCKFALL PAUSED',
       });
-      this.container.append(modal);
+      openModal(this.container, modal);
     } else {
       this.loop.resume();
     }
@@ -811,6 +816,7 @@ export class BlockfallGame {
 
   _drawLeftPanel(ctx, pfX, pfY) {
     const leftX = 20;
+    const { t } = this.ctx.i18n;
 
     // HOLD box
     ctx.fillStyle = '#111122';
@@ -821,7 +827,7 @@ export class BlockfallGame {
     ctx.fillStyle = '#8e9aaf';
     ctx.font = '11px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('HOLD', leftX + 55, pfY + 18);
+    ctx.fillText(t('hud.hold'), leftX + 55, pfY + 18);
 
     if (this.holdPiece) {
       this._drawMiniPiece(
@@ -839,21 +845,21 @@ export class BlockfallGame {
 
     ctx.fillStyle = '#7a889b';
     ctx.font = '10px sans-serif';
-    ctx.fillText('MODE', leftX, cardY);
+    ctx.fillText(t('hud.mode'), leftX, cardY);
     ctx.fillStyle = '#00f0ff';
     ctx.font = 'bold 14px sans-serif';
     ctx.fillText(this.mode.toUpperCase(), leftX, cardY + 18);
 
     ctx.fillStyle = '#7a889b';
     ctx.font = '10px sans-serif';
-    ctx.fillText('SCORE', leftX, cardY + 50);
+    ctx.fillText(t('hud.score'), leftX, cardY + 50);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 18px monospace';
     ctx.fillText(String(this.score), leftX, cardY + 70);
 
     ctx.fillStyle = '#7a889b';
     ctx.font = '10px sans-serif';
-    ctx.fillText('LINES', leftX, cardY + 105);
+    ctx.fillText(t('hud.lines'), leftX, cardY + 105);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 16px monospace';
     ctx.fillText(String(this.linesCleared), leftX, cardY + 125);
@@ -867,7 +873,7 @@ export class BlockfallGame {
 
     ctx.fillStyle = '#7a889b';
     ctx.font = '10px sans-serif';
-    ctx.fillText('TIME', leftX, cardY + 215);
+    ctx.fillText(engineLabels(this.ctx).time, leftX, cardY + 215);
     ctx.fillStyle = '#00e676';
     ctx.font = 'bold 15px monospace';
     const displayTime = this.mode === 'ultra' ? Math.max(0, this.ultraTimeRemaining) : this.elapsedTime;
@@ -877,6 +883,7 @@ export class BlockfallGame {
   }
 
   _drawRightPanel(ctx, rightX, pfY) {
+    const { t } = this.ctx.i18n;
     // NEXT 5 queue box
     ctx.fillStyle = '#111122';
     ctx.fillRect(rightX, pfY, 110, 360);
@@ -886,7 +893,7 @@ export class BlockfallGame {
     ctx.fillStyle = '#8e9aaf';
     ctx.font = '11px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('NEXT', rightX + 55, pfY + 18);
+    ctx.fillText(t('hud.next'), rightX + 55, pfY + 18);
 
     for (let i = 0; i < Math.min(5, this.nextQueue.length); i++) {
       const piece = this.nextQueue[i];
@@ -899,15 +906,20 @@ export class BlockfallGame {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#7a889b';
     ctx.font = '10px sans-serif';
-    ctx.fillText('STATISTICS', rightX, statY);
+    ctx.fillText(engineLabels(this.ctx).stats.toUpperCase(), rightX, statY);
 
     ctx.fillStyle = '#bbbbcc';
     ctx.font = '12px monospace';
-    ctx.fillText(`Quad:   ${this.quads}`, rightX, statY + 20);
-    ctx.fillText(`Triple: ${this.triples}`, rightX, statY + 38);
-    ctx.fillText(`Double: ${this.doubles}`, rightX, statY + 56);
-    ctx.fillText(`Single: ${this.singles}`, rightX, statY + 74);
-    ctx.fillText(`T-Spin: ${this.tspins}`, rightX, statY + 92);
+    const rows = {
+      quad: this.quads,
+      triple: this.triples,
+      double: this.doubles,
+      single: this.singles,
+      tspin: this.tspins,
+    };
+    for (const [i, [key, count]] of Object.entries(rows).entries()) {
+      ctx.fillText(`${t(`hud.${key}`)}:`.padEnd(10) + count, rightX, statY + 20 + i * 18);
+    }
   }
 
   _drawMiniPiece(ctx, type, x, y, color) {

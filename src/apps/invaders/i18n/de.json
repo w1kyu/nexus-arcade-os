@@ -2,5 +2,10 @@
   "app": {
     "title": "Grid Invaders",
     "description": "Herabsteigende Alienwellen hinter deinen Schutzschilden abschießen"
+  },
+  "hud": {
+    "score": "PUNKTE",
+    "wave": "WELLE",
+    "lives": "LEBEN"
   }
 }

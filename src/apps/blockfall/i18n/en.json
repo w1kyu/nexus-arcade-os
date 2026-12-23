@@ -12,5 +12,17 @@
   "menu": {
     "play": "Start Game",
     "controls": "Controls: Left / Right to move, Down for Soft Drop, Space for Hard Drop, Up / Z / X to rotate, C or Shift for Hold, Esc for Pause."
+  },
+  "hud": {
+    "hold": "HOLD",
+    "mode": "MODE",
+    "score": "SCORE",
+    "lines": "LINES",
+    "next": "NEXT",
+    "quad": "Quad",
+    "triple": "Triple",
+    "double": "Double",
+    "single": "Single",
+    "tspin": "T-Spin"
   }
 }

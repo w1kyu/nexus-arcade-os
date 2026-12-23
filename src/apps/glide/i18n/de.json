@@ -2,5 +2,13 @@
   "app": {
     "title": "Neon Glide",
     "description": "Mit einem Tipp durch einen Neon-Tunnel fliegen und den eigenen Rekord schlagen"
+  },
+  "hud": {
+    "gates": "TORE",
+    "score": "PUNKTE"
+  },
+  "result": {
+    "label": "DURCHFLOGENE TORE",
+    "text": "{gates} Tore ({score} Punkte)"
   }
 }

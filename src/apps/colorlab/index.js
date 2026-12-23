@@ -17,10 +17,20 @@ import {
 import './styles.css';
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args = {}) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
   /** @type {[number, number, number]} */
-  let currentRgb = [66, 133, 244]; // Google Blue default
+  let currentRgb = args.restoredState?.rgb ?? [66, 133, 244]; // Google Blue default
+
+  async function copy(/** @type {string} */ text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      ctx.notify({ title: t('converter.copied'), level: 'info' });
+    } catch (error) {
+      ctx.log.warn('Could not copy', error);
+      ctx.notify({ title: t('converter.copyFailed'), level: 'error' });
+    }
+  }
 
   const root = h('div', { class: 'nx-colorlab-app' });
 
@@ -177,8 +187,7 @@ export async function mount(container, ctx) {
       icon('copy', { size: 14 }),
     );
     copyBtn.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(inp.value);
-      ctx.notify({ title: t('converter.copied'), level: 'info' });
+      await copy(inp.value);
     });
 
     inp.addEventListener('change', () => {
@@ -195,6 +204,7 @@ export async function mount(container, ctx) {
   convPane.append(convGrid);
 
   function updateColorUI() {
+    ctx.window?.stateChanged();
     const [r, g, b] = currentRgb;
     const hex = rgbToHex(r, g, b);
     const [hVal, sVal, lVal] = rgbToHsl(r, g, b);
@@ -304,7 +314,7 @@ export async function mount(container, ctx) {
   palPane.append(palCard);
 
   /** @type {{ hex: string, locked: boolean }[]} */
-  let currentPalette = [
+  let currentPalette = args.restoredState?.palette ?? [
     { hex: '#4285f4', locked: false },
     { hex: '#ea4335', locked: false },
     { hex: '#fbbc05', locked: false },
@@ -313,6 +323,7 @@ export async function mount(container, ctx) {
   ];
 
   function renderPalette() {
+    ctx.window?.stateChanged();
     paletteRow.replaceChildren();
     for (let i = 0; i < currentPalette.length; i++) {
       const item = currentPalette[i];
@@ -360,20 +371,17 @@ export async function mount(container, ctx) {
 
   exportCssBtn.addEventListener('click', async () => {
     const css = `:root {\n${currentPalette.map((p, i) => `  --color-${i + 1}: ${p.hex};`).join('\n')}\n}`;
-    await navigator.clipboard.writeText(css);
-    ctx.notify({ title: t('converter.copied'), level: 'info' });
+    await copy(css);
   });
 
   exportJsonBtn.addEventListener('click', async () => {
     const json = JSON.stringify({ palette: currentPalette.map((p) => p.hex) }, null, 2);
-    await navigator.clipboard.writeText(json);
-    ctx.notify({ title: t('converter.copied'), level: 'info' });
+    await copy(json);
   });
 
   exportScssBtn.addEventListener('click', async () => {
     const scss = currentPalette.map((p, i) => `$color-${i + 1}: ${p.hex};`).join('\n');
-    await navigator.clipboard.writeText(scss);
-    ctx.notify({ title: t('converter.copied'), level: 'info' });
+    await copy(scss);
   });
 
   createThemeBtn.addEventListener('click', () => {
@@ -632,8 +640,7 @@ export async function mount(container, ctx) {
     updateGradient();
   });
   copyCssBtn.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(cssCode.value);
-    ctx.notify({ title: t('converter.copied'), level: 'info' });
+    await copy(cssCode.value);
   });
   updateGradient();
 
@@ -645,7 +652,8 @@ export async function mount(container, ctx) {
   const imgPreviewCanvas = h('canvas', {
     width: 320,
     height: 200,
-    style: 'max-width: 100%; border-radius: 4px; border: 1px solid var(--border); display: none;',
+    style:
+      'max-width: 100%; align-self: flex-start; border-radius: 4px; border: 1px solid var(--border); display: none;',
   });
   const extractedSwatches = h('div', { class: 'nx-colorlab-palette-row', style: 'margin-top: 12px; display: none;' });
 
@@ -660,9 +668,8 @@ export async function mount(container, ctx) {
     const path = await ctx.dialog.openFile({ accept: ['image/*'] });
     try {
       if (typeof path === 'string') {
-        const bytes = await ctx.fs.readFile(path, { as: 'blob' });
-        if (bytes) {
-          const blob = new Blob([bytes]);
+        const blob = await ctx.fs.readFile(path, { as: 'blob' });
+        if (blob) {
           const img = new Image();
           img.src = URL.createObjectURL(blob);
           await img.decode().finally(() => URL.revokeObjectURL(img.src));
@@ -670,15 +677,20 @@ export async function mount(container, ctx) {
           imgPreviewCanvas.style.display = 'block';
           const cCtx = imgPreviewCanvas.getContext('2d');
           if (cCtx) {
+            const scale = Math.min(320 / img.width, 200 / img.height);
+            imgPreviewCanvas.width = Math.max(1, Math.round(img.width * scale));
+            imgPreviewCanvas.height = Math.max(1, Math.round(img.height * scale));
             cCtx.clearRect(0, 0, imgPreviewCanvas.width, imgPreviewCanvas.height);
             cCtx.drawImage(img, 0, 0, imgPreviewCanvas.width, imgPreviewCanvas.height);
             const imgData = cCtx.getImageData(0, 0, imgPreviewCanvas.width, imgPreviewCanvas.height);
-            const colors = extractKMeansColors(imgData.data, 5);
+            const colors = [...new Set(extractKMeansColors(imgData.data, 5))];
 
             extractedSwatches.style.display = 'flex';
             extractedSwatches.replaceChildren();
             for (const hex of colors) {
               const cell = h('div', { class: 'nx-colorlab-palette-cell', style: `background-color: ${hex};` });
+              const [r, g, b] = parseColor(hex) ?? [0, 0, 0];
+              cell.style.color = relativeLuminance(r, g, b) > 0.4 ? '#000000' : '#ffffff';
               cell.append(h('span', {}, hex.toUpperCase()));
               cell.addEventListener('click', () => {
                 updateFromColorString(hex);
@@ -699,8 +711,9 @@ export async function mount(container, ctx) {
   // Initial render
   updateColorUI();
 
-  return () => {
-    root.remove();
+  return {
+    saveState: () => ({ rgb: currentRgb, palette: currentPalette }),
+    unmount: () => root.remove(),
   };
 }
 

@@ -20,7 +20,8 @@
     "red": "Rot",
     "green": "Grün",
     "blue": "Blau",
-    "copy": "Kopieren"
+    "copy": "Kopieren",
+    "copyFailed": "Kopieren in die Zwischenablage nicht möglich"
   },
   "palette": {
     "generate": "Generieren",

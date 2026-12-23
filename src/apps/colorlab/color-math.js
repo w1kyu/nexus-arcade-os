@@ -163,9 +163,9 @@ export function parseColor(str) {
     return parseColor(CSS_NAMED_COLORS[s]);
   }
 
-  // Hex
-  if (s.startsWith('#')) {
-    const hex = s.slice(1);
+  // Hex, also as other programs show it, without the #
+  if (s.startsWith('#') || /^([\da-f]{3}|[\da-f]{6})$/.test(s)) {
+    const hex = s.replace('#', '');
     if (hex.length === 3 || hex.length === 4) {
       const r = parseInt(hex[0] + hex[0], 16);
       const g = parseInt(hex[1] + hex[1], 16);

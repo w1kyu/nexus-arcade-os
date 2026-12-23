@@ -426,6 +426,25 @@ describe('Color Lab', () => {
     button(other, 'Save to VFS').click();
     await vi.waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringContaining('could not be saved')));
   });
+
+  it('keeps the color and the palette for a reload and says when copying fails', async () => {
+    const { host, ctx, result, id } = await open('nexus.colorlab');
+    const field = host.querySelector('[aria-label="HEX"]');
+    field.value = 'ffaa00';
+    field.dispatchEvent(new Event('change'));
+    expect(field.value).toBe('#ffaa00');
+    button(host, 'Generate').click();
+    vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new Error('denied')) } });
+    const notify = vi.spyOn(ctx, 'notify');
+    button(host, 'Export CSS').click();
+    await vi.waitFor(() => expect(JSON.stringify(notify.mock.calls)).toContain('Could not copy'));
+
+    const restoredState = structuredClone(result.saveState());
+    await system.lifecycle.close(id, { force: true });
+    const again = await open('nexus.colorlab', { restoredState });
+    expect(again.host.querySelector('[aria-label="HEX"]').value).toBe('#ffaa00');
+    expect(again.host.querySelector('.nx-colorlab-palette-cell').textContent).toBe('#FFAA00');
+  });
 });
 
 describe('Diff Viewer', () => {

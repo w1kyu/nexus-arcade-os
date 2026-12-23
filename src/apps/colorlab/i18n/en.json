@@ -20,7 +20,8 @@
     "red": "Red",
     "green": "Green",
     "blue": "Blue",
-    "copy": "Copy"
+    "copy": "Copy",
+    "copyFailed": "Could not copy to the clipboard"
   },
   "palette": {
     "generate": "Generate",

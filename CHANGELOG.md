@@ -374,6 +374,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   same time. A file without subtitles gives a message. Subtitles and the A-B loop end with the video, the
   chosen speed stays. The small preview above the time line shows the right moment.
 - Camera: a camera that gives no picture gets a message when you press the shutter button.
+- Color Laboratory: your color and palette are still there after a reload, and a HEX value without # is read.
+- Color Laboratory: "Extract from Image" opens SVG pictures, shows the picture without distortion and lists
+  every color once. A message tells you when copying is not possible.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

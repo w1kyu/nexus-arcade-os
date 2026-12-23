@@ -489,7 +489,7 @@ export const commands = {
 
 export const terminal = {
   sudoku: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.out('Launching Sudoku...\n');
+    io.out(`${ctx.i18n.t('terminal.launching')}\n`);
     if (ctx.commands) {
       await ctx.commands.execute('sudoku.open');
     }

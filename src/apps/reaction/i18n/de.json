@@ -70,5 +70,8 @@
     "superior": "Überlegen (Top 10 %)",
     "eidetic": "Eidetisch (Top 1 %)",
     "excellent": "Ausgezeichnet (Top 15 %)"
+  },
+  "terminal": {
+    "launching": "Reaktionstrainer wird gestartet…"
   }
 }

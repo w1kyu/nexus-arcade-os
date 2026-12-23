@@ -30,5 +30,8 @@
   "result": {
     "title": "FINISHED!",
     "label": "WORDS PER MINUTE (WPM)"
+  },
+  "terminal": {
+    "launching": "Launching Typing Trainer..."
   }
 }

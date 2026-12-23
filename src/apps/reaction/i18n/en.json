@@ -70,5 +70,8 @@
     "superior": "Superior (Top 10%)",
     "eidetic": "Eidetic (Top 1%)",
     "excellent": "Excellent (Top 15%)"
+  },
+  "terminal": {
+    "launching": "Launching Reaction Trainer..."
   }
 }

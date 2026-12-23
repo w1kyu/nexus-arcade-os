@@ -90,7 +90,7 @@ describe('terminal commands', () => {
     ...['pong', 'reaction', 'snake', 'sudoku', '2048'],
   ])('%s starts the game', async (app) => {
     const { status, out, execute } = await run(app, app === '2048' ? 'play2048' : app);
-    expect([status, out]).toEqual([0, expect.stringMatching(/^Launching .+\n$/)]);
+    expect([status, out]).toEqual([0, 'terminal.launching\n']);
     expect(execute).toHaveBeenCalledWith(`${app}.open`);
   });
 

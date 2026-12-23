@@ -51,5 +51,8 @@
       "title": "Logische Folgerung",
       "text": "Hier braucht es mehrere Schritte: In Zeile {row}, Spalte {col} steht die {value}."
     }
+  },
+  "terminal": {
+    "launching": "Sudoku wird gestartet…"
   }
 }

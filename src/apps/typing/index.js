@@ -397,7 +397,7 @@ export const commands = {
 /** @type {import('../../kernel/types').AppModule['terminal']} */
 export const terminal = {
   typing: async (ctx, io) => {
-    io.out('Launching Typing Trainer...\n');
+    io.out(`${ctx.i18n.t('terminal.launching')}\n`);
     await ctx.commands.execute('typing.open');
     return 0;
   },

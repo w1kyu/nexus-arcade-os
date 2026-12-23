@@ -38,5 +38,8 @@
     "lives": "Lives",
     "launch": "Press Space to launch",
     "cleared": "LEVEL CLEAR!"
+  },
+  "terminal": {
+    "launching": "Launching Breakout Nexus..."
   }
 }

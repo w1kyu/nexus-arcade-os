@@ -38,5 +38,8 @@
     "lives": "Leben",
     "launch": "Leertaste startet den Ball",
     "cleared": "LEVEL GESCHAFFT!"
+  },
+  "terminal": {
+    "launching": "Breakout Nexus wird gestartet…"
   }
 }

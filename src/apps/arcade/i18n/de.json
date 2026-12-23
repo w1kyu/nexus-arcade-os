@@ -47,5 +47,8 @@
   "actions": {
     "play": "Spielen",
     "favorite": "Favorit"
+  },
+  "terminal": {
+    "launching": "Arcade-Zentrale wird gestartet…"
   }
 }

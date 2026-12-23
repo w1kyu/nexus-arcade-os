@@ -47,7 +47,7 @@ export async function mount(container, ctx) {
   );
 
   const layoutSelect = gsSelect(
-    Object.values(LAYOUTS).map((l) => ({ value: l.id, label: l.name })),
+    Object.values(LAYOUTS).map((l) => ({ value: l.id, label: t(`layouts.${l.id}`) })),
     layoutId,
     (val) => {
       layoutId = val;
@@ -72,7 +72,7 @@ export async function mount(container, ctx) {
     gsButton(t('actions.newDeal'), () => newDeal(), { 'data-testid': 'mahjong-new' }),
     gsButton(shell.labels().stats, () =>
       shell.statsDialog(
-        Object.values(LAYOUTS).map((l) => ({ mode: l.id, label: l.name })),
+        Object.values(LAYOUTS).map((l) => ({ mode: l.id, label: t(`layouts.${l.id}`) })),
         { time: true, score: false },
       ),
     ),

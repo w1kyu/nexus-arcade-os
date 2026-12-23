@@ -51,5 +51,8 @@
       "title": "Logical Deduction",
       "text": "This one needs a longer chain of steps: row {row}, column {col} is {value}."
     }
+  },
+  "terminal": {
+    "launching": "Launching Sudoku..."
   }
 }

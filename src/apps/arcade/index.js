@@ -461,7 +461,7 @@ export async function mount(container, ctx) {
       const body = h('div', { class: 'nx-card-body' });
       const headerRow = h('div', { class: 'nx-card-header-row' });
       const name = h('div', { class: 'nx-card-name' }, g.name);
-      const genre = h('div', { class: 'nx-card-genre' }, g.genre);
+      const genre = h('div', { class: 'nx-card-genre' }, t(`toolbar.${g.genre}`));
       headerRow.append(name, genre);
 
       const desc = h('div', { class: 'nx-card-desc' }, g.desc);
@@ -535,7 +535,11 @@ export async function mount(container, ctx) {
     const gameBtns = [];
     for (const g of MULTIPLAYER_GAMES) {
       const gBtn = /** @type {HTMLButtonElement} */ (
-        h('button', { class: 'nx-btn is-sm', 'aria-pressed': String(g.id === selectedGame) }, `${g.icon} ${g.name}`)
+        h(
+          'button',
+          { class: 'nx-btn is-sm', 'aria-pressed': String(g.id === selectedGame) },
+          `${g.icon} ${games.find((x) => x.id === g.id)?.name ?? g.name}`,
+        )
       );
       gBtn.addEventListener('click', () => {
         selectedGame = g.id;
@@ -730,7 +734,7 @@ export const commands = {
 
 export const terminal = {
   arcade: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.out('Launching Arcade Hub...\n');
+    io.out(`${ctx.i18n.t('terminal.launching')}\n`);
     if (ctx.commands) {
       await ctx.commands.execute('arcade.open');
     }

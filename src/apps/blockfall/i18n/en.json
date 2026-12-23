@@ -24,5 +24,8 @@
     "double": "Double",
     "single": "Single",
     "tspin": "T-Spin"
+  },
+  "terminal": {
+    "launching": "Launching Blockfall..."
   }
 }

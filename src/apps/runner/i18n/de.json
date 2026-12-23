@@ -41,5 +41,27 @@
     "confirm": "Importieren",
     "done": "Level importiert!",
     "invalid": "Das ist kein gültiges Level-JSON"
+  },
+  "levels": {
+    "1": "Erste Schritte",
+    "2": "Vertrauenssprung",
+    "3": "Federsprung",
+    "4": "Bröckelnde Brücken",
+    "5": "Schloss und Schlüssel",
+    "6": "Drahtseil",
+    "7": "Stachelparcours",
+    "8": "Aufstieg",
+    "9": "Rastplatz",
+    "10": "Kammer der Sprünge",
+    "11": "Präzisionsstürze",
+    "12": "Der Tresor",
+    "13": "Doppeldecker",
+    "14": "Stacheldach",
+    "15": "Turmkletterer",
+    "16": "Bröckelpiste",
+    "17": "Hindernislauf",
+    "18": "Falltürfestung",
+    "19": "Himmelsfedern",
+    "20": "Letzte Prüfung"
   }
 }

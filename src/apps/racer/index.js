@@ -54,7 +54,7 @@ export async function mount(container, ctx) {
   );
 
   const trackSelect = gsSelect(
-    TRACKS.map((track, idx) => ({ value: String(idx), label: track.name })),
+    TRACKS.map((track, idx) => ({ value: String(idx), label: t(`tracks.${track.id}`) })),
     '0',
     (val) => {
       trackIdx = Number(val);
@@ -72,7 +72,7 @@ export async function mount(container, ctx) {
     gsButton(t('actions.restart'), () => newRace()),
     gsButton(shell.labels().stats, () =>
       shell.statsDialog(
-        TRACKS.map((tr) => ({ mode: tr.id, label: tr.name })),
+        TRACKS.map((tr) => ({ mode: tr.id, label: t(`tracks.${tr.id}`) })),
         { time: true, score: false },
       ),
     ),

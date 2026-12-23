@@ -25,5 +25,8 @@
   "result": {
     "won": "VICTORY!",
     "lost": "MATCH DEFEAT"
+  },
+  "terminal": {
+    "launching": "Launching Neon Pong..."
   }
 }

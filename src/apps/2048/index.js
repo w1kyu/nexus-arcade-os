@@ -275,7 +275,7 @@ export const commands = {
 
 export const terminal = {
   play2048: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.out('Launching 2048 Cyber...\n');
+    io.out(`${ctx.i18n.t('terminal.launching')}\n`);
     if (ctx.commands) {
       await ctx.commands.execute('2048.open');
     }

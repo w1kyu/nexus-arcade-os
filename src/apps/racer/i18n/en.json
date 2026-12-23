@@ -21,5 +21,12 @@
     "finished": "RACE COMPLETE",
     "won": "1st Place Victory!",
     "rank": "Rank: #{rank}"
+  },
+  "tracks": {
+    "oval": "Neon Oval",
+    "circuit": "Cyber Circuit",
+    "hairpin": "Hairpin Horizon",
+    "matrix": "Matrix Speedway",
+    "vortex": "Quantum Vortex"
   }
 }

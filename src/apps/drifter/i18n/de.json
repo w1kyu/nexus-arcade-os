@@ -9,5 +9,8 @@
   },
   "hud": {
     "wave": "WELLE {wave}"
+  },
+  "terminal": {
+    "launching": "Void Drifter wird gestartet…"
   }
 }

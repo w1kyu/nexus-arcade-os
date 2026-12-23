@@ -73,7 +73,7 @@ export async function mount(container, ctx) {
   );
 
   const mapSelect = gsSelect(
-    MAPS.map((m, idx) => ({ value: String(idx), label: m.name })),
+    MAPS.map((m, idx) => ({ value: String(idx), label: t(`maps.${m.id}`) })),
     '0',
     (val) => {
       mapIdx = Number(val);
@@ -97,7 +97,7 @@ export async function mount(container, ctx) {
     btnStartWave,
     gsButton(shell.labels().stats, () =>
       shell.statsDialog(
-        MAPS.map((m) => ({ mode: m.id, label: m.name })),
+        MAPS.map((m) => ({ mode: m.id, label: t(`maps.${m.id}`) })),
         { score: true },
       ),
     ),

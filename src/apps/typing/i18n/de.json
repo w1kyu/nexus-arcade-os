@@ -30,5 +30,8 @@
   "result": {
     "title": "GESCHAFFT!",
     "label": "WÖRTER PRO MINUTE (WPM)"
+  },
+  "terminal": {
+    "launching": "Typing Trainer wird gestartet…"
   }
 }

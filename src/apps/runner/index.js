@@ -61,7 +61,7 @@ export async function mount(container, ctx) {
   );
 
   const levelSelect = gsSelect(
-    BUILTIN_LEVELS.map((lvl, idx) => ({ value: String(idx), label: `L${lvl.id}: ${lvl.name}` })),
+    BUILTIN_LEVELS.map((lvl, idx) => ({ value: String(idx), label: `L${lvl.id}: ${t(`levels.${lvl.id}`)}` })),
     '0',
     (val) => {
       currentLevelIdx = Number(val);
@@ -83,7 +83,7 @@ export async function mount(container, ctx) {
     btnToggleEditor,
     gsButton(shell.labels().stats, () =>
       shell.statsDialog(
-        BUILTIN_LEVELS.slice(0, 10).map((lvl) => ({ mode: `lvl_${lvl.id}`, label: lvl.name })),
+        BUILTIN_LEVELS.slice(0, 10).map((lvl) => ({ mode: `lvl_${lvl.id}`, label: t(`levels.${lvl.id}`) })),
         { time: true, score: false },
       ),
     ),

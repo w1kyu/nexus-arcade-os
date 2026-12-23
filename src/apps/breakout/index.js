@@ -108,7 +108,7 @@ export const commands = {
 
 export const terminal = {
   breakout: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.out('Launching Breakout Nexus...\n');
+    io.out(`${ctx.i18n.t('terminal.launching')}\n`);
     if (ctx.commands) {
       await ctx.commands.execute('breakout.open');
     }

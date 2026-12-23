@@ -102,6 +102,17 @@
   gap: 6px;
 }
 
+.nx-cal-source-row {
+  display: flex;
+  align-items: center;
+}
+
+.nx-cal-source-row .nx-cal-source-item {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .nx-cal-source-item {
   display: flex;
   align-items: center;

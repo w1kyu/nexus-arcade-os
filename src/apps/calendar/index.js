@@ -540,6 +540,33 @@ export async function mount(container, ctx, args = {}) {
     );
   }
 
+  /** @param {CalendarSource} cal */
+  async function renameCalendar(cal) {
+    const name = await ctx.dialog.prompt(t('calendarNamePrompt'), cal.name, { title: t('renameCalendar') });
+    if (!name?.trim()) return;
+    cal.name = name.trim();
+    await calendarsCol.update(cal.id, { name: cal.name });
+    renderSidebar();
+  }
+
+  /** Deletes a calendar; its events move to the calendar "personal". @param {CalendarSource} cal */
+  async function deleteCalendar(cal) {
+    const own = () => events.filter((ev) => ev.calendarId === cal.id);
+    const target = calendars.find((c) => c.id === 'personal')?.name ?? '';
+    const question = t('confirmDeleteCalendar', { name: cal.name, target, count: own().length });
+    if (!(await ctx.dialog.confirm(question))) return;
+    for (const ev of own()) {
+      ev.calendarId = 'personal';
+      ev.updatedAt = Date.now();
+      await eventsCol.put(ev);
+    }
+    await calendarsCol.delete(cal.id);
+    calendars = calendars.filter((c) => c.id !== cal.id);
+    selectOccurrence(null); // the form still lists the calendar
+    renderSidebar();
+    renderMain();
+  }
+
   function renderSidebar() {
     const stateSelect = /** @type {HTMLSelectElement} */ (
       h(
@@ -597,19 +624,28 @@ export async function mount(container, ctx, args = {}) {
         { class: 'nx-cal-source-list' },
         ...calendars.map((cal) =>
           h(
-            'label',
-            { class: 'nx-cal-source-item' },
-            h('input', {
-              type: 'checkbox',
-              checked: cal.visible,
-              onchange: async () => {
-                cal.visible = !cal.visible;
-                await calendarsCol.put(cal);
-                renderMain();
-              },
-            }),
-            h('span', { class: 'nx-cal-dot', dataset: { color: cal.color } }),
-            h('span', { text: cal.name }),
+            'div',
+            { class: 'nx-cal-source-row' },
+            h(
+              'label',
+              { class: 'nx-cal-source-item' },
+              h('input', {
+                type: 'checkbox',
+                checked: cal.visible,
+                onchange: async () => {
+                  cal.visible = !cal.visible;
+                  await calendarsCol.put(cal);
+                  renderMain();
+                },
+              }),
+              h('span', { class: 'nx-cal-dot', dataset: { color: cal.color } }),
+              h('span', { text: cal.name }),
+            ),
+            iconButton({ icon: 'edit', label: t('renameCalendar'), onClick: () => void renameCalendar(cal) }),
+            // Quick add, import and the events of a deleted calendar need this one.
+            cal.id === 'personal'
+              ? null
+              : iconButton({ icon: 'trash', label: t('deleteCalendar'), onClick: () => void deleteCalendar(cal) }),
           ),
         ),
       ),

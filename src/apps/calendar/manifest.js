@@ -85,5 +85,6 @@ export default {
   help: () => import('./help.md?raw'),
   changelog: () => import('./changelog.md?raw'),
   screenshots: () => import('./screenshots/index.js'),
+  search: () => import('./search.js'),
   load: () => import('./index.js'),
 };

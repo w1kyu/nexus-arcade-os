@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Calendar: the command palette finds events by title, place and description, and opens them on their date. Before, it did not find them.
 - Calendar: in the day and week view, the all-day row stays in line with the days when the event form is open. Before, a long title pushed holidays and events under the wrong day.
 - Calendar: the start and end date in the event form no longer overlap.
 - Calendar: the .ics export breaks long lines as the standard asks for, so that other calendars read long descriptions.

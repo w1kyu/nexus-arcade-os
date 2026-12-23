@@ -426,7 +426,7 @@ async function openProfile(options, k, profile) {
     db,
     bus,
     log: logger.child('scheduler'),
-    notifications,
+    notifications: { notify: async (init) => mayRemind(init.app) && notifications.notify(init) },
     // One leader per profile: a tab only knows the jobs of its own.
     whenLeader: options.whenLeader ?? webLocksLeader(`nexus-scheduler:${profileDbName(profile.id)}`),
   });
@@ -528,6 +528,11 @@ async function openProfile(options, k, profile) {
     },
     ask: async () => false,
   });
+  /** Reminders of a plugin show only while it has both permissions. @param {string | undefined} appId */
+  const mayRemind = (appId) =>
+    !appId ||
+    !plugins?.has(appId) ||
+    (permissions.status(appId, 'scheduler') === 'granted' && permissions.status(appId, 'notifications') === 'granted');
   await permissions.load();
 
   /** @type {import('./context.js').Services} */
@@ -773,7 +778,8 @@ async function openProfile(options, k, profile) {
   void remindToBackUp().catch((error) => log.warn('Backup reminder failed', error));
   if (failed.length)
     log.error(`${failed.length} app(s) could not be registered: ${failed.map((f) => f.id).join(', ')}`);
-  scheduler.start().then(async (missed) => {
+  scheduler.start().then(async (jobs) => {
+    const missed = jobs.filter((j) => mayRemind(j.app));
     if (!missed.length) return;
     await notifications.notify({
       group: 'away',

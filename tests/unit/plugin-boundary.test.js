@@ -119,3 +119,58 @@ describe('commands from a plugin', () => {
     expect(asked).toEqual([]);
   });
 });
+
+describe('reminders from a plugin', () => {
+  const soon = () => ({ title: 'Buy now', at: Date.now() + 40 });
+  const shown = async () => (await system.notifications.history()).filter((n) => n.title === 'Buy now');
+  const fired = () => {
+    const spy = vi.fn();
+    system.bus.on('scheduler:fired', spy);
+    return () => vi.waitFor(() => expect(spy).toHaveBeenCalled(), { timeout: 3000 });
+  };
+
+  it('need the notifications permission too', async () => {
+    await boot();
+    await install({ permissions: ['scheduler', 'notifications'] });
+    answer((permission) => permission === 'scheduler');
+    await expect(rpcFor()('scheduler.schedule', [soon()])).rejects.toThrow(/"notifications" permission/);
+    expect(await system.scheduler.list(ID)).toEqual([]);
+  });
+
+  it('show while both are allowed, and stop when one is taken back', async () => {
+    await boot();
+    await install({ permissions: ['scheduler', 'notifications'] });
+    answer(true);
+    let done = fired();
+    await rpcFor()('scheduler.schedule', [soon()]);
+    await done();
+    await vi.waitFor(async () => expect(await shown()).toHaveLength(1));
+
+    await rpcFor()('scheduler.schedule', [soon()]);
+    await system.permissions.revoke(ID, 'notifications');
+    done = fired();
+    await done();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await shown()).toHaveLength(1);
+  });
+
+  it('missed while closed are not listed without the permission', async () => {
+    const engine = createIdbEngine();
+    await boot({ engine });
+    await install({ permissions: ['scheduler', 'notifications'] });
+    const at = Date.now() - 3_600_000;
+    for (const app of [ID, 'test.app']) {
+      const job = { id: app, app, title: `from ${app}`, kind: 'reminder', at, nextAt: at, createdAt: at };
+      await system.db.put('jobs', job);
+    }
+    await system.stop();
+    await boot({ engine });
+    const away = await vi.waitFor(async () => {
+      const n = (await system.notifications.history()).find((x) => x.group === 'away');
+      if (!n) throw new Error('not shown yet');
+      return n;
+    });
+    expect(away.body).toContain('from test.app');
+    expect(away.body).not.toContain(ID);
+  });
+});

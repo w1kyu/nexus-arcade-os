@@ -46,7 +46,7 @@ form-action 'none';
   - Built-in apps cannot be shadowed or overwritten by a plugin (`commitPackage` throws if `registry.has(id)`).
   - `kv` storage is namespaced to `plugin:<pluginId>`.
   - `vfs.writeFile` forces `{ system: false }` so plugins cannot mark system-protected files.
-  - `scheduler.cancel` enforces `job.app === pluginId`.
+  - `scheduler.cancel` enforces `job.app === pluginId`. `scheduler.schedule` needs `scheduler` and `notifications`, and a reminder shows only while the plugin still has both.
   - `commands.execute` needs the `commands` permission. Without it a plugin can only run its own commands and open an app (`shell.launchApp` or `<app>.open`, without arguments). `dev.*` commands are always blocked.
   - `.nexus-plugin` zip extraction (`parseZipPlugin` in [`src/services/plugins/package.js`](../src/services/plugins/package.js)) rejects path traversal (`..`), absolute paths (`/`), and null bytes (`\0`).
 

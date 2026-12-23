@@ -187,9 +187,10 @@ export function createPluginRpcHandler(deps) {
       return intents.share(data, String(type), options);
     },
 
-    // Scheduler (permission: 'scheduler', scoped to pluginId)
+    // Scheduler (permission: 'scheduler', scoped to pluginId). A job ends in a notification.
     'scheduler.schedule': async (job) => {
       await requirePerm('scheduler');
+      await requirePerm('notifications');
       return scheduler.schedule(pluginId, job);
     },
     'scheduler.cancel': async (id) => {

@@ -97,7 +97,7 @@ Inside `mount(root, ctx, args)`, headless `commands[id](ctx, args)`, and `termin
 | `ctx.notify`     | `'notifications'`                | `ctx.notify({ title, body, timeoutMs })`                                                                                                             |
 | `ctx.clipboard`  | `'clipboard'`                    | `readText()`, `writeText(text)`                                                                                                                      |
 | `ctx.intents`    | `'intents'`                      | `open(target, opts)`, `share(data, type, opts)`                                                                                                      |
-| `ctx.scheduler`  | `'scheduler'` (scoped)           | `schedule(job)`, `cancel(id)` (own jobs only), `list()`                                                                                              |
+| `ctx.scheduler`  | `'scheduler'`, `'notifications'` | `schedule(job)`, `cancel(id)` (own jobs only), `list()`                                                                                              |
 | `ctx.ai`         | `'ai'`                           | `hasProvider()`, `chat(messages, opts)`                                                                                                              |
 | `ctx.dialog`     | Always allowed                   | `alert(msg)`, `confirm(msg)`, `prompt(msg, defaultVal)`                                                                                              |
 | `ctx.commands`   | `'commands'` (exceptions: below) | `execute(id, args)`                                                                                                                                  |
@@ -105,6 +105,10 @@ Inside `mount(root, ctx, args)`, headless `commands[id](ctx, args)`, and `termin
 | `ctx.widget`     | Always allowed (widget mode)     | `id`, `size()`, `onResize(fn)`, `config.get(k)`, `config.set(k, v)`                                                                                  |
 | `ctx.theme`      | Always allowed                   | `current`, `scheme`, `token(name)`, `onChange(fn)` — OS CSS variables (`--bg`, `--surface-*`, `--text-*`, `--accent`, etc.) are synced automatically |
 | `ctx.i18n`       | Always allowed                   | `locale` (`'en' \| 'de'`), `t(key, vars)`                                                                                                            |
+
+### Reminders
+
+A scheduled job ends in a notification. So `ctx.scheduler.schedule` needs `"scheduler"` and `"notifications"` in `permissions`. `cancel` and `list` need only `"scheduler"`. If the user takes one of the two back, the reminder does not show.
 
 ### Commands of other apps
 

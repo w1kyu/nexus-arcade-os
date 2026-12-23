@@ -171,6 +171,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tasks, Calendar, Clipboard and Flashcards ask before they delete a task, an event, a snippet or a card. Before, it was gone at once.
 - Tasks: projects and saved filters can be deleted, after a question. The tasks of a deleted project move to the Inbox. The sample tasks no longer come back when everything is deleted.
 - Security: a plugin asks before it runs commands of Nexus or of other apps (new permission "Commands"). Before, it could add tasks, empty the clipboard history or lock the screen without a question. Its own commands and opening an app stay free. Plugin authors: add `"commands"` to `permissions`.
+- Security: a reminder of a plugin shows only while the plugin may show notifications. Before, the permission "Reminders" was enough, also after you took "Notifications" back. Plugin authors: a plugin that uses `ctx.scheduler.schedule` needs `"scheduler"` and `"notifications"` in `permissions`.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

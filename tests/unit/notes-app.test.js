@@ -160,4 +160,15 @@ describe('Notes', () => {
     await settle(300);
     expect(JSON.stringify(await ctx.storage.kv.entries())).not.toContain('second');
   }, 15000);
+
+  it('drops the readable draft when the note gets a password, also if the save fails', async () => {
+    ctx.dialog.prompt = async () => 'secret';
+    type(' second');
+    await settle(300);
+    expect(JSON.stringify(await ctx.storage.kv.entries())).toContain('second');
+    const write = vi.spyOn(ctx.fs, 'writeFile').mockRejectedValue(new Error('No space left'));
+    press('Lock note with password');
+    await vi.waitFor(() => expect(write).toHaveBeenCalled(), 5000);
+    expect(JSON.stringify(await ctx.storage.kv.entries())).not.toContain('second');
+  }, 15000);
 });

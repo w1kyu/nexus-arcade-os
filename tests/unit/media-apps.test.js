@@ -275,3 +275,53 @@ describe('Music', () => {
     expect(engine.eqFilters.map((f) => f.gain.value)).toEqual([4, 3, 1, -1, -2, -1, 2, 3, 4, 4]);
   });
 });
+
+describe('Video', () => {
+  /** Chooses files of the computer in the file window that `button` opens. */
+  async function choose(/** @type {HTMLElement} */ button, /** @type {File[]} */ ...files) {
+    const input = document.createElement('input');
+    input.click = () => {};
+    const create = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tag, options) =>
+      tag === 'input' ? input : create(tag, options),
+    );
+    button.click();
+    vi.mocked(document.createElement).mockRestore();
+    Object.defineProperty(input, 'files', { value: files });
+    await /** @type {any} */ (input).onchange();
+  }
+  const shown = async (/** @type {number} */ seconds) => {
+    const video = await find('.nx-video-element');
+    Object.defineProperty(video, 'currentTime', { value: seconds, writable: true, configurable: true });
+    video.dispatchEvent(new Event('timeupdate'));
+    const cue = await find('.nx-video-subtitle-cue');
+    return cue.style.display === 'none' ? '' : cue.textContent;
+  };
+
+  it('Play asks for a video when there is none', async () => {
+    await launch('nexus.video');
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockReturnValue();
+    (await find('.nx-video button[aria-label="Play or pause"]')).click();
+    expect(click).toHaveBeenCalled();
+  });
+
+  it('reads Latin-1 subtitles, shows cues at the same time, and forgets them for the next video', async () => {
+    for (const name of ['a.webm', 'b.webm'])
+      await system.vfs.writeFile(`${home}/Videos/${name}`, new Blob(['x']), { createParents: true });
+    await launch('nexus.video');
+    const button = await find('.nx-video button[title^="Load Subtitles"]');
+    const srt = '1\n00:00:01,000 --> 00:00:03,000\nGrüße\n\n2\n00:00:02,000 --> 00:00:04,000\nZwei';
+    await choose(button, new File([Uint8Array.from(srt, (c) => c.charCodeAt(0))], 'a.srt'));
+    expect([await shown(1.5), await shown(2.5), await shown(5)]).toEqual(['Grüße', 'Grüße\nZwei', '']);
+
+    dialog.alert = vi.fn(async () => {});
+    await choose(button, new File(['kein Untertitel'], 'b.srt'));
+    expect(dialog.alert).toHaveBeenCalledWith(expect.stringContaining('b.srt'));
+    expect(await shown(1.5)).toBe('Grüße');
+
+    (await find('.nx-video-playlist-item', 'b.webm')).click();
+    expect(await shown(1.5)).toBe('');
+    (await find('.nx-video-element')).dispatchEvent(new Event('error'));
+    expect(dialog.alert).toHaveBeenLastCalledWith(expect.stringContaining('b.webm'));
+  });
+});

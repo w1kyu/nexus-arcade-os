@@ -1,5 +1,6 @@
 // @ts-check
 import { h, icon } from '../../ui/dom.js';
+import { readUtf8 } from '../../ui/document.js';
 import { findDuration } from '../../ui/media.js';
 import { resolvePath } from '../../ui/paths.js';
 import './styles.css';
@@ -184,7 +185,8 @@ export async function mount(hostElement, ctx, args = {}) {
       'aria-label': t('controls.speed'),
       style: 'background: rgba(30, 41, 59, 0.8); color: white; width: 68px; padding: 2px 4px; font-size: 11px;',
       onchange: (e) => {
-        video.playbackRate = parseFloat(/** @type {HTMLSelectElement} */ (e.target).value);
+        // The default counts for the next video.
+        video.defaultPlaybackRate = video.playbackRate = parseFloat(/** @type {HTMLSelectElement} */ (e.target).value);
       },
     },
     h('option', { value: '0.25', text: '0.25x' }),
@@ -357,7 +359,9 @@ export async function mount(hostElement, ctx, args = {}) {
 
   // Video playback functions
   function togglePlay() {
-    if (video.paused) {
+    if (playlist.length === 0) {
+      importVideoFile();
+    } else if (video.paused) {
       video.play().catch(() => {});
     } else {
       video.pause();
@@ -366,6 +370,11 @@ export async function mount(hostElement, ctx, args = {}) {
 
   function playVideoIndex(index) {
     if (index < 0 || index >= playlist.length) return;
+    if (index !== currentVideoIndex) {
+      // Subtitles and the loop belong to one video.
+      subtitleCues = [];
+      if (loopA !== null) clearLoop();
+    }
     currentVideoIndex = index;
     const item = playlist[index];
     video.src = item.url;
@@ -380,6 +389,12 @@ export async function mount(hostElement, ctx, args = {}) {
     video.play().catch(() => {});
     renderPlaylist();
   }
+
+  video.addEventListener('error', () => {
+    const { name } = playlist[currentVideoIndex];
+    ctx.log.warn('Could not play the video', video.error);
+    void ctx.dialog.alert(ctx.i18n.t('dialog.openFailed', { name }));
+  });
 
   function renderPlaylist() {
     playlistItems.replaceChildren(
@@ -417,15 +432,13 @@ export async function mount(hostElement, ctx, args = {}) {
     scrubberPreview.style.left = `${e.clientX - rect.left}px`;
     previewTime.textContent = formatVideoTime(targetTime);
 
-    if (previewVideo.duration) {
-      previewVideo.currentTime = targetTime;
-      const pctx = previewCanvas.getContext('2d');
-      if (pctx) {
-        previewCanvas.width = 120;
-        previewCanvas.height = 68;
-        pctx.drawImage(previewVideo, 0, 0, 120, 68);
-      }
-    }
+    if (previewVideo.duration) previewVideo.currentTime = targetTime;
+  });
+
+  previewVideo.addEventListener('seeked', () => {
+    previewCanvas.width = 120;
+    previewCanvas.height = 68;
+    previewCanvas.getContext('2d')?.drawImage(previewVideo, 0, 0, 120, 68);
   });
 
   progressBar.addEventListener('mouseleave', () => {
@@ -458,6 +471,13 @@ export async function mount(hostElement, ctx, args = {}) {
     btnVol.replaceChildren(icon(video.volume === 0 ? 'volume-off' : 'volume', { size: 18 }));
   };
 
+  function clearLoop() {
+    loopA = null;
+    loopB = null;
+    btnLoopAB.style.color = '';
+    btnLoopAB.title = t('video.loopAB', 'A-B Loop');
+  }
+
   // A-B loop button
   btnLoopAB.onclick = () => {
     if (loopA === null) {
@@ -469,10 +489,7 @@ export async function mount(hostElement, ctx, args = {}) {
       btnLoopAB.style.color = '#4ade80';
       btnLoopAB.title = ctx.i18n.t('video.loopOn', { from: formatVideoTime(loopA), to: formatVideoTime(loopB) });
     } else {
-      loopA = null;
-      loopB = null;
-      btnLoopAB.style.color = '';
-      btnLoopAB.title = t('video.loopAB', 'A-B Loop');
+      clearLoop();
     }
   };
 
@@ -514,16 +531,12 @@ export async function mount(hostElement, ctx, args = {}) {
     }
 
     // Subtitle cue matching
-    if (subtitleCues.length > 0) {
-      const activeCue = subtitleCues.find((c) => cur >= c.start && cur <= c.end);
-      if (activeCue) {
-        subtitleText.style.display = 'inline-block';
-        subtitleText.textContent = activeCue.text;
-        subtitleText.style.fontSize = `${subtitleSize}px`;
-        subtitleText.style.color = subtitleColor;
-      } else {
-        subtitleText.style.display = 'none';
-      }
+    const activeCues = subtitleCues.filter((c) => cur >= c.start && cur < c.end);
+    if (activeCues.length > 0) {
+      subtitleText.style.display = 'inline-block';
+      subtitleText.textContent = activeCues.map((c) => c.text).join('\n');
+      subtitleText.style.fontSize = `${subtitleSize}px`;
+      subtitleText.style.color = subtitleColor;
     } else {
       subtitleText.style.display = 'none';
     }
@@ -573,8 +586,13 @@ export async function mount(hostElement, ctx, args = {}) {
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;
-      const text = await file.text();
-      subtitleCues = parseSubtitles(text, subtitleOffset);
+      const text = (await readUtf8(file)) ?? new TextDecoder('windows-1252').decode(await file.arrayBuffer());
+      const cues = parseSubtitles(text, subtitleOffset);
+      if (cues.length === 0) {
+        void ctx.dialog.alert(ctx.i18n.t('dialog.openFailed', { name: file.name }));
+        return;
+      }
+      subtitleCues = cues;
       ctx.notifications.show({
         title: ctx.i18n.t('messages.subtitles'),
         body: ctx.i18n.t('messages.subtitlesText', { count: subtitleCues.length, name: file.name }),

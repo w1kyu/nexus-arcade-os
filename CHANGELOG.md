@@ -369,6 +369,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the lyrics view changes with the song.
 - Music: reads Opus files, Ogg files with a cover, German lyrics, lyrics without times and `.lrc` files next to
   the song. It shows the artist of the song instead of the album artist.
+- Video: a damaged video shows a message instead of a black window. Play asks for a video when there is none.
+- Video: subtitles with old German encoding, names and formatting marks are shown correctly, also two at the
+  same time. A file without subtitles gives a message. Subtitles and the A-B loop end with the video, the
+  chosen speed stays. The small preview above the time line shows the right moment.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

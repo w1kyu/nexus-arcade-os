@@ -190,7 +190,7 @@ export async function mount(container, ctx, args) {
     const count = countPieces(state);
     countP1.set(count[1].men + count[1].kings);
     countP2.set(count[-1].men + count[-1].kings);
-    undoBtn.disabled = history.length === 0 || thinking;
+    undoBtn.disabled = history.length === 0 || thinking || over;
     root.dataset.state = over ? 'over' : thinking ? 'thinking' : 'playing';
     boardEl.dataset.turn = state.turn === 1 ? '1' : '2';
   }
@@ -286,9 +286,8 @@ export async function mount(container, ctx, args) {
   }
 
   function undo() {
-    if (!history.length || thinking) return;
+    if (!history.length || thinking || over) return; // a finished game counts once
     clearTimeout(aiTimer);
-    root.querySelector('.nx-game-modal-overlay')?.remove();
     // Against the AI one undo takes back the reply and the own move.
     let steps = mode === 'ai' && state.turn === 1 && history.length >= 2 ? 2 : 1;
     while (steps-- > 0 && history.length) {
@@ -297,7 +296,6 @@ export async function mount(container, ctx, args) {
     }
     moves = legalMoves(state);
     selection = null;
-    over = false;
     lastMove = [];
     render();
     setStatus();

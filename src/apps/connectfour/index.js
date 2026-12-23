@@ -196,22 +196,28 @@ export async function mount(container, ctx, args) {
       if (difficulty === 'hard') ctx.achievements.unlock('connectfour_beat_hard');
       if (moves <= 15) ctx.achievements.unlock('connectfour_quick');
     }
+    // A new game can change these during the wait
+    const finished = board;
+    const result = {
+      won,
+      draw: winner === 0,
+      ranked: ai,
+      mode: difficulty,
+      score: ai && won ? SCORE[difficulty] + Math.max(0, 42 - moves) * 10 : winner === 0 ? 100 : 0,
+      moves: Math.ceil(moves / 2),
+      time: (Date.now() - startedAt) / 1000,
+      title: ai || !winner ? undefined : t('status.playerWon', { n: winner }),
+      scoreLabel: t('movesLabel'),
+      scoreText: String(Math.ceil(moves / 2)),
+      onRestart: newGame,
+    };
     // The winning line pulses for a moment before the result covers it.
-    aiTimer = setTimeout(
-      () =>
-        void shell.finish({
-          won,
-          draw: winner === 0,
-          ranked: ai,
-          mode: difficulty,
-          score: ai && won ? SCORE[difficulty] + Math.max(0, 42 - moves) * 10 : winner === 0 ? 100 : 0,
-          moves: Math.ceil(moves / 2),
-          time: (Date.now() - startedAt) / 1000,
-          title: ai || !winner ? undefined : t('status.playerWon', { n: winner }),
-          scoreLabel: t('movesLabel'),
-          scoreText: String(Math.ceil(moves / 2)),
-          onRestart: newGame,
-        }),
+    setTimeout(
+      async () => {
+        await shell.finish(result);
+        // New Game during the wait: the result counts, but its dialog must not cover the new game
+        if (board !== finished) root.querySelector('.nx-game-modal-overlay')?.remove();
+      },
       winner ? 1100 : 300,
     );
   }

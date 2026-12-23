@@ -1,7 +1,7 @@
 // @ts-check
 // Settings → Shortcuts: every command with its shortcut; record a new one, remove or reset it.
 // Collisions are shown so the user can fix them.
-import { h, icon } from '../../../ui/dom.js';
+import { h, icon, replaceKeepFocus } from '../../../ui/dom.js';
 import { group } from '../form.js';
 
 /** @type {import('./types.js').Page} */
@@ -42,7 +42,8 @@ export const shortcuts = {
         const cat = c.category || t('keys.general');
         byCategory.set(cat, [...(byCategory.get(cat) ?? []), c]);
       }
-      list.replaceChildren(
+      replaceKeepFocus(
+        list,
         ...(byCategory.size
           ? [...byCategory].map(([cat, items]) =>
               group(
@@ -51,7 +52,11 @@ export const shortcuts = {
                   h(
                     'div',
                     { class: `nx-set-row${clashing.has(c.id) ? ' is-conflict' : ''}`, dataset: { command: c.id } },
-                    h('div', { class: 'nx-set-text' }, h('span', { class: 'nx-set-label', text: c.title })),
+                    h(
+                      'div',
+                      { class: 'nx-set-text' },
+                      h('span', { id: `nx-key-${c.id}`, class: 'nx-set-label', text: c.title }),
+                    ),
                     h(
                       'div',
                       { class: 'nx-set-control' },
@@ -61,6 +66,8 @@ export const shortcuts = {
                       h('button', {
                         type: 'button',
                         class: 'nx-btn',
+                        dataset: { key: `change ${c.id}` },
+                        'aria-describedby': `nx-key-${c.id}`,
                         text: t('keys.change'),
                         onclick: () => record(c.id, c.title),
                       }),
@@ -70,6 +77,7 @@ export const shortcuts = {
                             {
                               type: 'button',
                               class: 'nx-icon-btn',
+                              dataset: { key: `remove ${c.id}` },
                               'aria-label': t('keys.removeLabel', { name: c.title }),
                               'data-tooltip': t('keys.remove'),
                               onclick: async () => {
@@ -85,6 +93,7 @@ export const shortcuts = {
                         {
                           type: 'button',
                           class: 'nx-icon-btn',
+                          dataset: { key: `reset ${c.id}` },
                           'aria-label': t('form.resetLabel', { name: c.title }),
                           'data-tooltip': t('form.reset'),
                           onclick: async () => {
@@ -130,12 +139,18 @@ export const shortcuts = {
         prompt.remove();
         render();
       };
+      /** Ended with a key: back to the button that started it. After a blur the focus belongs elsewhere. */
+      const finish = () => {
+        if (!prompt.isConnected) return;
+        done();
+        /** @type {HTMLElement | null} */ (list.querySelector(`[data-key="change ${id}"]`))?.focus();
+      };
       /** @param {KeyboardEvent} e */
       const onKey = async (e) => {
         e.preventDefault();
         e.stopPropagation();
         if (e.repeat) return; // the key that started the recording, still held down
-        if (e.key === 'Escape') return done();
+        if (e.key === 'Escape') return finish();
         const combo = system.shortcuts.comboFromEvent(e);
         if (!combo) return; // only a modifier so far
         const clashes = await system.shortcuts.rebind(id, combo);
@@ -143,7 +158,7 @@ export const shortcuts = {
           pc.toast(
             t('keys.nowShared', { combo: system.shortcuts.format(combo), names: clashes.map(title).join(', ') }),
           );
-        done();
+        finish();
       };
       addEventListener('keydown', onKey, { capture: true, signal: pc.ctx.signal });
       pc.ctx.signal.addEventListener('abort', done, { once: true });

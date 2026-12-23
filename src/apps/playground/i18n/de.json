@@ -27,7 +27,14 @@
   },
   "messages": {
     "exported": "Projekt als HTML-Datei exportiert",
-    "saved": "Projekt gespeichert in /User/Projects/{name}",
+    "saved": "Projekt gespeichert in {path}",
     "copiedUrl": "Projekt-URL in die Zwischenablage kopiert!"
+  },
+  "dialog": {
+    "projectName": "Projektname",
+    "confirmReplace": "Das Projekt „{name}“ gibt es schon. Sollen seine Dateien ersetzt werden?",
+    "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
+    "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
+    "openFailed": "„{name}“ kann nicht geöffnet werden."
   }
 }

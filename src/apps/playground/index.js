@@ -1,17 +1,22 @@
 // @ts-check
-import { h, icon } from '../../ui/dom.js';
+import { escapeHtml, h, icon } from '../../ui/dom.js';
+import { baseName, joinPath, parentOf } from '../../ui/paths.js';
 import { buildPreviewDocument, TEMPLATES } from './templates.js';
 import './styles.css';
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v) => ctx.i18n.t(k, v);
   const root = h('div', { class: 'nx-playground-app' });
 
-  let currentTemplate = TEMPLATES.blank;
-  let htmlCode = currentTemplate.html;
-  let cssCode = currentTemplate.css;
-  let jsCode = currentTemplate.js;
+  const wanted = String(args?.template);
+  let templateKey = Object.hasOwn(TEMPLATES, wanted) ? wanted : 'blank';
+  const start = args?.restoredState?.code ?? /** @type {any} */ (TEMPLATES)[templateKey];
+  let htmlCode = start.html;
+  let cssCode = start.css;
+  let jsCode = start.js;
+  /** The project that was saved last. */
+  let projectName = args?.restoredState?.projectName ?? '';
   let layoutMode = 'side-by-side'; // 'side-by-side' | 'stacked' | 'preview-only' | 'editor-only'
   /** @type {ReturnType<typeof setTimeout> | null} */
   let debounceTimer = null;
@@ -25,6 +30,7 @@ export async function mount(container, ctx) {
   for (const [key, item] of Object.entries(TEMPLATES)) {
     templateSelect.append(h('option', { value: key }, item.name));
   }
+  templateSelect.value = templateKey;
 
   // Layout select
   const layoutSelect = h(
@@ -198,12 +204,27 @@ export async function mount(container, ctx) {
 
   // Listen to console messages from sandboxed iframe
   const messageHandler = (/** @type {MessageEvent} */ e) => {
-    if (e.data && e.data.type === 'CONSOLE_LOG') {
+    if (e.source === iframe.contentWindow && e.data?.type === 'CONSOLE_LOG') {
       const text = Array.isArray(e.data.args) ? e.data.args.join(' ') : String(e.data.args);
       addConsoleLine(e.data.level || 'log', text);
     }
   };
   window.addEventListener('message', messageHandler, { signal: ctx.signal });
+
+  const code = () => ({ html: htmlTextarea.value, css: cssTextarea.value, js: jsTextarea.value });
+  /** The code in the file or the template it came from. */
+  let savedCode = args?.restoredState?.savedCode ?? JSON.stringify(code());
+  const mayDiscard = async () =>
+    JSON.stringify(code()) === savedCode || Boolean(await ctx.dialog.confirm(t('dialog.confirmUnsaved')));
+
+  function showCode(/** @type {{ html: string, css: string, js: string }} */ next) {
+    htmlTextarea.value = next.html;
+    cssTextarea.value = next.css;
+    jsTextarea.value = next.js;
+    savedCode = JSON.stringify(code());
+    ctx.window?.stateChanged();
+    triggerPreview();
+  }
 
   function triggerPreview() {
     htmlCode = htmlTextarea.value;
@@ -216,6 +237,7 @@ export async function mount(container, ctx) {
   }
 
   function scheduleDebouncedPreview() {
+    ctx.window?.stateChanged();
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       triggerPreview();
@@ -229,18 +251,14 @@ export async function mount(container, ctx) {
   runBtn.addEventListener('click', triggerPreview);
 
   // Template selection
-  templateSelect.addEventListener('change', () => {
-    // @ts-ignore
-    const tKey = templateSelect.value;
-    // @ts-ignore
-    const chosen = TEMPLATES[tKey];
-    if (chosen) {
-      currentTemplate = chosen;
-      htmlTextarea.value = chosen.html;
-      cssTextarea.value = chosen.css;
-      jsTextarea.value = chosen.js;
-      triggerPreview();
+  templateSelect.addEventListener('change', async () => {
+    if (!(await mayDiscard())) {
+      templateSelect.value = templateKey;
+      return;
     }
+    templateKey = templateSelect.value;
+    projectName = '';
+    showCode(/** @type {any} */ (TEMPLATES)[templateKey]);
   });
 
   // Layout selection
@@ -275,42 +293,66 @@ export async function mount(container, ctx) {
 
   // Import HTML
   importBtn.addEventListener('click', async () => {
+    if (!(await mayDiscard())) return;
+    const path = await ctx.dialog.openFile({ accept: ['.html', '.htm'] });
+    if (typeof path !== 'string') return;
     try {
-      const path = await ctx.dialog.openFile({ accept: ['.html', '.htm'] });
-      if (typeof path === 'string') {
-        const content = await ctx.fs.readText(path);
-        if (content) {
-          // Extract style
-          const styleMatch = content.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
-          const scriptMatch = content.match(/<script[^>]*>([\s\S]*?)<\/script>/i);
-          let bodyContent = content
-            .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
-            .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
-          const bodyTagMatch = bodyContent.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
-          if (bodyTagMatch) bodyContent = bodyTagMatch[1];
-
-          htmlTextarea.value = bodyContent.trim();
-          cssTextarea.value = (styleMatch ? styleMatch[1] : '').trim();
-          jsTextarea.value = (scriptMatch ? scriptMatch[1] : '').trim();
-          triggerPreview();
-        }
-      }
+      const content = await ctx.fs.readText(path);
+      const all = (/** @type {RegExp} */ re) => [...content.matchAll(re)].map((m) => m[1].trim()).filter(Boolean);
+      // A saved project has its CSS and JavaScript in the files next to the page.
+      const linked = async (/** @type {RegExp} */ re, /** @type {string} */ file) =>
+        re.test(content) ? [await ctx.fs.readText(joinPath(parentOf(path), file))] : [];
+      const css = [
+        ...(await linked(/<link[^>]*href="style\.css"/i, 'style.css')),
+        ...all(/<style[^>]*>([\s\S]*?)<\/style>/gi),
+      ];
+      const js = [
+        ...(await linked(/<script[^>]*src="script\.js"/i, 'script.js')),
+        ...all(/<script[^>]*>([\s\S]*?)<\/script>/gi),
+      ];
+      const page = content
+        .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+        .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
+      const html = (page.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? page).trim();
+      projectName = '';
+      showCode({ html, css: css.join('\n'), js: js.join('\n') });
     } catch {
-      // cancelled
+      await ctx.dialog.alert(t('dialog.openFailed', { name: baseName(path) }));
     }
   });
 
   // Save project in VFS
   saveBtn.addEventListener('click', async () => {
+    const name = (await ctx.dialog.prompt(t('dialog.projectName'), projectName || 'MyPlayground'))?.trim();
+    if (!name) return;
+    const dir = joinPath(joinPath(ctx.fs.home, 'Projects'), name);
     try {
-      const name = prompt('Project name:', 'MyPlayground') || 'MyPlayground';
-      const dir = `${ctx.fs.home}/Projects/${name}`;
-      await ctx.fs.writeFile(`${dir}/index.html`, htmlTextarea.value, { createParents: true });
-      await ctx.fs.writeFile(`${dir}/style.css`, cssTextarea.value);
-      await ctx.fs.writeFile(`${dir}/script.js`, jsTextarea.value);
-      ctx.notify({ title: t('messages.saved', { name }) });
+      if (name !== projectName && (await ctx.fs.exists(dir))) {
+        if (!(await ctx.dialog.confirm(t('dialog.confirmReplace', { name })))) return;
+      }
+      const { html, css, js } = code();
+      const page = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>${escapeHtml(name)}</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+${html}
+  <script src="script.js"></${'script'}>
+</body>
+</html>
+`;
+      await ctx.fs.writeFile(joinPath(dir, 'index.html'), page, { createParents: true });
+      await ctx.fs.writeFile(joinPath(dir, 'style.css'), css);
+      await ctx.fs.writeFile(joinPath(dir, 'script.js'), js);
+      projectName = name;
+      savedCode = JSON.stringify({ html, css, js });
+      ctx.window?.stateChanged();
+      ctx.notify({ title: t('messages.saved', { path: dir }) });
     } catch {
-      // ignore
+      await ctx.dialog.alert(t('dialog.saveFailed', { name }));
     }
   });
 
@@ -326,10 +368,13 @@ export async function mount(container, ctx) {
   // Initial run
   triggerPreview();
 
-  return () => {
-    window.removeEventListener('message', messageHandler);
-    root.removeEventListener('keydown', keyHandler);
-    root.remove();
+  return {
+    canClose: mayDiscard,
+    saveState: () => ({ code: code(), savedCode, projectName }),
+    unmount: () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      root.remove();
+    },
   };
 }
 

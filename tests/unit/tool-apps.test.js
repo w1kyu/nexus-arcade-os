@@ -210,3 +210,43 @@ describe('CS labs', () => {
     expect(JSON.stringify(result.saveState().work)).toBe(before);
   });
 });
+
+describe('Code Playground', () => {
+  const press = (host, name) => [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === name).click();
+
+  it('Cancel saves nothing; a saved project links its CSS and JavaScript and is imported completely', async () => {
+    const { host, ctx, result } = await open('nexus.playground', { template: 'canvas' });
+    const [html, css, js] = host.querySelectorAll('textarea');
+    expect(html.value).toContain('gameCanvas');
+    const project = `${system.vfs.home}/Projects/demo`;
+    vi.stubGlobal('prompt', vi.fn().mockReturnValueOnce(null).mockReturnValue('demo'));
+    press(host, 'Save Project');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await system.vfs.exists(`${system.vfs.home}/Projects/MyPlayground`)).toBe(false);
+
+    Object.assign(html, { value: '<p>Hi</p>' });
+    Object.assign(css, { value: 'p { color: red; }' });
+    Object.assign(js, { value: 'run();' });
+    press(host, 'Save Project');
+    await vi.waitFor(async () => expect(await system.vfs.exists(`${project}/script.js`)).toBe(true));
+    const page = await system.vfs.readText(`${project}/index.html`);
+    expect(page).toContain('href="style.css"');
+    expect(page).toContain('src="script.js"');
+
+    const again = await open('nexus.playground');
+    again.ctx.dialog.openFile = ctx.dialog.openFile = async () => `${project}/index.html`;
+    press(again.host, 'Import HTML');
+    await vi.waitFor(() =>
+      expect(again.result.saveState().code).toEqual({ html: '<p>Hi</p>', css: 'p { color: red; }', js: 'run();' }),
+    );
+    // Another window must not replace the project without a question.
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    again.host.querySelector('textarea').value = 'other';
+    press(again.host, 'Save Project');
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(await system.vfs.readText(`${project}/index.html`)).toBe(page);
+    expect(await again.result.canClose()).toBe(false);
+    expect(result.saveState().projectName).toBe('demo');
+  });
+});

@@ -266,4 +266,29 @@ describe('Notes', () => {
     undo(editor());
     expect(editor().state.doc.toString()).toBe('other');
   });
+
+  it('goes along when Files renames the open note or its folder', async () => {
+    const dir = `${system.vfs.home}/Documents/Notes`;
+    type(' second');
+    await system.vfs.move(path, `${dir}/Idea.md`);
+    await vi.waitFor(() => expect(app.saveState().activePath).toBe(`${dir}/Idea.md`));
+    await settle();
+    expect(await notes()).toEqual(['Idea.md']);
+    expect(await body(`${dir}/Idea.md`)).toBe('first second');
+
+    await system.vfs.mkdir(`${dir}/Uni`);
+    await system.vfs.move(`${dir}/Idea.md`, `${dir}/Uni/Idea.md`);
+    await vi.waitFor(() => expect(app.saveState().activePath).toBe(`${dir}/Uni/Idea.md`));
+    await system.vfs.move(`${dir}/Uni`, `${dir}/School`);
+    await vi.waitFor(() => expect(app.saveState().activePath).toBe(`${dir}/School/Idea.md`));
+    type(' third');
+    await settle();
+    expect(await notes()).toEqual(['School']);
+    expect(await body(`${dir}/School/Idea.md`)).toBe('first second third');
+    expect(host.querySelector('.nx-notes-sidebar')?.textContent).not.toContain('Uni');
+
+    await system.vfs.trash(`${dir}/School`);
+    await vi.waitFor(() => expect(app.saveState().activePath).toBeNull());
+    await vi.waitFor(() => expect(host.querySelector('.nx-notes-sidebar')?.textContent).not.toContain('School'));
+  }, 15000);
 });

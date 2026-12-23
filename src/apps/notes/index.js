@@ -1907,18 +1907,56 @@ export async function mount(container, ctx, args = {}) {
   ctx.shortcuts.register('Mod+K', () => cmEditor.format('link'), scOpts);
   ctx.shortcuts.register('Mod+F', () => cmEditor.find(), scOpts);
 
+  /**
+   * Files or another window renamed or moved a note or a folder of notes: the notes, their unsaved text and
+   * their passwords go along. A note that left the Notes folder also leaves the list.
+   * @param {string} from @param {string} to
+   */
+  async function followMove(from, to) {
+    const next = (/** @type {string} */ path) =>
+      path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path;
+    cancelSave?.(); // it would write a note back to its old place
+    for (const path of [...notesMap.keys()].filter((p) => next(p) !== p)) {
+      const dest = next(path);
+      const session = unlockedSessions.get(path);
+      if (session) {
+        unlockedSessions.delete(path);
+        unlockedSessions.set(dest, session);
+        touchUnlockedSession(dest);
+      }
+      const entry = await readNoteEntry(dest);
+      const old = /** @type {NoteEntry} */ (notesMap.get(path));
+      notesMap.delete(path);
+      if (!dest.startsWith(`${notesRoot}/`) || !dest.endsWith('.md')) notesMap.delete(dest);
+      if (unsaved.delete(path)) {
+        void drafts.drop(draftId(old));
+        Object.assign(entry, { body: old.body, meta: old.meta });
+        unsaved.set(dest, entry);
+      }
+      if (shownPath === path) shownPath = dest;
+      if (state.activePath === path) state.activePath = dest;
+    }
+    for (const [path, url] of [...imageBlobUrls]) if (imageBlobUrls.delete(path)) imageBlobUrls.set(next(path), url);
+    state.selectedFolder = next(joinPath(notesRoot, state.selectedFolder)).slice(notesRoot.length + 1);
+    await loadAllNotes(); // saves the unsaved text first
+    selectNote(notesMap.has(state.activePath ?? '') ? state.activePath : ([...notesMap.keys()][0] ?? null));
+  }
+
   // Watch Notes root for external edits or second open window (conflict-safe)
   fs.watch(
     notesRoot,
     async (/** @type {any} */ event) => {
       const gone = event?.type === 'trashed' ? event.oldPath : event?.path; // the new path is in the trash
       if (!gone || selfWritingPaths.has(gone)) return;
+      if (event.type === 'moved') return followMove(event.oldPath, event.path);
       if (event.type === 'deleted' || event.type === 'trashed') {
-        // Text that waits for the autosave is not in the trash: that save writes the note back.
-        if (!unsaved.has(gone)) {
-          notesMap.delete(gone);
-          if (state.activePath === gone) selectNote([...notesMap.keys()][0] ?? null);
+        for (const path of [...notesMap.keys()]) {
+          // Text that waits for the autosave is not in the trash: that save writes the note back.
+          if ((path !== gone && !path.startsWith(`${gone}/`)) || unsaved.has(path)) continue;
+          notesMap.delete(path);
+          if (state.activePath === path) selectNote([...notesMap.keys()][0] ?? null);
         }
+        for (const rel of foldersSet) if (`${notesRoot}/${rel}/`.startsWith(`${gone}/`)) foldersSet.delete(rel);
         await loadTrash();
         renderSidebar();
         renderList();

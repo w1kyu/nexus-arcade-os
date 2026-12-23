@@ -210,7 +210,9 @@ export async function mount(container, ctx, args = {}) {
     savedFilters = await filtersCol.all();
 
     // Seed sample projects & tasks on first run so the user has an immediate overview
-    if (!projects.length && !tasks.length) {
+    const samplesAdded = await ctx.storage.kv.get('samplesAdded', false);
+    if (!samplesAdded) await ctx.storage.kv.set('samplesAdded', true);
+    if (!samplesAdded && !projects.length && !tasks.length) {
       const now = Date.now();
       const todayStr = formatLocalDate(new Date());
       const tomorrowStr = formatLocalDate(addDays(new Date(), 1));
@@ -633,6 +635,7 @@ export async function mount(container, ctx, args = {}) {
     }
 
     const activeProj = getActiveProject();
+    const activeFilter = savedFilters.find((f) => `filter:${f.id}` === state.nav);
     let title = t('inbox');
     if (state.nav === 'today') title = t('today');
     else if (state.nav === 'upcoming') title = t('upcoming');
@@ -640,7 +643,7 @@ export async function mount(container, ctx, args = {}) {
     else if (state.nav === 'completed') title = t('completedView');
     else if (activeProj) title = activeProj.name;
     else if (state.nav.startsWith('filter:')) {
-      title = savedFilters.find((f) => `filter:${f.id}` === state.nav)?.name ?? t('savedFilters');
+      title = activeFilter?.name ?? t('savedFilters');
     }
 
     let progressBadge = null;
@@ -684,6 +687,20 @@ export async function mount(container, ctx, args = {}) {
                 label: t('newSection'),
                 icon: 'plus',
                 onClick: () => void promptNewSection(activeProj),
+              })
+            : null,
+          activeProj
+            ? iconButton({
+                icon: 'trash',
+                label: t('deleteProject'),
+                onClick: () => void deleteProject(activeProj),
+              })
+            : null,
+          activeFilter
+            ? iconButton({
+                icon: 'trash',
+                label: t('deleteFilter'),
+                onClick: () => void deleteFilter(activeFilter),
               })
             : null,
         ),
@@ -1437,6 +1454,43 @@ export async function mount(container, ctx, args = {}) {
     renderMain();
   }
 
+  /** Deletes a project; its tasks move to the Inbox. @param {TaskProject} proj */
+  async function deleteProject(proj) {
+    const own = tasks.filter((x) => x.projectId === proj.id);
+    if (!(await ctx.dialog.confirm(t('confirmDeleteProject', { name: proj.name, count: own.length })))) return;
+    for (const item of tasks.filter((x) => x.projectId === proj.id)) {
+      item.projectId = 'inbox';
+      item.sectionId = '';
+      // The Inbox board has only the standard columns; a task in another column would not be shown.
+      if (!['todo', 'doing', 'done'].includes(item.status)) item.status = 'todo';
+      item.updatedAt = Date.now();
+      await tasksCol.put(item);
+    }
+    await projectsCol.delete(proj.id);
+    projects = projects.filter((p) => p.id !== proj.id);
+    await writeSharedTasksSnapshot(ctx.fs, tasks, projects);
+    ctx.events.emit('tasks:changed', {});
+    showInbox();
+  }
+
+  /** @param {{ id: string, name: string }} filter */
+  async function deleteFilter(filter) {
+    if (!(await ctx.dialog.confirm(t('confirmDeleteFilter', { name: filter.name })))) return;
+    await filtersCol.delete(filter.id);
+    savedFilters = savedFilters.filter((f) => f.id !== filter.id);
+    state.query = '';
+    searchInput.value = '';
+    showInbox();
+  }
+
+  function showInbox() {
+    state.nav = 'inbox';
+    renderSidebar();
+    renderMain();
+    renderDetail();
+    ctx.window?.stateChanged();
+  }
+
   /** @param {TaskProject} proj */
   async function promptNewSection(proj) {
     const name = await /** @type {any} */ (ctx.dialog).prompt(t('sectionPrompt'), '', { title: t('newSection') });
@@ -1489,6 +1543,8 @@ export async function mount(container, ctx, args = {}) {
       });
     projects = merge(projects, await projectsCol.all());
     tasks = merge(tasks, await tasksCol.all());
+    // Deleted in another tab: a new task would go into a project that no longer exists.
+    if (state.nav.startsWith('project:') && !getActiveProject()) state.nav = 'inbox';
     updateDockBadge();
     renderSidebar();
     // A redraw of the header takes the focus out of these boxes, and the next typed letters are lost.

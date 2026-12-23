@@ -454,6 +454,7 @@ export function createPluginManager(deps) {
       records.delete(id);
       await kv.delete(id);
       await permissions.clearApp(id);
+      for (const job of await scheduler.list(id)) await scheduler.cancel(job.id);
       if (wipeData) {
         await scopedKv(id).clear();
         await settings.resetScope(id);

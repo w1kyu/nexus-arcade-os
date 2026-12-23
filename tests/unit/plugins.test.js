@@ -90,6 +90,7 @@ describe('plugin sandbox permissions & lifecycle', () => {
     const pluginKv = memoryKv();
     const notify = vi.fn(async () => ({ id: 'n1', close() {} }));
     const readText = vi.fn(async () => 'hello world');
+    const mkdir = vi.fn();
 
     const rpc = createPluginRpcHandler({
       pluginId: 'community.demo',
@@ -102,7 +103,7 @@ describe('plugin sandbox permissions & lifecycle', () => {
         list: vi.fn(),
         exists: vi.fn(),
         stat: vi.fn(),
-        mkdir: vi.fn(),
+        mkdir,
       }),
       notifications: /** @type {any} */ ({ notify }),
       clipboard: /** @type {any} */ ({ readText: vi.fn(), writeText: vi.fn() }),
@@ -123,6 +124,10 @@ describe('plugin sandbox permissions & lifecycle', () => {
     expect(await rpc('vfs.readText', ['/home/user/a.txt'])).toBe('hello world');
     expect(await rpc('vfs.readText', ['/home/user/a.txt'])).toBe('hello world');
     expect(ask).toHaveBeenCalledTimes(1);
+
+    // A plugin cannot ask for the right to write in system folders
+    await rpc('vfs.mkdir', ['/home/user/x', { recursive: true, system: true }]);
+    expect(mkdir).toHaveBeenCalledWith('/home/user/x', { recursive: true });
 
     // Revoking VFS resets grant so it prompts again and respects user denial
     await permissions.revoke('community.demo', 'vfs');
@@ -147,6 +152,7 @@ describe('plugin sandbox permissions & lifecycle', () => {
     };
     const registeredThemes = [];
     const removedThemes = [];
+    const cancelled = [];
     const commands = new Map();
     const manager = createPluginManager({
       kv,
@@ -163,7 +169,10 @@ describe('plugin sandbox permissions & lifecycle', () => {
       notifications: /** @type {any} */ ({}),
       clipboard: /** @type {any} */ ({}),
       intents: /** @type {any} */ ({}),
-      scheduler: /** @type {any} */ ({}),
+      scheduler: /** @type {any} */ ({
+        list: async (/** @type {string} */ app) => [{ id: `${app}/1` }, { id: `${app}/2` }],
+        cancel: async (/** @type {string} */ id) => cancelled.push(id),
+      }),
       ai: /** @type {any} */ ({}),
       commands: /** @type {any} */ ({
         register: (c) => {
@@ -205,6 +214,7 @@ describe('plugin sandbox permissions & lifecycle', () => {
     await pluginKv('plugin:plugin.pomodoro-stats').set('k', 'secret');
     await manager.uninstall('plugin.pomodoro-stats', { wipeData: true });
     expect(registry.has('plugin.pomodoro-stats')).toBe(false);
+    expect(cancelled).toEqual(['plugin.pomodoro-stats/1', 'plugin.pomodoro-stats/2']);
     expect(removedThemes).toContain('plugin.pomodoro-stats:plugin:plugin.pomodoro-stats:amber-focus');
     expect(await pluginKv('plugin:plugin.pomodoro-stats').get('k')).toBeUndefined();
   });

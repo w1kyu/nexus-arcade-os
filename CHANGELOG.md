@@ -238,6 +238,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Battleships: the button in a battle is called "New Game" and asks before it ends the battle. Before, it was called "Randomize Fleet" and ended the battle at once.
 - Games: the buttons behind the pause menu do not react to the keyboard. Before, Hint, Shuffle and New Deal of Mahjong worked while the game was paused. The Mahjong message after a shuffle is also in German.
 - Sudoku: H opens one hint, and Close or Escape closes it without the solution. Escape also closes the pause menu of Sudoku and Minesweeper. Before, H and Escape put more and more dialogs on top, and a hint had only "Apply Solution".
+- Ultimate Tic-Tac-Toe: New Game directly after the last move starts a clean game. Before, the result of the old game came up over the new one.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

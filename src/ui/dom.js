@@ -37,6 +37,8 @@ export function h(tag, props = {}, ...children) {
     else if (key === 'style' && typeof value === 'object') Object.assign(el.style, value);
     else if (key === 'style' && typeof value === 'string') el.style.cssText = value;
     else if (key === 'dataset') Object.assign(el.dataset, value);
+    // A textarea has no value attribute: its text would stay empty.
+    else if (key === 'value' && tag === 'textarea') /** @type {any} */ (el).value = value;
     else if (key.startsWith('on') && typeof value === 'function') el.addEventListener(key.slice(2), value);
     else el.setAttribute(key, value === true ? '' : String(value));
   }

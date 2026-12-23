@@ -7,6 +7,15 @@ import { pressMod, startNexus } from '../helpers/nexus.js';
 
 test.skip(({ isMobile }) => isMobile, 'desktop shell');
 
+/** Starts an app from the command palette. @param {Page} page @param {string} name */
+async function launch(page, name) {
+  await pressMod(page, 'k');
+  await page.locator('.nx-palette-input').fill(name);
+  await expect(page.locator('.nx-palette-list [role=option]').first()).toContainText(name);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.nx-windows .nx-window.is-focused')).toContainText(name);
+}
+
 /** Starts with an empty desktop: the Welcome window is closed. @param {Page} page */
 async function start(page) {
   await startNexus(page);
@@ -61,4 +70,33 @@ test('a button that redraws its own list keeps the focus', async ({ page }) => {
   await next.press('Enter');
   await expect(page.locator('.nx-tour-head')).toContainText('2');
   await expect(next).toBeFocused();
+});
+
+test('the overview keeps the keyboard, and the switcher names the chosen window', async ({ page }) => {
+  await start(page);
+  await launch(page, 'Settings');
+  await launch(page, 'Calculator');
+  const overview = page.locator('.nx-overview');
+  await pressMod(page, 'Shift+Space');
+  await expect(overview.getByRole('button', { name: 'Calculator' })).toBeFocused();
+  await page.keyboard.press('Delete');
+  await expect(overview.locator('.nx-ov-win')).toHaveCount(1);
+  await expect(overview.getByRole('button', { name: /Settings/ })).toBeFocused();
+  const second = overview.locator('.nx-ov-ws').nth(1);
+  await second.press('Enter');
+  await expect(second).toHaveAttribute('aria-current', 'true');
+  await expect(second).toBeFocused();
+  await overview.locator('.nx-ov-ws').first().press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(overview).toBeHidden();
+  expect(await page.evaluate(() => !!document.activeElement?.closest('.nx-window'))).toBe(true);
+
+  await launch(page, 'Calculator');
+  await page.keyboard.down('Alt');
+  await page.keyboard.press('`');
+  await expect(page.getByRole('listbox', { name: 'Switch windows' })).toBeVisible();
+  await expect(page.getByRole('option', { name: /Settings/, selected: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.keyboard.up('Alt');
+  expect(await page.evaluate(() => !!document.activeElement?.closest('.nx-window'))).toBe(true);
 });

@@ -275,6 +275,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tasks: a finished task that you drop on Done again keeps the time when you finished it, which the statistics use.
 - The AI assistant: text that it adds to a note also changes the date of the note, so the note is on top of "last changed".
 - The AI assistant accepts a number that the model sends as text, for example a duration of "90". Before, it refused the action.
+- The AI assistant can use its tools with Claude models: notes, tasks, events and more. Before, only OpenAI-compatible servers and Ollama could, and Claude models got a temperature setting that they refuse. An error in the middle of an answer is shown.
+- Chat tells the model what became of the actions it proposed (done, failed, denied or still open). Before, the model saw an empty message.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

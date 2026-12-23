@@ -41,7 +41,7 @@ export function createOllamaAdapter(config) {
     },
 
     /**
-     * @param {Array<{ role: string, content: string | any[], images?: string[] }>} messages
+     * @param {Array<{ role: string, content: string | any[], images?: string[], tool_calls?: any[] }>} messages
      * @param {object} options
      * @param {string} options.model
      * @param {number} [options.temperature]
@@ -84,6 +84,14 @@ export function createOllamaAdapter(config) {
           role: m.role,
           content,
           ...(images.length > 0 ? { images } : {}),
+          // Ollama wants the arguments as an object, not as text.
+          ...(m.tool_calls
+            ? {
+                tool_calls: m.tool_calls.map(({ function: fn }) => ({
+                  function: { name: fn.name, arguments: JSON.parse(fn.arguments) },
+                })),
+              }
+            : {}),
         };
       });
 

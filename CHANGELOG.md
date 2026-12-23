@@ -398,6 +398,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: a click in the outline goes to the right heading. Before, headings with the same text all went to the first one, and an id such as `1-intro` did nothing.
 - Write, Whiteboard, Mind Map: the suggested file name keeps umlauts and other letters. Before, “Grüße” became `gr__e`.
 - Write: Print gives only the document, in black, with its page size, orientation and margins. Before, the paper showed the desktop with its windows and the dock, and light themes printed light text.
+- Notes: the front matter of an imported note (title, aliases and other fields), tags with a comma, and text between two rules stay in the note. Before, the first save deleted them.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

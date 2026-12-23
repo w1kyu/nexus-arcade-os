@@ -176,6 +176,24 @@ it('Budget: importing the same CSV again adds only the new rows', async () => {
   expect(await all('transactions')).toHaveLength(4);
 });
 
+it('Budget: two transfers that differ only in the target account are two transfers', async () => {
+  await open('budget');
+  for (const id of ['giro', 'cash', 'savings'])
+    await ctx.storage.collection('accounts').put({ id, name: id, type: 'bank', initialBalance: 0, currency: 'EUR' });
+  await vi.waitFor(() => expect(host.textContent).toContain('savings'));
+  const row = '"2026-11-05","transfer","Transfer",50,"",giro,';
+  const importCsv = async (/** @type {string[]} */ ...targets) => {
+    await click('Import Bank CSV');
+    const rows = targets.map((target) => row + target);
+    await fill(1, ['date,type,category,amount,note,accountId,targetAccountId', ...rows].join('\n'));
+    await click('Import Bank CSV', lastModal);
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
+  };
+  await importCsv('cash');
+  await importCsv('savings', 'cash');
+  expect((await all('transactions')).map((x) => x.targetAccountId).sort()).toEqual(['cash', 'savings']);
+});
+
 it('Bookmarks: importing the same file again adds only the new links', async () => {
   await open('bookmarks');
   const importHtml = async (/** @type {string[]} */ ...urls) => {

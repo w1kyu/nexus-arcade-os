@@ -1007,7 +1007,7 @@ export async function mount(root, ctx, args = {}) {
             const rows = parseTransactionsCsv(csvText, cols, targetAcc, ids);
             // Not the category: a person sorts the imported rows into categories.
             const imported = notStored(rows, await transCol.all(), (t) =>
-              JSON.stringify([t.accountId, t.date, t.type, t.amount, t.note ?? '']),
+              JSON.stringify([t.accountId, t.targetAccountId, t.date, t.type, t.amount, t.note ?? '']),
             );
             for (const t of imported) {
               await transCol.put(t);

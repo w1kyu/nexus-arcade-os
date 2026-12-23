@@ -48,6 +48,61 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Sheets: type, move, fill, undo and scroll as in every spreadsheet', async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors = collectErrors(page);
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    const win = await openAppFromPalette(page, 'Nexus Sheets', 'nexus.sheets');
+    await win.locator('.nx-sheets-formula').click(); // waits until the window stands still
+    const grid = await win.locator('.nx-sheets-viewport').boundingBox();
+    const at = (col, row) => /** @type {[number, number]} */ ([grid.x + 74 + 80 * col, grid.y + 36 + 24 * row]);
+    const bar = win.locator('.nx-sheets-formula');
+    const expectCell = async (col, row, raw) => {
+      await page.mouse.click(...at(col, row));
+      await expect(bar).toHaveValue(raw);
+    };
+
+    // Typing starts the edit; Enter and Tab go on to the next cell.
+    await page.mouse.click(...at(0, 0));
+    await page.keyboard.type('10\n20\n');
+    await page.mouse.click(...at(1, 0));
+    await page.keyboard.type('=A1*2');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('end\n');
+    await expectCell(0, 1, '20');
+    await expectCell(2, 0, 'end');
+
+    // The formula bar keeps its text when another cell is clicked; Escape drops an edit.
+    await bar.fill('changed');
+    await expectCell(0, 1, '20');
+    await expectCell(2, 0, 'changed');
+    await page.mouse.dblclick(...at(2, 0));
+    await page.keyboard.type('no');
+    await page.keyboard.press('Escape');
+    await expectCell(2, 0, 'changed');
+
+    // Fill down, undo and redo in one step.
+    await page.mouse.click(...at(1, 0));
+    const handle = await win.locator('.nx-sheets-fill-handle').boundingBox();
+    await page.mouse.move(handle.x + 3, handle.y + 3);
+    await page.mouse.down();
+    await page.mouse.move(...at(1, 2), { steps: 3 });
+    await page.mouse.up();
+    await expectCell(1, 2, '=A3*2');
+    await pressMod(page, 'z');
+    await expectCell(1, 1, '');
+    await pressMod(page, 'Shift+z');
+    await expectCell(1, 1, '=A2*2');
+
+    // The arrow keys keep the active cell and the column names in view.
+    for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowDown');
+    await expect(win.locator('.nx-sheets-cell-addr')).toHaveText('B42');
+    await expect(win.locator('.nx-sheets-cell.is-active')).toBeInViewport({ ratio: 1 });
+    await expect(win.locator('.nx-sheets-col-header', { hasText: 'B' })).toBeInViewport({ ratio: 1 });
+    expect(errors).toEqual([]);
+  });
+
   test('Paint: undo, redo and unsaved work after a reload', async ({ page }) => {
     test.setTimeout(60_000);
     await startNexus(page);

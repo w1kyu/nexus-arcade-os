@@ -58,9 +58,9 @@ function splitRows(text, delimiter) {
   return rows;
 }
 
-/** Quotes a field that holds the delimiter, a quote at its start or a line break. */
+/** Quotes a field that holds the delimiter, a quote or a line break. */
 const quoteField = (/** @type {string} */ text, /** @type {string} */ delimiter) =>
-  text.includes(delimiter) || /^"|[\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  text.includes(delimiter) || /["\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 
 /** The full number of a cell (a shown one is rounded), or the text it shows. @param {any} cell */
 const plainValue = (cell) =>
@@ -143,6 +143,7 @@ export class SpreadsheetModel {
     /** @type {Array<string>} Redo stack */
     this.redoStack = [];
     this.maxHistory = 100;
+    this.batching = false;
 
     this.rebuildGraphAndCompute();
   }
@@ -171,11 +172,25 @@ export class SpreadsheetModel {
    * Pushes current state to undo history.
    */
   pushHistory() {
-    this.undoStack.push(JSON.stringify(this.toJSON()));
-    if (this.undoStack.length > this.maxHistory) {
+    if (this.batching) return;
+    const snapshot = JSON.stringify(this.toJSON());
+    this.undoStack.push(snapshot);
+    // Fewer steps for a very large document: 100 of its snapshots would fill the memory of the tab.
+    while (this.undoStack.length > Math.min(this.maxHistory, Math.max(5, 1e8 / snapshot.length))) {
       this.undoStack.shift();
     }
     this.redoStack = [];
+  }
+
+  /** Makes all changes in `run` one undo step. @param {() => void} run */
+  batch(run) {
+    this.pushHistory();
+    this.batching = true;
+    try {
+      run();
+    } finally {
+      this.batching = false;
+    }
   }
 
   /**
@@ -313,9 +328,11 @@ export class SpreadsheetModel {
     const sheet = this.getSheet(sheetId);
     if (!sheet) return;
 
+    const key = `${col}:${row}`;
+    // Leaving an editor without a change is no undo step.
+    if (!style && !format && (raw ?? '') === (sheet.cells[key]?.raw ?? '')) return;
     this.pushHistory();
 
-    const key = `${col}:${row}`;
     const cellKey = `${sheet.name}:${col}:${row}`;
 
     // If empty raw string and no style, delete cell
@@ -662,8 +679,9 @@ export class SpreadsheetModel {
   loadJSON(data) {
     if (!data) return;
     this.title = data.title || 'Untitled Spreadsheet';
-    this.sheets = data.sheets || [];
-    this.activeSheetId = data.activeSheetId || (this.sheets[0] ? this.sheets[0].id : 'sheet1');
+    if (!data.sheets?.length) throw new Error('A spreadsheet without sheets');
+    this.sheets = data.sheets;
+    this.activeSheetId = data.activeSheetId || this.sheets[0].id;
     this.rebuildGraphAndCompute();
   }
 }

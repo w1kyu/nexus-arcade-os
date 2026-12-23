@@ -484,3 +484,15 @@ describe('CSV files and sorting', () => {
     ]);
   });
 });
+
+it('undo takes back a change of many cells in one step, and a cell without a change is no step', () => {
+  const model = new SpreadsheetModel();
+  model.setCell('sheet1', 0, 0, 'a');
+  model.setCell('sheet1', 0, 0, 'a');
+  model.setCell('sheet1', 5, 5, '');
+  model.batch(() => [0, 1, 2].forEach((row) => model.setCell('sheet1', 0, row, 'b')));
+  model.undo();
+  expect(model.getActiveSheet().cells).toMatchObject({ '0:0': { raw: 'a' } });
+  model.undo();
+  expect(model.getActiveSheet().cells).toEqual({});
+});

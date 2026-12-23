@@ -99,7 +99,7 @@
 
 .nx-sheets-col-header {
   position: absolute;
-  top: 0;
+  z-index: 9;
   height: 24px;
   display: flex;
   align-items: center;
@@ -123,7 +123,7 @@
 
 .nx-sheets-row-header {
   position: absolute;
-  left: 0;
+  z-index: 8;
   width: 44px;
   display: flex;
   align-items: center;
@@ -166,8 +166,8 @@
   height: 6px;
   background: var(--accent);
   color: var(--accent-contrast);
-  bottom: -3px;
-  right: -3px;
+  bottom: 0;
+  right: 0;
   cursor: crosshair;
   z-index: 6;
 }

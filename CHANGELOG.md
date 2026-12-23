@@ -322,6 +322,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Sheets: a CSV file with more than 1000 rows or 52 columns shows all of them, and empty rows stay.
 - Sheets: a CSV export and a copy keep the full number. Before, 0.123456789 became 0.1235.
 - Sheets: sorting puts empty cells last, and a sorted formula still uses the cells of its own row.
+- Sheets: typing on a selected cell starts the edit, a double click opens a cell at the first try, and Tab and Enter go to the next cell.
+- Sheets: text in the formula bar is kept when you click another cell, and Escape in a cell drops the edit instead of saving it.
+- Sheets: Ctrl+Z and Ctrl+Y work. Clear, fill, bold, align and number format change all selected cells and are one undo step.
+- Sheets: fill down makes the right formulas when several rows are selected, and the small fill square can be caught with the mouse.
+- Sheets: the arrow keys keep the active cell in view, the column and row names stay visible when you scroll, and the table follows the size of the window.
+- Sheets: a CSV file that is not UTF-8 opens with the right umlauts, and a file that is no table gives a message.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

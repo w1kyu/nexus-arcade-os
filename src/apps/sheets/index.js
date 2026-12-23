@@ -1,9 +1,9 @@
 // @ts-check
-import { checkDocument } from '../../ui/document.js';
+import { checkDocument, readUtf8 } from '../../ui/document.js';
 import { capturePointer, h, icon } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import { colToLetters, shiftFormula, parseRangeAddress, formatCellAddress } from './engine.js';
-import { SpreadsheetModel, formatValue } from './model.js';
+import { SpreadsheetModel, formatValue, readInput } from './model.js';
 import './styles.css';
 
 const DEFAULT_ROW_HEIGHT = 24;
@@ -49,13 +49,19 @@ export async function mount(container, ctx, args = {}) {
   if (restored?.dirty) model.loadJSON(JSON.parse(restored.doc));
   else if (currentFilePath && ctx.fs) {
     try {
-      const text = await /** @type {any} */ (ctx.fs).readText(currentFilePath);
-      if (/\.csv$/i.test(currentFilePath)) model.importCSV(model.activeSheetId, text);
-      else if (/\.tsv$/i.test(currentFilePath)) model.importTSV(model.activeSheetId, 0, 0, text);
-      else if (checkDocument(text, 'sheets').trim()) model.loadJSON(JSON.parse(text));
+      const file = await /** @type {any} */ (ctx.fs).readFile(currentFilePath, { as: 'blob' });
+      // A CSV from Excel is often not UTF-8. The file itself stays as it is: a save writes an .nsheet.
+      const text = (await readUtf8(file)) ?? new TextDecoder('windows-1252').decode(await file.arrayBuffer());
+      if (text.includes('\0')) throw new Error('Not a text file');
+      if (/\.[ct]sv$/i.test(currentFilePath)) {
+        model.title = currentFilePath.split('/').pop().slice(0, -4);
+        model.importCSV(model.activeSheetId, text);
+        model.undoStack = [];
+      } else if (checkDocument(text, 'sheets').trim()) model.loadJSON(JSON.parse(text));
     } catch (e) {
       ctx.log.warn('Could not open the file', e);
       void dialog.alert(ctx.i18n.t('dialog.openFailed', { name: currentFilePath.split('/').pop() }));
+      model = new SpreadsheetModel();
       currentFilePath = null;
     }
   }
@@ -143,7 +149,7 @@ export async function mount(container, ctx, args = {}) {
         title: t('toolbar.undo', 'Undo'),
         onclick: () => {
           model.undo();
-          renderGrid();
+          renderAll();
         },
       },
       icon('undo'),
@@ -155,7 +161,7 @@ export async function mount(container, ctx, args = {}) {
         title: t('toolbar.redo', 'Redo'),
         onclick: () => {
           model.redo();
-          renderGrid();
+          renderAll();
         },
       },
       icon('redo'),
@@ -260,8 +266,7 @@ export async function mount(container, ctx, args = {}) {
     placeholder: t('formula.placeholder', 'Enter value or formula (e.g. =SUM(A1:B10))'),
     onkeydown: (e) => {
       if (e.key === 'Enter') {
-        commitFormula(formulaInput.value);
-        viewport.focus();
+        viewport.focus(); // the blur commits
       } else if (e.key === 'Escape') {
         updateFormulaBar();
         viewport.focus();
@@ -308,12 +313,10 @@ export async function mount(container, ctx, args = {}) {
   requestAnimationFrame(() => {
     viewportWidth = viewport.clientWidth || 800;
     viewportHeight = viewport.clientHeight || 600;
-    renderTabs();
-    renderGrid();
-    updateFormulaBar();
+    renderAll();
   });
 
-  window.addEventListener('resize', onResize, { signal: ctx.signal });
+  ctx.window.onResize(onResize);
 
   function onResize() {
     viewportWidth = viewport.clientWidth || 800;
@@ -345,6 +348,50 @@ export async function mount(container, ctx, args = {}) {
     return offset;
   }
 
+  function renderAll() {
+    renderTabs();
+    renderGrid();
+    updateFormulaBar();
+  }
+
+  /** The selected cells, from the top left to the bottom right one. */
+  function selection() {
+    return {
+      minCol: Math.min(activeCol, selectStartCol),
+      maxCol: Math.max(activeCol, selectStartCol),
+      minRow: Math.min(activeRow, selectStartRow),
+      maxRow: Math.max(activeRow, selectStartRow),
+    };
+  }
+
+  /** Changes all selected cells in one undo step. @param {(col: number, row: number, raw: string) => void} change */
+  function changeSelection(change) {
+    const { minCol, maxCol, minRow, maxRow } = selection();
+    model.batch(() => {
+      for (let r = minRow; r <= maxRow; r++) {
+        for (let c = minCol; c <= maxCol; c++) change(c, r, model.getActiveSheet().cells[`${c}:${r}`]?.raw ?? '');
+      }
+    });
+    renderGrid();
+  }
+
+  /** Makes a cell the active one and scrolls it into view. */
+  function moveTo(col, row, extend = false) {
+    const sheet = model.getActiveSheet();
+    activeCol = Math.max(0, Math.min(col, sheet.colCount - 1));
+    activeRow = Math.max(0, Math.min(row, sheet.rowCount - 1));
+    if (!extend) [selectStartCol, selectStartRow] = [activeCol, activeRow];
+    const left = getColOffset(sheet, activeCol);
+    const top = getRowOffset(sheet, activeRow);
+    const right = left + getColWidth(sheet, activeCol);
+    const bottom = top + getRowHeight(sheet, activeRow);
+    scrollLeft = Math.min(left - HEADER_WIDTH, Math.max(viewport.scrollLeft, right - viewportWidth));
+    scrollTop = Math.min(top - HEADER_HEIGHT, Math.max(viewport.scrollTop, bottom - viewportHeight));
+    viewport.scrollTo(scrollLeft, scrollTop);
+    renderGrid();
+    updateFormulaBar();
+  }
+
   function renderTabs() {
     tabsBar.innerHTML = '';
     for (const sheet of model.sheets) {
@@ -354,9 +401,7 @@ export async function mount(container, ctx, args = {}) {
           class: `nx-sheets-tab ${sheet.id === model.activeSheetId ? 'is-active' : ''}`,
           onclick: () => {
             model.activeSheetId = sheet.id;
-            renderTabs();
-            renderGrid();
-            updateFormulaBar();
+            renderAll();
           },
         },
         sheet.name,
@@ -371,9 +416,7 @@ export async function mount(container, ctx, args = {}) {
         title: t('sheet.add', 'Add Sheet'),
         onclick: () => {
           model.addSheet(sheetName());
-          renderTabs();
-          renderGrid();
-          updateFormulaBar();
+          renderAll();
         },
       },
       icon('plus'),
@@ -442,7 +485,7 @@ export async function mount(container, ctx, args = {}) {
         'div',
         {
           class: 'nx-sheets-col-header',
-          style: `left: ${colX}px; width: ${colW}px;`,
+          style: `left: ${colX}px; top: ${scrollTop}px; width: ${colW}px;`,
         },
         colToLetters(c),
       );
@@ -457,18 +500,14 @@ export async function mount(container, ctx, args = {}) {
         'div',
         {
           class: 'nx-sheets-row-header',
-          style: `top: ${rowY}px; height: ${rowH}px;`,
+          style: `left: ${scrollLeft}px; top: ${rowY}px; height: ${rowH}px;`,
         },
         String(r + 1),
       );
       grid.appendChild(header);
     }
 
-    // Selection Bounds
-    const minCol = Math.min(activeCol, selectStartCol);
-    const maxCol = Math.max(activeCol, selectStartCol);
-    const minRow = Math.min(activeRow, selectStartRow);
-    const maxRow = Math.max(activeRow, selectStartRow);
+    const { minCol, maxCol, minRow, maxRow } = selection();
 
     // 4. Cells
     for (let r = startRow; r <= endRow; r++) {
@@ -500,7 +539,6 @@ export async function mount(container, ctx, args = {}) {
             onmousedown: (e) => onCellMouseDown(c, r, e),
             // A finger drags from the active cell; from any other cell it scrolls.
             onpointerdown: (e) => isAct && e.pointerType !== 'mouse' && onCellMouseDown(c, r, e),
-            ondblclick: () => startInlineEdit(c, r),
           },
           displayVal,
         );
@@ -579,10 +617,11 @@ export async function mount(container, ctx, args = {}) {
     // Collect data points from range
     const labels = [];
     const values = [];
+    const valueCol = Math.min(range.startCol + 1, range.endCol); // one column: values without labels
 
     for (let r = range.startRow; r <= range.endRow; r++) {
-      const labelCell = sheet.cells[`${range.startCol}:${r}`];
-      const valCell = sheet.cells[`${range.startCol + 1}:${r}`];
+      const labelCell = valueCol > range.startCol ? sheet.cells[`${range.startCol}:${r}`] : null;
+      const valCell = sheet.cells[`${valueCol}:${r}`];
       labels.push(labelCell ? String(labelCell.value) : `R${r + 1}`);
       values.push(valCell ? Number(valCell.value) || 0 : 0);
     }
@@ -676,7 +715,14 @@ export async function mount(container, ctx, args = {}) {
   }
 
   function onCellMouseDown(col, row, e) {
-    if (isEditing) commitInlineEdit();
+    commitEdits(); // before the formula bar shows the new cell
+
+    // Every press draws the grid again, so the browser never sends a double click.
+    if (e.detail === 2 && col === activeCol && row === activeRow) {
+      e.preventDefault(); // the editor keeps the focus
+      startInlineEdit(col, row);
+      return;
+    }
 
     activeCol = col;
     activeRow = row;
@@ -725,10 +771,7 @@ export async function mount(container, ctx, args = {}) {
     e.stopPropagation();
     const sheet = model.getActiveSheet();
 
-    const minCol = Math.min(activeCol, selectStartCol);
-    const maxCol = Math.max(activeCol, selectStartCol);
-    const minRow = Math.min(activeRow, selectStartRow);
-    const maxRow = Math.max(activeRow, selectStartRow);
+    const { minCol, maxCol, minRow, maxRow } = selection();
 
     // A finger presses next to the small handle: only the way it moves counts.
     const offset = e.clientY - e.currentTarget.parentElement.getBoundingClientRect().bottom + 1;
@@ -748,18 +791,19 @@ export async function mount(container, ctx, args = {}) {
       if (targetRow > maxRow) {
         // Dragged down: replicate rows
         const height = maxRow - minRow + 1;
-        for (let rTarget = maxRow + 1; rTarget <= targetRow; rTarget++) {
-          const deltaRow = rTarget - maxRow;
-          const sourceRow = minRow + ((rTarget - maxRow - 1) % height);
+        model.batch(() => {
+          for (let rTarget = maxRow + 1; rTarget <= targetRow; rTarget++) {
+            const sourceRow = minRow + ((rTarget - maxRow - 1) % height);
 
-          for (let c = minCol; c <= maxCol; c++) {
-            const sourceCell = sheet.cells[`${c}:${sourceRow}`];
-            if (sourceCell) {
-              const shiftedRaw = shiftFormula(sourceCell.raw, 0, deltaRow);
-              model.setCell(sheet.id, c, rTarget, shiftedRaw, sourceCell.style, sourceCell.format);
+            for (let c = minCol; c <= maxCol; c++) {
+              const sourceCell = sheet.cells[`${c}:${sourceRow}`];
+              if (sourceCell) {
+                const shiftedRaw = shiftFormula(sourceCell.raw, 0, rTarget - sourceRow);
+                model.setCell(sheet.id, c, rTarget, shiftedRaw, sourceCell.style, sourceCell.format);
+              }
             }
           }
-        }
+        });
         activeRow = targetRow;
         renderGrid();
       }
@@ -768,13 +812,11 @@ export async function mount(container, ctx, args = {}) {
     trackDrag(e, () => {}, onUp);
   }
 
-  function startInlineEdit(col, row) {
+  function startInlineEdit(col, row, initialRaw = model.getActiveSheet().cells[`${col}:${row}`]?.raw ?? '') {
     if (isEditing) commitInlineEdit();
     isEditing = true;
 
     const sheet = model.getActiveSheet();
-    const cell = sheet.cells[`${col}:${row}`];
-    const initialRaw = cell ? cell.raw : '';
 
     const colX = getColOffset(sheet, col);
     const rowY = getRowOffset(sheet, row);
@@ -786,14 +828,15 @@ export async function mount(container, ctx, args = {}) {
       style: `left: ${colX}px; top: ${rowY}px; width: ${colW}px; height: ${rowH}px;`,
       value: initialRaw,
       onkeydown: (e) => {
-        if (e.key === 'Enter') {
+        e.stopPropagation(); // else the grid takes the Enter too and opens the next cell
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
           commitInlineEdit();
-          activeRow = Math.min(activeRow + 1, sheet.rowCount - 1);
-          selectStartRow = activeRow;
-          renderGrid();
-          updateFormulaBar();
+          moveTo(activeCol + (e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : 0), activeRow + (e.key === 'Enter' ? 1 : 0));
+          viewport.focus({ preventScroll: true });
         } else if (e.key === 'Escape') {
           cancelInlineEdit();
+          viewport.focus({ preventScroll: true });
         }
       },
       onblur: () => commitInlineEdit(),
@@ -805,19 +848,23 @@ export async function mount(container, ctx, args = {}) {
 
   function commitInlineEdit() {
     if (!isEditing || !inlineInputEl) return;
-    const sheet = model.getActiveSheet();
-    model.setCell(sheet.id, activeCol, activeRow, inlineInputEl.value);
-    inlineInputEl.remove();
-    inlineInputEl = null;
-    isEditing = false;
+    const { value } = closeInlineEditor();
+    model.setCell(model.getActiveSheet().id, activeCol, activeRow, readInput(value));
     renderGrid();
     updateFormulaBar();
   }
 
-  function cancelInlineEdit() {
-    if (inlineInputEl) inlineInputEl.remove();
+  /** Forgets the editor before it goes: its removal is a blur, and a blur commits. */
+  function closeInlineEditor() {
+    const editor = inlineInputEl;
     inlineInputEl = null;
     isEditing = false;
+    editor.remove();
+    return editor;
+  }
+
+  function cancelInlineEdit() {
+    if (inlineInputEl) closeInlineEditor();
     renderGrid();
   }
 
@@ -826,130 +873,84 @@ export async function mount(container, ctx, args = {}) {
     const sheet = model.getActiveSheet();
     const cell = sheet.cells[`${activeCol}:${activeRow}`];
     formulaInput.value = cell ? cell.raw : '';
+    formatSelect.value = cell?.format ?? 'general';
   }
 
   function commitFormula(val) {
     const sheet = model.getActiveSheet();
-    model.setCell(sheet.id, activeCol, activeRow, val);
+    model.setCell(sheet.id, activeCol, activeRow, readInput(val));
     renderGrid();
   }
 
   function toggleStyle(key) {
     const sheet = model.getActiveSheet();
-    const cell = sheet.cells[`${activeCol}:${activeRow}`];
-    const current = cell?.style?.[key] || false;
-    model.setCell(sheet.id, activeCol, activeRow, cell ? cell.raw : '', { [key]: !current });
-    renderGrid();
+    const on = !sheet.cells[`${activeCol}:${activeRow}`]?.style?.[key];
+    changeSelection((c, r, raw) => model.setCell(sheet.id, c, r, raw, { [key]: on }));
   }
 
   function setAlign(align) {
-    const sheet = model.getActiveSheet();
-    const cell = sheet.cells[`${activeCol}:${activeRow}`];
-    model.setCell(sheet.id, activeCol, activeRow, cell ? cell.raw : '', { align });
-    renderGrid();
+    changeSelection((c, r, raw) => model.setCell(model.activeSheetId, c, r, raw, { align }));
   }
 
   function applyFormat(format) {
-    const sheet = model.getActiveSheet();
-    const minCol = Math.min(activeCol, selectStartCol);
-    const maxCol = Math.max(activeCol, selectStartCol);
-    const minRow = Math.min(activeRow, selectStartRow);
-    const maxRow = Math.max(activeRow, selectStartRow);
-
-    for (let r = minRow; r <= maxRow; r++) {
-      for (let c = minCol; c <= maxCol; c++) {
-        const cell = sheet.cells[`${c}:${r}`];
-        model.setCell(sheet.id, c, r, cell ? cell.raw : '', undefined, format);
-      }
-    }
-    renderGrid();
+    changeSelection((c, r, raw) => model.setCell(model.activeSheetId, c, r, raw, undefined, format));
   }
 
   function sortSelection(ascending) {
     const sheet = model.getActiveSheet();
-    const minCol = Math.min(activeCol, selectStartCol);
-    const maxCol = Math.max(activeCol, selectStartCol);
-    const minRow = Math.min(activeRow, selectStartRow);
-    const maxRow = Math.max(activeRow, selectStartRow);
-
+    const { minCol, maxCol, minRow, maxRow } = selection();
     model.sortRange(sheet.id, minCol, minRow, maxCol, maxRow, minCol, ascending);
     renderGrid();
+    updateFormulaBar();
   }
 
   function handleKeyDown(e) {
     if (isEditing) return;
     const sheet = model.getActiveSheet();
 
-    if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      activeRow = Math.max(0, activeRow - 1);
-      if (!e.shiftKey) selectStartRow = activeRow;
-      renderGrid();
-      updateFormulaBar();
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      activeRow = Math.min(sheet.rowCount - 1, activeRow + 1);
-      if (!e.shiftKey) selectStartRow = activeRow;
-      renderGrid();
-      updateFormulaBar();
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      activeCol = Math.max(0, activeCol - 1);
-      if (!e.shiftKey) selectStartCol = activeCol;
-      renderGrid();
-      updateFormulaBar();
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      activeCol = Math.min(sheet.colCount - 1, activeCol + 1);
-      if (!e.shiftKey) selectStartCol = activeCol;
-      renderGrid();
-      updateFormulaBar();
-    } else if (e.key === 'Delete' || e.key === 'Backspace') {
-      e.preventDefault();
-      const minCol = Math.min(activeCol, selectStartCol);
-      const maxCol = Math.max(activeCol, selectStartCol);
-      const minRow = Math.min(activeRow, selectStartRow);
-      const maxRow = Math.max(activeRow, selectStartRow);
+    const key = (e.ctrlKey || e.metaKey) && !e.altKey ? `mod+${e.key.toLowerCase()}` : e.key;
 
-      for (let r = minRow; r <= maxRow; r++) {
-        for (let c = minCol; c <= maxCol; c++) {
-          model.setCell(sheet.id, c, r, '');
-        }
-      }
-      renderGrid();
+    if (key === 'ArrowUp') {
+      moveTo(activeCol, activeRow - 1, e.shiftKey);
+    } else if (key === 'ArrowDown') {
+      moveTo(activeCol, activeRow + 1, e.shiftKey);
+    } else if (key === 'ArrowLeft') {
+      moveTo(activeCol - 1, activeRow, e.shiftKey);
+    } else if (key === 'ArrowRight') {
+      moveTo(activeCol + 1, activeRow, e.shiftKey);
+    } else if (key === 'Delete' || key === 'Backspace') {
+      changeSelection((c, r) => model.setCell(sheet.id, c, r, ''));
       updateFormulaBar();
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
+    } else if (key === 'Enter') {
       startInlineEdit(activeCol, activeRow);
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
-      e.preventDefault();
-      const minCol = Math.min(activeCol, selectStartCol);
-      const maxCol = Math.max(activeCol, selectStartCol);
-      const minRow = Math.min(activeRow, selectStartRow);
-      const maxRow = Math.max(activeRow, selectStartRow);
-      const tsv = model.exportTSV(sheet.id, minCol, minRow, maxCol, maxRow);
-      void ctx.clipboard.writeText(tsv);
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
-      e.preventDefault();
-      {
-        ctx.clipboard.readText().then((text) => {
-          if (text) {
-            model.importTSV(sheet.id, activeCol, activeRow, text);
-            renderGrid();
-            updateFormulaBar();
-          }
-        });
-      }
+    } else if (key === 'mod+z' || key === 'mod+y') {
+      if (key === 'mod+y' || e.shiftKey) model.redo();
+      else model.undo();
+      renderAll();
+    } else if (key === 'mod+c' || key === 'mod+x') {
+      const { minCol, maxCol, minRow, maxRow } = selection();
+      void ctx.clipboard.writeText(model.exportTSV(sheet.id, minCol, minRow, maxCol, maxRow));
+      if (key === 'mod+x') changeSelection((c, r) => model.setCell(sheet.id, c, r, ''));
+      updateFormulaBar();
+    } else if (key === 'mod+v') {
+      const { minCol, minRow } = selection();
+      void ctx.clipboard.readText().then((text) => {
+        if (!text) return;
+        model.importTSV(sheet.id, minCol, minRow, text);
+        renderGrid();
+        updateFormulaBar();
+      });
+    } else {
+      // A typed sign replaces the content of the cell: the browser puts it into the new editor.
+      if (key.length === 1 && !e.ctrlKey && !e.metaKey) startInlineEdit(activeCol, activeRow, '');
+      return;
     }
+    e.preventDefault();
   }
 
   function showAddChartDialog() {
     const sheet = model.getActiveSheet();
-    const minCol = Math.min(activeCol, selectStartCol);
-    const maxCol = Math.max(activeCol, selectStartCol);
-    const minRow = Math.min(activeRow, selectStartRow);
-    const maxRow = Math.max(activeRow, selectStartRow);
-
+    const { minCol, maxCol, minRow, maxRow } = selection();
     const rangeStr = `${formatCellAddress(minCol, minRow)}:${formatCellAddress(maxCol, maxRow)}`;
 
     model.addChart(sheet.id, {
@@ -985,7 +986,6 @@ export async function mount(container, ctx, args = {}) {
       dirty: content() !== savedContent,
     }),
     unmount() {
-      window.removeEventListener('resize', onResize);
       root.remove();
     },
     onSuspend() {},

@@ -89,6 +89,22 @@ describe('opening files', () => {
     expect(alert).toHaveBeenCalledWith(expect.stringContaining(`“${name}” cannot be opened`));
   });
 
+  it('Sheets opens an old CSV that is not UTF-8, and says when a file is no table', async () => {
+    const alert = vi.fn();
+    vi.stubGlobal('alert', alert);
+    await openFile('nexus.sheets', 'Größe.csv', latin1);
+    const { doc, dirty } = mounted.get('nexus.sheets').saveState();
+    expect([JSON.parse(doc).title, JSON.parse(doc).sheets[0].cells['0:0'].raw, dirty]).toEqual([
+      'Größe',
+      'Grüße',
+      false,
+    ]);
+    mounted.delete('nexus.sheets');
+    await openFile('nexus.sheets', 'photo.csv', new Blob([new Uint8Array([0x89, 0x50, 0, 0, 1])]));
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining('“photo.csv” cannot be opened'));
+    expect(JSON.parse(mounted.get('nexus.sheets').saveState().doc).sheets).toHaveLength(1);
+  });
+
   it('Code does not open text that is not UTF-8', async () => {
     await system.vfs.mkdir(`${system.vfs.home}/Projects`).catch(() => {});
     await system.vfs.writeFile(`${system.vfs.home}/Projects/index.html`, latin1);

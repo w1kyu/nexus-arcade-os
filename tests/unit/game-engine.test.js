@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { locks } from 'node:worker_threads';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   Easing,
   GameLoop,
   GameScoreService,
+  GameStats,
   ObjectPool,
   ParticleSystem,
   SeededRng,
@@ -289,5 +291,44 @@ describe('Game Engine — Score & Achievement Services', () => {
     expect(lb).toHaveLength(2);
     expect(lb[0].score).toBe(500);
     expect(lb[1].score).toBe(300);
+  });
+});
+
+describe('Two browser tabs end a game at the same moment', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Two apps on one store that hands out copies and answers late, as IndexedDB does. */
+  function twoTabs() {
+    vi.stubGlobal('navigator', { locks });
+    const store = new Map();
+    const later = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const kv = {
+      get: async (k) => (await later(), structuredClone(store.get(k))),
+      set: async (k, v) => (await later(), void store.set(k, structuredClone(v))),
+    };
+    return [0, 1].map(() => ({ app: { id: 'nexus.test' }, storage: { kv } }));
+  }
+
+  it('keeps both scores', async () => {
+    const [a, b] = twoTabs().map((ctx) => new GameScoreService('nexus.test', ctx));
+    const [first, second] = await Promise.all([a.submitScore(100), b.submitScore(200)]);
+    expect((await a.getLeaderboard()).map((e) => e.score)).toEqual([200, 100]);
+    expect([first.rank, second.rank]).toEqual([1, 1]);
+  });
+
+  it('counts both games in the statistics', async () => {
+    const [a, b] = await Promise.all(twoTabs().map((ctx) => new GameStats(ctx).load()));
+    await Promise.all([a.record('classic', { won: true }), b.record('classic', { won: false })]);
+    await a.record('classic', { won: true });
+    const stats = (await b.load()).get('classic');
+    expect([stats.played, stats.won]).toEqual([3, 2]);
+  });
+
+  it('counts on in memory when the storage is read-only', async () => {
+    const [ctx] = twoTabs();
+    ctx.storage.kv.set = async () => Promise.reject(new Error('read-only'));
+    const stats = new GameStats(ctx);
+    await stats.record('classic', { won: true });
+    expect((await stats.record('classic', { won: true })).won).toBe(2);
   });
 });

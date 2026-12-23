@@ -293,6 +293,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Desktop: a new file goes to a free place. Before, it could push an icon away from its place.
 - Security: a password for a note also encrypts the text that another window or a closed browser tab kept for that note. Before, that text stayed readable in the storage, and Notes wrote it into a readable copy at the next start.
 - Notes: a note that gets a password in another browser tab asks for it here, too. Before, its text stayed on the screen, and what you typed there was lost without a word.
+- Games: two games that end at the same moment in two browser tabs both keep their score and both count in the statistics. Before, the later one replaced the entry of the other.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

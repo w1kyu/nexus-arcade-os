@@ -54,7 +54,7 @@ function generateTurtleLayout() {
     }
   }
   // Wings on left & right
-  pos.push({ x: 2, y: 7, z: 0 }, { x: 4, y: 7, z: 0 }, { x: 24, y: 7, z: 0 }, { x: 26, y: 7, z: 0 });
+  pos.push({ x: 2, y: 7, z: 0 }, { x: 4, y: 7, z: 0 }, { x: 26, y: 7, z: 0 }, { x: 28, y: 7, z: 0 });
   // Layer 1 (z=1): 6x6
   for (let y = 2; y <= 5; y++) {
     for (let x = 5; x <= 10; x++) {

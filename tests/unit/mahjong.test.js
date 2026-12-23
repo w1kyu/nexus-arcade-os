@@ -36,6 +36,15 @@ describe('Mahjong Solitaire Logic & Deal Solvability', () => {
     expect(flowers.length).toBe(4);
   });
 
+  it('no two tiles of a layer overlap', () => {
+    for (const { id, positions } of Object.values(LAYOUTS)) {
+      const overlaps = positions.filter((a, i) =>
+        positions.some((b, j) => j > i && a.z === b.z && Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2),
+      );
+      expect(overlaps, id).toEqual([]);
+    }
+  });
+
   it('validates tile matching rules including seasons and flowers wildcards', () => {
     // Normal suit match
     expect(areTilesMatching({ suit: 'dots', val: 5 }, { suit: 'dots', val: 5 })).toBe(true);

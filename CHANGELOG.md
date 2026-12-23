@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Calendar: in the day and week view, the all-day row stays in line with the days when the event form is open. Before, a long title pushed holidays and events under the wrong day.
 - Calendar: the start and end date in the event form no longer overlap.
 - Calendar: the .ics export breaks long lines as the standard asks for, so that other calendars read long descriptions.
 - Calendar: moving a monthly or yearly event with "all events" puts every one on the same day of its month, also over the end of a month (30 April to 1 May). Before, the others landed on wrong days or were missing.

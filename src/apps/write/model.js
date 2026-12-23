@@ -272,6 +272,22 @@ export function markdownToHtml(markdown) {
   }
 }
 
+const BLOCK_TAGS =
+  'address,article,aside,blockquote,dd,details,div,dl,dt,figcaption,figure,footer,h1,h2,h3,h4,h5,h6,header,hr,li,main,nav,ol,p,pre,section,summary,table,ul';
+
+/**
+ * Text as Markdown: a character that would start formatting gets a backslash, all others stay as they are.
+ * @param {string} text
+ */
+function escapeMarkdown(text) {
+  const escaped = text
+    .replace(/[ \t\r\n]+/g, ' ')
+    .replace(/\\(?=[!-/:-@[-`{-~]|$)/g, '\\\\')
+    .replace(/`|(?<!\s)\*|\*(?!\s)|<(?=[a-z/!?])|&(?=#?\w+;)|(?<=\])\(/gi, '\\$&')
+    .replace(/(?<![\p{L}\p{N}])_(?!\s)|(?<!\s)_(?![\p{L}\p{N}])/gu, '\\_');
+  return text.split('~').length > 2 ? escaped.replace(/~/g, '\\~') : escaped;
+}
+
 /**
  * Convert HTML or a DOM Element to clean Markdown.
  * @param {string | Element} input
@@ -291,145 +307,188 @@ export function htmlToMarkdown(input) {
     container = input;
   }
 
-  /**
-   * Helper to serialize child nodes to Markdown text.
-   * @param {Node} node
-   * @returns {string}
-   */
-  function serializeNode(node) {
-    if (node.nodeType === 3) {
-      // Text node
-      return node.textContent || '';
-    }
+  /** Puts a mark such as ** around text; spaces go outside, where Markdown wants them. */
+  function wrap(/** @type {Element} */ el, /** @type {string} */ mark, /** @type {string} */ tag) {
+    const [, before, text, after] = /** @type {string[]} */ (/^(\s*)([\s\S]*?)(\s*)$/.exec(inlines(el)));
+    if (!text) return before + after;
+    // Markdown does not see a mark between a letter and a punctuation character.
+    const isWord = /[\p{L}\p{N}]/u;
+    const hidden =
+      (!before &&
+        (mark === '_' || !isWord.test(text[0])) &&
+        isWord.test(el.previousSibling?.textContent?.slice(-1) ?? '')) ||
+      (!after && (mark === '_' || !isWord.test(text.slice(-1))) && isWord.test(el.nextSibling?.textContent?.[0] ?? ''));
+    return before + (hidden ? `<${tag}>${text}</${tag}>` : mark + text + mark) + after;
+  }
 
-    if (node.nodeType !== 1) {
-      return '';
-    }
+  const inlines = (/** @type {Node} */ parent) => Array.from(parent.childNodes).map(inline).join('');
+  const titleOf = (/** @type {Element} */ el) =>
+    el.getAttribute('title') ? ` "${el.getAttribute('title')?.replace(/["\\]/g, '\\$&')}"` : '';
+  const target = (/** @type {string} */ url) => (/[\s()]/.test(url) ? `<${url}>` : url);
 
+  /** @param {Node} node @returns {string} */
+  function inline(node) {
+    if (node.nodeType === 3) return escapeMarkdown(node.textContent ?? '');
+    if (node.nodeType !== 1) return '';
     const el = /** @type {HTMLElement} */ (node);
     const tag = el.tagName.toLowerCase();
-
-    // Ignore TOC block in markdown export
-    if (el.classList.contains('nx-write-toc')) {
-      return '';
-    }
-
-    const childMarkdown = Array.from(el.childNodes).map(serializeNode).join('');
-
     switch (tag) {
-      case 'h1':
-        return `# ${childMarkdown.trim()}\n\n`;
-      case 'h2':
-        return `## ${childMarkdown.trim()}\n\n`;
-      case 'h3':
-        return `### ${childMarkdown.trim()}\n\n`;
-      case 'h4':
-        return `#### ${childMarkdown.trim()}\n\n`;
-      case 'h5':
-        return `##### ${childMarkdown.trim()}\n\n`;
-      case 'h6':
-        return `###### ${childMarkdown.trim()}\n\n`;
-      case 'p':
-        return `${childMarkdown.trim()}\n\n`;
-      case 'blockquote':
-        return (
-          childMarkdown
-            .trim()
-            .split('\n')
-            .map((line) => `> ${line}`)
-            .join('\n') + '\n\n'
-        );
-      case 'pre': {
-        const codeText = el.textContent || '';
-        return `\`\`\`\n${codeText.trim()}\n\`\`\`\n\n`;
+      case 'code': {
+        const code = el.textContent ?? '';
+        const ticks = '`'.repeat(Math.max(0, ...(code.match(/`+/g) ?? []).map((run) => run.length)) + 1);
+        const pad = /^`|`$/.test(code) ? ' ' : '';
+        return code && ticks + pad + code + pad + ticks;
       }
-      case 'code':
-        return `\`${childMarkdown}\``;
       case 'strong':
       case 'b':
-        return `**${childMarkdown}**`;
+        return wrap(el, '**', 'strong');
       case 'em':
       case 'i':
-        return `*${childMarkdown}*`;
-      case 'u':
-        return `<u>${childMarkdown}</u>`;
+        return wrap(el, el.querySelector('b, strong') ? '_' : '*', 'em'); // *a **b*** is ambiguous
       case 's':
       case 'del':
       case 'strike':
-        return `~~${childMarkdown}~~`;
+        return wrap(el, '~~', 'del');
+      case 'u':
+      case 'ins':
+      case 'sub':
+      case 'sup':
+      case 'kbd':
+      case 'mark':
+        return `<${tag}>${inlines(el)}</${tag}>`; // Markdown has no sign for these
       case 'a': {
-        const href = el.getAttribute('href') || '';
-        return `[${childMarkdown}](${href})`;
+        const href = el.getAttribute('href');
+        if (href === null) return inlines(el);
+        const isPlainAddress =
+          !el.title &&
+          /^(https?|mailto):/.test(href) &&
+          (el.textContent === href || `mailto:${el.textContent}` === href) &&
+          /^[.,;:!?)]*(\s|$)/.test(el.nextSibling?.textContent ?? '');
+        return isPlainAddress ? (el.textContent ?? '') : `[${inlines(el).trim()}](${target(href)}${titleOf(el)})`;
       }
       case 'img': {
-        const src = el.getAttribute('src') || '';
-        const alt = el.getAttribute('alt') || 'image';
-        return `![${alt}](${src})`;
+        if (el.hasAttribute('width') || el.hasAttribute('height')) return el.outerHTML;
+        const alt = (el.getAttribute('alt') ?? '').replace(/[[\]\\]/g, '\\$&');
+        return `![${alt}](${target(el.getAttribute('src') ?? '')}${titleOf(el)})`;
       }
-      case 'hr':
-        return `---\n\n`;
+      case 'audio':
+      case 'video':
+        return el.outerHTML;
+      case 'input':
+        return /** @type {HTMLInputElement} */ (el).checked ? '[x]' : '[ ]';
       case 'br':
         return '\n';
-      case 'ul': {
-        const items = Array.from(el.children)
-          .map((li) => {
-            const checkbox = li.querySelector('input[type="checkbox"]');
-            if (checkbox) {
-              const checked = /** @type {HTMLInputElement} */ (checkbox).checked ? '[x]' : '[ ]';
-              const text = Array.from(li.childNodes)
-                .filter((n) => n !== checkbox)
-                .map(serializeNode)
-                .join('')
-                .trim();
-              return `- ${checked} ${text}`;
-            }
-            return `- ${Array.from(li.childNodes).map(serializeNode).join('').trim()}`;
-          })
-          .join('\n');
-        return `${items}\n\n`;
-      }
-      case 'ol': {
-        const items = Array.from(el.children)
-          .map((li, idx) => `${idx + 1}. ${Array.from(li.childNodes).map(serializeNode).join('').trim()}`)
-          .join('\n');
-        return `${items}\n\n`;
-      }
-      case 'table': {
-        const rows = Array.from(el.querySelectorAll('tr'));
-        if (rows.length === 0) return '';
-        const matrix = rows.map((tr) =>
-          Array.from(tr.querySelectorAll('th, td')).map((c) =>
-            Array.from(c.childNodes).map(serializeNode).join('').replace(/\|/g, '\\|').trim(),
-          ),
-        );
-        const colCount = Math.max(...matrix.map((r) => r.length));
-        if (colCount === 0) return '';
-
-        const paddedMatrix = matrix.map((row) => {
-          while (row.length < colCount) row.push('');
-          return row;
-        });
-
-        const headerRow = paddedMatrix[0];
-        const headerMd = `| ${headerRow.join(' | ')} |`;
-        const dividerMd = `| ${headerRow.map(() => '---').join(' | ')} |`;
-        const bodyRows = paddedMatrix
-          .slice(1)
-          .map((row) => `| ${row.join(' | ')} |`)
-          .join('\n');
-
-        return `${headerMd}\n${dividerMd}${bodyRows ? '\n' + bodyRows : ''}\n\n`;
-      }
       default:
-        return childMarkdown;
+        return inlines(el);
     }
   }
 
-  return Array.from(container.childNodes)
-    .map(serializeNode)
-    .join('')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  const isBlock = (/** @type {Node} */ node) =>
+    node instanceof Element &&
+    (node.matches(BLOCK_TAGS) || (!node.matches('a[href]') && !!node.querySelector(BLOCK_TAGS)));
+
+  /**
+   * The content of an element: its blocks, and its loose text as paragraphs.
+   * @param {Node} parent
+   * @param {string} [gap]
+   */
+  function blocks(parent, gap = '\n\n') {
+    /** @type {string[]} */
+    const parts = [];
+    let text = '';
+    const flush = () => {
+      const paragraph = text
+        .replace(/ *\n */g, '\n')
+        .replace(/^[ \n]+|[ \n]+$/g, '')
+        // Text that looks like a heading, a list, a quote, a rule or a link definition stays text.
+        .replace(/^(?=(?:[-+*]|#{1,6})(?:\s|$)|>|(?:=+|-+)$|\[[^\]^][^\]]*\]:)/gm, '\\')
+        .replace(/^(\d{1,9})(?=[.)](?:\s|$))/gm, '$1\\');
+      if (paragraph) parts.push(paragraph);
+      text = '';
+    };
+    for (const node of parent.childNodes) {
+      if (!isBlock(node)) {
+        text += inline(node);
+        continue;
+      }
+      flush();
+      const markdown = block(/** @type {HTMLElement} */ (node));
+      if (markdown) parts.push(markdown);
+    }
+    flush();
+    return parts.join(gap);
+  }
+
+  const oneLine = (/** @type {Element} */ el) => blocks(el).replace(/\n+/g, '<br>');
+
+  /** @param {HTMLElement} el @returns {string} */
+  function list(el) {
+    let number = Number(el.getAttribute('start') ?? 1);
+    /** @type {string[]} */
+    const items = [];
+    let isLoose = false;
+    for (const child of el.children) {
+      const isItem = child.matches('li');
+      const marker = el.matches('ol') ? `${isItem ? number++ : number - 1}. ` : '- ';
+      const loose = !!child.querySelector(':scope > p, :scope > hr, :scope > table');
+      isLoose ||= loose;
+      const body = (isItem ? blocks(child, loose ? '\n\n' : '\n') : block(/** @type {HTMLElement} */ (child)))
+        .replace(/^(\[[ x]\])\s*/, '$1 ')
+        .replace(/\n(?!\n)/g, `\n${' '.repeat(marker.length)}`);
+      // A list directly in a list belongs to the item before it.
+      items.push(isItem || !items.length ? (marker + body).trimEnd() : ' '.repeat(marker.length) + body);
+    }
+    return items.join(isLoose ? '\n\n' : '\n');
+  }
+
+  /** @param {HTMLTableElement} el */
+  function table(el) {
+    const matrix = Array.from(el.rows, (tr) => Array.from(tr.cells, (cell) => oneLine(cell).replace(/\|/g, '\\|')));
+    const colCount = Math.max(0, ...matrix.map((row) => row.length));
+    if (colCount === 0) return '';
+    const line = (/** @type {string[]} */ row) =>
+      `| ${Array.from({ length: colCount }, (_, i) => row[i] ?? '').join(' | ')} |`;
+    const divider = Array.from({ length: colCount }, (_, i) => {
+      const cell = el.rows[0].cells[i];
+      const align = cell?.getAttribute('align') || cell?.style.textAlign;
+      return { left: ':---', center: ':---:', right: '---:' }[align ?? ''] ?? '---';
+    });
+    const caption = el.caption ? `${blocks(el.caption)}\n\n` : '';
+    return caption + [line(matrix[0]), line(divider), ...matrix.slice(1).map(line)].join('\n');
+  }
+
+  /** @param {HTMLElement} el @returns {string} */
+  function block(el) {
+    // Ignore TOC block in markdown export
+    if (el.classList.contains('nx-write-toc')) return '';
+    const tag = el.tagName.toLowerCase();
+    if (/^h[1-6]$/.test(tag)) return `${'#'.repeat(Number(tag[1]))} ${oneLine(el)}`.trimEnd();
+    switch (tag) {
+      case 'blockquote':
+        return blocks(el).replace(/^(?=(.?))/gm, (_, next) => (next ? '> ' : '>'));
+      case 'pre': {
+        const code = htmlToText(el).replace(/\n$/, '');
+        const language = /language-(\S+)/.exec(el.querySelector('code')?.className ?? '')?.[1] ?? '';
+        const fence = '`'.repeat(Math.max(2, ...(code.match(/`{3,}/g) ?? []).map((run) => run.length)) + 1);
+        return `${fence}${language}\n${code}\n${fence}`;
+      }
+      case 'hr':
+        return '---';
+      case 'ul':
+      case 'ol':
+        return list(el);
+      case 'table':
+        return table(/** @type {HTMLTableElement} */ (el));
+      case 'details':
+        return `<details${el.hasAttribute('open') ? ' open' : ''}>\n${blocks(el)}\n\n</details>`;
+      case 'summary':
+        return el.outerHTML; // Markdown signs are plain text in here
+      default:
+        return blocks(el);
+    }
+  }
+
+  return blocks(container);
 }
 
 /**

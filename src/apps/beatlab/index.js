@@ -151,7 +151,7 @@ export async function mount(container, ctx, args = {}) {
   topbar.append(
     h(
       'div',
-      { style: 'display: flex; gap: 12px; align-items: center;' },
+      { style: 'display: flex; flex-wrap: wrap; gap: 12px; align-items: center;' },
       btnPlay,
       bpmSlider,
       bpmLabel,
@@ -160,7 +160,7 @@ export async function mount(container, ctx, args = {}) {
     ),
     h(
       'div',
-      { style: 'display: flex; gap: 8px; align-items: center;' },
+      { style: 'display: flex; flex-wrap: wrap; gap: 8px; align-items: center;' },
       patternSelect,
       presetSelect,
       btnSaveProject,

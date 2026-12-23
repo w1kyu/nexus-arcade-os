@@ -15,6 +15,7 @@
 /* Header */
 .nx-whiteboard-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   padding: 6px 14px;
@@ -46,6 +47,7 @@
 
 .nx-whiteboard-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
@@ -72,6 +74,7 @@
 
 .nx-whiteboard-toolbar-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
 }
@@ -79,6 +82,7 @@
 /* Property bar */
 .nx-whiteboard-props {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 4px 14px;

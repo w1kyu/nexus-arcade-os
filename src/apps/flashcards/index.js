@@ -272,7 +272,7 @@ export async function mount(container, ctx, args = {}) {
       ),
       h(
         'div',
-        { style: { display: 'flex', gap: '8px' } },
+        { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
         button({
           label: t('studyNow'),
           icon: 'play',
@@ -391,7 +391,7 @@ export async function mount(container, ctx, args = {}) {
       h('strong', { text: `${t('study')}: ${progressText}` }),
       h(
         'div',
-        { style: { display: 'flex', gap: '8px' } },
+        { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
         lastUndo
           ? button({
               label: t('undo'),

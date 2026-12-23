@@ -110,7 +110,7 @@ export async function mount(root, ctx, args = {}) {
     ),
     h(
       'div',
-      { style: { display: 'flex', gap: '8px' } },
+      { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
       button({
         label: ctx.i18n.t('newBookmark'),
         icon: 'plus',

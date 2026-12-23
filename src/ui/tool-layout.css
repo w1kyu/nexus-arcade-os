@@ -63,6 +63,7 @@
 
 .nx-tool-pane-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   padding: 6px 10px;
@@ -90,6 +91,7 @@
 
 .nx-tool-pane-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }

@@ -123,7 +123,13 @@ export async function mount(hostElement, ctx, args = {}) {
 
   header.append(
     titleEl,
-    h('div', { style: 'display: flex; gap: 8px; align-items: center;' }, searchInput, scanBtn, importBtn),
+    h(
+      'div',
+      { style: 'display: flex; flex-wrap: wrap; gap: 8px; align-items: center;' },
+      searchInput,
+      scanBtn,
+      importBtn,
+    ),
   );
 
   const contentArea = h('div', { style: 'flex: 1; overflow-y: auto; display: flex; flex-direction: column;' });

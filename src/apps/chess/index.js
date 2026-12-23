@@ -237,13 +237,11 @@ export async function mount(container, ctx, args) {
 
   function undoMove() {
     if (thinking || viewPly !== -1) return;
-    if (mode === 'ai') {
-      // Undo both AI and human moves, but only the human one after it ended the game
-      game.undo();
-      if (game.pos.turn === BLACK) game.undo();
-    } else {
-      game.undo();
-    }
+    clearTimeout(puzzleTimer);
+    game.undo();
+    // Undo both moves, but only the player's one after it ended the game or before the puzzle's reply
+    if (mode !== 'local' && game.pos.turn === BLACK) game.undo();
+    if (mode === 'puzzle') puzzleStep = game.moves.length;
     selectedSq = -1;
     legalTargets = [];
     renderBoard();
@@ -346,7 +344,8 @@ export async function mount(container, ctx, args) {
 
   function handleMoveAttempt(from, to) {
     const pos = game.pos;
-    const moves = pos.legalMoves().filter((m) => m.from === from && m.to === to);
+    const isReply = mode === 'puzzle' && pos.turn === BLACK; // the puzzle plays Black itself
+    const moves = isReply ? [] : pos.legalMoves().filter((m) => m.from === from && m.to === to);
     if (!moves.length) {
       selectedSq = -1;
       legalTargets = [];

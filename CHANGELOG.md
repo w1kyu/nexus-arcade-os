@@ -235,6 +235,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - AI: flashcards that the assistant creates are in Flashcards, in the deck with that name, also in an open window. Before, the assistant said "created" and nothing was saved.
 - AI: the assistant writes, extends and finds notes in the folder of the Notes app, "Index Notes" reads that folder, and today's tasks are the open ones that are due. Before, new notes did not appear in Notes, the search and the index found none, and the assistant always said that there are no tasks.
 - AI: the assistant shows a tool as done only if it worked. Wrong or missing arguments (such as the date "tomorrow"), an unknown app and a refused action are shown as such, each tool call has its own card, a double click runs it once, and theme and wallpaper really change. Before, a failed action got the green check. `wallpaper` in the Terminal refuses names that do not exist.
+- Battleships: the button in a battle is called "New Game" and asks before it ends the battle. Before, it was called "Randomize Fleet" and ended the battle at once.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

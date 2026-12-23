@@ -187,6 +187,22 @@ describe('Nonogram', () => {
   });
 });
 
+it('Battleships asks before it ends a battle', async () => {
+  await system.lifecycle.launch('nexus.battleships');
+  const button = (id) => document.querySelector(`[data-testid="bs-${id}"]`);
+  button('random').click();
+  button('ready').click();
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal('confirm', confirm);
+  button('new').click();
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+  await wait(0);
+  expect(button('new').hidden).toBe(false);
+  confirm.mockReturnValue(true);
+  button('new').click();
+  await vi.waitFor(() => expect(button('new').hidden).toBe(true));
+});
+
 describe('games stop while their window is minimized', () => {
   it.each(['runner', 'racer', 'griddefense', 'bubbles'])('%s: no frames', async (name) => {
     const id = await system.lifecycle.launch(`nexus.${name}`);

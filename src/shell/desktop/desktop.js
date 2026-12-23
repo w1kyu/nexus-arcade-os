@@ -4,7 +4,7 @@
 // or Enter), rename (F2), delete to trash (Delete), copy/cut/paste, drop files from the real OS,
 // arrow-key navigation, and a context menu for the desktop and for icons.
 import { entriesFromDataTransfer, importEntries } from '../../services/vfs/transfer.js';
-import { capturePointer, h, icon } from '../../ui/dom.js';
+import { capturePointer, h, icon, released } from '../../ui/dom.js';
 import { draggedPaths, fileIconName, PATHS_MIME, SHORTCUT_EXT } from '../../ui/file-icons.js';
 import { attachContextMenu } from '../../ui/menu.js';
 import { appIcon } from '../app-icon.js';
@@ -74,14 +74,21 @@ export function createDesktop(shell) {
     if (outdated()) return renaming ? undefined : drawing;
     for (const name of Object.keys(positions)) if (!nodes.some((n) => n.name === name)) delete positions[name];
     const taken = new Set();
-    for (const { name } of nodes) {
-      if (!positions[name] || taken.has(key(positions[name]))) positions[name] = freeCell(taken);
+    const isNew = (/** @type {{ name: string }} */ { name }) => {
+      if (!positions[name] || taken.has(key(positions[name]))) return true;
+      taken.add(key(positions[name]));
+      return false;
+    };
+    // The icons that have a place keep it, also when a new file comes before them in the list.
+    for (const { name } of nodes.filter(isNew)) {
+      positions[name] = freeCell(taken);
       taken.add(key(positions[name]));
     }
     /** @type {string[]} */
     const urls = [];
     const next = new Map();
     for (const node of nodes) next.set(node.path, { el: await iconElement(node, urls), node });
+    await released(grid); // a click, a drag or a box selection runs
     if (outdated()) {
       urls.forEach((u) => URL.revokeObjectURL(u));
       return renaming ? undefined : drawing;

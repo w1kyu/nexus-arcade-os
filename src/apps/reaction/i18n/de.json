@@ -34,6 +34,41 @@
     "percentile": "Perzentil",
     "tier": "Bewertung",
     "playAgain": "Noch einmal",
-    "menu": "Alle Tests"
+    "menu": "Alle Tests",
+    "aim": "{ms} ms ({accuracy} % Treffer)",
+    "digits": "{digits} Ziffern",
+    "top": "{percentile} (Top {top} %)"
+  },
+  "play": {
+    "wait": "Warte auf Grün …",
+    "round": "Runde {round} von {rounds}",
+    "click": "KLICK!",
+    "tooSoon": "Zu früh!",
+    "tooSoonHint": "Du hast geklickt, bevor der Bildschirm grün war.",
+    "nextRound": "Klicke oder drücke die Leertaste für Runde {round}",
+    "level": "Level {level}",
+    "levelLives": "Level {level} — Leben: {lives}",
+    "whatNumber": "Wie lautete die Zahl?",
+    "submit": "Bestätigen",
+    "press": {
+      "left": "Drücke die linke Pfeiltaste",
+      "right": "Drücke die rechte Pfeiltaste",
+      "up": "Drücke die Pfeiltaste nach oben",
+      "down": "Drücke die Pfeiltaste nach unten"
+    }
+  },
+  "tiers": {
+    "godlike": "Gottgleich (Top 1 %)",
+    "master": "Meister (Top 15 %)",
+    "aboveAverage": "Überdurchschnittlich",
+    "typical": "Typisch",
+    "developing": "Ausbaufähig",
+    "sharpshooter": "Scharfschütze (Top 5 %)",
+    "marksman": "Guter Schütze (Top 20 %)",
+    "average": "Durchschnittlich",
+    "grandmaster": "Großmeister (Top 1 %)",
+    "superior": "Überlegen (Top 10 %)",
+    "eidetic": "Eidetisch (Top 1 %)",
+    "excellent": "Ausgezeichnet (Top 15 %)"
   }
 }

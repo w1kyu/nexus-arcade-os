@@ -463,7 +463,7 @@ it('Reaction: the number memory test takes the answer', async () => {
   try {
     const done = vi.fn();
     const box = document.createElement('div');
-    runNumberMemory(box, /** @type {any} */ ({ play: () => {} }), done);
+    runNumberMemory(box, /** @type {any} */ ({ play: () => {} }), done, (key) => key);
     vi.advanceTimersByTime(5000);
     /** @type {HTMLInputElement} */ (box.querySelector('input')).value = 'wrong';
     box.querySelector('button')?.click();

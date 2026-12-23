@@ -34,6 +34,41 @@
     "percentile": "Percentile",
     "tier": "Rating",
     "playAgain": "Try Again",
-    "menu": "All Tests"
+    "menu": "All Tests",
+    "aim": "{ms} ms ({accuracy}% Acc)",
+    "digits": "{digits} Digits",
+    "top": "{percentile} (top {top}%)"
+  },
+  "play": {
+    "wait": "Wait for Green…",
+    "round": "Round {round} of {rounds}",
+    "click": "CLICK!",
+    "tooSoon": "Too Soon!",
+    "tooSoonHint": "You clicked before the screen turned green.",
+    "nextRound": "Click or press Space for round {round}",
+    "level": "Level {level}",
+    "levelLives": "Level {level} — Lives: {lives}",
+    "whatNumber": "What was the number?",
+    "submit": "Submit",
+    "press": {
+      "left": "Press Arrow Key: LEFT",
+      "right": "Press Arrow Key: RIGHT",
+      "up": "Press Arrow Key: UP",
+      "down": "Press Arrow Key: DOWN"
+    }
+  },
+  "tiers": {
+    "godlike": "Godlike (Top 1%)",
+    "master": "Master (Top 15%)",
+    "aboveAverage": "Above Average",
+    "typical": "Typical",
+    "developing": "Developing",
+    "sharpshooter": "Sharpshooter (Top 5%)",
+    "marksman": "Marksman (Top 20%)",
+    "average": "Average",
+    "grandmaster": "Grandmaster (Top 1%)",
+    "superior": "Superior (Top 10%)",
+    "eidetic": "Eidetic (Top 1%)",
+    "excellent": "Excellent (Top 15%)"
   }
 }

@@ -68,46 +68,66 @@ export async function mount(container, ctx) {
     viewWrap.innerHTML = '';
 
     if (testId === 'classic') {
-      stopTest = runClassicTest(viewWrap, audio, async ({ average }) => {
-        scores.unlockAchievement('reaction_first_test');
-        if (average < 200) scores.unlockAchievement('reaction_sub_200');
-        await scores.submitScore(average, 'classic');
-        renderResult('classic', `${average} ms`, average);
-      });
+      stopTest = runClassicTest(
+        viewWrap,
+        audio,
+        async ({ average }) => {
+          scores.unlockAchievement('reaction_first_test');
+          if (average < 200) scores.unlockAchievement('reaction_sub_200');
+          await scores.submitScore(average, 'classic');
+          renderResult('classic', `${average} ms`, average);
+        },
+        t,
+      );
     } else if (testId === 'aim') {
       runAimTrainer(viewWrap, audio, async ({ msPerTarget, accuracy }) => {
         scores.unlockAchievement('reaction_first_test');
         if (accuracy >= 95) scores.unlockAchievement('reaction_aim_master');
         await scores.submitScore(msPerTarget, 'aim');
-        renderResult('aim', `${msPerTarget} ms (${accuracy}% Acc)`, msPerTarget);
+        renderResult('aim', t('results.aim', { ms: msPerTarget, accuracy }), msPerTarget);
       });
     } else if (testId === 'sequence') {
-      runSequenceMemory(viewWrap, audio, async (level) => {
-        scores.unlockAchievement('reaction_first_test');
-        if (level >= 10) scores.unlockAchievement('reaction_sequence_10');
-        await scores.submitScore(level, 'sequence');
-        renderResult('sequence', `Level ${level}`, level);
-      });
+      runSequenceMemory(
+        viewWrap,
+        audio,
+        async (level) => {
+          scores.unlockAchievement('reaction_first_test');
+          if (level >= 10) scores.unlockAchievement('reaction_sequence_10');
+          await scores.submitScore(level, 'sequence');
+          renderResult('sequence', t('play.level', { level }), level);
+        },
+        t,
+      );
     } else if (testId === 'number') {
-      runNumberMemory(viewWrap, audio, async (digits) => {
-        scores.unlockAchievement('reaction_first_test');
-        if (digits >= 8) scores.unlockAchievement('reaction_number_8');
-        await scores.submitScore(digits, 'number');
-        renderResult('number', `${digits} Digits`, digits);
-      });
+      runNumberMemory(
+        viewWrap,
+        audio,
+        async (digits) => {
+          scores.unlockAchievement('reaction_first_test');
+          if (digits >= 8) scores.unlockAchievement('reaction_number_8');
+          await scores.submitScore(digits, 'number');
+          renderResult('number', t('results.digits', { digits }), digits);
+        },
+        t,
+      );
     } else if (testId === 'visual') {
-      runVisualMemory(viewWrap, audio, async (level) => {
-        scores.unlockAchievement('reaction_first_test');
-        await scores.submitScore(level, 'visual');
-        renderResult('visual', `Level ${level}`, level);
-      });
+      runVisualMemory(
+        viewWrap,
+        audio,
+        async (level) => {
+          scores.unlockAchievement('reaction_first_test');
+          await scores.submitScore(level, 'visual');
+          renderResult('visual', t('play.level', { level }), level);
+        },
+        t,
+      );
     } else if (testId === 'choice') {
       const onComplete = async ({ average }) => {
         scores.unlockAchievement('reaction_first_test');
         await scores.submitScore(average, 'choice');
         renderResult('choice', `${average} ms`, average);
       };
-      stopTest = runChoiceReaction(viewWrap, audio, onComplete, ctx.i18n.locale);
+      stopTest = runChoiceReaction(viewWrap, audio, onComplete, t, ctx.i18n.locale);
     }
   }
 
@@ -130,9 +150,9 @@ export async function mount(container, ctx) {
         <div class="nx-game-score-label">${t(`tests.${testId}.name`).toUpperCase()}</div>
         <div class="nx-game-score-num">${scoreDisplay}</div>
         <div class="nx-game-badge" style="color: #00f0ff; font-size: 15px; font-weight: bold;">
-          ${t('results.percentile')}: Top ${100 - percentile}% (${percentile}th)
+          ${t('results.percentile')}: ${t('results.top', { percentile, top: 100 - percentile })}
         </div>
-        <div class="nx-game-xp-badge">${tier}</div>
+        <div class="nx-game-xp-badge">${t(`tiers.${tier}`)}</div>
       </div>
       <div class="nx-game-modal-actions">
         <button class="nx-game-btn nx-btn-primary nx-btn-retry">${t('results.playAgain')}</button>

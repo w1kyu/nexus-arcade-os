@@ -8,5 +8,28 @@
     "editor": "Level editor",
     "controls": "Controls: Left/Right Arrows or Mouse to steer paddle, Space to launch/fire laser, ESC or P to Pause",
     "levelSelect": "Start Level"
+  },
+  "editor": {
+    "title": "Breakout Level Editor",
+    "back": "Back",
+    "testPlay": "Test Play",
+    "save": "Save VFS",
+    "load": "Load VFS",
+    "clear": "Clear",
+    "blocks": {
+      "empty": "Empty",
+      "normal": "Normal",
+      "multiHit": "Multi-Hit",
+      "heavy": "Heavy",
+      "metal": "Metal",
+      "explosive": "Explosive",
+      "powerUp": "Power-Up"
+    },
+    "saved": "Saved to {path}",
+    "savedLocally": "Level saved locally!",
+    "saveFailed": "Save failed: {error}",
+    "loaded": "Level loaded successfully!",
+    "noLevel": "No custom level saved yet",
+    "loadFailed": "Load failed: {error}"
   }
 }

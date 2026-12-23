@@ -11,6 +11,7 @@ import {
   createFreeCell,
   createKlondike,
   createSpider,
+  isFreeCellRun,
   maxFreeCellMove,
 } from './games.js';
 import './styles.css';
@@ -381,8 +382,9 @@ export async function mount(container, ctx) {
       const pack = game.stock.pop();
       for (let c = 0; c < 10; c++) {
         game.tableau[c].push(pack[c]);
-        checkSpiderRun(game.tableau[c]);
+        if (checkSpiderRun(game.tableau[c])) game.completedSuits++;
       }
+      selected = null; // a dealt card now lies on the selected run
       audio.play('laser');
       render();
     };
@@ -432,7 +434,11 @@ export async function mount(container, ctx) {
 
   function handleFoundationClick(f) {
     if (!game.foundations[f].length) return;
-    if (selected?.source === 'foundation' && selected.index === f) selected = null;
+    if (selected && selected.source !== 'foundation') {
+      handleFoundationTargetClick(f);
+      return;
+    }
+    if (selected?.index === f) selected = null;
     else selected = { source: 'foundation', index: f };
     render();
   }
@@ -562,9 +568,8 @@ export async function mount(container, ctx) {
     if (!selected) return;
     if (game.freecells[fcIdx]) return; // Occupied
 
-    let card;
     if (selected.source === 'freecell') {
-      card = game.freecells[selected.index];
+      const card = game.freecells[selected.index];
       saveSnapshot();
       moves++;
       statMoves.set(moves);
@@ -574,11 +579,10 @@ export async function mount(container, ctx) {
     } else if (selected.source === 'tableau') {
       const col = game.tableau[selected.index];
       if (selected.cardIdx === col.length - 1) {
-        card = col.pop();
         saveSnapshot();
         moves++;
         statMoves.set(moves);
-        game.freecells[fcIdx] = card;
+        game.freecells[fcIdx] = col.pop();
         audio.play('laser');
       }
     }
@@ -616,7 +620,7 @@ export async function mount(container, ctx) {
       const emptyCols = game.tableau.filter((c) => c.length === 0).length;
       const maxMove = maxFreeCellMove(emptyCells, emptyCols, destCol.length === 0);
 
-      if (movingStack.length <= maxMove && canFreeCellTableau(movingStack[0], destCol)) {
+      if (movingStack.length <= maxMove && isFreeCellRun(movingStack) && canFreeCellTableau(movingStack[0], destCol)) {
         saveSnapshot();
         moves++;
         statMoves.set(moves);

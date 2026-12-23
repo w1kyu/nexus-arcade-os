@@ -71,7 +71,7 @@ describe('desktop icons', () => {
       sys.bus.emit('session:positions-changed', { remote: true, positions: { ...session.data.desktopPositions } });
     /** @type {(nodes: any) => void} */
     let answer = () => {};
-    const old = await list();
+    const old = [...(await list()), { name: 'gone.txt', path: `${DIR}/gone.txt`, type: 'file', mime: '', size: 0 }];
     sys.vfs.list = () => new Promise((resolve) => (answer = resolve));
     redraw();
     sys.vfs.list = list;
@@ -81,5 +81,6 @@ describe('desktop icons', () => {
     answer(old);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(icon('new.txt')).toBeTruthy();
+    expect(Object.keys(session.data.desktopPositions)).toEqual(['a.txt', 'b.txt', 'new.txt']);
   });
 });

@@ -69,24 +69,27 @@ export function createDesktop(shell) {
     if (renaming) return;
     const mine = ++renders;
     const nodes = await sys.vfs.list(dir, { hidden: false }).catch(() => []);
+    // An older draw does not know the newest files and positions: it waits for the newest one instead.
+    const outdated = () => renaming || mine !== renders;
+    if (outdated()) return renaming ? undefined : drawing;
+    for (const name of Object.keys(positions)) if (!nodes.some((n) => n.name === name)) delete positions[name];
+    const taken = new Set();
+    for (const { name } of nodes) {
+      if (!positions[name] || taken.has(key(positions[name]))) positions[name] = freeCell(taken);
+      taken.add(key(positions[name]));
+    }
     /** @type {string[]} */
     const urls = [];
-    const taken = new Set();
     const next = new Map();
-    for (const node of nodes) {
-      let pos = positions[node.name];
-      if (!pos || taken.has(key(pos))) pos = positions[node.name] = freeCell(taken);
-      taken.add(key(pos));
-      next.set(node.path, { el: await iconElement(node, pos, urls), node });
-    }
-    // An older render does not know the newest files and positions: it waits for the newest one instead.
-    if (renaming || mine !== renders) {
+    for (const node of nodes) next.set(node.path, { el: await iconElement(node, urls), node });
+    if (outdated()) {
       urls.forEach((u) => URL.revokeObjectURL(u));
       return renaming ? undefined : drawing;
     }
+    // Moved while the icons were made: they go where they are now.
+    for (const { el, node } of next.values()) place(el, positions[node.name]);
     thumbUrls.forEach((u) => URL.revokeObjectURL(u));
     thumbUrls = urls;
-    for (const name of Object.keys(positions)) if (!nodes.some((n) => n.name === name)) delete positions[name];
     icons = next;
     selected = new Set([...selected].filter((p) => icons.has(p)));
     grid.replaceChildren(...[...icons.values()].map((i) => i.el));
@@ -96,10 +99,9 @@ export function createDesktop(shell) {
 
   /**
    * @param {import('../../services/vfs/vfs.js').VfsNode} node
-   * @param {{ col: number, row: number }} pos
    * @param {string[]} urls gets the object URLs of the thumbnails
    */
-  async function iconElement(node, pos, urls) {
+  async function iconElement(node, urls) {
     let visual;
     if (node.name.endsWith(SHORTCUT_EXT)) {
       const target = await readShortcut(node.path);
@@ -131,7 +133,6 @@ export function createDesktop(shell) {
       visual,
       h('span', { class: 'nx-desk-label', text: label }),
     );
-    place(el, pos);
     return el;
   }
 

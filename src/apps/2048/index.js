@@ -151,9 +151,10 @@ export async function mount(container, ctx) {
     // Check game over
     if (isGameOver(board)) {
       audio.play('gameover');
+      const finished = board;
       await scores.submitScore(score, String(boardSize));
       setTimeout(() => {
-        alert(t('ui.gameOver'));
+        if (board === finished) alert(t('ui.gameOver'));
       }, 300);
     }
   }

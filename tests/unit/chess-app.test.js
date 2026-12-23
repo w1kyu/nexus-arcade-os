@@ -88,6 +88,17 @@ describe('Chess against the computer', () => {
   });
 });
 
+it('a Chess puzzle that was left does not come back', async () => {
+  button('Puzzles').click();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  move('h5', 'f7'); // solves the first puzzle; the next one comes after a moment
+  button('Local 2P').click();
+  move('e2', 'e4');
+  vi.advanceTimersByTime(2000);
+  vi.useRealTimers();
+  expect(moves()).toEqual(['e4']);
+});
+
 it('Chess for two on one device is not ranked', async () => {
   button('Local 2P').click();
   importPgn('1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6');

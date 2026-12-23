@@ -240,6 +240,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Sudoku: H opens one hint, and Close or Escape closes it without the solution. Escape also closes the pause menu of Sudoku and Minesweeper. Before, H and Escape put more and more dialogs on top, and a hint had only "Apply Solution".
 - Ultimate Tic-Tac-Toe: New Game directly after the last move starts a clean game. Before, the result of the old game came up over the new one.
 - Match-3: a restart or a new level directly after a swap starts with a clean board. Before, the old swap changed two gems of the new board, or it scored points there.
+- Chess puzzles, Solitaire, Breakout, Neon Pong and 2048: a timer of the old game no longer changes the new one.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

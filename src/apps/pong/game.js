@@ -349,7 +349,8 @@ export class PongGame {
 
     if (type === 'extend') {
       paddle.h = PADDLE_BASE_HEIGHT * 1.45;
-      setTimeout(() => {
+      clearTimeout(paddle.extendTimer);
+      paddle.extendTimer = setTimeout(() => {
         paddle.h = PADDLE_BASE_HEIGHT;
       }, 10000);
     } else if (type === 'multiball') {
@@ -392,7 +393,7 @@ export class PongGame {
     if (this.scoreP1 >= WINNING_SCORE || this.scoreP2 >= WINNING_SCORE) {
       this._triggerMatchOver(this.scoreP1 >= WINNING_SCORE);
     } else {
-      setTimeout(() => {
+      this.serveTimer = setTimeout(() => {
         if (!this.gameOver) this._serveBall(scorer === 1 ? 2 : 1);
       }, 800);
     }
@@ -458,6 +459,7 @@ export class PongGame {
 
   restart() {
     this.loop.stop();
+    this._clearTimers();
     this.scoreP1 = 0;
     this.scoreP2 = 0;
     this.rally = 0;
@@ -465,10 +467,17 @@ export class PongGame {
     this.gameOver = false;
     this.isPaused = false;
     this.powerUps = [];
-    this.p1.y = (ARENA_HEIGHT - PADDLE_BASE_HEIGHT) / 2;
-    this.p2.y = (ARENA_HEIGHT - PADDLE_BASE_HEIGHT) / 2;
+    for (const paddle of [this.p1, this.p2]) {
+      Object.assign(paddle, { y: (ARENA_HEIGHT - PADDLE_BASE_HEIGHT) / 2, h: PADDLE_BASE_HEIGHT, hasShield: false });
+    }
     this._serveBall(1);
     this.loop.start();
+  }
+
+  _clearTimers() {
+    clearTimeout(this.serveTimer);
+    clearTimeout(this.p1.extendTimer);
+    clearTimeout(this.p2.extendTimer);
   }
 
   render() {
@@ -584,6 +593,7 @@ export class PongGame {
 
   dispose() {
     this.loop.dispose();
+    this._clearTimers();
     this.input.dispose();
   }
 }

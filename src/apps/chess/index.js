@@ -77,6 +77,9 @@ export async function mount(container, ctx, args) {
   let solvedPuzzles = new Set();
   let currentPuzzleIndex = 0;
   let puzzleStep = 0;
+  /** @type {ReturnType<typeof setTimeout> | undefined} The opponent's reply or the next puzzle */
+  let puzzleTimer;
+  shell.onDispose(() => clearTimeout(puzzleTimer));
 
   /** @type {Worker | null} */
   let worker = null;
@@ -202,6 +205,7 @@ export async function mount(container, ctx, args) {
   }
 
   function newGame() {
+    clearTimeout(puzzleTimer);
     thinking = false;
     selectedSq = -1;
     legalTargets = [];
@@ -219,6 +223,7 @@ export async function mount(container, ctx, args) {
   function loadPuzzle(index) {
     const p = CHESS_PUZZLES[index];
     if (!p) return;
+    clearTimeout(puzzleTimer);
     puzzleStep = 0;
     game = new Game(p.fen);
     viewPly = -1;
@@ -401,14 +406,14 @@ export async function mount(container, ctx, args) {
           if (solvedPuzzles.size >= 5) {
             ctx.achievements?.unlock('chess_puzzle_master');
           }
-          setTimeout(() => {
+          puzzleTimer = setTimeout(() => {
             currentPuzzleIndex = (currentPuzzleIndex + 1) % CHESS_PUZZLES.length;
             puzzleSelect.value = String(currentPuzzleIndex);
             loadPuzzle(currentPuzzleIndex);
           }, 1400);
         } else {
           // Play opponent response
-          setTimeout(() => {
+          puzzleTimer = setTimeout(() => {
             const replySan = p.moves[puzzleStep];
             game.playText(replySan);
             puzzleStep++;

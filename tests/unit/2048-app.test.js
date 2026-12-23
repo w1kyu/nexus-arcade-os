@@ -4,6 +4,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 
+const over = vi.hoisted(() => ({ value: false }));
+vi.mock('../../src/apps/2048/logic.js', async (original) => {
+  const logic = /** @type {any} */ (await original());
+  return { ...logic, isGameOver: (board) => over.value || logic.isGameOver(board) };
+});
+
 let system;
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -44,5 +50,29 @@ describe('2048 window', () => {
     }
     expect(merged).toBe(true);
     await vi.waitFor(() => expect(unlocked).toContain('2048_first_merge'));
+  });
+
+  it.each([
+    ['says that the game is over', false, 1],
+    ['does not say that a new game is over', true, 0],
+  ])('%s', { timeout: 20000 }, async (_name, restart, alerts) => {
+    stubBrowserGaps();
+    const alert = vi.fn();
+    vi.stubGlobal('alert', alert);
+    ({ system } = await bootAllApps());
+    await system.lifecycle.launch('nexus.2048');
+    const app = await vi.waitFor(() => {
+      const el = document.querySelector('.nx-2048-app');
+      expect(el?.querySelector('.nx-2048-cell')).toBeTruthy();
+      return /** @type {HTMLElement} */ (el);
+    });
+    over.value = true;
+    for (const code of ['ArrowLeft', 'ArrowUp', 'ArrowRight']) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
+    }
+    over.value = false;
+    if (restart) [...app.querySelectorAll('button')].at(-1).click();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(Math.min(alert.mock.calls.length, 1)).toBe(alerts);
   });
 });

@@ -3,6 +3,7 @@
 // multiple calendars; pointer drag-to-create / drag-to-move / drag-edge-to-resize;
 // recurring events with single-instance & this-and-following exceptions;
 // overlays for Tasks, Timetable, and German public holidays; RFC 5545 .ics import/export.
+import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, iconButton, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { joinPath } from '../../ui/paths.js';
@@ -12,7 +13,6 @@ import {
   computeGermanHolidays,
   deleteRecurringOccurrence,
   expandEventsInRange,
-  formatLocalDate,
   getISOWeekNumber,
   parseEventQuickAdd,
   parseICS,

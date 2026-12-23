@@ -1,5 +1,6 @@
 // @ts-check
 // Focus / Pomodoro state machine and session statistics model.
+import { formatLocalDate } from '../../ui/dates.js';
 
 /**
  * @typedef {'work' | 'shortBreak' | 'longBreak'} FocusPhase
@@ -30,18 +31,6 @@
  * @property {number} completedAt    // epoch ms
  * @property {string} date           // local YYYY-MM-DD
  */
-
-/**
- * Formats a Date as local `YYYY-MM-DD`.
- * @param {Date} d
- * @returns {string}
- */
-export function formatLocalDate(d) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 
 /**
  * Formats seconds as `MM:SS`.

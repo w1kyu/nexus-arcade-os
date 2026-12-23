@@ -1,7 +1,7 @@
 // @ts-check
 // Desktop widget for Nexus Tasks: "Today's tasks" with live completion checkboxes.
+import { formatLocalDate } from '../../ui/dates.js';
 import { h, icon, replace } from '../../ui/dom.js';
-import { formatLocalDate } from './model.js';
 
 /**
  * @param {HTMLElement} container

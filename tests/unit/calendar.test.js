@@ -1,12 +1,12 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
+import { formatLocalDate } from '../../src/ui/dates.js';
 import {
   applyRecurringEdit,
   computeEasterSunday,
   computeGermanHolidays,
   deleteRecurringOccurrence,
   expandEventsInRange,
-  formatLocalDate,
   parseEventQuickAdd,
   parseICS,
   serializeICS,

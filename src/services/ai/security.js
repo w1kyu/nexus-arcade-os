@@ -43,6 +43,14 @@ export async function getDeviceKey(store) {
 }
 
 /**
+ * @param {string | undefined} apiKey
+ * @returns {apiKey is string}
+ */
+export function isPlainKey(apiKey) {
+  return Boolean(apiKey) && !/^(enc|b64):/.test(/** @type {string} */ (apiKey));
+}
+
+/**
  * Encrypts an API key string for storage at rest.
  * @param {string} text
  * @param {CryptoKey | null} [key]

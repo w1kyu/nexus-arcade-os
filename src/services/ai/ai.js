@@ -4,7 +4,7 @@
 // API keys are encrypted at rest. Requests are never faked.
 
 import { createRagService } from './rag.js';
-import { decryptApiKey, encryptApiKey, getDeviceKey } from './security.js';
+import { decryptApiKey, encryptApiKey, getDeviceKey, isPlainKey } from './security.js';
 import { executeToolCall, formatToolConfirmation, getOpenAiToolDefinitions, TOOL_DECLARATIONS } from './tools.js';
 
 /**
@@ -93,6 +93,10 @@ export function createAi({ bus, store, network, log }) {
       if (data && Array.isArray(data.profiles)) {
         profiles = data.profiles;
         activeProfileId = data.activeProfileId || null;
+        // Older versions stored the key as plain text when the active provider was switched on or off.
+        const plain = profiles.filter((p) => isPlainKey(p.apiKey));
+        for (const p of plain) p.apiKey = await encryptApiKey(p.apiKey ?? '', deviceKey);
+        if (plain.length) await save();
       } else {
         // Initialize with default presets (all disabled initially)
         profiles = DEFAULT_PRESETS.map((p) => ({ ...p }));
@@ -258,6 +262,9 @@ export function createAi({ bus, store, network, log }) {
       } else if (existingIdx >= 0 && profile.apiKey === '••••••••') {
         // Keep existing encrypted key
         encryptedKey = profiles[existingIdx].apiKey;
+      } else if (isPlainKey(profile.apiKey)) {
+        // getProfile() and getActiveProfile() hand out the decrypted key
+        encryptedKey = await encryptApiKey(profile.apiKey, deviceKey);
       }
 
       const toSave = {

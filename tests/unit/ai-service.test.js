@@ -92,6 +92,27 @@ describe('AI Service: Provider Management', () => {
     expect(await later.listProfiles()).toEqual([]);
   });
 
+  it('stores the key encrypted when the active provider is switched on or off, and repairs a plain one', async () => {
+    const store = createMockStore();
+    const ai = createAi({ bus: createEventBus(), store });
+    await ai.load();
+    await ai.saveProfile({ id: 'p', name: 'P', type: 'openai', baseUrl: 'http://x', enabled: true, rawApiKey: 'sk-1' });
+    await ai.setActiveProfile('p');
+    const active = /** @type {any} */ (await ai.getActiveProfile());
+    await ai.saveProfile({ ...active, enabled: false }); // what the switch in Settings does
+    const stored = async () =>
+      (await store.get('profiles_config')).profiles.find((/** @type {any} */ p) => p.id === 'p').apiKey;
+    expect(await stored()).toMatch(/^(enc|b64):/);
+    expect((await ai.getProfile('p'))?.apiKey).toBe('sk-1');
+
+    const config = await store.get('profiles_config');
+    config.profiles.find((/** @type {any} */ p) => p.id === 'p').apiKey = 'sk-1';
+    const later = createAi({ bus: createEventBus(), store });
+    await later.load();
+    expect(await stored()).toMatch(/^(enc|b64):/);
+    expect((await later.getProfile('p'))?.apiKey).toBe('sk-1');
+  });
+
   it('masks API keys when listing profiles', async () => {
     const bus = createEventBus();
     const store = createMockStore();

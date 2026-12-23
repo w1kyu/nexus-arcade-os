@@ -155,3 +155,68 @@ describe('unsaved work', () => {
     expect(mounted.get('nexus.sheets').saveState().doc).toContain('changed');
   });
 });
+
+describe('Paint', () => {
+  /** @type {string[]} */
+  let loaded;
+  beforeEach(() => {
+    // jsdom decodes no images and has no canvas.
+    loaded = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        naturalWidth = 40;
+        naturalHeight = 30;
+        src = '';
+        async decode() {
+          loaded.push(this.src);
+          if (!/^(data|blob):/.test(this.src)) throw new Error('no image');
+        }
+      },
+    );
+    URL.createObjectURL = () => 'blob:photo';
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,QUJD');
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) =>
+      done(new Blob(['bytes'], { type })),
+    );
+  });
+  const paint = () => /** @type {HTMLElement} */ (document.querySelector('.nx-paint'));
+  const save = () => paint().dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
+
+  it('opens an image from Files and saves it as an image', async () => {
+    const path = await openFile('nexus.paint', 'photo.jpg', new Blob(['old'], { type: 'image/jpeg' }));
+    expect(loaded).toEqual(['blob:photo']);
+    save();
+    const saved = await vi.waitFor(async () => {
+      const blob = await system.vfs.readFile(path);
+      expect(await blob.text()).toBe('bytes');
+      return blob;
+    });
+    expect(saved.type).toBe('image/jpeg');
+  });
+
+  it('still opens an image that an old version saved as text', async () => {
+    await openFile('nexus.paint', 'old.png', 'data:image/png;base64,QUJD');
+    expect(loaded).toEqual(['data:image/png;base64,QUJD']);
+  });
+
+  it('gets an unsaved painting back after a reload, with its layers', async () => {
+    vi.stubGlobal('confirm', () => false);
+    const id = await system.lifecycle.launch('nexus.paint');
+    /** @type {HTMLElement} */ (paint().querySelector('[title="Add Layer"]')).click();
+    expect(await system.lifecycle.close(id)).toBe(false);
+    const restoredState = structuredClone(mounted.get('nexus.paint').saveState());
+    await system.lifecycle.close(id, { force: true });
+    await system.lifecycle.launch('nexus.paint', { restoredState });
+    expect(JSON.parse(mounted.get('nexus.paint').saveState().paintDoc).layers).toHaveLength(2);
+  });
+
+  it('does not take a damaged file as the save target', async () => {
+    const alert = vi.fn();
+    vi.stubGlobal('alert', alert);
+    await openFile('nexus.paint', 'a.npaint', '{"layers": [');
+    expect(mounted.get('nexus.paint').saveState().path).toBeNull();
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining('“a.npaint” cannot be opened'));
+  });
+});

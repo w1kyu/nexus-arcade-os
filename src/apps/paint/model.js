@@ -72,6 +72,15 @@ export function createPaintDoc(title = 'Untitled Painting', width = 800, height 
 }
 
 /**
+ * The image format of a file, or null for a painting with layers (.npaint).
+ * @param {string} path
+ */
+export function imageTypeOf(path) {
+  const ext = path.split('.').pop()?.toLowerCase() ?? '';
+  return { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }[ext] ?? null;
+}
+
+/**
  * Serialize document to JSON string.
  * @param {SerializedPaintDoc} doc
  * @returns {string}

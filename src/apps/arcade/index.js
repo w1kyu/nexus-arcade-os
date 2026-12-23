@@ -1,5 +1,5 @@
 // @ts-check
-import { GameScoreService } from '../../games/engine/index.js';
+import { GameScoreService, activeGamepads } from '../../games/engine/index.js';
 import { escapeHtml, h } from '../../ui/dom.js';
 import './styles.css';
 
@@ -676,30 +676,28 @@ export async function mount(container, ctx) {
   // Gamepad navigation loop
   let lastNavTime = 0;
   function pollGamepad() {
-    if (typeof navigator !== 'undefined' && navigator.getGamepads) {
-      const gp = navigator.getGamepads()[0];
-      if (gp) {
-        const now = performance.now();
-        if (now - lastNavTime > 200) {
-          const cards = gridEl.querySelectorAll('.nx-game-card');
-          if (cards.length > 0) {
-            // D-pad or stick left/right
-            if (gp.axes[0] > 0.5 || gp.buttons[15]?.pressed) {
-              selectedCardIndex = (selectedCardIndex + 1) % cards.length;
-              lastNavTime = now;
-              renderSelection(cards);
-            } else if (gp.axes[0] < -0.5 || gp.buttons[14]?.pressed) {
-              selectedCardIndex = (selectedCardIndex - 1 + cards.length) % cards.length;
-              lastNavTime = now;
-              renderSelection(cards);
-            }
+    const gp = activeGamepads(root)[0];
+    if (gp) {
+      const now = performance.now();
+      if (now - lastNavTime > 200) {
+        const cards = gridEl.querySelectorAll('.nx-game-card');
+        if (cards.length > 0) {
+          // D-pad or stick left/right
+          if (gp.axes[0] > 0.5 || gp.buttons[15]?.pressed) {
+            selectedCardIndex = (selectedCardIndex + 1) % cards.length;
+            lastNavTime = now;
+            renderSelection(cards);
+          } else if (gp.axes[0] < -0.5 || gp.buttons[14]?.pressed) {
+            selectedCardIndex = (selectedCardIndex - 1 + cards.length) % cards.length;
+            lastNavTime = now;
+            renderSelection(cards);
+          }
 
-            // A button (button 0) to play
-            if (gp.buttons[0]?.pressed) {
-              const activeBtn = cards[selectedCardIndex]?.querySelector('.nx-card-play');
-              if (activeBtn) /** @type {HTMLButtonElement} */ (activeBtn).click();
-              lastNavTime = now + 400;
-            }
+          // A button (button 0) to play
+          if (gp.buttons[0]?.pressed) {
+            const activeBtn = cards[selectedCardIndex]?.querySelector('.nx-card-play');
+            if (activeBtn) /** @type {HTMLButtonElement} */ (activeBtn).click();
+            lastNavTime = now + 400;
           }
         }
       }

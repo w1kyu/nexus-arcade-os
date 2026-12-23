@@ -211,6 +211,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Reaction Trainer: Visual Memory goes on after level 23, with a larger grid. Before, the whole page froze. A wrong round costs one life, also when you click more than one wrong cell.
 - Ultimate Tic-Tac-Toe: Hard looks at your best answer before it moves. Before, it played the same moves as Medium.
 - Match-3: when no swap can make a match, you get new gems and a message, and a level never starts like that. Before, the level could not go on. Score and moves stay.
+- Games: a gamepad controls only the game in the active window. Before, all open games and the Arcade hub behind them reacted to the same button.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -7,6 +7,7 @@ import testApp from '../../src/dev/test-app/manifest.js';
 import { startSystem } from '../../src/kernel/system.js';
 import { mainThreadBackend } from '../../src/services/search/backend.js';
 import { profileDbName } from '../../src/services/profiles/profiles.js';
+import { KV_STORE_SCHEMA } from '../../src/services/storage/collections.js';
 import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
 import { createBareHost } from '../../src/shell/bare-host.js';
 
@@ -120,6 +121,23 @@ describe('system boot', () => {
 });
 
 describe('the test app', () => {
+  it('gives its own search results once it is turned on again', async () => {
+    const engine = createIdbEngine();
+    const app = { ...testApp, search: async () => ({ default: async () => [{ title: 'Own result', run() {} }] }) };
+    const { system: first } = await boot({ engine, manifests: [app] });
+    first.registry.setEnabled(app.id, false);
+    const db = await engine.open(profileDbName(first.profile.id), KV_STORE_SCHEMA);
+    await waitFor(async () => expect((await db.get('kv', ['system:apps', 'hidden']))?.value).toEqual([app.id]));
+
+    const { system } = await boot({ engine, manifests: [app] });
+    const found = async () => (await system.search.query('own')).map((r) => r.title);
+    expect(await found()).not.toContain('Own result');
+    system.registry.setEnabled(app.id, true);
+    expect(await found()).toContain('Own result');
+    system.registry.setEnabled(app.id, false);
+    expect(await found()).not.toContain('Own result');
+  });
+
   it('launches in a bare container, stores data, writes files and is found by search', async () => {
     const { system, root } = await boot();
     const id = await system.lifecycle.launch('nexus.dev.test');

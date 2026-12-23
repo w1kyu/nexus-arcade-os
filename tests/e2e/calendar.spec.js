@@ -41,6 +41,11 @@ test.describe('calendar', () => {
     await expect(win.locator('.nx-cal-inspector')).toBeVisible();
     await expect(win.locator('.nx-cal-timed-event', { hasText: 'Architecture Review' })).toBeVisible();
 
+    // The date fields are next to each other, not one over the other
+    const dates = await win.locator('.nx-cal-field-row input[type="date"]').all();
+    const [startBox, endBox] = await Promise.all(dates.map((date) => date.boundingBox()));
+    expect((startBox?.x ?? 0) + (startBox?.width ?? 0)).toBeLessThan(endBox?.x ?? 0);
+
     // Save changes in inspector
     await win
       .locator('.nx-cal-inspector')

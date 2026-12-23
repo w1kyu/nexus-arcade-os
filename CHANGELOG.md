@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Calendar: the start and end date in the event form no longer overlap.
 - Calendar: the .ics export breaks long lines as the standard asks for, so that other calendars read long descriptions.
 - Calendar: moving a monthly or yearly event with "all events" puts every one on the same day of its month, also over the end of a month (30 April to 1 May). Before, the others landed on wrong days or were missing.
 - Calendar: a day with more than four events says so in the month view ("+2 more"), and a click on it opens that day. Before, the others were missing without a hint.

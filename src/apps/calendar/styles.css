@@ -473,6 +473,11 @@
   gap: 8px;
 }
 
+/* A date input is wider than half of the form. */
+.nx-cal-field-row .nx-field {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .nx-cal-reminders-list {
   display: flex;
   flex-direction: column;

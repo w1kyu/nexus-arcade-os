@@ -361,3 +361,21 @@ it('Bookmarks: the search field stays, the title follows the address until one i
   await vi.waitFor(() => expect(host.querySelector('.nx-bm-title')?.textContent).toBe('example.org'));
   await vi.waitFor(() => expect(host.querySelector('.is-selected')?.textContent).toContain('All Bookmarks'));
 });
+
+it('Clipboard: Copy says so, search finds a snippet, and a new clip leaves the snippet dialog open', async () => {
+  Object.assign(document, { execCommand: () => true }); // jsdom cannot copy
+  await open('clipboard');
+  await ctx.storage.collection('snippets').put({ id: 's', title: 'Mail', body: 'Kind regards', createdAt: 1 });
+  await ctx.clipboard.writeText('one');
+  await vi.waitFor(() => expect(host.textContent).toContain('one'));
+  await click('Copy');
+  await vi.waitFor(() => expect(host.textContent).toContain('Copied!'));
+  await vi.waitFor(() => click(`Snippets (1)`));
+  await fill(0, 'regards', () => host);
+  expect(host.textContent).toContain('Mail');
+  await click('New Snippet');
+  await fill(0, 'Greeting', () => host.querySelector('.nx-cb-modal'));
+  await ctx.clipboard.writeText('two');
+  await new Promise((r) => setTimeout(r, 50));
+  expect(/** @type {any} */ (host.querySelector('.nx-cb-modal input'))?.value).toBe('Greeting');
+});

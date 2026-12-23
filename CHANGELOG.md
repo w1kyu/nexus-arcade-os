@@ -229,6 +229,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Settings: when a setting changes twice in quick succession, the last change wins. Before, Escape right after a live preview (accent color, font size, wallpaper) could keep the previewed value.
 - Terminal: `cal-events add` sets the reminder of the new event at once. Before, there was none until you saved the event in Calendar.
 - Tasks: `tasks done` in the Terminal, the desktop widget and the board's Done column make the next recurring task and update the reminder, as the check box does. `tasks done` without an id, or with an id that fits several tasks, changes nothing; before, it completed the first task it found. `tasks add` sets the reminder and uses the @project. The widget no longer hides your tasks from Focus and Calendar.
+- AI: an event that the assistant creates is in the Calendar, with its length and reminder; without a time it lasts all day. Before, the assistant said "created" and nothing was saved.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

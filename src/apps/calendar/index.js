@@ -176,6 +176,15 @@ export const terminal = {
 export const commands = {
   'calendar.newEvent': (ctx) =>
     ctx.commands.execute('shell.launchApp', { appId: 'nexus.calendar', args: { createNew: true } }),
+  // `duration` is in minutes; without a time the event lasts all day.
+  'calendar.create': (ctx, args) => {
+    const { title, date, time, duration = 60 } = /** @type {any} */ (args);
+    if (!time) return addEvent(ctx, { title, startDate: date, allDay: true });
+    const start = toClock(date, time);
+    const [startDate, startTime] = fromClock(start);
+    const [endDate, endTime] = fromClock(start + duration);
+    return addEvent(ctx, { title, startDate, startTime, endDate, endTime });
+  },
 };
 
 /**

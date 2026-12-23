@@ -14,6 +14,7 @@ import './styles.css';
 /** @typedef {import('./model.js').TaskItem} TaskItem */
 /** @typedef {import('./model.js').TaskProject} TaskProject */
 
+const STANDARD_COLUMNS = ['todo', 'doing', 'done'];
 const PROJECT_COLORS = ['cyan', 'emerald', 'amber', 'purple', 'rose', 'blue'];
 
 /**
@@ -845,12 +846,13 @@ export async function mount(container, ctx, args = {}) {
 
   function renderListBody() {
     const visible = getVisibleTasks();
-    if (!visible.length) {
+    const activeProj = getActiveProject();
+    const sections = state.groupBy === 'none' ? (activeProj?.sections ?? []) : [];
+    if (!visible.length && !sections.length) {
       replace(bodyEl, h('div', { class: 'nx-empty', text: t('emptyTasks') }));
       return;
     }
 
-    const activeProj = getActiveProject();
     /** @type {Map<string, TaskItem[]>} */
     const groups = new Map();
 
@@ -869,14 +871,14 @@ export async function mount(container, ctx, args = {}) {
         const pLabel = t(`priority${item.priority}`);
         groups.set(pLabel, [...(groups.get(pLabel) ?? []), item]);
       }
-    } else if (activeProj && activeProj.sections.length) {
+    } else if (sections.length) {
       groups.set(
         t('groupNone'),
         visible.filter((x) => !x.sectionId),
       );
-      for (const sec of activeProj.sections) {
+      for (const sec of sections) {
         groups.set(
-          sec.name,
+          sec.id,
           visible.filter((x) => x.sectionId === sec.id),
         );
       }
@@ -887,22 +889,30 @@ export async function mount(container, ctx, args = {}) {
     replace(
       bodyEl,
       ...[...groups.entries()]
-        .filter(([, list]) => list.length > 0 || activeProj?.sections.length)
-        .map(([gTitle, list]) =>
-          h(
+        .filter(([, list]) => list.length > 0 || sections.length)
+        .map(([key, list]) => {
+          const sec = sections.find((x) => x.id === key);
+          return h(
             'section',
             { class: 'nx-tasks-group' },
-            gTitle
+            key
               ? h(
                   'div',
                   { class: 'nx-tasks-group-head' },
-                  h('span', { text: gTitle }),
+                  h('span', { text: sec?.name ?? key }),
                   h('span', { text: String(list.length) }),
+                  activeProj && sec
+                    ? iconButton({
+                        icon: 'trash',
+                        label: t('deleteSection'),
+                        onClick: () => void deleteSection(activeProj, sec),
+                      })
+                    : null,
                 )
               : null,
             h('div', { class: 'nx-tasks-list' }, ...list.map(renderTaskRow)),
-          ),
-        ),
+          );
+        }),
     );
   }
 
@@ -942,6 +952,13 @@ export async function mount(container, ctx, args = {}) {
               title: wipExceeded ? t('wipExceeded') : t('wipLimit'),
               text: col.wipLimit > 0 ? `${colTasks.length}/${col.wipLimit}` : String(colTasks.length),
             }),
+            activeProj && !STANDARD_COLUMNS.includes(col.id)
+              ? iconButton({
+                  icon: 'trash',
+                  label: t('deleteColumn'),
+                  onClick: () => void deleteColumn(activeProj, col),
+                })
+              : null,
           ),
           h('div', { class: 'nx-tasks-col-cards' }, ...colTasks.map(renderTaskRow)),
         );
@@ -1464,7 +1481,7 @@ export async function mount(container, ctx, args = {}) {
       item.projectId = 'inbox';
       item.sectionId = '';
       // The Inbox board has only the standard columns; a task in another column would not be shown.
-      if (!['todo', 'doing', 'done'].includes(item.status)) item.status = 'todo';
+      if (!STANDARD_COLUMNS.includes(item.status)) item.status = 'todo';
       item.updatedAt = Date.now();
       await tasksCol.put(item);
     }
@@ -1473,6 +1490,37 @@ export async function mount(container, ctx, args = {}) {
     await writeSharedTasksSnapshot(ctx.fs, tasks, projects);
     ctx.events.emit('tasks:changed', {});
     showInbox();
+  }
+
+  /** The tasks of a deleted section stay in the project. @param {TaskProject} proj @param {{ id: string, name: string }} sec */
+  async function deleteSection(proj, sec) {
+    const own = () => tasks.filter((x) => x.projectId === proj.id && x.sectionId === sec.id);
+    if (!(await ctx.dialog.confirm(t('confirmDeleteSection', { name: sec.name, count: own().length })))) return;
+    await moveTasks(own(), { sectionId: '' });
+    proj.sections = proj.sections.filter((s) => s.id !== sec.id);
+    await saveParts(proj);
+  }
+
+  /** The tasks of a deleted column move to "To do". @param {TaskProject} proj @param {{ id: string, title: string }} col */
+  async function deleteColumn(proj, col) {
+    const own = () => tasks.filter((x) => x.projectId === proj.id && x.status === col.id);
+    if (!(await ctx.dialog.confirm(t('confirmDeleteColumn', { name: col.title, count: own().length })))) return;
+    await moveTasks(own(), { status: 'todo' });
+    proj.columns = proj.columns.filter((c) => c.id !== col.id);
+    await saveParts(proj);
+  }
+
+  /** @param {TaskItem[]} list @param {Partial<TaskItem>} patch */
+  async function moveTasks(list, patch) {
+    for (const item of list) await tasksCol.put(Object.assign(item, patch, { updatedAt: Date.now() }));
+  }
+
+  /** @param {TaskProject} proj */
+  async function saveParts(proj) {
+    await projectsCol.put(proj);
+    await writeSharedTasksSnapshot(ctx.fs, tasks, projects);
+    ctx.events.emit('tasks:changed', {});
+    renderBody();
   }
 
   /** @param {{ id: string, name: string }} filter */

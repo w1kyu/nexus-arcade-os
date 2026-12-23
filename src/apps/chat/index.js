@@ -22,6 +22,7 @@ import { DEFAULT_PERSONAS, DEFAULT_TEMPLATES, extractVariables, interpolateTempl
  * @property {any[]} [citations]
  * @property {any} [toolCall]
  * @property {boolean} [toolApproved]
+ * @property {boolean} [toolFailed]
  * @property {string} [toolOutput]
  * @property {any} [stats]
  */
@@ -739,9 +740,36 @@ export async function mount(container, ctx, args) {
     return containerEl;
   }
 
-  function renderToolApprovalCard(msg) {
+  /** Tool calls that run now: a second click must not run them again. */
+  const runningTools = new WeakSet();
+
+  /** Runs the tool of a message and saves what really happened. @param {MessageRecord} msg */
+  async function runTool(msg) {
+    if (runningTools.has(msg)) return;
+    runningTools.add(msg);
+    const res = await ctx.ai.tools.execute(ctx, msg.toolCall.name, msg.toolCall.args);
+    await finishTool(msg, { toolApproved: true, toolFailed: !res.success, toolOutput: res.output });
+  }
+
+  /** @param {MessageRecord} msg @param {Partial<MessageRecord>} result */
+  async function finishTool(msg, result) {
+    Object.assign(msg, result);
+    await msgCollection.put(msg);
+    renderMain();
+  }
+
+  function renderToolApprovalCard(/** @type {MessageRecord} */ msg) {
     const call = msg.toolCall;
     const summary = ctx.ai.tools.formatConfirmation(call.name, call.args);
+
+    if (msg.toolOutput !== undefined && (msg.toolFailed || !msg.toolApproved)) {
+      return h(
+        'div',
+        { class: 'nx-chat-tool-card', dataset: { testid: 'tool-failed-card' } },
+        h('div', { class: 'nx-chat-tool-header' }, icon('alert-triangle', { size: 14 }), summary.title),
+        h('div', { class: 'nx-chat-tool-details' }, msg.toolOutput),
+      );
+    }
 
     if (msg.toolApproved) {
       return h(
@@ -774,13 +802,7 @@ export async function mount(container, ctx, args) {
           {
             class: 'nx-chat-btn-confirm',
             dataset: { testid: 'btn-confirm-tool' },
-            onclick: async () => {
-              const res = await ctx.ai.tools.execute(ctx, call.name, call.args);
-              msg.toolApproved = true;
-              msg.toolOutput = res.output;
-              await msgCollection.update(msg.id, { toolApproved: true, toolOutput: res.output });
-              renderMain();
-            },
+            onclick: () => runTool(msg),
           },
           t('actions.confirm'),
         ),
@@ -788,11 +810,8 @@ export async function mount(container, ctx, args) {
           'button',
           {
             class: 'nx-chat-btn-deny',
-            onclick: async () => {
-              msg.toolApproved = false;
-              msg.toolOutput = t('tools.denied');
-              await msgCollection.update(msg.id, { toolApproved: false, toolOutput: t('tools.denied') });
-              renderMain();
+            onclick: () => {
+              if (!runningTools.has(msg)) void finishTool(msg, { toolApproved: false, toolOutput: t('tools.denied') });
             },
           },
           t('actions.deny'),
@@ -1152,25 +1171,33 @@ export async function mount(container, ctx, args) {
         assistantMsg.citations = citations;
       }
 
-      // Check for tool calls
-      if (result.toolCalls && result.toolCalls.length > 0) {
-        const firstCall = result.toolCalls[0];
+      // Each tool call gets its own message with a card: the first one this message, the others a new one.
+      const { conversationId, model } = assistantMsg;
+      for (const [i, { function: fn }] of (result.toolCalls ?? []).entries()) {
+        /** @type {MessageRecord} */
+        const msg = i
+          ? {
+              id: `${assistantMsgId}_${i}`,
+              conversationId,
+              role: 'assistant',
+              content: '',
+              model,
+              createdAt: assistantMsg.createdAt + i,
+            }
+          : assistantMsg;
+        if (i) messages.push(msg);
         try {
-          const args = JSON.parse(firstCall.function.arguments || '{}');
-          assistantMsg.toolCall = {
-            name: firstCall.function.name,
-            args,
-          };
+          // OpenAI sends the arguments as JSON text, Ollama as an object.
+          const args = typeof fn.arguments === 'string' ? JSON.parse(fn.arguments || '{}') : (fn.arguments ?? {});
+          msg.toolCall = { name: fn.name, args };
           // Auto-execute if user selected "always allow read-only tools" and tool is read-only
-          const decl = ctx.ai.tools.declarations.find((d) => d.name === firstCall.function.name);
-          if (activeConv.allowReadOnlyTools && decl?.isReadOnly) {
-            const toolRes = await ctx.ai.tools.execute(ctx, firstCall.function.name, args);
-            assistantMsg.toolApproved = true;
-            assistantMsg.toolOutput = toolRes.output;
-          }
+          const decl = ctx.ai.tools.declarations.find((d) => d.name === fn.name);
+          if (activeConv.allowReadOnlyTools && decl?.isReadOnly) await runTool(msg);
         } catch {
-          //
+          msg.toolCall = { name: fn.name, args: {} };
+          Object.assign(msg, { toolFailed: true, toolOutput: t('tools.badArguments') });
         }
+        if (i) await msgCollection.put(msg);
       }
 
       await msgCollection.put(assistantMsg);
@@ -1195,8 +1222,10 @@ export async function mount(container, ctx, args) {
   async function regenerateResponse(msgId) {
     const idx = messages.findIndex((m) => m.id === msgId);
     if (idx < 0) return;
+    // With the cards of its other tool calls.
+    const removed = messages.slice(idx).filter((m) => m.id === msgId || m.id.startsWith(`${msgId}_`));
     messages = messages.slice(0, idx);
-    await msgCollection.delete(msgId);
+    for (const m of removed) await msgCollection.delete(m.id);
     renderMain();
     await generateAssistantResponse();
   }

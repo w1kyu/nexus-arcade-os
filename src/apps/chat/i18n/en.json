@@ -72,7 +72,8 @@
     "approvalRequired": "Tool Execution Approval",
     "alwaysAllowReadOnly": "Allow read-only tools without asking in this chat",
     "executed": "Executed successfully",
-    "denied": "Execution denied by user"
+    "denied": "Execution denied by user",
+    "badArguments": "The model sent arguments that cannot be read. Nothing was changed."
   },
   "rag": {
     "badge": "RAG",

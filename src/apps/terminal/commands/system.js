@@ -358,7 +358,7 @@ export const systemCommands = {
       if (!io.args.length) return void io.out(`${settings.get('wallpaper')}\n`);
       const arg = /** @type {string} */ (io.args[0]);
       if (/^(live|gradient):/.test(arg)) {
-        await settings.set('wallpaper', arg);
+        await os(io).commands.execute('system.wallpaper.set', arg);
         return 0;
       }
       const node = await io.shell.fs.stat(io.shell.resolve(arg));

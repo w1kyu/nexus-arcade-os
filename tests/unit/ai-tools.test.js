@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 import { executeToolCall, formatToolConfirmation } from '../../src/services/ai/tools.js';
 import { parseFrontMatter } from '../../src/apps/notes/model.js';
+import { createPersonalize } from '../../src/shell/personalize/personalize.js';
 import { addDays } from '../../src/apps/tasks/model.js';
 import { formatLocalDate } from '../../src/ui/dates.js';
 
@@ -190,5 +191,116 @@ describe('tasks', () => {
 
   it('says the day of a task that was created without one', async () => {
     expect((await tool('create_task', { title: 'Call mum' })).output).toContain(inDays(0));
+  });
+});
+
+describe('wrong arguments and failures', () => {
+  it.each([
+    ['create_task', {}],
+    ['create_task', { title: 'x', dueDate: 'tomorrow' }],
+    ['create_task', { title: 'x', dueDate: '2027-02-30' }],
+    ['create_task', { title: 'x', priority: 'urgent' }],
+    ['create_calendar_event', { title: 'x' }],
+    ['create_calendar_event', { title: 'x', date: '24.12.2026' }],
+    ['create_calendar_event', { title: 'x', date: '2027-01-02', time: '25:00' }],
+    ['create_calendar_event', { title: 'x', date: '2027-01-02', time: '10:00', duration: -5 }],
+    ['create_note', { title: 'x' }],
+    ['create_note', { title: 'x', content: 'y', tags: 'garden' }],
+    ['create_flashcards', { deck: 'x', cards: [] }],
+    ['create_flashcards', { deck: 'x', cards: [{ front: 'only one side' }] }],
+    ['start_focus_session', { durationMinutes: 0 }],
+    ['set_theme_or_wallpaper', {}],
+    ['open_app', { appId: 'nexus.nonsense' }],
+    ['no_such_tool', {}],
+  ])('%s %j fails and says so', async (name, args) => {
+    const res = await tool(name, args);
+    expect(res.success).toBe(false);
+    expect(res.output).toBeTruthy();
+    expect(() => formatToolConfirmation(name, args)).not.toThrow();
+  });
+
+  it('takes empty optional arguments as not given', async () => {
+    expect((await tool('create_task', { title: 'Plain', dueDate: '', priority: null })).success).toBe(true);
+  });
+});
+
+describe('appearance', () => {
+  beforeEach(() => {
+    // The commands of the real shell; the rest of it is not needed here.
+    const shell = { system: () => system, t: (/** @type {string} */ k) => k, ui: {} };
+    createPersonalize(/** @type {any} */ (shell));
+    system.commands.register({ id: 'system.theme.pick', title: 'Theme', run: system.theme.choose });
+  });
+  const setting = (/** @type {string} */ key) => system.settings.get('system', key);
+
+  it('changes the theme and the wallpaper of the system', async () => {
+    const res = await tool('set_theme_or_wallpaper', { theme: 'matrix', wallpaper: 'gradient:sunset' });
+    expect(res.success).toBe(true);
+    expect([setting('theme'), setting('wallpaper')]).toEqual(['matrix', 'gradient:sunset']);
+  });
+
+  it('changes nothing if the wallpaper does not exist', async () => {
+    const before = [setting('theme'), setting('wallpaper')];
+    for (const wallpaper of ['sunset', 'live:nonsense', 'gradient:toString', 'image:/nowhere.png'])
+      expect((await tool('set_theme_or_wallpaper', { theme: 'matrix', wallpaper })).success).toBe(false);
+    expect((await tool('set_theme_or_wallpaper', { theme: 'dark' })).output).toContain('matrix');
+    expect([setting('theme'), setting('wallpaper')]).toEqual(before);
+  });
+});
+
+describe('the tool card in Chat', () => {
+  const task = (/** @type {string} */ title, more = {}) => ({
+    function: { name: 'create_task', arguments: JSON.stringify({ title, ...more }) },
+  });
+  const cards = () => [...document.querySelectorAll('.nx-chat-tool-card')].map((c) => c.textContent);
+  const button = (/** @type {string} */ text) =>
+    /** @type {HTMLButtonElement[]} */ ([...document.querySelectorAll('.nx-chat-tool-card button')]).filter(
+      (b) => b.textContent === text,
+    );
+  /** Sends a message; the model answers with these tool calls. */
+  async function answerWith(/** @type {any[]} */ toolCalls) {
+    vi.spyOn(chat.ai, 'isAvailable').mockReturnValue(true);
+    vi.spyOn(chat.ai, 'chat').mockResolvedValue({ text: '', toolCalls });
+    /** @type {HTMLButtonElement} */ (document.querySelector('[data-testid="btn-new-chat"]')).click(); // draws it again
+    const input = /** @type {HTMLTextAreaElement} */ (
+      await vi.waitFor(() => {
+        const found = document.querySelector('.nx-chat-composer-field');
+        if (!found) throw new Error('no input');
+        return found;
+      })
+    );
+    input.value = 'do it';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await vi.waitFor(() => expect(cards()).toHaveLength(toolCalls.length));
+  }
+
+  it('shows a card for each call, and a double click runs a tool once', async () => {
+    await answerWith([task('one'), { function: { name: 'create_task', arguments: { title: 'two' } } }]);
+    const [first, second] = button('Confirm');
+    first.click();
+    first.click();
+    second.click();
+    await vi.waitFor(() => expect(button('Confirm')).toHaveLength(0));
+    const titles = (await records('nexus.tasks', 'tasks')).map((x) => x.title);
+    expect(titles.filter((x) => x === 'one' || x === 'two').sort()).toEqual(['one', 'two']);
+  });
+
+  it('does not show a failed, denied or unreadable call as done', async () => {
+    await answerWith([
+      task('bad', { dueDate: 'tomorrow' }),
+      task('no thanks'),
+      { function: { name: 'create_task', arguments: '{"title": ' } },
+    ]);
+    button('Confirm')[0].click();
+    button('Deny').at(-1)?.click();
+    await vi.waitFor(() => expect(button('Confirm')).toHaveLength(0));
+    expect(document.querySelectorAll('[data-testid="tool-failed-card"]')).toHaveLength(3);
+    expect(cards()).toEqual([
+      expect.stringContaining('must be a date'),
+      expect.stringContaining('denied'),
+      expect.stringContaining('cannot be read'),
+    ]);
+    const stored = (await chat.storage.collection('messages').all()).filter((m) => m.toolCall);
+    expect(stored.filter((m) => m.toolFailed)).toHaveLength(2);
   });
 });

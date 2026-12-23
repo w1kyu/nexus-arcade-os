@@ -2,6 +2,7 @@
 // OS Tools exposed to AI models for tool calling (Notes, Tasks, Calendar, Focus, Apps, System).
 
 import { formatLocalDate } from '../../ui/dates.js';
+import { THEMES } from '../theme/themes.js';
 
 /**
  * @typedef {object} ToolDeclaration
@@ -61,7 +62,7 @@ export const TOOL_DECLARATIONS = [
       properties: {
         title: { type: 'string', description: 'Title or description of the task' },
         priority: { type: 'string', enum: ['low', 'medium', 'high'], description: 'Priority level' },
-        dueDate: { type: 'string', description: 'Optional due date in YYYY-MM-DD format' },
+        dueDate: { type: 'string', format: 'date', description: 'Optional due date in YYYY-MM-DD format' },
       },
       required: ['title'],
     },
@@ -83,9 +84,9 @@ export const TOOL_DECLARATIONS = [
       type: 'object',
       properties: {
         title: { type: 'string', description: 'Title of the event' },
-        date: { type: 'string', description: 'Event date in YYYY-MM-DD format' },
-        time: { type: 'string', description: 'Event time in HH:MM format (optional)' },
-        duration: { type: 'number', description: 'Duration in minutes (default 60)' },
+        date: { type: 'string', format: 'date', description: 'Event date in YYYY-MM-DD format' },
+        time: { type: 'string', format: 'time', description: 'Event time in HH:MM format (optional)' },
+        duration: { type: 'number', minimum: 1, description: 'Duration in minutes (default 60)' },
       },
       required: ['title', 'date'],
     },
@@ -97,7 +98,12 @@ export const TOOL_DECLARATIONS = [
     parameters: {
       type: 'object',
       properties: {
-        durationMinutes: { type: 'number', description: 'Duration of focus session in minutes (e.g. 25)' },
+        durationMinutes: {
+          type: 'number',
+          minimum: 1,
+          maximum: 120,
+          description: 'Duration of focus session in minutes (e.g. 25)',
+        },
         taskTitle: { type: 'string', description: 'Name of the task to focus on' },
       },
     },
@@ -121,8 +127,11 @@ export const TOOL_DECLARATIONS = [
     parameters: {
       type: 'object',
       properties: {
-        theme: { type: 'string', description: 'Theme id (e.g. dark, light, arcade, cyber, sepia)' },
-        wallpaper: { type: 'string', description: 'Wallpaper name' },
+        theme: { type: 'string', enum: ['auto', 'schedule', ...THEMES.map((t) => t.id)], description: 'Theme id' },
+        wallpaper: {
+          type: 'string',
+          description: 'live:<name>, gradient:<name> (e.g. live:grid, gradient:sunset) or image:<path>',
+        },
       },
     },
   },
@@ -136,6 +145,7 @@ export const TOOL_DECLARATIONS = [
         deck: { type: 'string', description: 'Name of the deck' },
         cards: {
           type: 'array',
+          minItems: 1,
           items: {
             type: 'object',
             properties: {
@@ -167,14 +177,75 @@ export function getOpenAiToolDefinitions() {
 }
 
 /**
- * Formats a user-facing summary of the proposed action for confirmation.
+ * Checks arguments against the declared schema. Models leave out fields and invent formats.
+ * @param {any} schema
+ * @param {any} value
+ * @param {string} name
+ * @returns {string | null} what is wrong, or null
+ */
+function findProblem(schema, value, name) {
+  const { type, format } = schema;
+  const actual = Array.isArray(value) ? 'array' : typeof value;
+  if (value === null || actual !== type) return `"${name}" must be of type ${type}`;
+  if (schema.enum && !schema.enum.includes(value)) return `"${name}" must be one of ${schema.enum.join(', ')}`;
+  if (type === 'number' && !(value >= (schema.minimum ?? -Infinity) && value <= (schema.maximum ?? Infinity)))
+    return `"${name}" must be ${schema.maximum ? `${schema.minimum} to ${schema.maximum}` : `${schema.minimum} or more`}`;
+  // 30 February rolls over to March, so the day does not come back the same.
+  if (format === 'date' && !(/^\d{4}-\d\d-\d\d$/.test(value) && formatLocalDate(new Date(`${value}T12:00`)) === value))
+    return `"${name}" must be a date like 2026-11-14`;
+  if (format === 'time' && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(value)) return `"${name}" must be a time like 07:00`;
+  if (type === 'array') {
+    if (value.length < (schema.minItems ?? 0)) return `"${name}" is empty`;
+    for (const item of value) {
+      const problem = findProblem(schema.items, item, name);
+      if (problem) return problem;
+    }
+  }
+  if (type === 'object') {
+    for (const [key, field] of Object.entries(schema.properties)) {
+      if (!isGiven(value[key])) {
+        if (schema.required?.includes(key)) return `"${key}" is missing`;
+      } else {
+        const problem = findProblem(field, value[key], key);
+        if (problem) return problem;
+      }
+    }
+  }
+  return null;
+}
+
+/** Models send null or an empty text for an optional field that they do not use. @param {unknown} value */
+const isGiven = (value) => value !== undefined && value !== null && value !== '';
+
+/**
  * @param {string} toolName
  * @param {any} args
+ * @returns {{ args: any, problem: string | null }} the given arguments only
+ */
+function checkArguments(toolName, args) {
+  const decl = TOOL_DECLARATIONS.find((t) => t.name === toolName);
+  if (!decl) return { args, problem: `Unknown tool: ${toolName}` };
+  const problem = findProblem(decl.parameters, args, 'arguments');
+  if (problem) return { args, problem };
+  const given = Object.fromEntries(Object.entries(args).filter(([, value]) => isGiven(value)));
+  if (toolName === 'set_theme_or_wallpaper' && !given.theme && !given.wallpaper)
+    return { args, problem: '"theme" or "wallpaper" is missing' };
+  return { args: given, problem: null };
+}
+
+/**
+ * Formats a user-facing summary of the proposed action for confirmation.
+ * @param {string} toolName
+ * @param {any} rawArgs
  * @returns {{ title: string, summary: string, details: string, isReadOnly: boolean }}
  */
-export function formatToolConfirmation(toolName, args) {
+export function formatToolConfirmation(toolName, rawArgs) {
   const decl = TOOL_DECLARATIONS.find((t) => t.name === toolName);
   const isReadOnly = decl?.isReadOnly ?? false;
+  const { args, problem } = checkArguments(toolName, rawArgs);
+  if (problem) {
+    return { title: `Execute ${toolName}`, summary: problem, details: JSON.stringify(args, null, 2), isReadOnly };
+  }
 
   switch (toolName) {
     case 'create_note':
@@ -248,12 +319,7 @@ export function formatToolConfirmation(toolName, args) {
         isReadOnly,
       };
     default:
-      return {
-        title: `Execute ${toolName}`,
-        summary: `Execute action ${toolName}`,
-        details: JSON.stringify(args, null, 2),
-        isReadOnly,
-      };
+      return { title: toolName, summary: '', details: '', isReadOnly }; // checkArguments refused it
   }
 }
 
@@ -261,10 +327,12 @@ export function formatToolConfirmation(toolName, args) {
  * Executes an OS tool call using AppContext.
  * @param {import('../../kernel/types').AppContext} ctx
  * @param {string} toolName
- * @param {any} args
+ * @param {any} rawArgs
  * @returns {Promise<{ success: boolean, output: string, data?: any }>}
  */
-export async function executeToolCall(ctx, toolName, args) {
+export async function executeToolCall(ctx, toolName, rawArgs) {
+  const { args, problem } = checkArguments(toolName, rawArgs);
+  if (problem) return { success: false, output: problem };
   /** @type {any} */
   const fs = ctx.fs;
   try {
@@ -339,21 +407,16 @@ export async function executeToolCall(ctx, toolName, args) {
       }
 
       case 'open_app': {
-        if (ctx.commands) {
-          await ctx.commands.execute('shell.launchApp', { appId: args.appId });
-          return { success: true, output: `Application ${args.appId} opened` };
-        }
-        return { success: false, output: 'Commands API is not available' };
+        const id = await ctx.commands.execute('shell.launchApp', { appId: args.appId });
+        if (!id) return { success: false, output: `Application ${args.appId} could not be opened` };
+        return { success: true, output: `Application ${args.appId} opened` };
       }
 
       case 'set_theme_or_wallpaper': {
-        if (args.theme && ctx.settings) {
-          await ctx.settings.set('theme', args.theme);
-        }
-        if (args.wallpaper && ctx.settings) {
-          await ctx.settings.set('wallpaper', args.wallpaper);
-        }
-        return { success: true, output: 'Appearance settings updated' };
+        // The wallpaper first: only its value can still be wrong here, and then nothing has changed.
+        if (args.wallpaper) await ctx.commands.execute('system.wallpaper.set', args.wallpaper);
+        if (args.theme) await ctx.commands.execute('system.theme.pick', args.theme);
+        return { success: true, output: `Changed ${[args.theme, args.wallpaper].filter(Boolean).join(' and ')}` };
       }
 
       case 'create_flashcards': {

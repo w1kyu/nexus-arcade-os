@@ -130,6 +130,8 @@ export async function mount(root, ctx) {
   let editor = null;
   let isProtected = false;
   let searchQuery = '';
+  /** Decrypted texts by their encrypted data: a decryption takes about 0.2 s. @type {Map<string, string>} */
+  const texts = new Map();
   let renders = 0;
   const drafts = createDrafts(ctx);
   // ctx.timers.setTimeout returns the function that cancels the timer.
@@ -170,14 +172,56 @@ export async function mount(root, ctx) {
     return secConfig;
   }
 
-  /** The entry with its text decrypted. @param {JournalEntry} raw @returns {Promise<JournalEntry>} */
+  /**
+   * The entry with its text decrypted; `unreadable` if the password does not fit (an entry from a backup).
+   * @param {JournalEntry} raw
+   * @returns {Promise<JournalEntry & { unreadable?: boolean }>}
+   */
   async function decrypted(raw) {
-    if (!raw.isEncrypted || !raw.encryptedPayload || !activePassword) return raw;
+    if (!raw.encryptedPayload) return raw;
+    const { data } = raw.encryptedPayload;
     try {
-      return { ...raw, content: await ctx.crypto.decryptText(raw.encryptedPayload, activePassword) };
+      if (!activePassword) throw new Error('no password');
+      const content = texts.get(data) ?? (await ctx.crypto.decryptText(raw.encryptedPayload, activePassword));
+      if (activePassword) texts.set(data, content); // not locked meanwhile
+      return { ...raw, content };
     } catch {
-      return raw;
+      return { ...raw, unreadable: true };
     }
+  }
+
+  /**
+   * Encrypts what is still readable in the storage. Runs when the password is set and at every unlock, so
+   * that a run which stopped half way is finished later. Each text is replaced in one write.
+   */
+  async function encryptStored() {
+    const password = /** @type {string} */ (activePassword);
+    /** @param {string} id */
+    async function encryptEntry(id) {
+      for (;;) {
+        const raw = await entriesCol.get(id);
+        if (!raw?.content || raw.encryptedPayload) return;
+        const encryptedPayload = await ctx.crypto.encrypt(raw.content, password);
+        if ((await entriesCol.get(id))?.content !== raw.content) continue; // changed meanwhile
+        if (activePassword) texts.set(encryptedPayload.data, raw.content);
+        await entriesCol.update(id, { content: '', isEncrypted: true, encryptedPayload });
+        return;
+      }
+    }
+    /** @param {{ id: string, owner: string, entry: object }} draft */
+    async function encryptDraft({ id, owner, entry }) {
+      const secret = await ctx.crypto.encrypt(JSON.stringify(entry), password);
+      await ctx.storage.kv.set(`draft:${id}`, { id, owner, secret });
+    }
+    const { left } = await drafts.list();
+    const results = await Promise.allSettled([
+      ...(await entriesCol.all()).map((e) => encryptEntry(e.id)),
+      ...left.filter((d) => d.entry).map(encryptDraft),
+    ]);
+    const failed = results.find((result) => result.status === 'rejected');
+    if (!failed) return;
+    ctx.log.warn('Could not encrypt everything', failed.reason);
+    ctx.notify({ title: ctx.i18n.t('encryptFailed'), body: ctx.i18n.t('encryptFailedBody') });
   }
 
   async function render() {
@@ -308,7 +352,8 @@ export async function mount(root, ctx) {
           : entry;
         const raw = await entriesCol.get(id);
         const saved = raw && (await decrypted(raw));
-        if (saved && saved.content === text.content && saved.title === text.title.trim()) {
+        const same = /** @type {const} */ (['date', 'content', 'mood']).every((key) => saved?.[key] === text[key]);
+        if (saved && same && saved.title === text.title.trim()) {
           await drafts.drop(draftId); // the browser closed right after the save
           continue;
         }
@@ -361,6 +406,7 @@ export async function mount(root, ctx) {
     if (editor?.dirty && !(await saveEditor())) return;
     await closeEditor();
     activePassword = null;
+    texts.clear();
     render();
   }
 
@@ -381,9 +427,10 @@ export async function mount(root, ctx) {
       // Changed here and elsewhere: keep both texts.
       const conflict =
         !!stored &&
-        /** @type {const} */ (['title', 'content']).some(
-          (key) => text[key] !== before[key] && stored[key] !== before[key] && stored[key] !== text[key],
-        );
+        (stored.unreadable ||
+          /** @type {const} */ (['title', 'content']).some(
+            (key) => text[key] !== before[key] && stored[key] !== before[key] && stored[key] !== text[key],
+          ));
       const current = (conflict ? undefined : stored) ?? base;
       /** What was not changed here stays as it is stored now. @template {keyof EntryText} K @param {K} key */
       const pick = (key) => (current && text[key] === before[key] ? current[key] : text[key]);
@@ -445,6 +492,7 @@ export async function mount(root, ctx) {
       const ok = await ctx.crypto.verifySecret(enteredPass, secConfig.passwordHash);
       if (ok) {
         activePassword = enteredPass;
+        await encryptStored();
         await restoreDraft();
         keepDraft(); // text that waited behind the lock screen
         render();
@@ -483,7 +531,7 @@ export async function mount(root, ctx) {
   /**
    * Viewer for a journal entry.
    * @param {HTMLElement} host
-   * @param {JournalEntry} entry
+   * @param {JournalEntry & { unreadable?: boolean }} entry
    * @param {JournalEntry[]} allEntries
    */
   function renderViewer(host, entry, allEntries) {
@@ -504,18 +552,23 @@ export async function mount(root, ctx) {
       h(
         'div',
         { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
-        h('span', {
-          style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' },
-          text: ctx.i18n.t('wordCount', { count: words }),
-        }),
-        button({
-          label: ctx.i18n.t('editEntry'),
-          icon: 'edit',
-          onClick: () => {
-            editor = createEditor(entry);
-            render();
-          },
-        }),
+        // An edit would replace the text that nobody can read now.
+        ...(entry.unreadable
+          ? []
+          : [
+              h('span', {
+                style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' },
+                text: ctx.i18n.t('wordCount', { count: words }),
+              }),
+              button({
+                label: ctx.i18n.t('editEntry'),
+                icon: 'edit',
+                onClick: () => {
+                  editor = createEditor(entry);
+                  render();
+                },
+              }),
+            ]),
         button({
           icon: 'trash',
           title: ctx.i18n.t('deleteEntry'),
@@ -539,7 +592,8 @@ export async function mount(root, ctx) {
 
     // Markdown rendered content
     const contentEl = h('div', { class: 'nx-journal-markdown' });
-    void renderMarkdownInto(contentEl, entry.content || '_No content_');
+    if (entry.unreadable) contentEl.textContent = ctx.i18n.t('unreadable');
+    else void renderMarkdownInto(contentEl, entry.content || '_No content_');
 
     // Photos
     const photosEl = h('div', { class: 'nx-journal-photos' });
@@ -850,18 +904,31 @@ export async function mount(root, ctx) {
               errEl.style.display = 'block';
               return false;
             }
-            const hash = await ctx.crypto.hashSecret(p1);
-            await configCol.put({
-              id: 'security',
-              hasPassword: true,
-              passwordHash: hash,
-            });
-            activePassword = p1;
-            isProtected = true;
+            const dialog = /** @type {HTMLElement} */ (form.closest('.nx-modal'));
+            dialog.inert = true; // no second click: each entry takes about 0.2 s
+            errEl.textContent = ctx.i18n.t('encrypting');
+            errEl.style.display = 'block';
+            try {
+              const hash = await ctx.crypto.hashSecret(p1);
+              await loadSecurity();
+              if (isProtected) {
+                render(); // another browser tab was faster: its password counts
+                return true;
+              }
+              activePassword = p1; // before the put, whose change event renders
+              await configCol.put({ id: 'security', hasPassword: true, passwordHash: hash });
+              isProtected = true;
+            } catch (error) {
+              activePassword = null;
+              errEl.textContent = String(/** @type {Error} */ (error).message);
+              dialog.inert = false;
+              return false;
+            }
             if (editor?.dirty) {
               await drafts.drop(editor.draftId); // it is readable
               keepDraft();
             }
+            await encryptStored();
             render();
             return true;
           },

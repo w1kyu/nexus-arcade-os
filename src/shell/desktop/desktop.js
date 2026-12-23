@@ -49,9 +49,23 @@ export function createDesktop(shell) {
     return { col: 0, row: 0 };
   }
 
+  /** Saves and tells the other tabs: the saved session is one record, the last tab writes all of it. */
+  const savePositions = () => {
+    session.schedule();
+    sys.bus.emit('session:positions-changed', { positions });
+  };
+  sys.bus.on('session:positions-changed', (e) => {
+    if (!e?.remote) return;
+    for (const name of Object.keys(positions)) delete positions[name];
+    Object.assign(positions, e.positions);
+    void render();
+  });
+
   let renaming = false; // a redraw would remove the input, and its blur would save the half-typed name
+  let renders = 0;
   async function render() {
     if (renaming) return;
+    const mine = ++renders;
     const nodes = await sys.vfs.list(dir, { hidden: false }).catch(() => []);
     thumbUrls.forEach((u) => URL.revokeObjectURL(u));
     thumbUrls = [];
@@ -64,7 +78,9 @@ export function createDesktop(shell) {
       next.set(node.path, { el: await iconElement(node, pos), node });
     }
     if (renaming) return;
-    for (const name of Object.keys(positions)) if (!nodes.some((n) => n.name === name)) delete positions[name];
+    // An older render does not know the newest files: it must not drop their positions.
+    if (mine === renders)
+      for (const name of Object.keys(positions)) if (!nodes.some((n) => n.name === name)) delete positions[name];
     icons = next;
     selected = new Set([...selected].filter((p) => icons.has(p)));
     grid.replaceChildren(...[...icons.values()].map((i) => i.el));
@@ -198,6 +214,7 @@ export function createDesktop(shell) {
         try {
           await sys.vfs.rename(path, value);
           positions[value] = positions[name];
+          savePositions();
           selected = new Set([`${dir}/${value}`]);
         } catch (error) {
           await sys.notifications.notify({
@@ -232,6 +249,7 @@ export function createDesktop(shell) {
     if (at) positions[name] = at;
     if (kind === 'folder') await sys.vfs.mkdir(path);
     else await sys.vfs.writeFile(path, '');
+    savePositions();
     await render();
     select(path);
     rename(path);
@@ -274,6 +292,7 @@ export function createDesktop(shell) {
       taken.add(key(p));
       positions[n.name] = p;
     }
+    savePositions();
     void render();
   }
 
@@ -381,7 +400,7 @@ export function createDesktop(shell) {
         positions[m.node.name] = cell;
         place(m.el, cell);
       }
-      session.schedule();
+      savePositions();
     };
     iconEl.addEventListener('pointermove', move);
     iconEl.addEventListener('pointerup', up);
@@ -605,6 +624,7 @@ export function createDesktop(shell) {
       taken.add(key(cell));
       positions[name] = cell;
     });
+    savePositions();
     await render();
   });
 

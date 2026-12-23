@@ -68,8 +68,7 @@ const RELAYED = [
   'notifications:history-changed',
   'scheduler:changed',
   'clipboard:',
-  'session:dock-changed',
-  'session:widgets-changed',
+  'session:',
 ];
 
 /**
@@ -631,9 +630,20 @@ async function openProfile(options, k, profile) {
 
   // Apps hidden in the App Center stay hidden (per profile).
   const appState = kv('system:apps');
-  const hidden = /** @type {unknown} */ (await appState.get('hidden'));
-  if (Array.isArray(hidden)) for (const id of hidden) if (registry.has(id)) registry.setEnabled(id, false);
-  bus.on('app:enabled-changed', () => void appState.set('hidden', registry.disabledIds()));
+  let loadingHidden = false;
+  const hiddenApps = {
+    async load() {
+      const hidden = /** @type {unknown} */ (await appState.get('hidden'));
+      if (!Array.isArray(hidden)) return;
+      loadingHidden = true; // half of the list must not be saved
+      for (const { id } of registry.list({ includeDisabled: true })) registry.setEnabled(id, !hidden.includes(id));
+      loadingHidden = false;
+    },
+  };
+  await hiddenApps.load();
+  bus.on('app:enabled-changed', () => {
+    if (!loadingHidden) void appState.set('hidden', registry.disabledIds());
+  });
 
   bus.on('app:launched', () => sound.play('open'));
   bus.on('app:closed', () => sound.play('close'));
@@ -677,6 +687,7 @@ async function openProfile(options, k, profile) {
   /** @type {Record<string, { load(): Promise<void> }>} */
   const reloadable = {
     'system:ai': ai,
+    'system:apps': hiddenApps,
     'system:notifications': notifications,
     'system:permissions': permissions,
     'system:recent': recent,

@@ -288,6 +288,10 @@ export function createLauncher(shell) {
     recentFiles.unshift({ path, name: path.split('/').pop() ?? path });
     recentFiles.length = Math.min(recentFiles.length, RECENT_FILES);
     session.schedule();
+    sys.bus.emit('session:recent-files-changed', { recentFiles }); // the other tabs save the same record
+  });
+  sys.bus.on('session:recent-files-changed', (e) => {
+    if (e?.remote) recentFiles.splice(0, recentFiles.length, ...e.recentFiles);
   });
 
   // Tapping Mod alone (press and release with no other key) toggles the launcher. It is a

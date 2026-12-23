@@ -107,6 +107,9 @@ describe('system boot', () => {
     await waitFor(() => expect(two.notifications.isMuted('nexus.dev.test')).toBe(true));
     await waitFor(async () => expect(await two.ai.getProfile('mine')).toBeTruthy());
 
+    one.registry.setEnabled('nexus.dev.test', false);
+    await waitFor(() => expect(two.registry.isEnabled('nexus.dev.test')).toBe(false));
+
     await two.ai.saveProfile({ ...provider, id: 'other', name: 'Other' });
     await two.notifications.mute('nexus.other', true);
     const { system: later } = await boot({ engine });

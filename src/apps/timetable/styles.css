@@ -199,3 +199,17 @@
   margin-top: 12px;
   flex-wrap: wrap;
 }
+
+.nx-tt-attendance {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.nx-tt-attendance li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

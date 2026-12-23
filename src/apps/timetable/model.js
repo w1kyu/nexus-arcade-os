@@ -110,6 +110,18 @@ export function isCourseActiveThisWeek(course, currentWeekType) {
 }
 
 /**
+ * The courses of the semester that is chosen in the app.
+ * @param {{ storage: import('../../kernel/types').AppContext['storage'] }} ctx
+ * @returns {Promise<Course[]>}
+ */
+export async function activeCourses(ctx) {
+  const semesters = /** @type {Semester[]} */ (await ctx.storage.collection('semesters').all());
+  const active = semesters.find((s) => s.active) ?? semesters[0];
+  const courses = /** @type {Course[]} */ (await ctx.storage.collection('courses').all());
+  return courses.filter((c) => c.semesterId === active?.id);
+}
+
+/**
  * Formats time in minutes from midnight for sorting/comparison.
  * @param {string} timeStr 'HH:MM'
  * @returns {number}

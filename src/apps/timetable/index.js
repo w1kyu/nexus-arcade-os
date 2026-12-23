@@ -6,6 +6,7 @@ import { button, h, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import { joinPath } from '../../ui/paths.js';
 import {
+  activeCourses,
   computeNowAndNext,
   COURSE_COLORS,
   COURSE_TYPES,
@@ -63,10 +64,7 @@ const withRoom = (/** @type {Course} */ c) => (c.room ? `${c.name} (${c.room})` 
  */
 export const terminal = {
   async timetable(ctx, io) {
-    const coursesCol = /** @type {import('../../kernel/types').Collection<Course>} */ (
-      ctx.storage.collection('courses')
-    );
-    const courses = await coursesCol.all();
+    const courses = await activeCourses(ctx);
     const sub = io.args[0] ?? 'next';
 
     if (sub === 'next') {
@@ -114,10 +112,7 @@ export const terminal = {
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
   'timetable.next': async (ctx) => {
-    const coursesCol = /** @type {import('../../kernel/types').Collection<Course>} */ (
-      ctx.storage.collection('courses')
-    );
-    const courses = await coursesCol.all();
+    const courses = await activeCourses(ctx);
     const { current, next, minutesToNext } = computeNowAndNext(courses, new Date(), weekTypeFor(ctx));
     const text = current
       ? withRoom(current)
@@ -158,6 +153,7 @@ export async function mount(container, ctx, args = {}) {
   let activeSemesterId = '';
   /** The week that the grid shows. @type {'A' | 'B'} */
   let currentWeekType = weekTypeFor(ctx);
+  const semesterCourses = () => courses.filter((c) => c.semesterId === activeSemesterId);
 
   async function loadData() {
     semesters = await semestersCol.all();
@@ -231,7 +227,7 @@ export async function mount(container, ctx, args = {}) {
       courses = seeded;
     }
 
-    await writeTimetableSnapshot(ctx, courses);
+    await writeTimetableSnapshot(ctx, semesterCourses());
   }
 
   const root = h('div', { class: 'nx-tt' });
@@ -241,14 +237,13 @@ export async function mount(container, ctx, args = {}) {
     replace(root);
 
     // The grid grows for courses outside the hours from the settings.
-    const semesterCourses = courses.filter((c) => c.semesterId === activeSemesterId);
     const startHour = Math.min(
       Number(ctx.settings.get('dayStartHour')) || 8,
-      ...semesterCourses.map((c) => Math.floor(timeToMinutes(c.startTime) / 60)),
+      ...semesterCourses().map((c) => Math.floor(timeToMinutes(c.startTime) / 60)),
     );
     const endHour = Math.max(
       Number(ctx.settings.get('dayEndHour')) || 20,
-      ...semesterCourses.map((c) => Math.ceil(timeToMinutes(c.endTime) / 60)),
+      ...semesterCourses().map((c) => Math.ceil(timeToMinutes(c.endTime) / 60)),
     );
 
     // 1. Toolbar
@@ -258,10 +253,7 @@ export async function mount(container, ctx, args = {}) {
       if (sem.id === activeSemesterId) opt.selected = true;
       semesterSelect.append(opt);
     }
-    semesterSelect.addEventListener('change', () => {
-      activeSemesterId = semesterSelect.value;
-      render();
-    });
+    semesterSelect.addEventListener('change', () => void showSemester(semesterSelect.value));
 
     const weekToggleBtn = button({
       label: t('currentWeek', { type: currentWeekType }),
@@ -275,7 +267,19 @@ export async function mount(container, ctx, args = {}) {
     const toolbar = h(
       'div',
       { class: 'nx-tt-toolbar' },
-      h('div', { class: 'nx-tt-toolbar-left' }, h('strong', { text: t('appTitle') }), semesterSelect, weekToggleBtn),
+      h(
+        'div',
+        { class: 'nx-tt-toolbar-left' },
+        h('strong', { text: t('appTitle') }),
+        semesterSelect,
+        button({
+          icon: 'edit',
+          title: t('editSemester'),
+          onClick: () => promptEditSemester(semesters.find((s) => s.id === activeSemesterId)),
+        }),
+        button({ icon: 'plus', title: t('newSemester'), onClick: () => promptEditSemester() }),
+        weekToggleBtn,
+      ),
       h(
         'div',
         { class: 'nx-tt-toolbar-right' },
@@ -290,7 +294,7 @@ export async function mount(container, ctx, args = {}) {
           icon: 'download',
           onClick: () => {
             const activeSem = semesters.find((s) => s.id === activeSemesterId);
-            const ics = exportTimetableToICS(semesterCourses, activeSem, (d) => weekTypeFor(ctx, d));
+            const ics = exportTimetableToICS(semesterCourses(), activeSem, (d) => weekTypeFor(ctx, d));
             ctx.fs.downloadBlob(new Blob([ics], { type: 'text/calendar' }), 'timetable.ics');
           },
         }),
@@ -299,7 +303,7 @@ export async function mount(container, ctx, args = {}) {
           icon: 'upload',
           onClick: () => {
             const activeSem = semesters.find((s) => s.id === activeSemesterId) || semesters[0];
-            const json = exportTimetableToJSON(activeSem, semesterCourses);
+            const json = exportTimetableToJSON(activeSem, semesterCourses());
             ctx.fs.downloadBlob(new Blob([json], { type: 'application/json' }), 'timetable.json');
           },
         }),
@@ -307,7 +311,7 @@ export async function mount(container, ctx, args = {}) {
     );
 
     // 2. Now & Next bar
-    const nowNext = computeNowAndNext(courses, new Date(), weekTypeFor(ctx));
+    const nowNext = computeNowAndNext(semesterCourses(), new Date(), weekTypeFor(ctx));
     const nowCard = h(
       'div',
       { class: 'nx-tt-nn-card is-now' },
@@ -364,7 +368,7 @@ export async function mount(container, ctx, args = {}) {
     for (let dayIndex = 1; dayIndex <= 5; dayIndex++) {
       const dayCol = h('div', { class: 'nx-tt-day-col', dataset: { day: String(dayIndex) } });
 
-      const dayCourses = semesterCourses.filter(
+      const dayCourses = semesterCourses().filter(
         (c) => c.dayOfWeek === dayIndex && isCourseActiveThisWeek(c, currentWeekType),
       );
 
@@ -403,8 +407,95 @@ export async function mount(container, ctx, args = {}) {
 
     gridContainer.append(gridHeader, gridBody);
     root.append(toolbar, nowNextBar);
-    if (!semesterCourses.length) root.append(h('p', { text: t('noCoursesYet') }));
+    if (!semesterCourses().length) root.append(h('p', { text: t('noCoursesYet') }));
     root.append(gridContainer);
+  }
+
+  /** Shows a semester. The widget, the Terminal and the Calendar follow. @param {string} id */
+  async function showSemester(id) {
+    activeSemesterId = id;
+    for (const s of semesters.filter((s) => s.active !== (s.id === id))) {
+      s.active = s.id === id;
+      await semestersCol.put(s);
+    }
+    await writeTimetableSnapshot(ctx, semesterCourses());
+    render();
+  }
+
+  /** @param {Course} course */
+  async function deleteCourse(course) {
+    for (const a of await attendanceOf(course)) await attendanceCol.delete(a.id);
+    await coursesCol.delete(course.id);
+    courses = courses.filter((c) => c.id !== course.id);
+  }
+
+  const attendanceOf = (/** @type {Course} */ course) => attendanceCol.all({ index: 'courseId', equals: course.id });
+
+  /** @param {Semester} [existing] */
+  async function promptEditSemester(existing) {
+    const field = (/** @type {string} */ type, /** @type {string} */ value) =>
+      h('input', { class: 'nx-input', type, value });
+    const nameInput = field('text', existing?.name ?? '');
+    const startInput = field('date', existing?.startDate ?? '');
+    const endInput = field('date', existing?.endDate ?? '');
+    const id = existing?.id ?? crypto.randomUUID();
+    await openModal({
+      title: t(existing ? 'editSemester' : 'newSemester'),
+      body: h(
+        'div',
+        { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+        h('label', {}, t('semesterName'), nameInput),
+        h('label', {}, t('startDate'), startInput),
+        h('label', {}, t('endDate'), endInput),
+      ),
+      actions: [
+        // The last one stays: a course needs a semester.
+        ...(existing && semesters.length > 1
+          ? [
+              {
+                label: t('deleteSemester'),
+                value: true,
+                variant: /** @type {const} */ ('danger'),
+                accept: async () => {
+                  if (!(await ctx.dialog.confirm(t('confirmDeleteSemester')))) return false;
+                  for (const c of courses.filter((c) => c.semesterId === id)) await deleteCourse(c);
+                  await semestersCol.delete(id);
+                  semesters = semesters.filter((s) => s.id !== id);
+                  await showSemester(semesters[0].id);
+                  return true;
+                },
+              },
+            ]
+          : []),
+        { label: t('cancel'), value: false },
+        {
+          label: t('save'),
+          value: true,
+          variant: 'primary',
+          accept: async () => {
+            const name = nameInput.value.trim();
+            if (!name || !startInput.value || !endInput.value) return false;
+            if (endInput.value <= startInput.value) {
+              await ctx.dialog.alert(t('endDateBeforeStart'));
+              return false;
+            }
+            const item = {
+              archived: false,
+              active: false,
+              ...existing,
+              id,
+              name,
+              startDate: startInput.value,
+              endDate: endInput.value,
+            };
+            await semestersCol.put(item);
+            semesters = [...semesters.filter((s) => s.id !== id), item];
+            await showSemester(id);
+            return true;
+          },
+        },
+      ],
+    });
   }
 
   /**
@@ -486,38 +577,46 @@ export async function mount(container, ctx, args = {}) {
     body.append(h('strong', { style: { marginTop: '8px' }, text: t('links') }), linksDiv);
 
     // Attendance buttons
-    const todayStr = formatLocalDate();
-    const attDiv = h('div', { style: { display: 'flex', gap: '8px', marginTop: '6px' } });
-    attDiv.append(
-      button({
-        label: t('markAttended'),
-        icon: 'check',
-        variant: 'primary',
-        onClick: async () => {
-          await attendanceCol.put({
-            id: `${course.id}:${todayStr}`,
-            courseId: course.id,
-            date: todayStr,
-            status: 'attended',
-          });
-          ctx.notify({ title: course.name, body: t('markAttended') });
-        },
-      }),
-      button({
-        label: t('markCancelled'),
-        icon: 'x',
-        onClick: async () => {
-          await attendanceCol.put({
-            id: `${course.id}:${todayStr}`,
-            courseId: course.id,
-            date: todayStr,
-            status: 'cancelled',
-          });
-          ctx.notify({ title: course.name, body: t('markCancelled') });
-        },
-      }),
+    const STATUS = { attended: 'markAttended', cancelled: 'markCancelled', absent: 'markAbsent' };
+    const mark = async (/** @type {AttendanceRecord['status']} */ status) => {
+      const date = formatLocalDate();
+      await attendanceCol.put({ id: `${course.id}:${date}`, courseId: course.id, date, status });
+      ctx.notify({ title: course.name, body: t(STATUS[status]) });
+      await showAttendance();
+    };
+    const attDiv = h(
+      'div',
+      { style: { display: 'flex', gap: '8px', marginTop: '6px' } },
+      button({ label: t('markAttended'), icon: 'check', variant: 'primary', onClick: () => mark('attended') }),
+      button({ label: t('markCancelled'), icon: 'x', onClick: () => mark('cancelled') }),
     );
-    body.append(h('strong', { style: { marginTop: '8px' }, text: t('attendance') }), attDiv);
+    const attList = h('ul', { class: 'nx-tt-attendance' });
+    async function showAttendance() {
+      const records = (await attendanceOf(course)).sort((a, b) => b.date.localeCompare(a.date));
+      replace(
+        attList,
+        ...records.map((r) =>
+          h(
+            'li',
+            {},
+            `${ctx.i18n.date(new Date(`${r.date}T12:00:00`), { dateStyle: 'medium' })} · ${t(STATUS[r.status])}`,
+            button({
+              icon: 'trash',
+              title: t('deleteAttendance'),
+              variant: 'ghost',
+              size: 'sm',
+              onClick: async () => {
+                if (!(await ctx.dialog.confirm(t('confirmDeleteAttendance')))) return;
+                await attendanceCol.delete(r.id);
+                await showAttendance();
+              },
+            }),
+          ),
+        ),
+      );
+    }
+    await showAttendance();
+    body.append(h('strong', { style: { marginTop: '8px' }, text: t('attendance') }), attDiv, attList);
 
     await openModal({
       title: course.name,
@@ -531,9 +630,8 @@ export async function mount(container, ctx, args = {}) {
           accept: async () => {
             const confirmed = await ctx.dialog.confirm(t('confirmDelete'));
             if (confirmed) {
-              await coursesCol.delete(course.id);
-              courses = courses.filter((c) => c.id !== course.id);
-              await writeTimetableSnapshot(ctx, courses);
+              await deleteCourse(course);
+              await writeTimetableSnapshot(ctx, semesterCourses());
               render();
               return true;
             }
@@ -670,7 +768,7 @@ export async function mount(container, ctx, args = {}) {
             const idx = courses.findIndex((c) => c.id === item.id);
             if (idx === -1) courses.push(item);
             else courses[idx] = item;
-            await writeTimetableSnapshot(ctx, courses);
+            await writeTimetableSnapshot(ctx, semesterCourses());
             render();
             return true;
           },
@@ -685,7 +783,7 @@ export async function mount(container, ctx, args = {}) {
   ctx.settings.onChange('biweeklyWeekStart', async () => {
     currentWeekType = weekTypeFor(ctx);
     render();
-    await writeTimetableSnapshot(ctx, courses);
+    await writeTimetableSnapshot(ctx, semesterCourses());
   });
 
   /** @param {import('../../kernel/types').Intent} intent */

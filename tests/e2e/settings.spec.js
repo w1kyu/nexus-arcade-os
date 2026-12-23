@@ -144,6 +144,60 @@ test.describe('settings', () => {
     await expect(html).toHaveAttribute('data-theme', 'custom');
   });
 
+  test('a theme preview saves nothing, so a quick Escape or a reload keeps the custom theme', async ({ page }) => {
+    await startNexus(page);
+    await openSettings(page);
+    await nav(page, 'themeEditor').click();
+    await settings(page).getByTestId('theme-generate').click();
+    const html = page.locator('html');
+    await expect(html).toHaveAttribute('data-theme', 'custom');
+
+    for (const query of ['Change theme', 'Theme']) {
+      await pressMod(page, 'k');
+      await page.keyboard.type(query);
+      await page.locator('.nx-palette-item, [role="option"]').filter({ hasText: query }).first().click();
+      await expect(page.locator('.nx-palette-item, [role="option"]').filter({ hasText: 'Matrix' })).toBeVisible();
+      // In one step: no time for a write to finish between the preview and Escape.
+      await page.evaluate(() => {
+        for (const key of ['ArrowDown', 'ArrowDown', 'Escape'])
+          document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      });
+      await page.waitForTimeout(500);
+      await expect(html).toHaveAttribute('data-theme', 'custom');
+      await page.keyboard.press('Escape');
+    }
+
+    await pressMod(page, 'k');
+    await page.keyboard.type('Change theme');
+    await page.locator('.nx-palette-item, [role="option"]').filter({ hasText: 'Change theme' }).first().click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(html).not.toHaveAttribute('data-theme', 'custom');
+    await page.waitForTimeout(500);
+    await page.reload();
+    await waitForDesktop(page);
+    await expect(html).toHaveAttribute('data-theme', 'custom');
+  });
+
+  test('a built-in theme replaces the custom theme, also the one that was chosen before it', async ({ page }) => {
+    await startNexus(page);
+    const html = page.locator('html');
+    const before = /** @type {string} */ (await html.getAttribute('data-theme'));
+    await openSettings(page);
+    await nav(page, 'themeEditor').click();
+    await settings(page).getByTestId('theme-generate').click();
+    await expect(html).toHaveAttribute('data-theme', 'custom');
+    await pressMod(page, 'k');
+    await page.keyboard.type('Change theme');
+    await page.locator('.nx-palette-item, [role="option"]').filter({ hasText: 'Change theme' }).first().click();
+    await page.locator('.nx-palette-item, [role="option"]').filter({ hasText: 'Nexus HUD' }).first().click();
+    await expect(html).toHaveAttribute('data-theme', before);
+    await page.waitForTimeout(500);
+    await page.reload();
+    await waitForDesktop(page);
+    await expect(html).toHaveAttribute('data-theme', before);
+  });
+
   // Regression (found while working on #7): a page refresh between pointerdown and pointerup replaced the pressed button.
   test('a page refresh during a press keeps the click', async ({ page }) => {
     const errors = collectErrors(page);

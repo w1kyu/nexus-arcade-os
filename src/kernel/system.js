@@ -894,7 +894,7 @@ function registerSystemCommands({ commands, settings, i18n, theme }) {
     category,
     run: () => {
       const ids = (theme.builtInThemes?.() ?? theme.themes()).map((th) => th.id);
-      return settings.set('system', 'theme', ids[(ids.indexOf(theme.current) + 1) % ids.length]);
+      return theme.choose(ids[(ids.indexOf(theme.current) + 1) % ids.length]);
     },
   });
 }

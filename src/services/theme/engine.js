@@ -265,6 +265,8 @@ export function createThemeService({
   /** @type {CSSStyleSheet | null} */
   let customSheet = null;
   let stopped = false;
+  /** The theme of a preview: shown, never saved. @type {string | null} */
+  let previewId = null;
 
   const sys = (/** @type {string} */ key) => {
     try {
@@ -274,8 +276,10 @@ export function createThemeService({
     }
   };
 
+  const chosenTheme = () => previewId ?? /** @type {string} */ (sys('theme'));
+
   function resolveThemeId() {
-    const chosen = /** @type {string} */ (sys('theme'));
+    const chosen = chosenTheme();
     if (chosen === 'auto') {
       return /** @type {string} */ (prefersLight?.matches ? sys('themeAutoLight') : sys('themeAutoDark'));
     }
@@ -299,7 +303,7 @@ export function createThemeService({
   function syncScheduleTimer() {
     clearTimeout(scheduleTimer);
     scheduleTimer = undefined;
-    if (stopped || sys('theme') !== 'schedule') return;
+    if (stopped || chosenTheme() !== 'schedule') return;
     const ms = msUntilNextScheduleChange(
       now(),
       String(sys('themeScheduleLightStart') ?? '07:00'),
@@ -309,7 +313,7 @@ export function createThemeService({
     // Wake at the exact boundary (+50 ms) or at most hourly so sleep/DST shifts stay accurate.
     const delay = Math.max(250, Math.min(ms + 50, 3_600_000));
     scheduleTimer = setTimeout(() => {
-      if (stopped || sys('theme') !== 'schedule') return;
+      if (stopped || chosenTheme() !== 'schedule') return;
       if (resolveThemeId() !== applied?.theme.id) apply({ animate: true });
       else syncScheduleTimer();
     }, delay);
@@ -345,7 +349,7 @@ export function createThemeService({
 
   /** @param {{ animate?: boolean }} [options] */
   function apply({ animate = false } = {}) {
-    const customTheme = parseCustomThemeJson(sys('customTheme'));
+    const customTheme = previewId === null ? parseCustomThemeJson(sys('customTheme')) : null;
     const next = computeTokens({
       themeId: resolveThemeId(),
       customTheme,
@@ -418,14 +422,14 @@ export function createThemeService({
     if (THEME_KEYS.has(key)) apply({ animate: true });
   });
   const onLightChange = () => {
-    if (sys('theme') === 'auto') apply({ animate: true });
+    if (chosenTheme() === 'auto') apply({ animate: true });
   };
   const onReducedChange = () => {
     if (sys('animation') === 'auto') apply();
   };
   const doc = root?.ownerDocument;
   const onVisibilityChange = () => {
-    if (stopped || doc?.hidden || sys('theme') !== 'schedule') return;
+    if (stopped || doc?.hidden || chosenTheme() !== 'schedule') return;
     if (resolveThemeId() !== applied?.theme.id) apply({ animate: true });
     else syncScheduleTimer();
   };
@@ -433,8 +437,24 @@ export function createThemeService({
   prefersReduced?.addEventListener?.('change', onReducedChange);
   doc?.addEventListener?.('visibilitychange', onVisibilityChange);
 
+  /** Shows a theme without saving it; null shows the saved look again. @param {string | null} id */
+  function preview(id) {
+    previewId = id;
+    apply({ animate: true });
+  }
+
   return {
     apply,
+    preview,
+    /** Saves a theme from the list. It replaces a custom theme, also if the same id was saved under it. */
+    async choose(/** @type {string} */ id) {
+      try {
+        await settings.set('system', 'theme', id);
+        await settings.set('system', 'customTheme', '');
+      } finally {
+        if (previewId !== null) preview(null);
+      }
+    },
     stop() {
       stopped = true;
       clearTimeout(transitionTimer);
@@ -466,16 +486,6 @@ export function createThemeService({
         return;
       }
       await settings.set('system', 'customTheme', JSON.stringify(themeObj));
-    },
-    /** Keeps the chosen look for a preview; the returned function brings it back. */
-    remember() {
-      const theme = sys('theme');
-      const customTheme = sys('customTheme');
-      return async () => {
-        await settings.set('system', 'theme', theme);
-        // Last: choosing a theme clears the custom one, and this setting is its only copy.
-        await settings.set('system', 'customTheme', customTheme);
-      };
     },
     /** Resolved theme id (never 'auto' or 'schedule'). */
     get current() {

@@ -187,6 +187,8 @@ export function createSystemApi(deps) {
     get currentTheme() {
       return theme.currentTheme;
     },
+    /** @param {string} id */
+    choose: (id) => theme.choose(id),
     /** @param {any} t */
     activateCustom: (t) => theme.activateCustomTheme(t),
   };

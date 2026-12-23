@@ -133,7 +133,7 @@ export function createPersonalize(shell) {
         role: 'radio',
         'aria-checked': String(selected),
         onclick: async (/** @type {MouseEvent} */ e) => {
-          await set('theme', id);
+          await sys.theme.choose(id);
           const group = /** @type {HTMLElement} */ (e.currentTarget).parentElement;
           group?.querySelectorAll('.nx-pz-theme').forEach((b) => {
             const on = b === e.currentTarget;

@@ -324,6 +324,25 @@ describe('theme service', () => {
     vi.useRealTimers();
   });
 
+  it('previews a theme without saving it, and a chosen theme replaces the custom one', async () => {
+    const { root, settings, theme } = await setup();
+    const custom = JSON.stringify({ ...THEMES[1], id: 'custom' });
+    await settings.set('system', 'customTheme', custom);
+    theme.preview('matrix');
+    expect(root.dataset.theme).toBe('matrix');
+    expect(settings.get('system', 'theme')).toBe('nexus-hud');
+    expect(settings.get('system', 'customTheme')).toBe(custom);
+    theme.preview(null);
+    expect(root.dataset.theme).toBe('custom');
+
+    // The saved theme already has this id: only the custom theme covers it.
+    theme.preview('nexus-hud');
+    await theme.choose('nexus-hud');
+    expect(root.dataset.theme).toBe('nexus-hud');
+    expect(settings.get('system', 'customTheme')).toBe('');
+    await expect(theme.choose('nope')).rejects.toThrow(/must be one of/);
+  });
+
   it('respects prefers-reduced-motion when animation is Auto', async () => {
     const { root, settings } = await setup({ reduced: true });
     expect(root.dataset.motion).toBe('reduced');

@@ -135,7 +135,7 @@ describe('Code', () => {
 
   it('Ctrl+S in the editor saves once', async () => {
     const write = vi.spyOn(system.vfs, 'writeFile');
-    const { host } = await open('nexus.code', { path: `${project}/a.js` });
+    const { host, ctx } = await open('nexus.code', { path: `${project}/a.js` });
     const shadow = [...host.querySelectorAll('*')].find((el) => el.shadowRoot?.querySelector('.cm-content')).shadowRoot;
     write.mockClear();
     shadow
@@ -143,8 +143,10 @@ describe('Code', () => {
       .dispatchEvent(
         new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
       );
-    await vi.waitFor(() => expect(write).toHaveBeenCalled());
-    await new Promise((r) => setTimeout(r, 30));
+    // The snapshot is the last step of a save. A system that stops before it gives an unhandled rejection.
+    await vi.waitFor(async () =>
+      expect(Object.keys(await ctx.storage.kv.entries()).some((key) => key.startsWith('code_history_'))).toBe(true),
+    );
     expect(write.mock.calls.filter(([path]) => path === `${project}/a.js`)).toHaveLength(1);
   });
 

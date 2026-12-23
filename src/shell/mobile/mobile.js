@@ -26,16 +26,21 @@ export function createMobileShell(shell) {
   const bar = h(
     'nav',
     { class: 'nx-mbar', 'aria-label': t('mobile.bar') },
-    tab('apps', t('mobile.apps'), () => shell.ui.launcher?.toggle()),
+    tab('apps', t('mobile.apps'), () => (closeOthers('launcher'), shell.ui.launcher?.toggle())),
     tab('home', t('mobile.home'), home),
-    tab('overview', t('mobile.switcher'), () => shell.ui.overview?.toggle()),
+    tab('overview', t('mobile.switcher'), () => (closeOthers('overview'), shell.ui.overview?.toggle())),
   );
   shell.layers.chrome.append(bar);
 
+  /** The app bar stays usable under the full-screen panels: a tap leaves the panel that is open. */
+  function closeOthers(/** @type {'launcher' | 'overview' | 'center' | undefined} */ keep) {
+    for (const panel of /** @type {const} */ (['launcher', 'overview', 'center']))
+      if (panel !== keep) shell.ui[panel]?.close();
+  }
+
   /** Minimizes every window on the current workspace: back to the desktop. */
   function home() {
-    shell.ui.launcher?.close();
-    shell.ui.overview?.close();
+    closeOthers();
     for (const w of shell.wm.list()) if (w.workspace === shell.wm.current && !w.minimized) shell.wm.minimize(w.id);
     markTop();
   }

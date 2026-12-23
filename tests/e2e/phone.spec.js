@@ -119,3 +119,23 @@ test('arcade games scale to the phone and follow its rotation', async ({ page })
   await page.setViewportSize({ width: 412, height: 839 });
   await expect.poll(fits).toBe(true);
 });
+
+test('the app bar works while the launcher, the notification center or the switcher is open', async ({ page }) => {
+  await startNexus(page);
+  const bar = page.getByRole('navigation', { name: 'App bar' });
+  const tap = (/** @type {string} */ name) => bar.getByRole('button', { name }).tap();
+  const launcher = page.locator('.nx-launcher-backdrop');
+  const center = page.locator('.nx-center-backdrop');
+  const switcher = page.locator('.nx-overview');
+
+  await tap('Apps');
+  await expect(launcher).toBeVisible();
+  await tap('Home');
+  await expect(launcher).toBeHidden();
+
+  await page.locator('.nx-tb-bell').tap();
+  await expect(center).toBeVisible();
+  await tap('Switcher');
+  await expect(center).toBeHidden();
+  await expect(switcher).toBeVisible();
+});

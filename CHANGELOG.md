@@ -134,6 +134,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Launcher: Enter opens the match of the text you typed, also when you type fast. Before, it could open the first app of the older list.
 - The achievement "Data Guardian" unlocks after a backup, and "Desktop Curator" after you add, move, remove or set up a widget. Before, neither could unlock.
 - Search shows the results of an app again as soon as you turn the app on in App Center, and hides them when you turn it off. Before, both needed a reload.
+- Notification center: the action buttons of a notification show only while they work. Before, they stayed after a reload and did nothing. The keyboard focus also stays in the list and on the quick tiles when they are drawn again.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -67,7 +67,7 @@ export function createNotificationCenter(shell) {
         class: `nx-qs-tile${active ? ' is-active' : ''}`,
         type: 'button',
         'aria-pressed': active === undefined ? undefined : String(active),
-        dataset: { tile: id },
+        dataset: { tile: id, key: id },
         onclick: async () => {
           await onClick();
           renderTiles();
@@ -77,10 +77,21 @@ export function createNotificationCenter(shell) {
       h('span', { text: label }),
     );
 
+  /** Replaces buttons and keeps the keyboard focus: on the same button, or on the one in its place. */
+  function refresh(/** @type {HTMLElement} */ el, /** @type {Node[]} */ ...children) {
+    const buttons = () => /** @type {HTMLElement[]} */ ([...el.querySelectorAll('button')]);
+    const old = buttons();
+    const index = old.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+    replace(el, .../** @type {HTMLElement[]} */ (children));
+    if (index === -1) return;
+    const now = buttons();
+    (now.find((b) => b.dataset.key === old[index].dataset.key) ?? now[index] ?? now.at(-1) ?? panel).focus();
+  }
+
   function renderTiles() {
     const dark = sys.theme.scheme === 'dark';
     const focusLeft = Math.max(0, Math.ceil((focusEndsAt - Date.now()) / 60_000));
-    replace(
+    refresh(
       tiles,
       tile({
         id: 'dnd',
@@ -170,9 +181,10 @@ export function createNotificationCenter(shell) {
     heading.textContent = t('center.title');
     clearAll.textContent = t('center.clearAll');
     const history = await sys.notifications.history({ limit: 200 });
+    if (!history.length && document.activeElement === clearAll) panel.focus();
     clearAll.hidden = history.length === 0;
     if (!history.length) {
-      replace(
+      refresh(
         content,
         h('div', { class: 'nx-empty' }, icon('bell', { size: 28 }), h('span', { text: t('center.empty') })),
       );
@@ -189,7 +201,7 @@ export function createNotificationCenter(shell) {
     if (away.length) sections.push(group(t('center.away'), null, away));
     for (const [app, list] of byApp)
       sections.push(group(app === 'system' ? t('center.system') : appName(sys, app), app, list));
-    replace(content, ...sections);
+    refresh(content, ...sections);
   }
 
   /** @param {string} title @param {string | null} app @param {any[]} list */
@@ -208,6 +220,7 @@ export function createNotificationCenter(shell) {
           {
             class: 'nx-icon-btn',
             type: 'button',
+            dataset: { key: `group:${app ?? 'away'}` },
             'aria-label': t('center.clearGroup', { group: title }),
             onclick: async () => {
               for (const n of list) await sys.notifications.clear(n.id);
@@ -232,12 +245,13 @@ export function createNotificationCenter(shell) {
             {
               class: 'nx-icon-btn',
               type: 'button',
+              dataset: { key: `clear:${n.id}` },
               'aria-label': t('center.clear'),
               onclick: () => sys.notifications.clear(n.id),
             },
             icon('x', { size: 14 }),
           ),
-          n.actions?.length
+          n.actions?.length && sys.notifications.hasActions(n.id)
             ? h(
                 'div',
                 { class: 'nx-center-actions' },
@@ -245,6 +259,7 @@ export function createNotificationCenter(shell) {
                   h('button', {
                     class: 'nx-btn',
                     type: 'button',
+                    dataset: { key: `${a.id}:${n.id}` },
                     text: a.label,
                     onclick: () => sys.notifications.triggerAction(n.id, a.id),
                   }),

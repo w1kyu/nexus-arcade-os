@@ -119,6 +119,7 @@ export function createNotifications({
       suppressed: !init.urgent && (dndActive() || muted.has(app)),
       ...(init.group ? { group: init.group } : {}),
     };
+    if (record.actions.length) actionHandlers.set(record.id, new Set());
     if (!init.transient) {
       try {
         await persist(record);
@@ -175,6 +176,9 @@ export function createNotifications({
         }
       }
     },
+
+    /** False after a reload and in other tabs: nothing answers the buttons there. @param {string} id */
+    hasActions: (id) => actionHandlers.has(id),
 
     /** @param {{ limit?: number }} [options] @returns {Promise<NotificationRecord[]>} newest first */
     history: ({ limit = 100 } = {}) => db.getAll(STORE, { index: 'createdAt', direction: 'prev', limit }),

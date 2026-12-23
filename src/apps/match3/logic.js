@@ -23,7 +23,7 @@ export const SPECIAL = {
  */
 
 /**
- * Creates initial 8x8 board with no existing 3-matches
+ * Creates initial 8x8 board with no existing 3-matches and at least one possible move
  * @param {() => number} [rng=Math.random]
  */
 export function createMatch3Board(rng = Math.random) {
@@ -31,19 +31,21 @@ export function createMatch3Board(rng = Math.random) {
   /** @type {Gem[]} */
   const board = new Array(BOARD_SIZE * BOARD_SIZE);
 
-  for (let r = 0; r < BOARD_SIZE; r++) {
-    for (let c = 0; c < BOARD_SIZE; c++) {
-      let type;
-      do {
-        type = GEM_TYPES[Math.floor(rng() * GEM_TYPES.length)];
-      } while (
-        (c >= 2 && board[r * BOARD_SIZE + c - 1]?.type === type && board[r * BOARD_SIZE + c - 2]?.type === type) ||
-        (r >= 2 && board[(r - 1) * BOARD_SIZE + c]?.type === type && board[(r - 2) * BOARD_SIZE + c]?.type === type)
-      );
+  do {
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
+        let type;
+        do {
+          type = GEM_TYPES[Math.floor(rng() * GEM_TYPES.length)];
+        } while (
+          (c >= 2 && board[r * BOARD_SIZE + c - 1]?.type === type && board[r * BOARD_SIZE + c - 2]?.type === type) ||
+          (r >= 2 && board[(r - 1) * BOARD_SIZE + c]?.type === type && board[(r - 2) * BOARD_SIZE + c]?.type === type)
+        );
 
-      board[r * BOARD_SIZE + c] = { id: id++, type, special: SPECIAL.NONE };
+        board[r * BOARD_SIZE + c] = { id: id++, type, special: SPECIAL.NONE };
+      }
     }
-  }
+  } while (!hasPossibleMove(board));
 
   return board;
 }
@@ -143,6 +145,35 @@ export function swapGems(board, idx1, idx2) {
   const tmp = board[idx1];
   board[idx1] = board[idx2];
   board[idx2] = tmp;
+}
+
+/**
+ * Whether a swap of two neighbours makes a match.
+ * @param {Gem[]} board
+ */
+export function hasPossibleMove(board) {
+  const copy = [...board];
+  for (let i = 0; i < copy.length; i++) {
+    for (const j of [i + 1, i + BOARD_SIZE]) {
+      if (j >= copy.length || !isAdjacent(i, j)) continue;
+      swapGems(copy, i, j);
+      const found = findMatches(copy).matchedSet.size > 0;
+      swapGems(copy, i, j);
+      if (found) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Deals new gems when no move is left. Score, moves and goal stay.
+ * @param {ReturnType<typeof createMatch3State>} state
+ * @returns {boolean} true if there are new gems
+ */
+export function replaceDeadBoard(state) {
+  if (hasPossibleMove(state.board)) return false;
+  state.board = createMatch3Board();
+  return true;
 }
 
 /**

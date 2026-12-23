@@ -8,6 +8,7 @@ import {
   createMatch3State,
   findMatches,
   isAdjacent,
+  replaceDeadBoard,
   swapGems,
 } from './logic.js';
 import './styles.css';
@@ -184,6 +185,10 @@ export async function mount(container, ctx) {
         busy = false;
         render();
         checkGameEnd();
+        if (!state.gameOver && replaceDeadBoard(state)) {
+          render();
+          shell.toast(t('status.newGems'));
+        }
       }
     } else {
       selectedIdx = idx;

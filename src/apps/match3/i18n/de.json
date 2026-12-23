@@ -16,6 +16,7 @@
   },
   "status": {
     "victory": "Level abgeschlossen!",
-    "defeat": "Keine Züge mehr! Nochmal versuchen."
+    "defeat": "Keine Züge mehr! Nochmal versuchen.",
+    "newGems": "Kein Tausch war möglich: Hier sind neue Steine"
   }
 }

@@ -210,6 +210,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Block Pusher: Export writes the player and the boxes of a level. Before, a level that you played came out without them. A level without a player, a box or enough goals is no longer exported, imported or called solvable; you get a message. The editor moves the player instead of adding a second one, and keeps your drawing when you leave it. The first row of an imported level keeps its spaces.
 - Reaction Trainer: Visual Memory goes on after level 23, with a larger grid. Before, the whole page froze. A wrong round costs one life, also when you click more than one wrong cell.
 - Ultimate Tic-Tac-Toe: Hard looks at your best answer before it moves. Before, it played the same moves as Medium.
+- Match-3: when no swap can make a match, you get new gems and a message, and a level never starts like that. Before, the level could not go on. Score and moves stay.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

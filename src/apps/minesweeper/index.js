@@ -369,9 +369,11 @@ export async function mount(container, ctx) {
   const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
     if (isForeignKey(e, container)) return;
     if (e.key === 'Escape') {
+      const overlay = root.querySelector('.nx-game-modal-overlay');
       if (isPaused) {
+        overlay?.remove();
         isPaused = false;
-      } else {
+      } else if (!overlay) {
         isPaused = true;
         const modal = createPauseModal({
           onResume: () => {

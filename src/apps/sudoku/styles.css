@@ -181,6 +181,10 @@
   box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
+.nx-sudoku-hint-dialog .nx-btn + .nx-btn {
+  margin-left: 8px;
+}
+
 .nx-sudoku-hint-tech {
   color: var(--accent);
   font-size: var(--text-title);

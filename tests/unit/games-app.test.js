@@ -200,6 +200,36 @@ it('the pause menu shuts off the game behind it, and Resume gives the focus back
   expect(document.activeElement).toBe(hint);
 });
 
+it('Sudoku opens one hint or pause menu at a time, and Escape closes it', async () => {
+  await system.lifecycle.launch('nexus.sudoku');
+  const press = (key, code = key) => window.dispatchEvent(new KeyboardEvent('keydown', { key, code }));
+  const overlays = () => document.querySelectorAll('.nx-game-modal-overlay').length;
+  const board = document.querySelector('.nx-sudoku-board');
+  const before = board.textContent;
+  press('h', 'KeyH');
+  press('h', 'KeyH');
+  expect(overlays()).toBe(1);
+  for (let n = 1; n <= 9; n++) press(String(n)); // the board behind the hint does not react
+  press('Escape');
+  expect(overlays()).toBe(0);
+  expect(board.textContent).toBe(before);
+  press('h', 'KeyH');
+  buttons('Close')[0].click();
+  expect(overlays()).toBe(0);
+  press('Escape');
+  expect(overlays()).toBe(1);
+  press('Escape');
+  expect(overlays()).toBe(0);
+});
+
+it('Minesweeper: Escape opens and closes one pause menu', async () => {
+  await system.lifecycle.launch('nexus.minesweeper');
+  for (const open of [1, 0, 1]) {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.querySelectorAll('.nx-game-modal-overlay')).toHaveLength(open);
+  }
+});
+
 it('Battleships asks before it ends a battle', async () => {
   await system.lifecycle.launch('nexus.battleships');
   const button = (id) => document.querySelector(`[data-testid="bs-${id}"]`);

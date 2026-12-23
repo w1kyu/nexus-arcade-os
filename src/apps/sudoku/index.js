@@ -336,8 +336,11 @@ export async function mount(container, ctx) {
     updateHighlights();
   }
 
+  /** The open hint, pause menu or result. */
+  const openOverlay = () => root.querySelector('.nx-game-modal-overlay');
+
   function showHint() {
-    if (isGameOver) return;
+    if (isGameOver || openOverlay()) return;
     const hint = findHint(currentBoard, solution);
     if (!hint) return;
 
@@ -357,7 +360,10 @@ export async function mount(container, ctx) {
       handleNumberInput(hint.value, false);
     });
 
-    modal.append(title, desc, btnApply);
+    const btnClose = h('button', { class: 'nx-btn is-sm' }, t('actions.closeHint'));
+    btnClose.addEventListener('click', () => overlay.remove());
+
+    modal.append(title, desc, btnApply, btnClose);
     overlay.append(modal);
     root.append(overlay);
     audio.play('powerup');
@@ -412,7 +418,12 @@ export async function mount(container, ctx) {
   // Keyboard controls
   const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
     if (isGameOver || e.ctrlKey || e.metaKey || e.altKey || isForeignKey(e, container)) return;
-    if (e.key >= '1' && e.key <= '9') {
+    const overlay = openOverlay();
+    if (overlay) {
+      if (e.key !== 'Escape') return;
+      overlay.remove();
+      isPaused = false;
+    } else if (e.key >= '1' && e.key <= '9') {
       handleNumberInput(parseInt(e.key, 10));
     } else if (e.key === 'Backspace' || e.key === 'Delete') {
       eraseCell();
@@ -434,23 +445,19 @@ export async function mount(container, ctx) {
     } else if (e.code === 'KeyH') {
       showHint();
     } else if (e.key === 'Escape') {
-      if (isPaused) {
-        isPaused = false;
-      } else {
-        isPaused = true;
-        const modal = createPauseModal({
-          onResume: () => {
-            isPaused = false;
-          },
-          onRestart: () => {
-            isPaused = false;
-            startNewGame();
-          },
-          audio,
-          title: 'SUDOKU PAUSED',
-        });
-        root.append(modal);
-      }
+      isPaused = true;
+      const modal = createPauseModal({
+        onResume: () => {
+          isPaused = false;
+        },
+        onRestart: () => {
+          isPaused = false;
+          startNewGame();
+        },
+        audio,
+        title: 'SUDOKU PAUSED',
+      });
+      root.append(modal);
     }
   };
   window.addEventListener('keydown', onKeyDown, { signal: ctx.signal });

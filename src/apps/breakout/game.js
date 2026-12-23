@@ -106,6 +106,7 @@ export class BreakoutGame {
     this.loop = new GameLoop({
       update: (dt) => this.update(dt),
       render: (alpha) => this.render(alpha),
+      input: this.input,
       focusTarget: container,
     });
 
@@ -174,10 +175,7 @@ export class BreakoutGame {
    * @param {number} dt Delta time in seconds
    */
   update(dt) {
-    if (this.gameOver) {
-      this.input.update();
-      return;
-    }
+    if (this.gameOver) return;
 
     this.elapsedTime += dt;
     this.particles.update(dt);
@@ -293,8 +291,6 @@ export class BreakoutGame {
     if (destructibleLeft === 0 && !this.levelWon) {
       this._winLevel();
     }
-
-    this.input.update();
   }
 
   /**

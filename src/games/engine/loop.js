@@ -5,6 +5,7 @@
  * @typedef {object} GameLoopOptions
  * @property {(dt: number) => void} update Fixed timestep update (dt is in seconds, e.g. 1/60)
  * @property {(alpha: number) => void} render Render call with interpolation alpha [0, 1]
+ * @property {{ update: () => void }} [input] Its "just pressed" state is cleared after every step, also while paused
  * @property {number} [targetFps] Default 60
  * @property {number} [maxSubSteps] Max updates to catch up per frame (prevent spiral of death)
  * @property {boolean} [autoPauseOnBlur] Auto pause on window blur/visibilitychange (default true)
@@ -18,6 +19,7 @@ export class GameLoop {
   constructor({
     update,
     render,
+    input,
     targetFps = 60,
     maxSubSteps = 5,
     autoPauseOnBlur = true,
@@ -25,6 +27,7 @@ export class GameLoop {
   }) {
     this.updateFn = update;
     this.renderFn = render;
+    this.input = input;
     this.fixedDelta = 1 / targetFps;
     this.maxSubSteps = maxSubSteps;
     this.timeScale = 1.0;
@@ -87,6 +90,7 @@ export class GameLoop {
     this.running = true;
     this.lastTime = performance.now();
     this.accumulator = 0;
+    this.input?.update();
 
     const loop = (now) => {
       if (!this.running) return;
@@ -101,6 +105,7 @@ export class GameLoop {
         let steps = 0;
         while (this.accumulator >= this.fixedDelta && steps < this.maxSubSteps) {
           this.updateFn(this.fixedDelta);
+          this.input?.update();
           this.accumulator -= this.fixedDelta;
           steps++;
         }
@@ -113,6 +118,8 @@ export class GameLoop {
         const alpha = Math.max(0, Math.min(1, this.accumulator / this.fixedDelta));
         this.renderFn(alpha);
       } else {
+        // Keys pressed during the pause must not act after it
+        this.input?.update();
         // Render current state without stepping physics
         this.renderFn(1);
       }

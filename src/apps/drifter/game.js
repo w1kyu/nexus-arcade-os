@@ -74,6 +74,7 @@ export class DrifterGame {
     this.loop = new GameLoop({
       update: (dt) => this.update(dt),
       render: (_alpha) => this.render(),
+      input: this.input,
     });
     this.loop.start();
   }

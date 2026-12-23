@@ -65,6 +65,7 @@ export class GlideGame {
     this.loop = new GameLoop({
       update: (dt) => this.update(dt),
       render: () => this.render(),
+      input: this.input,
     });
     this.loop.start();
   }

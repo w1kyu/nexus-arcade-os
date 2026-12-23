@@ -4,9 +4,30 @@
     "description": "Audio aufnehmen, Stellen markieren und Aufnahmen kürzen"
   },
   "recorder": {
-    "recordings": "Gespeicherte Aufnahmen"
+    "recordings": "Gespeicherte Aufnahmen",
+    "record": "Aufnehmen",
+    "pause": "Pause",
+    "stop": "Stopp",
+    "addBookmark": "Marke setzen",
+    "bookmark": "Marke",
+    "trim": "Auswahl zuschneiden",
+    "download": "WAV herunterladen",
+    "empty": "Noch keine Aufnahmen",
+    "trimStart": "Anfang (Sekunden):",
+    "trimEnd": "Ende (Sekunden, höchstens {max}):"
   },
   "dialog": {
     "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+  },
+  "messages": {
+    "micError": "Mikrofonfehler",
+    "noMic": "Kein Zugriff auf das Mikrofon.",
+    "bookmarkLabel": "Marke bei {time}",
+    "bookmark": "Marke gesetzt",
+    "bookmarkAt": "Marke bei {time}",
+    "saved": "Aufnahme gespeichert",
+    "savedTo": "Gespeichert unter {path}",
+    "trim": "Zuschnitt gesetzt",
+    "trimText": "Von {from} s bis {to} s"
   }
 }

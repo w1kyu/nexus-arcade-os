@@ -159,7 +159,7 @@ export async function mount(container, ctx, args = {}) {
     {
       class: 'nx-btn is-ghost',
       type: 'button',
-      title: 'Scan /Pictures',
+      title: ctx.i18n.t('photos.scan'),
       onclick: () => scanVfsPictures(),
     },
     icon('refresh', { size: 16 }),
@@ -203,37 +203,37 @@ export async function mount(container, ctx, args = {}) {
   const btnCloseViewer = h('button', { class: 'nx-btn is-ghost', type: 'button' }, icon('close', { size: 18 }));
   const btnZoomIn = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: 'Zoom in' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('photos.zoomIn') },
     icon('zoom-in', { size: 18 }),
   );
   const btnZoomOut = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: 'Zoom out' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('photos.zoomOut') },
     icon('zoom-out', { size: 18 }),
   );
   const btnZoomFit = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: '1:1 / Fit' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('photos.fit') },
     icon('maximize', { size: 18 }),
   );
   const btnSlideshow = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: 'Slideshow' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('photos.slideshow') },
     icon('play', { size: 18 }),
   );
   const btnEdit = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: 'Edit Photo' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('photos.edit') },
     icon('edit', { size: 18 }),
   );
   const btnInfo = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: 'EXIF Metadata' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('photos.exif') },
     icon('info', { size: 18 }),
   );
   const btnWallpaper = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: 'Set as Wallpaper' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('photos.wallpaper') },
     icon('wallpaper', { size: 18 }),
   );
 
@@ -265,11 +265,11 @@ export async function mount(container, ctx, args = {}) {
   root.append(editor);
 
   // Editor controls topbar
-  const btnCancelEdit = h('button', { class: 'nx-btn is-ghost', type: 'button', text: 'Cancel' });
-  const btnSaveCopy = h('button', { class: 'nx-btn is-primary', type: 'button', text: 'Save Copy' });
-  const btnOverwrite = h('button', { class: 'nx-btn is-ghost', type: 'button', text: 'Overwrite' });
+  const btnCancelEdit = h('button', { class: 'nx-btn is-ghost', type: 'button', text: ctx.i18n.t('editor.cancel') });
+  const btnSaveCopy = h('button', { class: 'nx-btn is-primary', type: 'button', text: ctx.i18n.t('editor.saveCopy') });
+  const btnOverwrite = h('button', { class: 'nx-btn is-ghost', type: 'button', text: ctx.i18n.t('editor.overwrite') });
   editorTopbar.append(
-    h('span', { style: 'font-weight: 700; font-size: 15px;', text: 'Photo Editor' }),
+    h('span', { style: 'font-weight: 700; font-size: 15px;', text: ctx.i18n.t('editor.title') }),
     h('div', { style: 'display: flex; gap: 8px;' }, btnCancelEdit, btnOverwrite, btnSaveCopy),
   );
 
@@ -291,7 +291,7 @@ export async function mount(container, ctx, args = {}) {
       }
       renderGallery();
       if (added > 0) {
-        ctx.notifications.show({ title: 'Nexus Photos', body: `Found ${added} new images in /Pictures` });
+        ctx.notifications.show({ title: 'Nexus Photos', body: ctx.i18n.t('messages.found', { count: added }) });
       }
     } catch {
       /* /Pictures empty */
@@ -389,7 +389,7 @@ export async function mount(container, ctx, args = {}) {
           icon('image', { size: 48 }),
           h('p', {
             style: 'margin-top: 12px; font-size: 15px;',
-            text: 'No photos in library. Import or scan /Pictures.',
+            text: ctx.i18n.t('photos.empty'),
           }),
         ),
       );
@@ -477,36 +477,37 @@ export async function mount(container, ctx, args = {}) {
 
   function renderMetadataPanel(photo) {
     metaPanel.replaceChildren(
-      h('div', { class: 'nx-photos-meta-heading', text: 'File Details' }),
+      h('div', { class: 'nx-photos-meta-heading', text: ctx.i18n.t('meta.details') }),
       h(
         'div',
         { class: 'nx-photos-meta-row' },
-        h('span', { class: 'nx-photos-meta-label', text: 'Name:' }),
+        h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.name') }),
         h('span', { class: 'nx-photos-meta-value', text: photo.name }),
       ),
       h(
         'div',
         { class: 'nx-photos-meta-row' },
-        h('span', { class: 'nx-photos-meta-label', text: 'Dimensions:' }),
+        h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.dimensions') }),
         h('span', { class: 'nx-photos-meta-value', text: `${photo.width} × ${photo.height}` }),
       ),
       h(
         'div',
         { class: 'nx-photos-meta-row' },
-        h('span', { class: 'nx-photos-meta-label', text: 'Size:' }),
+        h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.size') }),
         h('span', { class: 'nx-photos-meta-value', text: `${(photo.size / 1024).toFixed(1)} KB` }),
       ),
     );
 
     if (photo.exif) {
       const ex = photo.exif;
-      metaPanel.append(
-        h('div', { class: 'nx-photos-meta-heading', text: 'Camera & EXIF' }),
+      // append() writes the word "null" for a missing value.
+      const rows = [
+        h('div', { class: 'nx-photos-meta-heading', text: ctx.i18n.t('meta.camera') }),
         ex.make
           ? h(
               'div',
               { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: 'Make:' }),
+              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.make') }),
               h('span', { class: 'nx-photos-meta-value', text: ex.make }),
             )
           : null,
@@ -514,7 +515,7 @@ export async function mount(container, ctx, args = {}) {
           ? h(
               'div',
               { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: 'Model:' }),
+              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.model') }),
               h('span', { class: 'nx-photos-meta-value', text: ex.model }),
             )
           : null,
@@ -522,7 +523,7 @@ export async function mount(container, ctx, args = {}) {
           ? h(
               'div',
               { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: 'Lens:' }),
+              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.lens') }),
               h('span', { class: 'nx-photos-meta-value', text: ex.lensModel }),
             )
           : null,
@@ -530,7 +531,7 @@ export async function mount(container, ctx, args = {}) {
           ? h(
               'div',
               { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: 'Exposure:' }),
+              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.exposure') }),
               h('span', { class: 'nx-photos-meta-value', text: ex.exposureTime }),
             )
           : null,
@@ -538,7 +539,7 @@ export async function mount(container, ctx, args = {}) {
           ? h(
               'div',
               { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: 'Aperture:' }),
+              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.aperture') }),
               h('span', { class: 'nx-photos-meta-value', text: `f/${ex.fNumber}` }),
             )
           : null,
@@ -554,7 +555,7 @@ export async function mount(container, ctx, args = {}) {
           ? h(
               'div',
               { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: 'Focal Length:' }),
+              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.focal') }),
               h('span', { class: 'nx-photos-meta-value', text: `${ex.focalLength} mm` }),
             )
           : null,
@@ -562,19 +563,20 @@ export async function mount(container, ctx, args = {}) {
           ? h(
               'div',
               { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: 'Date Taken:' }),
+              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.taken') }),
               h('span', { class: 'nx-photos-meta-value', text: ex.dateTime }),
             )
           : null,
-      );
+      ];
+      metaPanel.append(...rows.filter((row) => row !== null));
 
       if (ex.latitude !== undefined && ex.longitude !== undefined) {
         metaPanel.append(
-          h('div', { class: 'nx-photos-meta-heading', text: 'GPS Location' }),
+          h('div', { class: 'nx-photos-meta-heading', text: ctx.i18n.t('meta.gps') }),
           h(
             'div',
             { class: 'nx-photos-meta-row' },
-            h('span', { class: 'nx-photos-meta-label', text: 'Coordinates:' }),
+            h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.coordinates') }),
             h('span', { class: 'nx-photos-meta-value', text: `${ex.latitude.toFixed(5)}, ${ex.longitude.toFixed(5)}` }),
           ),
         );
@@ -673,7 +675,10 @@ export async function mount(container, ctx, args = {}) {
     // The wallpaper reads the file by its path ('image:<path>'); a blob URL dies with this window.
     if (photo?.path && ctx.system?.settings) {
       ctx.system.settings.set('system', 'wallpaper', `image:${photo.path}`);
-      ctx.notifications.show({ title: 'Wallpaper Updated', body: `Set "${photo.name}" as desktop wallpaper` });
+      ctx.notifications.show({
+        title: ctx.i18n.t('messages.wallpaper'),
+        body: ctx.i18n.t('messages.wallpaperText', { name: photo.name }),
+      });
     }
   };
 
@@ -730,7 +735,10 @@ export async function mount(container, ctx, args = {}) {
       photos.push(newItem);
       renderGallery();
       closeEditor();
-      ctx.notifications.show({ title: 'Photo Saved', body: `Saved copy to ${newPath}` });
+      ctx.notifications.show({
+        title: ctx.i18n.t('messages.saved'),
+        body: ctx.i18n.t('messages.savedTo', { path: newPath }),
+      });
     } catch (err) {
       console.warn('Save error:', err);
     }
@@ -750,7 +758,10 @@ export async function mount(container, ctx, args = {}) {
         mainImg.src = photo.url;
         renderGallery();
         closeEditor();
-        ctx.notifications.show({ title: 'Photo Updated', body: `Overwrote ${photo.path}` });
+        ctx.notifications.show({
+          title: ctx.i18n.t('messages.updated'),
+          body: ctx.i18n.t('messages.overwrote', { path: photo.path }),
+        });
       } catch (err) {
         console.warn('Overwrite error:', err);
       }
@@ -773,7 +784,7 @@ export async function mount(container, ctx, args = {}) {
       h('button', {
         class: 'nx-btn',
         type: 'button',
-        text: 'Rotate 90°',
+        text: ctx.i18n.t('editor.rotate'),
         onclick: () => {
           if (originalCanvas) {
             originalCanvas = rotateCanvas(originalCanvas);
@@ -784,7 +795,7 @@ export async function mount(container, ctx, args = {}) {
       h('button', {
         class: 'nx-btn',
         type: 'button',
-        text: 'Flip H',
+        text: ctx.i18n.t('editor.flipH'),
         onclick: () => {
           if (originalCanvas) {
             originalCanvas = flipCanvas(originalCanvas, 'h');
@@ -795,7 +806,7 @@ export async function mount(container, ctx, args = {}) {
       h('button', {
         class: 'nx-btn',
         type: 'button',
-        text: 'Flip V',
+        text: ctx.i18n.t('editor.flipV'),
         onclick: () => {
           if (originalCanvas) {
             originalCanvas = flipCanvas(originalCanvas, 'v');
@@ -819,7 +830,7 @@ export async function mount(container, ctx, args = {}) {
         },
       },
       ...Object.keys(PHOTO_PRESETS).map((p) =>
-        h('option', { value: p, text: p.charAt(0).toUpperCase() + p.slice(1), selected: p === currentPreset }),
+        h('option', { value: p, text: ctx.i18n.t(`presets.${p}`), selected: p === currentPreset }),
       ),
     );
 
@@ -857,10 +868,10 @@ export async function mount(container, ctx, args = {}) {
           editorMode = /** @type {any} */ (/** @type {HTMLSelectElement} */ (e.target).value);
         },
       },
-      h('option', { value: 'adjust', text: 'Tool: Adjustments' }),
-      h('option', { value: 'arrow', text: 'Tool: Draw Arrow' }),
-      h('option', { value: 'text', text: 'Tool: Add Text Label' }),
-      h('option', { value: 'pixelate', text: 'Tool: Privacy Pixelate' }),
+      h('option', { value: 'adjust', text: ctx.i18n.t('editor.toolAdjust') }),
+      h('option', { value: 'arrow', text: ctx.i18n.t('editor.toolArrow') }),
+      h('option', { value: 'text', text: ctx.i18n.t('editor.toolText') }),
+      h('option', { value: 'pixelate', text: ctx.i18n.t('editor.toolPixelate') }),
     );
 
     // Privacy EXIF Toggle
@@ -876,22 +887,22 @@ export async function mount(container, ctx, args = {}) {
       'label',
       { style: 'display: flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer;' },
       exifCheckbox,
-      h('span', { text: 'Remove EXIF metadata on export' }),
+      h('span', { text: ctx.i18n.t('editor.stripExif') }),
     );
 
     editorSidebar.replaceChildren(
-      h('div', { style: 'font-weight: 700; font-size: 13px; color: #818cf8;', text: 'Geometry' }),
+      h('div', { style: 'font-weight: 700; font-size: 13px; color: #818cf8;', text: ctx.i18n.t('editor.geometry') }),
       rotateRow,
-      h('div', { style: 'font-weight: 700; font-size: 13px; color: #818cf8;', text: 'Filters & Presets' }),
+      h('div', { style: 'font-weight: 700; font-size: 13px; color: #818cf8;', text: ctx.i18n.t('editor.presets') }),
       presetSelect,
-      h('div', { style: 'font-weight: 700; font-size: 13px; color: #818cf8;', text: 'Adjustments' }),
-      makeSlider('brightness', 'Brightness', -100, 100),
-      makeSlider('contrast', 'Contrast', -100, 100),
-      makeSlider('saturation', 'Saturation', -100, 100),
-      makeSlider('warmth', 'Temperature', -100, 100),
-      makeSlider('vignette', 'Vignette', 0, 100),
-      makeSlider('blur', 'Blur', 0, 20),
-      h('div', { style: 'font-weight: 700; font-size: 13px; color: #818cf8;', text: 'Tools & Annotate' }),
+      h('div', { style: 'font-weight: 700; font-size: 13px; color: #818cf8;', text: ctx.i18n.t('editor.adjustments') }),
+      makeSlider('brightness', ctx.i18n.t('editor.brightness'), -100, 100),
+      makeSlider('contrast', ctx.i18n.t('editor.contrast'), -100, 100),
+      makeSlider('saturation', ctx.i18n.t('editor.saturation'), -100, 100),
+      makeSlider('warmth', ctx.i18n.t('editor.temperature'), -100, 100),
+      makeSlider('vignette', ctx.i18n.t('editor.vignette'), 0, 100),
+      makeSlider('blur', ctx.i18n.t('editor.blur'), 0, 20),
+      h('div', { style: 'font-weight: 700; font-size: 13px; color: #818cf8;', text: ctx.i18n.t('editor.annotate') }),
       toolSelect,
       exifToggle,
     );
@@ -940,7 +951,10 @@ export async function mount(container, ctx, args = {}) {
           pixelateArea(originalCanvas, x, y, w, h);
         }
       } else if (editorMode === 'text') {
-        const text = await ctx.dialog.prompt('Annotation text:', 'Important');
+        const text = await ctx.dialog.prompt(
+          ctx.i18n.t('editor.annotationPrompt'),
+          ctx.i18n.t('editor.annotationDefault'),
+        );
         if (text) {
           drawTextAnnotation(editorCanvas, text, startX, startY);
           if (originalCanvas) drawTextAnnotation(originalCanvas, text, startX, startY);

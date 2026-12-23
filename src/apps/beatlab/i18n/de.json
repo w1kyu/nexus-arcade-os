@@ -7,8 +7,23 @@
     "tempo": "Tempo (BPM)",
     "swing": "Swing",
     "pattern": "Pattern",
-    "kit": "Schlagzeug-Set"
+    "kit": "Schlagzeug-Set",
+    "play": "Abspielen",
+    "stop": "Stopp",
+    "mute": "Stumm",
+    "solo": "Solo",
+    "step": "Schritt {n} ({track})",
+    "exportWav": "Als WAV exportieren",
+    "save": "Speichern"
   },
   "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format.",
-  "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+  "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
+  "messages": {
+    "exporting": "WAV-Export",
+    "rendering": "Audio wird berechnet…",
+    "exported": "Beat exportiert",
+    "exportedTo": "Gespeichert unter {path} und heruntergeladen.",
+    "saved": "Projekt gespeichert",
+    "savedTo": "Gespeichert unter {path}"
+  }
 }

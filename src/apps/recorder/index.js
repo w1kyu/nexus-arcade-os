@@ -88,24 +88,24 @@ export async function mount(container, ctx) {
 
   const btnRecord = h(
     'button',
-    { class: 'nx-recorder-record', type: 'button', title: 'Record' },
+    { class: 'nx-recorder-record', type: 'button', title: ctx.i18n.t('recorder.record') },
     icon('mic', { size: 28 }),
   );
   const btnPause = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: 'Pause', style: 'display: none;' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('recorder.pause'), style: 'display: none;' },
     icon('pause', { size: 22 }),
   );
   const btnStop = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: 'Stop', style: 'display: none;' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('recorder.stop'), style: 'display: none;' },
     icon('stop', { size: 22 }),
   );
   const btnBookmark = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: 'Add Bookmark', style: 'display: none;' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('recorder.addBookmark'), style: 'display: none;' },
     icon('bookmark', { size: 20 }),
-    h('span', { text: 'Bookmark' }),
+    h('span', { text: ctx.i18n.t('recorder.bookmark') }),
   );
 
   controlsRow.append(btnPause, btnRecord, btnStop, btnBookmark);
@@ -136,8 +136,8 @@ export async function mount(container, ctx) {
     h('option', { value: '2.0', text: '2.0x' }),
   );
 
-  const btnTrim = h('button', { class: 'nx-btn is-ghost', type: 'button', text: 'Trim Selection' });
-  const btnDownload = h('button', { class: 'nx-btn is-ghost', type: 'button', text: 'Download WAV' });
+  const btnTrim = h('button', { class: 'nx-btn is-ghost', type: 'button', text: ctx.i18n.t('recorder.trim') });
+  const btnDownload = h('button', { class: 'nx-btn is-ghost', type: 'button', text: ctx.i18n.t('recorder.download') });
 
   const playbackControls = h(
     'div',
@@ -269,7 +269,7 @@ export async function mount(container, ctx) {
       audioCtx = null;
       mediaRecorder = null;
       console.warn('Microphone permission error:', err);
-      ctx.notifications.show({ title: 'Microphone Error', body: 'Could not access microphone.' });
+      ctx.notifications.show({ title: ctx.i18n.t('messages.micError'), body: ctx.i18n.t('messages.noMic') });
     } finally {
       starting = false;
     }
@@ -317,8 +317,14 @@ export async function mount(container, ctx) {
   btnStop.onclick = () => stopRecording();
 
   btnBookmark.onclick = () => {
-    bookmarks.push({ time: elapsedSec, label: `Bookmark @ ${formatRecorderTime(elapsedSec)}` });
-    ctx.notifications.show({ title: 'Bookmark Added', body: `Marker at ${formatRecorderTime(elapsedSec)}` });
+    bookmarks.push({
+      time: elapsedSec,
+      label: ctx.i18n.t('messages.bookmarkLabel', { time: formatRecorderTime(elapsedSec) }),
+    });
+    ctx.notifications.show({
+      title: ctx.i18n.t('messages.bookmark'),
+      body: ctx.i18n.t('messages.bookmarkAt', { time: formatRecorderTime(elapsedSec) }),
+    });
   };
 
   // Save recording to VFS /Music/Recordings
@@ -347,7 +353,7 @@ export async function mount(container, ctx) {
     renderRecordingsList();
     ctx.notifications.show(
       saved
-        ? { title: 'Recording Saved', body: `Saved to ${path}` }
+        ? { title: ctx.i18n.t('messages.saved'), body: ctx.i18n.t('messages.savedTo', { path }) }
         : { title: ctx.i18n.t('dialog.saveFailed', { name: filename }) },
     );
   }
@@ -385,7 +391,7 @@ export async function mount(container, ctx) {
       listEl.replaceChildren(
         h('div', {
           style: 'padding: 20px; text-align: center; color: var(--nx-text-muted); font-size: 12px;',
-          text: 'No recordings yet',
+          text: ctx.i18n.t('recorder.empty'),
         }),
       );
       return;
@@ -465,17 +471,20 @@ export async function mount(container, ctx) {
     if (selectedRecordingIndex < 0 || !player) return;
     const rec = recordings[selectedRecordingIndex];
     const dur = player.duration || rec.duration;
-    const startStr = await ctx.dialog.prompt('Trim start time (seconds):', '0');
+    const startStr = await ctx.dialog.prompt(ctx.i18n.t('recorder.trimStart'), '0');
     if (startStr === null) return;
-    const endStr = await ctx.dialog.prompt(`Trim end time (seconds, max ${dur.toFixed(1)}):`, String(dur.toFixed(1)));
+    const endStr = await ctx.dialog.prompt(
+      ctx.i18n.t('recorder.trimEnd', { max: dur.toFixed(1) }),
+      String(dur.toFixed(1)),
+    );
     if (endStr === null) return;
 
     trimStart = Math.max(0, parseFloat(startStr));
     trimEnd = Math.min(dur, parseFloat(endStr));
 
     ctx.notifications.show({
-      title: 'Trim Configured',
-      body: `Trim window set from ${trimStart}s to ${trimEnd}s`,
+      title: ctx.i18n.t('messages.trim'),
+      body: ctx.i18n.t('messages.trimText', { from: trimStart, to: trimEnd }),
     });
   };
 

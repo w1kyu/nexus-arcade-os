@@ -59,7 +59,7 @@ export async function mount(container, ctx, args = {}) {
       onclick: () => togglePlay(),
     },
     icon('play', { size: 18 }),
-    h('span', { text: 'Play' }),
+    h('span', { text: ctx.i18n.t('controls.play') }),
   );
 
   const bpmLabel = h('span', {
@@ -152,7 +152,7 @@ export async function mount(container, ctx, args = {}) {
       onclick: () => exportSongAsWav(),
     },
     icon('download', { size: 16 }),
-    h('span', { text: 'Export WAV' }),
+    h('span', { text: ctx.i18n.t('controls.exportWav') }),
   );
 
   const btnSaveProject = h(
@@ -163,7 +163,7 @@ export async function mount(container, ctx, args = {}) {
       onclick: () => saveProject(),
     },
     icon('hard-drive', { size: 16 }),
-    h('span', { text: 'Save' }),
+    h('span', { text: ctx.i18n.t('controls.save') }),
   );
 
   topbar.append(
@@ -200,11 +200,11 @@ export async function mount(container, ctx, args = {}) {
     }
     if (scheduler.isPlaying) {
       scheduler.stop();
-      btnPlay.replaceChildren(icon('play', { size: 18 }), h('span', { text: 'Play' }));
+      btnPlay.replaceChildren(icon('play', { size: 18 }), h('span', { text: ctx.i18n.t('controls.play') }));
       clearStepHighlights();
     } else {
       scheduler.start();
-      btnPlay.replaceChildren(icon('stop', { size: 18 }), h('span', { text: 'Stop' }));
+      btnPlay.replaceChildren(icon('stop', { size: 18 }), h('span', { text: ctx.i18n.t('controls.stop') }));
     }
   }
 
@@ -233,7 +233,7 @@ export async function mount(container, ctx, args = {}) {
           class: `nx-beatlab-ms${cfg.mute ? ' is-active-mute' : ''}`,
           type: 'button',
           text: 'M',
-          title: 'Mute',
+          title: ctx.i18n.t('controls.mute'),
           onclick: () => {
             cfg.mute = !cfg.mute;
             btnMute.classList.toggle('is-active-mute', cfg.mute);
@@ -244,7 +244,7 @@ export async function mount(container, ctx, args = {}) {
           class: `nx-beatlab-ms${cfg.solo ? ' is-active-solo' : ''}`,
           type: 'button',
           text: 'S',
-          title: 'Solo',
+          title: ctx.i18n.t('controls.solo'),
           onclick: () => {
             cfg.solo = !cfg.solo;
             btnSolo.classList.toggle('is-active-solo', cfg.solo);
@@ -267,7 +267,7 @@ export async function mount(container, ctx, args = {}) {
             const stepBtn = h('div', {
               class: `nx-beatlab-step${isBeatStart ? ' is-beat-start' : ''}${vel > 0 ? ' is-active' : ''}`,
               dataset: { step: String(sIdx) },
-              title: `Step ${sIdx + 1} (${track})`,
+              title: ctx.i18n.t('controls.step', { n: sIdx + 1, track }),
               onclick: () => {
                 const newVel = steps[sIdx] > 0 ? 0 : 0.85;
                 steps[sIdx] = newVel;
@@ -287,7 +287,7 @@ export async function mount(container, ctx, args = {}) {
   async function exportSongAsWav() {
     const filename = `Beat_${Date.now()}.wav`;
     try {
-      ctx.notifications.show({ title: 'Exporting WAV', body: 'Rendering audio offline…' });
+      ctx.notifications.show({ title: ctx.i18n.t('messages.exporting'), body: ctx.i18n.t('messages.rendering') });
       const renderedBuffer = await scheduler.renderOffline(4);
       const wavBlob = audioBufferToWav(renderedBuffer);
 
@@ -300,7 +300,10 @@ export async function mount(container, ctx, args = {}) {
       a.download = filename;
       a.click();
 
-      ctx.notifications.show({ title: 'Beat Exported', body: `Saved to ${targetPath} and downloaded.` });
+      ctx.notifications.show({
+        title: ctx.i18n.t('messages.exported'),
+        body: ctx.i18n.t('messages.exportedTo', { path: targetPath }),
+      });
     } catch (err) {
       ctx.log.warn('Could not export the song', err);
       void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: filename }));
@@ -321,7 +324,7 @@ export async function mount(container, ctx, args = {}) {
     const path = `${ctx.fs.home}/Music/${filename}`;
     try {
       await ctx.fs.writeFile(path, jsonStr, { createParents: true, mime: 'application/json' });
-      ctx.notifications.show({ title: 'Project Saved', body: `Saved to ${path}` });
+      ctx.notifications.show({ title: ctx.i18n.t('messages.saved'), body: ctx.i18n.t('messages.savedTo', { path }) });
     } catch (err) {
       ctx.log.warn('Could not save the project', err);
       void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: filename }));

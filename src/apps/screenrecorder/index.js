@@ -70,7 +70,7 @@ export async function mount(container, ctx) {
     'div',
     { style: 'display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--nx-text-muted);' },
     icon('monitor', { size: 48 }),
-    h('span', { text: 'Ready to record screen, window or browser tab' }),
+    h('span', { text: ctx.i18n.t('recorder.ready') }),
   );
 
   const badge = h(
@@ -98,7 +98,7 @@ export async function mount(container, ctx) {
     { for: 'nx-sr-mic', style: 'display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer;' },
     micCheckbox,
     icon('mic', { size: 16 }),
-    h('span', { text: 'Include Microphone' }),
+    h('span', { text: ctx.i18n.t('recorder.mic') }),
   );
 
   const btnRecord = h(
@@ -109,7 +109,7 @@ export async function mount(container, ctx) {
       onclick: () => toggleScreenRecording(),
     },
     icon('video', { size: 18 }),
-    h('span', { text: 'Start Recording' }),
+    h('span', { text: ctx.i18n.t('recorder.start') }),
   );
 
   const btnPause = h(
@@ -121,7 +121,7 @@ export async function mount(container, ctx) {
       onclick: () => togglePause(),
     },
     icon('pause', { size: 18 }),
-    h('span', { text: 'Pause' }),
+    h('span', { text: ctx.i18n.t('recorder.pause') }),
   );
 
   toolbar.append(micLabel, btnPause, btnRecord);
@@ -152,8 +152,8 @@ export async function mount(container, ctx) {
     if (starting) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
       ctx.notifications.show({
-        title: 'Not Supported',
-        body: 'Screen recording (getDisplayMedia) is not supported by your current browser.',
+        title: ctx.i18n.t('messages.unsupported'),
+        body: ctx.i18n.t('messages.unsupportedText'),
       });
       return;
     }
@@ -222,8 +222,8 @@ export async function mount(container, ctx) {
 
       btnRecord.classList.remove('is-primary');
       btnRecord.classList.add('is-danger');
-      btnRecord.replaceChildren(icon('stop', { size: 18 }), h('span', { text: 'Stop Recording' }));
-      btnPause.replaceChildren(icon('pause', { size: 18 }), h('span', { text: 'Pause' }));
+      btnRecord.replaceChildren(icon('stop', { size: 18 }), h('span', { text: ctx.i18n.t('recorder.stop') }));
+      btnPause.replaceChildren(icon('pause', { size: 18 }), h('span', { text: ctx.i18n.t('recorder.pause') }));
       btnPause.style.display = 'inline-flex';
       badge.style.display = 'flex';
 
@@ -247,12 +247,12 @@ export async function mount(container, ctx) {
     if (!isPaused) {
       mediaRecorder.pause();
       isPaused = true;
-      btnPause.replaceChildren(icon('play', { size: 18 }), h('span', { text: 'Resume' }));
+      btnPause.replaceChildren(icon('play', { size: 18 }), h('span', { text: ctx.i18n.t('recorder.resume') }));
       if (timerInterval) clearInterval(timerInterval);
     } else {
       mediaRecorder.resume();
       isPaused = false;
-      btnPause.replaceChildren(icon('pause', { size: 18 }), h('span', { text: 'Pause' }));
+      btnPause.replaceChildren(icon('pause', { size: 18 }), h('span', { text: ctx.i18n.t('recorder.pause') }));
       // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
       timerInterval = setInterval(() => {
         elapsedSec++;
@@ -275,7 +275,7 @@ export async function mount(container, ctx) {
       isPaused = false;
       btnRecord.classList.remove('is-danger');
       btnRecord.classList.add('is-primary');
-      btnRecord.replaceChildren(icon('video', { size: 18 }), h('span', { text: 'Start Recording' }));
+      btnRecord.replaceChildren(icon('video', { size: 18 }), h('span', { text: ctx.i18n.t('recorder.start') }));
       btnPause.style.display = 'none';
       badge.style.display = 'none';
       placeholder.style.display = 'flex';
@@ -289,8 +289,8 @@ export async function mount(container, ctx) {
     try {
       await ctx.fs.writeFile(path, blob, { createParents: true });
       ctx.notifications.show({
-        title: 'Screen Recording Saved',
-        body: `Saved ${filename} to /Videos`,
+        title: ctx.i18n.t('messages.saved'),
+        body: ctx.i18n.t('messages.savedTo', { name: filename }),
       });
     } catch (err) {
       ctx.log.warn('Could not save the recording', err);

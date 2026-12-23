@@ -23,7 +23,22 @@
     "playAll": "Alle abspielen",
     "deletePlaylist": "Löschen",
     "deletePlaylistConfirm": "Wiedergabeliste \"{name}\" wirklich löschen?",
-    "sleepTimerPrompt": "Sleep-Timer in Minuten (0 zum Abbrechen):"
+    "sleepTimerPrompt": "Sleep-Timer in Minuten (0 zum Abbrechen):",
+    "playlistName": "Meine Playlist",
+    "favorite": "Favorit",
+    "eqPreset": "Voreinstellung:",
+    "noLyrics": "Für diesen Titel gibt es keine synchronen Songtexte",
+    "unknownArtist": "Unbekannter Künstler",
+    "unknownAlbum": "Unbekanntes Album",
+    "favorites": "Favoriten",
+    "tracks": {
+      "one": "{count} Titel",
+      "other": "{count} Titel"
+    },
+    "songCount": {
+      "one": "{count} Song",
+      "other": "{count} Songs"
+    }
   },
   "controls": {
     "shuffle": "Zufallswiedergabe",
@@ -37,5 +52,31 @@
     "volume": "Lautstärke"
   },
   "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format.",
-  "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+  "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
+  "player": {
+    "none": "Es läuft nichts",
+    "fullscreen": "Vollbild",
+    "ready": "Bibliothek bereit"
+  },
+  "messages": {
+    "added": "Neue Titel aus /Music: {count}",
+    "noNew": "Keine neuen Audiodateien in /Music"
+  },
+  "visual": {
+    "bars": "Balken",
+    "circle": "Kreis",
+    "waveform": "Wellenform",
+    "bass": "Bass-Partikel",
+    "starfield": "Sternenfeld 3D"
+  },
+  "eqPresets": {
+    "flat": "Neutral",
+    "bassBoost": "Mehr Bass",
+    "trebleBoost": "Mehr Höhen",
+    "rock": "Rock",
+    "pop": "Pop",
+    "electronic": "Elektronisch",
+    "vocal": "Gesang",
+    "acoustic": "Akustisch"
+  }
 }

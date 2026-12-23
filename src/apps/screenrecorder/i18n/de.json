@@ -5,5 +5,19 @@
   },
   "dialog": {
     "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+  },
+  "recorder": {
+    "ready": "Bereit: Bildschirm, Fenster oder Browser-Tab aufnehmen",
+    "mic": "Mit Mikrofon",
+    "start": "Aufnahme starten",
+    "stop": "Aufnahme beenden",
+    "pause": "Pause",
+    "resume": "Fortsetzen"
+  },
+  "messages": {
+    "unsupported": "Nicht unterstützt",
+    "unsupportedText": "Dein Browser kann den Bildschirm nicht aufnehmen (getDisplayMedia fehlt).",
+    "saved": "Bildschirmaufnahme gespeichert",
+    "savedTo": "{name} liegt jetzt in /Videos"
   }
 }

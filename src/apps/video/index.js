@@ -214,13 +214,13 @@ export async function mount(hostElement, ctx, args = {}) {
         else video.style.filter = 'none';
       },
     },
-    h('option', { value: 'normal', text: 'Filter: None' }),
-    h('option', { value: 'bright', text: 'Bright' }),
-    h('option', { value: 'contrast', text: 'High Contrast' }),
-    h('option', { value: 'vibrant', text: 'Vibrant' }),
-    h('option', { value: 'bw', text: 'B&W' }),
-    h('option', { value: 'night', text: 'Night Vision' }),
-    h('option', { value: 'invert', text: 'Invert' }),
+    h('option', { value: 'normal', text: ctx.i18n.t('filters.none') }),
+    h('option', { value: 'bright', text: ctx.i18n.t('filters.bright') }),
+    h('option', { value: 'contrast', text: ctx.i18n.t('filters.contrast') }),
+    h('option', { value: 'vibrant', text: ctx.i18n.t('filters.vibrant') }),
+    h('option', { value: 'bw', text: ctx.i18n.t('filters.bw') }),
+    h('option', { value: 'night', text: ctx.i18n.t('filters.night') }),
+    h('option', { value: 'invert', text: ctx.i18n.t('filters.invert') }),
   );
 
   const btnLoopAB = h(
@@ -344,7 +344,7 @@ export async function mount(hostElement, ctx, args = {}) {
       {
         class: 'nx-btn is-ghost',
         type: 'button',
-        title: 'Open local video file',
+        title: ctx.i18n.t('video.openLocal'),
         onclick: () => importVideoFile(),
       },
       icon('plus', { size: 16 }),
@@ -463,11 +463,11 @@ export async function mount(hostElement, ctx, args = {}) {
     if (loopA === null) {
       loopA = video.currentTime;
       btnLoopAB.style.color = '#38bdf8';
-      btnLoopAB.title = `Loop A set: ${formatVideoTime(loopA)}. Click again to set B.`;
+      btnLoopAB.title = ctx.i18n.t('video.loopA', { time: formatVideoTime(loopA) });
     } else if (loopB === null) {
       loopB = Math.max(loopA + 0.5, video.currentTime);
       btnLoopAB.style.color = '#4ade80';
-      btnLoopAB.title = `Looping ${formatVideoTime(loopA)} - ${formatVideoTime(loopB)}. Click to clear.`;
+      btnLoopAB.title = ctx.i18n.t('video.loopOn', { from: formatVideoTime(loopA), to: formatVideoTime(loopB) });
     } else {
       loopA = null;
       loopB = null;
@@ -555,8 +555,8 @@ export async function mount(hostElement, ctx, args = {}) {
       try {
         await ctx.fs.writeFile(targetPath, blob, { createParents: true });
         ctx.notifications.show({
-          title: 'Screenshot Captured',
-          body: `Saved frame to ${targetPath}`,
+          title: ctx.i18n.t('messages.screenshot'),
+          body: ctx.i18n.t('messages.screenshotTo', { path: targetPath }),
         });
       } catch (err) {
         ctx.log.warn('Could not save the screenshot', err);
@@ -576,8 +576,8 @@ export async function mount(hostElement, ctx, args = {}) {
       const text = await file.text();
       subtitleCues = parseSubtitles(text, subtitleOffset);
       ctx.notifications.show({
-        title: 'Subtitles Loaded',
-        body: `Parsed ${subtitleCues.length} subtitle cues from ${file.name}`,
+        title: ctx.i18n.t('messages.subtitles'),
+        body: ctx.i18n.t('messages.subtitlesText', { count: subtitleCues.length, name: file.name }),
       });
     };
     input.click();

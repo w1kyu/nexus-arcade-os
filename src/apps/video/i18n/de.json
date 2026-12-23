@@ -11,7 +11,10 @@
     "subtitles": "Untertitel laden (.srt, .vtt)",
     "screenshot": "Frame als Screenshot speichern",
     "pip": "Bild-im-Bild",
-    "fullscreen": "Vollbild"
+    "fullscreen": "Vollbild",
+    "openLocal": "Videodatei öffnen",
+    "loopA": "Anfang A: {time}. Klicke noch einmal, um B zu setzen.",
+    "loopOn": "Schleife {from} – {to}. Klicke, um sie zu löschen."
   },
   "controls": {
     "seek": "Position im Video",
@@ -24,5 +27,20 @@
   "dialog": {
     "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert."
+  },
+  "filters": {
+    "none": "Filter: keiner",
+    "bright": "Hell",
+    "contrast": "Hoher Kontrast",
+    "vibrant": "Kräftig",
+    "bw": "Schwarzweiß",
+    "night": "Nachtsicht",
+    "invert": "Invertiert"
+  },
+  "messages": {
+    "screenshot": "Bild aufgenommen",
+    "screenshotTo": "Gespeichert unter {path}",
+    "subtitles": "Untertitel geladen",
+    "subtitlesText": "{count} Untertitel aus {name}"
   }
 }

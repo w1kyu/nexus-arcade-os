@@ -23,7 +23,22 @@
     "playAll": "Play All",
     "deletePlaylist": "Delete",
     "deletePlaylistConfirm": "Delete playlist \"{name}\"?",
-    "sleepTimerPrompt": "Sleep timer minutes (0 to cancel):"
+    "sleepTimerPrompt": "Sleep timer minutes (0 to cancel):",
+    "playlistName": "My Playlist",
+    "favorite": "Favorite",
+    "eqPreset": "Preset:",
+    "noLyrics": "No synchronized lyrics found for this track",
+    "unknownArtist": "Unknown Artist",
+    "unknownAlbum": "Unknown Album",
+    "favorites": "Favorites",
+    "tracks": {
+      "one": "{count} track",
+      "other": "{count} tracks"
+    },
+    "songCount": {
+      "one": "{count} song",
+      "other": "{count} songs"
+    }
   },
   "controls": {
     "shuffle": "Shuffle",
@@ -37,5 +52,31 @@
     "volume": "Volume"
   },
   "openFailed": "“{name}” cannot be opened. The file is damaged or has another format.",
-  "saveFailed": "“{name}” could not be saved."
+  "saveFailed": "“{name}” could not be saved.",
+  "player": {
+    "none": "No track playing",
+    "fullscreen": "Fullscreen",
+    "ready": "Library ready"
+  },
+  "messages": {
+    "added": "Added {count} new tracks from /Music",
+    "noNew": "No new audio files found in /Music"
+  },
+  "visual": {
+    "bars": "Bars",
+    "circle": "Circular Radial",
+    "waveform": "Waveform",
+    "bass": "Bass Particles",
+    "starfield": "Starfield 3D"
+  },
+  "eqPresets": {
+    "flat": "Flat",
+    "bassBoost": "Bass Boost",
+    "trebleBoost": "Treble Boost",
+    "rock": "Rock",
+    "pop": "Pop",
+    "electronic": "Electronic",
+    "vocal": "Vocal",
+    "acoustic": "Acoustic"
+  }
 }

@@ -80,6 +80,31 @@ describe('arcade games: one key press acts once', () => {
   });
 });
 
+describe('arcade games: a timer of the old game leaves the new one alone', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+  afterEach(() => vi.useRealTimers());
+
+  it('Breakout stays on level 1 after a restart in the moment a level is won', () => {
+    start(BreakoutGame);
+    game._winLevel();
+    game.restart();
+    vi.advanceTimersByTime(2000);
+    expect(game.currentLevelIndex).toBe(0);
+  });
+
+  it('Pong keeps the first ball and gives both paddles their normal size after a restart', () => {
+    start(PongGame);
+    game._applyPowerUp('extend', 1);
+    game._applyPowerUp('shield', 1);
+    game._scoreGoal(1);
+    game.restart();
+    const [ball] = game.balls;
+    expect([game.p1.h, game.p1.hasShield]).toEqual([game.p2.h, false]);
+    vi.advanceTimersByTime(1000);
+    expect(game.balls[0]).toBe(ball);
+  });
+});
+
 describe('arcade games: hits count', () => {
   it('the Breakout ball breaks blocks', () => {
     start(BreakoutGame);

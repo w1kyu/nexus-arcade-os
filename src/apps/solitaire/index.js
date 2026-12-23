@@ -79,6 +79,9 @@ export async function mount(container, ctx) {
     class: 'nx-sol-btn-auto',
   });
   btnAuto.hidden = true;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let autoTimer;
+  shell.onDispose(() => clearTimeout(autoTimer));
 
   const btnStats = gsButton(
     t('actions.stats'),
@@ -124,6 +127,7 @@ export async function mount(container, ctx) {
 
   function undo() {
     if (!history.length) return;
+    clearTimeout(autoTimer);
     const snap = history.pop();
     game = snap.game;
     moves = snap.moves;
@@ -138,6 +142,7 @@ export async function mount(container, ctx) {
   }
 
   function restartDeal() {
+    clearTimeout(autoTimer);
     history.length = 0;
     moves = 0;
     selected = null;
@@ -718,6 +723,7 @@ export async function mount(container, ctx) {
   }
 
   function runAutoComplete() {
+    clearTimeout(autoTimer);
     if (game.type !== 'klondike') return;
     let madeMove = false;
     for (let col = 0; col < 7; col++) {
@@ -738,7 +744,7 @@ export async function mount(container, ctx) {
       statMoves.set(moves);
       audio.play('laser');
       render();
-      setTimeout(runAutoComplete, 60);
+      autoTimer = setTimeout(runAutoComplete, 60);
     }
   }
 

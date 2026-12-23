@@ -569,7 +569,7 @@ export class BreakoutGame {
     if (this.currentLevelIndex + 1 >= 5) this.scores.unlockAchievement('breakout_level_5');
     if (this.currentLevelIndex + 1 >= 30) this.scores.unlockAchievement('breakout_level_30');
 
-    setTimeout(() => {
+    this.levelTimer = setTimeout(() => {
       this.levelWon = false;
       this._loadLevel(this.currentLevelIndex + 1);
     }, 1500);
@@ -600,6 +600,7 @@ export class BreakoutGame {
   }
 
   restart() {
+    clearTimeout(this.levelTimer);
     this.score = 0;
     this.lives = 3;
     this.gameOver = false;
@@ -731,6 +732,7 @@ export class BreakoutGame {
   }
 
   dispose() {
+    clearTimeout(this.levelTimer);
     this.loop.dispose();
     this.input.dispose();
     this.audio.dispose();

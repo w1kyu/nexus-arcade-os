@@ -58,6 +58,21 @@ describe('Solitaire by clicks', () => {
     expect(cards('sol-waste')).toEqual([]);
   });
 
+  it('Klondike: Auto-Complete stops at a new deal', async () => {
+    await play('klondike1', (game) => {
+      if (game.type !== 'klondike') return;
+      game.stock = [];
+      game.foundations[0] = [];
+      game.tableau = game.tableau.map((_, i) => (i ? [] : [3, 2, 1].map((rank) => card('spades', rank))));
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    at('sol-auto').click();
+    at('sol-restart').click();
+    vi.advanceTimersByTime(500);
+    vi.useRealTimers();
+    expect(cards('sol-tab-0')).toEqual(['spades-3', 'spades-2', 'spades-1']);
+  });
+
   it('FreeCell: Undo brings back a card moved to a free cell', async () => {
     await play('freecell', () => {});
     const before = cards('sol-tab-0');

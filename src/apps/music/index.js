@@ -26,8 +26,9 @@ function formatTime(sec) {
  * Nexus Music main application.
  * @param {HTMLElement} hostElement
  * @param {import('../../kernel/types').AppContext} ctx
+ * @param {import('../../kernel/types').LaunchArgs} [args]
  */
-export async function mount(hostElement, ctx) {
+export async function mount(hostElement, ctx, args = {}) {
   const musicDir = `${ctx.fs.home}/Music`;
   const engine = getSharedAudioEngine();
   const t = (key, fallback) => ctx.i18n.t(key, fallback);
@@ -357,6 +358,41 @@ export async function mount(hostElement, ctx) {
     }
   }
 
+  /** Adds a file of the VFS to the library. @param {string} path */
+  async function addTrack(path) {
+    const name = path.split('/').pop() ?? '';
+    const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
+    const meta = await parseAudioMetadata(blob, name);
+    /** @type {import('./player').Track} */
+    const track = {
+      id: `vfs-${path === `${musicDir}/${name}` ? name : path}`,
+      title: meta.title,
+      artist: meta.artist,
+      album: meta.album,
+      duration: meta.duration || 0,
+      year: meta.year,
+      track: meta.track,
+      lyrics: meta.lyrics,
+      coverUrl: meta.coverUrl,
+      path,
+      blob,
+    };
+    library.push(track);
+    return track;
+  }
+
+  /** Plays a file opened from another app. @param {string} path */
+  async function openTrack(path) {
+    try {
+      const track = library.find((t) => t.path === path) ?? (await addTrack(path));
+      renderContent();
+      engine.setQueue(library, library.indexOf(track));
+    } catch (error) {
+      ctx.log.warn('Could not open the file', error);
+      void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: path.split('/').pop() }));
+    }
+  }
+
   // Scanning VFS
   async function scanVfsMusicFolder() {
     try {
@@ -367,21 +403,7 @@ export async function mount(hostElement, ctx) {
           const path = entry.path;
           const existing = library.find((t) => t.path === path);
           if (!existing) {
-            const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
-            const meta = await parseAudioMetadata(blob, entry.name);
-            library.push({
-              id: `vfs-${entry.name}`,
-              title: meta.title,
-              artist: meta.artist,
-              album: meta.album,
-              duration: meta.duration || 0,
-              year: meta.year,
-              track: meta.track,
-              lyrics: meta.lyrics,
-              coverUrl: meta.coverUrl,
-              path,
-              blob,
-            });
+            await addTrack(path);
             added++;
           }
         }
@@ -949,9 +971,14 @@ export async function mount(hostElement, ctx) {
   updatePlayerBar();
 
   hostElement.append(container);
+  if (args.intent?.path && !args.restoredState) void openTrack(args.intent.path);
 
   // Return component mount contract
   return {
+    onIntent: (intent) => {
+      if (intent.path) void openTrack(intent.path);
+    },
+    saveState: () => ({}), // marks a reload, which must not start the opened file again
     unmount() {
       unsubEngine();
       clearInterval(timeUpdateInterval);

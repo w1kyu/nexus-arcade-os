@@ -15,7 +15,7 @@ export default {
   handles: [
     {
       action: 'open',
-      types: ['application/vnd.nexus.board', '.nboard', 'image/svg+xml', '.svg'],
+      types: ['application/vnd.nexus.board', '.nboard'],
     },
   ],
   commands: [

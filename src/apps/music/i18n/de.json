@@ -35,5 +35,6 @@
     "speed": "Wiedergabegeschwindigkeit",
     "sleepTimer": "Schlaf-Timer",
     "volume": "Lautstärke"
-  }
+  },
+  "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format."
 }

@@ -6,5 +6,6 @@
   "controls": {
     "preset": "Sound preset",
     "arp": "Arpeggiator"
-  }
+  },
+  "openFailed": "“{name}” cannot be opened. The file is damaged or has another format."
 }

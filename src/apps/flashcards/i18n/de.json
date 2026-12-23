@@ -51,5 +51,7 @@
   "delete": "Löschen",
   "confirmDelete": "Möchtest du diesen Stapel und alle enthaltenen Karten wirklich löschen?",
   "noCardsDue": "Glückwunsch! Aktuell sind keine Karten zur Wiederholung fällig.",
-  "sessionComplete": "Lerneinheit abgeschlossen!"
+  "sessionComplete": "Lerneinheit abgeschlossen!",
+  "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format.",
+  "importedCards": "{count} Karten in „{name}“ importiert."
 }

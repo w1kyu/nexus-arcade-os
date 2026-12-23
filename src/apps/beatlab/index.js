@@ -1,4 +1,5 @@
 // @ts-check
+import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { BEAT_PRESETS } from './presets.js';
 import { BeatScheduler } from './scheduler.js';
@@ -10,8 +11,9 @@ import { audioBufferToWav } from './wav-export.js';
  * Beat Lab Drum Sequencer Application.
  * @param {HTMLElement} container
  * @param {import('../../kernel/types').AppContext} ctx
+ * @param {import('../../kernel/types').LaunchArgs} [args]
  */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args = {}) {
   let AudioCtxClass = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
   let audioCtx = AudioCtxClass ? new AudioCtxClass() : null;
   let dest = audioCtx ? audioCtx.destination : null;
@@ -306,6 +308,29 @@ export async function mount(container, ctx) {
     }
   }
 
+  /** @param {string} path */
+  async function openProject(path) {
+    try {
+      const data = JSON.parse(checkDocument(await ctx.fs.readText(path), 'patterns'));
+      for (const track of DRUM_NAMES) {
+        for (const [key, pattern] of Object.entries(scheduler.patterns)) {
+          const steps = data.patterns[key]?.[track];
+          pattern[track] = Array.isArray(steps) ? steps : Array(16).fill(0);
+        }
+        Object.assign(scheduler.trackConfig[track], data.trackConfig?.[track]);
+      }
+      scheduler.songChain = data.songChain ?? scheduler.songChain;
+      // Through the sliders, because they keep the values in range.
+      bpmSlider.value = String(data.bpm);
+      swingSlider.value = String(data.swing);
+      for (const slider of [bpmSlider, swingSlider]) slider.dispatchEvent(new Event('input'));
+    } catch (error) {
+      ctx.log.warn('Could not open the project', error);
+      void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: path.split('/').pop() }));
+    }
+  }
+
+  if (args.intent?.path) await openProject(args.intent.path);
   renderMatrix();
 
   container.append(root);

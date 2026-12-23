@@ -8,5 +8,6 @@
     "swing": "Swing",
     "pattern": "Pattern",
     "kit": "Drum kit"
-  }
+  },
+  "openFailed": "“{name}” cannot be opened. The file is damaged or has another format."
 }

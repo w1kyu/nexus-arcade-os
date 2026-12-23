@@ -13,10 +13,7 @@ export default {
   keywords: ['flashcards', 'anki', 'fsrs', 'spaced-repetition', 'study', 'karteikarten', 'lernen', 'cloze'],
   window: { width: 1040, height: 700, minWidth: 540, minHeight: 400, singleInstance: true },
   permissions: ['vfs', 'intents', 'notifications', 'scheduler', 'clipboard'],
-  handles: [
-    { action: 'open', types: ['.apkg', '.csv'] },
-    { action: 'share', types: ['text/plain'] },
-  ],
+  handles: [{ action: 'open', types: ['.apkg', '.csv'] }],
   storage: {
     version: 1,
     collections: {

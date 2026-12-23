@@ -685,14 +685,20 @@ export async function mount(container, ctx, args = {}) {
       title: t('importICS'),
       accept: ['.ics'],
     });
-    if (!path) return;
-    const text = await ctx.fs.readText(path);
-    const imported = parseICS(text, 'personal');
-    for (const ev of imported) {
-      await eventsCol.put(ev);
-      events.push(ev);
+    if (path) await importICS(path);
+  }
+
+  /** @param {string} path */
+  async function importICS(path) {
+    try {
+      const imported = parseICS(await ctx.fs.readText(path), 'personal');
+      for (const ev of imported) await eventsCol.put(ev);
+      events = await eventsCol.all();
+      ctx.notify({ title: t('appTitle'), body: t('importedCount', { count: imported.length }) });
+    } catch (error) {
+      ctx.log.warn('Could not import the file', error);
+      void ctx.dialog.alert(t('openFailed', { name: path.split('/').pop() }));
     }
-    ctx.notify({ title: t('appTitle'), body: t('importedCount', { count: imported.length }) });
     renderMain();
   }
 
@@ -1485,9 +1491,14 @@ export async function mount(container, ctx, args = {}) {
       const occs = expandEventsInRange([found], found.startDate, found.endDate);
       if (occs[0]) selectOccurrence(occs[0]);
     }
+  } else if (args.intent?.path && !args.restoredState) {
+    await importICS(args.intent.path); // not again after a reload
   }
 
   return {
+    onIntent: (intent) => {
+      if (intent.path) void importICS(intent.path);
+    },
     saveState: () => ({
       view: state.view,
       cursorDate: state.cursorDate,

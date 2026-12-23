@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- An app that starts slowly no longer jumps in front of an app you opened after it. When you close the newer one, the slow one gets the keyboard.
+- An app that starts slowly no longer jumps in front of an app you opened after it, and neither does a new Terminal. When you close the newer one, the slow one gets the keyboard.
 - Settings → Shortcuts: closing Settings while it waits for a new key combination no longer leaves all shortcuts turned off.
 - Security: a shortcut recording left open in Settings no longer weakens the lock screen. Before, it took the first key of the PIN and turned the shortcuts on again, so the command palette opened over the locked desktop.
 - A held-down key no longer counts as the new combination in Settings → Shortcuts.

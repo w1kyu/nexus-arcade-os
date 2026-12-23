@@ -96,7 +96,8 @@ export async function mount(container, ctx, args) {
     active = Math.max(0, Math.min(index, sessions.length - 1));
     sessions.forEach((s, i) => (s.el.hidden = i !== active));
     renderTabs();
-    requestAnimationFrame(() => sessions[active]?.focus());
+    // The frame can come late: by then the user may work in another window.
+    requestAnimationFrame(() => ctx.window?.isFocused !== false && sessions[active]?.focus());
   }
 
   function renderTabs() {

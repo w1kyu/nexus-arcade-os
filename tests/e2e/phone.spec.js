@@ -418,3 +418,34 @@ test('Nonogram and the Breakout editor: a finger draws over several cells', asyn
   await back.tap();
   await expect(cells).toHaveCount(0);
 });
+
+test('Reaction Trainer: the tests with buttons, an answer field and arrow keys can be played', async ({ page }) => {
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.reaction');
+  const app = win.locator('.nx-reaction-app');
+  const restart = async (/** @type {string} */ name) => {
+    await win.getByRole('button', { name: 'Close' }).tap();
+    await openApp(page, 'nexus.reaction');
+    await app.locator('.nx-reaction-card', { hasText: name }).tap();
+  };
+
+  await app.locator('.nx-reaction-card').first().tap();
+  await app.locator('.nx-reaction-screen').tap(); // too soon
+  await app.getByRole('button', { name: 'Try Again' }).tap();
+  await expect(app).toContainText('Wait for Green');
+
+  await restart('Number');
+  const number = String(await app.locator('h1').last().textContent());
+  await app.locator('.nx-reaction-answer').tap();
+  await app.locator('.nx-reaction-answer').fill(number);
+  await app.getByRole('button', { name: 'Submit' }).tap();
+  await expect(app).toContainText('Level 2');
+
+  await restart('Choice');
+  for (let i = 0; i < 10; i++) {
+    const text = await app.locator('.nx-reaction-center-content p').textContent();
+    const key = String(text).split(':')[1].trim().toLowerCase();
+    await app.locator(`[data-key="${key}"]`).tap();
+  }
+  await expect(app.locator('.nx-game-score-num')).toContainText('ms');
+});

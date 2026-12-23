@@ -1,7 +1,7 @@
 // @ts-check
 // Nexus Journal: daily Markdown entries, 5-point mood tracking,
 // "On this day" historical recall, VFS photos, writing prompts, and AES-GCM password encryption.
-import { formatLocalDate } from '../../ui/dates.js';
+import { formatLocalDate, onNewDay } from '../../ui/dates.js';
 import { button, h, icon, replace } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
@@ -965,6 +965,11 @@ export async function mount(root, ctx) {
 
   entriesCol.onChange(() => void render());
   configCol.onChange(() => void render());
+  onNewDay(ctx, () => {
+    // A new entry without text gets the new date.
+    if (editor && !editor.dirty && !editor.base) editor = createEditor(null);
+    void render();
+  });
   ctx.events.on('journal:action', (action) => {
     if (action === 'new') void newEntry();
     else if (isProtected) void lock();

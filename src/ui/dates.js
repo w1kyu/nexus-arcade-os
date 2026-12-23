@@ -22,3 +22,17 @@ export function fileTimestamp(d = new Date()) {
   const time = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0'));
   return `${formatLocalDate(d)}T${time.join('-')}`;
 }
+
+/**
+ * Calls `fn` when a new day starts while the window is open. A suspended window gets the call after it resumes.
+ * @param {import('../kernel/types').AppContext} ctx
+ * @param {(before: string) => void} fn  gets the day that ended
+ */
+export function onNewDay(ctx, fn) {
+  let day = formatLocalDate();
+  ctx.timers.setInterval(() => {
+    const before = day;
+    day = formatLocalDate();
+    if (day !== before) fn(before);
+  }, 5000);
+}

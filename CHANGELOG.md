@@ -186,6 +186,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Clipboard: the app asks before you unpin a clip that is no longer in the history. Before, its text was deleted without a question.
 - Calculator: the mode, the calculation, the programmer value, the function and the statistics data stay after a reload and a change of the mode. Before, they were lost.
 - Focus: "Finish / Next" logs the minutes that passed, not the full phase. The timer goes on while the window is minimized, on another workspace, or in a hidden browser tab. Before, it stopped there and the app blocker stayed on.
+- Calendar, Tasks, Habits, Journal: a window that stays open past midnight shows the new day. Before, it kept yesterday as today, and a check-in or a new entry got the old date.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

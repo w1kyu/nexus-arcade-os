@@ -2,7 +2,7 @@
 // Nexus Tasks (4.2): Projects, sections, Inbox, bilingual natural-language quick add (EN + DE),
 // nested subtasks, priority levels, recurring tasks & reminders, List/Kanban/Today/Upcoming/
 // Overdue/Calendar views, saved filters, completion sound & undo, and productivity statistics.
-import { formatLocalDate } from '../../ui/dates.js';
+import { formatLocalDate, onNewDay } from '../../ui/dates.js';
 import { button, h, icon, iconButton, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdownInto } from '../../ui/markdown.js';
@@ -1608,6 +1608,7 @@ export async function mount(container, ctx, args = {}) {
   };
   tasksCol.onChange(reloadSoon);
   projectsCol.onChange(reloadSoon);
+  onNewDay(ctx, () => void reload());
 
   await loadAll();
   renderSidebar();

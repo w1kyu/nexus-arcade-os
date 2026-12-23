@@ -3,7 +3,7 @@
 // multiple calendars; pointer drag-to-create / drag-to-move / drag-edge-to-resize;
 // recurring events with single-instance & this-and-following exceptions;
 // overlays for Tasks, Timetable, and German public holidays; RFC 5545 .ics import/export.
-import { formatLocalDate } from '../../ui/dates.js';
+import { formatLocalDate, onNewDay } from '../../ui/dates.js';
 import { button, h, iconButton, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { joinPath } from '../../ui/paths.js';
@@ -1527,6 +1527,16 @@ export async function mount(container, ctx, args = {}) {
   };
   eventsCol.onChange(reloadSoon);
   calendarsCol.onChange(reloadSoon);
+  onNewDay(ctx, (before) => {
+    if (state.cursorDate === before) state.cursorDate = state.miniMonthDate = formatLocalDate();
+    renderSidebar();
+    const quickBox = () => /** @type {HTMLInputElement} */ (mainEl.querySelector('.nx-cal-quick-input'));
+    const { value } = quickBox();
+    const typing = document.activeElement === quickBox();
+    renderMain();
+    quickBox().value = value;
+    if (typing) quickBox().focus();
+  });
 
   await loadData();
   renderSidebar();

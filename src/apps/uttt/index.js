@@ -254,7 +254,7 @@ export async function mount(container, ctx, args) {
         moves: movesCount,
         time: duration,
         score: isWin ? (level === 'hard' ? 3000 : level === 'medium' ? 1500 : 750) : isDraw ? 200 : 0,
-        scoreText: `${movesCount} moves (${Math.round(duration)}s)`,
+        scoreText: t('status.result', { moves: movesCount, time: Math.round(duration) }),
         onRestart: newGame,
       });
       // New Game during the wait: the result counts, but its dialog must not cover the new game

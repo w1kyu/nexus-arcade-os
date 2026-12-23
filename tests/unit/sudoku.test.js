@@ -59,7 +59,7 @@ describe('Sudoku solver, generator, and hint engine', () => {
     expect(hint?.r).toBe(0);
     expect(hint?.c).toBe(0);
     expect(hint?.value).toBe(9);
-    expect(hint?.technique).toBe('Naked Single');
+    expect(hint?.technique).toBe('nakedSingle');
   });
 
   it('gives only right hints when the board has a wrong entry', () => {

@@ -22,5 +22,34 @@
     "hint": "Hinweis",
     "applyHint": "Lösung einsetzen",
     "closeHint": "Schließen"
+  },
+  "result": {
+    "time": "ZEIT (SEKUNDEN)"
+  },
+  "hints": {
+    "wrongEntry": {
+      "title": "Falscher Eintrag",
+      "text": "Die {wrong} in Zeile {row}, Spalte {col} ist falsch. Die richtige Zahl ist {value}."
+    },
+    "nakedSingle": {
+      "title": "Einzige Möglichkeit",
+      "text": "In Zeile {row}, Spalte {col} passt nur die {value}: Alle anderen Zahlen stehen schon in der Zeile, der Spalte oder dem 3×3-Block."
+    },
+    "hiddenRow": {
+      "title": "Einziger Platz (Zeile)",
+      "text": "In Zeile {row} passt die {value} nur in Spalte {col}."
+    },
+    "hiddenColumn": {
+      "title": "Einziger Platz (Spalte)",
+      "text": "In Spalte {col} passt die {value} nur in Zeile {row}."
+    },
+    "hiddenBox": {
+      "title": "Einziger Platz (Block)",
+      "text": "In diesem 3×3-Block passt die {value} nur in Zeile {row}, Spalte {col}."
+    },
+    "deduction": {
+      "title": "Logische Folgerung",
+      "text": "Hier braucht es mehrere Schritte: In Zeile {row}, Spalte {col} steht die {value}."
+    }
   }
 }

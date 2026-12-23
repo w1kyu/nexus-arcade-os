@@ -18,7 +18,9 @@
     "notInWordList": "Not in word list",
     "won": "★ Impressive! You solved it! ★",
     "lost": "Game Over! The word was {word}",
-    "copied": "Emoji grid copied to clipboard!"
+    "copied": "Emoji grid copied to clipboard!",
+    "mustBe": "Letter {pos} must be {letter}",
+    "mustContain": "Must contain {letter}"
   },
   "hud": {
     "guesses": "{n}/6 guesses"

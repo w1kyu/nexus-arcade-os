@@ -1,5 +1,12 @@
 // @ts-check
-import { GameAudio, GameScoreService, createGameOverModal, createPauseModal } from '../../games/engine/index.js';
+import {
+  GameAudio,
+  GameScoreService,
+  createGameOverModal,
+  createPauseModal,
+  engineLabels,
+  openModal,
+} from '../../games/engine/index.js';
 import { h, isForeignKey } from '../../ui/dom.js';
 import { DIFFICULTIES, MinesweeperBoard } from './logic.js';
 import './styles.css';
@@ -60,10 +67,10 @@ export async function mount(container, ctx) {
   }
 
   // Touch Flag mode toggle
-  const flagToggleBtn = h('button', { class: 'nx-btn is-sm' }, '⛏️ Dig');
+  const flagToggleBtn = h('button', { class: 'nx-btn is-sm' }, '⛏️ ' + t('actions.dig'));
   flagToggleBtn.addEventListener('click', () => {
     flagMode = !flagMode;
-    flagToggleBtn.textContent = flagMode ? '🚩 Flag' : '⛏️ Dig';
+    flagToggleBtn.textContent = flagMode ? '🚩 ' + t('actions.flag') : '⛏️ ' + t('actions.dig');
     flagToggleBtn.setAttribute('aria-pressed', String(!!flagMode));
   });
 
@@ -288,16 +295,15 @@ export async function mount(container, ctx) {
     const finalScore = won ? Math.max(1, 1000 - secondsElapsed) : 0;
     scores.submitScore(finalScore, currentDiffKey, { details: { time: secondsElapsed } }).then((res) => {
       const modal = createGameOverModal({
+        labels: won ? { ...engineLabels(ctx), finalScore: t('result.time') } : engineLabels(ctx),
+        won,
         score: won ? secondsElapsed : 0,
         isNewHigh: res.isNewHigh,
         rank: res.rank,
         xpEarned: won ? (currentDiffKey === 'expert' ? 40 : currentDiffKey === 'intermediate' ? 25 : 15) : 5,
         onRestart: () => startNewGame(),
       });
-      // Customize score label in modal for Minesweeper (Time vs Score)
-      const label = modal.querySelector('.nx-game-score-label');
-      if (label && won) label.textContent = 'TIME (SECONDS)';
-      root.append(modal);
+      openModal(root, modal);
     });
 
     if (won && ctx?.achievements?.unlock) {
@@ -362,7 +368,7 @@ export async function mount(container, ctx) {
     );
     modal.append(title, rowR, rowC, rowM, actions);
     overlay.append(modal);
-    root.append(overlay);
+    openModal(root, overlay);
   }
 
   // Keyboard shortcut: Escape to Pause
@@ -384,9 +390,9 @@ export async function mount(container, ctx) {
             startNewGame();
           },
           audio,
-          title: 'MINESWEEPER PAUSED',
+          labels: engineLabels(ctx),
         });
-        root.append(modal);
+        openModal(root, modal);
       }
     }
   };

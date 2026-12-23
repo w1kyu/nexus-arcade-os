@@ -454,7 +454,7 @@ it('Typing: the command opens it, and a pause does not count', async () => {
   key(keys.at(-1));
   vi.useRealTimers();
   // Half a minute of typing without the minute of pause.
-  await vi.waitFor(() => expect(host.textContent).toContain('GAME OVER'));
+  await vi.waitFor(() => expect(host.textContent).toContain('FINISHED!'));
   expect(host.querySelector('.nx-game-score-num')?.textContent).toBe(String(Math.round((keys.length / 5) * 2)));
 });
 

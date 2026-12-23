@@ -22,5 +22,34 @@
     "hint": "Hint",
     "applyHint": "Apply Solution",
     "closeHint": "Close"
+  },
+  "result": {
+    "time": "TIME (SECONDS)"
+  },
+  "hints": {
+    "wrongEntry": {
+      "title": "Wrong Entry",
+      "text": "The {wrong} at row {row}, column {col} is wrong. The right number is {value}."
+    },
+    "nakedSingle": {
+      "title": "Naked Single",
+      "text": "Row {row}, column {col} can only be {value}: all other numbers are already in its row, column or 3×3 box."
+    },
+    "hiddenRow": {
+      "title": "Hidden Single (Row)",
+      "text": "In row {row}, {value} fits only in column {col}."
+    },
+    "hiddenColumn": {
+      "title": "Hidden Single (Column)",
+      "text": "In column {col}, {value} fits only in row {row}."
+    },
+    "hiddenBox": {
+      "title": "Hidden Single (Box)",
+      "text": "In this 3×3 box, {value} fits only in row {row}, column {col}."
+    },
+    "deduction": {
+      "title": "Logical Deduction",
+      "text": "This one needs a longer chain of steps: row {row}, column {col} is {value}."
+    }
   }
 }

@@ -15,6 +15,7 @@
   },
   "status": {
     "victory": "Board Cleared! Victory!",
-    "defeat": "Ceiling Overrun! Game Over."
+    "defeat": "Ceiling Overrun! Game Over.",
+    "result": "{score} points ({shots} shots)"
   }
 }

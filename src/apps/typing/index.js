@@ -1,5 +1,12 @@
 // @ts-check
-import { GameAudio, GameScoreService, createGameOverModal, createPauseModal } from '../../games/engine/index.js';
+import {
+  GameAudio,
+  GameScoreService,
+  createGameOverModal,
+  createPauseModal,
+  engineLabels,
+  openModal,
+} from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import {
   CODE_SNIPPETS,
@@ -71,17 +78,17 @@ export async function mount(container, ctx) {
   }
 
   const optionsEl = h('div', { class: 'nx-typing-options' });
-  const btnLayout = h('button', { class: 'nx-btn is-sm' }, 'Layout: QWERTY');
+  const btnLayout = h('button', { class: 'nx-btn is-sm' }, t('options.layout', { layout: 'QWERTY' }));
   btnLayout.addEventListener('click', () => {
     currentLayout = currentLayout === 'qwerty' ? 'qwertz' : 'qwerty';
-    btnLayout.textContent = `Layout: ${currentLayout.toUpperCase()}`;
+    btnLayout.textContent = t('options.layout', { layout: currentLayout.toUpperCase() });
     renderKeyboard();
   });
 
-  const btnHeatmap = h('button', { class: 'nx-btn is-sm' }, 'Heatmap: OFF');
+  const btnHeatmap = h('button', { class: 'nx-btn is-sm' }, t('options.heatmapOff'));
   btnHeatmap.addEventListener('click', () => {
     showHeatmap = !showHeatmap;
-    btnHeatmap.textContent = `Heatmap: ${showHeatmap ? 'ON' : 'OFF'}`;
+    btnHeatmap.textContent = t(showHeatmap ? 'options.heatmapOn' : 'options.heatmapOff');
     btnHeatmap.setAttribute('aria-pressed', String(!!showHeatmap));
     renderKeyboard();
   });
@@ -117,11 +124,11 @@ export async function mount(container, ctx) {
   // Finger Legend
   const legendEl = h('div', { class: 'nx-typing-finger-legend' });
   const legendTags = [
-    { label: 'Pinky', color: FINGER_COLORS.leftPinky },
-    { label: 'Ring', color: FINGER_COLORS.leftRing },
-    { label: 'Middle', color: FINGER_COLORS.leftMiddle },
-    { label: 'Index', color: FINGER_COLORS.leftIndex },
-    { label: 'Thumb', color: FINGER_COLORS.thumb },
+    { label: t('fingers.pinky'), color: FINGER_COLORS.leftPinky },
+    { label: t('fingers.ring'), color: FINGER_COLORS.leftRing },
+    { label: t('fingers.middle'), color: FINGER_COLORS.leftMiddle },
+    { label: t('fingers.index'), color: FINGER_COLORS.leftIndex },
+    { label: t('fingers.thumb'), color: FINGER_COLORS.thumb },
   ];
   for (const item of legendTags) {
     const tag = h(
@@ -323,15 +330,16 @@ export async function mount(container, ctx) {
       })
       .then((res) => {
         const modal = createGameOverModal({
+          labels: { ...engineLabels(ctx), finalScore: t('result.label') },
+          title: t('result.title'),
+          won: true,
           score: finalWpm,
           isNewHigh: res.isNewHigh,
           rank: res.rank,
           xpEarned: Math.min(50, Math.max(15, Math.floor(finalWpm / 2))),
           onRestart: () => startSession(),
         });
-        const label = modal.querySelector('.nx-game-score-label');
-        if (label) label.textContent = 'WORDS PER MINUTE (WPM)';
-        root.append(modal);
+        openModal(root, modal);
       });
 
     if (ctx?.achievements?.unlock) {
@@ -361,9 +369,9 @@ export async function mount(container, ctx) {
         startSession();
       },
       audio,
-      title: 'TYPING TRAINER PAUSED',
+      labels: engineLabels(ctx),
     });
-    root.append(pauseModal);
+    openModal(root, pauseModal);
   }
 
   textWrap.addEventListener('keydown', handleKeyInput);

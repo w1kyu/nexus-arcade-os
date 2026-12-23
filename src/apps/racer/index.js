@@ -110,7 +110,7 @@ export async function mount(container, ctx) {
     // Calculate position
     const playerRank = rankCars(state).indexOf(state.player) + 1;
     const suffixes = ['st', 'nd', 'rd', 'th'];
-    posEl.textContent = `${playerRank}${suffixes[playerRank - 1] || 'th'}`;
+    posEl.textContent = `${playerRank}${ctx.i18n.locale === 'de' ? '.' : suffixes[playerRank - 1] || 'th'}`;
   }
 
   // Driving Controls
@@ -277,7 +277,7 @@ export async function mount(container, ctx) {
           mode: state.track.id,
           time: state.raceTime,
           title: won ? t('status.won') : t('status.finished'),
-          scoreText: `Rank #${playerRank} (${state.raceTime.toFixed(2)}s)`,
+          scoreText: `${t('status.rank', { rank: playerRank })} (${state.raceTime.toFixed(2)}s)`,
           onRestart: newRace,
         });
       }

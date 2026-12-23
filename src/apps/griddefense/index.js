@@ -167,13 +167,7 @@ export async function mount(container, ctx) {
     btnUpgrade = null;
     const selIdx = state.selectedTowerIndex;
     if (selIdx < 0 || !state.towers[selIdx]) {
-      sidebar.append(
-        h(
-          'p',
-          { style: 'color: #64748b; font-size: 13px;' },
-          'Select a turret or choose one below to place on the grid.',
-        ),
-      );
+      sidebar.append(h('p', { style: 'color: #64748b; font-size: 13px;' }, t('status.selectTower')));
       return;
     }
 

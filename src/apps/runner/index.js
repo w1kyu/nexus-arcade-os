@@ -181,7 +181,7 @@ export async function mount(container, ctx) {
       null,
       2,
     );
-    shell.dialog('Export Level JSON', [
+    shell.dialog(t('actions.export'), [
       h('textarea', { style: 'width: 100%; height: 160px; font-family: monospace; font-size: 11px;' }, json),
     ]);
   }
@@ -189,16 +189,16 @@ export async function mount(container, ctx) {
   function importCustomLevel() {
     const area = /** @type {HTMLTextAreaElement} */ (
       h('textarea', {
-        placeholder: 'Paste level JSON here...',
+        placeholder: t('import.placeholder'),
         style: 'width: 100%; height: 140px; font-family: monospace; font-size: 11px;',
       })
     );
     shell.dialog(
-      'Import Level JSON',
+      t('actions.import'),
       [area],
       [
         {
-          label: 'Import',
+          label: t('import.confirm'),
           primary: true,
           onClick: () => {
             try {
@@ -207,13 +207,13 @@ export async function mount(container, ctx) {
                 state.grid = [...parsed.data];
                 state.player.x = (parsed.spawn?.x ?? 2) * TILE_SIZE;
                 state.player.y = (parsed.spawn?.y ?? 10) * TILE_SIZE;
-                shell.toast('Level imported successfully!');
+                shell.toast(t('import.done'));
                 return true;
               }
             } catch {
               // Ignore
             }
-            shell.toast('Invalid level JSON data');
+            shell.toast(t('import.invalid'));
             return false;
           },
         },
@@ -418,7 +418,7 @@ export async function mount(container, ctx) {
           score: Math.max(100, Math.round(1000 - state.time * 10 - state.deaths * 50 + state.player.coins * 100)),
           mode: `lvl_${BUILTIN_LEVELS[currentLevelIdx].id}`,
           time: state.time,
-          scoreText: `${state.time.toFixed(1)}s (${state.deaths} deaths)`,
+          scoreText: `${state.time.toFixed(1)}s (${t('hud.deaths')}: ${state.deaths})`,
           onRestart: () => {
             if (currentLevelIdx + 1 < BUILTIN_LEVELS.length) {
               currentLevelIdx++;

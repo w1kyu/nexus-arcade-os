@@ -16,5 +16,12 @@
     "mines": "Mines:",
     "apply": "Create Field",
     "cancel": "Cancel"
+  },
+  "actions": {
+    "dig": "Dig",
+    "flag": "Flag"
+  },
+  "result": {
+    "time": "TIME (SECONDS)"
   }
 }

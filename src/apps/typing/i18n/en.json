@@ -14,5 +14,21 @@
     "rawWpm": "Raw WPM",
     "accuracy": "Accuracy",
     "consistency": "Consistency"
+  },
+  "options": {
+    "layout": "Layout: {layout}",
+    "heatmapOn": "Heatmap: ON",
+    "heatmapOff": "Heatmap: OFF"
+  },
+  "fingers": {
+    "pinky": "Pinky",
+    "ring": "Ring",
+    "middle": "Middle",
+    "index": "Index",
+    "thumb": "Thumb"
+  },
+  "result": {
+    "title": "FINISHED!",
+    "label": "WORDS PER MINUTE (WPM)"
   }
 }

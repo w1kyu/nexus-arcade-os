@@ -29,7 +29,8 @@
     "won": "Sieg! Du hast gewonnen!",
     "lost": "Niederlage! KI hat gewonnen!",
     "playerWon": "Spieler {n} gewinnt!",
-    "draw": "Unentschieden!"
+    "draw": "Unentschieden!",
+    "result": "{moves} Züge ({time}s)"
   },
   "cell": {
     "label": "Feld {board}, Quadrat {cell}: {state}",

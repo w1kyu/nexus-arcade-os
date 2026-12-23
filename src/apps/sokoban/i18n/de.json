@@ -18,7 +18,8 @@
     "testSolve": "Lösbarkeit prüfen",
     "export": "XSB exportieren",
     "import": "XSB importieren",
-    "stats": "Statistik"
+    "stats": "Statistik",
+    "copy": "Kopieren"
   },
   "editor": {
     "wall": "Wand",
@@ -32,6 +33,7 @@
   },
   "status": {
     "cleared": "★ Level gemeistert! ★",
-    "imported": "Level erfolgreich importiert"
+    "imported": "Level erfolgreich importiert",
+    "copied": "In die Zwischenablage kopiert"
   }
 }

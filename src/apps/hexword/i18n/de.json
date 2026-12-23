@@ -18,7 +18,9 @@
     "notInWordList": "Nicht in der Wortliste",
     "won": "★ Großartig! Wort erraten! ★",
     "lost": "Vorbei! Das gesuchte Wort war {word}",
-    "copied": "Emoji-Raster in Zwischenablage kopiert!"
+    "copied": "Emoji-Raster in Zwischenablage kopiert!",
+    "mustBe": "Buchstabe {pos} muss {letter} sein",
+    "mustContain": "Muss {letter} enthalten"
   },
   "hud": {
     "guesses": "{n}/6 Versuche"

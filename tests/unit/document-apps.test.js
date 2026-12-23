@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InputManager } from '../../src/games/engine/input.js';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 import { runNumberMemory } from '../../src/apps/reaction/tests.js';
+import { createPixelDoc, serializePixelDoc } from '../../src/apps/pixelart/model.js';
 import { formatOf, htmlToText } from '../../src/apps/write/model.js';
 
 let system;
@@ -59,6 +60,19 @@ describe('opening files', () => {
     await openFile(appId, name, '{"title": "cut of');
     expect(mounted.get(appId).saveState().path).toBeNull();
     expect(alert).toHaveBeenCalledWith(expect.stringContaining(`“${name}” cannot be opened`));
+  });
+
+  it('Pixel Art is ready only when it shows the file: a save before that wiped it', async () => {
+    const path = `${dir}/a.npixel`;
+    await system.vfs.writeFile(path, serializePixelDoc(createPixelDoc('My sprite', 32, 32)));
+    const read = system.vfs.readFile.bind(system.vfs);
+    vi.spyOn(system.vfs, 'readFile').mockImplementation(async (...args) => {
+      if (args[0] === path) await new Promise((r) => setTimeout(r, 50));
+      return read(...args);
+    });
+    await system.lifecycle.launch('nexus.pixelart', { intent: { action: 'open', path } });
+    await vi.waitFor(() => expect(mounted.has('nexus.pixelart')).toBe(true));
+    expect(JSON.parse(mounted.get('nexus.pixelart').saveState().doc).title).toBe('My sprite');
   });
 
   // Saving such a text would destroy it.

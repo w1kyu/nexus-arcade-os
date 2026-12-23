@@ -144,6 +144,20 @@ describe('Calendar model', () => {
     ]);
 
     // Edit "this and following" from 2026-05-03
+    // The calendar and the reminders of one occurrence, also through a file.
+    const own = { calendarId: 'work', reminders: [60] };
+    const { updated: moved } = applyRecurringEdit(series({ reminders: [15] }), '2026-05-11', own, 'this');
+    const calendars = { personal: { color: 'cyan', visible: true }, work: { color: 'rose', visible: true } };
+    for (const events of [[moved], parseICS(serializeICS([moved]))]) {
+      const shown = expandEventsInRange(events, '2026-05-04', '2026-05-11', calendars);
+      expect(shown.map((o) => [o.calendarId, o.color, o.reminders])).toEqual([
+        ['personal', 'cyan', [15]],
+        ['work', 'rose', [60]],
+      ]);
+      const hidden = { ...calendars, work: { color: 'rose', visible: false } };
+      expect(expandEventsInRange(events, '2026-05-04', '2026-05-11', hidden)).toHaveLength(1);
+    }
+
     const { updated: firstHalf, created: secondHalf } = applyRecurringEdit(
       afterThis,
       '2026-05-03',

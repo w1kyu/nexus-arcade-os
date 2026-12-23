@@ -430,6 +430,56 @@ describe('Calendar reminders', () => {
     expect(jobs.map((job) => job.title)).not.toContain(sample.title); // a new user did not ask for it
   });
 
+  it('and the calendar can differ for one occurrence of a series; the repeat rule cannot', async () => {
+    const id = await system.lifecycle.launch('nexus.calendar');
+    const sample = (await all('events')).find((e) => e.recurrence);
+    const [first, second] = [1, 2].map((n) => formatLocalDate(addDays(new Date(), n)));
+    const event = { ...sample, startDate: first, endDate: first, startTime: '14:00', recurrence: { freq: 'daily' } };
+    await ctx.storage.collection('events').put({ ...event, id: 'exam', calendarId: 'personal', reminders: [15] });
+    await system.lifecycle.close(id, { force: true });
+    await system.lifecycle.launch('nexus.calendar', { focusDate: second, selectEventId: 'exam' });
+
+    const select = (label) =>
+      /** @type {HTMLSelectElement} */ (
+        [...host.querySelectorAll('.nx-field')].find((f) => f.firstChild.textContent === label).querySelector('select')
+      );
+    const choose = (label, value) => {
+      select(label).value = value;
+      select(label).dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const onlyThis = () => /** @type {any} */ (select('Apply changes to').querySelector('[value="this"]'));
+    choose('Repeat', 'weekly');
+    expect(onlyThis().disabled).toBe(true);
+    choose('Repeat', 'daily');
+    expect(onlyThis().disabled).toBe(false);
+    choose('Apply changes to', 'this');
+    expect([select('Repeat').disabled, field('Repeat until').disabled]).toEqual([true, true]);
+
+    choose('Calendar', 'work');
+    button('Remove').click();
+    host.querySelector('.nx-cal-reminders-list + div select').value = '60';
+    button('Add reminder').click();
+    button('Save').click();
+    const stored = () => ctx.storage.collection('events').get('exam');
+    await vi.waitFor(async () =>
+      expect(await stored()).toMatchObject({
+        calendarId: 'personal',
+        reminders: [15],
+        overrides: { [second]: { calendarId: 'work', reminders: [60] } },
+      }),
+    );
+    await vi.waitFor(async () => expect((await times()).sort()).toEqual(['13:00', '13:45', '13:45']));
+
+    await system.lifecycle.launch('nexus.calendar', { focusDate: second, selectEventId: 'exam' });
+    await vi.waitFor(() => expect(select('Calendar').value).toBe('work'));
+    expect(host.querySelector('.nx-cal-reminder-chip').textContent).toBe('60 min');
+
+    answer('confirm', true);
+    const work = [...host.querySelectorAll('.nx-cal-source-row')].find((row) => row.textContent === 'Work');
+    button('Delete calendar', work).click();
+    await vi.waitFor(async () => expect((await stored()).overrides[second].calendarId).toBe('personal'));
+  });
+
   it('of a repeating event open the occurrence that they are for', async () => {
     const id = await system.lifecycle.launch('nexus.calendar');
     const sample = (await all('events')).find((e) => e.recurrence);

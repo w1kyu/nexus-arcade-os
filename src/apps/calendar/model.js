@@ -16,6 +16,7 @@ import { formatLocalDate } from '../../ui/dates.js';
 
 /**
  * @typedef {object} CalendarOverride
+ * @property {string} [calendarId]
  * @property {string} [title]
  * @property {string} [location]
  * @property {string} [description]
@@ -24,6 +25,7 @@ import { formatLocalDate } from '../../ui/dates.js';
  * @property {string} [startTime]
  * @property {string} [endTime]
  * @property {boolean} [allDay]
+ * @property {number[]} [reminders]
  */
 
 /**
@@ -73,6 +75,7 @@ import { formatLocalDate } from '../../ui/dates.js';
  * @property {string} color
  * @property {boolean} isRecurring
  * @property {'event' | 'task' | 'holiday' | 'timetable'} kind
+ * @property {number[]} [reminders]
  * @property {CalendarEvent} [rawEvent]
  */
 
@@ -339,9 +342,6 @@ export function expandEventsInRange(events, rangeStartStr, rangeEndStr, calendar
   const out = [];
 
   for (const ev of events) {
-    const calMeta = calendarMap[ev.calendarId];
-    if (calMeta && !calMeta.visible) continue;
-    const color = ev.color || calMeta?.color || 'cyan';
     const exdateSet = new Set(ev.exdates ?? []);
     const overrides = ev.overrides ?? {};
 
@@ -374,16 +374,20 @@ export function expandEventsInRange(events, rangeStartStr, rangeEndStr, calendar
     for (const date of dates) {
       if (exdateSet.has(date) || !inRange(date)) continue;
       const own = ev.recurrence ? (overrides[date] ?? {}) : {};
+      const calendarId = own.calendarId ?? ev.calendarId;
+      const calMeta = calendarMap[calendarId];
+      if (calMeta && !calMeta.visible) continue;
       out.push({
         occurrenceId: `${ev.id}@${date}`,
         eventId: ev.id,
         occurrenceDate: date,
-        calendarId: ev.calendarId,
+        calendarId,
         title: own.title ?? ev.title,
         location: own.location ?? ev.location,
         description: own.description ?? ev.description,
         ...timesOf(date),
-        color,
+        color: ev.color || calMeta?.color || 'cyan',
+        reminders: own.reminders ?? ev.reminders ?? [],
         isRecurring: Boolean(ev.recurrence),
         kind: 'event',
         rawEvent: ev,
@@ -510,8 +514,10 @@ export function applyRecurringEdit(event, occurrenceDate, patch, scope) {
   if (!event.recurrence) return { updated: { ...event, ...patch, updatedAt }, created: null };
 
   if (scope === 'this') {
-    const { title, location, description, startDate, endDate, startTime, endTime, allDay } = patch;
-    const own = { title, location, description, startDate, endDate, startTime, endTime, allDay };
+    // Not the repeat rule: that is one for the whole series.
+    const { calendarId, title, location, description, startDate, endDate, startTime, endTime, allDay, reminders } =
+      patch;
+    const own = { calendarId, title, location, description, startDate, endDate, startTime, endTime, allDay, reminders };
     const overrides = { ...(event.overrides ?? {}) };
     overrides[occurrenceDate] = {
       ...(overrides[occurrenceDate] ?? {}),
@@ -767,11 +773,12 @@ export function parseICS(icsText, defaultCalendarId = 'personal') {
       events.push({ ...event, id: `${event.id}@${recurrenceDate}` });
       continue;
     }
-    const { title, location, description, allDay, startDate, endDate, startTime, endTime } = event;
+    const { calendarId, title, location, description, allDay, startDate, endDate, startTime, endTime, reminders } =
+      event;
     const duration = daysBetween(series.startDate, series.endDate);
     series.overrides[recurrenceDate] = changedFields(
       { ...series, startDate: recurrenceDate, endDate: shiftDate(recurrenceDate, duration) },
-      { title, location, description, allDay, startDate, endDate, startTime, endTime },
+      { calendarId, title, location, description, allDay, startDate, endDate, startTime, endTime, reminders },
     );
   }
   return events;

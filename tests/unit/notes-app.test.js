@@ -125,6 +125,33 @@ describe('Notes', () => {
     expect(await body()).toBe('first second');
   });
 
+  it('keeps the text of two notes when the save of the first fails while the second is saved', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const other = path.replace('Plan', 'Other');
+    await system.vfs.writeFile(other, 'other');
+    await vi.waitFor(() => expect(host.textContent).toContain('Other'));
+
+    let fail = /** @type {(e: Error) => void} */ (() => {});
+    const write = vi.spyOn(ctx.fs, 'writeFile').mockRejectedValue(new Error('No space left'));
+    write.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    type(' second');
+    const inList = [...host.querySelectorAll('.nx-notes-list-pane *')].filter((el) => el.textContent === 'Other');
+    /** @type {HTMLElement} */ (inList.at(-1)).click(); // starts the save of the first note
+    expect(app.saveState().activePath).toBe(other);
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    type(' text');
+    press('Pin note'); // saves the second note at once
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+    fail(new Error('No space left'));
+    expect(await app.canClose()).toBe(false);
+    expect(confirm).toHaveBeenCalled();
+    write.mockRestore();
+    expect(await app.canClose()).toBe(true);
+    expect(await body()).toBe('first second');
+    expect(await body(other)).toBe('other text');
+  });
+
   const openAgain = async () => {
     const again = await mount(document.body.appendChild(document.createElement('div')), ctx, { path });
     again.unmount?.();

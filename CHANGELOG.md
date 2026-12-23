@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Files no longer offers Whiteboard for SVG files or Pixel Art for GIF files: they can export these formats, but not open them. Flashcards is no longer offered for shared text, which it ignored.
 - A window that you open, move or close right before a page reload is no longer forgotten. Before, the changes of the last 0.6 seconds were lost.
 - Pixel Art waits until an opened file is loaded. Before, a save right after the start could replace the file with an empty sprite.
+- Notes keeps the text of every note that could not be saved, shows the failure and asks before it closes. Before, a failed save was forgotten when you worked on the next note already.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

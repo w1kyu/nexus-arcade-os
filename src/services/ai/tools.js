@@ -357,15 +357,11 @@ export async function executeToolCall(ctx, toolName, args) {
       }
 
       case 'create_calendar_event': {
-        ctx.events.emit('calendar:add-event', {
-          title: args.title,
-          date: args.date,
-          time: args.time,
-          duration: args.duration || 60,
-        });
+        const { title, date, time, duration } = args;
+        await ctx.commands.execute('calendar.create', { title, date, time, duration });
         return {
           success: true,
-          output: `Calendar event "${args.title}" created for ${args.date}`,
+          output: `Calendar event "${title}" created for ${date}${time ? ` at ${time}` : ', all day'}`,
         };
       }
 

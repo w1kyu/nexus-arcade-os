@@ -69,6 +69,7 @@ export default {
       icon: 'calendar',
       shortcut: 'Mod+Alt+C',
     },
+    { id: 'calendar.create', title: { en: 'Add an event', de: 'Termin hinzufügen' }, hidden: true },
   ],
   terminal: [
     {

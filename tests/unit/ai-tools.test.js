@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+// Every tool of the assistant, called with the real context of Chat. The test then looks in the app
+// that owns the data: a tool that says "created" must have created it.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { executeToolCall, formatToolConfirmation } from '../../src/services/ai/tools.js';
+import { addDays } from '../../src/apps/tasks/model.js';
+import { formatLocalDate } from '../../src/ui/dates.js';
+
+let system;
+/** @type {any} Chat's context */
+let chat;
+/** @type {Map<string, any>} */
+let contexts;
+beforeEach(async () => {
+  stubBrowserGaps();
+  contexts = new Map();
+  ({ system } = await bootAllApps({ onMount: (m, result, args) => (contexts.set(m.id, args[1]), result) }));
+  // As in the shell: an app that does not start gives null, not an error.
+  system.commands.register({
+    id: 'shell.launchApp',
+    title: 'Launch',
+    run: (/** @type {any} */ a) => system.lifecycle.launch(a.appId, a.args).catch(() => null),
+  });
+  await system.lifecycle.launch('nexus.chat');
+  chat = contexts.get('nexus.chat');
+}, 20000);
+afterEach(async () => {
+  await new Promise((r) => setTimeout(r, 200));
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  await system?.stop();
+  document.body.innerHTML = '';
+});
+
+const tool = (/** @type {string} */ name, /** @type {any} */ args = {}) => executeToolCall(chat, name, args);
+/** The records of an app, read through its own window after the fact. */
+async function records(app, collection) {
+  if (!contexts.has(app)) await system.lifecycle.launch(app);
+  return contexts.get(app).storage.collection(collection).all();
+}
+const inDays = (/** @type {number} */ n) => formatLocalDate(addDays(new Date(), n));
+
+describe('create_calendar_event', () => {
+  it.each(['closed', 'open'])('adds a timed event with a reminder while Calendar is %s', async (state) => {
+    if (state === 'open') await system.lifecycle.launch('nexus.calendar');
+    const date = inDays(3);
+    const res = await tool('create_calendar_event', { title: 'Night shift', date, time: '23:30', duration: 90 });
+    expect(res.success).toBe(true);
+    const events = (await records('nexus.calendar', 'events')).filter((e) => e.title === 'Night shift');
+    expect(events).toMatchObject([
+      { startDate: date, startTime: '23:30', endDate: inDays(4), endTime: '01:00', allDay: false },
+    ]);
+    expect(await system.scheduler.list('nexus.calendar')).toMatchObject([
+      { nextAt: new Date(`${date}T23:15`).getTime() },
+    ]);
+  });
+
+  it('adds an all-day event without a time, as the confirmation says', async () => {
+    const args = { title: 'Holiday', date: inDays(5) };
+    expect(formatToolConfirmation('create_calendar_event', args).details).toContain('All day');
+    expect((await tool('create_calendar_event', args)).success).toBe(true);
+    const events = (await records('nexus.calendar', 'events')).filter((e) => e.title === 'Holiday');
+    expect(events).toMatchObject([{ startDate: args.date, endDate: args.date, allDay: true }]);
+  });
+});

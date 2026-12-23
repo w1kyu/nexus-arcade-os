@@ -342,4 +342,18 @@ describe('office apps', () => {
     key(root, 'Z', { ctrlKey: true, shiftKey: true });
     expect(board().elements[0].x).toBe(10);
   });
+
+  it('Whiteboard draws nothing under its zoom buttons and ends a stroke that the system stops', async () => {
+    await openFile('nexus.whiteboard', 'a.nboard', JSON.stringify({ title: 'A', elements: [] }));
+    const [root, view] = [$('.nx-whiteboard'), $('.nx-whiteboard-viewport')];
+    key(root, 'p');
+    drag(root.querySelector('.nx-whiteboard-zoom-widget button'), [[10, 10]]);
+    expect(board().elements).toEqual([]);
+    const fire = (type, clientX) => view.dispatchEvent(new MouseEvent(type, { clientX, clientY: 5, bubbles: true }));
+    fire('pointerdown', 5);
+    fire('pointermove', 20);
+    fire('pointercancel', 20);
+    fire('pointermove', 90);
+    expect(board().elements.map((el) => el.points.length)).toEqual([2]);
+  });
 });

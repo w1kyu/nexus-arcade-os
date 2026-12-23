@@ -575,6 +575,8 @@ export async function mount(container, ctx, args) {
 
   // ─── Interaction Handlers ───────────────────────────────────────────────
   viewport.addEventListener('pointerdown', (e) => {
+    if (zoomWidget.contains(/** @type {Node} */ (e.target))) return;
+    viewport.setPointerCapture?.(e.pointerId); // the move also ends when the button is released outside
     const rect = viewport.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
@@ -607,12 +609,12 @@ export async function mount(container, ctx, args) {
     }
   });
 
-  viewport.addEventListener('pointerup', () => {
-    if (isPanning) {
+  for (const type of ['pointerup', 'pointercancel']) {
+    viewport.addEventListener(type, () => {
       isPanning = false;
       viewport.classList.remove('panning');
-    }
-  });
+    });
+  }
 
   // Wheel zoom and pan
   viewport.addEventListener(
@@ -637,6 +639,7 @@ export async function mount(container, ctx, args) {
 
   // Double click node to edit text
   viewport.addEventListener('dblclick', async (e) => {
+    if (zoomWidget.contains(/** @type {Node} */ (e.target))) return;
     const rect = viewport.getBoundingClientRect();
     const { x, y } = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
     if (!currentLayoutRoot) return;

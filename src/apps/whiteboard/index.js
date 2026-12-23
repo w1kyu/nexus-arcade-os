@@ -701,6 +701,8 @@ export async function mount(container, ctx, args) {
 
   // ─── Pointer Event Handlers ─────────────────────────────────────────────
   viewport.addEventListener('pointerdown', (e) => {
+    if (zoomWidget.contains(/** @type {Node} */ (e.target))) return;
+    viewport.setPointerCapture?.(e.pointerId); // the stroke also ends when the button is released outside
     isPointerDown = true;
     const rect = viewport.getBoundingClientRect();
     const sx = e.clientX - rect.left;
@@ -878,7 +880,7 @@ export async function mount(container, ctx, args) {
     }
   });
 
-  viewport.addEventListener('pointerup', () => {
+  const endPointer = () => {
     if (isPanning) {
       isPanning = false;
       viewport.classList.remove('tool-panning');
@@ -904,7 +906,9 @@ export async function mount(container, ctx, args) {
     }
 
     isPointerDown = false;
-  });
+  };
+  viewport.addEventListener('pointerup', endPointer);
+  viewport.addEventListener('pointercancel', endPointer);
 
   // Wheel zoom
   viewport.addEventListener(
@@ -940,6 +944,7 @@ export async function mount(container, ctx, args) {
 
   // Double click to edit sticky or text inline
   viewport.addEventListener('dblclick', async (e) => {
+    if (zoomWidget.contains(/** @type {Node} */ (e.target))) return;
     const rect = viewport.getBoundingClientRect();
     const { x, y } = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
     const hit = [...board.elements].reverse().find((el) => hitTestElement(el, x, y));

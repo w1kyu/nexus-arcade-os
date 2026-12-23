@@ -43,7 +43,7 @@ export async function mount(root, ctx) {
           button({
             label: ctx.i18n.t('newHabit'),
             size: 'small',
-            onClick: () => void ctx.commands.execute('shell.launchApp', { appId: 'nexus.habits' }),
+            onClick: () => void ctx.commands.execute('habits.new'),
           }),
         ),
       );

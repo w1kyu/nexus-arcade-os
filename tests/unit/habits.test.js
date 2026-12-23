@@ -86,4 +86,18 @@ describe('Habits Model', () => {
     const restEntry = heatmap.find((h) => h.date === '2026-11-09');
     expect(restEntry?.level).toBe(1);
   });
+
+  it('counts the rate from the first day of the habit', () => {
+    const now = new Date('2026-11-10T12:00:00');
+    const habit = { ...dailyHabit, createdAt: new Date('2026-11-07T08:00:00').getTime() };
+    const logs = ['2026-11-07', '2026-11-08', '2026-11-10'].map((date) => ({
+      id: date,
+      habitId: 'h1',
+      date,
+      value: 1,
+      completed: true,
+      isRestDay: false,
+    }));
+    expect(computeHabitStreaks(habit, logs, now)).toMatchObject({ completionRate: 75, totalCompletions: 3 });
+  });
 });

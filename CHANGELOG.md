@@ -71,6 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - - Graph Editor reads its own DOT export completely (labels and single nodes were lost), and DOT text with plain names and chains such as `a -- b -- c`. A text that is not a graph no longer replaces your graph.
 - - Data Structures Visualizer: Load brings back the saved values (before, only the kind of structure), Clear empties the structure, Random uses random values, Step back and Reset undo the operation, and a new command no longer cancels the one that still plays. A command that does not work with the structure says so.
 - - The CS labs (Sorting, Pathfinding, Turing Machine, Automata, Circuits, Graph Editor, CPU Lab) ask before a changed machine, grid, circuit, graph or program is replaced or closed, bring it back after a reload, and save and open with the normal file dialogs. A failed save or export is reported. Step back and Reset show the exact earlier state; before, Pathfinding lost its walls and the Turing Machine its tape.
+- - Editing an exam no longer deletes its topics, and editing a calendar event no longer deletes its description. The text fields of Calendar, Exams, Journal, Vault, Chat, Assistant, Calculator and Code Playground were always empty at the start, and Save stored the empty text.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

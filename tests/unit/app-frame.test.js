@@ -3,10 +3,15 @@
 // collapses its sidebar into a sheet in narrow windows and moves toolbar items into "More".
 import { describe, expect, it, vi } from 'vitest';
 import { badge, emptyState, field, listRow, rangeField, segmented, tabs, toolbar } from '../../src/ui/components.js';
-import { button } from '../../src/ui/dom.js';
+import { button, h } from '../../src/ui/dom.js';
 import { createAppFrame } from '../../src/ui/frame/app-frame.js';
 
 describe('components', () => {
+  it('h shows the value of a textarea', () => {
+    // The Calendar, Exams and Journal editors showed an empty text and saved it over the stored one.
+    expect(h('textarea', { value: 'stored\ntext' }).value).toBe('stored\ntext');
+  });
+
   it('segmented control is a radio group with arrow-key selection', () => {
     const onChange = vi.fn();
     const el = segmented({

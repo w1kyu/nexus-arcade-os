@@ -150,7 +150,7 @@ export function openPopover(anchor, content, { placement = 'auto', onClose, clas
   );
   document.body.append(pop);
   const a = anchor.getBoundingClientRect();
-  const p = pop.getBoundingClientRect();
+  const p = { width: pop.offsetWidth, height: pop.offsetHeight }; // not the rectangle: it opens scaled down
   const below = placement === 'below' || (placement === 'auto' && a.bottom + p.height + 8 < window.innerHeight);
   const top = below ? a.bottom + 8 : a.top - p.height - 8;
   const left = Math.min(Math.max(4, a.left + a.width / 2 - p.width / 2), window.innerWidth - p.width - 4);

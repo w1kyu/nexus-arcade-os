@@ -131,7 +131,7 @@ export function openMenu(entries, { x = 0, y = 0, anchor, onClose, label }) {
     document.body.append(menu);
     stack.push(menu);
     // Position inside the viewport.
-    const { width, height } = menu.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = menu; // not the rectangle: it opens scaled down
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     let left = at.x;

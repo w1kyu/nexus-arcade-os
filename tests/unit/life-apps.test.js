@@ -560,6 +560,28 @@ it('Grades: an edit keeps the partial grades, and deleted samples stay away', as
   expect(err).toHaveBeenCalled();
 });
 
+it('Grades: the grading scale of the settings is used', async () => {
+  await open('grades');
+  await vi.waitFor(() => expect(host.textContent).toContain('ECTS counted'));
+  const grades = () => [...host.querySelectorAll('.nx-grades-whatif-box select')].at(-1)?.textContent;
+  const target = () => /** @type {any} */ (host.querySelector('.nx-grades-whatif-box input'));
+  expect(grades()).toContain('1.3');
+  expect(host.textContent).toContain('★ Programming 1 (1.3)');
+
+  await ctx.settings.set('defaultScale', 'us_gpa');
+  await vi.waitFor(() => expect(host.textContent).toContain('★ Discrete Mathematics (2)')); // higher is better
+  expect(grades()?.startsWith('4.0')).toBe(true);
+  expect([target().min, target().max]).toEqual(['0', '4']);
+  // It needs 0.90 in the open modules: no German grade, but one of this scale.
+  await fill(0, '1', () => host.querySelector('.nx-grades-whatif-box'));
+  expect(host.textContent).toContain('0.90Achievable');
+
+  const { terminal } = await import('../../src/apps/grades/index.js');
+  const out = vi.fn();
+  await terminal.grades(ctx, /** @type {any} */ ({ args: ['whatif', '1'], out, err: vi.fn() }));
+  expect(out).toHaveBeenLastCalledWith('Achievable: YES\n');
+});
+
 it('Timetable: the command, the course dialog and the study links', async () => {
   await open('timetable');
   for (const c of await all('courses')) await ctx.storage.collection('courses').delete(c.id);

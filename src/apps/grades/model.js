@@ -44,7 +44,25 @@
  * @property {number} targetGrade        e.g. 2.0 (German) or 3.5 (US)
  */
 
-export const GERMAN_GRADES = [1.0, 1.3, 1.7, 2.0, 2.3, 2.7, 3.0, 3.3, 3.7, 4.0, 5.0];
+/** The grades of each scale in the settings, the best one first. @type {Record<string, number[]>} */
+const SCALE_GRADES = {
+  german: [1.0, 1.3, 1.7, 2.0, 2.3, 2.7, 3.0, 3.3, 3.7, 4.0, 5.0],
+  us_gpa: [4.0, 3.7, 3.3, 3.0, 2.7, 2.3, 2.0, 1.7, 1.3, 1.0, 0],
+  percentage: [100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50, 40, 30, 20, 10, 0],
+  swiss: [6.0, 5.5, 5.0, 4.5, 4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 1.0],
+  austrian: [1, 2, 3, 4, 5],
+};
+
+/**
+ * The grading scale set in the settings.
+ * @param {{ settings: { get(key: string): any } }} ctx
+ */
+export function gradingScale(ctx) {
+  const setting = ctx.settings.get('defaultScale');
+  const scale = /** @type {GradingScale} */ (SCALE_GRADES[setting] ? setting : 'german');
+  const grades = SCALE_GRADES[scale];
+  return { scale, grades, min: Math.min(...grades), max: Math.max(...grades), higherIsBetter: grades[0] > grades[1] };
+}
 
 /**
  * Computes the module grade from weighted partial components.
@@ -67,7 +85,8 @@ export function computeModuleGradeFromPartials(partials) {
 }
 
 /**
- * Computes ECTS-weighted average for graded modules that count towards final degree.
+ * Computes ECTS-weighted average for graded modules that count towards final degree. Failed and planned
+ * modules do not count.
  * @param {ModuleItem[]} modules
  * @returns {{ average: number | null, gradedEcts: number, totalEcts: number, passedEcts: number }}
  */
@@ -82,7 +101,8 @@ export function computeDegreeStats(modules) {
     if (m.status === 'passed') {
       passedEcts += m.ects || 0;
     }
-    if (m.countsTowardsFinal && m.grade !== null && Number.isFinite(m.grade)) {
+    const isOpen = m.status === 'failed' || m.status === 'planned';
+    if (!isOpen && m.countsTowardsFinal && m.grade !== null && Number.isFinite(m.grade)) {
       weightedSum += m.grade * (m.ects || 0);
       gradedEcts += m.ects || 0;
     }
@@ -155,7 +175,9 @@ export function computeWhatIfTarget(modules, targetGrade, requiredTotalEcts, sca
  */
 export function simulateGradeForModule(modules, moduleId, hypotheticalGrade) {
   const cloned = modules.map((m) =>
-    m.id === moduleId ? { ...m, grade: hypotheticalGrade, countsTowardsFinal: true } : { ...m },
+    m.id === moduleId
+      ? { ...m, grade: hypotheticalGrade, countsTowardsFinal: true, status: /** @type {const} */ ('passed') }
+      : { ...m },
   );
   return computeDegreeStats(cloned).average;
 }

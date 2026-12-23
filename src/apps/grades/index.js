@@ -3,7 +3,7 @@
 // semester analytics, exam attempts, partial grades, and What-If simulator.
 import { button, h, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
-import { computeDegreeStats, computeWhatIfTarget, GERMAN_GRADES, simulateGradeForModule } from './model.js';
+import { computeDegreeStats, computeWhatIfTarget, gradingScale, simulateGradeForModule } from './model.js';
 import './styles.css';
 
 /** @typedef {import('./model.js').ModuleItem} ModuleItem */
@@ -41,7 +41,7 @@ export const terminal = {
 
     if (sub === 'whatif') {
       const target = Number(io.args[1]) || profile.targetGrade || 2.0;
-      const whatif = computeWhatIfTarget(modules, target, profile.requiredEcts, profile.scale);
+      const whatif = computeWhatIfTarget(modules, target, profile.requiredEcts, gradingScale(ctx).scale);
       io.out(`Target Grade: ${target}\n`);
       io.out(`Remaining ECTS: ${whatif.remainingEcts}\n`);
       io.out(
@@ -199,6 +199,8 @@ export async function mount(container, ctx, args = {}) {
 
   function render() {
     replace(root);
+    const { scale, grades, min, max, higherIsBetter } = gradingScale(ctx);
+    if (!grades.includes(simGrade)) simGrade = grades[0];
     if (!modules.some((m) => m.id === simModuleId)) simModuleId = modules[0]?.id ?? '';
 
     const stats = computeDegreeStats(modules);
@@ -206,7 +208,7 @@ export async function mount(container, ctx, args = {}) {
 
     // Best & worst modules
     const graded = modules.filter((m) => m.grade !== null && Number.isFinite(m.grade));
-    graded.sort((a, b) => (a.grade || 0) - (b.grade || 0));
+    graded.sort((a, b) => ((a.grade || 0) - (b.grade || 0)) * (higherIsBetter ? -1 : 1));
     const bestMod = graded.length ? `${graded[0].name} (${graded[0].grade})` : '—';
     const worstMod = graded.length ? `${graded.at(-1)?.name} (${graded.at(-1)?.grade})` : '—';
 
@@ -325,12 +327,12 @@ export async function mount(container, ctx, args = {}) {
     const whatIfSection = h('div', { class: 'nx-grades-whatif-section' });
 
     // What-If Box
-    const whatIfCalc = computeWhatIfTarget(modules, whatIfTargetGrade, activeProfile.requiredEcts, activeProfile.scale);
+    const whatIfCalc = computeWhatIfTarget(modules, whatIfTargetGrade, activeProfile.requiredEcts, scale);
     const whatIfTargetInput = h('input', {
       class: 'nx-input',
       type: 'number',
-      min: '1.0',
-      max: '5.0',
+      min: String(min),
+      max: String(max),
       step: '0.1',
       value: String(whatIfTargetGrade),
       'aria-label': ctx.i18n.t('targetGrade'),
@@ -380,7 +382,7 @@ export async function mount(container, ctx, args = {}) {
     });
 
     const gradeSelect = h('select', { class: 'nx-select', 'aria-label': ctx.i18n.t('grade') });
-    for (const g of GERMAN_GRADES) {
+    for (const g of grades) {
       const opt = h('option', { value: String(g), text: String(g.toFixed(1)) });
       if (Math.abs(g - simGrade) < 0.05) opt.selected = true;
       gradeSelect.append(opt);
@@ -420,6 +422,7 @@ export async function mount(container, ctx, args = {}) {
    * @param {ModuleItem} [existing]
    */
   async function promptEditModule(existing) {
+    const { min, max } = gradingScale(ctx);
     const nameInput = h('input', {
       class: 'nx-input',
       type: 'text',
@@ -442,8 +445,8 @@ export async function mount(container, ctx, args = {}) {
     const gradeInput = h('input', {
       class: 'nx-input',
       type: 'number',
-      min: '1.0',
-      max: '5.0',
+      min: String(min),
+      max: String(max),
       step: '0.1',
       value: existing?.grade !== null && existing?.grade !== undefined ? String(existing.grade) : '',
     });
@@ -554,6 +557,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   await loadData();
+  ctx.settings.onChange('defaultScale', render);
   render();
 
   return {

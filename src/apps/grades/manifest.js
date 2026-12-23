@@ -48,8 +48,8 @@ export default {
       key: 'targetGrade',
       label: { en: 'Target final grade', de: 'Ziel-Abschlussnote' },
       type: 'number',
-      min: 1.0,
-      max: 5.0,
+      min: 0,
+      max: 100, // the percentage scale
       step: 0.1,
       default: 2.0,
     },

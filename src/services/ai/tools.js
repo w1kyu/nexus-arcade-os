@@ -367,10 +367,7 @@ export async function executeToolCall(ctx, toolName, args) {
 
       case 'start_focus_session': {
         const mins = Number(args.durationMinutes) || 25;
-        ctx.events.emit('focus:start', { duration: mins, task: args.taskTitle });
-        if (ctx.commands) {
-          ctx.commands.execute('shell.launchApp', { appId: 'nexus.focus' }).catch(() => {});
-        }
+        await ctx.commands.execute('focus.start', { minutes: mins, taskTitle: args.taskTitle });
         return {
           success: true,
           output: `Started ${mins}-minute focus session${args.taskTitle ? ` for "${args.taskTitle}"` : ''}`,

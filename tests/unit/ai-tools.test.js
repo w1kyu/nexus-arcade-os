@@ -64,3 +64,52 @@ describe('create_calendar_event', () => {
     expect(events).toMatchObject([{ startDate: args.date, endDate: args.date, allDay: true }]);
   });
 });
+
+describe('start_focus_session', () => {
+  const blocker = () => /** @type {any} */ (globalThis).__nexusFocusBlocker;
+  const minutesLeft = () => Math.round((blocker().endsAt - Date.now()) / 60000);
+
+  it.each(['closed', 'open'])('starts the timer with the asked length while Focus is %s', async (state) => {
+    if (state === 'open') await system.lifecycle.launch('nexus.focus');
+    const res = await tool('start_focus_session', { durationMinutes: 50, taskTitle: 'Essay' });
+    expect(res.success).toBe(true);
+    await vi.waitFor(() => expect(blocker()?.active).toBe(true));
+    expect(minutesLeft()).toBe(50);
+  });
+
+  it('does not replace a session that runs', async () => {
+    await tool('start_focus_session', { durationMinutes: 50 });
+    const res = await tool('start_focus_session', { durationMinutes: 10 });
+    expect(res).toMatchObject({ success: false, output: expect.stringContaining('already') });
+    expect(minutesLeft()).toBe(50);
+  });
+
+  it('replaces a break, and logs the work of a paused session first', async () => {
+    await system.lifecycle.launch('nexus.focus');
+    const button = (/** @type {RegExp} */ name) =>
+      /** @type {HTMLButtonElement} */ (
+        [...document.querySelectorAll('.nx-focus button')].find((b) => name.test(b.textContent ?? ''))
+      );
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    try {
+      await tool('start_focus_session', { durationMinutes: 50 });
+      await vi.waitFor(() => expect(blocker()?.active).toBe(true));
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      button(/^Pause/).click();
+      await tool('start_focus_session', { durationMinutes: 20 });
+      await vi.waitFor(() => expect(blocker()?.active).toBe(true));
+      expect(minutesLeft()).toBe(20);
+      expect(await records('nexus.focus', 'sessions')).toMatchObject([{ durationMinutes: 10 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('`focus start` in the Terminal starts the timer of an open window', async () => {
+    await system.lifecycle.launch('nexus.terminal');
+    await system.lifecycle.launch('nexus.focus');
+    const io = { args: ['start'], out: () => {}, err: () => {} };
+    expect(await contexts.get('nexus.terminal').system.apps.runTerminal('nexus.focus', 'focus', io)).toBe(0);
+    await vi.waitFor(() => expect(blocker()?.active).toBe(true));
+  });
+});

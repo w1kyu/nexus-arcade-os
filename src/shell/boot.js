@@ -71,9 +71,9 @@ export function boot(root) {
       sys.permissions.setAsk((appId, permission) => shell.ui.dialogs.askPermission(appId, permission));
       shell.ui.wallpaper = createWallpaper(shell);
       shell.ui.desktop = createDesktop(shell);
-      shell.ui.widgets = createWidgetHost(shell);
       shell.ui.topbar = createTopBar(shell);
       shell.ui.dock = createDock(shell);
+      shell.ui.widgets = createWidgetHost(shell); // after the dock: widgets keep clear of it
       await yieldMain();
       registerShellCommands(shell);
       shell.ui.palette = createPalette(shell);

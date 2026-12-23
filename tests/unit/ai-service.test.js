@@ -82,6 +82,16 @@ describe('AI Service: Provider Management', () => {
     expect(active?.apiKey).toBe('secret-key-123');
   });
 
+  it('does not bring the presets back after the last provider was deleted', async () => {
+    const store = createMockStore();
+    const ai = createAi({ bus: createEventBus(), store });
+    await ai.load();
+    for (const p of await ai.listProfiles()) await ai.deleteProfile(p.id);
+    const later = createAi({ bus: createEventBus(), store });
+    await later.load();
+    expect(await later.listProfiles()).toEqual([]);
+  });
+
   it('masks API keys when listing profiles', async () => {
     const bus = createEventBus();
     const store = createMockStore();

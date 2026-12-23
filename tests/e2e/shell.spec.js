@@ -175,6 +175,7 @@ test.describe('desktop', () => {
     await page.getByRole('menuitem', { name: /Add widgets/ }).click();
     await page.locator('.nx-widget-card[data-key="nexus.widgets/clock"]').click();
     await expect(first.locator(clock)).toBeVisible();
+    for (let i = 0; i < 8; i++) await page.locator(clock).press('Alt+ArrowDown'); // to the bottom of the screen
     await page.waitForTimeout(500); // its own save
 
     await first.bringToFront();
@@ -183,9 +184,12 @@ test.describe('desktop', () => {
     await first.waitForTimeout(500);
     await first.close();
 
-    await page.setViewportSize({ width: 900, height: 700 });
+    await page.setViewportSize({ width: 900, height: 600 });
     await reloadDesktop(page);
     await expect(page.locator(clock)).toBeInViewport({ ratio: 1 });
+    const widget = await page.locator(clock).boundingBox();
+    const dock = await page.locator('.nx-dock').boundingBox();
+    expect((widget?.y ?? 0) + (widget?.height ?? 0)).toBeLessThanOrEqual(dock?.y ?? 0);
   });
 
   for (const viewport of [

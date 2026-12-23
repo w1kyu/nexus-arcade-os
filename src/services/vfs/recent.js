@@ -21,7 +21,9 @@ export function createRecentFiles({ store, bus, now = Date.now }) {
   };
 
   bus.on('vfs:changed', (change) => {
-    const { type, path, oldPath } = /** @type {{ type: string, path: string, oldPath?: string }} */ (change);
+    const { type, path, oldPath, remote } =
+      /** @type {{ type: string, path: string, oldPath?: string, remote?: boolean }} */ (change);
+    if (remote) return; // the tab that made the change saves the list, and this one loads it
     if (type === 'moved' && oldPath) {
       let touched = false;
       items = items.map((i) => {

@@ -437,12 +437,14 @@ export function createPluginManager(deps) {
           if (rec.id !== id || rec.manifestData?.id !== id || registry.has(id)) {
             throw new PluginPackageError(`The saved plugin "${id}" has the id of another app.`);
           }
-          normalizePluginManifest(rec.manifestData);
+          rec.manifestData = normalizePluginManifest(rec.manifestData);
           assertCommandsFree(id, rec.manifestData);
           records.set(id, rec);
           activate(rec);
           setupDevWatch(rec.id, rec.source);
+          describe(rec); // throws on a damaged record, which would break the list of plugins
         } catch (err) {
+          if (records.delete(id)) teardownRegistration(id);
           log.error(`Failed to restore plugin "${id}"`, err);
         }
       }

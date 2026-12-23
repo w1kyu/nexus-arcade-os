@@ -28,6 +28,16 @@ import { parse, ParseError } from './parse.js';
  */
 
 /**
+ * @typedef {object} ShellIo
+ * @property {string | null} stdin
+ * @property {(text: string) => void} out
+ * @property {(text: string) => void} err
+ * @property {boolean} tty
+ * @property {AbortSignal} signal
+ * @property {Set<string>} aliases  the aliases that led here: they are not expanded again
+ */
+
+/**
  * @typedef {object} CommandDef
  * @property {(io: CommandIo) => Promise<number | void> | number | void} run
  * @property {'path' | 'folder' | 'command' | 'app' | 'none'} [complete]  what Tab completes for arguments
@@ -125,9 +135,11 @@ export class Shell {
   /**
    * Runs a command line. Errors are printed to `err`; resolves to the exit status.
    * @param {string} line
-   * @param {{ out: (text: string) => void, err: (text: string) => void, signal?: AbortSignal }} io
+   * @param {{ out: (text: string) => void, err: (text: string) => void, signal?: AbortSignal, stdin?: string | null, tty?: boolean, aliases?: Set<string> }} io
+   *   `aliases`: the ones this line comes from
    */
-  async run(line, { out, err, signal = new AbortController().signal }) {
+  async run(line, { out, err, signal = new AbortController().signal, stdin = null, tty = true, aliases = new Set() }) {
+    const io = { stdin, out, err, tty, signal, aliases };
     let script;
     try {
       script = parse(line);
@@ -138,21 +150,11 @@ export class Shell {
     }
     for (const chain of script) {
       if (signal.aborted) break;
-      let status = await this.pipeline(
-        /** @type {import('./parse.js').Pipeline} */ (chain.pipelines[0]),
-        out,
-        err,
-        signal,
-      );
+      let status = await this.pipeline(/** @type {import('./parse.js').Pipeline} */ (chain.pipelines[0]), io);
       for (const [i, op] of chain.ops.entries()) {
         if (signal.aborted) break;
         if ((op === '&&' && status !== 0) || (op === '||' && status === 0)) continue;
-        status = await this.pipeline(
-          /** @type {import('./parse.js').Pipeline} */ (chain.pipelines[i + 1]),
-          out,
-          err,
-          signal,
-        );
+        status = await this.pipeline(/** @type {import('./parse.js').Pipeline} */ (chain.pipelines[i + 1]), io);
       }
       this.status = signal.aborted ? 130 : status;
       this.env['?'] = String(this.status);
@@ -162,26 +164,22 @@ export class Shell {
 
   /**
    * @param {import('./parse.js').Pipeline} pipeline
-   * @param {(text: string) => void} out
-   * @param {(text: string) => void} err
-   * @param {AbortSignal} signal
+   * @param {ShellIo} io
    */
-  async pipeline(pipeline, out, err, signal) {
-    /** @type {string | null} */
-    let input = null;
+  async pipeline(pipeline, io) {
+    let input = io.stdin;
     let status = 0;
     for (const [i, command] of pipeline.commands.entries()) {
       const last = i === pipeline.commands.length - 1;
       let buffer = '';
       status = await this.command(command, {
+        ...io,
         stdin: input,
-        out: last ? out : (text) => void (buffer += text),
-        err,
-        tty: last,
-        signal,
+        out: last ? io.out : (text) => void (buffer += text),
+        tty: last && io.tty,
       });
       input = last ? null : buffer;
-      if (signal.aborted) return 130;
+      if (io.signal.aborted) return 130;
     }
     return status;
   }
@@ -189,7 +187,7 @@ export class Shell {
   /**
    * Runs one simple command with its redirections.
    * @param {import('./parse.js').Command} command
-   * @param {{ stdin: string | null, out: (t: string) => void, err: (t: string) => void, tty: boolean, signal: AbortSignal }} io
+   * @param {ShellIo} io
    * @returns {Promise<number>} exit status
    */
   async command(command, io) {
@@ -214,15 +212,6 @@ export class Shell {
         this.env[a.slice(0, eq)] = a.slice(eq + 1);
       }
       return 0;
-    }
-
-    // Aliases (not recursive: an alias can use a command of the same name).
-    const seen = new Set();
-    while (argv[0] && this.aliases[argv[0]] !== undefined && !seen.has(argv[0])) {
-      seen.add(argv[0]);
-      const expansion = parse(/** @type {string} */ (this.aliases[argv[0]]));
-      const words = expansion[0]?.pipelines[0]?.commands[0]?.words ?? [];
-      argv = [...words.map((w) => expandWord(w, env).value), ...argv.slice(1)];
     }
 
     // Redirections.
@@ -263,7 +252,14 @@ export class Shell {
     }
 
     let status = 0;
-    if (argv.length) status = await this.exec(argv, { stdin, out, err, tty, signal: io.signal });
+    const alias = argv[0] && !io.aliases.has(argv[0]) ? this.aliases[argv[0]] : undefined;
+    if (alias !== undefined) {
+      // The whole line runs, the arguments go to its last command. Not recursive: an alias can
+      // use a command of the same name.
+      const line = [alias, ...argv.slice(1).map((a) => `'${a.replaceAll("'", "'\\''")}'`)].join(' ');
+      const aliases = new Set([...io.aliases, /** @type {string} */ (argv[0])]);
+      status = await this.run(line, { stdin, out, err, tty, signal: io.signal, aliases });
+    } else if (argv.length) status = await this.exec(argv, { stdin, out, err, tty, signal: io.signal });
 
     for (const file of files) {
       try {

@@ -163,6 +163,23 @@ describe('shell interpreter', () => {
     expect((await run('alias greet')).out).toBe("alias greet='echo hello'\n");
   });
 
+  it('runs every command of an alias, with pipes, redirections and arguments', async () => {
+    const { run, vfs } = await setup();
+    await run("alias both='echo one; false || echo two'");
+    expect((await run("both 'a  b' '~'")).out).toBe('one\ntwo a  b ~\n');
+    expect((await run('both | wc -l')).out.trim()).toBe('2');
+    await run('both > out.txt');
+    expect(await vfs.readText('/home/ada/out.txt')).toBe('one\ntwo\n');
+    await run("alias top='sort | head -n 1'");
+    expect((await run('cat Documents/todo.txt | top')).out).toBe('a\n');
+    await run("alias echo='echo hi; echo'"); // not recursive
+    expect((await run('echo you')).out).toBe('hi\nyou\n');
+    await run("alias a=b; alias b='a; echo x'");
+    expect((await run('a')).err).toContain('err.notFound');
+    await run("alias bad='pwd &&'");
+    expect((await run('bad')).status).toBe(2);
+  });
+
   it('manages files: mkdir -p, touch, cp -r, mv, rm (to trash), find, tree', async () => {
     const { run, vfs } = await setup();
     await run('mkdir -p a/b/c && touch a/b/c/x.txt');

@@ -312,6 +312,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Notes: the Templates, Import and Export buttons open their menus again (nothing happened before). The theme editor in Settings shows its status line again instead of "[object HTMLParagraphElement]".
 - XP, achievements and statistics earned in two browser tabs at the same time all count, and an achievement gives its XP once. Before, one tab overwrote what the other had earned.
 - The statistic "bestScore" in Profile is the best score. Before, every new record was added to the old one, so the number was far too high. Numbers that are already stored are corrected at the next start. Reaction Trainer counts only its memory tests here, as the other tests measure a time.
+- Arcade Hub shows the best score and the number of games played of every game. Before, both were always 0. The numbers, the level and the achievements also change while the Hub stays open, and the Hub and Profile show at once what you earn in another browser tab.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

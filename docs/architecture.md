@@ -89,7 +89,7 @@ instance.unmount() + ctx.signal aborted + timers/listeners cleared
   data from a newer version makes that app's storage read-only (reads work, writes are refused)
   and the user is told. Data is never wiped.
 - **Quarantine:** records that fail validation on read move to the `quarantine` store.
-- **Other tabs:** collection, kv, settings, VFS, notification-history and scheduler events are
+- **Other tabs:** collection, kv, settings, VFS, notification-history, scheduler and achievement events are
   mirrored over `BroadcastChannel`; only one tab (Web Locks leader) fires scheduled jobs.
 - **Persistence:** requested on the first real data write. Safari may evict data of
   non-installed sites after 7 days without a visit, so the UI encourages installing and backups.

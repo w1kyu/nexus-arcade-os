@@ -83,9 +83,8 @@ describe('hostile files', () => {
   it('Arcade escapes the high scores of a restored backup', { timeout: 20000 }, async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
-    const { GameScoreService } = await import('../../src/games/engine/scores.js');
-    const key = new GameScoreService('nexus.snake')._key('classic');
-    await system.kv('nexus.arcade').set(key, [{ score: EVIL }]);
+    await system.kv('system:xp').set('stats', { 'nexus.snake': { bestScore: EVIL, gamesPlayed: EVIL } });
+    await system.achievements.load();
     await system.lifecycle.launch('nexus.arcade');
     await vi.waitFor(() => expect(document.body.innerHTML).toContain('onerror'));
     expect(document.querySelector('[onerror]')).toBeNull();

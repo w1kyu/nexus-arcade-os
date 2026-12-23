@@ -1,6 +1,6 @@
 // @ts-check
-import { GameScoreService, activeGamepads } from '../../games/engine/index.js';
-import { escapeHtml, h } from '../../ui/dom.js';
+import { activeGamepads } from '../../games/engine/index.js';
+import { h } from '../../ui/dom.js';
 import './styles.css';
 
 /**
@@ -391,11 +391,18 @@ export async function mount(container, ctx) {
     barFill.style.width = `${Math.min(100, Math.round((xpCurrent / xpNeeded) * 100))}%`;
   }
 
-  let renderSeq = 0;
+  /** @type {Map<string, [best: HTMLElement, played: HTMLElement]>} the numbers on the cards, by game */
+  const cardNumbers = new Map();
 
-  async function renderGameGrid() {
-    const seq = ++renderSeq;
+  function showNumbers() {
+    const all = ctx.achievements?.allStats?.() ?? {};
+    for (const [id, [best, played]] of cardNumbers) {
+      best.textContent = String(all[id]?.bestScore ?? '–');
+      played.textContent = String(all[id]?.gamesPlayed ?? 0);
+    }
+  }
 
+  function renderGameGrid() {
     const filtered = games.filter((g) => {
       if (activeFilter === 'favorites') {
         if (!favorites.has(g.id)) return false;
@@ -412,20 +419,11 @@ export async function mount(container, ctx) {
       return true;
     });
 
-    const statsList = await Promise.all(
-      filtered.map(async (g) => {
-        const scoresService = new GameScoreService(g.id, ctx);
-        const lb = await scoresService.getLeaderboard('classic');
-        return { bestScore: lb.length > 0 ? lb[0].score : 0, played: lb.length };
-      }),
-    );
-    if (seq !== renderSeq) return;
-
+    cardNumbers.clear();
     const frag = document.createDocumentFragment();
 
     for (let i = 0; i < filtered.length; i++) {
       const g = filtered[i];
-      const { bestScore, played } = statsList[i];
       const card = h('div', { class: `nx-game-card ${i === selectedCardIndex ? 'gamepad-selected' : ''}` });
 
       // Cover Art
@@ -467,11 +465,15 @@ export async function mount(container, ctx) {
       const desc = h('div', { class: 'nx-card-desc' }, g.desc);
 
       // Stats
-      const statsRow = h('div', { class: 'nx-card-stats' });
-      statsRow.innerHTML = `
-        <span>${t('stats.highScore')}: <strong>${escapeHtml(String(bestScore))}</strong></span>
-        <span>${t('stats.played')}: <strong>${played}</strong></span>
-      `;
+      const best = h('strong');
+      const played = h('strong');
+      cardNumbers.set(g.id, [best, played]);
+      const statsRow = h(
+        'div',
+        { class: 'nx-card-stats' },
+        h('span', {}, `${t('stats.highScore')}: `, best),
+        h('span', {}, `${t('stats.played')}: `, played),
+      );
 
       // Play button
       const playBtn = h('button', { class: 'nx-btn nx-card-play' }, t('actions.play'));
@@ -482,6 +484,7 @@ export async function mount(container, ctx) {
       frag.append(card);
     }
 
+    showNumbers();
     gridEl.replaceChildren(frag);
   }
 
@@ -632,10 +635,10 @@ export async function mount(container, ctx) {
   }
 
   async function renderAchievementsGallery() {
-    achievementsGrid.replaceChildren();
     const locale = ctx.i18n.locale === 'de' ? 'de' : 'en';
     const all = (await ctx.achievements?.listAll?.().catch(() => [])) ?? [];
     const list = all.sort((a, b) => Number(!!b.unlockedAt) - Number(!!a.unlockedAt)).slice(0, 12);
+    achievementsGrid.replaceChildren();
 
     if (!list.length) {
       achievementsGrid.append(
@@ -718,8 +721,14 @@ export async function mount(container, ctx) {
     });
   }
 
+  ctx.events.on('xp:changed', () => {
+    void updateProfile();
+    showNumbers();
+  });
+  for (const type of ['achievement:unlocked', 'achievement:progress'])
+    ctx.events.on(type, () => void renderAchievementsGallery());
   await updateProfile();
-  await renderGameGrid();
+  renderGameGrid();
   await renderAchievementsGallery();
   gamepadPollId = requestAnimationFrame(pollGamepad);
 

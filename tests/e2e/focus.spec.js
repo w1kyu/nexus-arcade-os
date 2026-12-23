@@ -73,7 +73,7 @@ test.describe('focus', () => {
       .click();
     await win.locator('.nx-focus-tabs button').nth(3).click();
     await expect(win.locator('.nx-focus-stats')).toBeVisible();
-    await expect(win.locator('.nx-focus-stat-val', { hasText: '25m' })).toBeVisible();
+    await expect(win.locator('.nx-focus-stat-val').first()).toHaveText('0m'); // only seconds passed
 
     expect(errors).toEqual([]);
   });

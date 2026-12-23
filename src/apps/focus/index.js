@@ -91,6 +91,8 @@ export async function mount(container, ctx, args = {}) {
     round: /** @type {number} */ (restored.round ?? 1),
     running: false,
     secondsRemaining: getPhaseDurationSeconds(restored.phase ?? 'work', config),
+    /** Seconds of this phase that passed while the timer ran: this time is logged. */
+    workedSeconds: 0,
     flowSecondsElapsed: 0,
     startedAt: 0,
     selectedTaskId: /** @type {string} */ (args.taskId ?? restored.selectedTaskId ?? ''),
@@ -187,13 +189,21 @@ export async function mount(container, ctx, args = {}) {
     if (!state.startedAt) state.startedAt = Date.now();
     ctx.sound.play('click');
     broadcastBlockerState();
-    stopInterval = ctx.timers.setInterval(() => {
+    let counted = Date.now();
+    // The timer must go on while the window is minimized or the browser tab is hidden, but ctx.timers stop then.
+    // eslint-disable-next-line no-restricted-syntax -- pauseTimer and the abort of ctx.signal clear it
+    const interval = setInterval(() => {
+      // A hidden tab gets few ticks: count the time, not the ticks.
+      const passed = Math.max(0, Math.floor((Date.now() - counted) / 1000));
+      counted = Math.min(counted + passed * 1000, Date.now()); // the clock can be set back
       if (state.mode === 'flow') {
-        state.flowSecondsElapsed += 1;
+        state.flowSecondsElapsed += passed;
         updateLiveTimerDOM();
         broadcastBlockerState();
       } else {
-        state.secondsRemaining -= 1;
+        const step = Math.min(passed, state.secondsRemaining);
+        state.secondsRemaining -= step;
+        state.workedSeconds += step;
         updateLiveTimerDOM();
         broadcastBlockerState();
         if (state.secondsRemaining <= 0) {
@@ -201,6 +211,7 @@ export async function mount(container, ctx, args = {}) {
         }
       }
     }, 1000);
+    stopInterval = () => clearInterval(interval);
     renderBody();
   }
 
@@ -216,10 +227,16 @@ export async function mount(container, ctx, args = {}) {
 
   function resetTimer() {
     pauseTimer();
-    state.startedAt = 0;
     state.flowSecondsElapsed = 0;
-    state.secondsRemaining = getPhaseDurationSeconds(state.phase, config);
+    resetPhase();
     renderBody();
+  }
+
+  /** Sets the current phase back to its start. */
+  function resetPhase() {
+    state.startedAt = 0;
+    state.workedSeconds = 0;
+    state.secondsRemaining = getPhaseDurationSeconds(state.phase, config);
   }
 
   async function completeCurrentPhase() {
@@ -227,8 +244,7 @@ export async function mount(container, ctx, args = {}) {
     ctx.sound.play('achievement');
 
     if (state.mode === 'flow') {
-      const mins = Math.max(1, Math.round(state.flowSecondsElapsed / 60));
-      await recordCompletedWorkSession(mins);
+      await recordCompletedWorkSession(Math.round(state.flowSecondsElapsed / 60));
       state.flowSecondsElapsed = 0;
       state.startedAt = 0;
       renderBody();
@@ -236,14 +252,13 @@ export async function mount(container, ctx, args = {}) {
     }
 
     if (state.phase === 'work') {
-      await recordCompletedWorkSession(config.workMinutes);
+      await recordCompletedWorkSession(Math.round(state.workedSeconds / 60));
     }
 
     const next = nextPomodoroPhase(state.phase, state.round, config);
     state.phase = next.nextPhase;
     state.round = next.nextRound;
-    state.secondsRemaining = next.durationSeconds;
-    state.startedAt = 0;
+    resetPhase();
 
     const phaseLabel =
       state.phase === 'work'
@@ -443,7 +458,7 @@ export async function mount(container, ctx, args = {}) {
           config.workMinutes = Math.max(1, Number.parseInt(workInput.value, 10) || 25);
           void ctx.settings.set('workMinutes', config.workMinutes);
           if (!state.running && state.phase === 'work') {
-            state.secondsRemaining = config.workMinutes * 60;
+            resetPhase();
             updateLiveTimerDOM();
           }
         },
@@ -461,7 +476,7 @@ export async function mount(container, ctx, args = {}) {
           config.shortBreakMinutes = Math.max(1, Number.parseInt(shortInput.value, 10) || 5);
           void ctx.settings.set('shortBreakMinutes', config.shortBreakMinutes);
           if (!state.running && state.phase === 'shortBreak') {
-            state.secondsRemaining = config.shortBreakMinutes * 60;
+            resetPhase();
             updateLiveTimerDOM();
           }
         },
@@ -479,7 +494,7 @@ export async function mount(container, ctx, args = {}) {
           config.longBreakMinutes = Math.max(1, Number.parseInt(longInput.value, 10) || 15);
           void ctx.settings.set('longBreakMinutes', config.longBreakMinutes);
           if (!state.running && state.phase === 'longBreak') {
-            state.secondsRemaining = config.longBreakMinutes * 60;
+            resetPhase();
             updateLiveTimerDOM();
           }
         },
@@ -519,7 +534,7 @@ export async function mount(container, ctx, args = {}) {
                 pauseTimer();
                 state.mode = 'pomodoro';
                 state.phase = 'work';
-                state.secondsRemaining = getPhaseDurationSeconds('work', config);
+                resetPhase();
                 renderBody();
               },
             }),
@@ -531,7 +546,7 @@ export async function mount(container, ctx, args = {}) {
                 pauseTimer();
                 state.mode = 'pomodoro';
                 state.phase = 'shortBreak';
-                state.secondsRemaining = getPhaseDurationSeconds('shortBreak', config);
+                resetPhase();
                 renderBody();
               },
             }),
@@ -543,7 +558,7 @@ export async function mount(container, ctx, args = {}) {
                 pauseTimer();
                 state.mode = 'pomodoro';
                 state.phase = 'longBreak';
-                state.secondsRemaining = getPhaseDurationSeconds('longBreak', config);
+                resetPhase();
                 renderBody();
               },
             }),

@@ -278,7 +278,8 @@ export async function mount(container, ctx, args = {}) {
       folder,
       title,
       meta,
-      body: isEncrypted ? (unlocked ? unlocked.body : '') : diskBody,
+      // The editor gives "\n" for each line end; a Windows file would look changed as soon as it is shown.
+      body: isEncrypted ? (unlocked ? unlocked.body : '') : diskBody.replace(/\r\n?/g, '\n'),
       locked: isEncrypted && !unlocked,
       modified: stat?.modified ?? Date.now(),
     };

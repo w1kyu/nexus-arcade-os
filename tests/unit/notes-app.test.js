@@ -54,6 +54,10 @@ describe('Notes', () => {
   it('does not write a note that is only looked at', async () => {
     await settle();
     expect(await system.vfs.readText(path)).toBe('first');
+    await system.vfs.writeFile(path, 'from\r\nWindows'); // as another app does
+    await vi.waitFor(() => expect(editor().state.doc.toString()).toBe('from\nWindows'));
+    await settle();
+    expect(await system.vfs.readText(path)).toBe('from\r\nWindows');
   });
 
   it('does not bring a note back that was moved to the trash right after typing', async () => {

@@ -400,6 +400,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: Print gives only the document, in black, with its page size, orientation and margins. Before, the paper showed the desktop with its windows and the dock, and light themes printed light text.
 - Notes: the front matter of an imported note (title, aliases and other fields), tags with a comma, and text between two rules stay in the note. Before, the first save deleted them.
 - Notes: undo stays in the note that is open. Before, undo after a change of note put the text of the other note into it and saved that.
+- Notes: a note with Windows line ends is not saved when it is only opened.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

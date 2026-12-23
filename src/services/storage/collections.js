@@ -170,6 +170,25 @@ export function createKeyValue({ db, scope, bus }) {
       await db.put(STORE, { scope, key, value });
       bus.emit('storage:kv-changed', { scope, key });
     },
+    /**
+     * Replaces a value with `change(value)` atomically, so that no other tab or window writes in
+     * between. Returns the new value.
+     * @template T
+     * @param {string} key
+     * @param {(value: any) => T} change
+     * @returns {Promise<T>}
+     */
+    async update(key, change) {
+      assertKeyName(key);
+      const value = await db.transaction(STORE, 'readwrite', async (tx) => {
+        const next = change((await tx.get(STORE, [scope, key]))?.value);
+        if (next === undefined) throw new ValidationError('Use delete() instead of storing undefined');
+        await tx.put(STORE, { scope, key, value: next });
+        return next;
+      });
+      bus.emit('storage:kv-changed', { scope, key });
+      return value;
+    },
     async delete(/** @type {string} */ key) {
       assertKeyName(key);
       await db.delete(STORE, [scope, key]);

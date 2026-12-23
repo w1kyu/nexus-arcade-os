@@ -20,6 +20,7 @@ function memKv() {
     set: async (k, v) => {
       m.set(k, v);
     },
+    update: async (k, change) => (m.set(k, change(m.get(k))), m.get(k)),
   };
 }
 

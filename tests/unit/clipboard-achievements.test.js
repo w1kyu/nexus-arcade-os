@@ -12,7 +12,12 @@ import { createMemoryEngine } from '../../src/services/storage/engine-memory.js'
 
 const kvStore = () => {
   const map = new Map();
-  return { map, get: async (k) => map.get(k), set: async (k, v) => void map.set(k, v) };
+  return {
+    map,
+    get: async (k) => map.get(k),
+    set: async (k, v) => void map.set(k, v),
+    update: async (k, change) => (map.set(k, change(map.get(k))), map.get(k)),
+  };
 };
 
 describe('clipboard', () => {

@@ -37,13 +37,14 @@ export function levelFromXp(xp) {
  * @param {import('../storage/types.js').Database} options.db
  * @param {import('../../kernel/bus.js').EventBus} options.bus
  * @param {import('../../kernel/logger.js').Logger} options.log
- * @param {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void> }} options.store  xp + stats
+ * @param {Pick<import('../../kernel/types').KeyValueStore, 'get' | 'update'>} options.store  xp + stats
  * @param {(app: string, decl: AchievementDecl) => void} [options.onUnlock]  toast + sound
  * @param {() => number} [options.now]
  */
 export function createAchievements({ db, bus, log, store, onUnlock, now = Date.now }) {
   /** @type {Map<string, Map<string, AchievementDecl>>} */
   const declared = new Map();
+  // Copies for the synchronous reads; every change starts from the stored value (other tabs write too).
   let xp = 0;
   /** @type {Record<string, Record<string, number>>} */
   let stats = {};
@@ -57,21 +58,36 @@ export function createAchievements({ db, bus, log, store, onUnlock, now = Date.n
 
   /** @param {number} amount @param {string} reason */
   async function addXp(amount, reason) {
-    const before = levelFromXp(xp).level;
-    xp += amount;
-    await store.set('xp', xp);
+    xp = await store.update('xp', (saved) => (Number(saved) || 0) + amount);
     const after = levelFromXp(xp);
     bus.emit('xp:changed', { ...after, amount, reason });
-    if (after.level > before) bus.emit('xp:level-up', { level: after.level });
+    if (after.level > levelFromXp(xp - amount).level) bus.emit('xp:level-up', { level: after.level });
   }
 
-  /** @param {string} app @param {AchievementDecl} decl @param {AchievementState} state */
-  async function complete(app, decl, state) {
-    const unlocked = { ...state, progress: decl.goal ?? 1, unlockedAt: now() };
-    await db.put(STORE, unlocked);
-    await addXp(decl.secret ? XP_PER_SECRET : XP_PER_ACHIEVEMENT, `achievement:${app}/${decl.id}`);
-    bus.emit('achievement:unlocked', { app, id: decl.id });
+  /**
+   * Raises the progress and unlocks at the goal, in one transaction: two tabs must not both unlock.
+   * @param {string} app @param {AchievementDecl} decl @param {number} value
+   * @returns {Promise<boolean>} true when this call unlocked it
+   */
+  async function advance(app, decl, value) {
+    const { id, goal = 1 } = decl;
+    const done = value >= goal;
+    const changed = await db.transaction(STORE, 'readwrite', async (tx) => {
+      /** @type {AchievementState} */
+      const state = (await tx.get(STORE, [app, id])) ?? { app, id, progress: 0 };
+      if (state.unlockedAt || (!done && value <= state.progress)) return false;
+      await tx.put(STORE, { ...state, ...(done ? { progress: goal, unlockedAt: now() } : { progress: value }) });
+      return true;
+    });
+    if (!changed) return false;
+    if (!done) {
+      bus.emit('achievement:progress', { app, id, progress: value, goal });
+      return false;
+    }
+    await addXp(decl.secret ? XP_PER_SECRET : XP_PER_ACHIEVEMENT, `achievement:${app}/${id}`);
+    bus.emit('achievement:unlocked', { app, id });
     onUnlock?.(app, decl);
+    return true;
   }
 
   return {
@@ -89,11 +105,7 @@ export function createAchievements({ db, bus, log, store, onUnlock, now = Date.n
     /** @param {string} app @param {string} id */
     async unlock(app, id) {
       const decl = declOf(app, id);
-      if (!decl) return false;
-      const state = /** @type {AchievementState | undefined} */ (await db.get(STORE, [app, id]));
-      if (state?.unlockedAt) return false;
-      await complete(app, decl, state ?? { app, id, progress: 0 });
-      return true;
+      return decl ? advance(app, decl, decl.goal ?? 1) : false;
     },
 
     /**
@@ -104,19 +116,7 @@ export function createAchievements({ db, bus, log, store, onUnlock, now = Date.n
      */
     async progress(app, id, value) {
       const decl = declOf(app, id);
-      if (!decl) return;
-      if (!decl.goal) {
-        if (value >= 1) await this.unlock(app, id);
-        return;
-      }
-      /** @type {AchievementState} */
-      const state = (await db.get(STORE, [app, id])) ?? { app, id, progress: 0 };
-      if (state.unlockedAt || value <= state.progress) return;
-      if (value >= decl.goal) await complete(app, decl, state);
-      else {
-        await db.put(STORE, { ...state, progress: value });
-        bus.emit('achievement:progress', { app, id, progress: value, goal: decl.goal });
-      }
+      if (decl && (decl.goal || value >= 1)) await advance(app, decl, value);
     },
 
     /**
@@ -136,10 +136,11 @@ export function createAchievements({ db, bus, log, store, onUnlock, now = Date.n
      * @param {number} [delta]
      */
     async stat(app, key, delta = 1) {
-      const appStats = (stats[app] ??= {});
-      appStats[key] = (appStats[key] ?? 0) + delta;
-      await store.set('stats', stats);
-      return appStats[key];
+      stats = await store.update('stats', (saved) => ({
+        ...saved,
+        [app]: { ...saved?.[app], [key]: (saved?.[app]?.[key] ?? 0) + delta },
+      }));
+      return stats[app][key];
     },
 
     /** @param {string} app */

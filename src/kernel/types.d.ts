@@ -375,6 +375,8 @@ export interface KeyValueStore {
   get<T>(key: string, fallback?: T): Promise<T | undefined>;
   /** `undefined` is rejected; use delete(). */
   set(key: string, value: unknown): Promise<void>;
+  /** Replaces a value with `change(value)`; no other tab or window writes in between. Returns the new value. */
+  update<T>(key: string, change: (value: any) => T): Promise<T>;
   delete(key: string): Promise<void>;
   keys(): Promise<string[]>;
   entries(): Promise<Record<string, unknown>>;

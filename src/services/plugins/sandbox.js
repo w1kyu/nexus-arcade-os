@@ -142,7 +142,7 @@ export function createPluginRpcHandler(deps) {
     },
     'vfs.mkdir': async (path, options) => {
       await requirePerm('vfs');
-      return vfs.mkdir(safePath(path), options);
+      return vfs.mkdir(safePath(path), { recursive: options?.recursive === true });
     },
     'vfs.trash': async (path) => {
       await requirePerm('vfs');

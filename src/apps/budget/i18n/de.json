@@ -49,7 +49,7 @@
   "selectAccount": "Konto",
   "pasteCsv": "CSV-Inhalt hier einfügen:",
   "dateCol": "Spaltenindex Datum",
-  "amountCol": "Amount Column Index",
+  "amountCol": "Spaltenindex Betrag",
   "descCol": "Spaltenindex Verwendungszweck",
   "save": "Speichern",
   "cancel": "Abbrechen",
@@ -57,5 +57,12 @@
   "confirmDelete": "Möchtest du dies wirklich löschen?",
   "noTransactionsYet": "Noch keine Buchungen vorhanden.",
   "noAccountsYet": "Noch keine Konten angelegt. Erstelle dein erstes Konto!",
-  "openApp": "Finanzen öffnen"
+  "openApp": "Finanzen öffnen",
+  "allAccounts": "Alle Konten",
+  "spendingByCategory": "Ausgaben nach Kategorie",
+  "accountPlaceholder": "z. B. Girokonto",
+  "categoryOther": "Sonstiges",
+  "paidBy": "{person} hat bezahlt",
+  "allSettled": "Alles ausgeglichen!",
+  "csvImported": "Importierte Buchungen: {count}"
 }

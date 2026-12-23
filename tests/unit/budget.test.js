@@ -6,6 +6,7 @@ import {
   computeMonthlySpending,
   exportTransactionsCsv,
   formatCurrency,
+  parseAmount,
   parseTransactionsCsv,
 } from '../../src/apps/budget/model.js';
 
@@ -92,6 +93,33 @@ describe('Budget Model', () => {
     const exported = exportTransactionsCsv(parsed);
     expect(exported).toContain('2026-11-05');
     expect(exported).toContain('34.5');
+  });
+
+  it('reads quoted fields, thousands and short dates, and its own export', () => {
+    const bankCsv = [
+      '"Datum";"Betrag";"Text"',
+      '"05.11.26";"-1.234,56 €";"Miete; November"',
+      '"06.11.2026";"1.500,00";"Sagt ""Hallo"" "',
+      '"kein Datum";"5,00";"x"',
+    ].join('\r\n');
+    const cols = { dateCol: 0, amountCol: 1, descCol: 2 };
+    const parsed = parseTransactionsCsv(bankCsv, cols, 'a1');
+    expect(parsed).toMatchObject([
+      { type: 'expense', amount: 1234.56, date: '2026-11-05', note: 'Miete; November' },
+      { type: 'income', amount: 1500, date: '2026-11-06', note: 'Sagt "Hallo"' },
+    ]);
+
+    const same = parsed.map(({ type, amount, category, date, note }) => ({ type, amount, category, date, note }));
+    expect(parseTransactionsCsv(exportTransactionsCsv(parsed), cols, 'a1')).toMatchObject(same);
+
+    expect(['12,50', '1,234.56', '1.234.567', '1.500', '0.125', 'abc'].map(parseAmount)).toEqual([
+      12.5,
+      1234.56,
+      1234567,
+      1500,
+      0.125,
+      NaN,
+    ]);
   });
 
   it('formats currency correctly via Intl', () => {

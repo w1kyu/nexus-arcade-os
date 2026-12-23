@@ -75,8 +75,7 @@ export async function mount(root, ctx) {
           size: 'small',
           icon: 'plus',
           variant: 'primary',
-          onClick: () =>
-            void ctx.commands.execute('shell.launchApp', { appId: 'nexus.budget', args: { action: 'newTransaction' } }),
+          onClick: () => void ctx.commands.execute('budget.newTransaction'),
         }),
       ),
     );

@@ -2,6 +2,10 @@
 // Budget model: account balances, monthly category spending & budget tracking,
 // expense splitting ("who owes whom"), and CSV import/export.
 
+import { parseCsv } from '../../ui/csv.js';
+
+const CSV_HEADER = 'date,type,category,amount,note';
+
 /**
  * @typedef {'bank' | 'cash' | 'savings' | 'credit'} AccountType
  * @typedef {'income' | 'expense' | 'transfer'} TransactionType
@@ -235,41 +239,28 @@ export function computeExpenseSplit(payments, participants) {
  * @returns {Transaction[]}
  */
 export function parseTransactionsCsv(csvText, mapping, accountId) {
-  const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
-  const delimiter = mapping.delimiter || (lines[0].includes(';') ? ';' : ',');
-  const startRow = mapping.hasHeader !== false ? 1 : 0;
+  const firstLine = csvText.split('\n', 1)[0];
+  const rows = parseCsv(csvText, mapping.delimiter || (firstLine.includes(';') ? ';' : ','));
+  // Our own export says what each column is, and the type: its amounts have no sign.
+  const own = rows[0]?.join() === CSV_HEADER;
+  const cols = own ? { dateCol: 0, categoryCol: 2, amountCol: 3, descCol: 4 } : mapping;
   const result = [];
 
-  for (let i = startRow; i < lines.length; i++) {
-    const cols = lines[i].split(delimiter).map((c) => c.replace(/^["']|["']$/g, '').trim());
-    if (cols.length <= Math.max(mapping.dateCol, mapping.amountCol, mapping.descCol)) continue;
+  for (const row of mapping.hasHeader !== false ? rows.slice(1) : rows) {
+    const field = (/** @type {number | undefined} */ col) => (col === undefined ? '' : (row[col] ?? '').trim());
+    const amount = own ? Number(field(3)) : parseAmount(field(cols.amountCol));
+    const date = parseDate(field(cols.dateCol));
+    if (!amount || !date) continue;
 
-    const rawDate = cols[mapping.dateCol];
-    const rawAmount = cols[mapping.amountCol].replace(/\s/g, '').replace(',', '.');
-    const amountNum = Math.abs(parseFloat(rawAmount));
-    if (isNaN(amountNum) || amountNum === 0) continue;
-
-    const isNegative = rawAmount.startsWith('-') || parseFloat(rawAmount) < 0;
-    const type = isNegative ? 'expense' : 'income';
-    const note = cols[mapping.descCol] || '';
-    const category =
-      mapping.categoryCol !== undefined && cols[mapping.categoryCol] ? cols[mapping.categoryCol] : 'Uncategorized';
-
-    // Standardize date to YYYY-MM-DD
-    let formattedDate = rawDate;
-    if (/^\d{2}\.\d{2}\.\d{4}$/.test(rawDate)) {
-      const [d, m, y] = rawDate.split('.');
-      formattedDate = `${y}-${m}-${d}`;
-    }
-
+    const isExpense = own ? field(1) === 'expense' : amount < 0;
     result.push({
       id: crypto.randomUUID(),
       accountId,
-      type: /** @type {TransactionType} */ (type),
-      amount: amountNum,
-      category,
-      date: formattedDate,
-      note,
+      type: /** @type {TransactionType} */ (isExpense ? 'expense' : 'income'),
+      amount: Math.abs(amount),
+      category: field(cols.categoryCol) || 'Uncategorized',
+      date,
+      note: field(cols.descCol),
       createdAt: Date.now(),
     });
   }
@@ -278,15 +269,38 @@ export function parseTransactionsCsv(csvText, mapping, accountId) {
 }
 
 /**
+ * Reads an amount in German or English notation: "1.234,56 €", "-1,234.56", "12,5".
+ * @param {string} text
+ * @returns {number} NaN when it is no amount
+ */
+export function parseAmount(text) {
+  const t = text.replace(/[^\d.,+-]/g, '');
+  const decimal = Math.max(t.lastIndexOf(','), t.lastIndexOf('.'));
+  // Thousands and not cents: a mark that comes more than once ("1.234.567"), or three digits after it ("1.500").
+  const isThousands = (decimal >= 0 && t.indexOf(t[decimal]) !== decimal) || /^[+-]?[1-9]\d{0,2}[.,]\d{3}$/.test(t);
+  const whole = (decimal < 0 || isThousands ? t : t.slice(0, decimal)).replace(/[.,]/g, '');
+  return /\d/.test(t) ? Number(decimal < 0 || isThousands ? whole : `${whole}.${t.slice(decimal + 1)}`) : NaN;
+}
+
+/**
+ * @param {string} text  'YYYY-MM-DD', 'DD.MM.YYYY' or 'DD.MM.YY'
+ * @returns {string} 'YYYY-MM-DD', or '' when it is no date
+ */
+function parseDate(text) {
+  if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
+  const [, d, m, y] = /^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})$/.exec(text) ?? [];
+  return y ? `${y.padStart(4, '20')}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` : '';
+}
+
+/**
  * Serializes transactions to CSV.
  * @param {Transaction[]} transactions
  * @returns {string}
  */
 export function exportTransactionsCsv(transactions) {
-  const header = 'date,type,category,amount,note\n';
   const rows = transactions.map(
     (t) =>
       `"${t.date}","${t.type}","${t.category.replace(/"/g, '""')}",${t.amount},"${(t.note || '').replace(/"/g, '""')}"`,
   );
-  return header + rows.join('\n');
+  return [CSV_HEADER, ...rows].join('\n');
 }

@@ -32,7 +32,11 @@
     "title": "Title",
     "shortcut": "Shortcut (optional)",
     "body": "Template text",
-    "helpVars": "Variables: {{date}}, {{time}}, {{datetime}}, {{clipboard}}"
+    "helpVars": "Variables: {{date}}, {{time}}, {{datetime}}, {{clipboard}}",
+    "titlePlaceholder": "e.g. Email Signature",
+    "shortcutPlaceholder": "e.g. ;sig",
+    "bodyPlaceholder": "Template with {{date}}, {{time}}, or {{clipboard}}",
+    "untitled": "Untitled"
   },
   "chars": "{count} chars",
   "terminal": {

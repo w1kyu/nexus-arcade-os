@@ -92,6 +92,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Exam Planner: an edit keeps each tick with its topic, New exam in the command palette also works in an open window, and deleted sample exams stay deleted. Before, a new line in the topic list moved the ticks to other topics. The sample topics are English in English.
 - Habits: the reminder comes at its time, the completion rate counts from the first day of a habit and no longer from a year ago, and New habit in the command palette opens the dialog.
 - Bookmarks: the search field keeps its focus, the title follows the address until you type one, addresses without https:// open, and export and import keep folders, tags, dates and special characters. Before, the search lost the focus after each letter and an import put every bookmark into Imported.
+- Clipboard: Copy confirms with "Copied!" (before, it caused an error), the search also finds the text of a snippet, and something copied meanwhile no longer closes the snippet dialog with the text you typed.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

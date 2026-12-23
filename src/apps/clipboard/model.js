@@ -56,7 +56,7 @@ export function expandSnippet(template, context = {}) {
 
 /**
  * Filter clips or snippets by search query.
- * @template {{ text?: string, title?: string, app?: string }} T
+ * @template {{ text?: string, title?: string, body?: string, app?: string }} T
  * @param {T[]} items
  * @param {string} query
  * @returns {T[]}
@@ -66,6 +66,7 @@ export function filterEntries(items, query) {
   const q = query.trim().toLowerCase();
   return items.filter((item) => {
     if (item.text && item.text.toLowerCase().includes(q)) return true;
+    if (item.body && item.body.toLowerCase().includes(q)) return true;
     if (item.title && item.title.toLowerCase().includes(q)) return true;
     if (item.app && item.app.toLowerCase().includes(q)) return true;
     return false;

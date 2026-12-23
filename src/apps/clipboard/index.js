@@ -136,16 +136,42 @@ export async function mount(root, ctx) {
   let editingSnippet = null;
   let isEditingNew = false;
 
-  const container = h('div', { class: 'nx-clipboard' });
+  // The snippet dialog lives beside the view: a new clip redraws the view, not the dialog.
+  const view = h('div', { style: { display: 'contents' } });
+  const container = h('div', { class: 'nx-clipboard' }, view);
   replace(root, container);
+
+  const ago = (/** @type {number} */ at) => (ctx.i18n.locale === 'de' ? ctx.i18n.ago(at) : formatRelativeTime(at));
+
+  /** What was copied last (text of a clip, id of a snippet): its button says so for a moment. */
+  let copied = '';
+  const copyButton = (/** @type {string} */ key, /** @type {() => string} */ text) =>
+    btn(
+      {
+        class: 'nx-btn is-xs nx-cb-btn-accent',
+        onClick: async () => {
+          if (!text()) return;
+          await ctx.clipboard.writeText(text());
+          copied = key;
+          render();
+          setTimeout(() => {
+            if (copied !== key) return;
+            copied = '';
+            render();
+          }, 1200);
+        },
+      },
+      icon('copy', 13),
+      copied === key ? t('actions.copied') : t('actions.copy'),
+    );
 
   let renders = 0;
   async function render() {
     const mine = ++renders;
-    const historyItems = ctx.clipboard.history();
     const pinnedItems = await pinnedCol.all();
     const snippetItems = await snippetsCol.all();
     if (mine !== renders) return; // a newer render is on its way
+    const historyItems = ctx.clipboard.history();
 
     const pinnedMap = new Map(pinnedItems.map((p) => [p.id, p]));
 
@@ -293,7 +319,7 @@ export async function mount(root, ctx) {
                 ? h('span', { class: 'nx-cb-badge nx-cb-badge-pinned' }, icon('bookmark', 11), t('tabs.pinned'))
                 : null,
             ),
-            h('span', { class: 'nx-cb-time' }, formatRelativeTime(item.at)),
+            h('span', { class: 'nx-cb-time' }, ago(item.at)),
           );
 
           const content = h('div', { class: 'nx-cb-card-content' }, item.text || '');
@@ -338,24 +364,7 @@ export async function mount(root, ctx) {
                 },
                 icon('trash', 13),
               ),
-              btn(
-                {
-                  class: 'nx-btn is-xs nx-cb-btn-accent',
-                  onClick: async (/** @type {MouseEvent} */ e) => {
-                    if (item.text) {
-                      await ctx.clipboard.writeText(item.text);
-                      const btn = /** @type {HTMLButtonElement} */ (e.currentTarget);
-                      const orig = btn.textContent;
-                      btn.textContent = t('actions.copied');
-                      setTimeout(() => {
-                        btn.textContent = orig;
-                      }, 1200);
-                    }
-                  },
-                },
-                icon('copy', 13),
-                t('actions.copy'),
-              ),
+              copyButton(item.text, () => item.text),
             ),
           );
 
@@ -391,7 +400,7 @@ export async function mount(root, ctx) {
               h('span', { class: 'nx-cb-badge' }, item.app || 'system'),
               h('span', { class: 'nx-cb-badge nx-cb-badge-pinned' }, icon('bookmark', 11), t('tabs.pinned')),
             ),
-            h('span', { class: 'nx-cb-time' }, formatRelativeTime(item.pinnedAt || item.at)),
+            h('span', { class: 'nx-cb-time' }, ago(item.pinnedAt || item.at)),
           );
 
           const content = h('div', { class: 'nx-cb-card-content' }, item.text || '');
@@ -414,24 +423,7 @@ export async function mount(root, ctx) {
                 },
                 icon('bookmark', 13),
               ),
-              btn(
-                {
-                  class: 'nx-btn is-xs nx-cb-btn-accent',
-                  onClick: async (/** @type {MouseEvent} */ e) => {
-                    if (item.text) {
-                      await ctx.clipboard.writeText(item.text);
-                      const btn = /** @type {HTMLButtonElement} */ (e.currentTarget);
-                      const orig = btn.textContent;
-                      btn.textContent = t('actions.copied');
-                      setTimeout(() => {
-                        btn.textContent = orig;
-                      }, 1200);
-                    }
-                  },
-                },
-                icon('copy', 13),
-                t('actions.copy'),
-              ),
+              copyButton(item.text, () => item.text),
             ),
           );
 
@@ -469,7 +461,7 @@ export async function mount(root, ctx) {
               h('strong', {}, item.title),
               item.shortcut ? h('span', { class: 'nx-cb-badge' }, item.shortcut) : null,
             ),
-            h('span', { class: 'nx-cb-time' }, formatRelativeTime(item.createdAt)),
+            h('span', { class: 'nx-cb-time' }, ago(item.createdAt)),
           );
 
           const expandedPreview = expandSnippet(item.body, { clipboard: currentClipText, now: new Date() });
@@ -505,25 +497,8 @@ export async function mount(root, ctx) {
                 },
                 icon('trash', 13),
               ),
-              btn(
-                {
-                  class: 'nx-btn is-xs nx-cb-btn-accent',
-                  onClick: async (/** @type {MouseEvent} */ e) => {
-                    const expanded = expandSnippet(item.body, {
-                      clipboard: historyItems.length ? historyItems[0].text : '',
-                      now: new Date(),
-                    });
-                    await ctx.clipboard.writeText(expanded);
-                    const btn = /** @type {HTMLButtonElement} */ (e.currentTarget);
-                    const orig = btn.textContent;
-                    btn.textContent = t('actions.copied');
-                    setTimeout(() => {
-                      btn.textContent = orig;
-                    }, 1200);
-                  },
-                },
-                icon('copy', 13),
-                t('actions.copy'),
+              copyButton(item.id, () =>
+                expandSnippet(item.body, { clipboard: ctx.clipboard.history()[0]?.text ?? '', now: new Date() }),
               ),
             ),
           );
@@ -535,7 +510,7 @@ export async function mount(root, ctx) {
     }
 
     renderList();
-    replace(container, header, subbar, listContainer);
+    replace(view, header, subbar, listContainer);
   }
 
   function renderModal() {
@@ -548,7 +523,7 @@ export async function mount(root, ctx) {
         type: 'text',
         class: 'nx-input is-sm',
         value: editingSnippet.title,
-        placeholder: 'e.g. Email Signature',
+        placeholder: t('snippet.titlePlaceholder'),
       })
     );
 
@@ -557,14 +532,14 @@ export async function mount(root, ctx) {
         type: 'text',
         class: 'nx-input is-sm',
         value: editingSnippet.shortcut || '',
-        placeholder: 'e.g. ;sig',
+        placeholder: t('snippet.shortcutPlaceholder'),
       })
     );
 
     const bodyTextarea = /** @type {HTMLTextAreaElement} */ (
       h('textarea', {
         class: 'nx-input is-sm nx-textarea',
-        placeholder: 'Template with {{date}}, {{time}}, or {{clipboard}}',
+        placeholder: t('snippet.bodyPlaceholder'),
       })
     );
     bodyTextarea.value = editingSnippet.body;
@@ -625,7 +600,7 @@ export async function mount(root, ctx) {
             {
               class: 'nx-btn is-xs nx-cb-btn-accent',
               onClick: async () => {
-                const title = titleInput.value.trim() || 'Untitled';
+                const title = titleInput.value.trim() || t('snippet.untitled');
                 const body = bodyTextarea.value;
                 const shortcut = shortcutInput.value.trim();
                 if (!editingSnippet) return;

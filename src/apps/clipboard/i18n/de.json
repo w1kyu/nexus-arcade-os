@@ -32,7 +32,11 @@
     "title": "Titel",
     "shortcut": "Kürzel (optional)",
     "body": "Vorlagentext",
-    "helpVars": "Variablen: {{date}}, {{time}}, {{datetime}}, {{clipboard}}"
+    "helpVars": "Variablen: {{date}}, {{time}}, {{datetime}}, {{clipboard}}",
+    "titlePlaceholder": "z. B. E-Mail-Signatur",
+    "shortcutPlaceholder": "z. B. ;sig",
+    "bodyPlaceholder": "Vorlage mit {{date}}, {{time}} oder {{clipboard}}",
+    "untitled": "Ohne Titel"
   },
   "chars": "{count} Zeichen",
   "terminal": {

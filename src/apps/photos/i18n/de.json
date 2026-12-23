@@ -15,5 +15,6 @@
     "sort": "Sortieren",
     "preset": "Look",
     "mode": "Bearbeitungsmodus"
-  }
+  },
+  "saveFailed": "„{name}“ konnte nicht gespeichert werden."
 }

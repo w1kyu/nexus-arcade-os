@@ -22,9 +22,9 @@ afterEach(async () => {
 const click = (text) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)?.click();
 
 /** Imports files through the browser's file picker. */
-async function importSongs(...files) {
+async function importFiles(label, ...files) {
   const picker = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
-  click('Import Files');
+  click(label);
   const input = /** @type {any} */ (picker.mock.contexts.at(-1));
   Object.defineProperty(input, 'files', { value: files });
   await input.onchange();
@@ -42,11 +42,20 @@ it.each([
   await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledWith(expect.stringMatching(message)));
 });
 
-it('Music keeps a song when another one with the same name is imported', async () => {
-  await system.lifecycle.launch('nexus.music');
-  await importSongs(new File(['one'], '01.mp3'));
-  await importSongs(new File(['two'], '01.mp3'));
-  const songs = (await system.vfs.list(`${system.vfs.home}/Music`)).filter((n) => n.name.startsWith('01'));
-  const texts = await Promise.all(songs.map((n) => system.vfs.readText(n.path)));
+it.each([
+  ['nexus.music', 'Import Files', 'Music', '01.mp3'],
+  ['nexus.photos', 'Import Photos', 'Pictures', 'IMG_01.png'],
+])('%s keeps a file when another one with the same name is imported', async (appId, label, folder, name) => {
+  class FakeImage {
+    set src(_url) {
+      queueMicrotask(() => /** @type {any} */ (this).onload?.());
+    }
+  }
+  vi.stubGlobal('Image', FakeImage);
+  await system.lifecycle.launch(appId);
+  await importFiles(label, new File(['one'], name));
+  await importFiles(label, new File(['two'], name));
+  const files = (await system.vfs.list(`${system.vfs.home}/${folder}`)).filter((n) => n.name.includes('01'));
+  const texts = await Promise.all(files.map((n) => system.vfs.readText(n.path)));
   expect(texts.sort()).toEqual(['one', 'two']);
 });

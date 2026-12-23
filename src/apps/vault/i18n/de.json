@@ -6,6 +6,7 @@
   "deleteEntry": "Eintrag löschen",
   "title": "Titel",
   "username": "Benutzername / E-Mail",
+  "noUsername": "Kein Benutzername",
   "password": "Passwort",
   "url": "Webseiten-Adresse (URL)",
   "notes": "Notizen",

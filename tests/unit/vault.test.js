@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { estimateEntropy, generatePassphrase, generatePassword } from '../../src/apps/vault/generator.js';
+import {
+  estimateEntropy,
+  generatePassphrase,
+  generatePassword,
+  passphraseEntropy,
+} from '../../src/apps/vault/generator.js';
 import { auditVaultHealth, exportVaultCsv, parseVaultCsv } from '../../src/apps/vault/model.js';
 
 describe('Vault Generator & Model', () => {
@@ -18,6 +23,7 @@ describe('Vault Generator & Model', () => {
     const enWords = enPass.split('-');
     expect(enWords.length).toBe(4);
 
+    expect(passphraseEntropy(4, 'en')).toBe(21); // 4 of 40 words, not 4 × the letters
     const dePass = generatePassphrase(4, 'de', '-');
     const deWords = dePass.split('-');
     expect(deWords.length).toBe(4);

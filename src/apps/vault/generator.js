@@ -162,6 +162,16 @@ export function generatePassphrase(wordCount = 4, lang = 'en', separator = '-') 
 }
 
 /**
+ * Entropy of a random passphrase in bits. It depends on the size of the word list, not on the letters.
+ * @param {number} [wordCount]
+ * @param {'en' | 'de'} [lang]
+ * @returns {number}
+ */
+export function passphraseEntropy(wordCount = 4, lang = 'en') {
+  return Math.round(wordCount * Math.log2((lang === 'de' ? PASSPHRASE_WORDS_DE : PASSPHRASE_WORDS_EN).length));
+}
+
+/**
  * Calculates password Shannon entropy in bits.
  * @param {string} password
  * @returns {number}

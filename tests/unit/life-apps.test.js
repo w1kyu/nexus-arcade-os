@@ -11,6 +11,9 @@ let ctx;
 beforeEach(async () => {
   stubBrowserGaps();
   ({ system } = await bootAllApps({ onMount: (_m, result, args) => (([host, ctx] = args), result) }));
+  // The shell has this command; there is no shell here.
+  const run = (/** @type {any} */ { appId, args }) => system.lifecycle.launch(appId, args);
+  system.commands.register({ id: 'shell.launchApp', title: 'Open', run });
 }, 20000);
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 100));
@@ -103,4 +106,33 @@ it('Exams and Flashcards: the edit dialog opens and changes the item', async () 
   await fill(1, 'Changed');
   await save();
   await vi.waitFor(async () => expect((await all('cards')).filter((c) => c.front === 'Changed')).toHaveLength(1));
+});
+
+it('Vault: a new entry does not overwrite the first one, and the commands reach an open window', async () => {
+  await open('vault');
+  await fill(0, 'Correct-Horse-9!', () => host);
+  await fill(1, 'Correct-Horse-9!', () => host);
+  await click('Save');
+  const main = () => /** @type {HTMLElement} */ (host.querySelector('.nx-vault-main'));
+  for (const title of ['GitHub', 'Zoom']) {
+    await click('New Entry');
+    await vi.waitFor(() => expect(main().querySelector('input')?.value).toBe(''));
+    await fill(0, title, main);
+    await fill(4, 'JBSWY3DPEHPK3PXP', main);
+    // A search does not throw away what is typed.
+    await fill(0, 'x', () => host.querySelector('.nx-vault-sidebar'));
+    await fill(0, '', () => host.querySelector('.nx-vault-sidebar'));
+    await click('Save', main);
+    await vi.waitFor(() => expect(main().querySelector('h2')?.textContent).toBe(title));
+  }
+  expect((await all('credentials')).map((c) => c.title).sort()).toEqual(['GitHub', 'Zoom']);
+  await vi.waitFor(() => expect(host.querySelector('.nx-vault-totp-token')?.textContent).toMatch(/^\d{6}$/));
+
+  await system.commands.execute('vault.generate');
+  await vi.waitFor(() => expect(lastModal()?.textContent).toContain('bits entropy'));
+  // Lock while the window is still decrypting: the lock screen stays.
+  host.querySelector('.nx-vault-item')?.dispatchEvent(new MouseEvent('click'));
+  await system.commands.execute('vault.lock');
+  await new Promise((r) => setTimeout(r, 500));
+  expect(host.textContent).toContain('Vault is Locked');
 });

@@ -5,7 +5,7 @@ import { button, h, icon, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { openModal } from '../../ui/overlay.js';
 import { generateTotp, getTotpRemainingSeconds } from './totp.js';
-import { estimateEntropy, generatePassphrase, generatePassword } from './generator.js';
+import { estimateEntropy, generatePassphrase, generatePassword, passphraseEntropy } from './generator.js';
 import { auditVaultHealth } from './model.js';
 import './styles.css';
 
@@ -24,7 +24,11 @@ export const terminal = {
     const sub = io.args[0] ?? 'status';
 
     if (sub === 'generate') {
-      const len = parseInt(io.args[1] || '16', 10);
+      const len = Number(io.args[1] ?? 16);
+      if (!Number.isInteger(len) || len < 4 || len > 256) {
+        io.err('Usage: vault generate [length from 4 to 256]\n');
+        return 1;
+      }
       const pass = generatePassword({ length: len });
       const ent = estimateEntropy(pass);
       io.out(`Generated: ${pass} (${ent} bits entropy)\n`);
@@ -48,6 +52,10 @@ export const terminal = {
       }
       const all = await credsCol.all();
       const target = all.find((e) => e.title.toLowerCase().includes(title.toLowerCase()));
+      if (target?.isEncrypted) {
+        io.err(`"${target.title}" is encrypted. Unlock the Password Vault app to see its code.\n`);
+        return 1;
+      }
       if (!target || !target.totpSecret) {
         io.err(`No credential with TOTP secret matching "${title}"\n`);
         return 1;
@@ -66,15 +74,23 @@ export const terminal = {
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
   'vault.generate': (ctx) =>
-    ctx.commands.execute('shell.launchApp', { appId: 'nexus.vault', args: { action: 'generator' } }),
-  'vault.lock': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.vault', args: { action: 'lock' } }),
+    ctx.commands.execute('shell.launchApp', { appId: 'nexus.vault', args: { intent: intent('generator') } }),
+  'vault.lock': (ctx) =>
+    ctx.commands.execute('shell.launchApp', { appId: 'nexus.vault', args: { intent: intent('lock') } }),
 };
+
+const intent = (/** @type {string} */ action) => ({
+  action: 'open',
+  type: 'application/x-nexus-vault',
+  data: { action },
+});
 
 /**
  * @param {HTMLElement} root
  * @param {import('../../kernel/types').AppContext} ctx
+ * @param {import('../../kernel/types').LaunchArgs} [args]
  */
-export async function mount(root, ctx) {
+export async function mount(root, ctx, args = {}) {
   const frame = createAppFrame({
     label: ctx.i18n.t('appTitle'),
     locale: () => ctx.i18n.locale,
@@ -93,13 +109,18 @@ export async function mount(root, ctx) {
   let selectedEntryId = null;
   let isEditing = false;
   let searchQuery = '';
+  let renders = 0;
+  let stopTotp = () => {};
 
   const container = h('div', { class: 'nx-vault' });
   replace(root, container);
 
   async function render() {
+    const run = ++renders;
+    stopTotp();
     /** @type {{ id: string, passwordHash?: import('../../services/crypto.js').SecretHash } | null} */
     const masterConfig = (await configCol.get('master')) ?? null;
+    if (run !== renders) return;
 
     // If master password not set yet, prompt to create one
     if (!masterConfig?.passwordHash) {
@@ -139,13 +160,18 @@ export async function mount(root, ctx) {
       }
     }
 
+    // A newer render, such as the lock screen, must not be covered by this one.
+    if (run !== renders) return;
+
     credentials.sort((a, b) => a.title.localeCompare(b.title));
 
-    if (!selectedEntryId && credentials.length > 0) {
+    // While a new entry is written, no entry is selected: Save would overwrite it.
+    if (!isEditing && !selectedEntryId && credentials.length > 0) {
       selectedEntryId = credentials[0].id;
     }
 
-    const selectedEntry = credentials.find((e) => e.id === selectedEntryId) ?? credentials[0] ?? null;
+    const selectedEntry =
+      credentials.find((e) => e.id === selectedEntryId) ?? (isEditing ? null : credentials[0]) ?? null;
 
     // Toolbar
     const toolbar = h(
@@ -199,33 +225,38 @@ export async function mount(root, ctx) {
     );
 
     // Sidebar
-    const filteredCreds = searchQuery
-      ? credentials.filter(
-          (c) =>
-            c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            c.username?.toLowerCase().includes(searchQuery.toLowerCase()),
-        )
-      : credentials;
+    const entriesList = h('div', { class: 'nx-vault-entries-list' });
+    function renderEntries() {
+      const filteredCreds = searchQuery
+        ? credentials.filter(
+            (c) =>
+              c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+              c.username?.toLowerCase().includes(searchQuery.toLowerCase()),
+          )
+        : credentials;
 
-    const listItems = filteredCreds.map((c) => {
-      const isSelected = selectedEntry?.id === c.id && !isEditing;
-      return h(
-        'div',
-        {
-          class: `nx-vault-item${isSelected ? ' is-selected' : ''}`,
-          onClick: () => {
-            selectedEntryId = c.id;
-            isEditing = false;
-            render();
+      const listItems = filteredCreds.map((c) => {
+        const isSelected = selectedEntry?.id === c.id && !isEditing;
+        return h(
+          'div',
+          {
+            class: `nx-vault-item${isSelected ? ' is-selected' : ''}`,
+            onClick: () => {
+              selectedEntryId = c.id;
+              isEditing = false;
+              render();
+            },
           },
-        },
-        h('strong', { style: { fontSize: '13px' }, text: c.title }),
-        h('span', {
-          style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
-          text: c.username || 'No username',
-        }),
-      );
-    });
+          h('strong', { style: { fontSize: '13px' }, text: c.title }),
+          h('span', {
+            style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+            text: c.username || ctx.i18n.t('noUsername'),
+          }),
+        );
+      });
+      replace(entriesList, ...listItems);
+    }
+    renderEntries();
 
     const searchIn = h('input', {
       type: 'text',
@@ -236,14 +267,14 @@ export async function mount(root, ctx) {
     });
     searchIn.addEventListener('input', (e) => {
       searchQuery = /** @type {HTMLInputElement} */ (e.target).value;
-      render();
+      renderEntries();
     });
 
     const sidebar = h(
       'aside',
       { class: 'nx-vault-sidebar' },
       h('div', { class: 'nx-vault-sidebar-search' }, searchIn),
-      h('div', { class: 'nx-vault-entries-list' }, ...listItems),
+      entriesList,
     );
 
     // Main area
@@ -381,7 +412,7 @@ export async function mount(root, ctx) {
    * @param {HTMLElement} host
    * @param {VaultEntry} entry
    */
-  async function renderViewer(host, entry) {
+  function renderViewer(host, entry) {
     let showPass = false;
 
     const header = h(
@@ -470,7 +501,13 @@ export async function mount(root, ctx) {
           'div',
           { class: 'nx-vault-field' },
           h('span', { class: 'nx-vault-field-label', text: ctx.i18n.t('url') }),
-          h('a', { href: entry.url, target: '_blank', rel: 'noopener', style: { color: '#38bdf8' }, text: entry.url }),
+          h('a', {
+            href: /^https?:/i.test(entry.url) ? entry.url : `https://${entry.url}`,
+            target: '_blank',
+            rel: 'noopener',
+            style: { color: '#38bdf8' },
+            text: entry.url,
+          }),
         ),
       );
     }
@@ -490,8 +527,17 @@ export async function mount(root, ctx) {
     // TOTP Section
     const totpWrap = h('div');
     if (entry.totpSecret) {
-      const code = await generateTotp(entry.totpSecret);
-      const rem = getTotpRemainingSeconds();
+      const { totpSecret } = entry;
+      let code = '';
+      const token = h('span', { class: 'nx-vault-totp-token' });
+      const remaining = h('span', { style: { fontSize: '11px', color: '#ff8a3d' } });
+      const refresh = async () => {
+        code = await generateTotp(totpSecret);
+        token.textContent = code;
+        remaining.textContent = ctx.i18n.t('totpRemaining', { sec: getTotpRemainingSeconds() });
+      };
+      void refresh();
+      stopTotp = ctx.timers.setInterval(refresh, 1000);
 
       totpWrap.appendChild(
         h(
@@ -504,11 +550,8 @@ export async function mount(root, ctx) {
               style: { fontSize: '11px', fontWeight: '600', color: 'var(--nx-text-muted, #7d8590)' },
               text: ctx.i18n.t('totp'),
             }),
-            h('span', { class: 'nx-vault-totp-token', text: code }),
-            h('span', {
-              style: { fontSize: '11px', color: '#ff8a3d' },
-              text: ctx.i18n.t('totpRemaining', { sec: rem }),
-            }),
+            token,
+            remaining,
           ),
           button({
             label: ctx.i18n.t('copy'),
@@ -678,13 +721,17 @@ export async function mount(root, ctx) {
     });
 
     function refresh() {
+      let bits;
       if (isPassphrase) {
-        pass = generatePassphrase(4, ctx.i18n.locale === 'de' ? 'de' : 'en');
+        const lang = ctx.i18n.locale === 'de' ? 'de' : 'en';
+        pass = generatePassphrase(4, lang);
+        bits = passphraseEntropy(4, lang);
       } else {
         pass = generatePassword({ length: len });
+        bits = estimateEntropy(pass);
       }
       outIn.value = pass;
-      entSpan.textContent = ctx.i18n.t('entropy', { bits: estimateEntropy(pass) });
+      entSpan.textContent = ctx.i18n.t('entropy', { bits });
     }
 
     void openModal({
@@ -760,5 +807,17 @@ export async function mount(root, ctx) {
     });
   }
 
-  render();
+  /** @param {import('../../kernel/types').Intent} request */
+  function onIntent({ data }) {
+    const { action } = /** @type {{ action?: string }} */ (data ?? {});
+    if (action === 'generator') showGeneratorModal();
+    if (action === 'lock') {
+      activeMasterPassword = null;
+      void render();
+    }
+  }
+
+  await render();
+  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
+  return { onIntent, saveState: () => ({}) };
 }

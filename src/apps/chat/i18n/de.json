@@ -72,7 +72,8 @@
     "approvalRequired": "Tool-Ausführung bestätigen",
     "alwaysAllowReadOnly": "Nur-Lese-Tools in diesem Chat immer erlauben",
     "executed": "Erfolgreich ausgeführt",
-    "denied": "Ausführung vom Benutzer abgelehnt"
+    "denied": "Ausführung vom Benutzer abgelehnt",
+    "badArguments": "Das Modell hat unlesbare Argumente gesendet. Es wurde nichts geändert."
   },
   "rag": {
     "badge": "RAG",

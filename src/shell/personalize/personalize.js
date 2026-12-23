@@ -378,5 +378,25 @@ export function createPersonalize(shell) {
     icon: 'wallpaper',
     run: () => open('wallpaper'),
   });
+  registerCommand(sys, {
+    id: 'system.wallpaper.set',
+    title: 'personalize.changeWallpaper',
+    hidden: true,
+    run: async (/** @type {unknown} */ value) => {
+      const [, kind, id] = /^(live|gradient|image):(.+)$/.exec(String(value)) ?? [];
+      const known =
+        kind === 'image'
+          ? (await sys.vfs.stat(id).catch(() => null))?.mime?.startsWith('image/')
+          : kind && Object.hasOwn(kind === 'live' ? LIVE_WALLPAPERS : GRADIENTS, id);
+      if (!known) {
+        const names = [
+          ...Object.keys(LIVE_WALLPAPERS).map((x) => `live:${x}`),
+          ...Object.keys(GRADIENTS).map((x) => `gradient:${x}`),
+        ];
+        throw new Error(`No wallpaper "${value}". There are ${names.join(', ')} and image:<path>`);
+      }
+      await sys.settings.set('system', 'wallpaper', value);
+    },
+  });
   return { open };
 }

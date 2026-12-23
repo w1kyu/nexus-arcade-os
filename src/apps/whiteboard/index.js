@@ -10,6 +10,7 @@ import {
   generateElementId,
   getBoardBounds,
   getElementBounds,
+  getStickyLines,
   hitTestElement,
   parseBoard,
   serializeBoard,
@@ -665,8 +666,7 @@ export async function mount(container, ctx, args) {
         // Sticky text
         ctx.fillStyle = '#1f2937';
         ctx.font = '14px sans-serif';
-        const lines = (el.text || '').split('\n');
-        lines.forEach((l, i) => {
+        getStickyLines(el).forEach((l, i) => {
           ctx.fillText(l, el.x + 12, el.y + 26 + i * 18, sw - 24);
         });
         break;

@@ -193,6 +193,24 @@ export function getElementBounds(el) {
 }
 
 /**
+ * The lines of a sticky note, broken between words so that they fit its width.
+ * @param {BoardElement} el
+ * @returns {string[]}
+ */
+export function getStickyLines(el) {
+  const max = Math.max(1, Math.floor(((el.width || 140) - 24) / 7)); // 14 px text: about 7 px for a letter
+  return (el.text || '').split('\n').flatMap((line) => {
+    const lines = [''];
+    for (const word of line.match(new RegExp(`\\S{1,${max}}|\\s+`, 'gu')) ?? []) {
+      const last = lines[lines.length - 1];
+      if (last && (last + word).trimEnd().length > max) lines.push(word.trimStart());
+      else lines[lines.length - 1] += word;
+    }
+    return lines.map((l) => l.trimEnd());
+  });
+}
+
+/**
  * Get bounding box of all elements (or a subset).
  * @param {BoardElement[]} elements
  * @returns {{ minX: number, minY: number, maxX: number, maxY: number, width: number, height: number }}
@@ -342,8 +360,7 @@ function renderElementToSvg(el) {
       const color = STICKY_COLORS[el.color || 'yellow'] || STICKY_COLORS.yellow;
       const w = el.width || 140;
       const h = el.height || 140;
-      const textLines = (el.text || '').split('\n');
-      const textElements = textLines
+      const textElements = getStickyLines(el)
         .map((l, i) => `<tspan x="${el.x + 12}" y="${el.y + 26 + i * 18}">${escapeXml(l)}</tspan>`)
         .join('');
       return `<g ${opacity}>

@@ -426,6 +426,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Whiteboard: a click on a zoom button no longer draws below it. In Whiteboard and Mind Map a drag also ends when you let go outside the window.
 - Whiteboard: a click with the pen makes a dot. Before, it made an invisible element that nothing could remove.
 - Whiteboard: long text is complete in an exported picture, and you can click it anywhere to select it. Before, only the first 100 pixels counted.
+- Whiteboard: long text on a sticky note goes on in the next line. Before, it was pressed into one line that nobody could read.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

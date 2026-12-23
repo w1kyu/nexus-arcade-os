@@ -6,6 +6,7 @@ import {
   getBoardBounds,
   getElementAnchors,
   getElementBounds,
+  getStickyLines,
   hitTestElement,
   parseBoard,
   serializeBoard,
@@ -120,6 +121,14 @@ describe('Nexus Whiteboard Model', () => {
       expect(anchors.left).toEqual({ x: 100, y: 150 });
       expect(anchors.right).toEqual({ x: 300, y: 150 });
     });
+  });
+
+  it('breaks the lines of a sticky note between words', () => {
+    const lines = (/** @type {string} */ text, width = 94) =>
+      getStickyLines({ id: 's', type: 'sticky', x: 0, y: 0, width, text });
+    expect(lines('buy milk and bread\n\n• eggs')).toEqual(['buy milk', 'and bread', '', '• eggs']);
+    expect(lines('abcdefghijklmnop')).toEqual(['abcdefghij', 'klmnop']);
+    expect(lines('')).toEqual(['']);
   });
 
   describe('Hit Testing', () => {

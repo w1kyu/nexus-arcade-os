@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Opening a document from Files shows it. Before, Write, Whiteboard, Mind Map, Pixel Art, Present, Sheets and PDF started empty. A damaged, foreign or imported file also opened as a blank document, and the next save wiped it: now imported files open, and for the others you get a message and the file stays as it is. Present keeps an opened Markdown file Markdown, and Write keeps the line breaks and the format of text files.
 - Top bar: removing or adding a workspace updates the workspace buttons at once, also when another workspace is open.
 - Write, Whiteboard, Mind Map, Present, Pixel Art, Sheets and Code ask before unsaved changes are lost (close, New, Open), and all but Code bring unsaved work back after a reload. Sheets can save its workbook (.nsheet).
+- Paint opens images and paintings from Files, saves images as real image files (they were written as text and could not be opened again; such files can be read again), asks before unsaved changes are lost and brings them back after a reload.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

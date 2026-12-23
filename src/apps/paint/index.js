@@ -1,4 +1,5 @@
 // @ts-check
+import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
@@ -10,6 +11,7 @@ import {
   applyInvert,
   floodFill,
   generateLayerId,
+  imageTypeOf,
   parseColorToRgba,
   parsePaintDoc,
   PRESET_PALETTES,
@@ -33,7 +35,11 @@ export async function mount(container, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>=} */ vars) => ctx.i18n.t(key, vars);
   const fs = /** @type {any} */ (ctx.fs);
 
-  let currentPath = /** @type {string | null} */ (args.path ?? null);
+  const restored = args.restoredState;
+  let currentPath = /** @type {string | null} */ (
+    restored ? (restored.path ?? null) : (args.intent?.path ?? args.path ?? null)
+  );
+  let isDirty = false;
 
   // Active Tool & Properties
   /** @type {'brush' | 'softBrush' | 'pencil' | 'spray' | 'eraser' | 'bucket' | 'eyedropper' | 'rect' | 'ellipse' | 'line' | 'text' | 'select'} */
@@ -93,9 +99,15 @@ export async function mount(container, ctx, args) {
   const statusLabel = h('span', { class: 'nx-paint-status' }, '');
 
   function updateStatus(dirty) {
+    isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
     statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
+    // The session keeps the unsaved work for the next start.
+    if (dirty) ctx.window?.stateChanged();
   }
+
+  /** Asks before unsaved changes are lost. */
+  const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
 
   titleInput.oninput = () => {
     docTitle = titleInput.value.trim() || t('app.untitled', 'Untitled Painting');
@@ -455,6 +467,7 @@ export async function mount(container, ctx, args) {
         if (ok && input.value.trim()) {
           layer.name = input.value.trim();
           renderLayersUi();
+          updateStatus(true);
         }
       };
 
@@ -852,19 +865,20 @@ export async function mount(container, ctx, args) {
     );
     if (undoStack.length > MAX_HISTORY) undoStack.shift();
     redoStack.length = 0;
+    updateStatus(true);
   }
 
   function undoAction() {
     if (undoStack.length === 0) return;
     saveCurrentStateToRedo();
     const prev = undoStack.pop();
-    if (prev) restoreState(prev);
+    if (prev) void restoreHistory(prev);
   }
 
   function redoAction() {
     if (redoStack.length === 0) return;
     const next = redoStack.pop();
-    if (next) restoreState(next);
+    if (next) void restoreHistory(next);
   }
 
   function saveCurrentStateToRedo() {
@@ -885,34 +899,110 @@ export async function mount(container, ctx, args) {
     );
   }
 
-  function restoreState(jsonStr) {
-    try {
-      const data = JSON.parse(jsonStr);
-      docWidth = data.width;
-      docHeight = data.height;
-      stage.style.width = `${docWidth}px`;
-      stage.style.height = `${docHeight}px`;
-      previewCanvas.width = docWidth;
-      previewCanvas.height = docHeight;
-      dimsLabel.textContent = `${docWidth} × ${docHeight} px`;
+  /** @param {string} src */
+  async function loadImage(src) {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return img;
+  }
 
-      layers = data.layers.map((lData) => {
-        const l = createLayer(lData.name);
-        l.id = lData.id;
-        l.visible = lData.visible;
-        l.opacity = lData.opacity;
-        l.blendMode = lData.blendMode;
-        const img = new Image();
-        img.onload = () => l.ctx.drawImage(img, 0, 0);
-        img.src = lData.dataUrl;
-        return l;
-      });
-      activeLayerId = layers[0].id;
-      renderLayersUi();
-    } catch (e) {
-      console.warn('Failed to restore history state:', e);
+  /** @param {number} width @param {number} height */
+  function setSize(width, height) {
+    docWidth = width;
+    docHeight = height;
+    stage.style.width = `${docWidth}px`;
+    stage.style.height = `${docHeight}px`;
+    previewCanvas.width = docWidth;
+    previewCanvas.height = docHeight;
+    dimsLabel.textContent = `${docWidth} × ${docHeight} px`;
+  }
+
+  /**
+   * Shows the layers of a document. All images load first: a half loaded painting must not be saved.
+   * @param {{ width: number, height: number, layers: import('./model.js').SerializedLayer[] }} data
+   */
+  async function restoreState(data) {
+    const images = await Promise.all(
+      data.layers.map(({ dataUrl }) => {
+        if (dataUrl && !dataUrl.startsWith('data:image/')) throw new Error('Not an embedded image');
+        return dataUrl ? loadImage(dataUrl) : null;
+      }),
+    );
+    setSize(data.width, data.height);
+    layers = data.layers.map((lData, i) => {
+      const img = images[i];
+      const l = createLayer(lData.name, !img);
+      l.id = lData.id;
+      l.visible = lData.visible;
+      l.opacity = lData.opacity;
+      l.blendMode = lData.blendMode;
+      if (img) l.ctx.drawImage(img, 0, 0);
+      return l;
+    });
+    if (!layers.length) layers = [createLayer('Background', true)];
+    activeLayerId = layers[0].id;
+    renderLayersUi();
+  }
+
+  /** @param {string} json */
+  async function restoreHistory(json) {
+    await restoreState(JSON.parse(json)).catch((error) => ctx.log.warn('Could not restore the history state', error));
+    updateStatus(true);
+  }
+
+  /** Shows a painting or an image file. Throws when it cannot be read. @param {string} path */
+  async function loadFile(path) {
+    if (imageTypeOf(path)) {
+      const data = /** @type {string | Blob} */ (await fs.readFile(path));
+      const blob = data instanceof Blob ? data : new Blob([data]);
+      // Versions up to 1.1.1 wrote images as text (a data URL). Those files can still be read.
+      const isDataUrl = (await blob.slice(0, 11).text()) === 'data:image/';
+      const url = isDataUrl ? await blob.text() : URL.createObjectURL(blob);
+      try {
+        const img = await loadImage(url);
+        setSize(img.naturalWidth, img.naturalHeight);
+        const l = createLayer('Image');
+        l.ctx.drawImage(img, 0, 0);
+        layers = [l];
+        activeLayerId = l.id;
+        renderLayersUi();
+      } finally {
+        if (!isDataUrl) URL.revokeObjectURL(url);
+      }
+    } else {
+      await restoreState(parsePaintDoc(checkDocument(await fs.readText(path), 'layers')));
+    }
+    currentPath = path;
+    docTitle =
+      path
+        .split('/')
+        .pop()
+        ?.replace(/\.[^.]+$/, '') || docTitle;
+    titleInput.value = docTitle;
+    undoStack.length = 0;
+    redoStack.length = 0;
+    updateStatus(false);
+  }
+
+  /** @param {string} path */
+  async function openFile(path) {
+    try {
+      await loadFile(path);
+    } catch (error) {
+      ctx.log.warn('Could not open the file', error);
+      if (currentPath === path) currentPath = null;
+      void ctx.dialog.alert(t('dialog.openFailed', { name: path.split('/').pop() }));
     }
   }
+
+  // Unsaved work comes from the restored state, everything else from the file.
+  if (restored?.paintDoc) {
+    const doc = parsePaintDoc(restored.paintDoc);
+    docTitle = doc.title;
+    titleInput.value = docTitle;
+    await restoreHistory(restored.paintDoc);
+  } else if (currentPath) await openFile(currentPath);
 
   // ─── Adjustments / Filters ───────────────────────────────────────────────
   function showAdjustmentsMenu(anchor) {
@@ -1047,13 +1137,7 @@ export async function mount(container, ctx, args) {
       const newH = parseInt(hInput.value, 10) || docHeight;
       saveHistory();
 
-      docWidth = newW;
-      docHeight = newH;
-      stage.style.width = `${docWidth}px`;
-      stage.style.height = `${docHeight}px`;
-      previewCanvas.width = docWidth;
-      previewCanvas.height = docHeight;
-      dimsLabel.textContent = `${docWidth} × ${docHeight} px`;
+      setSize(newW, newH);
 
       layers.forEach((l) => {
         const oldData = l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height);
@@ -1087,35 +1171,49 @@ export async function mount(container, ctx, args) {
     return compCanvas;
   }
 
+  /** The flattened painting as the bytes of an image file. @param {string} type @returns {Promise<Blob>} */
+  const compositeBlob = (type) =>
+    new Promise((resolve, reject) =>
+      getCompositeCanvas().toBlob(
+        // A browser that cannot write the format gives a PNG instead.
+        (blob) => (blob?.type === type ? resolve(blob) : reject(new Error(`Cannot write ${type}`))),
+        type,
+      ),
+    );
+
+  const paintDoc = () => ({
+    version: 1,
+    title: docTitle,
+    width: docWidth,
+    height: docHeight,
+    layers: layers.map((l) => ({
+      id: l.id,
+      name: l.name,
+      visible: l.visible,
+      opacity: l.opacity,
+      blendMode: l.blendMode,
+      dataUrl: l.canvas.toDataURL(),
+    })),
+    metadata: { created: Date.now(), modified: Date.now() },
+  });
+
   async function savePainting() {
     if (!currentPath) {
       await saveAsPainting();
       return;
     }
     if (fs) {
-      if (currentPath.endsWith('.npaint')) {
-        const docObj = {
-          version: 1,
-          title: docTitle,
-          width: docWidth,
-          height: docHeight,
-          layers: layers.map((l) => ({
-            id: l.id,
-            name: l.name,
-            visible: l.visible,
-            opacity: l.opacity,
-            blendMode: l.blendMode,
-            dataUrl: l.canvas.toDataURL(),
-          })),
-          metadata: { created: Date.now(), modified: Date.now() },
-        };
-        await fs.writeFile(currentPath, serializePaintDoc(docObj));
-      } else {
-        const comp = getCompositeCanvas();
-        const dataUrl = comp.toDataURL('image/png');
-        await fs.writeFile(currentPath, dataUrl);
+      const type = imageTypeOf(currentPath);
+      isDirty = false; // a stroke during the save sets it again
+      try {
+        await fs.writeFile(currentPath, type ? await compositeBlob(type) : serializePaintDoc(paintDoc()));
+      } catch (error) {
+        ctx.log.warn('Could not save the file', error);
+        updateStatus(true);
+        void ctx.dialog.alert(t('dialog.saveFailed', { name: currentPath.split('/').pop() }));
+        return;
       }
-      updateStatus(false);
+      updateStatus(isDirty);
     }
   }
 
@@ -1148,7 +1246,8 @@ export async function mount(container, ctx, args) {
       {
         label: t('file.new', 'New Painting'),
         icon: 'file-plus',
-        run: () => {
+        run: async () => {
+          if (!(await mayDiscard())) return;
           docTitle = t('app.untitled', 'Untitled Painting');
           titleInput.value = docTitle;
           currentPath = null;
@@ -1242,6 +1341,7 @@ export async function mount(container, ctx, args) {
   }
 
   async function promptOpenFile() {
+    if (!(await mayDiscard())) return;
     const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/art.npaint`, class: 'nx-input' });
     const ok = await openModal({
       title: t('file.open', 'Open Painting'),
@@ -1254,36 +1354,7 @@ export async function mount(container, ctx, args) {
     });
 
     if (ok && input.value.trim() && fs) {
-      currentPath = input.value.trim();
-      const data = await fs.readFile(currentPath);
-      if (currentPath.endsWith('.npaint')) {
-        const parsed = parsePaintDoc(data);
-        restoreState(JSON.stringify(parsed));
-      } else {
-        // Load image onto single layer
-        const img = new Image();
-        img.onload = () => {
-          docWidth = img.width;
-          docHeight = img.height;
-          stage.style.width = `${docWidth}px`;
-          stage.style.height = `${docHeight}px`;
-          previewCanvas.width = docWidth;
-          previewCanvas.height = docHeight;
-          const l = createLayer('Image');
-          l.ctx.drawImage(img, 0, 0);
-          layers = [l];
-          activeLayerId = l.id;
-          renderLayersUi();
-        };
-        img.src = data;
-      }
-      docTitle =
-        currentPath
-          .split('/')
-          .pop()
-          ?.replace(/\.[^.]+$/, '') || docTitle;
-      titleInput.value = docTitle;
-      updateStatus(false);
+      await openFile(input.value.trim());
     }
   }
 
@@ -1301,22 +1372,7 @@ export async function mount(container, ctx, args) {
   }
 
   function exportNpaintFile() {
-    const docObj = {
-      version: 1,
-      title: docTitle,
-      width: docWidth,
-      height: docHeight,
-      layers: layers.map((l) => ({
-        id: l.id,
-        name: l.name,
-        visible: l.visible,
-        opacity: l.opacity,
-        blendMode: l.blendMode,
-        dataUrl: l.canvas.toDataURL(),
-      })),
-      metadata: { created: Date.now(), modified: Date.now() },
-    };
-    const json = serializePaintDoc(docObj);
+    const json = serializePaintDoc(paintDoc());
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1326,24 +1382,19 @@ export async function mount(container, ctx, args) {
     URL.revokeObjectURL(url);
   }
 
+  const owner = container.closest('.nx-window') ?? container;
+  owner.addEventListener(
+    'keydown',
+    (/** @type {any} */ e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
+      e.preventDefault();
+      void savePainting();
+    },
+    { signal: ctx.signal },
+  );
+
   return {
-    saveState: () => ({
-      path: currentPath,
-      paintDoc: serializePaintDoc({
-        version: 1,
-        title: docTitle,
-        width: docWidth,
-        height: docHeight,
-        layers: layers.map((l) => ({
-          id: l.id,
-          name: l.name,
-          visible: l.visible,
-          opacity: l.opacity,
-          blendMode: l.blendMode,
-          dataUrl: l.canvas.toDataURL(),
-        })),
-        metadata: { created: Date.now(), modified: Date.now() },
-      }),
-    }),
+    canClose: mayDiscard,
+    saveState: () => ({ path: currentPath, paintDoc: isDirty ? serializePaintDoc(paintDoc()) : null }),
   };
 }

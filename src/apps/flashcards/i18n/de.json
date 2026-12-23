@@ -51,6 +51,7 @@
   "delete": "Löschen",
   "confirmDelete": "Möchtest du diesen Stapel und alle enthaltenen Karten wirklich löschen?",
   "noCardsDue": "Glückwunsch! Aktuell sind keine Karten zur Wiederholung fällig.",
+  "limitReached": "Das Tageslimit ist erreicht. Die anderen Karten warten bis morgen. Das Limit änderst du in den Einstellungen dieser App.",
   "sessionComplete": "Lerneinheit abgeschlossen!",
   "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format.",
   "importedCards": "{count} Karten in „{name}“ importiert.",

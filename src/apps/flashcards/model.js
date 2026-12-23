@@ -33,10 +33,34 @@ const CLOZE = /\{\{c(\d+)::(.+?)(?:::(.+?))?\}\}/gs;
  * @property {string} back           Markdown text with math
  * @property {string} [answer]       Expected answer for type_answer cards
  * @property {string[]} tags
- * @property {import('./fsrs.js').FSRSCardData} fsrs
+ * @property {import('./fsrs.js').FSRSCardData} fsrs   schedule of the first side
+ * @property {Record<string, import('./fsrs.js').FSRSCardData>} [sides]   schedules of the other sides, once rated
  * @property {number} createdAt
  * @property {number} updatedAt
  */
+
+/**
+ * The questions of a card: front and back of a reversed card, each number of a cloze card.
+ * @param {Flashcard} card
+ * @returns {number[]}
+ */
+export function cardSides(card) {
+  if (card.type === 'reversed') return [1, 2];
+  if (card.type !== 'cloze') return [1];
+  const numbers = new Set([...card.front.matchAll(CLOZE)].map((m) => Number.parseInt(m[1], 10)));
+  return numbers.size ? [...numbers].sort((a, b) => a - b) : [1];
+}
+
+/** @param {Flashcard} card @param {number} side */
+export function getSchedule(card, side) {
+  return side === cardSides(card)[0] ? card.fsrs : (card.sides?.[side] ?? createNewCardFSRS());
+}
+
+/** @param {Flashcard} card @param {number} side @param {import('./fsrs.js').FSRSCardData} fsrs */
+export function setSchedule(card, side, fsrs) {
+  if (side === cardSides(card)[0]) card.fsrs = fsrs;
+  else card.sides = { ...card.sides, [side]: fsrs };
+}
 
 /**
  * Extracts deck hierarchy name: e.g. 'Informatik::Betriebssysteme' -> ['Informatik', 'Betriebssysteme']
@@ -196,12 +220,12 @@ export function computeDeckStudyCounts(cards) {
   let newCount = 0;
   let learningCount = 0;
 
-  for (const c of cards) {
-    if (c.fsrs.state === 'new') {
+  for (const fsrs of cards.flatMap((c) => cardSides(c).map((side) => getSchedule(c, side)))) {
+    if (fsrs.state === 'new') {
       newCount++;
-    } else if (c.fsrs.state === 'learning' || c.fsrs.state === 'relearning') {
+    } else if (fsrs.state === 'learning' || fsrs.state === 'relearning') {
       learningCount++;
-    } else if (c.fsrs.due <= now) {
+    } else if (fsrs.due <= now) {
       dueCount++;
     }
   }

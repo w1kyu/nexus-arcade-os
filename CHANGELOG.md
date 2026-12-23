@@ -145,6 +145,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Snippet Manager: choosing or adding another snippet, an import and closing the window ask before unsaved text is lost. Before, the text was gone without a word.
 - Calculator: the keyboard works in the Standard and Scientific modes (Enter for "=", Escape for "C"). Before, only the buttons on the screen did.
 - Grades: failed and planned modules no longer count in the average, and the grading scale of the settings is used.
+- Flashcards: "Basic & Reversed" also asks from back to front, a cloze card asks each number (c1, c2, …), "Type the Answer" has a field for the answer, and the daily limits of the settings are used. Saved cards keep their progress.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

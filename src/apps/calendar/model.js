@@ -447,8 +447,45 @@ export function changedFields(before, after) {
 }
 
 /**
+ * How a series with one date a month follows its occurrence from `from` to `to`: to the same day of the month, or
+ * to the same weekday of it ("the second Tuesday"). Null for a rule that moves by days.
+ * @param {CalendarRecurrence} rec
+ * @param {string} from
+ * @param {string} to
+ */
+function monthlyMove({ byDay, byMonthDay, bySetPos, ...rest }, from, to) {
+  const isWeekday = byDay?.length === 1 && byDay[0].length > 2 && !byMonthDay && !bySetPos;
+  if (
+    (rest.freq !== 'monthly' && rest.freq !== 'yearly') ||
+    (byDay?.length && !isWeekday && !byMonthDay && !bySetPos)
+  ) {
+    return null;
+  }
+  const target = parseLocalDate(to);
+  const left = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate() - target.getDate();
+  const nth = Math.ceil(target.getDate() / 7);
+  // Not each month has a fifth one.
+  const position = nth > 4 || (byDay?.[0].startsWith('-') && left < 7) ? -1 : nth;
+  const day = isWeekday ? { byDay: [`${position}${DAY_CODES[target.getDay()]}`] } : { byMonthDay: [target.getDate()] };
+  const old = parseLocalDate(from);
+  const months = (target.getFullYear() - old.getFullYear()) * 12 + target.getMonth() - old.getMonth();
+  return {
+    recurrence: { ...rest, ...(isWeekday ? day : {}) },
+    /** The new date of an occurrence; null in a month without the day. @param {string} date @param {number} [later] months */
+    move(date, later = 0) {
+      const at = parseLocalDate(date);
+      const first = new Date(at.getFullYear(), at.getMonth() + months + later, 1, 12);
+      const found = Array.from({ length: 31 }, (_, i) => addDays(first, i)).find(
+        (d) => d.getMonth() === first.getMonth() && matchesDay(d, { ...rest, ...day }),
+      );
+      return found ? formatLocalDate(found) : null;
+    },
+  };
+}
+
+/**
  * Changes a whole series, seen from its occurrence on `occurrenceDate`: a new date for this one moves all
- * the others by as many days, together with the exceptions.
+ * the others by as many days (or to the same day of their month), together with the exceptions.
  * @param {CalendarEvent} event
  * @param {string} occurrenceDate
  * @param {Partial<CalendarEvent>} patch
@@ -465,38 +502,59 @@ function editSeries(event, occurrenceDate, patch) {
     return { ...single, exdates: [], overrides: {} };
   }
 
+  const old = /** @type {CalendarRecurrence} */ (event.recurrence);
+  const rule = patch.recurrence ?? old;
   const redated = startDate !== undefined || endDate !== undefined;
-  // shortcut: days, not months; a monthly event moved over the end of a month (30 April to 1 May) needs its own rule.
   const days = startDate ? daysBetween(occurrenceDate, startDate) : 0;
-  const move = (/** @type {string} */ date) => shiftDate(date, days);
+  if (startDate && days && ((rule.byMonthDay?.length ?? 0) > 1 || (rule.bySetPos?.length ?? 0) > 1)) {
+    // "The 1st and the 15th" have no common way to move: only this occurrence gets the date.
+    const dated = { ...own, startDate, endDate: endDate ?? shiftDate(startDate, daysBetween(shownStart, shownEnd)) };
+    return editSeries({ ...event, overrides: { ...others, [occurrenceDate]: dated } }, occurrenceDate, fields);
+  }
+  const monthly = startDate && days && rule.freq === old.freq ? monthlyMove(rule, occurrenceDate, startDate) : null;
+  // shortcut: two numbered weekdays (1MO,3MO; only from an import) move by days, wrong where the month begins between.
+  const move = monthly?.move ?? ((/** @type {string} */ date) => shiftDate(date, days));
+  let first = move(event.startDate);
+  // The first month can be one without the new day.
+  for (let k = 1; !first && k < 100; k++) {
+    first = move(event.startDate, k * (rule.interval || 1) * (rule.freq === 'yearly' ? 12 : 1));
+  }
+  first ??= startDate ?? event.startDate;
   // The new values are for this occurrence too, also where it had its own.
   const kept = Object.entries(own).filter(([k]) => !(k in patch) && !(redated && /Date$/.test(k)));
   const overrides = Object.entries({
     ...others,
     ...(kept.length ? { [occurrenceDate]: Object.fromEntries(kept) } : {}),
   });
-  const old = /** @type {CalendarRecurrence} */ (event.recurrence);
-  const recurrence = { ...(patch.recurrence ?? { ...old, ...(old.until ? { until: move(old.until) } : {}) }) };
-  if (recurrence.byDay) recurrence.byDay = shiftByDay(recurrence.byDay, days);
+  const recurrence = { ...(monthly?.recurrence ?? rule) };
+  if (recurrence.byDay && !monthly) recurrence.byDay = shiftByDay(recurrence.byDay, days);
+  if (old.until && !patch.recurrence) {
+    const dates = monthly ? [...recurrenceDates(event, parseLocalDate(event.startDate), old.until)] : [];
+    recurrence.until = dates.map((date) => move(date)).findLast(Boolean) ?? shiftDate(old.until, days);
+  }
   return {
     ...event,
     ...fields,
-    startDate: move(event.startDate),
-    endDate: shiftDate(
-      move(event.startDate),
-      redated ? daysBetween(startDate ?? shownStart, endDate ?? shownEnd) : duration,
-    ),
+    startDate: first,
+    endDate: shiftDate(first, redated ? daysBetween(startDate ?? shownStart, endDate ?? shownEnd) : duration),
     recurrence,
-    exdates: (event.exdates ?? []).map(move),
+    exdates: (event.exdates ?? []).flatMap((date) => move(date) ?? []),
     overrides: Object.fromEntries(
-      overrides.map(([date, ov]) => [
-        move(date),
-        {
-          ...ov,
-          ...(ov.startDate ? { startDate: move(ov.startDate) } : {}),
-          ...(ov.endDate ? { endDate: move(ov.endDate) } : {}),
-        },
-      ]),
+      overrides.flatMap(([date, ov]) => {
+        const to = move(date);
+        if (!to) return [];
+        const by = daysBetween(date, to);
+        return [
+          [
+            to,
+            {
+              ...ov,
+              ...(ov.startDate ? { startDate: shiftDate(ov.startDate, by) } : {}),
+              ...(ov.endDate ? { endDate: shiftDate(ov.endDate, by) } : {}),
+            },
+          ],
+        ];
+      }),
     ),
   };
 }

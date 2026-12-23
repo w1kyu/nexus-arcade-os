@@ -252,6 +252,59 @@ describe('Calendar model', () => {
     expect(seen([once])).toEqual(['2026-05-25 08:00 Holiday']);
   });
 
+  it('moves all occurrences of a monthly or yearly event to the same day', () => {
+    /** The dates of a series after a move of its occurrence on `from` to `to` for all events. */
+    const moved = (fields, from, to, last = '2026-12-31') => {
+      const { updated } = applyRecurringEdit(series(fields), from, { startDate: to, endDate: to }, 'all');
+      return expandEventsInRange([updated], '2026-01-01', last).map((o) => o.startDate);
+    };
+    const on = (startDate, recurrence, more = {}) => ({ startDate, endDate: startDate, recurrence, ...more });
+    const monthly = { freq: /** @type {const} */ ('monthly') };
+
+    // Over the end of a month, with an exception and an occurrence that has its own date.
+    const own = { '2026-06-30': { startDate: '2026-07-02', endDate: '2026-07-02' } };
+    const rent = on('2026-03-30', { ...monthly, until: '2026-08-15' }, { exdates: ['2026-05-30'], overrides: own });
+    expect(moved(rent, '2026-04-30', '2026-05-01')).toEqual(['2026-04-01', '2026-05-01', '2026-07-03', '2026-08-01']);
+    expect(moved(on('2026-02-28', { ...monthly, until: '2026-04-28' }), '2026-02-28', '2026-03-01')).toEqual([
+      '2026-03-01',
+      '2026-04-01',
+      '2026-05-01',
+    ]);
+    // Months without the new day have no occurrence, also the first one.
+    expect(moved(on('2026-04-30', { ...monthly, count: 3 }), '2026-05-30', '2026-05-31')).toEqual([
+      '2026-05-31',
+      '2026-07-31',
+      '2026-08-31',
+    ]);
+    const yearly = on('2026-02-28', { freq: 'yearly' });
+    expect(moved(yearly, '2028-02-28', '2028-03-01', '2028-12-31')).toEqual(['2026-03-01', '2027-03-01', '2028-03-01']);
+
+    // The second Tuesday becomes the third Wednesday, the last Friday the last Thursday, the last day the 15th.
+    const until = '2026-07-31';
+    expect(moved(on('2026-05-12', { ...monthly, byDay: ['2TU'], until }), '2026-06-09', '2026-06-17')).toEqual([
+      '2026-05-20',
+      '2026-06-17',
+      '2026-07-15',
+    ]);
+    expect(moved(on('2026-05-29', { ...monthly, byDay: ['-1FR'], until }), '2026-05-29', '2026-05-28')).toEqual([
+      '2026-05-28',
+      '2026-06-25',
+      '2026-07-30',
+    ]);
+    expect(moved(on('2026-05-31', { ...monthly, byMonthDay: [-1], until }), '2026-05-31', '2026-05-15')).toEqual([
+      '2026-05-15',
+      '2026-06-15',
+      '2026-07-15',
+    ]);
+    // Several days of a month have no common way to move: only this one does.
+    expect(moved(on('2026-05-01', { ...monthly, byMonthDay: [1, 15], count: 4 }), '2026-06-01', '2026-06-02')).toEqual([
+      '2026-05-01',
+      '2026-05-15',
+      '2026-06-02',
+      '2026-06-15',
+    ]);
+  });
+
   it('splits a series and keeps its count, later exceptions and length', () => {
     const event = series({
       endDate: '2026-05-05',

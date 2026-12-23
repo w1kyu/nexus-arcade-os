@@ -244,6 +244,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Nonogram and Reaction Trainer work with the keyboard: in Nonogram the arrow keys move between the cells and Enter or Space fills or crosses one; the Reaction cards start with Enter, and the Classic test takes Space or Enter.
 - Breakout level editor and Reaction Trainer: all texts are in English and German. Before, the editor, the tests and the ratings were in English only.
 - Neon Racer and Pixel Runner let go of a key that you release while the game is paused, and Grid Defense keeps the chosen speed after a restart.
+- Games in German are German everywhere: the pause and result dialogs, the texts on the game screen, the toolbar of Typing Trainer, and the import and export of Pixel Runner. Before, many of them were in English.
+- Restart in the pause menu of Blockfall, Drifter and Pong starts a new game that runs. Before, the new game stood still.
+- Memory and the Breakout level editor work with the keyboard: Tab reaches each card and cell, Enter or Space turns or paints it, and the arrow keys move in the editor.
+- While the pause menu or the result of a game is open, Tab and the keys no longer reach the game behind it. Before, Tab in Sudoku reached the buttons behind the pause menu.
+- Reaction Trainer: a test stops when you close its window. Before, its timers and sounds went on. Clicks after the last target no longer save the score again.
+- Chess puzzles: Undo takes back your move and the reply, and the puzzle can still be solved. Before, it took back only the reply, and every move after it counted as wrong. Undo right after a move or after the solution no longer lets the puzzle play on by itself, and you cannot move the black pieces.
+- 2048 shows its end in the same dialog as the other games, and Undo no longer reopens a finished game. Before, each new end saved the score again.
+- Every app asks in a Nexus dialog. Before, 2048, Breakout, Habits, Journal, Budget, Bookmarks, Vault, Code, Write, Whiteboard, Paint and some CS labs used the plain dialogs of the browser.
+- Connect Four saves a win also when you close the window or start a new game before the result shows. Before, that win was lost.
+- Checkers and Solitaire count a finished game once. Before, Undo in the moment after the end let you finish it, and save its score, again.
+- Blockfall: a hard drop that completes a line places the piece once, and the end of a Sprint is saved once and says that you won. Before, it said "Game over".
+- Invaders and Glide: one pause menu opens, and none after the end. A game of Invaders is saved once, and a new one starts with its first speed and direction.
+- Breakout: a ball lost after the level is won costs no life, and the power-up Slow Ball keeps the direction of the ball.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

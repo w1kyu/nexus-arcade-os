@@ -228,6 +228,15 @@ export const backup = {
     );
     const syncStatus = h('div', { class: 'nx-set-preview' });
 
+    /** @param {{ failed: { path: string, error: string | null }[] }} summary */
+    function failedText({ failed }) {
+      const shown = failed.slice(0, 5).map(({ path, error }) => {
+        return `${path.slice(ctx.fs.home.length + 1)} (${error ?? t('backup.syncSameName')})`;
+      });
+      if (failed.length > shown.length) shown.push('…');
+      return t('backup.syncFailed', { count: failed.length, files: shown.join(', ') });
+    }
+
     function renderSyncSummary() {
       const s = syncFolder?.lastSummary;
       if (!s) {
@@ -245,6 +254,7 @@ export const backup = {
             conflicts: s.conflicts.length,
           }),
         }),
+        ...(s.failed.length ? [h('p', { class: 'nx-set-note' }, icon('warning', { size: 16 }), failedText(s))] : []),
       );
     }
     renderSyncSummary();
@@ -350,9 +360,9 @@ export const backup = {
                   text: t('backup.syncNow'),
                   onclick: async () => {
                     try {
-                      await syncFolder.sync({ conflictStrategy: syncStrategy.value });
+                      const { failed } = await syncFolder.sync({ conflictStrategy: syncStrategy.value });
                       renderSyncSummary();
-                      pc.toast(t('backup.syncDone'));
+                      pc.toast(t(failed.length ? 'backup.syncIncomplete' : 'backup.syncDone'));
                     } catch (err) {
                       pc.toast(String(/** @type {Error} */ (err).message));
                     }

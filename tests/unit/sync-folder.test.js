@@ -5,8 +5,10 @@ import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
 import { META_STORE_SCHEMA } from '../../src/services/storage/migrations.js';
 import { createVfs, VFS_STORE_SCHEMA } from '../../src/services/vfs/vfs.js';
 
-function makeMockDir(name = 'SyncMirror') {
-  const entriesMap = new Map();
+/** @param {string} name @param {{ foldCase?: boolean }} [options] foldCase: "A" and "a" are one name, as on macOS */
+function makeMockDir(name = 'SyncMirror', { foldCase = false } = {}) {
+  const missing = (n) => new DOMException(`Missing ${n}`, 'NotFoundError');
+  const wrongKind = (n) => new DOMException(`Wrong kind: ${n}`, 'TypeMismatchError');
 
   function makeFileEntry(fileName, content, lastModified = 1000) {
     let data = typeof content === 'string' ? new TextEncoder().encode(content) : new Uint8Array(content);
@@ -35,6 +37,7 @@ function makeMockDir(name = 'SyncMirror') {
       async createWritable() {
         const chunks = [];
         return {
+          async abort() {},
           async write(chunk) {
             chunks.push(typeof chunk === 'string' ? new TextEncoder().encode(chunk) : new Uint8Array(chunk));
           },
@@ -55,7 +58,8 @@ function makeMockDir(name = 'SyncMirror') {
   }
 
   function makeDirEntry(dirName) {
-    const children = dirName === name ? entriesMap : new Map();
+    const children = new Map();
+    const spelling = (n) => (foldCase && [...children.keys()].find((k) => k.toLowerCase() === n.toLowerCase())) || n;
     return {
       kind: 'directory',
       name: dirName,
@@ -66,30 +70,30 @@ function makeMockDir(name = 'SyncMirror') {
         }
       },
       async getDirectoryHandle(subName, { create = false } = {}) {
-        const existing = children.get(subName);
+        const existing = children.get(spelling(subName));
         if (existing) {
-          if (existing.kind !== 'directory') throw new Error('Not a directory');
+          if (existing.kind !== 'directory') throw wrongKind(subName);
           return existing;
         }
-        if (!create) throw new Error(`Missing directory ${subName}`);
+        if (!create) throw missing(subName);
         const sub = makeDirEntry(subName);
         children.set(subName, sub);
         return sub;
       },
       async getFileHandle(fileName, { create = false } = {}) {
-        const existing = children.get(fileName);
+        const existing = children.get(spelling(fileName));
         if (existing) {
-          if (existing.kind !== 'file') throw new Error('Not a file');
+          if (existing.kind !== 'file') throw wrongKind(fileName);
           return existing;
         }
-        if (!create) throw new Error(`Missing file ${fileName}`);
+        if (!create) throw missing(fileName);
         const fh = makeFileEntry(fileName, new Uint8Array(0), 1000);
         children.set(fileName, fh);
         return fh;
       },
       // Same contract as FileSystemDirectoryHandle.removeEntry: NotFoundError when missing.
       async removeEntry(entryName) {
-        if (!children.delete(entryName)) throw new DOMException(`Missing ${entryName}`, 'NotFoundError');
+        if (!children.delete(spelling(entryName))) throw missing(entryName);
       },
       _putFile(fileName, content, mtime) {
         const fh = makeFileEntry(fileName, content, mtime);
@@ -289,5 +293,103 @@ describe('sync-folder service', () => {
     expect(summary.pushed).toBe(1);
     expect(summary.deleted).toBe(0);
     expect(await vfs.readText('/home/ada/Documents/edited.txt')).toBe('v2, edited');
+  });
+
+  const denied = async () => {
+    throw new DOMException('Not allowed', 'NotAllowedError');
+  };
+  const counts = (s) => [s.pushed, s.pulled, s.deleted, s.failed.map((f) => f.path)];
+  const textOf = async (dir, file) => (await (await dir.getFileHandle(file)).getFile()).text();
+
+  it('a file that cannot be read does not stop the others, and is not taken for deleted', async () => {
+    const vfs = await setupVfs('sync-unreadable');
+    await vfs.writeFile('/home/ada/Documents/bad.txt', 'bad');
+    await vfs.writeFile('/home/ada/Documents/sub/in.txt', 'in', { createParents: true });
+    const rootDir = makeMockDir('BadMirror');
+    const syncer = createSyncFolder({ vfs });
+    await syncer.sync({ dirHandle: rootDir });
+
+    const docs = await rootDir.getDirectoryHandle('Documents');
+    const sub = await docs.getDirectoryHandle('sub');
+    const [bad, { getFile }, { entries }] = [
+      docs.children.get('bad.txt'),
+      { ...docs.children.get('bad.txt') },
+      { ...sub },
+    ];
+    bad.getFile = denied;
+    sub.entries = async function* () {
+      yield* await denied();
+    };
+    docs._putFile('good.txt', 'good', 5000);
+    const summary = await syncer.sync({ dirHandle: rootDir });
+    expect(counts(summary)).toEqual([0, 1, 0, ['/home/ada/Documents/bad.txt', '/home/ada/Documents/sub']]);
+    expect(summary.failed[0].error).toBe('Not allowed');
+    expect(await vfs.readText('/home/ada/Documents/good.txt')).toBe('good');
+    expect(await vfs.readText('/home/ada/Documents/bad.txt')).toBe('bad');
+    expect(await vfs.readText('/home/ada/Documents/sub/in.txt')).toBe('in');
+
+    // Readable again: nothing has changed.
+    Object.assign(bad, { getFile });
+    Object.assign(sub, { entries });
+    expect(counts(await syncer.sync({ dirHandle: rootDir }))).toEqual([0, 0, 0, []]);
+  });
+
+  it('a file that cannot be written leaves no empty file behind', async () => {
+    const vfs = await setupVfs('sync-unwritable');
+    await vfs.writeFile('/home/ada/Documents/a.txt', 'a');
+    await vfs.writeFile('/home/ada/Documents/b.txt', 'b');
+    const rootDir = makeMockDir('FullMirror');
+    const docs = await rootDir.getDirectoryHandle('Documents', { create: true });
+    const { getFileHandle } = docs;
+    docs.getFileHandle = async (file, options) => {
+      const handle = await getFileHandle(file, options);
+      if (file === 'a.txt') handle.createWritable = denied;
+      return handle;
+    };
+    const syncer = createSyncFolder({ vfs });
+    expect(counts(await syncer.sync({ dirHandle: rootDir }))).toEqual([1, 0, 0, ['/home/ada/Documents/a.txt']]);
+    expect([...docs.children.keys()]).toEqual(['b.txt']);
+
+    docs.getFileHandle = getFileHandle;
+    const again = await syncer.sync({ dirHandle: rootDir, conflictStrategy: 'newest' });
+    expect(counts(again)).toEqual([1, 0, 0, []]);
+    expect(await textOf(docs, 'a.txt')).toBe('a');
+  });
+
+  it('two names that differ only in case do not overwrite each other on a disk that ignores case', async () => {
+    const vfs = await setupVfs('sync-case');
+    await vfs.writeFile('/home/ada/Documents/Note.md', 'upper');
+    await vfs.writeFile('/home/ada/Documents/note.md', 'lower case');
+    const rootDir = makeMockDir('CaseMirror', { foldCase: true });
+    const syncer = createSyncFolder({ vfs });
+    for (const pushed of [1, 0]) {
+      const summary = await syncer.sync({ dirHandle: rootDir, conflictStrategy: 'newest' });
+      expect([summary.pushed, summary.pulled, summary.deleted, summary.failed.length]).toEqual([pushed, 0, 0, 1]);
+      expect(summary.failed[0].error).toBeNull();
+    }
+    expect(await vfs.readText('/home/ada/Documents/Note.md')).toBe('upper');
+    expect(await vfs.readText('/home/ada/Documents/note.md')).toBe('lower case');
+
+    // A disk that knows the difference gets both.
+    const other = makeMockDir('OtherMirror');
+    expect(counts(await syncer.sync({ dirHandle: other }))).toEqual([2, 0, 0, []]);
+  });
+
+  it('a file renamed only in case stays on a disk that ignores case', async () => {
+    const vfs = await setupVfs('sync-case-rename');
+    await vfs.writeFile('/home/ada/Documents/note.md', 'text');
+    const rootDir = makeMockDir('RenameMirror', { foldCase: true });
+    const syncer = createSyncFolder({ vfs });
+    await syncer.sync({ dirHandle: rootDir });
+    await vfs.move('/home/ada/Documents/note.md', '/home/ada/Documents/Note.md');
+    for (let i = 0; i < 2; i++) expect((await syncer.sync({ dirHandle: rootDir })).deleted).toBe(0);
+    const docs = await rootDir.getDirectoryHandle('Documents');
+    expect(await textOf(docs, 'note.md')).toBe('text');
+
+    // A change on the disk goes into the renamed file.
+    docs.children.get('note.md').setData('from disk', Date.now() + 5000);
+    expect((await syncer.sync({ dirHandle: rootDir })).pulled).toBe(1);
+    expect(await vfs.readText('/home/ada/Documents/Note.md')).toBe('from disk');
+    expect(await vfs.exists('/home/ada/Documents/note.md')).toBe(false);
   });
 });

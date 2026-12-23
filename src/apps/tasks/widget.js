@@ -1,7 +1,7 @@
 // @ts-check
 // Desktop widget for Nexus Tasks: "Today's tasks" with live completion checkboxes.
 import { formatLocalDate } from '../../ui/dates.js';
-import { h, icon, replace } from '../../ui/dom.js';
+import { h, icon, released, replace } from '../../ui/dom.js';
 import { completeTask } from './model.js';
 import { putTask } from './store.js';
 
@@ -19,6 +19,7 @@ export function mount(container, ctx) {
   async function render() {
     const today = formatLocalDate(new Date());
     const all = await tasksCol.all();
+    if (await released(container)) return render();
     const list = all
       .filter((item) => !item.completed && (!item.dueDate || item.dueDate <= today))
       .sort((a, b) => a.priority - b.priority || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
@@ -43,6 +44,7 @@ export function mount(container, ctx) {
                 { class: 'nx-tasks-witem' },
                 h('input', {
                   type: 'checkbox',
+                  'aria-label': item.title,
                   checked: item.completed,
                   onchange: async () => {
                     const next = completeTask(item);

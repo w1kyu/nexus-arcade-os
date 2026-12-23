@@ -287,6 +287,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Terminal: a word that a command does not know is an error. Before, `tasks delete x`, `notes delete x`, `focus stop` and others printed their list as if it had worked, `graph mst` and `turing add` ran something else, and `convert 1,5 km to m` converted 1 km. The usage texts name what really exists. `touch -x`, `tree -L abc`, `history abc`, `uuid -v9` and `cslab open` with an unknown app are errors too.
 - Chat, Assistant and the `ai` command say so when the AI server sends an empty answer. Before, they showed nothing.
 - Chat: a chat from before you changed the AI provider uses a model of the new provider.
+- The desktop icons, the top bar, the notification center, App Center, Focus and the Launcher, Tasks, Focus, Budget and Timetable widgets no longer lose a click. Before, a click did nothing, or a drag stopped, when that part of the screen was redrawn while the mouse button was down.
+- Top bar: while a Focus timer runs, the app name keeps the keyboard focus. Before, it lost it every second.
+- Focus: Pause or Skip that is pressed while the phase ends does not start or skip the next phase.
+- Desktop: a new file goes to a free place. Before, it could push an icon away from its place.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

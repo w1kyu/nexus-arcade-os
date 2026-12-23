@@ -1,6 +1,6 @@
 // @ts-check
 // App launcher grid widget: dock apps, recent apps or all apps as a grid of icons.
-import { h, replace } from '../../../ui/dom.js';
+import { h, released, replace } from '../../../ui/dom.js';
 import { appIcon } from '../../app-icon.js';
 import { appName } from '../../util.js';
 
@@ -25,7 +25,8 @@ export function mount(container, ctx, shell) {
     return list.filter((id) => sys.registry.get(id));
   }
 
-  function render() {
+  async function render() {
+    await released(container);
     const apps = ids();
     if (!apps.length) {
       replace(container, h('p', { class: 'nx-w-empty', text: shell.t('widgets.launcher.empty') }));

@@ -2,7 +2,7 @@
 // app everywhere (launcher, dock, search, palette), optionally with its data; "Install" shows
 // it again. Each app has a page with screenshots, changelog, settings and "Clear data".
 // Nothing runs at import time.
-import { h, icon } from '../../ui/dom.js';
+import { h, icon, released } from '../../ui/dom.js';
 import { renderMarkdownInto } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
 import './styles.css';
@@ -195,7 +195,8 @@ export function mount(container, ctx, args) {
     );
   }
 
-  function render() {
+  async function render() {
+    await released(root);
     renderNav();
     ctx.window?.stateChanged();
     if (detail) return void showDetail(detail);

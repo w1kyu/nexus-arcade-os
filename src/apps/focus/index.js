@@ -3,7 +3,7 @@
 // task linking & time logging, procedural 10-channel Web Audio ambient mixer with saved mixes,
 // automatic Do-Not-Disturb & window distraction blocking with override tracking, and stats.
 import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, replace } from '../../ui/dom.js';
+import { button, h, released, replace } from '../../ui/dom.js';
 import { joinPath } from '../../ui/paths.js';
 import { AMBIENT_CHANNELS, createAmbientMixer } from './audio.js';
 import { computeFocusStats, formatTimerMMSS, getPhaseDurationSeconds, nextPomodoroPhase } from './model.js';
@@ -397,6 +397,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   function renderBody() {
+    if (bodyEl.matches(':active')) return void released(bodyEl).then(renderBody); // the end of a phase comes by itself
     ctx.window?.stateChanged();
     if (state.tab === 'sounds') {
       renderSoundsTab();
@@ -410,6 +411,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   function renderTimerTab() {
+    const { running, phase } = state; // a phase can end while a button is pressed: it does what it shows
     const circumference = 2 * Math.PI * 94;
     const totalSecs = getPhaseDurationSeconds(state.phase, config);
     const ratio =
@@ -622,12 +624,12 @@ export async function mount(container, ctx, args = {}) {
               label: state.running ? t('pause') : t('start'),
               icon: state.running ? 'pause' : 'play',
               variant: 'primary',
-              onClick: () => (state.running ? pauseTimer() : startTimer()),
+              onClick: () => (running ? pauseTimer() : startTimer()),
             }),
             button({
               label: t('skip'),
               icon: 'skip-forward',
-              onClick: () => void completeCurrentPhase(),
+              onClick: () => phase === state.phase && void completeCurrentPhase(),
             }),
             button({
               label: t('reset'),

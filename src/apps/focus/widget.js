@@ -1,6 +1,6 @@
 // @ts-check
 // Focus Goal desktop widget: shows today's focus minutes vs daily goal.
-import { button, h, replace } from '../../ui/dom.js';
+import { button, h, released, replace } from '../../ui/dom.js';
 import { computeFocusStats } from './model.js';
 
 /** @typedef {import('./model.js').FocusSessionRecord} FocusSessionRecord */
@@ -16,6 +16,7 @@ export async function mount(root, ctx) {
 
   async function render() {
     const all = await sessionsCol.all();
+    if (await released(root)) return render();
     const goal = Number(ctx.settings.get('dailyGoalMinutes')) || 240;
     const stats = computeFocusStats(all, goal);
     const pct = Math.round(stats.dailyGoalProgress * 100);

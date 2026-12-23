@@ -2,7 +2,7 @@
 // Top bar / system tray: launcher button, active app, workspace indicator, network state,
 // volume, clock with calendar, notifications bell and the profile menu.
 import { identiconSvg } from '../services/profiles/identicon.js';
-import { h, icon, replace, replaceKeepFocus } from '../ui/dom.js';
+import { h, icon, released, replace, replaceKeepFocus } from '../ui/dom.js';
 import { openMenu } from '../ui/menu.js';
 import { openPopover } from '../ui/overlay.js';
 import { appName } from './util.js';
@@ -84,9 +84,15 @@ export function createTopBar(shell) {
     openMenu(entries, { anchor, label, onClose: () => anchor.setAttribute('aria-expanded', 'false') });
   };
 
+  /** What the bar shows now. @type {unknown[]} */
+  let shown = [];
   const renderActive = () => {
     const id = shell.wm.focusedId();
     const w = id ? shell.wm.get(id) : null;
+    // A running timer reports its progress every second: that must not replace a pressed or focused button.
+    const next = [id, w && appName(sys, w.appId), w?.menu, sys.i18n.locale];
+    if (shown.length && next.every((value, i) => value === shown[i])) return;
+    shown = next;
     if (!id || !w) {
       replace(activeApp, h('span', { class: 'nx-tb-app', text: t('shell.desktop') }));
       activeApp.setAttribute('aria-label', t('shell.desktop'));
@@ -127,7 +133,8 @@ export function createTopBar(shell) {
   });
 
   // Workspaces ---------------------------------------------------------------
-  const renderWorkspaces = () =>
+  const renderWorkspaces = async () => {
+    await released(workspaces);
     replaceKeepFocus(
       workspaces,
       ...shell.wm.workspaces.map((ws) =>
@@ -145,6 +152,7 @@ export function createTopBar(shell) {
         ),
       ),
     );
+  };
 
   // Network ------------------------------------------------------------------
   const renderNetwork = () => {

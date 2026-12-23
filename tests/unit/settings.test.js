@@ -132,6 +132,17 @@ describe('settings service', () => {
     ]);
   });
 
+  it('keeps the order of changes: the last one wins, also while an earlier one is still being saved', async () => {
+    const { settings, db } = await setup();
+    const { key } = settings.describe('nexus.notes').find((d) => d.type === 'number');
+    const before = settings.get('nexus.notes', key);
+    void settings.set('nexus.notes', key, before + 1); // a live preview
+    await settings.set('nexus.notes', key, before); // Escape
+    await new Promise((r) => setTimeout(r, 50));
+    expect(settings.get('nexus.notes', key)).toBe(before);
+    expect(await db.getAll('settings')).toEqual([]);
+  });
+
   it('applies changes made in another tab', async () => {
     const { settings, bus } = await setup();
     const seen = vi.fn();

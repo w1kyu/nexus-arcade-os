@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { mulberry32 } from '../../src/apps/solitaire/cards.js';
 import {
   LAYOUTS,
   createDeck,
@@ -90,5 +91,23 @@ describe('Mahjong Solitaire Logic & Deal Solvability', () => {
 
     const matches = findAvailableMatches(tiles);
     expect(matches.length).toBeGreaterThan(0);
+  });
+
+  it('deals only boards that can be cleared', () => {
+    const rng = mulberry32(1);
+    vi.spyOn(Math, 'random').mockImplementation(rng);
+    // Plays random matches until the board is empty
+    const canBeCleared = (deal) => {
+      for (let attempt = 0; attempt < 400; attempt++) {
+        const tiles = deal.map((t) => ({ ...t }));
+        for (let pairs; (pairs = findAvailableMatches(tiles)).length;) {
+          for (const tile of pairs[Math.floor(rng() * pairs.length)]) tile.matched = true;
+        }
+        if (tiles.every((t) => t.matched)) return true;
+      }
+      return false;
+    };
+    for (let i = 0; i < 25; i++) expect(canBeCleared(generateSolvableDeal('monument'))).toBe(true);
+    vi.restoreAllMocks();
   });
 });

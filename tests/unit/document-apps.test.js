@@ -283,6 +283,7 @@ describe.each([
   ['nexus.mindmap', '.nx-mindmap', 'a.nmap'],
   ['nexus.paint', '.nx-paint', 'a.npaint'],
   ['nexus.pixelart', '.nx-pixelart', 'a.npixel'],
+  ['nexus.present', '.nx-present textarea', 'a.npresent'],
 ])('%s, first save', (appId, selector, name) => {
   const save = async () => {
     await system.lifecycle.launch(appId);

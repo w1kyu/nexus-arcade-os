@@ -489,15 +489,21 @@ export async function mount(container, ctx, args) {
 
   // ─── File Persistence & Standalone HTML ──────────────────────────────────
   async function saveFile() {
-    if (!currentPath) {
-      const path = await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'presentation'}.npresent` });
-      if (typeof path !== 'string') return;
-      currentPath = path;
+    const path =
+      currentPath ?? (await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'presentation'}.npresent` }));
+    if (!path) return;
+    isDirty = false; // a change during the save sets it again
+    try {
+      // A Markdown file stays Markdown (theme and ratio are only kept in .npresent files).
+      await fs.writeFile(path, /\.(md|markdown)$/i.test(path) ? doc.source : serializePresentDoc(doc));
+    } catch (error) {
+      ctx.log.warn('Could not save the file', error);
+      updateStatus(true);
+      void ctx.dialog.alert(t('dialog.saveFailed', { name: path.split('/').pop() }));
+      return;
     }
-    // A Markdown file stays Markdown (theme and ratio are only kept in .npresent files).
-    const isMarkdown = /\.(md|markdown)$/i.test(currentPath);
-    await fs.writeFile(currentPath, isMarkdown ? doc.source : serializePresentDoc(doc));
-    updateStatus(false);
+    currentPath = path;
+    updateStatus(isDirty);
     ctx.notify({ title: t('export.saved', 'Presentation saved successfully') });
   }
 

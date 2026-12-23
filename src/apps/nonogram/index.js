@@ -36,9 +36,7 @@ export async function mount(container, ctx) {
   let penaltyEnabled = false;
   let errorCount = 0;
   let elapsedSeconds = 0;
-  let startTime = 0;
-  /** @type {ReturnType<typeof setInterval> | undefined} */
-  let timerInterval;
+  let stopTimer = () => {};
   let isMouseDown = false;
   let isGameOver = false;
 
@@ -116,14 +114,12 @@ export async function mount(container, ctx) {
   }
 
   function startTimer() {
-    clearInterval(timerInterval);
-    startTime = Date.now();
+    stopTimer();
     elapsedSeconds = 0;
     statTime.set('0:00');
-    // eslint-disable-next-line no-restricted-syntax -- cleared in unmount
-    timerInterval = setInterval(() => {
+    stopTimer = ctx.timers.setInterval(() => {
       if (isGameOver) return;
-      elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+      elapsedSeconds++;
       statTime.set(formatTime(elapsedSeconds));
     }, 1000);
   }
@@ -272,7 +268,7 @@ export async function mount(container, ctx) {
     if (penaltyEnabled && next === CELL_FILLED && currentPuzzle.solution[r][c] === 0) {
       errorCount++;
       statErrors.set(errorCount);
-      startTime -= 20000; // Add 20s penalty
+      elapsedSeconds += 20; // Add 20s penalty
       audio.play('explosion');
       shell.toast(t('status.penaltyMsg'));
       userGrid[r][c] = CELL_CROSSED; // Auto-cross on mistake
@@ -305,7 +301,7 @@ export async function mount(container, ctx) {
 
     if (won) {
       isGameOver = true;
-      clearInterval(timerInterval);
+      stopTimer();
       audio.play('victory');
       shell.confetti();
 
@@ -342,7 +338,7 @@ export async function mount(container, ctx) {
 
   return {
     unmount: () => {
-      clearInterval(timerInterval);
+      stopTimer();
       shell.dispose();
     },
   };

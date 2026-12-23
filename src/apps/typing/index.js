@@ -169,10 +169,9 @@ export async function mount(container, ctx) {
   function startTimer() {
     if (timerId !== null) return;
     startTime = Date.now();
-    // eslint-disable-next-line no-restricted-syntax -- stopTimer() clears it; the app cleanup calls stopTimer()
-    timerId = window.setInterval(() => {
+    timerId = ctx.timers.setInterval(() => {
       if (!isPaused && !isCompleted && startTime > 0) {
-        elapsedSeconds = (Date.now() - startTime) / 1000;
+        elapsedSeconds++;
         const currentWpm = calculateWpm(correctKeystrokes, elapsedSeconds);
         wpmSamples.push(currentWpm);
         updateHUD();
@@ -182,7 +181,7 @@ export async function mount(container, ctx) {
 
   function stopTimer() {
     if (timerId !== null) {
-      clearInterval(timerId);
+      timerId();
       timerId = null;
     }
   }

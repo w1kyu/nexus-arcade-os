@@ -75,6 +75,7 @@ export class DrifterGame {
       update: (dt) => this.update(dt),
       render: (_alpha) => this.render(),
       input: this.input,
+      timers: ctx.timers,
     });
     this.loop.start();
   }

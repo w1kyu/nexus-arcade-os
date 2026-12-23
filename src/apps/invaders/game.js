@@ -79,6 +79,7 @@ export class InvadersGame {
       update: (dt) => this.update(dt),
       render: () => this.render(),
       input: this.input,
+      timers: ctx.timers,
     });
     this.loop.start();
   }

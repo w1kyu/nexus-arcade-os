@@ -107,6 +107,7 @@ export class BreakoutGame {
       update: (dt) => this.update(dt),
       render: (alpha) => this.render(alpha),
       input: this.input,
+      timers: ctx.timers,
       focusTarget: container,
     });
 

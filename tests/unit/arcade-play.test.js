@@ -34,14 +34,18 @@ const start = (Game) => {
   const container = document.createElement('div');
   container.append(canvas);
   document.body.append(container);
-  game = new Game(canvas, container, { achievements: { unlock() {} } });
+  const loop = (cb) => {
+    const next = (t) => ((nextFrame = next), cb(t));
+    nextFrame = next;
+    return () => (nextFrame = undefined);
+  };
+  game = new Game(canvas, container, { achievements: { unlock() {} }, timers: { loop } });
   return game;
 };
 
 beforeEach(() => {
   now = 0;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
-  vi.stubGlobal('requestAnimationFrame', (cb) => ((nextFrame = cb), 1));
   const context = new Proxy({}, { get: (t, k) => t[k] ?? (() => ({ addColorStop() {}, width: 0 })) });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(/** @type {any} */ (context));
 });

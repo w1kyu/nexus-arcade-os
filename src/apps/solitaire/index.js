@@ -42,10 +42,8 @@ export async function mount(container, ctx) {
   /** @type {any[]} */
   const history = [];
   let moves = 0;
-  let startTime = 0;
   let elapsedSeconds = 0;
-  /** @type {ReturnType<typeof setInterval> | undefined} */
-  let timerInterval;
+  let stopTimer = () => {};
 
   /** @type {{ source: string, index: number, cardIdx?: number } | null} */
   let selected = null;
@@ -106,13 +104,11 @@ export async function mount(container, ctx) {
   root.append(topBar, tableEl);
 
   function startTimer() {
-    clearInterval(timerInterval);
-    startTime = Date.now();
+    stopTimer();
     elapsedSeconds = 0;
     statTime.set('0:00');
-    // eslint-disable-next-line no-restricted-syntax -- cleared in unmount
-    timerInterval = setInterval(() => {
-      elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+    stopTimer = ctx.timers.setInterval(() => {
+      elapsedSeconds++;
       statTime.set(formatTime(elapsedSeconds));
     }, 1000);
   }
@@ -751,7 +747,7 @@ export async function mount(container, ctx) {
     }
 
     if (won) {
-      clearInterval(timerInterval);
+      stopTimer();
       ctx.achievements?.unlock('solitaire_first_win');
       if (game.type === 'freecell') ctx.achievements?.unlock('solitaire_freecell_win');
       if (game.type === 'spider') ctx.achievements?.unlock('solitaire_spider_win');
@@ -780,7 +776,7 @@ export async function mount(container, ctx) {
 
   return {
     unmount: () => {
-      clearInterval(timerInterval);
+      stopTimer();
       shell.dispose();
     },
   };

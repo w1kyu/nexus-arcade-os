@@ -118,6 +118,7 @@ export class BlockfallGame {
       update: (dt) => this.update(dt),
       render: (alpha) => this.render(alpha),
       input: this.input,
+      timers: ctx.timers,
     });
     this.loop.start();
 

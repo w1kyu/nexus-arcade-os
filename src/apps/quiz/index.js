@@ -34,7 +34,7 @@ export async function mount(container, ctx) {
   let timeLeft = QUESTION_TIME;
   let answered = false;
   let used5050 = false;
-  let timerInterval = 0;
+  let stopTimer = () => {};
 
   // Top Bar HUD
   const qEl = h('b', {}, `1/${questions.length}`);
@@ -101,7 +101,7 @@ export async function mount(container, ctx) {
   }
 
   function showQuestion(idx) {
-    clearInterval(timerInterval);
+    stopTimer();
     answered = false;
     btnNext.disabled = true;
     timeLeft = QUESTION_TIME;
@@ -141,8 +141,7 @@ export async function mount(container, ctx) {
   }
 
   function startTimer() {
-    // eslint-disable-next-line no-restricted-syntax -- cleared in shell.onDispose, which unmount runs
-    timerInterval = window.setInterval(() => {
+    stopTimer = ctx.timers.setInterval(() => {
       // An open dialog (import, statistics) covers the question.
       if (shell.paused || answered || root.querySelector('[data-testid=game-dialog]')) return;
 
@@ -159,7 +158,7 @@ export async function mount(container, ctx) {
   function onSelectOption(index) {
     if (answered || shell.paused) return;
     answered = true;
-    clearInterval(timerInterval);
+    stopTimer();
 
     const q = questions[currentQIdx];
     const isCorrect = index === q.correct;
@@ -196,7 +195,7 @@ export async function mount(container, ctx) {
 
   function onTimeOut() {
     answered = true;
-    clearInterval(timerInterval);
+    stopTimer();
     streak = 0;
     audio.play('gameover');
 
@@ -288,7 +287,7 @@ export async function mount(container, ctx) {
   });
 
   shell.onDispose(() => {
-    clearInterval(timerInterval);
+    stopTimer();
   });
 
   resetGame();

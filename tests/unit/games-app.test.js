@@ -230,6 +230,16 @@ it('Minesweeper: Escape opens and closes one pause menu', async () => {
   }
 });
 
+it('Ultimate Tic-Tac-Toe: no result dialog of the old game over a new game', async () => {
+  await system.lifecycle.launch('nexus.uttt');
+  const button = (id) => document.querySelector(`[data-testid="uttt-${id}"]`);
+  button('mode-local').click();
+  for (let cell; (cell = document.querySelector('.nx-uttt-cell:not([disabled])'));) cell.click();
+  button('new').click();
+  await wait(700);
+  expect(document.querySelector('[data-testid="game-over"]')).toBeNull();
+});
+
 it('Battleships asks before it ends a battle', async () => {
   await system.lifecycle.launch('nexus.battleships');
   const button = (id) => document.querySelector(`[data-testid="bs-${id}"]`);

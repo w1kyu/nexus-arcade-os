@@ -116,6 +116,7 @@ export async function mount(container, ctx, args) {
 
   function newGame() {
     clearTimeout(aiTimer);
+    root.querySelector('.nx-game-modal-overlay')?.remove();
     state = createUTTTState();
     thinking = false;
     startTime = Date.now();
@@ -242,18 +243,22 @@ export async function mount(container, ctx, args) {
       if (difficulty === 'hard') ctx.achievements.unlock('uttt_beat_hard');
     }
 
-    setTimeout(() => {
-      shell.finish({
+    // A new game can change these during the wait
+    const [finished, ranked, level] = [state, mode === 'ai', difficulty];
+    setTimeout(async () => {
+      await shell.finish({
         won: isWin,
         draw: isDraw,
-        ranked: mode === 'ai',
-        mode: difficulty,
+        ranked,
+        mode: level,
         moves: movesCount,
         time: duration,
-        score: isWin ? (difficulty === 'hard' ? 3000 : difficulty === 'medium' ? 1500 : 750) : isDraw ? 200 : 0,
+        score: isWin ? (level === 'hard' ? 3000 : level === 'medium' ? 1500 : 750) : isDraw ? 200 : 0,
         scoreText: `${movesCount} moves (${Math.round(duration)}s)`,
         onRestart: newGame,
       });
+      // New Game during the wait: the result counts, but its dialog must not cover the new game
+      if (state !== finished) root.querySelector('.nx-game-modal-overlay')?.remove();
     }, 600);
   }
 

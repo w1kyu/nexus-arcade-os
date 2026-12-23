@@ -131,7 +131,7 @@ describe('files operations with undo', () => {
     const { path, undo } = await ops.createNew(vfs, D, 'New folder', 'folder');
     const second = await ops.createNew(vfs, D, 'New folder', 'folder');
     expect([path, second.path]).toEqual([`${D}/New folder`, `${D}/New folder (2)`]);
-    await undo.run();
+    expect(await undo.run()).toBeUndefined(); // no failures: Files says that it is undone
     expect(await vfs.exists(path)).toBe(false);
   });
 

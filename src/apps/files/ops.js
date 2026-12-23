@@ -58,7 +58,7 @@ export async function createNew(fs, dir, name, kind) {
   else await fs.writeFile(path, '');
   // To the trash, not for good: the item may have been filled since.
   /** @type {Undo} */
-  const undo = { kind: 'create', count: 1, run: () => fs.trash(path) };
+  const undo = { kind: 'create', count: 1, run: async () => void (await fs.trash(path)) };
   return { path, undo };
 }
 

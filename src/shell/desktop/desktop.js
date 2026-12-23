@@ -63,24 +63,30 @@ export function createDesktop(shell) {
 
   let renaming = false; // a redraw would remove the input, and its blur would save the half-typed name
   let renders = 0;
-  async function render() {
+  let drawing = Promise.resolve();
+  const render = () => (drawing = draw());
+  async function draw() {
     if (renaming) return;
     const mine = ++renders;
     const nodes = await sys.vfs.list(dir, { hidden: false }).catch(() => []);
-    thumbUrls.forEach((u) => URL.revokeObjectURL(u));
-    thumbUrls = [];
+    /** @type {string[]} */
+    const urls = [];
     const taken = new Set();
     const next = new Map();
     for (const node of nodes) {
       let pos = positions[node.name];
       if (!pos || taken.has(key(pos))) pos = positions[node.name] = freeCell(taken);
       taken.add(key(pos));
-      next.set(node.path, { el: await iconElement(node, pos), node });
+      next.set(node.path, { el: await iconElement(node, pos, urls), node });
     }
-    if (renaming) return;
-    // An older render does not know the newest files: it must not drop their positions.
-    if (mine === renders)
-      for (const name of Object.keys(positions)) if (!nodes.some((n) => n.name === name)) delete positions[name];
+    // An older render does not know the newest files and positions: it waits for the newest one instead.
+    if (renaming || mine !== renders) {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      return renaming ? undefined : drawing;
+    }
+    thumbUrls.forEach((u) => URL.revokeObjectURL(u));
+    thumbUrls = urls;
+    for (const name of Object.keys(positions)) if (!nodes.some((n) => n.name === name)) delete positions[name];
     icons = next;
     selected = new Set([...selected].filter((p) => icons.has(p)));
     grid.replaceChildren(...[...icons.values()].map((i) => i.el));
@@ -91,8 +97,9 @@ export function createDesktop(shell) {
   /**
    * @param {import('../../services/vfs/vfs.js').VfsNode} node
    * @param {{ col: number, row: number }} pos
+   * @param {string[]} urls gets the object URLs of the thumbnails
    */
-  async function iconElement(node, pos) {
+  async function iconElement(node, pos, urls) {
     let visual;
     if (node.name.endsWith(SHORTCUT_EXT)) {
       const target = await readShortcut(node.path);
@@ -101,7 +108,7 @@ export function createDesktop(shell) {
     } else if (node.mime.startsWith('image/') && node.size < 8_000_000) {
       const blob = /** @type {Blob} */ (await sys.vfs.readFile(node.path, { as: 'blob' }));
       const url = URL.createObjectURL(blob);
-      thumbUrls.push(url);
+      urls.push(url);
       visual = h('img', { class: 'nx-desk-thumb', src: url, alt: '', draggable: 'false' });
     } else {
       visual = h(

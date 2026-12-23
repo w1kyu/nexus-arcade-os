@@ -47,6 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Beat Lab, Synth and Music tell you when a project, an export, a preset or an imported song could not be saved. An imported song no longer replaces another one with the same file name.
 - Text that is shared with Tasks, Notes or Edit arrives also when the app was closed. Before, the app only opened. Edit now also keeps shared text and a file dropped from your computer after a reload; before, they were gone if you had not typed in them.
 - Photos shows the picture that you opened, and an imported picture no longer replaces another one with the same file name. A picture that cannot be saved is reported. Before, it was gone after a reload without a word.
+- Flashcards imports Anki decks (.apkg) again. Before, every import failed, because the security rules of the page block the WebAssembly that it used. A deck in the new Anki format is refused with a hint instead of one card "Please update".
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

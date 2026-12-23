@@ -58,7 +58,7 @@ instance.unmount() + ctx.signal aborted + timers/listeners cleared
 ## Offline and updates (website)
 
 - `src/sw.js` precaches everything the build emits (JS, CSS, fonts, icons, HTML, manifest),
-  except `nexus-lite.html`. Large optional assets (sql.js, Pyodide) will be cached on first use.
+  except `nexus-lite.html`. Large optional assets (Pyodide) will be cached on first use.
 - Navigations are answered with the cached `index.html`.
 - A new deploy installs a new SW that **waits**. The page shows "Update available — reload";
   clicking it sends `SKIP_WAITING`, the new SW takes over and the page reloads.

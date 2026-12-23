@@ -1,8 +1,9 @@
 // @ts-check
 // Flashcards model: decks & subdecks, card types (basic, reversed, cloze, type_answer),
-// cloze parsing, CSV/TSV import/export, and Anki .apkg import via fflate + sql.js.
+// cloze parsing, CSV/TSV import/export, and Anki .apkg import via fflate + sqlite.js.
 import { unzipSync } from 'fflate';
 import { createNewCardFSRS } from './fsrs.js';
+import { readTable } from './sqlite.js';
 
 /**
  * @typedef {'basic' | 'reversed' | 'cloze' | 'type_answer'} CardType
@@ -176,32 +177,24 @@ function splitCSVLine(line, delimiter) {
 export async function importAnkiApkg(fileBytes, targetDeckId) {
   // 1. Unzip .apkg
   const unzipped = unzipSync(fileBytes);
+  // The other database in such a package holds only one note: "Please update".
+  if (unzipped['collection.anki21b']) {
+    throw new Error('Export the deck again with "Support older Anki versions" turned on');
+  }
   const dbBytes = unzipped['collection.anki21'] || unzipped['collection.anki2'];
   if (!dbBytes) {
     throw new Error('Invalid .apkg: collection database not found');
   }
 
-  // 2. Load sql.js
-  const initSqlJs = (await import('sql.js')).default;
-  const SQL = await initSqlJs();
-  const db = new SQL.Database(dbBytes);
-
-  // 3. Query notes table
-  const query = db.exec('SELECT id, flds, tags FROM notes');
-  if (!query || query.length === 0) {
-    db.close();
-    return [];
-  }
-
-  const rows = query[0].values;
+  // 2. Read the notes: id, guid, mid, mod, usn, tags, flds, …
   const cards = [];
 
-  for (const row of rows) {
-    const rawFlds = String(row[1] || '');
+  for (const row of readTable(dbBytes, 'notes')) {
+    const rawFlds = String(row[6] || '');
     const fields = rawFlds.split('\x1f'); // Anki uses 0x1F unit separator
     const front = fields[0] ? stripHtml(fields[0]).trim() : '';
     const back = fields[1] ? stripHtml(fields[1]).trim() : '';
-    const tags = String(row[2] || '')
+    const tags = String(row[5] || '')
       .split(' ')
       .map((t) => t.trim())
       .filter(Boolean);
@@ -221,7 +214,6 @@ export async function importAnkiApkg(fileBytes, targetDeckId) {
     }
   }
 
-  db.close();
   return cards;
 }
 

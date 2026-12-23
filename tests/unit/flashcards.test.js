@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { strToU8, zipSync } from 'fflate';
+import { describe, expect, it, vi } from 'vitest';
 import {
   calculateRetrievability,
   createNewCardFSRS,
@@ -8,6 +12,7 @@ import {
 import {
   computeDeckStudyCounts,
   exportCardsToCSV,
+  importAnkiApkg,
   parseCardsCSV,
   renderClozeBack,
   renderClozeFront,
@@ -120,5 +125,50 @@ describe('Flashcards & FSRS Model', () => {
     expect(counts.totalCount).toBe(2);
     expect(counts.newCount).toBe(1);
     expect(counts.dueCount).toBe(1);
+  });
+});
+
+describe('Anki import', () => {
+  /** A real database with the notes table of Anki. @param {string[][]} notes  [fields, tags] @param {number} pageSize */
+  function collection(notes, pageSize) {
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+    const dir = mkdtempSync(join(tmpdir(), 'nexus-anki-'));
+    try {
+      const db = new DatabaseSync(join(dir, 'a'));
+      db.exec(`PRAGMA page_size = ${pageSize};
+        CREATE TABLE col (id integer PRIMARY KEY, conf text NOT NULL);
+        CREATE TABLE notes (id integer PRIMARY KEY, guid text NOT NULL, mid integer NOT NULL, mod integer NOT NULL,
+          usn integer NOT NULL, tags text NOT NULL, flds text NOT NULL, sfld integer NOT NULL, csum integer NOT NULL,
+          flags integer NOT NULL, data text NOT NULL);
+        CREATE INDEX ix_notes_usn ON notes (usn); BEGIN`);
+      const add = db.prepare("INSERT INTO notes VALUES (?, ?, 1607392319, 1700000000, -1, ?, ?, ?, 4294967295, 0, '')");
+      notes.forEach(([flds, tags], i) => add.run(1700000000000 + i, `g${i}`, tags, flds, i % 2 ? i : 'text'));
+      db.exec('COMMIT');
+      db.close();
+      return new Uint8Array(readFileSync(join(dir, 'a')));
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  }
+
+  // WebAssembly is what the Content Security Policy of the built app blocks.
+  it.each([512, 4096, 65536])('reads every note without WebAssembly (pages of %i bytes)', async (pageSize) => {
+    vi.stubGlobal('WebAssembly', undefined);
+    const long = (i) => `${i} ` + 'Größe 🚀 '.repeat(i * 7); // from one cell to many overflow pages
+    const notes = Array.from({ length: 600 }, (_, i) => [`<b>Q${i}</b>\x1f${long(i)}`, i % 3 ? ' a  b ' : '']);
+    const cards = await importAnkiApkg(zipSync({ 'collection.anki2': collection(notes, pageSize) }), 'deck');
+    vi.unstubAllGlobals();
+    expect(cards.map((c) => c.front)).toEqual(notes.map((_, i) => `Q${i}`));
+    expect(cards.map((c) => c.back)).toEqual(notes.map((_, i) => long(i).trim()));
+    expect([cards[0].tags, cards[1].tags]).toEqual([[], ['a', 'b']]);
+  });
+
+  it('refuses what it cannot read', async () => {
+    const good = collection([['a\x1fb', '']], 4096);
+    const load = (files) => importAnkiApkg(zipSync(files), 'deck');
+    await expect(load({ 'collection.anki2': good.slice(0, 5000) })).rejects.toThrow();
+    await expect(load({ 'collection.anki2': strToU8('no database') })).rejects.toThrow('Not an SQLite database');
+    // New packages keep the cards in a compressed file, next to an old database with a note "Please update".
+    await expect(load({ 'collection.anki2': good, 'collection.anki21b': strToU8('x') })).rejects.toThrow('older Anki');
   });
 });

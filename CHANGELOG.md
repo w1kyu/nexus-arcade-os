@@ -170,6 +170,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - HTTP Client: the browser asks before a reload when you have typed a request. Before, the request was gone without a word. It is not stored, because it can hold tokens.
 - Tasks, Calendar, Clipboard and Flashcards ask before they delete a task, an event, a snippet or a card. Before, it was gone at once.
 - Tasks: projects and saved filters can be deleted, after a question. The tasks of a deleted project move to the Inbox. The sample tasks no longer come back when everything is deleted.
+- Security: a plugin asks before it runs commands of Nexus or of other apps (new permission "Commands"). Before, it could add tasks, empty the clipboard history or lock the screen without a question. Its own commands and opening an app stay free. Plugin authors: add `"commands"` to `permissions`.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -213,14 +213,18 @@ export function createPluginRpcHandler(deps) {
       return ai.chat(messages, options);
     },
 
-    // Safe dialogs & non-privileged commands
+    // Safe dialogs
     'dialog.alert': (msg) => dialogs.alert(String(msg ?? '')),
     'dialog.confirm': (msg) => dialogs.confirm(String(msg ?? '')),
     'dialog.prompt': (msg, val) => dialogs.prompt(String(msg ?? ''), val === undefined ? '' : String(val)),
+
+    // Commands (permission: 'commands'; free: its own ones, and opening an app without arguments)
     'commands.execute': async (id, args) => {
       const cmdId = String(id ?? '');
-      // Block privileged shell/debug internal commands from untrusted plugins unless explicit
       if (cmdId.startsWith('dev.')) throw new Error(`Plugin cannot run "${cmdId}"`);
+      const own = commands.get(cmdId)?.source === pluginId;
+      const opensApp = cmdId === 'shell.launchApp' ? args?.args == null : cmdId.endsWith('.open') && args == null;
+      if (!own && !opensApp) await requirePerm('commands');
       return commands.execute(cmdId, args);
     },
 

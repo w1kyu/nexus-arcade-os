@@ -586,5 +586,6 @@ const PERM_ICONS = {
   ai: 'sparkles',
   scheduler: 'alarm',
   intents: 'share',
+  commands: 'terminal',
   system: 'settings',
 };

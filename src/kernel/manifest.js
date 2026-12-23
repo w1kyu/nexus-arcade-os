@@ -23,6 +23,8 @@ export const PERMISSIONS = /** @type {const} */ ([
   'ai',
   'scheduler',
   'intents',
+  // Only asked of plugins: built-in apps may run every command.
+  'commands',
   // Privileged ctx.system (built-in system apps only; plugins can never be granted it).
   'system',
 ]);

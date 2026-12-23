@@ -84,7 +84,8 @@
       "network": "Connect to remote URLs you configure.",
       "ai": "Send prompts to your configured AI provider.",
       "scheduler": "Schedule reminders and background timers.",
-      "intents": "Open files in other apps and share data."
+      "intents": "Open files in other apps and share data.",
+      "commands": "Run the commands of Nexus and of other apps. They can read, change or delete your data."
     }
   },
   "commands": {

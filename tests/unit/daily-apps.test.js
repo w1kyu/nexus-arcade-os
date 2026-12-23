@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+// What a user does every day in Calendar, Tasks, Calculator, Focus, Habits and Journal.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+
+let system;
+/** @type {HTMLElement} */
+let host;
+/** @type {any} */
+let ctx;
+beforeEach(async () => {
+  stubBrowserGaps();
+  ({ system } = await bootAllApps({ onMount: (_m, result, args) => (([host, ctx] = args), result) }));
+}, 20000);
+afterEach(async () => {
+  await new Promise((r) => setTimeout(r, 200)); // apps reload 150 ms after a change
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  await system?.stop();
+  document.body.innerHTML = '';
+});
+
+const all = (name) => ctx.storage.collection(name).all();
+/** A button by its text or its label. @param {string} name @param {ParentNode} [within] */
+const button = (name, within = host) =>
+  /** @type {HTMLElement} */ (
+    [...within.querySelectorAll('button')].find((b) => [b.textContent, b.ariaLabel, b.title].includes(name))
+  );
+const answer = (kind, value) => vi.spyOn(system.dialogs, kind).mockResolvedValue(value);
+
+describe('Calendar', () => {
+  it('renames and deletes a calendar; its events move to the first one', async () => {
+    await system.lifecycle.launch('nexus.calendar');
+    await ctx.storage.collection('calendars').put({ id: 'club', name: 'Club', color: 'rose', visible: true });
+    const [event] = await all('events');
+    await ctx.storage.collection('events').put({ ...event, id: 'match', calendarId: 'club' });
+    const row = (name) =>
+      vi.waitFor(() => {
+        const found = [...host.querySelectorAll('.nx-cal-source-row')].find((r) => r.textContent === name);
+        if (!found) throw new Error(`no calendar "${name}"`);
+        return found;
+      });
+
+    answer('prompt', 'Chess club');
+    button('Rename calendar', await row('Club')).click();
+    await row('Chess club');
+    expect(await ctx.storage.collection('calendars').get('club')).toMatchObject({ name: 'Chess club' });
+
+    const confirm = answer('confirm', false);
+    button('Delete calendar', await row('Chess club')).click();
+    expect(confirm.mock.calls[0][0]).toBe('Delete the calendar "Chess club"? Its events move to "Personal": 1');
+    confirm.mockResolvedValue(true);
+    button('Delete calendar', await row('Chess club')).click();
+    await vi.waitFor(async () => expect((await all('calendars')).map((c) => c.id)).not.toContain('club'));
+    expect(await ctx.storage.collection('events').get('match')).toMatchObject({ calendarId: 'personal' });
+    expect(button('Delete calendar', await row('Personal'))).toBeUndefined(); // events need one calendar that stays
+  });
+});

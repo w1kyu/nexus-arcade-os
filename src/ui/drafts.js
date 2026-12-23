@@ -40,7 +40,7 @@ export function createDrafts(ctx) {
     /** The text is saved or was thrown away. @param {string} id */
     drop(id) {
       waiting.delete(id);
-      return kv.delete(`draft:${id}`);
+      return kv.delete(`draft:${id}`).catch((error) => ctx.log.warn('Could not remove a draft', error));
     },
     /** All drafts, and those whose window is gone. @returns {Promise<{ all: any[], left: any[] }>} */
     async list() {

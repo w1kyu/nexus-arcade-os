@@ -47,6 +47,18 @@ export async function entriesFromDataTransfer(dataTransfer) {
 }
 
 /**
+ * The text of a file, or the file itself if it is not UTF-8: its bytes would not survive decoding.
+ * @param {File} file
+ */
+async function textOrFile(file) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+  } catch {
+    return file;
+  }
+}
+
+/**
  * Writes imported entries into `dest`, keeping their folder structure. Name clashes get
  * " (2)" etc. Text files are stored as text (searchable); everything else as Blob.
  * @param {import('./vfs.js').Vfs} vfs
@@ -61,13 +73,19 @@ export async function importEntries(vfs, entries, dest, { onProgress } = {}) {
   /** @type {string[]} */
   const written = [];
   for (const [i, { file, relativePath }] of entries.entries()) {
-    const parts = relativePath.split('/').filter(Boolean);
+    // "\\" is allowed in names on Linux and macOS, but not in the VFS.
+    const parts = relativePath
+      .split('/')
+      .filter(Boolean)
+      .map((p) => p.replaceAll('\\', '_'));
     const top = /** @type {string} */ (parts[0]);
     if (!renamedRoots.has(top)) renamedRoots.set(top, basename(await vfs.uniquePath(join(dest, top))));
     parts[0] = /** @type {string} */ (renamedRoots.get(top));
-    const path = join(dest, ...parts);
+    let path = join(dest, ...parts);
+    // Files from different folders can have the same name.
+    if (written.includes(path)) path = await vfs.uniquePath(path);
     const mime = file.type || mimeFromPath(path);
-    const data = isTextMime(mime) ? await file.text() : file;
+    const data = isTextMime(mime) ? await textOrFile(file) : file;
     await vfs.writeFile(path, data, { mime, createParents: true });
     written.push(path);
     onProgress?.(i + 1, entries.length);

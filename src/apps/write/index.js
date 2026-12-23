@@ -1118,6 +1118,7 @@ export async function mount(container, ctx, args) {
           pageEl.innerHTML = doc.content;
           currentPath = null;
           applyPageSettings();
+          undoStack.length = redoStack.length = 0; // they belong to the document before
           updateStatus(false);
           onContentChange(false);
         },
@@ -1246,6 +1247,7 @@ export async function mount(container, ctx, args) {
       titleInput.value = doc.title;
       pageEl.innerHTML = doc.content;
       applyPageSettings();
+      undoStack.length = redoStack.length = 0; // they belong to the document before
       updateStatus(false);
       onContentChange(false);
     }
@@ -1312,6 +1314,7 @@ export async function mount(container, ctx, args) {
             pageEl.innerHTML = doc.content;
             currentPath = null;
             applyPageSettings();
+            undoStack.length = redoStack.length = 0; // they belong to the document before
             updateStatus(false);
             onContentChange(false);
             return true;

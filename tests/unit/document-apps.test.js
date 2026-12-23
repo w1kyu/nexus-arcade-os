@@ -202,31 +202,47 @@ describe('unsaved work', () => {
     ['nexus.whiteboard', 'a.nboard', { title: 'My board', elements: [] }],
     ['nexus.mindmap', 'a.nmap', { title: 'My map', root: { id: 'root', text: 'My map' } }],
     ['nexus.write', 'a.ndoc', { title: 'My text', content: '<p>x</p>' }],
-  ])('%s has unsaved work after a saved change was undone', async (appId, name, data) => {
-    document.execCommand = vi.fn(); // jsdom has none
-    await openFile(appId, name, JSON.stringify(data));
-    const press = (key, ctrlKey = false) =>
-      document
-        .querySelector('.nx-write [contenteditable], .nx-whiteboard, .nx-mindmap')
-        ?.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true, cancelable: true }));
-    const dirty = () => mounted.get(appId).saveState().dirty;
-    /** @type {Record<string, () => unknown>} */
-    const change = {
-      'nexus.whiteboard': () => {
-        press('s');
-        const canvas = document.querySelector('.nx-whiteboard-viewport');
-        canvas?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
-      },
-      'nexus.mindmap': () => press('Tab'),
-      'nexus.write': () => document.querySelector('.nx-write-toolbar select')?.dispatchEvent(new Event('change')),
-    };
-    change[appId]();
-    expect(dirty()).toBe(true);
-    press('s', true);
-    await vi.waitFor(() => expect(dirty()).toBe(false));
-    press('z', true); // the file still has the change
-    expect(dirty()).toBe(true);
-  });
+    ['nexus.pixelart', 'a.npixel', createPixelDoc('My sprite', 32, 32)],
+  ])(
+    '%s has unsaved work after a saved change was undone, and a new document has its own history',
+    async (appId, name, data) => {
+      document.execCommand = vi.fn(); // jsdom has none
+      await openFile(appId, name, JSON.stringify(data));
+      const press = (key, ctrlKey = false) =>
+        document
+          .querySelector('.nx-write [contenteditable], .nx-whiteboard, .nx-mindmap, .nx-pixelart')
+          ?.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true, cancelable: true }));
+      const button = (label) =>
+        /** @type {HTMLElement} */ ([...document.querySelectorAll('button')].find((b) => b.textContent === label));
+      const dirty = () => mounted.get(appId).saveState().dirty;
+      /** @type {Record<string, () => unknown>} */
+      const change = {
+        'nexus.pixelart': () => button('Add frame').click(),
+        'nexus.whiteboard': () => {
+          press('s');
+          const canvas = document.querySelector('.nx-whiteboard-viewport');
+          canvas?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+        },
+        'nexus.mindmap': () => press('Tab'),
+        'nexus.write': () => document.querySelector('.nx-write-toolbar select')?.dispatchEvent(new Event('change')),
+      };
+      change[appId]();
+      expect(dirty()).toBe(true);
+      press('s', true);
+      await vi.waitFor(() => expect(dirty()).toBe(false));
+      press('z', true); // the file still has the change
+      expect(dirty()).toBe(true);
+
+      vi.stubGlobal('confirm', () => true);
+      change[appId]();
+      /** @type {HTMLElement | null} */ (document.querySelector('[title=File]'))?.click();
+      const item = [...document.querySelectorAll('[role=menuitem]')].find((e) => e.textContent?.startsWith('New '));
+      /** @type {HTMLElement} */ (item ?? button('New')).click();
+      await vi.waitFor(() => expect(dirty()).toBe(false));
+      press('z', true); // must not bring the document before back
+      expect(dirty()).toBe(false);
+    },
+  );
 
   describe('Code', () => {
     let path;

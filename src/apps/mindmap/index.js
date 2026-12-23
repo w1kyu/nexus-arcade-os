@@ -827,6 +827,7 @@ export async function mount(container, ctx, args) {
           titleInput.value = mapData.title;
           currentPath = null;
           selectedId = 'root';
+          undoStack.length = redoStack.length = 0; // they belong to the document before
           updateStatus(false);
           fitAllContent();
         },
@@ -942,6 +943,7 @@ export async function mount(container, ctx, args) {
       currentPath = path;
       titleInput.value = mapData.title;
       selectedId = 'root';
+      undoStack.length = redoStack.length = 0; // they belong to the document before
       updateStatus(false);
       fitAllContent();
     }

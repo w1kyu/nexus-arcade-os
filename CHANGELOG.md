@@ -274,6 +274,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tasks: an overdue recurring task gets its next date after today. Before, the next date could also lie in the past. A monthly task on the 31st goes to the last day of a short month and then back to the 31st. Before, it went to the 1st, 2nd or 3rd of the month after.
 - Tasks: a finished task that you drop on Done again keeps the time when you finished it, which the statistics use.
 - The AI assistant: text that it adds to a note also changes the date of the note, so the note is on top of "last changed".
+- The AI assistant accepts a number that the model sends as text, for example a duration of "90". Before, it refused the action.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -214,17 +214,33 @@ function findProblem(schema, value, name) {
   return null;
 }
 
+/**
+ * Models also send numbers and booleans as text ("5", "true"). Other text stays, and findProblem refuses it.
+ * @param {any} schema
+ * @param {any} value
+ * @returns {any}
+ */
+function fromText(schema, value) {
+  if (schema?.type === 'object' && value && typeof value === 'object' && !Array.isArray(value))
+    return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, fromText(schema.properties[key], v)]));
+  if (typeof value !== 'string') return value;
+  if (schema?.type === 'number' && /^-?\d+(\.\d+)?$/.test(value)) return Number(value);
+  if (schema?.type === 'boolean' && /^(true|false)$/.test(value)) return value === 'true';
+  return value;
+}
+
 /** Models send null or an empty text for an optional field that they do not use. @param {unknown} value */
 const isGiven = (value) => value !== undefined && value !== null && value !== '';
 
 /**
  * @param {string} toolName
- * @param {any} args
+ * @param {any} rawArgs
  * @returns {{ args: any, problem: string | null }} the given arguments only
  */
-function checkArguments(toolName, args) {
+function checkArguments(toolName, rawArgs) {
   const decl = TOOL_DECLARATIONS.find((t) => t.name === toolName);
-  if (!decl) return { args, problem: `Unknown tool: ${toolName}` };
+  if (!decl) return { args: rawArgs, problem: `Unknown tool: ${toolName}` };
+  const args = fromText(decl.parameters, rawArgs);
   const problem = findProblem(decl.parameters, args, 'arguments');
   if (problem) return { args, problem };
   const given = Object.fromEntries(Object.entries(args).filter(([, value]) => isGiven(value)));

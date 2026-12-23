@@ -1591,6 +1591,7 @@ export async function mount(container, ctx, args = {}) {
     );
     if (!pw) return;
     note.meta.encrypted = await ctx.crypto.encrypt(note.body, pw);
+    await drafts.drop(draftId(note)); // also if the save fails: it holds the text readable
     unlockedSessions.set(note.path, { password: pw, body: note.body, timer: null });
     touchUnlockedSession(note.path);
     await saveNoteNow(note);

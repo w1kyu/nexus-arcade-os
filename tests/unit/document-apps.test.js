@@ -147,7 +147,7 @@ describe('unsaved work', () => {
     beforeEach(async () => {
       Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
       document.execCommand = () => false; // CodeMirror reads the selection with it, jsdom has none
-      path = `${system.vfs.home}/Projects/index.html`;
+      path = `${system.vfs.home}/Projects/site/index.html`;
       await system.vfs.writeFile(path, 'x', { createParents: true });
     });
     /** Opens Code. @returns {Promise<{ id: string, editor: any }>} */
@@ -189,12 +189,17 @@ describe('unsaved work', () => {
       expect((await openCode()).editor.state.doc.toString()).toBe('x');
     });
 
-    it('brings the text back when its file is gone', async () => {
+    it('brings the text back when its file and folder are gone, and can save it', async () => {
       const first = await openCode();
       first.editor.dispatch({ changes: { from: 0, insert: 'y' } });
       await system.lifecycle.close(first.id, { force: true });
-      await system.vfs.deletePermanently(path);
-      expect((await openCode()).editor.state.doc.toString()).toBe('yx');
+      await system.vfs.deletePermanently(`${system.vfs.home}/Projects/site`);
+      const { editor } = await openCode();
+      expect(editor.state.doc.toString()).toBe('yx');
+      editor.dom.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, composed: true }),
+      );
+      await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe('yx'));
     });
   });
 

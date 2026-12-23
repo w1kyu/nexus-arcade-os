@@ -300,7 +300,7 @@ export async function mount(container, ctx, args = {}) {
     const tab = activeTab;
     if (!tab) return;
     const currentText = tab.editor.text;
-    await fs.writeFile(tab.path, currentText);
+    await fs.writeFile(tab.path, currentText, { createParents: true });
     tab.content = currentText;
     tab.isDirty = tab.editor.text !== currentText; // typed while the file was written
     keepDraft(tab);

@@ -184,6 +184,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tasks: the Kanban board of Today, Upcoming and Overdue shows a task from a project's own column in "To do". Before, such a task was missing from the board.
 - Tasks: you can delete a section and a column that you added. The tasks stay in the project. A project without tasks shows its sections. Before, a section or a column stayed forever.
 - Clipboard: the app asks before you unpin a clip that is no longer in the history. Before, its text was deleted without a question.
+- Calculator: the mode, the calculation, the programmer value, the function and the statistics data stay after a reload and a change of the mode. Before, they were lost.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

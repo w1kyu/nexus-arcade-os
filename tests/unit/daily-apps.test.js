@@ -21,6 +21,12 @@ afterEach(async () => {
   document.body.innerHTML = '';
 });
 
+/** Closes the app and opens it again with its saved state, as a browser reload does. @param {string} appId @param {string} id */
+async function reload(appId, id) {
+  const restoredState = structuredClone(system.lifecycle.appState(id));
+  await system.lifecycle.close(id, { force: true });
+  return system.lifecycle.launch(appId, { restoredState });
+}
 const all = (name) => ctx.storage.collection(name).all();
 /** A button by its text or its label. @param {string} name @param {ParentNode} [within] */
 const button = (name, within = host) =>
@@ -166,5 +172,41 @@ describe('Clipboard', () => {
     button('Unpin').click();
     await vi.waitFor(async () => expect(await all('pinned')).toEqual([]));
     expect(confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('Calculator', () => {
+  const press = (...keys) => keys.forEach((key) => button(key).click());
+
+  it('keeps the calculation over a reload', async () => {
+    const shown = () => ['.nx-calc-expr', '.nx-calc-display'].map((sel) => host.querySelector(sel)?.textContent);
+    const id = await system.lifecycle.launch('nexus.calculator');
+    press('Scientific', '7', '×', '6', '=');
+    await reload('nexus.calculator', id);
+    expect(shown()).toEqual(['7*6 =', '42']);
+    expect(button('sin')).toBeTruthy();
+    press('5'); // a digit after a result starts a new calculation
+    expect(shown()[1]).toBe('5');
+  });
+
+  it('keeps the programmer value, the function and the statistics data', async () => {
+    const id = await system.lifecycle.launch('nexus.calculator');
+    const field = (selector) => host.querySelector(`.nx-calc-body ${selector}`);
+    const type = (selector, value) => {
+      field(selector).value = value;
+      field(selector).dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    press('Programmer', 'NOT');
+    const hex = field('.nx-calc-base-val').textContent;
+    press('Graphing');
+    type('input', 'sin(x)');
+    press('Statistics');
+    type('textarea', '1, 2, 3');
+    await reload('nexus.calculator', id);
+    expect(field('textarea').value).toBe('1, 2, 3');
+    press('Graphing');
+    expect(field('input').value).toBe('sin(x)');
+    press('Programmer');
+    expect(field('.nx-calc-base-val').textContent).toBe(hex);
   });
 });

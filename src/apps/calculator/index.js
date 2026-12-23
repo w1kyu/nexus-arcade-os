@@ -44,21 +44,27 @@ export const commands = {
 /**
  * @param {HTMLElement} root
  * @param {import('../../kernel/types').AppContext} ctx
+ * @param {import('../../kernel/types').LaunchArgs} [args]
  */
-export async function mount(root, ctx) {
+export async function mount(root, ctx, args = {}) {
+  const restored = /** @type {any} */ (args.restoredState ?? {});
   /** @type {'standard' | 'scientific' | 'programmer' | 'graphing' | 'equations' | 'stats'} */
-  let activeMode = 'standard';
+  let activeMode = restored.activeMode ?? 'standard';
 
   // Standard/Scientific State
-  let currentExpr = '';
-  let currentDisplay = '0';
+  let currentExpr = restored.currentExpr ?? '';
+  let currentDisplay = restored.currentDisplay ?? '0';
   /** What the display shows after "=": a digit then starts a new calculation. */
-  let ended = /** @type {'' | 'result' | 'error'} */ ('');
+  let ended = /** @type {'' | 'result' | 'error'} */ (restored.ended ?? '');
 
   // Programmer State
-  let progVal = 0n;
+  let progVal = BigInt(restored.progVal ?? 0);
   /** @type {import('./model.js').WordSize} */
-  let progWordSize = 64;
+  let progWordSize = restored.progWordSize ?? 64;
+
+  // Graphing and Statistics State
+  let fnExpr = restored.fnExpr ?? 'x^2 - 4';
+  let dataStr = restored.dataStr ?? '12, 15, 18, 22, 25, 30, 42';
 
   const container = h('div', { class: 'nx-calculator' });
   replace(root, container);
@@ -159,6 +165,7 @@ export async function mount(root, ctx) {
     }
 
     replace(container, nav, body);
+    ctx.window?.stateChanged();
   }
 
   /**
@@ -287,6 +294,7 @@ export async function mount(root, ctx) {
 
     const pane = h('div', { style: { display: 'flex', flexDirection: 'column', width: '100%' } }, displayWrap, pad);
     replace(host, pane);
+    ctx.window?.stateChanged();
   }
 
   /**
@@ -438,6 +446,7 @@ export async function mount(root, ctx) {
     );
 
     replace(host, wrap);
+    ctx.window?.stateChanged();
   }
 
   /**
@@ -445,13 +454,13 @@ export async function mount(root, ctx) {
    * @param {HTMLElement} host
    */
   function renderGraphing(host) {
-    let fnExpr = 'x^2 - 4';
     let xMin = -10;
     let xMax = 10;
 
     const fnInput = h('input', { type: 'text', class: 'nx-input', value: fnExpr, style: { flex: '1' } });
     fnInput.addEventListener('input', (e) => {
       fnExpr = /** @type {HTMLInputElement} */ (e.target).value;
+      ctx.window?.stateChanged();
     });
 
     const canvas = /** @type {HTMLCanvasElement} */ (h('canvas', { class: 'nx-calc-canvas', width: 600, height: 360 }));
@@ -622,8 +631,6 @@ export async function mount(root, ctx) {
    * @param {HTMLElement} host
    */
   function renderStats(host) {
-    let dataStr = '12, 15, 18, 22, 25, 30, 42';
-
     const ta = h('textarea', { class: 'nx-textarea', value: dataStr, style: { width: '100%', height: '80px' } });
     const statsBox = h('div', {
       style: {
@@ -701,7 +708,11 @@ export async function mount(root, ctx) {
       );
     }
 
-    ta.addEventListener('input', () => update());
+    ta.addEventListener('input', () => {
+      dataStr = ta.value;
+      ctx.window?.stateChanged();
+      update();
+    });
     update();
 
     const wrap = h(
@@ -715,4 +726,17 @@ export async function mount(root, ctx) {
   }
 
   render();
+
+  return {
+    saveState: () => ({
+      activeMode,
+      currentExpr,
+      currentDisplay,
+      ended,
+      progVal: String(progVal), // JSON has no BigInt
+      progWordSize,
+      fnExpr,
+      dataStr,
+    }),
+  };
 }

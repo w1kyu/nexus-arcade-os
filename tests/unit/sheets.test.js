@@ -421,3 +421,66 @@ describe('formulas and cells as people type them', () => {
     expect(model.getCell('Two', 0, 0).value).toBe('6');
   });
 });
+
+describe('CSV files and sorting', () => {
+  const cells = (/** @type {SpreadsheetModel} */ model) =>
+    Object.fromEntries(Object.entries(model.getActiveSheet().cells).map(([key, cell]) => [key, cell.raw]));
+
+  it('reads a German CSV: `;`, decimal commas and the mark at the start of the file', () => {
+    const model = new SpreadsheetModel();
+    model.importCSV(
+      'sheet1',
+      '\uFEFFName;Betrag;Notiz\r\nMüller;1.234,56;"a;b, c"\r\nJörg;-99,5;"1\n2"\r\nIP;10.0.0.1;01234\r\n',
+    );
+    expect(cells(model)).toEqual({
+      '0:0': 'Name', '1:0': 'Betrag', '2:0': 'Notiz',
+      '0:1': 'Müller', '1:1': '1234.56', '2:1': 'a;b, c',
+      '0:2': 'Jörg', '1:2': '-99.5', '2:2': '1\n2',
+      '0:3': 'IP', '1:3': '10.0.0.1', '2:3': '01234',
+    }); // prettier-ignore
+    model.importCSV('sheet1', 'Name,Amount\nA,"1,234.56"\n"Doe, J",2.5');
+    expect(cells(model)).toEqual({
+      '0:0': 'Name', '1:0': 'Amount', '0:1': 'A', '1:1': '1234.56', '0:2': 'Doe, J', '1:2': '2.5',
+    }); // prettier-ignore
+  });
+
+  it('shows all rows and columns of a large file', () => {
+    const model = new SpreadsheetModel();
+    model.importCSV('sheet1', `${'x,'.repeat(59)}x\n`.repeat(1500));
+    expect(model.getActiveSheet()).toMatchObject({ rowCount: 1500, colCount: 60 });
+  });
+
+  it('exports the full numbers, so that they are the same when they come back', () => {
+    const model = new SpreadsheetModel();
+    ['0.123456789', '1234.5', '=1/3'].forEach((raw, row) =>
+      model.setCell('sheet1', 0, row, raw, undefined, row === 1 ? 'currency' : undefined),
+    );
+    const csv = model.exportCSV('sheet1');
+    expect(csv).toBe(`0.123456789\n1234.5\n${1 / 3}`);
+    const tsv = model.exportTSV('sheet1', 0, 0, 0, 2);
+    model.importTSV('sheet1', 1, 0, tsv);
+    expect([0, 1, 2].map((row) => Number(model.getCell('sheet1', 1, row).raw))).toEqual([0.123456789, 1234.5, 1 / 3]);
+  });
+
+  it('copies a text with a tab or line break as one cell', () => {
+    const model = new SpreadsheetModel();
+    model.setCell('sheet1', 0, 0, 'one\n"two"\tthree');
+    model.setCell('sheet1', 1, 0, '5" screen');
+    model.importTSV('sheet1', 0, 3, model.exportTSV('sheet1', 0, 0, 1, 0));
+    expect([0, 1].map((col) => model.getCell('sheet1', col, 3).raw)).toEqual(['one\n"two"\tthree', '5" screen']);
+  });
+
+  it('sorts empty cells to the end and lets formulas use their own row', () => {
+    const model = new SpreadsheetModel();
+    expect(shiftFormula('=IF(A1>5,"Q1",$B1)', 0, 1)).toBe('=IF(A2>5,"Q1",$B2)');
+    model.importCSV('sheet1', '3,=A1*2\n,\n1,=A3*2\nx,\n2,=A5*2');
+    model.sortRange('sheet1', 0, 0, 1, 4, 0, true);
+    const { cells: sorted } = model.getActiveSheet();
+    expect([0, 1, 2, 3, 4].map((row) => sorted[`0:${row}`]?.raw)).toEqual(['1', '2', '3', 'x', undefined]);
+    expect([0, 1, 2].map((row) => sorted[`1:${row}`])).toMatchObject([
+      { raw: '=A1*2', value: 2 },
+      { raw: '=A2*2', value: 4 },
+      { raw: '=A3*2', value: 6 },
+    ]);
+  });
+});

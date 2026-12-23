@@ -1,7 +1,72 @@
 // @ts-check
 import { guardFormula, unguardFormula } from '../../ui/csv.js';
 import { formatLocalDate } from '../../ui/dates.js';
-import { evaluateFormula, extractDependencies, DependencyGraph, ERRORS } from './engine.js';
+import { evaluateFormula, extractDependencies, shiftFormula, DependencyGraph, ERRORS } from './engine.js';
+
+/** The decimal sign of this browser: cells show their numbers with it. */
+const DECIMAL = (1.5).toLocaleString().includes(',') ? ',' : '.';
+
+/**
+ * A number written with thousands separators or a decimal comma as a plain number (1.234,5 → 1234.5).
+ * Any other text stays as it is, also one with four groups (an IP address).
+ * @param {string} text
+ * @param {string} decimal
+ */
+function plainNumber(text, decimal) {
+  const number = text.trim();
+  const [group, pattern] =
+    decimal === ','
+      ? ['.', /^[+-]?(\d+|\d{1,3}(\.\d{3}){1,2})(,\d+)?$/]
+      : [',', /^[+-]?(\d+|\d{1,3}(,\d{3}){1,2})(\.\d+)?$/];
+  return pattern.test(number) ? number.replaceAll(group, '').replace(decimal, '.') : text;
+}
+
+/** A typed or pasted text; a number may have the commas of this browser's language. @param {string} text */
+export const readInput = (text) => (text.includes(',') ? plainNumber(text, DECIMAL) : text);
+
+/**
+ * Splits CSV or TSV text. Empty rows stay: the rows after them keep their place.
+ * @param {string} text
+ * @param {string} delimiter
+ */
+function splitRows(text, delimiter) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') field += c;
+      else if (text[i + 1] === '"') field += text[i++];
+      else quoted = false;
+    } else if (c === '"' && !field) {
+      quoted = true;
+    } else if (c === delimiter) {
+      row.push(field);
+      field = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      rows.push([...row, field]);
+      row = [];
+      field = '';
+    } else {
+      field += c;
+    }
+  }
+  if (field || row.length) rows.push([...row, field]);
+  return rows;
+}
+
+/** Quotes a field that holds the delimiter, a quote at its start or a line break. */
+const quoteField = (/** @type {string} */ text, /** @type {string} */ delimiter) =>
+  text.includes(delimiter) || /^"|[\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+
+/** The full number of a cell (a shown one is rounded), or the text it shows. @param {any} cell */
+const plainValue = (cell) =>
+  cell && cell.format !== 'date' && String(cell.value).trim() && !isNaN(Number(cell.value))
+    ? String(cell.value)
+    : formatValue(cell?.value, cell?.format);
 
 /**
  * Cell formatting helper.
@@ -382,20 +447,21 @@ export class SpreadsheetModel {
         rowCells.push(cell ? { ...cell } : null);
       }
       const sortVal = sheet.cells[`${sortCol}:${r}`]?.value ?? '';
-      rowsData.push({ rowCells, sortVal });
+      rowsData.push({ rowCells, sortVal, row: r });
     }
 
-    // Sort rows
+    // Sort rows: numbers, then texts; empty cells always last.
     rowsData.sort((a, b) => {
       const vA = a.sortVal;
       const vB = b.sortVal;
+      if (vA === '' || vB === '') return Number(vA === '') - Number(vB === '');
       const numA = Number(vA);
       const numB = Number(vB);
       let cmp;
-      if (!isNaN(numA) && !isNaN(numB) && vA !== '' && vB !== '') {
+      if (!isNaN(numA) && !isNaN(numB)) {
         cmp = numA - numB;
       } else {
-        cmp = String(vA).localeCompare(String(vB));
+        cmp = Number(isNaN(numA)) - Number(isNaN(numB)) || String(vA).localeCompare(String(vB));
       }
       return ascending ? cmp : -cmp;
     });
@@ -408,7 +474,7 @@ export class SpreadsheetModel {
         const key = `${targetCol}:${targetRow}`;
         const source = rowsData[i].rowCells[c];
         if (source) {
-          sheet.cells[key] = source;
+          sheet.cells[key] = { ...source, raw: shiftFormula(source.raw, 0, targetRow - rowsData[i].row) };
         } else {
           delete sheet.cells[key];
         }
@@ -435,8 +501,8 @@ export class SpreadsheetModel {
     for (let r = startRow; r <= endRow; r++) {
       const line = [];
       for (let c = startCol; c <= endCol; c++) {
-        const cell = sheet.cells[`${c}:${r}`];
-        line.push(cell ? formatValue(cell.value, cell.format) : '');
+        const text = plainValue(sheet.cells[`${c}:${r}`]);
+        line.push(quoteField(isNaN(Number(text)) ? text : text.replace('.', DECIMAL), '\t'));
       }
       lines.push(line.join('\t'));
     }
@@ -456,21 +522,29 @@ export class SpreadsheetModel {
 
     this.pushHistory();
 
-    const lines = tsv.split(/\r?\n/);
-    for (let r = 0; r < lines.length; r++) {
-      if (!lines[r] && r === lines.length - 1) continue;
-      const cells = lines[r].split('\t');
-      for (let c = 0; c < cells.length; c++) {
-        const col = targetCol + c;
-        const row = targetRow + r;
-        const raw = cells[c];
-        const key = `${col}:${row}`;
+    const rows = splitRows(tsv.replace(/^\uFEFF/, ''), '\t');
+    for (let r = 0; r < rows.length; r++) {
+      for (let c = 0; c < rows[r].length; c++) {
+        const key = `${targetCol + c}:${targetRow + r}`;
         if (!sheet.cells[key]) sheet.cells[key] = { raw: '', value: '' };
-        sheet.cells[key].raw = raw;
+        sheet.cells[key].raw = readInput(rows[r][c]);
       }
     }
+    this.growTo(sheet, targetCol, targetRow, rows);
 
     this.rebuildGraphAndCompute();
+  }
+
+  /**
+   * Makes the grid large enough for the rows that start at a cell.
+   * @param {any} sheet
+   * @param {number} col
+   * @param {number} row
+   * @param {string[][]} rows
+   */
+  growTo(sheet, col, row, rows) {
+    sheet.rowCount = Math.max(sheet.rowCount, row + rows.length);
+    sheet.colCount = rows.reduce((count, cells) => Math.max(count, col + cells.length), sheet.colCount);
   }
 
   /**
@@ -495,13 +569,7 @@ export class SpreadsheetModel {
     for (let r = 0; r <= maxRow; r++) {
       const row = [];
       for (let c = 0; c <= maxCol; c++) {
-        const cell = sheet.cells[`${c}:${r}`];
-        let val = cell ? formatValue(cell.value, cell.format) : '';
-        if (isNaN(Number(cell?.value))) val = guardFormula(val); // a formatted number such as -1.234,50 € is no text
-        if (val.includes(',') || val.includes('"') || val.includes('\n')) {
-          val = `"${val.replace(/"/g, '""')}"`;
-        }
-        row.push(val);
+        row.push(quoteField(guardFormula(plainValue(sheet.cells[`${c}:${r}`])), ','));
       }
       rows.push(row.join(','));
     }
@@ -520,57 +588,24 @@ export class SpreadsheetModel {
     this.pushHistory();
     sheet.cells = {};
 
-    // Simple CSV parser supporting quotes
-    const rows = [];
-    let curRow = [];
-    let curField = '';
-    let inQuotes = false;
-
-    for (let i = 0; i < csvText.length; i++) {
-      const c = csvText[i];
-      if (inQuotes) {
-        if (c === '"') {
-          if (i + 1 < csvText.length && csvText[i + 1] === '"') {
-            curField += '"';
-            i++;
-          } else {
-            inQuotes = false;
-          }
-        } else {
-          curField += c;
-        }
-      } else {
-        if (c === '"') {
-          inQuotes = true;
-        } else if (c === ',') {
-          curRow.push(curField);
-          curField = '';
-        } else if (c === '\n' || c === '\r') {
-          if (c === '\r' && i + 1 < csvText.length && csvText[i + 1] === '\n') {
-            i++;
-          }
-          curRow.push(curField);
-          rows.push(curRow);
-          curRow = [];
-          curField = '';
-        } else {
-          curField += c;
-        }
-      }
-    }
-    if (curField || curRow.length > 0) {
-      curRow.push(curField);
-      rows.push(curRow);
-    }
+    const text = csvText.replace(/^\uFEFF/, '');
+    // Where the comma is the decimal sign, as in German, programs put `;` between the fields.
+    const [head] = text.slice(0, 10_000).replace(/"[^"]*"/g, '').trim().split(/[\r\n]/); // prettier-ignore
+    const count = (/** @type {string} */ sign) => head.split(sign).length;
+    const delimiter = [',', ';', '\t'].reduce((best, sign) => (count(sign) > count(best) ? sign : best));
+    const rows = splitRows(text, delimiter);
+    const decimal =
+      delimiter !== ',' && rows.some((row) => row.some((f) => /^\s*[+-]?[\d.]*\d,\d+\s*$/.test(f))) ? ',' : '.';
 
     for (let r = 0; r < rows.length; r++) {
       for (let c = 0; c < rows[r].length; c++) {
-        const raw = unguardFormula(rows[r][c]);
+        const raw = plainNumber(unguardFormula(rows[r][c]), decimal);
         if (raw !== '') {
           sheet.cells[`${c}:${r}`] = { raw, value: raw };
         }
       }
     }
+    this.growTo(sheet, 0, 0, rows);
 
     this.rebuildGraphAndCompute();
   }

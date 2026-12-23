@@ -531,8 +531,9 @@ export function shiftFormula(formula, deltaCol, deltaRow) {
   return (
     '=' +
     body.replace(
-      /(?:(?:'([^']+)'|([A-Za-z0-9_]+))!)?(\$?)([A-Za-z]+)(\$?)([0-9]+)/g,
+      /"[^"]*"|(?:(?:'([^']+)'|([A-Za-z0-9_]+))!)?(\$?)([A-Za-z]+)(\$?)([0-9]+)/g,
       (match, singleQuotedSheet, normalSheet, colDollar, colLetters, rowDollar, rowDigits) => {
+        if (match.startsWith('"')) return match; // a text such as "Q1" is no cell
         const sheetPrefix = singleQuotedSheet ? `'${singleQuotedSheet}'!` : normalSheet ? `${normalSheet}!` : '';
         const colFixed = colDollar === '$';
         const rowFixed = rowDollar === '$';

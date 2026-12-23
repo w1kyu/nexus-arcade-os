@@ -318,6 +318,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Sheets: a formula with `;` between the values, such as `=SUM(A1;B1)`, works. Before, it stopped the whole browser tab, and so did every sign that a formula does not know.
 - Sheets: `IF`, `AND`, comparisons, `COUNTIF`, `SUMIF`, `VLOOKUP`, `XLOOKUP` and `MATCH` read typed numbers as numbers, and empty cells in a range do not move the rows. Before, `=A1>A2` was false for 10 and 9, and a search for a number found nothing.
 - Sheets: a formula shows the new result when a cell it uses is emptied, after a CSV import and after a sort. Before, it could keep the old result.
+- Sheets: a CSV file with `;` between the fields and a decimal comma, as German programs write it, now opens in the right columns with real numbers.
+- Sheets: a CSV file with more than 1000 rows or 52 columns shows all of them, and empty rows stay.
+- Sheets: a CSV export and a copy keep the full number. Before, 0.123456789 became 0.1235.
+- Sheets: sorting puts empty cells last, and a sorted formula still uses the cells of its own row.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

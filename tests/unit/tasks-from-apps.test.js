@@ -49,6 +49,14 @@ it('the study plan of Exams ends up in Tasks, with its days', async () => {
   const plan = await tasks(/^\[/);
   expect(plan.length).toBeGreaterThan(1);
   expect(new Set(plan.map((x) => x.dueDate)).size).toBeGreaterThan(1);
+
+  // A second press adds nothing and keeps what was changed in Tasks.
+  const store = contexts.get('nexus.tasks').storage.collection('tasks');
+  await store.put({ ...plan[0], dueDate: '2030-01-02', completed: true });
+  (await button('Generate Tasks Study Plan')).click();
+  await new Promise((r) => setTimeout(r, 300));
+  expect(await tasks(/^\[/)).toHaveLength(plan.length);
+  expect(await store.get(plan[0].id)).toMatchObject({ dueDate: '2030-01-02', completed: true });
 });
 
 it('a task from the assistant keeps its date and priority', async () => {

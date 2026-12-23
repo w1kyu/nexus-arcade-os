@@ -148,9 +148,12 @@ export const terminal = {
 export const commands = {
   'tasks.new': (ctx) =>
     ctx.commands.execute('shell.launchApp', { appId: 'nexus.tasks', args: { focusQuickAdd: true } }),
-  'tasks.create': (ctx, args) => {
-    const { title, dueDate, priority, notePath } = /** @type {any} */ (args);
+  'tasks.create': async (ctx, args) => {
+    const { id = crypto.randomUUID(), title, dueDate, priority, notePath } = /** @type {any} */ (args);
+    const existing = await ctx.storage.collection('tasks').get(id);
+    if (existing) return existing; // the caller's id: this task is already there, maybe changed since
     return addTask(ctx, {
+      id,
       title: String(title),
       priority: /** @type {const} */ ({ high: 2, low: 4 })[priority] ?? 3,
       dueDate: dueDate || formatLocalDate(new Date()),

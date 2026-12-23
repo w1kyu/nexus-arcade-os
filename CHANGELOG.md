@@ -140,6 +140,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Timetable: week A and week B change on Monday. Before, they changed on Thursday, so Monday to Wednesday showed the courses of the wrong week.
 - Password Vault: the help no longer promises a CSV import and export that the app does not have.
 - Habits: the dialog has a "Times per week" field. Before, a habit with this frequency was always 3x.
+- Exam & Study Planner: pressing "Generate Tasks Study Plan" again adds only the missing tasks and leaves the others as they are. Before, each press doubled every task.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

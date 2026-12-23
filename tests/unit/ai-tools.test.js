@@ -3,7 +3,7 @@
 // that owns the data: a tool that says "created" must have created it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
-import { executeToolCall, formatToolConfirmation } from '../../src/services/ai/tools.js';
+import { TOOL_DECLARATIONS, executeToolCall, formatToolConfirmation } from '../../src/services/ai/tools.js';
 import { parseFrontMatter } from '../../src/apps/notes/model.js';
 import { createPersonalize } from '../../src/shell/personalize/personalize.js';
 import { addDays } from '../../src/apps/tasks/model.js';
@@ -213,6 +213,29 @@ describe('tasks', () => {
 });
 
 describe('wrong arguments and failures', () => {
+  it('takes a boolean that the model sends as text', () => {
+    const parameters = { type: 'object', properties: { loud: { type: 'boolean' } }, required: ['loud'] };
+    const decl = { name: 'test_tool', description: '', isReadOnly: true, parameters };
+    TOOL_DECLARATIONS.push(decl);
+    const problem = (/** @type {unknown} */ loud) => formatToolConfirmation('test_tool', { loud }).summary;
+    expect([true, false, 'true', 'false'].map(problem)).toEqual(['', '', '', '']);
+    for (const wrong of ['yes', '1', 1]) expect(problem(wrong)).toBe('"loud" must be of type boolean');
+    TOOL_DECLARATIONS.pop();
+  });
+
+  it('takes a number that the model sends as text', async () => {
+    const args = { title: 'Gym', date: inDays(3), time: '10:00', duration: '90' };
+    expect(formatToolConfirmation('create_calendar_event', args).details).toBe('At 10:00 · 90 min');
+    expect((await tool('create_calendar_event', args)).success).toBe(true);
+    const events = (await records('nexus.calendar', 'events')).filter((e) => e.title === 'Gym');
+    expect(events).toMatchObject([{ startTime: '10:00', endTime: '11:30' }]);
+    for (const duration of ['ninety', '90 min', '0x10', '1e2', ' ', '-5', true, [90]]) {
+      const res = await tool('create_calendar_event', { ...args, duration });
+      expect(res, JSON.stringify(duration)).toMatchObject({ success: false });
+      expect(res.output).toMatch(/^"duration" must be /);
+    }
+  });
+
   it.each([
     ['create_task', {}],
     ['create_task', { title: 'x', dueDate: 'tomorrow' }],

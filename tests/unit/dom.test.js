@@ -39,3 +39,7 @@ it('replaceLong() adds rows only near the end of the list, and none after the li
   scroll(0);
   expect(list.textContent).toBe('empty');
 });
+
+it('replace() skips empty children', () => {
+  expect(replace(h('div', {}, 'old'), 'a', null, undefined, false, 'b').textContent).toBe('ab');
+});

@@ -78,6 +78,12 @@ export function connectSearchSources({ search, bus, registry, commands, settings
 
   const excluded = (/** @type {string} */ path) => isInside('/.trash', path) || path === '/' || path === '/home';
 
+  /** Removes a file or folder with its contents, but not a neighbour like "Plan 2.md" of "Plan". */
+  async function removeTree(/** @type {string} */ path) {
+    await search.remove([`file:${path}`]);
+    await search.removePrefix(`file:${path}/`);
+  }
+
   async function indexFiles() {
     const nodes = await vfs.walk(vfs.home);
     const docs = [];
@@ -114,9 +120,9 @@ export function connectSearchSources({ search, bus, registry, commands, settings
     bus.on('i18n:changed', () => reindexAll()),
     bus.on('vfs:changed', async (change) => {
       try {
-        if (change.oldPath) await search.removePrefix(`file:${change.oldPath}`);
+        if (change.oldPath) await removeTree(change.oldPath);
         if (change.type === 'deleted' || change.type === 'trashed') {
-          await search.removePrefix(`file:${change.path}`);
+          await removeTree(change.path);
           return;
         }
         if (excluded(change.path)) return;

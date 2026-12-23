@@ -155,6 +155,7 @@ export const commands = {
  */
 export async function mount(container, ctx, args = {}) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v) => ctx.i18n.t(k, v);
+  const freqLabel = (/** @type {string} */ freq) => t(`rec${freq[0].toUpperCase()}${freq.slice(1)}`);
   const tasksCol = /** @type {import('../../kernel/types').Collection<TaskItem>} */ (ctx.storage.collection('tasks'));
   const projectsCol = /** @type {import('../../kernel/types').Collection<TaskProject>} */ (
     ctx.storage.collection('projects')
@@ -369,7 +370,7 @@ export async function mount(container, ctx, args = {}) {
       chips.push(h('span', { class: 'nx-tasks-chip', text: `⏱ ${parsed.estimateMinutes}m` }));
     }
     if (parsed.recurrence) {
-      chips.push(h('span', { class: 'nx-tasks-chip', text: `↻ ${parsed.recurrence.freq}` }));
+      chips.push(h('span', { class: 'nx-tasks-chip', text: `↻ ${freqLabel(parsed.recurrence.freq)}` }));
     }
     for (const tag of parsed.tags) {
       chips.push(h('span', { class: 'nx-tasks-chip', text: `#${tag}` }));
@@ -736,7 +737,7 @@ export async function mount(container, ctx, args = {}) {
             : null,
           proj ? h('span', { text: `📁 ${proj.name}` }) : null,
           item.subtasks.length ? h('span', { text: `☑ ${subDone}/${item.subtasks.length}` }) : null,
-          item.recurrence ? h('span', { text: `↻ ${item.recurrence.freq}` }) : null,
+          item.recurrence ? h('span', { text: `↻ ${freqLabel(item.recurrence.freq)}` }) : null,
           item.trackedMinutes ? h('span', { text: `⏱ ${item.trackedMinutes}m` }) : null,
           ...item.tags.map((tg) => h('span', { class: 'nx-tasks-chip', text: `#${tg}` })),
         ),

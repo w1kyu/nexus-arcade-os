@@ -392,7 +392,8 @@ export const NOTE_TEMPLATES = /** @type {const} */ ([
   {
     id: 'meeting',
     tags: ['meeting'],
-    title: (dateStr) => `Meeting ${dateStr}`,
+    /** @param {string} dateStr @param {'en' | 'de'} locale */
+    title: (dateStr, locale) => `${locale === 'de' ? 'Besprechung' : 'Meeting'} ${dateStr}`,
     body: (dateStr, locale) =>
       locale === 'de'
         ? `# Besprechung — ${dateStr}\n\n**Teilnehmer:** \n**Ziel:** \n\n## Agenda\n1. \n\n## Entscheidungen & Notizen\n- \n\n## Aufgaben\n- [ ] \n`
@@ -401,7 +402,8 @@ export const NOTE_TEMPLATES = /** @type {const} */ ([
   {
     id: 'lecture',
     tags: ['uni', 'lecture'],
-    title: (dateStr) => `Lecture ${dateStr}`,
+    /** @param {string} dateStr @param {'en' | 'de'} locale */
+    title: (dateStr, locale) => `${locale === 'de' ? 'Vorlesung' : 'Lecture'} ${dateStr}`,
     body: (dateStr, locale) =>
       locale === 'de'
         ? `# Vorlesung — ${dateStr}\n\n**Kurs:** \n**Thema:** \n\n## Kernkonzepte\n- \n\n## Formeln & Beispiele\n$$f(x) = x^2$$\n\n## Offene Fragen\n- [ ] \n`

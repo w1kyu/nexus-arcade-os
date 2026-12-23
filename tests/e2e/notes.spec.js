@@ -72,6 +72,26 @@ test.describe('nexus notes', () => {
     expect(errors).toEqual([]);
   });
 
+  test('the Templates, Import and Export menus open', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    await openNotes(page);
+    const menu = page.locator('.nx-menu');
+    for (const [button, item] of [
+      ['Import', 'Import Markdown folder'],
+      ['Export', 'Print / Save as PDF'],
+    ]) {
+      await notesWin(page).getByRole('button', { name: button, exact: true }).click();
+      await expect(menu.getByRole('menuitem', { name: item })).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+    await notesWin(page).getByRole('button', { name: 'Templates', exact: true }).click();
+    await menu.getByRole('menuitem', { name: 'Meeting notes' }).click();
+    await expect(notesWin(page).locator('[data-testid="note-title"]')).toHaveValue(/^Meeting \d{4}/);
+    expect(errors).toEqual([]);
+  });
+
   for (const leave of ['close', 'reload']) {
     test(`text typed right before a ${leave} of the browser tab is saved`, async ({ page, context }) => {
       await startNexus(page);

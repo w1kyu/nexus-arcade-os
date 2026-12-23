@@ -307,6 +307,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Data Structures, Automata, Graph Lab, Circuits, Pathfinding, Sorting, Turing Machine and CS Lab: the buttons are big enough for a finger on phones. On a small phone the app scrolls, so the drawing keeps its room, and the tools of Circuits no longer cover the circuit.
 - Profile, Arcade, Budget and Color Lab no longer scroll sideways on phones.
 - On phones, nothing is cut any more in the text of Screen Recorder, the keyboard of Typing Trainer, the tool rows of Camera, Files, Photos, Code and Playground, the units of the converter, the text of the System Monitor, the controls and keys of Synth, the list of Voice Recorder, the menu of Reaction Trainer, the board of Chess, the help line of 2048 and the all-day events of Calendar.
+- German: many buttons, hints, messages and built-in names that were still English are now German: the steps and prompts of the study labs, the AI, office, media and developer apps, Terminal errors, and the level names of the games.
+- Pixel Art: the Export window shows its options again (it was empty). Photos no longer shows "null" in the details of a photo, Music names the playlist it is about to delete, Code finishes when you run an empty JavaScript file, and the event form of Calendar no longer shows the word "null".
+- Notes: the Templates, Import and Export buttons open their menus again (nothing happened before). The theme editor in Settings shows its status line again instead of "[object HTMLParagraphElement]".
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

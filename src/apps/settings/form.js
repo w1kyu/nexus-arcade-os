@@ -230,7 +230,7 @@ export function group(title, ...children) {
 /**
  * A row with custom content (buttons, status) in the same layout as setting rows.
  * @param {string} label
- * @param {string | null} description
+ * @param {string | Node | null} description
  * @param {...(Node | string | null | false)} controls
  */
 export function infoRow(label, description, ...controls) {
@@ -241,7 +241,7 @@ export function infoRow(label, description, ...controls) {
       'div',
       { class: 'nx-set-text' },
       h('span', { class: 'nx-set-label', text: label }),
-      description ? h('p', { class: 'nx-set-desc', text: description }) : null,
+      typeof description === 'string' ? h('p', { class: 'nx-set-desc', text: description }) : description,
     ),
     h('div', { class: 'nx-set-control' }, ...controls),
   );

@@ -1740,35 +1740,37 @@ export async function mount(container, ctx, args = {}) {
 
   /** @param {HTMLElement} anchor */
   function openTemplatesMenu(anchor) {
-    const r = anchor.getBoundingClientRect();
     const today = formatLocalDate();
-    openMenu(r.left, r.bottom + 4, [
-      {
-        label: t('templateDaily'),
-        icon: 'calendar',
-        run: () => void openDailyNote(),
-      },
-      {
-        label: t('templateMeeting'),
-        icon: 'users',
-        run: () =>
-          void createNewNote({
-            title: NOTE_TEMPLATES[1].title(today),
-            tags: [...NOTE_TEMPLATES[1].tags],
-            body: NOTE_TEMPLATES[1].body(today, ctx.i18n.locale),
-          }),
-      },
-      {
-        label: t('templateLecture'),
-        icon: 'book',
-        run: () =>
-          void createNewNote({
-            title: NOTE_TEMPLATES[2].title(today),
-            tags: [...NOTE_TEMPLATES[2].tags],
-            body: NOTE_TEMPLATES[2].body(today, ctx.i18n.locale),
-          }),
-      },
-    ]);
+    openMenu(
+      [
+        {
+          label: t('templateDaily'),
+          icon: 'calendar',
+          run: () => void openDailyNote(),
+        },
+        {
+          label: t('templateMeeting'),
+          icon: 'users',
+          run: () =>
+            void createNewNote({
+              title: NOTE_TEMPLATES[1].title(today, ctx.i18n.locale),
+              tags: [...NOTE_TEMPLATES[1].tags],
+              body: NOTE_TEMPLATES[1].body(today, ctx.i18n.locale),
+            }),
+        },
+        {
+          label: t('templateLecture'),
+          icon: 'book',
+          run: () =>
+            void createNewNote({
+              title: NOTE_TEMPLATES[2].title(today, ctx.i18n.locale),
+              tags: [...NOTE_TEMPLATES[2].tags],
+              body: NOTE_TEMPLATES[2].body(today, ctx.i18n.locale),
+            }),
+        },
+      ],
+      { anchor },
+    );
   }
 
   // ─── Import / Export ───────────────────────────────────────────────────
@@ -1811,72 +1813,76 @@ export async function mount(container, ctx, args = {}) {
 
   /** @param {HTMLElement} anchor */
   function openImportMenu(anchor) {
-    const r = anchor.getBoundingClientRect();
-    openMenu(r.left, r.top - 8, [
-      { label: t('importFiles'), icon: 'file-plus', run: () => triggerFileImport(false) },
-      { label: t('importFolder'), icon: 'folder-plus', run: () => triggerFileImport(true) },
-    ]);
+    openMenu(
+      [
+        { label: t('importFiles'), icon: 'file-plus', run: () => triggerFileImport(false) },
+        { label: t('importFolder'), icon: 'folder-plus', run: () => triggerFileImport(true) },
+      ],
+      { anchor },
+    );
   }
 
   /** @param {HTMLElement} anchor */
   function openExportMenu(anchor) {
-    const r = anchor.getBoundingClientRect();
     const active = getActiveNote();
-    openMenu(r.left, r.top - 8, [
-      {
-        label: t('exportMd'),
-        icon: 'file-text',
-        disabled: !active || active.locked,
-        run: () => {
-          if (!active) return;
-          const md = serializeFrontMatter({ ...active.meta, encrypted: null }, active.body);
-          fs.downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `${active.title}.md`);
+    openMenu(
+      [
+        {
+          label: t('exportMd'),
+          icon: 'file-text',
+          disabled: !active || active.locked,
+          run: () => {
+            if (!active) return;
+            const md = serializeFrontMatter({ ...active.meta, encrypted: null }, active.body);
+            fs.downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `${active.title}.md`);
+          },
         },
-      },
-      {
-        label: t('exportHtml'),
-        icon: 'file-code',
-        disabled: !active || active.locked,
-        run: async () => {
-          if (!active) return;
-          const bodyHtml = await renderMarkdown(active.body, { math: true, footnotes: true, wikiLinks: true });
-          const doc = `<!doctype html>\n<html lang="${ctx.i18n.locale}"><head><meta charset="utf-8"><title>${active.title}</title></head><body>${bodyHtml}</body></html>`;
-          fs.downloadBlob(new Blob([doc], { type: 'text/html;charset=utf-8' }), `${active.title}.html`);
+        {
+          label: t('exportHtml'),
+          icon: 'file-code',
+          disabled: !active || active.locked,
+          run: async () => {
+            if (!active) return;
+            const bodyHtml = await renderMarkdown(active.body, { math: true, footnotes: true, wikiLinks: true });
+            const doc = `<!doctype html>\n<html lang="${ctx.i18n.locale}"><head><meta charset="utf-8"><title>${active.title}</title></head><body>${bodyHtml}</body></html>`;
+            fs.downloadBlob(new Blob([doc], { type: 'text/html;charset=utf-8' }), `${active.title}.html`);
+          },
         },
-      },
-      {
-        label: t('exportPrint'),
-        icon: 'file',
-        disabled: !active || active.locked,
-        run: () => window.print(),
-      },
-      'separator',
-      {
-        label: t('exportZip'),
-        icon: 'file-zip',
-        run: () => void fs.download(notesRoot),
-      },
-      {
-        label: t('exportJson'),
-        icon: 'archive',
-        run: () => {
-          const bundle = {
-            exportedAt: new Date().toISOString(),
-            notes: [...notesMap.values()].map((n) => ({
-              path: n.path.slice(notesRoot.length + 1),
-              title: n.title,
-              folder: n.folder,
-              meta: n.meta,
-              body: n.locked ? null : n.body,
-            })),
-          };
-          fs.downloadBlob(
-            new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }),
-            'nexus-notes-export.json',
-          );
+        {
+          label: t('exportPrint'),
+          icon: 'file',
+          disabled: !active || active.locked,
+          run: () => window.print(),
         },
-      },
-    ]);
+        'separator',
+        {
+          label: t('exportZip'),
+          icon: 'file-zip',
+          run: () => void fs.download(notesRoot),
+        },
+        {
+          label: t('exportJson'),
+          icon: 'archive',
+          run: () => {
+            const bundle = {
+              exportedAt: new Date().toISOString(),
+              notes: [...notesMap.values()].map((n) => ({
+                path: n.path.slice(notesRoot.length + 1),
+                title: n.title,
+                folder: n.folder,
+                meta: n.meta,
+                body: n.locked ? null : n.body,
+              })),
+            };
+            fs.downloadBlob(
+              new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }),
+              'nexus-notes-export.json',
+            );
+          },
+        },
+      ],
+      { anchor },
+    );
   }
 
   // ─── Keyboard Shortcuts & Commands ─────────────────────────────────────

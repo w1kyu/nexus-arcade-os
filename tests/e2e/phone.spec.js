@@ -304,3 +304,13 @@ for (const [id, key] of [
     expect(keys[1]).toBe(keys[0].replace('keydown', 'keyup'));
     if (id === 'sokoban') await expect(win.locator('.nx-window-body')).toContainText(/Steps\s*1/);
   });
+
+test('hidden parts of an app are not drawn', async ({ page }) => {
+  await startNexus(page);
+  for (const [id, part] of [
+    ['runner', '.nx-runner-editor-bar'],
+    ['sokoban', '.nx-sk-editor-bar'],
+    ['tasks', '.nx-tasks-undo-banner'],
+  ])
+    await expect((await openApp(page, `nexus.${id}`)).locator(part)).toBeHidden();
+});

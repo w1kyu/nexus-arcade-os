@@ -202,6 +202,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Lock screen: the keyboard focus stays on it, also after five wrong PINs, and goes back to where it was after unlocking. Before, Shift+Tab could reach the desktop behind it.
 - Settings: the keyboard focus stays on the option, button or shortcut that was used. Before, it was lost or jumped after each change.
 - Settings: the AI provider form keeps the focus, closes with Escape and has a name on each field, and all switches have a name. Before, Tab left the form and a screen reader read unnamed fields.
+- Command palette: the chosen result scrolls fully into view, and "Nothing found" is announced. Before, the choice moved out of view in long lists.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

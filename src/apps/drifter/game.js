@@ -275,7 +275,7 @@ export class DrifterGame {
 
       for (let ai = this.asteroids.length - 1; ai >= 0; ai--) {
         const a = this.asteroids[ai];
-        if (circleIntersects(p.x, p.y, p.radius, a.x, a.y, a.radius)) {
+        if (circleIntersects(p, a)) {
           // Hit asteroid!
           this.projectiles.splice(pi, 1);
           this.asteroids.splice(ai, 1);
@@ -319,7 +319,7 @@ export class DrifterGame {
 
       for (let ui = this.ufos.length - 1; ui >= 0; ui--) {
         const u = this.ufos[ui];
-        if (circleIntersects(p.x, p.y, p.radius, u.x, u.y, u.radius)) {
+        if (circleIntersects(p, u)) {
           this.projectiles.splice(pi, 1);
           this.ufos.splice(ui, 1);
 
@@ -353,7 +353,7 @@ export class DrifterGame {
     // 3. Ship vs PowerUps
     for (let i = this.powerUps.length - 1; i >= 0; i--) {
       const pu = this.powerUps[i];
-      if (circleIntersects(this.ship.x, this.ship.y, this.ship.radius, pu.x, pu.y, pu.radius)) {
+      if (circleIntersects(this.ship, pu)) {
         this.powerUps.splice(i, 1);
         this.audio.play('powerup');
         this.score += 150;
@@ -389,14 +389,14 @@ export class DrifterGame {
 
     let hit = false;
     for (const a of this.asteroids) {
-      if (circleIntersects(this.ship.x, this.ship.y, this.ship.radius, a.x, a.y, a.radius)) {
+      if (circleIntersects(this.ship, a)) {
         hit = true;
         break;
       }
     }
     if (!hit) {
       for (const u of this.ufos) {
-        if (circleIntersects(this.ship.x, this.ship.y, this.ship.radius, u.x, u.y, u.radius)) {
+        if (circleIntersects(this.ship, u)) {
           hit = true;
           break;
         }
@@ -405,7 +405,7 @@ export class DrifterGame {
     if (!hit) {
       for (let pi = this.projectiles.length - 1; pi >= 0; pi--) {
         const p = this.projectiles[pi];
-        if (!p.fromPlayer && circleIntersects(this.ship.x, this.ship.y, this.ship.radius, p.x, p.y, p.radius)) {
+        if (!p.fromPlayer && circleIntersects(this.ship, p)) {
           hit = true;
           this.projectiles.splice(pi, 1);
           break;

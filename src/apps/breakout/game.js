@@ -22,7 +22,7 @@ export const ARENA_H = 650;
 /**
  * @typedef {'wide' | 'narrow' | 'multiball' | 'laser' | 'sticky' | 'slow' | 'life' | 'fireball'} BreakoutPowerUp
  * @typedef {{ x: number, y: number, vx: number, vy: number, radius: number, stuck: boolean, stuckOffset: number, fireball: boolean }} Ball
- * @typedef {{ r: number, c: number, type: number, health: number, maxHealth: number, x: number, y: number, w: number, h: number }} Block
+ * @typedef {{ r: number, c: number, type: number, health: number, maxHealth: number, x: number, y: number, width: number, height: number }} Block
  * @typedef {{ x: number, y: number, vy: number, type: BreakoutPowerUp }} FallingPowerUp
  * @typedef {{ x: number, y: number, vy: number }} LaserBeam
  */
@@ -145,8 +145,8 @@ export class BreakoutGame {
             maxHealth,
             x: this.blockOffsetX + c * (this.blockW + this.blockPadding),
             y: this.blockOffsetY + r * (this.blockH + this.blockPadding),
-            w: this.blockW,
-            h: this.blockH,
+            width: this.blockW,
+            height: this.blockH,
           });
         }
       }
@@ -377,7 +377,7 @@ export class BreakoutGame {
               // Determine bounce normal
               const prevX = b.x - b.vx * subDt;
 
-              if (prevX + b.radius <= block.x || prevX - b.radius >= block.x + block.w) {
+              if (prevX + b.radius <= block.x || prevX - b.radius >= block.x + block.width) {
                 b.vx *= -1;
               } else {
                 b.vy *= -1;
@@ -433,8 +433,8 @@ export class BreakoutGame {
     } else {
       this.audio.play('hit');
       this.particles.emit({
-        x: block.x + block.w / 2,
-        y: block.y + block.h / 2,
+        x: block.x + block.width / 2,
+        y: block.y + block.height / 2,
         count: 8,
         color: '#f39c12',
       });
@@ -447,11 +447,12 @@ export class BreakoutGame {
    */
   _destroyBlock(block) {
     const idx = this.blocks.indexOf(block);
-    if (idx >= 0) this.blocks.splice(idx, 1);
+    if (idx < 0) return; // already gone in this chain reaction
+    this.blocks.splice(idx, 1);
 
     this.particles.emit({
-      x: block.x + block.w / 2,
-      y: block.y + block.h / 2,
+      x: block.x + block.width / 2,
+      y: block.y + block.height / 2,
       count: 20,
       color: ['#00f0ff', '#ff00aa', '#ffdd00'],
     });
@@ -461,13 +462,12 @@ export class BreakoutGame {
       this.audio.play('explosion');
       this.renderer.camera.shake(10, 0.35);
       const explosionBox = {
-        x: block.x - block.w - 5,
-        y: block.y - block.h - 5,
-        width: block.w * 3 + 10,
-        height: block.h * 3 + 10,
+        x: block.x - block.width - 5,
+        y: block.y - block.height - 5,
+        width: block.width * 3 + 10,
+        height: block.height * 3 + 10,
       };
-      for (let i = this.blocks.length - 1; i >= 0; i--) {
-        const adj = this.blocks[i];
+      for (const adj of [...this.blocks]) {
         if (adj.type !== 4 && aabbIntersects(adj, explosionBox)) {
           this._destroyBlock(adj);
         }
@@ -485,8 +485,8 @@ export class BreakoutGame {
       ]);
       const type = this.rng.choice(types);
       this.fallingPowerUps.push({
-        x: block.x + block.w / 2,
-        y: block.y + block.h / 2,
+        x: block.x + block.width / 2,
+        y: block.y + block.height / 2,
         vy: 140,
         type,
       });
@@ -631,7 +631,7 @@ export class BreakoutGame {
       ctx.shadowColor = color;
       ctx.shadowBlur = b.type === 6 ? 12 : 6;
       ctx.beginPath();
-      ctx.roundRect(b.x, b.y, b.w, b.h, 4);
+      ctx.roundRect(b.x, b.y, b.width, b.height, 4);
       ctx.fill();
 
       // Damage crack line on multi-hit
@@ -640,8 +640,8 @@ export class BreakoutGame {
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(b.x + 6, b.y + 4);
-        ctx.lineTo(b.x + b.w / 2, b.y + b.h - 4);
-        ctx.lineTo(b.x + b.w - 6, b.y + 6);
+        ctx.lineTo(b.x + b.width / 2, b.y + b.height - 4);
+        ctx.lineTo(b.x + b.width - 6, b.y + 6);
         ctx.stroke();
       }
     }

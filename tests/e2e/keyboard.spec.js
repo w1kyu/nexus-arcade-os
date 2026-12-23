@@ -248,3 +248,10 @@ test('a desktop icon keeps the focus after a rename and gets it back from the ba
   await page.keyboard.press('Shift+Tab');
   expect(await page.evaluate(() => !!document.activeElement?.closest('.nx-desk-grid'))).toBe(false);
 });
+
+test('the calendar in the top bar has no broken table roles', async ({ page }) => {
+  await start(page);
+  await page.locator('.nx-tb-clock').press('Enter');
+  await expect(page.locator('.nx-tb-cal')).toBeVisible();
+  expect(await violations(page, '.nx-tb-cal', ['aria-required-children', 'aria-required-parent'])).toEqual([]);
+});

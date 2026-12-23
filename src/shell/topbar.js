@@ -277,7 +277,7 @@ function calendar(sys) {
   const today = new Date();
   let view = new Date(today.getFullYear(), today.getMonth(), 1);
   const title = h('strong', { class: 'nx-tb-cal-title', 'aria-live': 'polite' });
-  const grid = h('div', { class: 'nx-tb-cal-grid', role: 'grid' });
+  const grid = h('div', { class: 'nx-tb-cal-grid' });
   const nav = (/** @type {number} */ delta) => {
     view = new Date(view.getFullYear(), view.getMonth() + delta, 1);
     render();
@@ -292,7 +292,6 @@ function calendar(sys) {
       cells.push(
         h('span', {
           class: 'nx-tb-cal-dow',
-          role: 'columnheader',
           text: sys.i18n.format.date(d, { weekday: 'narrow' }),
           title: sys.i18n.format.date(d, { weekday: 'long' }),
         }),
@@ -307,7 +306,6 @@ function calendar(sys) {
       cells.push(
         h('span', {
           class: `nx-tb-cal-day${isToday ? ' is-today' : ''}`,
-          role: 'gridcell',
           'aria-current': isToday ? 'date' : undefined,
           text: String(d),
         }),

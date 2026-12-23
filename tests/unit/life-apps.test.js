@@ -455,7 +455,8 @@ it('Timetable: the command, the course dialog and the study links', async () => 
   const card = () => /** @type {HTMLElement} */ (host.querySelector('.nx-tt-card'));
   await vi.waitFor(() => expect(card().style.top).toBe('0px'));
 
-  const timetable = [host, ctx];
+  const timetable = { host, ctx };
+  const openNote = vi.spyOn(ctx.intents, 'open').mockResolvedValue(undefined); // the editor needs a real browser
   const first = await open('flashcards');
   await ctx.storage.collection('decks').put({ id: 'other', name: 'Other', createdAt: 0 });
   await system.lifecycle.close(first, { force: true });
@@ -463,17 +464,18 @@ it('Timetable: the command, the course dialog and the study links', async () => 
   const cards = host;
   const deck = () => cards.querySelector('.is-selected')?.textContent;
   await vi.waitFor(() => expect(deck()).toContain('Other'));
-  [host, ctx] = timetable;
+  ({ host, ctx } = timetable);
   for (const link of ['Open Notes', 'Open Flashcards']) {
     await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
     card().click();
     await click(link, lastModal);
   }
   await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
-  expect(await timetable[1].fs.readText('/home/user/Documents/Notes/Courses/Betriebssysteme/Overview.md')).toContain(
+  expect(await ctx.fs.readText('/home/user/Documents/Notes/Courses/Betriebssysteme/Overview.md')).toContain(
     '# Betriebssysteme',
   );
   await vi.waitFor(() => expect(deck()).toContain('Betriebssysteme'));
+  expect(openNote).toHaveBeenCalled();
 });
 
 it('Timetable: a course in week B is in every second week of the Calendar', async () => {

@@ -5,6 +5,7 @@
  * @typedef {object} GameLoopOptions
  * @property {(dt: number) => void} update Fixed timestep update (dt is in seconds, e.g. 1/60)
  * @property {(alpha: number) => void} render Render call with interpolation alpha [0, 1]
+ * @property {{ loop: (fn: () => void) => () => void }} [timers] `ctx.timers`: stops the frames while the window is minimized
  * @property {{ update: () => void }} [input] Its "just pressed" state is cleared after every step, also while paused
  * @property {number} [targetFps] Default 60
  * @property {number} [maxSubSteps] Max updates to catch up per frame (prevent spiral of death)
@@ -20,6 +21,7 @@ export class GameLoop {
     update,
     render,
     input,
+    timers,
     targetFps = 60,
     maxSubSteps = 5,
     autoPauseOnBlur = true,
@@ -28,6 +30,9 @@ export class GameLoop {
     this.updateFn = update;
     this.renderFn = render;
     this.input = input;
+    this.timers = timers;
+    /** @type {(() => void) | null} */
+    this.stopFrames = null;
     this.fixedDelta = 1 / targetFps;
     this.maxSubSteps = maxSubSteps;
     this.timeScale = 1.0;
@@ -124,10 +129,11 @@ export class GameLoop {
         this.renderFn(1);
       }
 
-      this.frameId = requestAnimationFrame(loop);
+      if (!this.timers) this.frameId = requestAnimationFrame(loop);
     };
 
-    this.frameId = requestAnimationFrame(loop);
+    if (this.timers) this.stopFrames = this.timers.loop(() => loop(performance.now()));
+    else this.frameId = requestAnimationFrame(loop);
   }
 
   pause() {
@@ -154,6 +160,8 @@ export class GameLoop {
 
   stop() {
     this.running = false;
+    this.stopFrames?.();
+    this.stopFrames = null;
     if (this.frameId) {
       cancelAnimationFrame(this.frameId);
       this.frameId = 0;

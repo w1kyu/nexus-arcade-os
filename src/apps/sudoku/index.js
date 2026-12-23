@@ -99,8 +99,7 @@ export async function mount(container, ctx) {
   function startTimer() {
     stopTimer();
     secondsElapsed = 0;
-    // eslint-disable-next-line no-restricted-syntax -- stopTimer() clears it; the app cleanup calls stopTimer()
-    timerId = window.setInterval(() => {
+    timerId = ctx.timers.setInterval(() => {
       if (!isPaused && !isGameOver) {
         secondsElapsed++;
         const mins = Math.floor(secondsElapsed / 60);
@@ -112,7 +111,7 @@ export async function mount(container, ctx) {
 
   function stopTimer() {
     if (timerId !== null) {
-      clearInterval(timerId);
+      timerId();
       timerId = null;
     }
   }

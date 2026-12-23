@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Games in the running system: things that only show between a game's rules, its loop and its window.
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 import { BUILTIN_LEVELS, LEVEL_COLS, LEVEL_ROWS, TILE } from '../../src/apps/runner/logic.js';
 
@@ -53,4 +53,31 @@ it('Grid Defense shows the credits and allows the next wave when a wave ends wit
   ended = true;
   await vi.waitFor(() => expect(document.body.textContent).toContain('777'));
   expect(buttons('Start Wave')[0].disabled).toBe(false);
+});
+
+describe('games stop while their window is minimized', () => {
+  it.each(['runner', 'racer', 'griddefense', 'bubbles'])('%s: no frames', async (name) => {
+    const id = await system.lifecycle.launch(`nexus.${name}`);
+    await wait(50);
+    const frames = vi.spyOn(globalThis, 'requestAnimationFrame');
+    await wait(50);
+    expect(frames).toHaveBeenCalled();
+    system.lifecycle.suspend(id, 'minimized');
+    frames.mockClear();
+    await wait(100);
+    expect(frames).not.toHaveBeenCalled();
+  });
+
+  it('Sudoku: the clock waits', async () => {
+    const id = await system.lifecycle.launch('nexus.sudoku');
+    buttons('Easy')[0]?.click();
+    const clock = () => document.body.textContent.match(/\d+:\d\d/)?.[0];
+    system.lifecycle.suspend(id, 'minimized');
+    const before = clock();
+    expect(before).toBeDefined();
+    await wait(1200);
+    expect(clock()).toBe(before);
+    system.lifecycle.resume(id, 'minimized');
+    await vi.waitFor(() => expect(clock()).not.toBe(before), 2000);
+  });
 });

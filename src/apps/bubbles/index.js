@@ -43,8 +43,6 @@ export async function mount(container, ctx) {
   let currentBubbleColor = getRandomColor();
   let nextBubbleColor = getRandomColor();
   let gameOver = false;
-  let animId = 0;
-  let lastTime = performance.now();
 
   /** @type {{ x: number, y: number, vx: number, vy: number, color: string } | null} */
   let projectile = null;
@@ -306,9 +304,9 @@ export async function mount(container, ctx) {
     ctx2d.fill();
   }
 
-  function loop(now) {
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
+  // ctx.timers pauses the loop while the window is minimized
+  ctx.timers.loop((ms) => {
+    const dt = Math.min(0.05, ms / 1000);
 
     if (!shell.paused && projectile && !gameOver) {
       projectile.x += projectile.vx * dt;
@@ -347,17 +345,10 @@ export async function mount(container, ctx) {
     }
 
     render();
-    animId = requestAnimationFrame(loop);
-  }
-
-  animId = requestAnimationFrame(loop);
+  });
 
   shell.enablePause({
     onRestart: () => loadLevel(levelIdx),
-  });
-
-  shell.onDispose(() => {
-    cancelAnimationFrame(animId);
   });
 
   loadLevel(0);

@@ -60,8 +60,7 @@ export class MemoryGame {
 
   _startTimer() {
     this.timerId = /** @type {any} */ (
-      // eslint-disable-next-line no-restricted-syntax -- dispose() clears it; the app cleanup calls game.dispose()
-      setInterval(() => {
+      this.ctx.timers.setInterval(() => {
         if (!this.isOver) {
           this.elapsedSeconds++;
           const timerEl = this.container.querySelector('.nx-memory-timer-val');
@@ -254,7 +253,7 @@ export class MemoryGame {
 
   async _handleVictory() {
     this.isOver = true;
-    if (this.timerId) clearInterval(this.timerId);
+    if (this.timerId) this.timerId();
     this.audio.play('victory');
 
     // Calculate stars (1-3)
@@ -326,7 +325,7 @@ export class MemoryGame {
   dispose() {
     this.isOver = true;
     if (this.timerId) {
-      clearInterval(this.timerId);
+      this.timerId();
       this.timerId = null;
     }
     this.audio.dispose();

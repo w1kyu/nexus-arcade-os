@@ -31,8 +31,6 @@ export async function mount(container, ctx) {
   /** @type {[import('./logic.js').Tile, import('./logic.js').Tile][]} */
   const history = [];
   let highlightFree = true;
-  let startTime = Date.now();
-  let timerId = 0;
   let elapsed = 0;
 
   // Top Bar HUD
@@ -91,7 +89,6 @@ export async function mount(container, ctx) {
     selectedTile = null;
     history.length = 0;
     tiles = generateSolvableDeal(layoutId);
-    startTime = Date.now();
     elapsed = 0;
     renderBoard();
     updateHUD();
@@ -255,20 +252,15 @@ export async function mount(container, ctx) {
   }
 
   // Timer loop
-  // eslint-disable-next-line no-restricted-syntax -- cleared in shell.onDispose, which unmount runs
-  timerId = window.setInterval(() => {
+  ctx.timers.setInterval(() => {
     if (!shell.paused && tiles.some((t) => !t.matched)) {
-      elapsed = (Date.now() - startTime) / 1000;
+      elapsed++;
       updateHUD();
     }
   }, 1000);
 
   shell.enablePause({
     onRestart: newDeal,
-  });
-
-  shell.onDispose(() => {
-    clearInterval(timerId);
   });
 
   newDeal();

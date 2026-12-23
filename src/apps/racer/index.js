@@ -25,8 +25,6 @@ export async function mount(container, ctx) {
 
   let trackIdx = 0;
   let state = createRacerState(trackIdx);
-  let animId = 0;
-  let lastTime = performance.now();
 
   const input = {
     throttle: false,
@@ -249,9 +247,9 @@ export async function mount(container, ctx) {
     ctx2d.restore();
   }
 
-  function loop(now) {
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
+  // ctx.timers pauses the loop while the window is minimized
+  ctx.timers.loop((ms) => {
+    const dt = Math.min(0.05, ms / 1000);
 
     if (!shell.paused && !state.gameOver) {
       stepRacer(state, dt, input);
@@ -289,21 +287,13 @@ export async function mount(container, ctx) {
     }
 
     render();
-    animId = requestAnimationFrame(loop);
-  }
-
-  animId = requestAnimationFrame(loop);
+  });
 
   shell.enablePause({
     onRestart: newRace,
     onResume: () => {
-      lastTime = performance.now();
       canvas.focus();
     },
-  });
-
-  shell.onDispose(() => {
-    cancelAnimationFrame(animId);
   });
 
   newRace();

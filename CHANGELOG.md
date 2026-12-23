@@ -409,6 +409,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Notes: Print gives only the note, in black. Before, the paper showed the desktop with its windows and the dock.
 - Edit: a line end that you change and change back is no longer an unsaved change, and after a reload Edit does not say that the file changed.
 - Edit: an open file follows when you rename or delete the folder it is in. Before, Save failed because the old folder was gone.
+- Edit: old Windows text dropped from the computer keeps its umlauts, and a picture dropped there gives a message. Before, both opened as damaged text.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

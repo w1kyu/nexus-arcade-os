@@ -3,7 +3,7 @@
 // closing asks before anything is lost. Nothing runs at import time.
 import { h, icon, iconButton } from '../../ui/dom.js';
 import { draggedPaths, PATHS_MIME } from '../../ui/file-icons.js';
-import { readUtf8 } from '../../ui/document.js';
+import { readAnyText, readUtf8 } from '../../ui/document.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { renderMarkdown } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
@@ -347,6 +347,14 @@ export async function mount(container, ctx, args) {
     }
   }
 
+  /** Text from the computer opens as a new, unsaved tab. @param {File} file */
+  async function openFile(file) {
+    if (file.size > MAX_BYTES) throw new Error(t('errors.tooLarge', { name: file.name }));
+    const text = await readAnyText(file);
+    if (text.includes('\0')) throw new Error(t('errors.binary', { name: file.name }));
+    addTab({ text: text.replace(/\r\n?/g, '\n'), saved: '', eol: detectEol(text), untitled: file.name });
+  }
+
   async function openDialog() {
     const picked = await /** @type {any} */ (ctx.dialog).openFile({
       title: t('toolbar.open'),
@@ -367,7 +375,7 @@ export async function mount(container, ctx, args) {
     const titlesMap = titles();
     const path = await /** @type {any} */ (ctx.dialog).saveFile({
       title: t('toolbar.saveAs'),
-      suggestedName: tab.path ? fileName(tab.path) : `${titlesMap.get(tab.id)}.txt`,
+      suggestedName: tab.path || /\.\w+$/.test(tab.untitled) ? titlesMap.get(tab.id) : `${titlesMap.get(tab.id)}.txt`,
       startIn: tab.path && !tab.readOnly ? tab.path.slice(0, tab.path.lastIndexOf('/')) : `${ctx.fs.home}/Documents`,
     });
     if (!path) return false;
@@ -600,11 +608,7 @@ export async function mount(container, ctx, args) {
         return;
       }
       for (const file of dt.files)
-        void file
-          .text()
-          .then((text) =>
-            addTab({ text: text.replace(/\r\n?/g, '\n'), saved: '', eol: detectEol(text), untitled: file.name }),
-          );
+        void openFile(file).catch((error) => ctx.notify({ title: t('errors.openTitle'), body: error.message }));
     },
     { capture: true },
   );

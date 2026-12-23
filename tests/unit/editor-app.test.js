@@ -151,4 +151,17 @@ describe('Edit', () => {
     expect(eol().textContent).toBe('LF');
     expect(dirty(one.host)).toBe(false);
   });
+
+  it('opens old Windows text that is dropped from the computer, but no picture', async () => {
+    const notify = vi.spyOn(ctx, 'notify');
+    const { host, texts } = await open();
+    const files = [new File([latin1], 'old.txt'), new File([new Uint8Array([0x89, 0x50, 0, 0])], 'a.png')];
+    const drop = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), {
+      dataTransfer: { types: ['Files'], files },
+    });
+    host.querySelector('.nx-edit')?.dispatchEvent(drop);
+    await vi.waitFor(() => expect(texts()).toContain('Grüße'));
+    await vi.waitFor(() => expect(notify.mock.lastCall?.[0]).toMatchObject({ body: expect.stringContaining('a.png') }));
+    expect(texts()).toHaveLength(2);
+  });
 });

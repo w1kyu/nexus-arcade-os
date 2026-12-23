@@ -173,6 +173,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Security: a plugin asks before it runs commands of Nexus or of other apps (new permission "Commands"). Before, it could add tasks, empty the clipboard history or lock the screen without a question. Its own commands and opening an app stay free. Plugin authors: add `"commands"` to `permissions`.
 - Security: a reminder of a plugin shows only while the plugin may show notifications. Before, the permission "Reminders" was enough, also after you took "Notifications" back. Plugin authors: a plugin that uses `ctx.scheduler.schedule` needs `"scheduler"` and `"notifications"` in `permissions`.
 - Security: after you restore a backup, plugins ask for their permissions again. Before, a backup from somebody else could bring a plugin that already had every permission, or one that replaced a built-in app.
+- Security: a plugin cannot use the command id of Nexus or of another app. Before, a plugin with the command `shell.launchApp` stopped Nexus from starting, except in Safe Mode.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -43,7 +43,7 @@ form-action 'none';
 - **RPC Verification:** Host listeners ignore `message` events unless `event.source === iframe.contentWindow` and `event.data.channelId` matches the instance's CSPRNG UUID.
 - **Privilege Boundaries:**
   - `system` permission is permanently rejected at manifest normalization and RPC dispatch (`PluginPermissionError`).
-  - Built-in apps cannot be shadowed or overwritten by a plugin (`commitPackage` throws if `registry.has(id)`).
+  - Built-in apps cannot be shadowed or overwritten by a plugin (`commitPackage` throws if `registry.has(id)`). The same goes for the command ids of apps and of the shell.
   - A saved plugin record gets the same checks at every start, because a restored backup can hold any record.
   - A backup never restores permission decisions: plugins ask again (`restore` in [`src/services/backup/backup.js`](../src/services/backup/backup.js)).
   - `kv` storage is namespaced to `plugin:<pluginId>`.

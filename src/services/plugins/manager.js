@@ -5,6 +5,9 @@
 import { normalizePluginManifest, parsePluginBlob, parsePluginFromVfs, PluginPackageError } from './package.js';
 import { createPluginRpcHandler, mountSandboxedPluginFrame, runSandboxedHeadless } from './sandbox.js';
 
+/** Prefixes of the commands of Nexus itself. */
+const RESERVED_COMMANDS = /^(shell|wm|workspace|system|dev)\./;
+
 /**
  * @typedef {object} PluginSource
  * @property {'file' | 'vfs'} kind
@@ -321,6 +324,21 @@ export function createPluginManager(deps) {
   }
 
   /**
+   * A command id belongs to one owner. The shell registers its commands after the plugins, so a
+   * plugin that takes one of them would stop Nexus from starting.
+   * @param {string} id
+   * @param {Record<string, any>} manifestData
+   */
+  function assertCommandsFree(id, manifestData) {
+    for (const c of manifestData.commands ?? []) {
+      const owner = commands.get(c.id);
+      if (RESERVED_COMMANDS.test(c.id) || (owner && owner.source !== id)) {
+        throw new PluginPackageError(`The command id "${c.id}" is already taken.`);
+      }
+    }
+  }
+
+  /**
    * Commits a parsed package into IndexedDB and activates it.
    * @param {Awaited<ReturnType<typeof parsePluginBlob>>} pkg
    * @param {PluginSource} source
@@ -332,6 +350,7 @@ export function createPluginManager(deps) {
     if (!prev && registry.has(id)) {
       throw new PluginPackageError(`Cannot overwrite built-in app "${id}".`);
     }
+    assertCommandsFree(id, pkg.manifestData);
 
     for (const inst of lifecycle.list()) {
       if (inst.appId === id) await lifecycle.close(inst.id, { force: true });
@@ -413,6 +432,7 @@ export function createPluginManager(deps) {
             throw new PluginPackageError(`The saved plugin "${id}" has the id of another app.`);
           }
           normalizePluginManifest(rec.manifestData);
+          assertCommandsFree(id, rec.manifestData);
           records.set(id, rec);
           activate(rec);
           setupDevWatch(rec.id, rec.source);

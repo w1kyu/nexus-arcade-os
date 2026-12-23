@@ -124,6 +124,11 @@ describe('Nexus Mind Map Model', () => {
     expect(names(computeLayout(root, 'radial'))).toEqual(['A', 'b', 'c', 'd', 'e']);
   });
 
+  it('makes a topic wide enough for its text', () => {
+    const text = 'A long topic that a person wrote as a complete sentence, with all its details';
+    expect(computeLayout(importFromMarkdown(`# A\n- ${text}`)).children[0].width).toBeGreaterThan(text.length * 7);
+  });
+
   describe('Markdown Import & Export', () => {
     it('exports mindmap tree to Markdown bullet outline', () => {
       const map = createMindmap('Project Alpha');

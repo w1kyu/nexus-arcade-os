@@ -242,7 +242,7 @@ export function computeLayout(root, mode = 'right') {
   function measure(text, isRoot = false) {
     const len = (text || '').length;
     const baseW = isRoot ? 160 : 120;
-    const w = Math.max(baseW, Math.min(260, len * 9 + 36));
+    const w = Math.max(baseW, len * 9 + 36);
     const h = isRoot ? 50 : 38;
     return { w, h };
   }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The document apps must never lose what is in a file or in an open window.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { InputManager } from '../../src/games/engine/input.js';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 import { formatOf, htmlToText } from '../../src/apps/write/model.js';
 
@@ -220,3 +221,37 @@ describe('Paint', () => {
     expect(alert).toHaveBeenCalledWith(expect.stringContaining('“a.npaint” cannot be opened'));
   });
 });
+
+it('games leave the keys of another window alone', async () => {
+  await system.lifecycle.launch('nexus.2048');
+  const own = document.createElement('div');
+  document.body.append(own);
+  const input = new InputManager(own);
+  const other = document.createElement('div');
+  other.className = 'nx-window';
+  document.body.append(other);
+  for (const code of ['KeyA', 'KeyD', 'ArrowLeft', 'Space']) {
+    const event = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true });
+    other.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(input.keysDown.size).toBe(0);
+  }
+  input.dispose();
+});
+
+it.each(['nexus.whiteboard', 'nexus.mindmap', 'nexus.pixelart'])(
+  '%s ignores keys pressed in another window',
+  async (appId) => {
+    await system.lifecycle.launch(appId);
+    const other = document.createElement('div');
+    document.body.append(other);
+    // The editors of other apps are no input fields: their keys reached every open document.
+    const keys = ['Tab', 'Enter', ' ', 'Backspace', 'Delete'].map((key) => ({ key }));
+    for (const init of [...keys, { key: 's', ctrlKey: true }, { key: 'z', ctrlKey: true }]) {
+      const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      other.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(mounted.get(appId).saveState().dirty).toBe(false);
+  },
+);

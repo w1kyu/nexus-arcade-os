@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Top bar: removing or adding a workspace updates the workspace buttons at once, also when another workspace is open.
 - Write, Whiteboard, Mind Map, Present, Pixel Art, Sheets and Code ask before unsaved changes are lost (close, New, Open), and all but Code bring unsaved work back after a reload. Sheets can save its workbook (.nsheet).
 - Paint opens images and paintings from Files, saves images as real image files (they were written as text and could not be opened again; such files can be read again), asks before unsaved changes are lost and brings them back after a reload.
+- Whiteboard, Mind Map, Pixel Art, 2048 and the arcade games no longer react to keys typed in another window: typing in Write or Edit lost characters and changed the other document.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

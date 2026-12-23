@@ -1039,7 +1039,8 @@ export async function mount(container, ctx, args) {
     }
   }
 
-  window.addEventListener('keydown', handleKeyDown, { signal: ctx.signal });
+  // Only keys pressed in this window: typing in another app must not change this document.
+  (container.closest('.nx-window') ?? container).addEventListener('keydown', handleKeyDown, { signal: ctx.signal });
 
   // ─── Assembly & Initial Render ───────────────────────────────────────────
   const workspace = h('div', { class: 'nx-pixelart-workspace' }, [sidebar, viewport]);
@@ -1060,7 +1061,6 @@ export async function mount(container, ctx, args) {
     saveState: () => ({ doc: serializePixelDoc(doc), path: currentPath, dirty: isDirty }),
     unmount() {
       stopPlayback();
-      window.removeEventListener('keydown', handleKeyDown);
     },
   };
 }

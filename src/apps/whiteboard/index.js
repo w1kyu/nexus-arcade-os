@@ -973,9 +973,10 @@ export async function mount(container, ctx, args) {
     render();
   }
 
-  window.addEventListener(
+  // Only keys pressed in this window: typing in another app must not change this document.
+  (container.closest('.nx-window') ?? container).addEventListener(
     'keydown',
-    (e) => {
+    (/** @type {any} */ e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
       if (e.key === 'Delete' || e.key === 'Backspace') {

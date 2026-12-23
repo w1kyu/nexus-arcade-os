@@ -373,6 +373,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Video: subtitles with old German encoding, names and formatting marks are shown correctly, also two at the
   same time. A file without subtitles gives a message. Subtitles and the A-B loop end with the video, the
   chosen speed stays. The small preview above the time line shows the right moment.
+- Camera: a camera that gives no picture gets a message when you press the shutter button.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

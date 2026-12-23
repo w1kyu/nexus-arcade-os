@@ -378,7 +378,7 @@ describe('Recorder, Screen Recorder, Camera and Video', () => {
     const seen = messages(ctx);
     const shutter = host.querySelector('.nx-camera-shutter');
     shutter.click();
-    await vi.waitFor(() => expect(seen()).toEqual(['Camera Error']));
+    await vi.waitFor(() => expect(seen()).toEqual(['Camera']));
     Object.defineProperty(host.querySelector('video'), 'videoWidth', { value: 640 });
     for (const count of [2, 3]) {
       shutter.click();

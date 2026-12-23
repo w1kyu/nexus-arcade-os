@@ -385,7 +385,11 @@ export async function mount(container, ctx) {
 
   async function capturePhoto() {
     // Without a camera picture there is nothing to save: try to start the camera again.
-    if (!currentStream || !video.videoWidth) return startCamera();
+    if (!currentStream || !video.videoWidth) {
+      await startCamera();
+      if (currentStream && !video.videoWidth) say('errors.unavailable');
+      return;
+    }
     const numShots = isBurst ? 3 : 1;
     for (let s = 0; s < numShots; s++) {
       triggerFlash();

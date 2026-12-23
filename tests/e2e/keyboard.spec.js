@@ -144,7 +144,8 @@ test('the lock screen keeps the focus, also after five wrong PINs, and gives it 
   expect(await page.evaluate(() => !!document.activeElement?.closest('.nx-lock'))).toBe(true);
   for (let i = 1; i <= 5; i++) {
     await pin.fill('1111');
-    await page.keyboard.press('Enter');
+    if (i < 5) await page.keyboard.press('Enter');
+    else await page.locator('.nx-lock-form button[type=submit]').press('Enter');
     await expect(pin).toHaveValue('');
   }
   await expect(page.locator('.nx-lock-error')).toContainText('30');
@@ -190,13 +191,26 @@ test('the AI provider form is a dialog, and every Settings switch has a name', a
   expect(await violations(page, '.nx-set-body', ['label', 'select-name'])).toEqual([]);
   const add = page.getByTestId('btn-add-profile');
   await add.press('Enter');
-  const form = page.getByRole('dialog', { name: 'Edit AI Provider' });
+  const form = page.getByRole('dialog', { name: 'Add AI Provider' });
   await expect(form.getByRole('textbox', { name: 'Name:' })).toBeFocused();
   await expect(form.getByLabel('Base URL:')).toHaveValue('http://localhost:11434');
   expect(await violations(page, '.nx-modal', ['label', 'select-name'])).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(form).toHaveCount(0);
   await expect(add).toBeFocused();
+
+  // The list redraws after a save: the focus stays on the button that opened the form, not on the first one.
+  await add.press('Enter');
+  await form.getByRole('textbox', { name: 'Name:' }).fill('Second');
+  await form.getByRole('button', { name: 'Save' }).press('Enter');
+  await expect(form).toHaveCount(0);
+  const edit = page.locator('.nx-ai-profile-card', { hasText: 'Second' }).getByRole('button', { name: 'Edit' });
+  await edit.press('Enter');
+  const again = page.getByRole('dialog', { name: 'Edit AI Provider' });
+  await again.getByRole('button', { name: 'Save' }).press('Enter');
+  await expect(again).toHaveCount(0);
+  await page.waitForTimeout(250);
+  await expect(edit).toBeFocused();
 });
 
 test('the command palette keeps the chosen result in view and says when there is none', async ({ page }) => {
@@ -209,6 +223,9 @@ test('the command palette keeps the chosen result in view and says when there is
   for (let i = 1; i <= 15; i++) await page.keyboard.press('ArrowDown');
   await expect(page.locator('#nx-palette-opt-15')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#nx-palette-opt-15')).toBeInViewport({ ratio: 0.9 });
+  await input.fill('a');
+  await expect(page.locator('#nx-palette-opt-0')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#nx-palette-opt-0')).toBeInViewport({ ratio: 0.9 });
   await input.fill('qqxxzz');
   await expect(page.locator('.nx-palette [role=status]')).toHaveText('Nothing found');
 });
@@ -246,6 +263,14 @@ test('a desktop icon keeps the focus after a rename and gets it back from the ba
   // The way out is the grid itself, which must not send the focus back. Before it is only the browser's own toolbar.
   await page.keyboard.press('Shift+Tab');
   await expect(page.locator('.nx-desk-grid')).toBeFocused();
+
+  // Leaving the name for another control saves it and does not call the focus back.
+  await page.locator('.nx-desk-icon[data-path$="/ccc"]').press('F2');
+  await page.locator('.nx-desk-rename').fill('ddd');
+  await page.locator('.nx-tb-launcher').focus();
+  await expect(page.locator('.nx-desk-icon[data-path$="/ddd"]')).toBeVisible();
+  await page.waitForTimeout(250);
+  await expect(page.locator('.nx-tb-launcher')).toBeFocused();
 });
 
 test('the calendar in the top bar has no broken table roles', async ({ page }) => {

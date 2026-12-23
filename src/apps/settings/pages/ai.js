@@ -234,22 +234,25 @@ export const ai = {
 
     // ─── Modals for Add / Edit Profile ─────────────────────────────────
     function showAddProfileModal() {
-      showProfileForm({
-        id: `profile-${Date.now()}`,
-        name: 'New Provider',
-        type: 'ollama',
-        baseUrl: 'http://localhost:11434',
-        defaultModel: 'llama3:latest',
-        enabled: true,
-      });
+      showProfileForm(
+        {
+          id: `profile-${Date.now()}`,
+          name: 'New Provider',
+          type: 'ollama',
+          baseUrl: 'http://localhost:11434',
+          defaultModel: 'llama3:latest',
+          enabled: true,
+        },
+        'Add AI Provider',
+      );
     }
 
     async function showEditProfileModal(profile) {
       const fullProfile = await aiService.getProfile(profile.id);
-      showProfileForm(fullProfile || profile);
+      showProfileForm(fullProfile || profile, 'Edit AI Provider');
     }
 
-    function showProfileForm(initial) {
+    function showProfileForm(initial, title) {
       const nameInput = h('input', { id: 'ai-profile-name', class: 'nx-input', value: initial.name || '' });
       const typeSelect = h(
         'select',
@@ -312,7 +315,7 @@ export const ai = {
         h('label', { class: 'nx-field' }, h('span', { text: label }), control);
 
       void openModal({
-        title: initial.id ? 'Edit AI Provider' : 'Add AI Provider',
+        title,
         body: h(
           'div',
           { style: 'display: grid; gap: 12px;' },

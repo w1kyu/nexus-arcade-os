@@ -550,6 +550,7 @@ export function createPalette(shell) {
       );
     });
     replace(list, ...rows);
+    list.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
     input.setAttribute('aria-activedescendant', `nx-palette-opt-${active}`);
   }
 

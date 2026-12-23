@@ -13,6 +13,7 @@ export const ERRORS = {
   NA: '#N/A!',
   NUM: '#NUM!',
 };
+const ERROR_VALUES = new Set(Object.values(ERRORS));
 
 /**
  * Converts a 0-indexed column number to letters (0 -> 'A', 25 -> 'Z', 26 -> 'AA').
@@ -145,11 +146,8 @@ export function tokenizeFormula(formula) {
 
     // Number literal
     if (/[0-9]/.test(c) || (c === '.' && i + 1 < len && /[0-9]/.test(s[i + 1]))) {
-      let numStr = '';
-      while (i < len && /[0-9.]/.test(s[i])) {
-        numStr += s[i];
-        i++;
-      }
+      const [numStr] = /** @type {RegExpMatchArray} */ (s.slice(i).match(/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i));
+      i += numStr.length;
       tokens.push({ type: TOKEN.NUMBER, value: parseFloat(numStr), raw: numStr });
       continue;
     }
@@ -325,6 +323,11 @@ class FormulaParser {
     return this.tokens[this.pos];
   }
 
+  /** Is the current token one of these operators? A text such as "-" is none. @param {string[]} ops */
+  isOp(...ops) {
+    return this.current().type === TOKEN.OP && ops.includes(this.current().value);
+  }
+
   consume(expectedType = undefined, expectedVal = undefined) {
     const tok = this.current();
     if (expectedType && tok.type !== expectedType) {
@@ -347,7 +350,7 @@ class FormulaParser {
   // Precedence level 1: Comparison (=, <>, <, <=, >, >=)
   parseComparison() {
     let node = this.parseConcat();
-    while (['=', '<>', '<', '<=', '>', '>='].includes(this.current().value)) {
+    while (this.isOp('=', '<>', '<', '<=', '>', '>=')) {
       const op = this.consume().value;
       const right = this.parseConcat();
       node = { type: 'Binary', op, left: node, right };
@@ -358,7 +361,7 @@ class FormulaParser {
   // Precedence level 2: String concatenation (&)
   parseConcat() {
     let node = this.parseAdditive();
-    while (this.current().value === '&') {
+    while (this.isOp('&')) {
       const op = this.consume().value;
       const right = this.parseAdditive();
       node = { type: 'Binary', op, left: node, right };
@@ -369,7 +372,7 @@ class FormulaParser {
   // Precedence level 3: Addition & Subtraction (+, -)
   parseAdditive() {
     let node = this.parseMultiplicative();
-    while (['+', '-'].includes(this.current().value)) {
+    while (this.isOp('+', '-')) {
       const op = this.consume().value;
       const right = this.parseMultiplicative();
       node = { type: 'Binary', op, left: node, right };
@@ -380,7 +383,7 @@ class FormulaParser {
   // Precedence level 4: Multiplication & Division (*, /)
   parseMultiplicative() {
     let node = this.parsePower();
-    while (['*', '/'].includes(this.current().value)) {
+    while (this.isOp('*', '/')) {
       const op = this.consume().value;
       const right = this.parsePower();
       node = { type: 'Binary', op, left: node, right };
@@ -391,7 +394,7 @@ class FormulaParser {
   // Precedence level 5: Power (^)
   parsePower() {
     let node = this.parseUnary();
-    while (this.current().value === '^') {
+    while (this.isOp('^')) {
       const op = this.consume().value;
       const right = this.parseUnary();
       node = { type: 'Binary', op, left: node, right };
@@ -401,13 +404,13 @@ class FormulaParser {
 
   // Precedence level 6: Unary (+, -)
   parseUnary() {
-    if (['+', '-'].includes(this.current().value)) {
+    if (this.isOp('+', '-')) {
       const op = this.consume().value;
       const arg = this.parseUnary();
       return { type: 'Unary', op, arg };
     }
     let node = this.parsePrimary();
-    while (this.current().value === '%' && this.consume()) {
+    while (this.isOp('%') && this.consume()) {
       node = { type: 'Binary', op: '/', left: node, right: { type: 'Literal', value: 100 } };
     }
     return node;
@@ -531,9 +534,9 @@ export function shiftFormula(formula, deltaCol, deltaRow) {
   return (
     '=' +
     body.replace(
-      /"[^"]*"|(?:(?:'([^']+)'|([A-Za-z0-9_]+))!)?(\$?)([A-Za-z]+)(\$?)([0-9]+)/g,
+      /"[^"]*"|\b\d+(?:\.\d*)?e\d+|(?:(?:'([^']+)'|([A-Za-z0-9_]+))!)?(\$?)([A-Za-z]+)(\$?)([0-9]+)/g,
       (match, singleQuotedSheet, normalSheet, colDollar, colLetters, rowDollar, rowDigits) => {
-        if (match.startsWith('"')) return match; // a text such as "Q1" is no cell
+        if (!colLetters) return match; // a text such as "Q1" or a number such as 1e5 is no cell
         const sheetPrefix = singleQuotedSheet ? `'${singleQuotedSheet}'!` : normalSheet ? `${normalSheet}!` : '';
         const colFixed = colDollar === '$';
         const rowFixed = rowDollar === '$';
@@ -634,6 +637,8 @@ export function evaluateAST(node, ctx, currentSheet) {
  * @param {any} value
  */
 function toDate(value) {
+  const german = String(value).match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (german) value = `${german[3]}-${german[2].padStart(2, '0')}-${german[1].padStart(2, '0')}`;
   return new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00` : value);
 }
 
@@ -758,6 +763,12 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
     }
   }
 
+  // An error in a range: a total without this cell would be wrong.
+  if (['SUM', 'AVERAGE', 'MIN', 'MAX', 'STDEV', 'MEDIAN', 'AND', 'OR', 'CONCAT'].includes(upper)) {
+    const error = flattenValues(args).find((value) => ERROR_VALUES.has(value));
+    if (error) return error;
+  }
+
   switch (upper) {
     // --- Math & Stats ---
     case 'SUM': {
@@ -802,7 +813,8 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
       const dec = args.length > 1 ? Number(args[1]) : 0;
       if (isNaN(val) || isNaN(dec)) return ERRORS.VALUE;
       const factor = Math.pow(10, dec);
-      return Math.round(val * factor) / factor;
+      // 1.005 * 100 is 100.49999999999999: 15 digits are exact. A half goes away from zero, as in Excel.
+      return (Math.sign(val) * Math.round(Number(Math.abs(val * factor).toPrecision(15)))) / factor || 0;
     }
 
     case 'ABS': {
@@ -1181,48 +1193,16 @@ export class DependencyGraph {
   }
 
   /**
-   * Detects circular dependencies starting from cellKey.
-   * @param {string} startKey
-   * @returns {boolean}
-   */
-  hasCycle(startKey) {
-    const visited = new Set();
-    const inStack = new Set();
-
-    const dfs = (key) => {
-      visited.add(key);
-      inStack.add(key);
-
-      const deps = this.dependencies.get(key);
-      if (deps) {
-        for (const next of deps) {
-          if (!visited.has(next)) {
-            if (dfs(next)) return true;
-          } else if (inStack.has(next)) {
-            return true;
-          }
-        }
-      }
-
-      inStack.delete(key);
-      return false;
-    };
-
-    return dfs(startKey);
-  }
-
-  /**
    * Returns cells to recompute in topological order when startKeys change.
    * @param {string[]} startKeys
+   * @param {Set<string>} [circular] receives the cells of a circle and all that use them: they have no order
    * @returns {string[]}
    */
-  getEvaluationOrder(startKeys) {
+  getEvaluationOrder(startKeys, circular) {
     const affected = new Set();
     const queue = [...startKeys];
 
-    while (queue.length > 0) {
-      const current = queue.shift();
-      if (!current) continue;
+    for (const current of queue) {
       const deps = this.dependents.get(current);
       if (deps) {
         for (const dep of deps) {
@@ -1256,16 +1236,13 @@ export class DependencyGraph {
       if (deg === 0) ready.push(node);
     }
 
-    const sorted = [];
-    while (ready.length > 0) {
-      const u = ready.shift();
-      if (!u) continue;
-      sorted.push(u);
-
+    // Each cell that becomes ready goes to the end of the list, so the list is the order.
+    for (const u of ready) {
+      affected.delete(u);
       const children = this.dependents.get(u);
       if (children) {
         for (const v of children) {
-          if (affected.has(v)) {
+          if (inDegree.has(v)) {
             const nextDeg = (inDegree.get(v) || 0) - 1;
             inDegree.set(v, nextDeg);
             if (nextDeg === 0) ready.push(v);
@@ -1274,6 +1251,7 @@ export class DependencyGraph {
       }
     }
 
-    return sorted;
+    for (const key of affected) circular?.add(key);
+    return ready;
   }
 }

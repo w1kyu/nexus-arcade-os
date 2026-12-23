@@ -239,7 +239,7 @@ export class SpreadsheetModel {
       }
     }
     // Formulas that use other formulas, now in the right order.
-    this.evaluateKeys(this.graph.getEvaluationOrder([...this.graph.dependents.keys()]));
+    this.evaluateDependents([...this.graph.dependents.keys()]);
   }
 
   /**
@@ -253,12 +253,15 @@ export class SpreadsheetModel {
     );
   }
 
-  /** @param {string[]} cellKeys "sheet:col:row", in the order of the evaluation */
-  evaluateKeys(cellKeys) {
-    for (const cellKey of cellKeys) {
+  /** Computes all formulas that use these cells. @param {string[]} cellKeys "sheet:col:row" */
+  evaluateDependents(cellKeys) {
+    const circular = new Set();
+    for (const cellKey of [...this.graph.getEvaluationOrder(cellKeys, circular), ...circular]) {
       const [sheetName, col, row] = cellKey.split(':');
       const sheet = this.getSheet(sheetName);
-      if (sheet) this.evaluateCell(sheet, `${col}:${row}`, false);
+      const key = `${col}:${row}`;
+      if (sheet && circular.has(cellKey)) sheet.cells[key].value = ERRORS.REF;
+      else if (sheet) this.evaluateCell(sheet, key, false);
     }
   }
 
@@ -276,42 +279,35 @@ export class SpreadsheetModel {
     } else if (!cell.raw || typeof cell.raw !== 'string' || !cell.raw.startsWith('=')) {
       cell.value = cell.raw;
     } else {
-      const [colStr, rowStr] = key.split(':');
-      const cellKey = `${sheet.name}:${colStr}:${rowStr}`;
-
-      if (this.graph.hasCycle(cellKey)) {
-        cell.value = ERRORS.REF;
-      } else {
-        const ctx = {
-          getCellValue: (targetSheet, col, row) => {
-            const s = this.getSheet(targetSheet || sheet.name);
-            if (!s) return ERRORS.REF;
-            const targetCell = s.cells[`${col}:${row}`];
-            return targetCell ? targetCell.value : '';
-          },
-          getRangeValues: (targetSheet, startCol, startRow, endCol, endRow) => {
-            const s = this.getSheet(targetSheet || sheet.name);
-            if (!s) return [];
-            const rows = [];
-            for (let r = startRow; r <= endRow; r++) {
-              const row = [];
-              for (let c = startCol; c <= endCol; c++) {
-                const targetCell = s.cells[`${c}:${r}`];
-                row.push(targetCell ? targetCell.value : '');
-              }
-              rows.push(row);
+      const ctx = {
+        getCellValue: (targetSheet, col, row) => {
+          const s = this.getSheet(targetSheet || sheet.name);
+          if (!s) return ERRORS.REF;
+          const targetCell = s.cells[`${col}:${row}`];
+          return targetCell ? targetCell.value : '';
+        },
+        getRangeValues: (targetSheet, startCol, startRow, endCol, endRow) => {
+          const s = this.getSheet(targetSheet || sheet.name);
+          if (!s) return [];
+          const rows = [];
+          for (let r = startRow; r <= endRow; r++) {
+            const row = [];
+            for (let c = startCol; c <= endCol; c++) {
+              const targetCell = s.cells[`${c}:${r}`];
+              row.push(targetCell ? targetCell.value : '');
             }
-            return rows;
-          },
-        };
+            rows.push(row);
+          }
+          return rows;
+        },
+      };
 
-        cell.value = evaluateFormula(cell.raw, ctx, sheet.name);
-      }
+      cell.value = evaluateFormula(cell.raw, ctx, sheet.name);
     }
 
     if (recomputeDependents) {
       const [colStr, rowStr] = key.split(':');
-      this.evaluateKeys(this.graph.getEvaluationOrder([`${sheet.name}:${colStr}:${rowStr}`]));
+      this.evaluateDependents([`${sheet.name}:${colStr}:${rowStr}`]);
     }
   }
 

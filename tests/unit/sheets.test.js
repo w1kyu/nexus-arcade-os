@@ -226,15 +226,20 @@ describe('Nexus Sheets Formula Engine', () => {
       graph.setDependencies('Sheet1:0:0', ['Sheet1:1:0']);
       graph.setDependencies('Sheet1:1:0', ['Sheet1:2:0']);
 
-      expect(graph.hasCycle('Sheet1:0:0')).toBe(false);
+      const circular = () => {
+        const cells = new Set();
+        graph.getEvaluationOrder(['Sheet1:0:0', 'Sheet1:2:0'], cells);
+        return cells.size;
+      };
+      expect(circular()).toBe(0);
 
       // Now create cycle: C1 -> A1
       graph.setDependencies('Sheet1:2:0', ['Sheet1:0:0']);
-      expect(graph.hasCycle('Sheet1:0:0')).toBe(true);
+      expect(circular()).toBe(3);
 
       // Resolve cycle
       graph.setDependencies('Sheet1:2:0', []);
-      expect(graph.hasCycle('Sheet1:0:0')).toBe(false);
+      expect(circular()).toBe(0);
 
       // Evaluation order when C1 changes
       const order = graph.getEvaluationOrder(['Sheet1:2:0']);
@@ -495,4 +500,57 @@ it('undo takes back a change of many cells in one step, and a cell without a cha
   expect(model.getActiveSheet().cells).toMatchObject({ '0:0': { raw: 'a' } });
   model.undo();
   expect(model.getActiveSheet().cells).toEqual({});
+});
+
+describe('formulas that were wrong or stopped the app', () => {
+  /** @param {Record<string, string>} raws  "col:row" → content */
+  const values = (raws, then = {}) => {
+    const model = new SpreadsheetModel();
+    for (const [key, raw] of [...Object.entries(raws), ...Object.entries(then)])
+      model.setCell('sheet1', ...key.split(':').map(Number), raw);
+    return Object.fromEntries(Object.entries(model.getActiveSheet().cells).map(([key, cell]) => [key, cell.value]));
+  };
+  const result = (/** @type {string} */ formula) => values({ '9:9': formula })['9:9'];
+
+  it.each([
+    ['="a"&"-"&"b"', 'a-b'],
+    ['="+"&"%"&"&"&"="', '+%&='],
+    ['=1e5+1.5E-1', 100000.15],
+    ['=1.2.3', '#VALUE!'],
+    ['=ROUND(-2.5,0)', -3],
+    ['=ROUND(1.005,2)', 1.01],
+    ['=ROUND(1250,-2)', 1300],
+    ['=ROUND(-0.2)', 0],
+    ['=MONTH("01.02.2026")', 2],
+    ['=DAY("31.12.2026")', 31],
+    ['=YEAR("1.2.2026")', 2026],
+  ])('%s', (formula, value) => expect(result(formula)).toBe(value));
+
+  it('does not move the number 1e5 when it fills down', () => {
+    expect(shiftFormula('=1e5+A1', 0, 1)).toBe('=1e5+A2');
+  });
+
+  it('marks every cell of a circle at once, and heals all when it is broken', () => {
+    const circle = { '0:0': '=B1', '1:0': '=C1', '2:0': '=A1', '3:0': '=A1+1' };
+    expect(Object.values(values(circle))).toEqual(Array(4).fill('#REF!'));
+    expect(values(circle, { '1:0': '5' })).toEqual({ '0:0': '5', '1:0': '5', '2:0': '5', '3:0': 6 });
+  });
+
+  it('a total shows the error of a cell instead of leaving it out', () => {
+    expect(values({ '0:0': '1', '0:1': '=1/0', '0:2': '=SUM(A1:A2)' })['0:2']).toBe('#DIV/0!');
+  });
+
+  it('computes a running balance over 10,000 rows', () => {
+    const cells = Object.fromEntries(
+      Array.from({ length: 10_000 }, (_, r) => [
+        [`0:${r}`, { raw: '1' }],
+        [`1:${r}`, { raw: r ? `=B${r}+A${r + 1}` : '=A1' }],
+      ]).flat(),
+    );
+    const sheet = { ...new SpreadsheetModel().getActiveSheet(), rowCount: 10_000, cells };
+    const model = new SpreadsheetModel({ sheets: [sheet] });
+    expect(model.getCell('sheet1', 1, 9999).value).toBe(10_000);
+    model.setCell('sheet1', 0, 0, '2');
+    expect(model.getCell('sheet1', 1, 9999).value).toBe(10_001);
+  });
 });

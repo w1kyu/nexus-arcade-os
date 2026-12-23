@@ -17,6 +17,7 @@
     system-ui,
     -apple-system,
     sans-serif;
+  container-type: inline-size;
 }
 
 .nx-bs-content {
@@ -33,6 +34,23 @@
 @media (max-width: 800px) {
   .nx-bs-content {
     flex-direction: column;
+  }
+}
+
+/* Phone: a board uses the whole width, so a finger can hit one cell */
+@container (max-width: 560px) {
+  .nx-bs-content {
+    padding: 8px;
+    justify-content: safe center;
+  }
+
+  .nx-bs-content .nx-bs-grid {
+    width: min(100cqw - 16px, 440px);
+  }
+
+  .nx-bs-content .nx-bs-fleet {
+    flex-wrap: wrap;
+    justify-content: center;
   }
 }
 

@@ -165,6 +165,7 @@ export async function mount(container, ctx) {
 
     updatePlacementStatus();
     renderGrids();
+    contentEl.scrollTop = 0;
   }
 
   function autoRandomize() {
@@ -239,6 +240,7 @@ export async function mount(container, ctx) {
     statusEl.textContent = t('battle.yourTurn');
     enemyGridEl.classList.add('active-target');
     renderGrids();
+    contentEl.scrollTop = enemyPanel.offsetTop - contentEl.offsetTop; // a phone shows one board at a time
   }
 
   function onEnemyCellClick(idx) {

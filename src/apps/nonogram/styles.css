@@ -14,13 +14,14 @@
     -apple-system,
     sans-serif;
   align-items: center;
+  container-type: inline-size;
 }
 
 .nx-ng-stage {
   flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
   padding: 16px;
   min-height: 0;
   width: 100%;
@@ -37,6 +38,21 @@
   box-shadow:
     0 8px 32px rgba(0, 0, 0, 0.6),
     0 0 20px rgba(0, 240, 255, 0.1);
+}
+
+/* Phone: cells as large as the width allows, but never too small for a finger. A 15×15 board scrolls. */
+@container (max-width: 560px) {
+  .nx-ng-stage {
+    padding: 8px;
+  }
+
+  .nx-ng-board {
+    padding: 4px;
+  }
+
+  .nx-ng-cell {
+    width: clamp(26px, (100cqw - 90px) / var(--cols), 44px);
+  }
 }
 
 .nx-ng-corner {

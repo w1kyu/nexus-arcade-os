@@ -474,7 +474,11 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
         if (await nodeAt(tx, dest)) throw new VfsError('EEXIST', 'Already exists', dest);
         const nameError = validateName(basename(dest));
         if (nameError) throw new VfsError('EINVAL', nameError, dest);
-        return relocate(tx, node, parent, basename(dest));
+        // The trash info belongs to the place: gone when an item leaves the trash, set when it goes in.
+        const trash = !isInside(TRASH, dest)
+          ? undefined
+          : (node.trash ?? (isInside(TRASH, src) ? undefined : { at: now(), originalPath: src }));
+        return relocate(tx, node, parent, basename(dest), { trash });
       });
       announce('moved', node, src);
       return node;

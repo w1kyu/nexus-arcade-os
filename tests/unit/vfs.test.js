@@ -30,6 +30,17 @@ describe('vfs trash retention and tags', () => {
     expect((await vfs.listTrash()).map((n) => n.trash.originalPath)).toEqual(['/home/ada/new.txt']);
   });
 
+  it('keeps the trash info right when an item is moved into or out of the trash', async () => {
+    const { vfs } = await setup();
+    await vfs.writeFile('/home/ada/a.txt', 'a');
+    await vfs.move('/home/ada/a.txt', '/.trash/a.txt'); // `mv a.txt /.trash` in the Terminal
+    expect((await vfs.restore('/.trash/a.txt')).path).toBe('/home/ada/a.txt');
+
+    const { path } = await vfs.trash('/home/ada/a.txt');
+    await vfs.move(path, '/home/ada/back.txt');
+    expect((await vfs.stat('/home/ada/back.txt')).trash).toBeUndefined();
+  });
+
   it('lists tags in use with counts, ignoring the trash', async () => {
     const { vfs } = await setup();
     await vfs.writeFile('/home/ada/a.txt', '', { tags: ['work', 'Urgent'] });

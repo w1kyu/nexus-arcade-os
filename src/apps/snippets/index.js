@@ -16,9 +16,11 @@ import './styles.css';
  */
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args = {}) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
-  const store = ctx.storage?.collection?.('snippets');
+  const store = /** @type {import('../../kernel/types').Collection<SnippetItem>} */ (
+    ctx.storage.collection('snippets')
+  );
 
   const defaultSnippets = /** @type {SnippetItem[]} */ ([
     {
@@ -55,16 +57,15 @@ export async function mount(container, ctx) {
 
   /** @type {SnippetItem[]} */
   let snippets = [];
-  try {
-    const saved = await store?.getAll?.();
-    if (saved && saved.length > 0) {
-      snippets = saved;
-    } else {
-      snippets = [...defaultSnippets];
-      for (const s of defaultSnippets) void store?.insert?.(s);
-    }
-  } catch {
-    snippets = [...defaultSnippets];
+  async function load() {
+    snippets = (await store.all()).sort((a, b) => b.updated - a.updated);
+  }
+  await load();
+  // The samples come once, not again after the last snippet is deleted.
+  if (!(await ctx.storage.kv.get('samplesAdded', false))) {
+    await ctx.storage.kv.set('samplesAdded', true);
+    if (!snippets.length) for (const s of defaultSnippets) await store.put(s);
+    await load();
   }
 
   /** @type {SnippetItem | null} */
@@ -191,7 +192,7 @@ export async function mount(container, ctx) {
         h(
           'div',
           { class: 'nx-snippet-header' },
-          h('span', { class: 'nx-snippet-title' }, item.title || 'Untitled'),
+          h('span', { class: 'nx-snippet-title' }, item.title),
           h('span', { class: 'nx-snippet-lang-tag' }, item.language),
         ),
         h(
@@ -210,27 +211,35 @@ export async function mount(container, ctx) {
   }
 
   function loadActiveSnippet() {
-    if (!activeSnippet) return;
-    titleInput.value = activeSnippet.title;
-    langSelect.value = activeSnippet.language;
-    tagsInput.value = activeSnippet.tags.join(', ');
-    codeTextarea.value = activeSnippet.code;
+    titleInput.value = activeSnippet?.title ?? '';
+    langSelect.value = activeSnippet?.language ?? 'javascript';
+    tagsInput.value = activeSnippet?.tags.join(', ') ?? '';
+    codeTextarea.value = activeSnippet?.code ?? '';
   }
 
-  function saveCurrent() {
-    if (!activeSnippet) return;
-    activeSnippet.title = titleInput.value.trim() || 'Untitled';
-    // @ts-ignore
-    activeSnippet.language = langSelect.value;
-    activeSnippet.tags = tagsInput.value
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    activeSnippet.code = codeTextarea.value;
-    activeSnippet.updated = Date.now();
+  /** @returns {SnippetItem} */
+  const emptySnippet = () => ({
+    id: crypto.randomUUID(),
+    title: t('sidebar.newSnippet'),
+    language: 'javascript',
+    tags: [],
+    code: '',
+    updated: Date.now(),
+  });
 
-    void store?.update?.(activeSnippet.id, activeSnippet);
-    renderList();
+  async function saveCurrent() {
+    activeSnippet = {
+      ...(activeSnippet ?? emptySnippet()),
+      title: titleInput.value.trim() || t('sidebar.newSnippet'),
+      language: langSelect.value,
+      tags: tagsInput.value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      code: codeTextarea.value,
+      updated: Date.now(),
+    };
+    await store.put(activeSnippet);
     ctx.notify({ title: t('messages.saved'), level: 'success' });
   }
 
@@ -243,36 +252,24 @@ export async function mount(container, ctx) {
     }
   });
 
-  delBtn.addEventListener('click', () => {
+  delBtn.addEventListener('click', async () => {
     if (!activeSnippet) return;
-    const idx = snippets.findIndex((s) => s.id === activeSnippet?.id);
-    if (idx !== -1) {
-      const id = activeSnippet.id;
-      snippets.splice(idx, 1);
-      void store?.delete?.(id);
-      activeSnippet = snippets[0] || null;
-      loadActiveSnippet();
-      renderList();
-      ctx.notify({ title: t('messages.deleted'), level: 'info' });
-    }
-  });
-
-  sidebarHeader.querySelector('button')?.addEventListener('click', () => {
-    const newS = {
-      id: String(Date.now()),
-      title: 'New Snippet',
-      language: 'javascript',
-      tags: [],
-      code: '',
-      updated: Date.now(),
-    };
-    snippets.unshift(newS);
-    activeSnippet = newS;
-    void store?.insert?.(newS);
+    const { id } = activeSnippet;
+    await store.delete(id);
+    await load();
+    activeSnippet = snippets[0] ?? null;
     loadActiveSnippet();
     renderList();
-    titleInput.focus();
+    ctx.notify({ title: t('messages.deleted'), level: 'info' });
   });
+
+  async function addNew() {
+    activeSnippet = emptySnippet();
+    loadActiveSnippet();
+    await store.put(activeSnippet);
+    titleInput.focus();
+  }
+  sidebarHeader.querySelector('button')?.addEventListener('click', addNew);
 
   searchInput.addEventListener('input', renderList);
 
@@ -288,44 +285,55 @@ export async function mount(container, ctx) {
   });
 
   importBtn.addEventListener('click', async () => {
+    const path = await ctx.dialog.openFile({ accept: ['.json'] });
+    if (typeof path !== 'string') return;
+    let imported;
     try {
-      const path = await ctx.dialog.openFile({ accept: ['.json'] });
-      if (typeof path === 'string') {
-        const content = await ctx.fs.readText(path);
-        if (content) {
-          const imported = JSON.parse(content);
-          if (Array.isArray(imported)) {
-            for (const item of imported) {
-              if (item.title && item.code) {
-                item.id = String(Date.now() + Math.random());
-                snippets.unshift(item);
-                void store?.insert?.(item);
-              }
-            }
-            activeSnippet = snippets[0] || null;
-            loadActiveSnippet();
-            renderList();
-            ctx.notify({ title: 'Snippets imported successfully', level: 'success' });
-          }
-        }
-      }
+      imported = JSON.parse(await ctx.fs.readText(path));
     } catch {
-      // cancelled
+      // Not JSON: the message below says so.
     }
+    const items = (Array.isArray(imported) ? imported : []).filter((item) => item?.title && item.code);
+    if (!items.length) {
+      ctx.notify({ title: t('messages.importFailed'), level: 'error' });
+      return;
+    }
+    for (const item of items) {
+      const { title, code, language, tags, updated } = item;
+      activeSnippet = {
+        ...item,
+        id: crypto.randomUUID(),
+        title: String(title),
+        code: String(code),
+        language: typeof language === 'string' ? language : 'javascript',
+        tags: Array.isArray(tags) ? tags.map(String) : [],
+        updated: Number(updated) || Date.now(),
+      };
+      await store.put(activeSnippet);
+    }
+    loadActiveSnippet();
+    renderList();
+    ctx.notify({ title: t('messages.imported', { count: items.length }), level: 'success' });
+  });
+
+  // Also changes from another window: the list follows, the text in the editor stays.
+  store.onChange(async () => {
+    await load();
+    renderList();
   });
 
   // Initial render
   loadActiveSnippet();
   renderList();
+  if (args.action === 'new' && !args.restoredState) await addNew(); // not again after a reload
 
-  return () => {
-    root.remove();
-  };
+  return { unmount: () => root.remove(), saveState: () => ({}) };
 }
 
 export const commands = {
   'snippets.open': (ctx, args) => ctx.commands?.execute?.('shell.launchApp', { appId: 'nexus.snippets', args }),
-  'snippets.new': (ctx) => ctx.commands?.execute?.('shell.launchApp', { appId: 'nexus.snippets' }),
+  'snippets.new': (ctx) =>
+    ctx.commands.execute('shell.launchApp', { appId: 'nexus.snippets', args: { action: 'new' } }),
 };
 
 export const terminal = {
@@ -336,8 +344,7 @@ export const terminal = {
       return 0;
     }
     const query = args.join(' ').toLowerCase();
-    const store = ctx.storage?.collection?.('snippets');
-    const all = (await store?.getAll?.()) || [];
+    const all = await ctx.storage.collection('snippets').all();
     const match = all.find(
       (s) => s.title?.toLowerCase().includes(query) || s.tags?.some((t) => t.toLowerCase().includes(query)),
     );

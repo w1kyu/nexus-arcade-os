@@ -2,7 +2,7 @@
 // Sidebar: favorites (the default home folders), recent files, trash, tags and a storage bar.
 // Places are drop targets (drop on Trash = move to trash).
 import { h, icon } from '../../ui/dom.js';
-import { formatSize, TRASH } from './model.js';
+import { formatSize, isSpecialPlace, TRASH } from './model.js';
 
 export const FAVORITES = /** @type {const} */ ([
   ['Desktop', 'monitor'],
@@ -42,7 +42,7 @@ export function createSidebar(ctx, { go, dropTarget }) {
       h('span', { text: label }),
       extra ? h('span', { class: 'nx-files-place-count', text: extra }) : null,
     );
-    if (!location.includes(':')) dropTarget(btn, location);
+    if (!isSpecialPlace(location)) dropTarget(btn, location);
     return h('li', {}, btn);
   }
 

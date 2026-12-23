@@ -4,6 +4,7 @@ import {
   displayName,
   formatSize,
   History,
+  isSpecialPlace,
   previewKind,
   rangeBetween,
   resolveInput,
@@ -58,6 +59,15 @@ describe('files model', () => {
     expect(crumbs('/system/a', '/home/ada').map((c) => c.name)).toEqual(['/', 'system', 'a']);
     expect(crumbs('/', '/home/ada')).toEqual([{ name: '/', path: '/' }]);
     expect(crumbs('/.trash', '/home/ada')[0]).toMatchObject({ trash: true });
+  });
+
+  it('takes only "recent:" and tags for special places, not a folder with ":" in its name', () => {
+    expect(['recent:', 'tag:work', '/home/ada/Uni: Mathe', '/home/ada/tag:x'].map(isSpecialPlace)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 
   it('resolves typed paths', () => {

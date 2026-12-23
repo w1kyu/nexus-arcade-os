@@ -95,7 +95,7 @@ export async function mount(container, ctx, args = {}) {
     phase: /** @type {FocusPhase} */ (restored.phase ?? 'work'),
     round: /** @type {number} */ (restored.round ?? 1),
     running: false,
-    secondsRemaining: getPhaseDurationSeconds('work', config),
+    secondsRemaining: getPhaseDurationSeconds(restored.phase ?? 'work', config),
     flowSecondsElapsed: 0,
     startedAt: 0,
     selectedTaskId: /** @type {string} */ (args.taskId ?? restored.selectedTaskId ?? ''),
@@ -379,6 +379,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   function renderBody() {
+    ctx.window?.stateChanged();
     if (state.tab === 'sounds') {
       renderSoundsTab();
     } else if (state.tab === 'blocker') {
@@ -744,6 +745,7 @@ export async function mount(container, ctx, args = {}) {
             onchange: (e) => {
               state.blockGames = /** @type {HTMLInputElement} */ (e.currentTarget).checked;
               broadcastBlockerState();
+              ctx.window?.stateChanged();
             },
           }),
         ),
@@ -764,6 +766,7 @@ export async function mount(container, ctx, args = {}) {
                   if (on && !state.blockedApps.includes(app.id)) state.blockedApps.push(app.id);
                   if (!on) state.blockedApps = state.blockedApps.filter((x) => x !== app.id);
                   broadcastBlockerState();
+                  ctx.window?.stateChanged();
                 },
               }),
             ),
@@ -869,7 +872,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   return {
-    serializeState: () => ({
+    saveState: () => ({
       tab: state.tab,
       mode: state.mode,
       phase: state.phase,

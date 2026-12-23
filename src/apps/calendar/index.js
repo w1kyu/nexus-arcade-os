@@ -725,6 +725,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   function renderMain() {
+    ctx.window?.stateChanged();
     const cur = parseLocalDate(state.cursorDate);
     const locale = ctx.i18n.locale === 'de' ? 'de-DE' : 'en-US';
     const periodLabel =
@@ -759,6 +760,7 @@ export async function mount(container, ctx, args = {}) {
         value: state.searchQuery,
         oninput: () => {
           state.searchQuery = searchInput.value;
+          ctx.window?.stateChanged();
           renderViewBody(bodyEl);
         },
       })
@@ -1486,7 +1488,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   return {
-    serializeState: () => ({
+    saveState: () => ({
       view: state.view,
       cursorDate: state.cursorDate,
       miniMonthDate: state.miniMonthDate,

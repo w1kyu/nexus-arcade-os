@@ -47,7 +47,19 @@ describe('hostile files', () => {
     expect(generateTocHtml([{ id: 'h"1', level: 1, text: EVIL }])).not.toContain('<img');
   });
 
-  it('Automata escapes the symbols of a loaded state file', { timeout: 20000 }, async () => {
+  it.each([
+    [
+      'Automata',
+      'nexus.automata',
+      {
+        isDfa: true,
+        alphabet: [],
+        states: [{ id: 'q0', label: 'q0', x: 0, y: 0, isStart: true, isFinal: true }],
+        transitions: [{ from: 'q0', to: 'q0', symbol: EVIL }],
+      },
+    ],
+    ['Data Structures', 'nexus.datastructures', { type: 'stack', model: { items: [], size: EVIL } }],
+  ])('%s escapes the text of a loaded state file', { timeout: 20000 }, async (_name, appId, data) => {
     stubBrowserGaps();
     ({ system } = await bootAllApps({
       onMount(_manifest, result, args) {
@@ -56,19 +68,26 @@ describe('hostile files', () => {
       },
     }));
     const path = `${system.vfs.home}/Documents/a.csstate`;
-    const states = [{ id: 'q0', label: 'q0', x: 0, y: 0, isStart: true, isFinal: true }];
-    await system.vfs.writeFile(
-      path,
-      JSON.stringify({ isDfa: true, alphabet: [], states, transitions: [{ from: 'q0', to: 'q0', symbol: EVIL }] }),
-    );
-    await system.lifecycle.launch('nexus.automata');
+    await system.vfs.writeFile(path, JSON.stringify(data));
+    await system.lifecycle.launch(appId);
     const load = await vi.waitFor(() => {
       const el = document.querySelector('button[title="Load State"]');
       if (!el) throw new Error('not mounted');
       return /** @type {HTMLButtonElement} */ (el);
     });
     load.click();
-    await vi.waitFor(() => expect(document.body.textContent).toContain(EVIL));
+    await vi.waitFor(() => expect(document.body.innerHTML).toContain('onerror'));
+    expect(document.querySelector('[onerror]')).toBeNull();
+  });
+
+  it('Arcade escapes the high scores of a restored backup', { timeout: 20000 }, async () => {
+    stubBrowserGaps();
+    ({ system } = await bootAllApps());
+    const { GameScoreService } = await import('../../src/games/engine/scores.js');
+    const key = new GameScoreService('nexus.snake')._key('classic');
+    await system.kv('nexus.arcade').set(key, [{ score: EVIL }]);
+    await system.lifecycle.launch('nexus.arcade');
+    await vi.waitFor(() => expect(document.body.innerHTML).toContain('onerror'));
     expect(document.querySelector('[onerror]')).toBeNull();
   });
 });

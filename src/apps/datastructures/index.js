@@ -318,7 +318,7 @@ export async function mount(container, ctx, args) {
 
     infoContent.innerHTML = `
       <div><strong>${t(`structures.${currentStructureKey}`)}</strong></div>
-      <div>${sizeText}</div>
+      <div>${escapeHtml(sizeText)}</div>
       <div style="margin-top:8px;color:var(--accent)">${escapeHtml(explanationLog)}</div>
     `;
   }

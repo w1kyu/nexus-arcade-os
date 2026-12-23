@@ -139,6 +139,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Dock and System Monitor: a refresh no longer swallows a click, and in the Dock the keyboard focus stays on its button. Before, both were lost when a window changed at that moment.
 - Timetable: week A and week B change on Monday. Before, they changed on Thursday, so Monday to Wednesday showed the courses of the wrong week.
 - Password Vault: the help no longer promises a CSV import and export that the app does not have.
+- Habits: the dialog has a "Times per week" field. Before, a habit with this frequency was always 3x.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

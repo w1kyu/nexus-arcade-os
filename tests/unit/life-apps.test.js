@@ -64,6 +64,20 @@ it('Habits: the dialog makes and edits a habit', async () => {
   await vi.waitFor(async () => expect(await all('habits')).toMatchObject([{ name: 'Read more', targetPerWeek: 5 }]));
 });
 
+it('Habits: the dialog sets how many times per week', async () => {
+  await open('habits');
+  await click('New Habit');
+  await fill(0, 'Run');
+  const perWeek = () => /** @type {HTMLElement} */ (lastModal().querySelector('input[max="7"]')?.closest('label'));
+  expect(perWeek().style.display).toBe('none');
+  await fill(2, 'n_per_week');
+  expect(perWeek().style.display).toBe('flex');
+  await fill(3, '5');
+  await save();
+  await vi.waitFor(async () => expect(await all('habits')).toMatchObject([{ freq: 'n_per_week', targetPerWeek: 5 }]));
+  await vi.waitFor(() => expect(host.textContent).toContain('5x'));
+});
+
 it('Budget: the dialogs make an account, a transaction and a budget', async () => {
   await open('budget');
   await click('New Account');
@@ -328,7 +342,7 @@ it('Habits: a reminder is set, changed and removed with its habit', async () => 
   await system.commands.execute('habits.new'); // the window is already open
   await fill(0, 'Read');
   await fill(2, 'weekdays');
-  await fill(6, '08:30');
+  await fill(7, '08:30');
   await save();
   await vi.waitFor(async () => expect(await ctx.scheduler.list()).toHaveLength(1));
   const [job] = await ctx.scheduler.list();

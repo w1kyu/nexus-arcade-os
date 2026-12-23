@@ -356,8 +356,6 @@
 
 .nx-cal-timed-event {
   position: absolute;
-  left: 3px;
-  right: 3px;
   border-radius: 5px;
   background: color-mix(in srgb, var(--cal-color, var(--accent)) 28%, var(--surface-sunken));
   border-left: 3px solid var(--cal-color, var(--accent));

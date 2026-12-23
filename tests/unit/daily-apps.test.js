@@ -144,6 +144,37 @@ describe('Calendar', () => {
     ]);
   });
 
+  it('shows events at the same time side by side', async () => {
+    const { formatLocalDate } = await import('../../src/ui/dates.js');
+    const today = formatLocalDate(new Date());
+    const put = async (id, startTime, endTime) =>
+      ctx.storage.collection('events').put({
+        ...{ id, title: id, calendarId: 'personal', allDay: false, startDate: today, endDate: today },
+        ...{ startTime, endTime, location: '', description: '', recurrence: null, exdates: [], overrides: {} },
+        ...{ reminders: [], timeZone: 'UTC', createdAt: 0, updatedAt: 0 },
+      });
+    const id = await system.lifecycle.launch('nexus.calendar');
+    for (const { id: sample } of await all('events')) await ctx.storage.collection('events').delete(sample);
+    await put('long', '02:00', '04:00');
+    await put('short', '02:00', '02:10'); // drawn as half an hour
+    await put('next', '02:20', '03:00');
+    await put('after', '03:00', '03:30');
+    await put('alone', '04:00', '05:00');
+    await system.lifecycle.close(id, { force: true });
+    await system.lifecycle.launch('nexus.calendar');
+    button('Day').click();
+    /** The share of the column that is free on both sides of a card. */
+    const free = (name) => {
+      const { left, right } = host.querySelector(`.nx-cal-timed-event[data-event-id="${name}"]`).style;
+      return [left, right].map((side) => Math.round(Number.parseFloat(side.match(/([\d.]+)%/)?.[1] ?? '0')));
+    };
+    await vi.waitFor(() => expect(free('long')).toEqual([0, 67]));
+    expect(free('short')).toEqual([33, 33]);
+    expect(free('next')).toEqual([67, 0]);
+    expect(free('after')).toEqual([33, 33]);
+    expect(free('alone')).toEqual([0, 0]);
+  });
+
   it('exports nothing when the save dialog is cancelled, and reports a failed save', async () => {
     await system.lifecycle.launch('nexus.calendar');
     const download = vi.fn(() => 'blob:ics');

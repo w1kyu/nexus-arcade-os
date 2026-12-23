@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import en from '../../src/apps/reaction/i18n/en.json';
 import { runClassicTest, runVisualMemory } from '../../src/apps/reaction/tests.js';
+
+/** The English texts, as ctx.i18n.t gives them */
+const t = (key, values = {}) =>
+  key
+    .split('.')
+    .reduce((o, k) => o[k], /** @type {any} */ (en))
+    .replace(/{(\w+)}/g, (_, name) => values[name]);
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -8,7 +16,7 @@ afterEach(() => vi.useRealTimers());
 function start() {
   const done = vi.fn();
   const box = document.createElement('div');
-  runVisualMemory(box, /** @type {any} */ ({ play: () => {} }), done);
+  runVisualMemory(box, /** @type {any} */ ({ play: () => {} }), done, t);
   const cells = () => /** @type {HTMLButtonElement[]} */ ([...box.querySelectorAll('.nx-visual-cell')]);
   /** Waits until the pattern is hidden and returns its cells. */
   const targets = () => {
@@ -42,7 +50,7 @@ it('visual memory: a wrong round costs one life', () => {
 it('the Classic test takes Space and Enter; a key on a button only presses that button', () => {
   const box = document.createElement('div');
   document.body.append(box);
-  const stop = runClassicTest(box, /** @type {any} */ ({ play: () => {} }), () => {});
+  const stop = runClassicTest(box, /** @type {any} */ ({ play: () => {} }), () => {}, t);
   const key = (code, target = document.body, repeat = false) =>
     target.dispatchEvent(new KeyboardEvent('keydown', { code, repeat, bubbles: true, cancelable: true }));
   const color = () => box.firstElementChild?.className.split('nx-state-')[1];

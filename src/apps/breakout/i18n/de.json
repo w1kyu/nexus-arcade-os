@@ -8,5 +8,28 @@
     "editor": "Level-Editor",
     "controls": "Steuerung: Links/Rechts-Pfeile oder Maus zum Steuern, Leertaste zum Starten/Laser, ESC oder P für Pause",
     "levelSelect": "Startlevel"
+  },
+  "editor": {
+    "title": "Breakout-Level-Editor",
+    "back": "Zurück",
+    "testPlay": "Testen",
+    "save": "Speichern",
+    "load": "Laden",
+    "clear": "Leeren",
+    "blocks": {
+      "empty": "Leer",
+      "normal": "Normal",
+      "multiHit": "Mehrfach",
+      "heavy": "Schwer",
+      "metal": "Metall",
+      "explosive": "Explosiv",
+      "powerUp": "Power-up"
+    },
+    "saved": "Gespeichert unter {path}",
+    "savedLocally": "Level in diesem Browser gespeichert",
+    "saveFailed": "Speichern fehlgeschlagen: {error}",
+    "loaded": "Level geladen",
+    "noLevel": "Noch kein Level gespeichert",
+    "loadFailed": "Laden fehlgeschlagen: {error}"
   }
 }

@@ -5,13 +5,13 @@ import { capturePointer, h } from '../../ui/dom.js';
 import { COLS, ROWS } from './levels.js';
 
 const BLOCK_TYPES = [
-  { id: 0, name: 'Empty', color: '#1a1e36' },
-  { id: 1, name: 'Normal', color: '#00f0ff' },
-  { id: 2, name: 'Multi-Hit', color: '#f39c12' },
-  { id: 3, name: 'Heavy', color: '#9b59b6' },
-  { id: 4, name: 'Metal', color: '#7f8c8d' },
-  { id: 5, name: 'Explosive', color: '#e74c3c' },
-  { id: 6, name: 'Power-Up', color: '#f1c40f' },
+  { id: 0, name: 'empty', color: '#1a1e36' },
+  { id: 1, name: 'normal', color: '#00f0ff' },
+  { id: 2, name: 'multiHit', color: '#f39c12' },
+  { id: 3, name: 'heavy', color: '#9b59b6' },
+  { id: 4, name: 'metal', color: '#7f8c8d' },
+  { id: 5, name: 'explosive', color: '#e74c3c' },
+  { id: 6, name: 'powerUp', color: '#f1c40f' },
 ];
 
 export class BreakoutEditor {
@@ -39,25 +39,26 @@ export class BreakoutEditor {
   }
 
   _render() {
+    const { t } = this.ctx.i18n;
     this.root.innerHTML = '';
     const header = h('div', { class: 'nx-editor-header' });
-    const title = h('h2', { class: 'nx-editor-title' }, 'Breakout Level Editor');
+    const title = h('h2', { class: 'nx-editor-title' }, t('editor.title'));
 
-    const btnBack = h('button', { class: 'nx-game-btn' }, 'Back');
+    const btnBack = h('button', { class: 'nx-game-btn' }, t('editor.back'));
     btnBack.addEventListener('click', () => this.onBack());
 
-    const btnTest = h('button', { class: 'nx-game-btn nx-btn-primary' }, 'Test Play');
+    const btnTest = h('button', { class: 'nx-game-btn nx-btn-primary' }, t('editor.testPlay'));
     btnTest.addEventListener('click', () => {
       this.onTestPlay(this.layout);
     });
 
-    const btnSave = h('button', { class: 'nx-game-btn' }, 'Save VFS');
+    const btnSave = h('button', { class: 'nx-game-btn' }, t('editor.save'));
     btnSave.addEventListener('click', () => this._saveToVfs());
 
-    const btnLoad = h('button', { class: 'nx-game-btn' }, 'Load VFS');
+    const btnLoad = h('button', { class: 'nx-game-btn' }, t('editor.load'));
     btnLoad.addEventListener('click', () => this._loadFromVfs());
 
-    const btnClear = h('button', { class: 'nx-game-btn nx-btn-danger' }, 'Clear');
+    const btnClear = h('button', { class: 'nx-game-btn nx-btn-danger' }, t('editor.clear'));
     btnClear.addEventListener('click', () => {
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
@@ -73,18 +74,20 @@ export class BreakoutEditor {
     const palette = h('div', { class: 'nx-editor-palette' });
     for (const bt of BLOCK_TYPES) {
       const btn = h('button', {
-        class: 'nx-breakout-brick',
+        class: `nx-breakout-brick${this.selectedType === bt.id ? ' active' : ''}`,
         'aria-pressed': String(this.selectedType === bt.id),
         style: `border-color: ${bt.color}`,
       });
       const swatch = h('span', { class: 'nx-palette-swatch', style: `background: ${bt.color}` });
-      const label = h('span', {}, bt.name);
+      const label = h('span', {}, t(`editor.blocks.${bt.name}`));
       btn.append(swatch, label);
 
       btn.addEventListener('click', () => {
         this.selectedType = bt.id;
-        palette.querySelectorAll('.nx-breakout-brick').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
+        for (const b of palette.children) {
+          b.classList.toggle('active', b === btn);
+          b.setAttribute('aria-pressed', String(b === btn));
+        }
       });
       palette.append(btn);
     }
@@ -144,21 +147,23 @@ export class BreakoutEditor {
   }
 
   async _saveToVfs() {
+    const { t } = this.ctx.i18n;
     try {
       const path = this._levelPath;
       if (path) {
         await this.ctx.fs.writeFile(path, JSON.stringify(this.layout, null, 2), { createParents: true });
-        alert(`Saved to ${path}`);
+        alert(t('editor.saved', { path }));
       } else {
         localStorage.setItem('breakout:custom-level', JSON.stringify(this.layout));
-        alert('Level saved locally!');
+        alert(t('editor.savedLocally'));
       }
     } catch (err) {
-      alert(`Save failed: ${err.message}`);
+      alert(t('editor.saveFailed', { error: err.message }));
     }
   }
 
   async _loadFromVfs() {
+    const { t } = this.ctx.i18n;
     try {
       let data = null;
       const path = this._levelPath;
@@ -177,13 +182,13 @@ export class BreakoutEditor {
               this.cellElements[r][c].style.background = BLOCK_TYPES[type].color;
             }
           }
-          alert('Level loaded successfully!');
+          alert(t('editor.loaded'));
         }
       } else {
-        alert('No custom level saved yet');
+        alert(t('editor.noLevel'));
       }
     } catch (err) {
-      alert(`Load failed: ${err.message}`);
+      alert(t('editor.loadFailed', { error: err.message }));
     }
   }
 

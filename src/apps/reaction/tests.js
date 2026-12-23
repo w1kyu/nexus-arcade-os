@@ -5,14 +5,16 @@ import { createTouchPad } from '../../games/engine/index.js';
 import { h, isForeignKey } from '../../ui/dom.js';
 
 /** @typedef {import('../../games/engine/index.js').GameAudio} GameAudio */
+/** @typedef {(key: string, values?: Record<string, unknown>) => string} Translate */
 
 /**
  * 1. Classic Wait-For-Green Reaction Test
  * @param {HTMLElement} container
  * @param {GameAudio} audio
  * @param {(results: { average: number, min: number, max: number, scores: number[] }) => void} onComplete
+ * @param {Translate} t
  */
-export function runClassicTest(container, audio, onComplete) {
+export function runClassicTest(container, audio, onComplete, t) {
   container.innerHTML = '';
   const root = h('div', { class: 'nx-reaction-screen nx-classic-screen' });
 
@@ -34,8 +36,8 @@ export function runClassicTest(container, audio, onComplete) {
     root.className = 'nx-reaction-screen nx-classic-screen nx-state-red';
     content.innerHTML = `
       <div class="nx-reaction-big-icon">⏱</div>
-      <h2>Wait for Green...</h2>
-      <p>Round ${round + 1} of ${maxRounds}</p>
+      <h2>${t('play.wait')}</h2>
+      <p>${t('play.round', { round: round + 1, rounds: maxRounds })}</p>
     `;
 
     const delay = 1500 + Math.random() * 3000;
@@ -45,7 +47,7 @@ export function runClassicTest(container, audio, onComplete) {
         root.className = 'nx-reaction-screen nx-classic-screen nx-state-green';
         content.innerHTML = `
         <div class="nx-reaction-big-icon">⚡</div>
-        <h1 style="font-size: 48px;">CLICK!</h1>
+        <h1 style="font-size: 48px;">${t('play.click')}</h1>
       `;
         startTime = performance.now();
       }, delay)
@@ -61,9 +63,9 @@ export function runClassicTest(container, audio, onComplete) {
       root.className = 'nx-reaction-screen nx-classic-screen nx-state-blue';
       content.innerHTML = `
         <div class="nx-reaction-big-icon">⚠️</div>
-        <h2>Too Soon!</h2>
-        <p>You clicked before the screen turned green.</p>
-        <button class="nx-game-btn nx-btn-primary">Try Again</button>
+        <h2>${t('play.tooSoon')}</h2>
+        <p>${t('play.tooSoonHint')}</p>
+        <button class="nx-game-btn nx-btn-primary">${t('results.playAgain')}</button>
       `;
       const retry = content.querySelector('button');
       retry?.addEventListener('click', (e) => {
@@ -88,7 +90,7 @@ export function runClassicTest(container, audio, onComplete) {
         root.className = 'nx-reaction-screen nx-classic-screen nx-state-blue';
         content.innerHTML = `
           <h1 style="font-size: 42px;">${ms} ms</h1>
-          <p>Click anywhere to continue to Round ${round + 1}</p>
+          <p>${t('play.nextRound', { round: round + 1 })}</p>
         `;
       }
     } else if (state === 'roundResult') {
@@ -174,8 +176,9 @@ export function runAimTrainer(container, audio, onComplete) {
  * @param {HTMLElement} container
  * @param {GameAudio} audio
  * @param {(level: number) => void} onComplete
+ * @param {Translate} t
  */
-export function runSequenceMemory(container, audio, onComplete) {
+export function runSequenceMemory(container, audio, onComplete, t) {
   container.innerHTML = '';
   const root = h('div', { class: 'nx-reaction-screen nx-sequence-screen' });
 
@@ -185,7 +188,7 @@ export function runSequenceMemory(container, audio, onComplete) {
   let playerStep = 0;
   let isPlayingSeq = false;
 
-  const header = h('div', { class: 'nx-sequence-header' }, h('h3', {}, `Level ${level}`));
+  const header = h('div', { class: 'nx-sequence-header' }, h('h3', {}, t('play.level', { level })));
   const grid = h('div', { class: 'nx-sequence-grid' });
   /** @type {HTMLButtonElement[]} */
   const pads = [];
@@ -203,7 +206,7 @@ export function runSequenceMemory(container, audio, onComplete) {
   function nextLevel() {
     sequence.push(Math.floor(Math.random() * 9));
     playerStep = 0;
-    header.querySelector('h3').textContent = `Level ${sequence.length}`;
+    header.querySelector('h3').textContent = t('play.level', { level: sequence.length });
     playSequence();
   }
 
@@ -249,8 +252,9 @@ export function runSequenceMemory(container, audio, onComplete) {
  * @param {HTMLElement} container
  * @param {GameAudio} audio
  * @param {(digits: number) => void} onComplete
+ * @param {Translate} t
  */
-export function runNumberMemory(container, audio, onComplete) {
+export function runNumberMemory(container, audio, onComplete, t) {
   container.innerHTML = '';
   const root = h('div', { class: 'nx-reaction-screen' });
   container.append(root);
@@ -265,7 +269,7 @@ export function runNumberMemory(container, audio, onComplete) {
 
     root.innerHTML = `
       <div class="nx-reaction-center-content">
-        <h3 style="color: #8b9bb4;">Level ${digits - 2}</h3>
+        <h3 style="color: #8b9bb4;">${t('play.level', { level: digits - 2 })}</h3>
         <h1 style="font-size: 54px; letter-spacing: 4px; color: #00f0ff;">${numStr}</h1>
         <div class="nx-number-progress-bar"></div>
       </div>
@@ -280,9 +284,9 @@ export function runNumberMemory(container, audio, onComplete) {
   function promptInput(correctNum) {
     root.innerHTML = `
       <div class="nx-reaction-center-content">
-        <h2>What was the number?</h2>
+        <h2>${t('play.whatNumber')}</h2>
         <input type="text" class="nx-input nx-reaction-answer" autofocus />
-        <button class="nx-game-btn nx-btn-primary" style="margin-top: 14px;">Submit</button>
+        <button class="nx-game-btn nx-btn-primary" style="margin-top: 14px;">${t('play.submit')}</button>
       </div>
     `;
 
@@ -316,8 +320,9 @@ export function runNumberMemory(container, audio, onComplete) {
  * @param {HTMLElement} container
  * @param {GameAudio} audio
  * @param {(level: number) => void} onComplete
+ * @param {Translate} t
  */
-export function runVisualMemory(container, audio, onComplete) {
+export function runVisualMemory(container, audio, onComplete, t) {
   container.innerHTML = '';
   const root = h('div', { class: 'nx-reaction-screen nx-visual-screen' });
   container.append(root);
@@ -340,7 +345,7 @@ export function runVisualMemory(container, audio, onComplete) {
     let canClick = false;
 
     root.innerHTML = '';
-    const header = h('div', { class: 'nx-sequence-header' }, h('h3', {}, `Level ${level} — Lives: ${lives}`));
+    const header = h('div', { class: 'nx-sequence-header' }, h('h3', {}, t('play.levelLives', { level, lives })));
     const grid = h('div', {
       class: 'nx-visual-grid',
       style: `grid-template-columns: repeat(${size}, 1fr); grid-template-rows: repeat(${size}, 1fr);`,
@@ -402,9 +407,10 @@ export function runVisualMemory(container, audio, onComplete) {
  * @param {HTMLElement} container
  * @param {GameAudio} audio
  * @param {(results: { average: number, min: number, max: number }) => void} onComplete
+ * @param {Translate} t
  * @param {string} [locale] language of the on-screen keys
  */
-export function runChoiceReaction(container, audio, onComplete, locale) {
+export function runChoiceReaction(container, audio, onComplete, t, locale) {
   container.innerHTML = '';
   const root = h('div', { class: 'nx-reaction-screen nx-choice-screen' });
   container.append(root);
@@ -439,7 +445,7 @@ export function runChoiceReaction(container, audio, onComplete, locale) {
     currentTarget = choices[Math.floor(Math.random() * choices.length)];
     content.innerHTML = `
       <div style="font-size: 84px; color: ${currentTarget.color}; font-weight: 900;">${currentTarget.symbol}</div>
-      <p style="font-size: 14px; color: #8b9bb4; margin-top: 10px;">Press Arrow Key: ${currentTarget.dir.toUpperCase()}</p>
+      <p style="font-size: 14px; color: #8b9bb4; margin-top: 10px;">${t(`play.press.${currentTarget.dir}`)}</p>
     `;
     startTime = performance.now();
   }

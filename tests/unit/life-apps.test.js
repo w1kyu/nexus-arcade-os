@@ -247,6 +247,51 @@ it('Tasks, Calendar, Clipboard and Flashcards ask before they delete an item', a
   await deletesAfterYes('cards', () => click('Delete', lastModal));
 });
 
+it('Tasks: projects and saved filters can be deleted after a question, and no task is lost', async () => {
+  const ask = vi.fn(() => false);
+  vi.stubGlobal('confirm', ask);
+  await open('tasks');
+  const [filters, tasks] = ['filters', 'tasks'].map((name) => ctx.storage.collection(name));
+  await filters.put({ id: 'f', name: 'Uni tag', query: 'uni', nav: 'inbox' });
+  const before = await tasks.all();
+  const inUni = before.find((x) => x.projectId === 'uni');
+  await tasks.put({ ...inUni, status: 'own-column' });
+  await close();
+  await open('tasks');
+  const nav = (text) =>
+    vi.waitFor(() =>
+      /** @type {HTMLElement} */ (
+        [...host.querySelectorAll('.nx-tasks-nav-item')].find((b) => b.textContent?.includes(text))
+      ).click(),
+    );
+
+  await nav('Uni tag');
+  await click('Delete filter');
+  await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+  expect(await filters.all()).toHaveLength(1);
+  ask.mockReturnValue(true);
+  await click('Delete filter');
+  await vi.waitFor(async () => expect(await filters.all()).toEqual([]));
+
+  ask.mockReturnValue(false);
+  await nav('University');
+  await click('Delete project');
+  await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(3));
+  expect(await all('projects')).toHaveLength(1);
+  ask.mockReturnValue(true);
+  await click('Delete project');
+  await vi.waitFor(async () => expect(await all('projects')).toEqual([]));
+  expect(await tasks.all()).toHaveLength(before.length);
+  expect(await tasks.get(inUni.id)).toMatchObject({ projectId: 'inbox', sectionId: '', status: 'todo' });
+
+  // The samples do not come back when the user has deleted everything.
+  for (const item of await tasks.all()) await tasks.delete(item.id);
+  await close();
+  await open('tasks');
+  await vi.waitFor(() => expect(host.querySelector('.nx-tasks-header')).not.toBeNull());
+  expect(await tasks.all()).toEqual([]);
+});
+
 it('Vault: a new entry does not overwrite the first one, and the commands reach an open window', async () => {
   await open('vault');
   await fill(0, 'Correct-Horse-9!', () => host);

@@ -169,6 +169,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Journal: the entries in the list and under "On this day" can be reached and opened with the keyboard. Before, only the mouse could do it.
 - HTTP Client: the browser asks before a reload when you have typed a request. Before, the request was gone without a word. It is not stored, because it can hold tokens.
 - Tasks, Calendar, Clipboard and Flashcards ask before they delete a task, an event, a snippet or a card. Before, it was gone at once.
+- Tasks: projects and saved filters can be deleted, after a question. The tasks of a deleted project move to the Inbox. The sample tasks no longer come back when everything is deleted.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

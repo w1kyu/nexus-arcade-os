@@ -35,6 +35,7 @@
   "taskCompleted": "„{title}“ erledigt",
   "undo": "Rückgängig",
   "deleteTask": "Aufgabe löschen",
+  "confirmDeleteTask": "Aufgabe „{title}“ löschen?",
   "description": "Beschreibung (Markdown)",
   "subtasks": "Teilaufgaben",
   "addSubtask": "Teilaufgabe hinzufügen…",

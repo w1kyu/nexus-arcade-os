@@ -1390,6 +1390,7 @@ export async function mount(container, ctx, args = {}) {
 
   /** @param {TaskItem} item */
   async function deleteTask(item) {
+    if (!(await ctx.dialog.confirm(t('confirmDeleteTask', { title: item.title })))) return;
     if (item.schedulerJobId) await ctx.scheduler.cancel(item.schedulerJobId).catch(() => {});
     await tasksCol.delete(item.id);
     tasks = tasks.filter((x) => x.id !== item.id);

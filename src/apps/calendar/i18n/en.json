@@ -51,6 +51,7 @@
   "scopeAll": "All events in series",
   "save": "Save",
   "delete": "Delete",
+  "confirmDelete": "Delete the event \"{title}\"?",
   "close": "Close",
   "noEvents": "No events in this period.",
   "weekPrefix": "CW",

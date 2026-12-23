@@ -51,6 +51,7 @@
   "scopeAll": "Alle Termine der Serie",
   "save": "Speichern",
   "delete": "Löschen",
+  "confirmDelete": "Termin „{title}“ löschen?",
   "close": "Schließen",
   "noEvents": "Keine Termine in diesem Zeitraum.",
   "weekPrefix": "KW",

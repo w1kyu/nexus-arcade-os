@@ -492,6 +492,7 @@ export async function mount(root, ctx, args) {
                   class: 'nx-btn is-xs is-icon nx-cb-btn-danger',
                   title: t('actions.delete'),
                   onClick: async () => {
+                    if (!(await ctx.dialog.confirm(t('snippet.confirmDelete', { title: item.title })))) return;
                     await snippetsCol.delete(item.id);
                     render();
                   },

@@ -35,6 +35,7 @@
   "taskCompleted": "Completed \"{title}\"",
   "undo": "Undo",
   "deleteTask": "Delete task",
+  "confirmDeleteTask": "Delete the task \"{title}\"?",
   "description": "Description (Markdown)",
   "subtasks": "Subtasks",
   "addSubtask": "Add subtask…",

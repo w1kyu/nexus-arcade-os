@@ -37,7 +37,8 @@
     "shortcutPlaceholder": "e.g. ;sig",
     "bodyPlaceholder": "Template with {{date}}, {{time}}, or {{clipboard}}",
     "untitled": "Untitled",
-    "confirmUnsaved": "You have unsaved changes. Continue anyway?"
+    "confirmUnsaved": "You have unsaved changes. Continue anyway?",
+    "confirmDelete": "Delete the snippet \"{title}\"?"
   },
   "chars": "{count} chars",
   "terminal": {

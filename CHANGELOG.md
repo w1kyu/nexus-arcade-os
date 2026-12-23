@@ -168,6 +168,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Present: Print prints every slide, one per page. Before, it printed only the slide on the screen.
 - Journal: the entries in the list and under "On this day" can be reached and opened with the keyboard. Before, only the mouse could do it.
 - HTTP Client: the browser asks before a reload when you have typed a request. Before, the request was gone without a word. It is not stored, because it can hold tokens.
+- Tasks, Calendar, Clipboard and Flashcards ask before they delete a task, an event, a snippet or a card. Before, it was gone at once.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

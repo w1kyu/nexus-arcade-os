@@ -37,7 +37,8 @@
     "shortcutPlaceholder": "z. B. ;sig",
     "bodyPlaceholder": "Vorlage mit {{date}}, {{time}} oder {{clipboard}}",
     "untitled": "Ohne Titel",
-    "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?"
+    "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
+    "confirmDelete": "Textbaustein „{title}“ löschen?"
   },
   "chars": "{count} Zeichen",
   "terminal": {

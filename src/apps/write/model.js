@@ -278,7 +278,8 @@ export function markdownToHtml(markdown) {
   if (!markdown) return '<p><br></p>';
   try {
     const html = marked.parse(markdown, { gfm: true, breaks: true });
-    return typeof html === 'string' ? html : String(html);
+    // marked makes task boxes read-only; in the page a click ticks them.
+    return String(html).replace(/(<input (?:checked="" )?)disabled="" (?=type="checkbox">)/g, '$1');
   } catch {
     return `<p>${markdown.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`;
   }

@@ -79,4 +79,11 @@ describe('office apps', () => {
       'one two true',
     ]);
   });
+
+  it('Write lets you tick the task boxes of a Markdown file', async () => {
+    const path = await openFile('nexus.write', 'todo.md', '- [ ] one\n- [x] two');
+    const page = $('.nx-write-page');
+    for (const box of page.querySelectorAll('input')) box.click();
+    expect(await saved(page, path)).toBe('- [x] one\n- [ ] two');
+  });
 });

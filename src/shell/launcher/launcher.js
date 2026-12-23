@@ -118,6 +118,8 @@ export function createLauncher(shell) {
   const section = (title, children, className = 'nx-launcher-grid') =>
     children.length ? h('section', {}, h('h2', { text: title }), h('div', { class: className }, ...children)) : null;
 
+  /** The search text whose results are shown. */
+  let shown = '';
   async function render() {
     renderChips();
     const query = search.value.trim();
@@ -125,6 +127,7 @@ export function createLauncher(shell) {
     if (query) {
       const results = await sys.search.query(query, { types: ['app', 'file', 'folder'], limit: 24 });
       if (search.value.trim() !== query) return;
+      shown = query;
       const appTiles = results
         .filter((r) => r.type === 'app')
         .map((r) => sys.registry.get(r.data.appId))
@@ -141,6 +144,7 @@ export function createLauncher(shell) {
         body.append(h('p', { class: 'nx-empty', text: t('launcher.noResults') }));
       return;
     }
+    shown = '';
     const pinned = session.data.pinned
       .map((id) => sys.registry.get(id))
       .filter((m) => m && sys.registry.isEnabled(m.id));
@@ -205,7 +209,7 @@ export function createLauncher(shell) {
   }
 
   // Arrow keys move between tiles (grid-aware), typing jumps to the search box.
-  panel.addEventListener('keydown', (e) => {
+  panel.addEventListener('keydown', async (e) => {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -216,16 +220,18 @@ export function createLauncher(shell) {
       } else close();
       return;
     }
-    const focusables = /** @type {HTMLElement[]} */ ([...body.querySelectorAll('button')]);
     const current = /** @type {HTMLElement} */ (document.activeElement);
     if (current === search) {
-      if (e.key === 'ArrowDown' || (e.key === 'Enter' && focusables.length)) {
-        e.preventDefault();
-        if (e.key === 'Enter') focusables[0].click();
-        else focusables[0]?.focus();
-      }
+      if (e.key !== 'ArrowDown' && e.key !== 'Enter') return;
+      e.preventDefault();
+      if (shown !== search.value.trim()) await render(); // typed faster than the list follows
+      if (!isOpen() || shown !== search.value.trim()) return;
+      const first = body.querySelector('button');
+      if (e.key === 'Enter') first?.click();
+      else first?.focus();
       return;
     }
+    const focusables = /** @type {HTMLElement[]} */ ([...body.querySelectorAll('button')]);
     const index = focusables.indexOf(current);
     if (index === -1) return;
     if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {

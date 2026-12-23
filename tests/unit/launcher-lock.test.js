@@ -77,6 +77,31 @@ describe('launcher recent files', () => {
   });
 });
 
+describe('launcher search', () => {
+  it('opens the match of the typed text when Enter is faster than the list', async () => {
+    const { launcher, shell, sys } = setup();
+    const apps = ['notes', 'files'].map((id) => ({ id, name: { en: id }, icon: 'apps' }));
+    const launched = [];
+    Object.assign(sys.registry, {
+      list: () => apps,
+      get: (id) => apps.find((m) => m.id === id),
+      byCategory: () => ({ tools: apps }),
+    });
+    sys.localize = (n) => n.en;
+    sys.search = {
+      query: async (q) => apps.filter((m) => m.id.startsWith(q)).map((m) => ({ type: 'app', data: { appId: m.id } })),
+    };
+    shell.launch = (id) => launched.push(id);
+    launcher.open();
+    const search = document.activeElement;
+    search.value = 'fi';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(launched).toEqual(['files']);
+  });
+});
+
 describe('unlock', () => {
   it('can be tried again after the check of the password failed', async () => {
     const { shell, sys } = setup();

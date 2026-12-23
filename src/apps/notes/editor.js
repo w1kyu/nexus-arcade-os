@@ -34,6 +34,7 @@ const PHRASES_DE = {
   replace: 'Ersetzen',
   'replace all': 'Alle ersetzen',
   close: 'Schließen',
+  'Note markdown editor': 'Markdown-Editor der Notiz',
 };
 
 const theme = EditorView.theme({
@@ -154,7 +155,7 @@ export function createNoteEditor({ text, locale, readOnly = false, getNoteTitles
             return false;
           },
         }),
-        EditorView.contentAttributes.of({ 'aria-label': 'Note markdown editor' }),
+        EditorView.contentAttributes.of((view) => ({ 'aria-label': view.state.phrase('Note markdown editor') })),
       ],
     }),
   });

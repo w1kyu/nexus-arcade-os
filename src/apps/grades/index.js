@@ -10,12 +10,17 @@ import './styles.css';
 /** @typedef {import('./model.js').DegreeProfile} DegreeProfile */
 /** @typedef {import('./model.js').PartialGrade} PartialGrade */
 
+/** The text key of a module status, for example `statusInProgress`. @param {string} status */
+const statusKey = (status) =>
+  `status${status === 'in_progress' ? 'InProgress' : status[0].toUpperCase() + status.slice(1)}`;
+
 /**
  * Terminal command handler: `grades [summary | list | whatif <target>]`.
  * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, io: import('../../kernel/types').TerminalIo) => Promise<number>>}
  */
 export const terminal = {
   async grades(ctx, io) {
+    const { t } = ctx.i18n;
     const modulesCol = /** @type {import('../../kernel/types').Collection<ModuleItem>} */ (
       ctx.storage.collection('modules')
     );
@@ -25,16 +30,21 @@ export const terminal = {
 
     const modules = await modulesCol.all();
     const profiles = await profilesCol.all();
-    const profile = profiles[0] || { name: 'Degree', requiredEcts: 180, scale: 'german', targetGrade: 2.0 };
+    const profile = profiles[0] || {
+      name: ctx.i18n.t('cli.degree'),
+      requiredEcts: 180,
+      scale: 'german',
+      targetGrade: 2.0,
+    };
     const stats = computeDegreeStats(modules);
 
     const sub = io.args[0] ?? 'summary';
 
     if (sub === 'summary') {
       io.out(`--- ${profile.name} ---\n`);
-      io.out(`Weighted Average: ${stats.average !== null ? stats.average.toFixed(2) : 'N/A'}\n`);
+      io.out(`${t('cli.average', { grade: stats.average !== null ? stats.average.toFixed(2) : '–' })}\n`);
       io.out(
-        `Passed ECTS: ${stats.passedEcts} / ${profile.requiredEcts} (${Math.round((stats.passedEcts / profile.requiredEcts) * 100)}%)\n`,
+        `${ctx.i18n.t('cli.passed', { passed: stats.passedEcts, required: profile.requiredEcts, percent: Math.round((stats.passedEcts / profile.requiredEcts) * 100) })}\n`,
       );
       return 0;
     }
@@ -46,12 +56,11 @@ export const terminal = {
         return 1;
       }
       const whatif = computeWhatIfTarget(modules, target, profile.requiredEcts, gradingScale(ctx).scale);
-      io.out(`Target Grade: ${target}\n`);
-      io.out(`Remaining ECTS: ${whatif.remainingEcts}\n`);
-      io.out(
-        `Needed Average in remaining modules: ${whatif.neededAverage !== null ? whatif.neededAverage.toFixed(2) : 'N/A'}\n`,
-      );
-      io.out(`Achievable: ${whatif.possible ? 'YES' : 'NO'}\n`);
+      io.out(`${ctx.i18n.t('cli.target', { grade: target })}\n`);
+      io.out(`${ctx.i18n.t('cli.remaining', { ects: whatif.remainingEcts })}\n`);
+      const needed = whatif.neededAverage !== null ? whatif.neededAverage.toFixed(2) : '–';
+      io.out(`${t('cli.needed', { grade: needed })}\n`);
+      io.out(`${t(whatif.possible ? 'cli.possible' : 'cli.impossible')}\n`);
       return 0;
     }
 
@@ -60,7 +69,9 @@ export const terminal = {
       return 1;
     }
     for (const m of modules) {
-      io.out(`[Sem ${m.semester}] ${m.name} (${m.ects} ECTS): ${m.grade !== null ? m.grade : '-'} (${m.status})\n`);
+      io.out(
+        `[Sem ${m.semester}] ${m.name} (${m.ects} ECTS): ${m.grade !== null ? m.grade : '-'} (${t(statusKey(m.status))})\n`,
+      );
     }
     return 0;
   },
@@ -296,13 +307,13 @@ export async function mount(container, ctx, args = {}) {
     for (const m of sortedModules) {
       const statusBadge = h('span', {
         class: `nx-grades-badge is-${m.status === 'passed' ? 'passed' : m.status === 'failed' ? 'failed' : m.status === 'in_progress' ? 'progress' : 'planned'}`,
-        text: t(`status${m.status === 'in_progress' ? 'InProgress' : m.status[0].toUpperCase() + m.status.slice(1)}`),
+        text: t(statusKey(m.status)),
       });
 
       const row = h(
         'tr',
         { class: 'nx-grades-module-row' },
-        h('td', { style: { fontWeight: '600' } }, `Sem. ${m.semester}`),
+        h('td', { style: { fontWeight: '600' } }, ctx.i18n.t('semesterShort', { semester: m.semester })),
         h(
           'td',
           {},

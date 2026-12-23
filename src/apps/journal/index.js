@@ -51,24 +51,26 @@ export const terminal = {
     if (sub === 'today') {
       const todayEntries = entries.filter((e) => e.date === today).sort(byNewest);
       if (!todayEntries.length) {
-        io.out(`No journal entry for today (${today}). Use 'journal mood <1-5>' or open the Journal app.\n`);
+        io.out(`${ctx.i18n.t('cli.noneToday', { date: today })}\n`);
         return 0;
       }
       for (const todayEntry of todayEntries) {
         const m = MOOD_META[todayEntry.mood];
-        io.out(`--- Journal: ${today} ${m.emoji} (${m.label.en}) ---\n`);
-        if (todayEntry.title) io.out(`Title: ${todayEntry.title}\n`);
-        io.out(`\n${todayEntry.content || '[Encrypted]'}\n`);
+        io.out(`--- ${ctx.i18n.t('appTitle')}: ${today} ${m.emoji} (${m.label[ctx.i18n.locale]}) ---\n`);
+        if (todayEntry.title) io.out(`${ctx.i18n.t('cli.title', { title: todayEntry.title })}\n`);
+        io.out(`\n${todayEntry.content || ctx.i18n.t('cli.encrypted')}\n`);
       }
       return 0;
     }
 
     if (sub === 'list') {
-      io.out(`--- Journal Entries (${entries.length}) ---\n`);
+      io.out(`${ctx.i18n.t('cli.entries', { count: entries.length })}\n`);
       const sorted = [...entries].sort(byNewest);
       for (const e of sorted.slice(0, 15)) {
         const m = MOOD_META[e.mood] || MOOD_META[3];
-        io.out(`• ${e.date} ${m.emoji} — ${e.title || 'Untitled'} (${countWords(e.content)} words)\n`);
+        io.out(
+          `• ${e.date} ${m.emoji} — ${e.title || ctx.i18n.t('untitled')} (${ctx.i18n.t('wordCount', { count: countWords(e.content) })})\n`,
+        );
       }
       return 0;
     }
@@ -82,20 +84,20 @@ export const terminal = {
       const lvl = /** @type {MoodLevel} */ (val);
       await recordMood(entriesCol, lvl);
       const m = MOOD_META[lvl];
-      io.out(`Recorded today's mood as ${m.emoji} ${m.label.en}!\n`);
+      io.out(`${ctx.i18n.t('cli.mood', { emoji: m.emoji, mood: m.label[ctx.i18n.locale] })}\n`);
       return 0;
     }
 
     if (sub === 'onthisday') {
       const past = findOnThisDay(entries);
       if (past.length === 0) {
-        io.out('No entries found from previous years on this day.\n');
+        io.out(`${ctx.i18n.t('cli.nonePast')}\n`);
         return 0;
       }
-      io.out(`--- On This Day (${past.length} entries) ---\n`);
+      io.out(`${ctx.i18n.t('cli.onThisDay', { count: past.length })}\n`);
       for (const e of past) {
         const m = MOOD_META[e.mood];
-        io.out(`• [${e.date}] ${m.emoji} ${e.title || 'Untitled'}\n`);
+        io.out(`• [${e.date}] ${m.emoji} ${e.title || ctx.i18n.t('untitled')}\n`);
       }
       return 0;
     }
@@ -650,7 +652,7 @@ export async function mount(root, ctx) {
               list.querySelector('[aria-current]')?.focus(); // the button is gone
             },
           },
-          `• ${past.date} (${pm.emoji}): ${past.title || 'Untitled'}`,
+          `• ${past.date} (${pm.emoji}): ${past.title || ctx.i18n.t('untitled')}`,
         );
       });
 
@@ -869,7 +871,7 @@ export async function mount(root, ctx) {
       h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
-        h('span', { style: { fontSize: '12px', fontWeight: '600' }, text: '30-Day Mood Timeline' }),
+        h('span', { style: { fontSize: '12px', fontWeight: '600' }, text: ctx.i18n.t('moodTimeline') }),
         h(
           'div',
           { style: { display: 'grid', gridTemplateColumns: 'repeat(15, 1fr)', gap: '4px' } },
@@ -881,7 +883,7 @@ export async function mount(root, ctx) {
                 borderRadius: '3px',
                 background: m ? m.color : 'var(--nx-bg-subtle, #212631)',
               },
-              title: `${item.date}: ${m ? `${m.emoji} (${m.label.en})` : 'No entry'}`,
+              title: `${item.date}: ${m ? `${m.emoji} (${m.label[ctx.i18n.locale]})` : ctx.i18n.t('noEntry')}`,
             });
           }),
         ),

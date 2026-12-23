@@ -94,5 +94,18 @@
   "closeGraph": "Close graph",
   "saveFailed": "Could not be saved",
   "conflictCopy": "This note was also changed in another window. That version is now the note “{name}”.",
-  "closeUnsaved": "The note could not be saved. Close anyway and lose the changes?"
+  "closeUnsaved": "The note could not be saved. Close anyway and lose the changes?",
+  "formatting": "Formatting",
+  "ai": {
+    "assistant": "AI Assistant",
+    "summarize": "Summarize Note",
+    "summarizing": "AI: Summarizing note...",
+    "continue": "Continue Writing",
+    "continuing": "AI: Continuing note...",
+    "grammar": "Fix Grammar (EN/DE)",
+    "checking": "AI: Checking grammar...",
+    "outline": "Generate Outline",
+    "outlining": "AI: Generating outline...",
+    "ask": "Ask AI Assistant..."
+  }
 }

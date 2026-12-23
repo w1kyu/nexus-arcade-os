@@ -43,5 +43,18 @@
   "copy": "Kopieren",
   "copied": "Kopiert (Zwischenablage leert sich in 30s)",
   "noEntriesYet": "Noch keine Zugangsdaten im Tresor. Erstelle deinen ersten Eintrag!",
-  "showPassword": "Passwort zeigen oder verbergen"
+  "showPassword": "Passwort zeigen oder verbergen",
+  "cli": {
+    "generated": "Erzeugt: {password} ({bits} Bit Entropie)",
+    "title": "--- Passwort-Tresor ---",
+    "count": "Einträge insgesamt:       {count}",
+    "encrypted": "„{title}“ ist verschlüsselt. Entsperre den Passwort-Tresor, um den Code zu sehen.",
+    "notFound": "Kein Eintrag mit TOTP-Schlüssel passt zu „{title}“",
+    "totp": "TOTP für {title}: {token} (noch {seconds} s)",
+    "masterSet": "Master-Passwort gesetzt: ja",
+    "masterMissing": "Master-Passwort gesetzt: nein"
+  },
+  "titleExample": "z. B. GitHub, Uni-Portal",
+  "userExample": "Benutzername oder E-Mail",
+  "totpExample": "Base32-Schlüssel (z. B. JBSWY3DPEHPK3PXP)"
 }

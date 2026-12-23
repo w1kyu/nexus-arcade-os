@@ -14,5 +14,9 @@
   "fromUnit": "Convert from unit",
   "fromValue": "Value to convert",
   "toUnit": "Convert to unit",
-  "toValue": "Converted value"
+  "toValue": "Converted value",
+  "cli": {
+    "badNumber": "Invalid number: \"{text}\"",
+    "noConversion": "Could not find conversion from \"{from}\" to \"{to}\"."
+  }
 }

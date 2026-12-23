@@ -800,13 +800,14 @@ function parseICSRule(raw, start) {
  * @param {ICSProperty[]} props
  * @param {string} calendarId
  * @param {ICSProblem[]} problems
+ * @param {string} untitled
  * @returns {{ event: CalendarEvent, recurrenceDate: string | null, isCancelled: boolean, extra: CalendarEvent[] } | null}
  *   null without a valid start; `extra` are the dates of RDATE
  */
-function buildICSEvent(props, calendarId, problems) {
+function buildICSEvent(props, calendarId, problems, untitled) {
   const find = (/** @type {string} */ name) => props.find((prop) => prop.name === name);
   const text = (/** @type {string} */ name) => unescapeICSText(find(name)?.value ?? '');
-  const title = text('SUMMARY') || 'Untitled Event';
+  const title = text('SUMMARY') || untitled;
   const report = (/** @type {ICSProblem['kind']} */ kind) => problems.push({ kind, name: title });
   /** @param {string} name */
   const datesOf = (name) =>
@@ -900,9 +901,10 @@ function buildICSEvent(props, calendarId, problems) {
  * @param {string} icsText
  * @param {string} [defaultCalendarId='personal']
  * @param {ICSProblem[]} [problems]  gets what was left out
+ * @param {string} [untitled]  the title of an event without one
  * @returns {CalendarEvent[]}
  */
-export function parseICS(icsText, defaultCalendarId = 'personal', problems = []) {
+export function parseICS(icsText, defaultCalendarId = 'personal', problems = [], untitled = 'Untitled') {
   // Unfold lines per RFC 5545 §3.1
   const lines = String(icsText ?? '')
     .replace(/\r?\n[ \t]/g, '')
@@ -922,7 +924,7 @@ export function parseICS(icsText, defaultCalendarId = 'personal', problems = [])
     const component = m[3].trim().toUpperCase();
     if (name === 'BEGIN' && component === 'VEVENT') props = [];
     else if (name === 'END' && component === 'VEVENT') {
-      const built = props && buildICSEvent(props, defaultCalendarId, problems);
+      const built = props && buildICSEvent(props, defaultCalendarId, problems, untitled);
       if (built) found.push(built);
       props = null;
     } else if (name === 'BEGIN' && component === 'VALARM') alarm = [];
@@ -1103,8 +1105,9 @@ export function serializeICS(events) {
  * Example: `"Lunch with Max tomorrow 12:30-13:30 @Mensa"` or `"Vorlesung morgen 14:00"`
  * @param {string} rawInput
  * @param {Date} [now]
+ * @param {string} [untitled]  the title when the text has only a time
  */
-export function parseEventQuickAdd(rawInput, now = new Date()) {
+export function parseEventQuickAdd(rawInput, now = new Date(), untitled = 'New event') {
   let working = String(rawInput ?? '').trim();
   let startDate = formatLocalDate(now);
   let startTime = '09:00';
@@ -1186,7 +1189,7 @@ export function parseEventQuickAdd(rawInput, now = new Date()) {
     working = working.replace(isoMatch[0], ' ');
   }
 
-  const title = working.replace(/\s+/g, ' ').trim() || 'New Event';
+  const title = working.replace(/\s+/g, ' ').trim() || untitled;
   return withValidEnd({
     title,
     startDate,

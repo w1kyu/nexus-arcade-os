@@ -10,12 +10,20 @@ import './styles.css';
 /** @typedef {import('./model.js').ExamItem} ExamItem */
 /** @typedef {import('./model.js').ExamTopic} ExamTopic */
 
+const STATUS_KEYS = {
+  ready: 'statusReady',
+  on_track: 'statusOnTrack',
+  needs_work: 'statusNeedsWork',
+  critical: 'statusCritical',
+};
+
 /**
  * Terminal command handler: `exams [list | countdown | plan <id>]`.
  * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, io: import('../../kernel/types').TerminalIo) => Promise<number>>}
  */
 export const terminal = {
   async exams(ctx, io) {
+    const { t } = ctx.i18n;
     const examsCol = /** @type {import('../../kernel/types').Collection<ExamItem>} */ (ctx.storage.collection('exams'));
     const exams = await examsCol.all();
     const sub = io.args[0] ?? 'countdown';
@@ -23,14 +31,20 @@ export const terminal = {
     if (sub === 'countdown' || sub === 'list') {
       exams.sort((a, b) => a.date.localeCompare(b.date));
       const upcoming = exams.filter((ex) => computeDaysRemaining(ex.date) >= 0).length;
-      io.out(`--- Exam Countdown (${upcoming} upcoming) ---\n`);
+      io.out(`${ctx.i18n.t('cli.title', { count: upcoming })}\n`);
       for (const ex of exams) {
         const days = computeDaysRemaining(ex.date);
         const { score, status } = computeReadinessScore(ex);
-        const daysText = days === 0 ? 'TODAY!' : days > 0 ? `in ${days} day(s)` : `${Math.abs(days)} days ago`;
-        io.out(
-          `• ${ex.moduleName} (${ex.type}): ${daysText} @ ${ex.time} in ${ex.room || 'TBD'} [Readiness: ${score}% - ${status}]\n`,
-        );
+        const line = {
+          name: ex.moduleName,
+          type: t(`type${ex.type[0].toUpperCase()}${ex.type.slice(1)}`),
+          when: days === 0 ? t('cli.today') : t(days > 0 ? 'cli.inDays' : 'cli.daysAgo', { count: Math.abs(days) }),
+          time: ex.time,
+          room: ex.room || t('cli.noRoom'),
+          score,
+          status: t(STATUS_KEYS[status]),
+        };
+        io.out(`${t('cli.line', line)}\n`);
       }
       return 0;
     }
@@ -41,11 +55,11 @@ export const terminal = {
         (e) => e.id.startsWith(idPrefix) || e.moduleName.toLowerCase().includes(idPrefix.toLowerCase()),
       );
       if (!target) {
-        io.err(`No exam matching "${idPrefix}"\n`);
+        io.err(`${ctx.i18n.t('cli.notFound', { query: idPrefix })}\n`);
         return 1;
       }
       const plan = generateStudyPlan(target);
-      io.out(`--- Study Plan for ${target.moduleName} ---\n`);
+      io.out(`${ctx.i18n.t('cli.plan', { name: target.moduleName })}\n`);
       for (const day of plan) {
         io.out(`[${day.date}]: ${day.topics.map((t) => t.title).join(', ')}\n`);
       }
@@ -182,14 +196,6 @@ export async function mount(container, ctx, args = {}) {
             : t('daysRemainingPassed');
 
       const { score, status } = computeReadinessScore(ex);
-      const statusKey =
-        status === 'ready'
-          ? 'statusReady'
-          : status === 'on_track'
-            ? 'statusOnTrack'
-            : status === 'needs_work'
-              ? 'statusNeedsWork'
-              : 'statusCritical';
 
       const card = h(
         'div',
@@ -198,7 +204,7 @@ export async function mount(container, ctx, args = {}) {
           'div',
           { class: 'nx-ex-countdown' },
           h('div', { class: 'nx-ex-days' }, daysText),
-          h('span', { class: `nx-grades-badge nx-ex-badge-${status}`, text: `${t(statusKey)} (${score}%)` }),
+          h('span', { class: `nx-grades-badge nx-ex-badge-${status}`, text: `${t(STATUS_KEYS[status])} (${score}%)` }),
         ),
         h(
           'div',

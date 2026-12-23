@@ -47,6 +47,8 @@
     "empty": "Zwischenablage ist leer.",
     "copied": "Eintrag in die Zwischenablage kopiert.",
     "notFound": "Eintrag nicht gefunden.",
-    "snippetCopied": "Textbaustein \"{title}\" eingefügt und kopiert."
+    "snippetCopied": "Textbaustein \"{title}\" eingefügt und kopiert.",
+    "title": "--- Verlauf der Zwischenablage ({count}) ---",
+    "system": "System"
   }
 }

@@ -28,12 +28,16 @@ export const terminal = {
     const sub = io.args[0] ?? 'list';
 
     if (sub === 'list') {
-      io.out(`--- Habits (${habits.length}) ---\n`);
+      io.out(`${ctx.i18n.t('cli.title', { count: habits.length })}\n`);
       for (const h of habits) {
         const { currentStreak, completionRate } = computeHabitStreaks(h, logs);
         const todayLog = logs.find((l) => l.habitId === h.id && l.date === today);
-        const status = todayLog?.completed ? '[DONE]' : todayLog?.isRestDay ? '[REST]' : '[TODO]';
-        io.out(`• ${status} ${h.name} — Streak: ${currentStreak}d (${completionRate}%)\n`);
+        const status = todayLog?.completed
+          ? ctx.i18n.t('cli.done')
+          : todayLog?.isRestDay
+            ? ctx.i18n.t('cli.rest')
+            : ctx.i18n.t('cli.todo');
+        io.out(`${ctx.i18n.t('cli.line', { status, name: h.name, streak: currentStreak, rate: completionRate })}\n`);
       }
       return 0;
     }
@@ -46,7 +50,7 @@ export const terminal = {
       }
       const target = habits.find((h) => h.name.toLowerCase().includes(query.toLowerCase()));
       if (!target) {
-        io.err(`No habit found matching "${query}"\n`);
+        io.err(`${ctx.i18n.t('cli.notFound', { query })}\n`);
         return 1;
       }
       const logId = `${target.id}:${today}`;
@@ -59,7 +63,7 @@ export const terminal = {
         isRestDay: false,
       });
       const { currentStreak } = computeHabitStreaks(target, await logsCol.all());
-      io.out(`Checked in "${target.name}"! Current streak: ${currentStreak} day(s) 🔥\n`);
+      io.out(`${ctx.i18n.t('cli.checked', { name: target.name, count: currentStreak })}\n`);
       return 0;
     }
 

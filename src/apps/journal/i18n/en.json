@@ -50,5 +50,17 @@
   "encryptFailed": "Some entries are not encrypted yet",
   "encryptFailedBody": "Nothing is lost. The Journal tries again the next time you unlock it.",
   "encrypting": "Encrypting your entries…",
-  "unlocking": "Decrypting your entries…"
+  "unlocking": "Decrypting your entries…",
+  "cli": {
+    "noneToday": "No journal entry for today ({date}). Use 'journal mood <1-5>' or open the Journal app.",
+    "title": "Title: {title}",
+    "encrypted": "[Encrypted]",
+    "entries": "--- Journal Entries ({count}) ---",
+    "mood": "Recorded today's mood as {emoji} {mood}!",
+    "nonePast": "No entries found from previous years on this day.",
+    "onThisDay": "--- On This Day ({count} entries) ---"
+  },
+  "untitled": "Untitled",
+  "moodTimeline": "30-Day Mood Timeline",
+  "noEntry": "No entry"
 }

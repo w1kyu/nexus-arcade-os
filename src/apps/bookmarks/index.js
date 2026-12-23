@@ -11,6 +11,12 @@ import './styles.css';
 /** @typedef {import('./model.js').BookmarkItem} BookmarkItem */
 
 /**
+ * The stored name of the first collection is always `Default`; the user sees it in their language.
+ * @param {{ i18n: { t: (key: string) => string } }} ctx @param {string} [name]
+ */
+const collectionName = (ctx, name) => (!name || name === 'Default' ? ctx.i18n.t('defaultCollection') : name);
+
+/**
  * Terminal command handler: `bookmarks [list | reading | add <url> <title>]`.
  * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, io: import('../../kernel/types').TerminalIo) => Promise<number>>}
  */
@@ -23,18 +29,18 @@ export const terminal = {
     const sub = io.args[0] ?? 'list';
 
     if (sub === 'list') {
-      io.out(`--- Bookmarks (${bookmarks.length}) ---\n`);
+      io.out(`${ctx.i18n.t('cli.title', { count: bookmarks.length })}\n`);
       for (const b of bookmarks) {
-        io.out(`• ${b.title || b.url} — ${b.url} [${b.collection || 'Default'}]\n`);
+        io.out(`• ${b.title || b.url} — ${b.url} [${collectionName(ctx, b.collection)}]\n`);
       }
       return 0;
     }
 
     if (sub === 'reading') {
       const reading = bookmarks.filter((b) => b.isReadingList);
-      io.out(`--- Reading List (${reading.length}) ---\n`);
+      io.out(`${ctx.i18n.t('cli.reading', { count: reading.length })}\n`);
       for (const b of reading) {
-        const status = b.isRead ? '[READ]' : '[UNREAD]';
+        const status = b.isRead ? ctx.i18n.t('cli.read') : ctx.i18n.t('cli.unread');
         io.out(`• ${status} ${b.title || b.url} — ${b.url}\n`);
       }
       return 0;
@@ -58,7 +64,7 @@ export const terminal = {
         createdAt: Date.now(),
         updatedAt: Date.now(),
       });
-      io.out(`Saved bookmark: "${title}" (${url})\n`);
+      io.out(`${ctx.i18n.t('cli.saved', { title, url })}\n`);
       return 0;
     }
 
@@ -204,7 +210,7 @@ export async function mount(root, ctx, args = {}) {
               render();
             },
           },
-          h('span', { text: c }),
+          h('span', { text: collectionName(ctx, c) }),
           h('span', {
             style: { fontSize: '11px', opacity: '0.7' },
             text: String(all.filter((b) => (b.collection || 'Default') === c).length),
@@ -309,7 +315,8 @@ export async function mount(root, ctx, args = {}) {
   function showBookmarkModal(existing) {
     let urlVal = existing?.url ?? '';
     let titleVal = existing?.title ?? '';
-    let colVal = existing?.collection ?? 'Default';
+    const defaultName = collectionName(ctx);
+    let colVal = collectionName(ctx, existing?.collection);
     let tagsVal = existing?.tags ? existing.tags.join(', ') : '';
     let readingVal = existing?.isReadingList ?? activeFilter === 'reading';
 
@@ -386,12 +393,13 @@ export async function mount(root, ctx, args = {}) {
           accept: async () => {
             if (!urlVal.trim()) return false;
             const id = existing?.id ?? crypto.randomUUID();
+            const name = colVal.trim();
             await col.put({
               ...existing,
               id,
               url: urlVal.trim(),
               title: titleVal.trim() || urlVal.trim(),
-              collection: colVal.trim() || 'Default',
+              collection: name && name !== defaultName ? name : 'Default',
               tags: tagsVal
                 .split(',')
                 .map((t) => t.trim())

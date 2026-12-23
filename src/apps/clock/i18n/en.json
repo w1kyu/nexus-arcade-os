@@ -22,5 +22,14 @@
   "timerDone": "The time is up.",
   "timerTea": "Tea",
   "lapsCopied": "Laps copied to the clipboard",
-  "city": "City"
+  "city": "City",
+  "cli": {
+    "world": "--- World Clock ({count} cities) ---",
+    "unknownCity": "Unknown city \"{city}\". Try: {cities}",
+    "meeting": "--- Meeting Planner ({cities}) ---",
+    "noOverlap": "No single hour has all {count} locations within 09:00 - 18:00.",
+    "ideal": "Ideal UTC hours: {hours}"
+  },
+  "lapTime": "Lap Time",
+  "totalTime": "Total Time"
 }

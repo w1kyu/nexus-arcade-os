@@ -43,5 +43,18 @@
   "copy": "Copy",
   "copied": "Copied (clipboard auto-clears in 30s)",
   "noEntriesYet": "No credentials in vault yet. Create your first entry!",
-  "showPassword": "Show or hide the password"
+  "showPassword": "Show or hide the password",
+  "cli": {
+    "generated": "Generated: {password} ({bits} bits entropy)",
+    "title": "--- Password Vault ---",
+    "count": "Total Credentials:   {count}",
+    "encrypted": "\"{title}\" is encrypted. Unlock the Password Vault app to see its code.",
+    "notFound": "No credential with TOTP secret matching \"{title}\"",
+    "totp": "TOTP for {title}: {token} ({seconds}s remaining)",
+    "masterSet": "Master Password Set: true",
+    "masterMissing": "Master Password Set: false"
+  },
+  "titleExample": "e.g. GitHub, University Portal",
+  "userExample": "username or email",
+  "totpExample": "Base32 secret (e.g. JBSWY3DPEHPK3PXP)"
 }

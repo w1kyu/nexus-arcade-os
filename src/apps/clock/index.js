@@ -15,10 +15,10 @@ export const terminal = {
 
     if (sub === 'world') {
       const now = new Date();
-      io.out(`--- World Clock (${DEFAULT_CITIES.length} cities) ---\n`);
+      io.out(`${ctx.i18n.t('cli.world', { count: DEFAULT_CITIES.length })}\n`);
       for (const c of DEFAULT_CITIES) {
-        const { timeStr, dateStr } = getCityTime(now, c.timeZone);
-        io.out(`• ${c.name} (${c.country}): ${timeStr} · ${dateStr}\n`);
+        const { timeStr, dateStr } = getCityTime(now, c.timeZone, ctx.i18n.locale);
+        io.out(`• ${c.name} (${c.country[ctx.i18n.locale]}): ${timeStr} · ${dateStr}\n`);
       }
       return 0;
     }
@@ -31,7 +31,9 @@ export const terminal = {
         for (const c of cities) names = names.replaceAll(c.name.toLowerCase(), '');
         const unknown = names.replaceAll(',', ' ').trim();
         if (unknown) {
-          io.err(`Unknown city "${unknown}". Try: ${DEFAULT_CITIES.map((c) => c.name).join(', ')}\n`);
+          io.err(
+            `${ctx.i18n.t('cli.unknownCity', { city: unknown, cities: DEFAULT_CITIES.map((c) => c.name).join(', ') })}\n`,
+          );
           return 1;
         }
       }
@@ -39,11 +41,11 @@ export const terminal = {
       const overlap = planMeetingOverlap(chosenTzs);
       const ideal = overlap.filter((o) => o.isIdeal);
 
-      io.out(`--- Meeting Planner (${cities.map((c) => c.name).join(', ')}) ---\n`);
+      io.out(`${ctx.i18n.t('cli.meeting', { cities: cities.map((c) => c.name).join(', ') })}\n`);
       if (ideal.length === 0) {
-        io.out(`No single hour has all ${cities.length} locations within 09:00 - 18:00.\n`);
+        io.out(`${ctx.i18n.t('cli.noOverlap', { count: cities.length })}\n`);
       } else {
-        io.out(`Ideal UTC hours: ${ideal.map((i) => `${i.utcHour}:00`).join(', ')}\n`);
+        io.out(`${ctx.i18n.t('cli.ideal', { hours: ideal.map((i) => `${i.utcHour}:00`).join(', ') })}\n`);
       }
       return 0;
     }
@@ -378,7 +380,7 @@ export async function mount(root, ctx, args = {}) {
     const exportBtn = button({
       label: ctx.i18n.t('exportLaps'),
       onClick: async () => {
-        await ctx.clipboard.writeText(exportLapsText(swLaps));
+        await ctx.clipboard.writeText(exportLapsText(swLaps, ctx.i18n));
         ctx.notify({ title: ctx.i18n.t('lapsCopied'), level: 'success' });
       },
     });

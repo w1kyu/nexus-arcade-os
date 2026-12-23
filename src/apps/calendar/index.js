@@ -165,8 +165,10 @@ export const terminal = {
         io.err('Usage: cal-events add <text>\n');
         return 1;
       }
-      const created = await addEvent(ctx, parseEventQuickAdd(raw));
-      io.out(`Added event: ${created.title} (${created.startDate} ${created.startTime})\n`);
+      const created = await addEvent(ctx, parseEventQuickAdd(raw, new Date(), ctx.i18n.t('newEvent')));
+      io.out(
+        `${ctx.i18n.t('cli.added', { title: created.title, date: created.startDate, time: created.startTime })}\n`,
+      );
       return 0;
     }
     if (sub !== 'agenda') {
@@ -179,11 +181,11 @@ export const terminal = {
     const nextMonth = formatLocalDate(addDays(new Date(), 30));
     const occs = expandEventsInRange(all, today, nextMonth);
     if (!occs.length) {
-      io.out('No upcoming events in the next 30 days.\n');
+      io.out(`${ctx.i18n.t('cli.none')}\n`);
       return 0;
     }
     for (const o of occs) {
-      const timeLabel = o.allDay ? 'all-day' : `${o.startTime}-${o.endTime}`;
+      const timeLabel = o.allDay ? ctx.i18n.t('cli.allDay') : `${o.startTime}-${o.endTime}`;
       io.out(`${o.startDate} [${timeLabel}] ${o.title}${o.location ? ` @ ${o.location}` : ''}\n`);
     }
     return 0;
@@ -852,7 +854,7 @@ export async function mount(container, ctx, args = {}) {
       const text = await ctx.fs.readText(path);
       /** @type {import('./model.js').ICSProblem[]} */
       const problems = [];
-      const imported = parseICS(text, 'personal', problems);
+      const imported = parseICS(text, 'personal', problems, t('untitledEvent'));
       if (!imported.length && !/^BEGIN:VCALENDAR/im.test(text)) throw new Error('Not a calendar file');
       for (const ev of imported) {
         const known = await eventsCol.get(ev.id);
@@ -1548,7 +1550,7 @@ export async function mount(container, ctx, args = {}) {
             h('span', { text: `${m} min` }),
             iconButton({
               icon: 'x',
-              label: 'Remove',
+              label: ctx.i18n.t('removeReminder'),
               onClick: () => {
                 reminders = reminders.filter((x) => x !== m);
                 renderRemindersList();
@@ -1618,7 +1620,7 @@ export async function mount(container, ctx, args = {}) {
         recurrence = until ? { ...rule, until } : count ? { ...rule, count } : rule;
       }
       const input = withValidEnd({
-        title: titleInput.value.trim() || 'Untitled',
+        title: titleInput.value.trim() || ctx.i18n.t('untitledEvent'),
         calendarId: calSelect.value,
         allDay: allDayCheck.checked,
         startDate: startDateInput.value || occ.startDate,

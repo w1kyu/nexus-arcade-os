@@ -60,5 +60,14 @@
   "statsJournal": "Recent Session Journal",
   "phaseDoneTitle": "Focus phase complete",
   "phaseDoneBody": "Switched to {phase}.",
-  "openFocus": "Open Focus"
+  "openFocus": "Open Focus",
+  "cli": {
+    "started": "Launched Focus timer.",
+    "today": "Today: {minutes} / {goal} min ({percent}%)",
+    "sessions": "Total sessions: {count} ({minutes} min)",
+    "streak": {
+      "one": "Longest streak: {count} day",
+      "other": "Longest streak: {count} days"
+    }
+  }
 }

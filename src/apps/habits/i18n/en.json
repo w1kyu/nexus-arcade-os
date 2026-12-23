@@ -38,5 +38,17 @@
   "openApp": "Open Habits",
   "noActivity": "No activity",
   "unitPlaceholder": "e.g. min, glasses, pages",
-  "reminderBody": "Time for your habit"
+  "reminderBody": "Time for your habit",
+  "cli": {
+    "title": "--- Habits ({count}) ---",
+    "done": "[DONE]",
+    "rest": "[REST]",
+    "todo": "[TODO]",
+    "line": "• {status} {name} — Streak: {streak}d ({rate}%)",
+    "notFound": "No habit found matching \"{query}\"",
+    "checked": {
+      "one": "Checked in \"{name}\"! Current streak: {count} day 🔥",
+      "other": "Checked in \"{name}\"! Current streak: {count} days 🔥"
+    }
+  }
 }

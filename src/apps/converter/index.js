@@ -22,7 +22,7 @@ export const terminal = {
     const to = args[3];
 
     if (isNaN(val)) {
-      io.err(`Invalid number: "${args[0]}"\n`);
+      io.err(`${ctx.i18n.t('cli.badNumber', { text: args[0] })}\n`);
       return 1;
     }
 
@@ -43,7 +43,7 @@ export const terminal = {
     }
 
     if (!foundCat) {
-      io.err(`Could not find conversion from "${from}" to "${to}".\n`);
+      io.err(`${ctx.i18n.t('cli.noConversion', { from, to })}\n`);
       return 1;
     }
 

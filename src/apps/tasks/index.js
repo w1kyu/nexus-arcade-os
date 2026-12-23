@@ -85,9 +85,9 @@ export const terminal = {
       const projects = /** @type {TaskProject[]} */ (await ctx.storage.collection('projects').all());
       const item = taskFromQuickAdd(parsed, projects);
       await putTask(ctx, item);
-      io.out(`Added: ${item.title} (${item.id.slice(0, 6)})\n`);
+      io.out(`${ctx.i18n.t('cli.added', { title: item.title, id: item.id.slice(0, 6) })}\n`);
       if (parsed.projectHint && item.projectId === 'inbox')
-        io.out(`No project "${parsed.projectHint}": the task is in the Inbox.\n`);
+        io.out(`${ctx.i18n.t('cli.noProject', { project: parsed.projectHint })}\n`);
       return 0;
     }
     if (sub === 'done') {
@@ -98,13 +98,15 @@ export const terminal = {
       }
       const matches = (await tasksCol.all()).filter((t) => !t.completed && t.id.startsWith(prefix));
       if (matches.length !== 1) {
-        io.err(`${matches.length ? 'More than one' : 'No'} open task matching "${prefix}"\n`);
+        io.err(`${ctx.i18n.t(matches.length ? 'cli.ambiguous' : 'cli.notFound', { prefix })}\n`);
         return 1;
       }
       const next = completeTask(matches[0]);
       await putTask(ctx, matches[0]);
       if (next) await putTask(ctx, next);
-      io.out(`Completed: ${matches[0].title}${next ? ` (next: ${next.dueDate})` : ''}\n`);
+      io.out(
+        `${ctx.i18n.t('cli.completed', { title: matches[0].title })}${next ? ` ${ctx.i18n.t('cli.next', { date: next.dueDate })}` : ''}\n`,
+      );
       return 0;
     }
     if (sub !== 'list') {
@@ -1203,7 +1205,7 @@ export async function mount(container, ctx, args = {}) {
         'div',
         { class: 'nx-tasks-detail-head' },
         titleInput,
-        iconButton({ icon: 'x', label: 'Close', onClick: () => selectTask(null) }),
+        iconButton({ icon: 'x', label: ctx.i18n.t('closeDetails'), onClick: () => selectTask(null) }),
       ),
       h(
         'div',
@@ -1247,7 +1249,7 @@ export async function mount(container, ctx, args = {}) {
             h('span', { text: sub.title }),
             iconButton({
               icon: 'x',
-              label: 'Remove',
+              label: ctx.i18n.t('removeSubtask'),
               onClick: async () => {
                 item.subtasks = item.subtasks.filter((s) => s.id !== sub.id);
                 await saveTask(item);

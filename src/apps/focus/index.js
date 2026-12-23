@@ -31,7 +31,7 @@ export const terminal = {
     const sub = io.args[0] ?? 'stats';
     if (sub === 'start') {
       await commands['focus.start'](ctx);
-      io.out('Launched Focus timer.\n');
+      io.out(`${ctx.i18n.t('cli.started')}\n`);
       return 0;
     }
     if (sub !== 'stats') {
@@ -41,9 +41,11 @@ export const terminal = {
     const all = await sessionsCol.all();
     const goal = Number(ctx.settings.get('dailyGoalMinutes')) || 240;
     const stats = computeFocusStats(all, goal);
-    io.out(`Today: ${stats.todayMinutes} / ${goal} min (${Math.round(stats.dailyGoalProgress * 100)}%)\n`);
-    io.out(`Total sessions: ${stats.totalSessions} (${stats.totalMinutes} min)\n`);
-    io.out(`Longest streak: ${stats.longestStreakDays} day(s)\n`);
+    io.out(
+      `${ctx.i18n.t('cli.today', { minutes: stats.todayMinutes, goal, percent: Math.round(stats.dailyGoalProgress * 100) })}\n`,
+    );
+    io.out(`${ctx.i18n.t('cli.sessions', { count: stats.totalSessions, minutes: stats.totalMinutes })}\n`);
+    io.out(`${ctx.i18n.t('cli.streak', { count: stats.longestStreakDays })}\n`);
     return 0;
   },
 };
@@ -868,7 +870,7 @@ export async function mount(container, ctx, args = {}) {
             h(
               'div',
               { class: 'nx-focus-row' },
-              h('span', { text: tk.taskTitle }),
+              h('span', { text: tk.taskTitle || t('noTask') }),
               h('strong', { text: `${tk.minutes} min (${tk.sessions})` }),
             ),
           ),

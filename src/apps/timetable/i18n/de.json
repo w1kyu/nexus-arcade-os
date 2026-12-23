@@ -82,5 +82,12 @@
     "rose": "Rosa",
     "blue": "Blau",
     "orange": "Orange"
+  },
+  "cli": {
+    "none": "Jetzt läuft kein Kurs, und heute kommt keiner mehr.",
+    "noneToday": "Heute keine Kurse!",
+    "now": "Jetzt: {name} ({startTime}-{endTime}), Raum: {room}",
+    "next": "Danach: {name} ({startTime}-{endTime}), Raum: {room} [in {minutes} min]",
+    "noRoom": "offen"
   }
 }

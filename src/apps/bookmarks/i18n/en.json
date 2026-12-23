@@ -26,5 +26,13 @@
   "titlePlaceholder": "Page title",
   "collectionPlaceholder": "e.g. Study, Dev, Reading",
   "importPlaceholder": "Paste the content of a bookmarks HTML file here",
-  "imported": "{count} bookmarks imported. Already there: {skipped}."
+  "imported": "{count} bookmarks imported. Already there: {skipped}.",
+  "cli": {
+    "title": "--- Bookmarks ({count}) ---",
+    "reading": "--- Reading List ({count}) ---",
+    "read": "[READ]",
+    "unread": "[UNREAD]",
+    "saved": "Saved bookmark: \"{title}\" ({url})"
+  },
+  "defaultCollection": "Default"
 }

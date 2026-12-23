@@ -82,5 +82,12 @@
     "rose": "Rose",
     "blue": "Blue",
     "orange": "Orange"
+  },
+  "cli": {
+    "none": "No courses scheduled right now or upcoming today.",
+    "noneToday": "No courses today!",
+    "now": "Now: {name} ({startTime}-{endTime}) in {room}",
+    "next": "Next: {name} ({startTime}-{endTime}) in {room} [in {minutes}m]",
+    "noRoom": "TBD"
   }
 }

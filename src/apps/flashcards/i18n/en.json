@@ -60,5 +60,11 @@
   "frontPlaceholder": "Question, or a cloze such as {{c1::answer}}",
   "backPlaceholder": "Answer (Markdown & Math)",
   "importedAnki": "Imported {count} cards from Anki.",
-  "importFailed": "Anki import failed"
+  "importFailed": "Anki import failed",
+  "cli": {
+    "title": "--- Flashcards Decks ({count}) ---",
+    "line": "• {name}: {due} Due, {learning} Learn, {fresh} New ({total} total)",
+    "started": "Started study session in Flashcards window."
+  },
+  "deckExample": "Computer Science"
 }

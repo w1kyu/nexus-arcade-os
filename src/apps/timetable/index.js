@@ -58,27 +58,29 @@ async function writeTimetableSnapshot(ctx, courses) {
 
 const withRoom = (/** @type {Course} */ c) => (c.room ? `${c.name} (${c.room})` : c.name);
 
+/** The text key of a course type, for example `typeLecture`. @param {string} type */
+const typeKey = (type) => `type${type[0].toUpperCase()}${type.slice(1)}`;
+
 /**
  * Terminal command handler: `timetable [next | today | list]`.
  * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, io: import('../../kernel/types').TerminalIo) => Promise<number>>}
  */
 export const terminal = {
   async timetable(ctx, io) {
+    const { t } = ctx.i18n;
     const courses = await activeCourses(ctx);
     const sub = io.args[0] ?? 'next';
 
     if (sub === 'next') {
       const { current, next, minutesToNext } = computeNowAndNext(courses, new Date(), weekTypeFor(ctx));
       if (current) {
-        io.out(`Now: ${current.name} (${current.startTime}-${current.endTime}) in ${current.room || 'TBD'}\n`);
+        io.out(`${t('cli.now', { ...current, room: current.room || t('cli.noRoom') })}\n`);
       }
       if (next) {
-        io.out(
-          `Next: ${next.name} (${next.startTime}-${next.endTime}) in ${next.room || 'TBD'} [in ${minutesToNext}m]\n`,
-        );
+        io.out(`${t('cli.next', { ...next, room: next.room || t('cli.noRoom'), minutes: minutesToNext })}\n`);
       }
       if (!current && !next) {
-        io.out('No courses scheduled right now or upcoming today.\n');
+        io.out(`${ctx.i18n.t('cli.none')}\n`);
       }
       return 0;
     }
@@ -89,11 +91,11 @@ export const terminal = {
         .filter((c) => c.dayOfWeek === dow && isCourseActiveThisWeek(c, weekTypeFor(ctx)))
         .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
       if (!todayCourses.length) {
-        io.out('No courses today!\n');
+        io.out(`${ctx.i18n.t('cli.noneToday')}\n`);
         return 0;
       }
       for (const c of todayCourses) {
-        io.out(`[${c.startTime}-${c.endTime}] ${c.name} (${c.type}) @ ${c.room || 'TBD'}\n`);
+        io.out(`[${c.startTime}-${c.endTime}] ${c.name} (${t(typeKey(c.type))}) @ ${c.room || t('cli.noRoom')}\n`);
       }
       return 0;
     }
@@ -103,7 +105,8 @@ export const terminal = {
       return 1;
     }
     for (const c of courses) {
-      io.out(`[Day ${c.dayOfWeek} ${c.startTime}-${c.endTime}] ${c.name} - ${c.lecturer || 'N/A'}\n`);
+      const day = t(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][c.dayOfWeek]);
+      io.out(`[${day} ${c.startTime}-${c.endTime}] ${c.name}${c.lecturer ? ` - ${c.lecturer}` : ''}\n`);
     }
     return 0;
   },
@@ -508,7 +511,7 @@ export async function mount(container, ctx, args = {}) {
     const body = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } });
 
     body.append(
-      h('div', {}, h('strong', { text: `${course.name} (${course.code || course.type})` })),
+      h('div', {}, h('strong', { text: `${course.name} (${course.code || t(typeKey(course.type))})` })),
       h(
         'div',
         { style: { fontSize: '12px', opacity: '0.85' } },
@@ -694,7 +697,7 @@ export async function mount(container, ctx, args = {}) {
 
     const typeSelect = h('select', { class: 'nx-select' });
     for (const ct of COURSE_TYPES) {
-      const opt = h('option', { value: ct, text: t(`type${ct[0].toUpperCase()}${ct.slice(1)}`) });
+      const opt = h('option', { value: ct, text: t(typeKey(ct)) });
       if (existing?.type === ct) opt.selected = true;
       typeSelect.append(opt);
     }

@@ -31,16 +31,16 @@ export const terminal = {
       }
       const pass = generatePassword({ length: len });
       const ent = estimateEntropy(pass);
-      io.out(`Generated: ${pass} (${ent} bits entropy)\n`);
+      io.out(`${ctx.i18n.t('cli.generated', { password: pass, bits: ent })}\n`);
       return 0;
     }
 
     if (sub === 'status') {
       const sec = await configCol.get('master');
       const all = await credsCol.all();
-      io.out(`--- Password Vault ---\n`);
-      io.out(`Master Password Set: ${Boolean(sec?.passwordHash)}\n`);
-      io.out(`Total Credentials:   ${all.length}\n`);
+      io.out(`${ctx.i18n.t('cli.title')}\n`);
+      io.out(`${ctx.i18n.t(sec?.passwordHash ? 'cli.masterSet' : 'cli.masterMissing')}\n`);
+      io.out(`${ctx.i18n.t('cli.count', { count: all.length })}\n`);
       return 0;
     }
 
@@ -53,16 +53,16 @@ export const terminal = {
       const all = await credsCol.all();
       const target = all.find((e) => e.title.toLowerCase().includes(title.toLowerCase()));
       if (target?.isEncrypted) {
-        io.err(`"${target.title}" is encrypted. Unlock the Password Vault app to see its code.\n`);
+        io.err(`${ctx.i18n.t('cli.encrypted', { title: target.title })}\n`);
         return 1;
       }
       if (!target || !target.totpSecret) {
-        io.err(`No credential with TOTP secret matching "${title}"\n`);
+        io.err(`${ctx.i18n.t('cli.notFound', { title })}\n`);
         return 1;
       }
       const token = await generateTotp(target.totpSecret);
       const rem = getTotpRemainingSeconds();
-      io.out(`TOTP for ${target.title}: ${token} (${rem}s remaining)\n`);
+      io.out(`${ctx.i18n.t('cli.totp', { title: target.title, token, seconds: rem })}\n`);
       return 0;
     }
 
@@ -587,13 +587,13 @@ export async function mount(root, ctx, args = {}) {
       type: 'text',
       class: 'nx-input',
       value: titleVal,
-      placeholder: 'e.g. GitHub, University Portal',
+      placeholder: ctx.i18n.t('titleExample'),
     });
     tIn.addEventListener('input', (e) => {
       titleVal = /** @type {HTMLInputElement} */ (e.target).value;
     });
 
-    const uIn = h('input', { type: 'text', class: 'nx-input', value: userVal, placeholder: 'username or email' });
+    const uIn = h('input', { type: 'text', class: 'nx-input', value: userVal, placeholder: ctx.i18n.t('userExample') });
     uIn.addEventListener('input', (e) => {
       userVal = /** @type {HTMLInputElement} */ (e.target).value;
     });
@@ -627,7 +627,7 @@ export async function mount(root, ctx, args = {}) {
       type: 'text',
       class: 'nx-input',
       value: totpVal,
-      placeholder: 'Base32 secret (e.g. JBSWY3DPEHPK3PXP)',
+      placeholder: ctx.i18n.t('totpExample'),
     });
     totpIn.addEventListener('input', (e) => {
       totpVal = /** @type {HTMLInputElement} */ (e.target).value;

@@ -48,5 +48,16 @@
   "noModulesYet": "Noch keine Module erfasst. Füge dein erstes Modul hinzu!",
   "ectsCounted": "{ects} ECTS gewertet",
   "namePlaceholder": "z. B. Softwaretechnik",
-  "codePlaceholder": "z. B. IN301"
+  "codePlaceholder": "z. B. IN301",
+  "cli": {
+    "degree": "Studium",
+    "passed": "Bestandene ECTS: {passed} / {required} ({percent} %)",
+    "target": "Zielnote: {grade}",
+    "remaining": "Offene ECTS: {ects}",
+    "average": "Gewichteter Durchschnitt: {grade}",
+    "needed": "Nötiger Durchschnitt in den offenen Modulen: {grade}",
+    "possible": "Erreichbar: JA",
+    "impossible": "Erreichbar: NEIN"
+  },
+  "semesterShort": "Sem. {semester}"
 }

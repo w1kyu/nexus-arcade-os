@@ -6,19 +6,29 @@
  * @typedef {object} WorldCity
  * @property {string} id
  * @property {string} name
- * @property {string} country
+ * @property {{ en: string, de: string }} country
  * @property {string} timeZone
  */
 
 export const DEFAULT_CITIES = /** @type {WorldCity[]} */ ([
-  { id: 'berlin', name: 'Berlin', country: 'Germany', timeZone: 'Europe/Berlin' },
-  { id: 'london', name: 'London', country: 'United Kingdom', timeZone: 'Europe/London' },
-  { id: 'new_york', name: 'New York', country: 'United States', timeZone: 'America/New_York' },
-  { id: 'san_francisco', name: 'San Francisco', country: 'United States', timeZone: 'America/Los_Angeles' },
-  { id: 'tokyo', name: 'Tokyo', country: 'Japan', timeZone: 'Asia/Tokyo' },
-  { id: 'sydney', name: 'Sydney', country: 'Australia', timeZone: 'Australia/Sydney' },
-  { id: 'dubai', name: 'Dubai', country: 'UAE', timeZone: 'Asia/Dubai' },
-  { id: 'singapore', name: 'Singapore', country: 'Singapore', timeZone: 'Asia/Singapore' },
+  { id: 'berlin', name: 'Berlin', country: { en: 'Germany', de: 'Deutschland' }, timeZone: 'Europe/Berlin' },
+  {
+    id: 'london',
+    name: 'London',
+    country: { en: 'United Kingdom', de: 'Vereinigtes Königreich' },
+    timeZone: 'Europe/London',
+  },
+  { id: 'new_york', name: 'New York', country: { en: 'United States', de: 'USA' }, timeZone: 'America/New_York' },
+  {
+    id: 'san_francisco',
+    name: 'San Francisco',
+    country: { en: 'United States', de: 'USA' },
+    timeZone: 'America/Los_Angeles',
+  },
+  { id: 'tokyo', name: 'Tokyo', country: { en: 'Japan', de: 'Japan' }, timeZone: 'Asia/Tokyo' },
+  { id: 'sydney', name: 'Sydney', country: { en: 'Australia', de: 'Australien' }, timeZone: 'Australia/Sydney' },
+  { id: 'dubai', name: 'Dubai', country: { en: 'UAE', de: 'VAE' }, timeZone: 'Asia/Dubai' },
+  { id: 'singapore', name: 'Singapore', country: { en: 'Singapore', de: 'Singapur' }, timeZone: 'Asia/Singapore' },
 ]);
 
 /**
@@ -121,12 +131,15 @@ export function formatStopwatchTime(ms) {
 /**
  * Exports stopwatch laps to formatted text.
  * @param {Array<{ lapIndex: number, lapTimeMs: number, overallTimeMs: number }>} laps
+ * @param {{ t: (key: string) => string }} i18n
  * @returns {string}
  */
-export function exportLapsText(laps) {
-  const lines = ['# Lap,Lap Time,Total Time'];
+export function exportLapsText(laps, { t }) {
+  const lines = [`# ${t('lap')},${t('lapTime')},${t('totalTime')}`];
   for (const lap of laps) {
-    lines.push(`Lap ${lap.lapIndex},${formatStopwatchTime(lap.lapTimeMs)},${formatStopwatchTime(lap.overallTimeMs)}`);
+    lines.push(
+      `${t('lap')} ${lap.lapIndex},${formatStopwatchTime(lap.lapTimeMs)},${formatStopwatchTime(lap.overallTimeMs)}`,
+    );
   }
   return lines.join('\n');
 }

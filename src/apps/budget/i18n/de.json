@@ -66,5 +66,17 @@
   "categoryOther": "Sonstiges",
   "paidBy": "{person} hat bezahlt",
   "allSettled": "Alles ausgeglichen!",
-  "csvImported": "Importierte Buchungen: {count} · Schon vorhanden: {skipped}"
+  "csvImported": "Importierte Buchungen: {count} · Schon vorhanden: {skipped}",
+  "cli": {
+    "overview": "--- Finanzübersicht ---",
+    "netWorth": "Gesamtvermögen: {amount}",
+    "summary": "--- Übersicht für {month} ---",
+    "income": "Einnahmen: +{amount}",
+    "expenses": "Ausgaben:  -{amount}",
+    "balance": "Saldo:      {amount}",
+    "byCategory": "Nach Kategorie:",
+    "noAccount": "Es gibt noch kein Konto. Lege zuerst in der Budget-App ein Konto an.",
+    "added": "Ausgabe gespeichert: {amount} ({category})."
+  },
+  "uncategorized": "Ohne Kategorie"
 }

@@ -45,10 +45,10 @@ export const terminal = {
         io.out(`${ctx.i18n.t('terminal.empty')}\n`);
         return 0;
       }
-      io.out(`--- Clipboard History (${history.length}) ---\n`);
+      io.out(`${ctx.i18n.t('terminal.title', { count: history.length })}\n`);
       history.slice(0, 20).forEach((entry, i) => {
         const preview = formatClipPreview(entry.text, 60);
-        io.out(`[${i + 1}] (${entry.app || 'system'}) ${preview}\n`);
+        io.out(`[${i + 1}] (${entry.app || ctx.i18n.t('terminal.system')}) ${preview}\n`);
       });
       return 0;
     }
@@ -317,7 +317,7 @@ export async function mount(root, ctx, args) {
             h(
               'div',
               { class: 'nx-cb-badge-group' },
-              h('span', { class: 'nx-cb-badge' }, item.app || 'system'),
+              h('span', { class: 'nx-cb-badge' }, item.app || ctx.i18n.t('terminal.system')),
               isPinned
                 ? h('span', { class: 'nx-cb-badge nx-cb-badge-pinned' }, icon('bookmark', 11), t('tabs.pinned'))
                 : null,
@@ -400,7 +400,7 @@ export async function mount(root, ctx, args) {
             h(
               'div',
               { class: 'nx-cb-badge-group' },
-              h('span', { class: 'nx-cb-badge' }, item.app || 'system'),
+              h('span', { class: 'nx-cb-badge' }, item.app || ctx.i18n.t('terminal.system')),
               h('span', { class: 'nx-cb-badge nx-cb-badge-pinned' }, icon('bookmark', 11), t('tabs.pinned')),
             ),
             h('span', { class: 'nx-cb-time' }, ago(item.pinnedAt || item.at)),

@@ -40,5 +40,8 @@
   "complexRoots": "Komplexe Lösungen: {re} ± {im}i",
   "roots": "Lösungen: x1 = {x1}, x2 = {x2}",
   "row": "Zeile",
-  "equation": "Gleichung"
+  "equation": "Gleichung",
+  "cli": {
+    "failed": "Konnte nicht berechnet werden: „{expr}“"
+  }
 }

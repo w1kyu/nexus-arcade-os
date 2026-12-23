@@ -23,6 +23,13 @@ import './styles.css';
 /** @typedef {import('./model.js').CategoryBudget} CategoryBudget */
 
 /**
+ * An expense without a category is stored with one of two fixed names; the user sees them in their language.
+ * @param {{ i18n: { t: (key: string) => string } }} ctx @param {string} name
+ */
+const categoryName = (ctx, name) =>
+  name === 'Uncategorized' ? ctx.i18n.t('uncategorized') : name === 'Other' ? ctx.i18n.t('categoryOther') : name;
+
+/**
  * Terminal command handler: `budget [balance | summary | add <amount> <category>]`.
  * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, io: import('../../kernel/types').TerminalIo) => Promise<number>>}
  */
@@ -38,10 +45,12 @@ export const terminal = {
 
     if (sub === 'balance') {
       const { balances, netWorth } = computeAccountBalances(accounts, transactions);
-      io.out(`--- Financial Overview ---\n`);
-      io.out(`Net Worth: ${formatCurrency(netWorth)}\n\n`);
+      io.out(`${ctx.i18n.t('cli.overview')}\n`);
+      io.out(`${ctx.i18n.t('cli.netWorth', { amount: formatCurrency(netWorth) })}\n\n`);
       for (const a of accounts) {
-        io.out(`• ${a.name} (${a.type}): ${formatCurrency(balances[a.id] || 0, a.currency)}\n`);
+        io.out(
+          `• ${a.name} (${ctx.i18n.t(`type${a.type[0].toUpperCase()}${a.type.slice(1)}`)}): ${formatCurrency(balances[a.id] || 0, a.currency)}\n`,
+        );
       }
       return 0;
     }
@@ -49,13 +58,13 @@ export const terminal = {
     if (sub === 'summary') {
       const curMonth = formatLocalDate().slice(0, 7);
       const { totalIncome, totalExpenses, netBalance, byCategory } = computeMonthlySpending(transactions, curMonth);
-      io.out(`--- Summary for ${curMonth} ---\n`);
-      io.out(`Income:   +${formatCurrency(totalIncome)}\n`);
-      io.out(`Expenses: -${formatCurrency(totalExpenses)}\n`);
-      io.out(`Balance:   ${formatCurrency(netBalance)}\n\n`);
-      io.out(`By Category:\n`);
+      io.out(`${ctx.i18n.t('cli.summary', { month: curMonth })}\n`);
+      io.out(`${ctx.i18n.t('cli.income', { amount: formatCurrency(totalIncome) })}\n`);
+      io.out(`${ctx.i18n.t('cli.expenses', { amount: formatCurrency(totalExpenses) })}\n`);
+      io.out(`${ctx.i18n.t('cli.balance', { amount: formatCurrency(netBalance) })}\n\n`);
+      io.out(`${ctx.i18n.t('cli.byCategory')}\n`);
       for (const [cat, spent] of Object.entries(byCategory)) {
-        io.out(`  - ${cat}: ${formatCurrency(spent)}\n`);
+        io.out(`  - ${categoryName(ctx, cat)}: ${formatCurrency(spent)}\n`);
       }
       return 0;
     }
@@ -69,7 +78,7 @@ export const terminal = {
       }
       const primaryAcc = accounts[0];
       if (!primaryAcc) {
-        io.err('No account created yet. Open Budget app to create an account first.\n');
+        io.err(`${ctx.i18n.t('cli.noAccount')}\n`);
         return 1;
       }
       const today = formatLocalDate();
@@ -82,7 +91,8 @@ export const terminal = {
         date: today,
         createdAt: Date.now(),
       });
-      io.out(`Recorded expense of ${formatCurrency(amount)} in ${category}.\n`);
+      const spent = { amount: formatCurrency(amount), category: categoryName(ctx, category) };
+      io.out(`${ctx.i18n.t('cli.added', spent)}\n`);
       return 0;
     }
 
@@ -373,7 +383,7 @@ export async function mount(root, ctx, args = {}) {
         'tr',
         {},
         h('td', { text: t.date }),
-        h('td', { text: t.category }),
+        h('td', { text: categoryName(ctx, t.category) }),
         h('td', { text: t.note || acc?.name || '' }),
         h('td', { class: amountClass, text: `${sign}${formatCurrency(t.amount)}` }),
         h(
@@ -565,7 +575,7 @@ export async function mount(root, ctx, args = {}) {
         h(
           'div',
           { style: { display: 'flex', justifyContent: 'space-between', fontSize: '12px' } },
-          h('span', { text: cat }),
+          h('span', { text: categoryName(ctx, cat) }),
           h('span', { style: { fontWeight: '600' }, text: `${formatCurrency(amount)} (${pct}%)` }),
         ),
         h(

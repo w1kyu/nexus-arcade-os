@@ -48,5 +48,16 @@
   "noModulesYet": "No modules entered yet. Add your first course!",
   "ectsCounted": "{ects} ECTS counted",
   "namePlaceholder": "e.g. Software Engineering",
-  "codePlaceholder": "e.g. CS301"
+  "codePlaceholder": "e.g. CS301",
+  "cli": {
+    "degree": "Degree",
+    "passed": "Passed ECTS: {passed} / {required} ({percent}%)",
+    "target": "Target Grade: {grade}",
+    "remaining": "Remaining ECTS: {ects}",
+    "average": "Weighted Average: {grade}",
+    "needed": "Needed Average in remaining modules: {grade}",
+    "possible": "Achievable: YES",
+    "impossible": "Achievable: NO"
+  },
+  "semesterShort": "Sem. {semester}"
 }

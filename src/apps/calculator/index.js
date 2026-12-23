@@ -28,7 +28,7 @@ export const terminal = {
     }
     const val = evaluate(expr);
     if (val === null) {
-      io.err(`Could not evaluate: "${expr}"\n`);
+      io.err(`${ctx.i18n.t('cli.failed', { expr })}\n`);
       return 1;
     }
     io.out(`${formatResult(val, (n) => String(n))}\n`);

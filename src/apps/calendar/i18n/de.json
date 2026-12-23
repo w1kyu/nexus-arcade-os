@@ -71,5 +71,12 @@
   "previousMonth": "Vorheriger Monat",
   "nextMonth": "Nächster Monat",
   "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
-  "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format."
+  "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format.",
+  "cli": {
+    "added": "Termin angelegt: {title} ({date} {time})",
+    "none": "Keine Termine in den nächsten 30 Tagen.",
+    "allDay": "ganztägig"
+  },
+  "removeReminder": "Erinnerung entfernen",
+  "untitledEvent": "Ohne Titel"
 }

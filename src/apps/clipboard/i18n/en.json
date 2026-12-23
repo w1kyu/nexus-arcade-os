@@ -47,6 +47,8 @@
     "empty": "Clipboard history is empty.",
     "copied": "Copied clip to clipboard.",
     "notFound": "Item not found.",
-    "snippetCopied": "Expanded and copied snippet \"{title}\"."
+    "snippetCopied": "Expanded and copied snippet \"{title}\".",
+    "title": "--- Clipboard History ({count}) ---",
+    "system": "system"
   }
 }

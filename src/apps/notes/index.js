@@ -1247,7 +1247,7 @@ export async function mount(container, ctx, args = {}) {
 
     const fmtToolbar = h(
       'div',
-      { class: 'nx-notes-toolbar', role: 'toolbar', 'aria-label': 'Formatting' },
+      { class: 'nx-notes-toolbar', role: 'toolbar', 'aria-label': ctx.i18n.t('formatting') },
       fmtBtn('bold', 'fmtBold', 'B'),
       fmtBtn('italic', 'fmtItalic', 'I'),
       fmtBtn('h1', 'fmtH1', 'H1'),
@@ -1276,7 +1276,7 @@ export async function mount(container, ctx, args = {}) {
             h('span', { class: 'nx-sep' }),
             iconButton({
               icon: 'sparkles',
-              label: 'AI Assistant',
+              label: ctx.i18n.t('ai.assistant'),
               onClick: (e) => showAiNotesMenu(/** @type {HTMLElement} */ (e.currentTarget)),
             }),
           ]
@@ -1302,17 +1302,17 @@ export async function mount(container, ctx, args = {}) {
 
     const items = [
       {
-        label: 'Summarize Note',
+        label: ctx.i18n.t('ai.summarize'),
         run: async () => {
-          ctx.notify({ title: 'AI: Summarizing note...', duration: 2000 });
+          ctx.notify({ title: ctx.i18n.t('ai.summarizing'), duration: 2000 });
           const res = await ctx.ai.complete(`Summarize the following note in 3-5 bullet points:\n\n${cmEditor.text}`);
           cmEditor.insertText(`\n\n## Summary\n${res}\n`);
         },
       },
       {
-        label: 'Continue Writing',
+        label: ctx.i18n.t('ai.continue'),
         run: async () => {
-          ctx.notify({ title: 'AI: Continuing note...', duration: 2000 });
+          ctx.notify({ title: ctx.i18n.t('ai.continuing'), duration: 2000 });
           const res = await ctx.ai.complete(
             `Continue writing the following note smoothly and cohesively:\n\n${cmEditor.text}`,
           );
@@ -1320,9 +1320,9 @@ export async function mount(container, ctx, args = {}) {
         },
       },
       {
-        label: 'Fix Grammar (EN/DE)',
+        label: ctx.i18n.t('ai.grammar'),
         run: async () => {
-          ctx.notify({ title: 'AI: Checking grammar...', duration: 2000 });
+          ctx.notify({ title: ctx.i18n.t('ai.checking'), duration: 2000 });
           const res = await ctx.ai.complete(
             `Fix any grammar, spelling, or punctuation errors in this text without changing meaning. Output only the corrected text:\n\n${cmEditor.text}`,
           );
@@ -1330,9 +1330,9 @@ export async function mount(container, ctx, args = {}) {
         },
       },
       {
-        label: 'Generate Outline',
+        label: ctx.i18n.t('ai.outline'),
         run: async () => {
-          ctx.notify({ title: 'AI: Generating outline...', duration: 2000 });
+          ctx.notify({ title: ctx.i18n.t('ai.outlining'), duration: 2000 });
           const res = await ctx.ai.complete(
             `Generate a structured Markdown outline for this note:\n\n${cmEditor.text}`,
           );
@@ -1340,7 +1340,7 @@ export async function mount(container, ctx, args = {}) {
         },
       },
       {
-        label: 'Ask AI Assistant...',
+        label: ctx.i18n.t('ai.ask'),
         run: () => {
           ctx.commands.execute('shell.launchApp', {
             appId: 'nexus.assistant',

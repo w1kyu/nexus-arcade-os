@@ -40,12 +40,12 @@ export const terminal = {
     const sub = io.args[0] ?? 'decks';
 
     if (sub === 'decks' || sub === 'stats') {
-      io.out(`--- Flashcards Decks (${decks.length}) ---\n`);
+      io.out(`${ctx.i18n.t('cli.title', { count: decks.length })}\n`);
       for (const d of decks) {
         const deckCards = cards.filter((c) => c.deckId === d.id);
         const counts = computeDeckStudyCounts(deckCards);
         io.out(
-          `• ${d.name}: ${counts.dueCount} Due, ${counts.learningCount} Learn, ${counts.newCount} New (${counts.totalCount} total)\n`,
+          `${ctx.i18n.t('cli.line', { name: d.name, due: counts.dueCount, learning: counts.learningCount, fresh: counts.newCount, total: counts.totalCount })}\n`,
         );
       }
       return 0;
@@ -53,7 +53,7 @@ export const terminal = {
 
     if (sub === 'study') {
       await commands['flashcards.study'](ctx);
-      io.out('Started study session in Flashcards window.\n');
+      io.out(`${ctx.i18n.t('cli.started')}\n`);
       return 0;
     }
 
@@ -562,7 +562,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   async function promptNewDeck() {
-    const name = await ctx.dialog.prompt(t('deckName'), 'Computer Science');
+    const name = await ctx.dialog.prompt(t('deckName'), ctx.i18n.t('deckExample'));
     if (name?.trim()) {
       await addDeck(name.trim());
       render();

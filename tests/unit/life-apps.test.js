@@ -720,6 +720,32 @@ it('Calculator: the keyboard works in the Standard and Scientific modes', async 
   expect(display()).toBe('8');
 });
 
+it('Calculator: "^" is a dead key on a German keyboard, and Backspace deletes the last entry', async () => {
+  await open('calculator');
+  const display = () => host.querySelector('.nx-calc-display')?.textContent;
+  const press = (/** @type {string} */ key, init = {}) =>
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+  await click('Scientific');
+  press('2');
+  press('Dead', { code: 'Backquote' });
+  press('3');
+  expect(display()).toBe('2^3');
+  press('Dead', { code: 'Equal' }); // the accent key
+  press('Backspace');
+  expect(display()).toBe('2^');
+  await click('sin');
+  await click('pi');
+  expect(display()).toBe('2^sin(pi');
+  press('Backspace');
+  press('Backspace');
+  expect(display()).toBe('2^');
+  for (let i = 0; i < 3; i++) press('Backspace');
+  expect(display()).toBe('0');
+  // A result or an error goes as a whole
+  for (const key of ['4', '4', 'Enter', 'Backspace']) press(key);
+  expect(display()).toBe('0');
+});
+
 it('Grades: an edit keeps the partial grades, and deleted samples stay away', async () => {
   await open('grades');
   await vi.waitFor(() => expect(host.textContent).toContain('ECTS counted'));

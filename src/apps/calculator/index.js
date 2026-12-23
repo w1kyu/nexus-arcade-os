@@ -64,7 +64,7 @@ export async function mount(root, ctx) {
   replace(root, container);
 
   /** Keys that have another label on the pad. @type {Record<string, string>} */
-  const PAD_LABELS = { '/': '÷', '*': '×', ',': '.', Enter: '=', Escape: 'C' };
+  const PAD_LABELS = { '/': '÷', '*': '×', ',': '.', Dead: '^', Enter: '=', Escape: 'C' };
   /** Presses a button of the pad by its label; set while a mode with a pad is open. @type {((label: string) => void) | null} */
   let pressPad = null;
   /** @param {KeyboardEvent} event */
@@ -75,7 +75,7 @@ export async function mount(root, ctx) {
   }
   // Shift+digit is a symbol, and which one depends on the keyboard layout: onKey looks at the typed character.
   const digits = [...'0123456789'];
-  for (const key of [...digits, ...digits.map((d) => `Shift+${d}`), ...'+-*/%^().,=', 'Enter', 'Escape'])
+  for (const key of [...digits, ...digits.map((d) => `Shift+${d}`), ...'+-*/%^().,=', 'Enter', 'Escape', 'Backspace'])
     ctx.shortcuts.register(key, onKey);
 
   function render() {
@@ -208,6 +208,13 @@ export async function mount(root, ctx) {
       renderStandardOrScientific(host, isScientific);
     }
 
+    /** Deletes the last entry ("sin(" is one entry); a result or an error goes as a whole. */
+    function erase() {
+      if (ended) return clear();
+      currentDisplay = currentDisplay.replace(/((sin|cos|tan|ln|log|sqrt|fact)\(|pi|.)$/, '') || '0';
+      renderStandardOrScientific(host, isScientific);
+    }
+
     /** @type {Array<{ label: string, isOp?: boolean, isEquals?: boolean, action: () => void }>} */
     const basicButtons = [
       { label: 'C', action: clear },
@@ -252,7 +259,9 @@ export async function mount(root, ctx) {
     ];
 
     pressPad = (label) =>
-      [...basicButtons, ...(isScientific ? sciButtons : [])].find((b) => b.label === label)?.action();
+      label === 'Backspace'
+        ? erase()
+        : [...basicButtons, ...(isScientific ? sciButtons : [])].find((b) => b.label === label)?.action();
 
     if (isScientific) {
       for (const btn of sciButtons) {

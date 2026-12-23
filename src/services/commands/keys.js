@@ -101,10 +101,22 @@ export function parseShortcut(shortcut, options) {
 }
 
 /**
+ * True for "^" where it is a dead key. The event does not name the accent, only the place of the key.
+ * shortcut: knows the German keyboard (on a Mac the key is IntlBackslash) and US International; add the
+ * places of other layouts when Nexus gets their languages.
+ * @param {Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>} event
+ */
+function isDeadCircumflex(event) {
+  if (event.key !== 'Dead' || event.ctrlKey || event.altKey || event.metaKey) return false;
+  return event.shiftKey ? event.code === 'Digit6' : ['Backquote', 'IntlBackslash'].includes(event.code);
+}
+
+/**
  * The normalized combo of a key event, or null for lone modifier presses.
  * @param {Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>} event
  */
 export function comboFromEvent(event) {
+  if (isDeadCircumflex(event)) return '^';
   if (['Control', 'Alt', 'Shift', 'Meta', 'AltGraph', 'CapsLock', 'Dead', 'Unidentified'].includes(event.key))
     return null;
   let key;

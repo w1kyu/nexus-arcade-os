@@ -175,6 +175,36 @@ describe('files operations with undo', () => {
     expect(bad.failed).toHaveLength(1);
   });
 
+  it('undoes the other items when one cannot be undone', async () => {
+    const vfs = await setup();
+    const files = [`${D}/a.txt`, `${D}/dir`];
+    const trash = await ops.trash(vfs, files);
+    await vfs.deletePermanently((await vfs.listTrash()).find((n) => n.name.endsWith('a.txt')).path);
+    expect((await trash.undo.run()).map((f) => f.path)).toEqual([expect.stringContaining('a.txt')]);
+    expect(await vfs.exists(`${D}/dir/b.txt`)).toBe(true);
+
+    await vfs.writeFile(files[0], 'A');
+    const move = await ops.transfer(vfs, files, '/home/ada/Desktop', 'move');
+    await vfs.deletePermanently('/home/ada/Desktop/dir'); // undone first
+    expect(await move.undo.run()).toHaveLength(1);
+    expect(await vfs.exists(files[0])).toBe(true);
+
+    const copy = await ops.transfer(vfs, [files[0], files[0]], D, 'copy');
+    await vfs.deletePermanently(copy.paths[1]);
+    expect(await copy.undo.run()).toHaveLength(1);
+    expect(await vfs.exists(copy.paths[0])).toBe(false);
+
+    await vfs.mkdir(files[1]);
+    await ops.trash(vfs, files);
+    const back = await ops.restore(
+      vfs,
+      (await vfs.listTrash()).map((n) => n.path),
+    );
+    await vfs.deletePermanently(back.paths[0]);
+    expect(await back.undo.run()).toHaveLength(1);
+    expect(await vfs.exists(back.paths[1])).toBe(false);
+  });
+
   it('trashes, restores and deletes for good', async () => {
     const vfs = await setup();
     const t = await ops.trash(vfs, [`${D}/a.txt`, `${D}/dir`, '/home/ada/Documents']);

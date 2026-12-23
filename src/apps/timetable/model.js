@@ -102,7 +102,7 @@ export function timeToMinutes(timeStr) {
  * @param {'A' | 'B'} [currentWeekType]
  * @returns {{ current: Course | null, next: Course | null, minutesToNext: number | null }}
  */
-export function computeNowAndNext(courses, now = new Date(), currentWeekType = 'A') {
+export function computeNowAndNext(courses, now = new Date(), currentWeekType = getBiweeklyWeekType(now)) {
   const currentDow = now.getDay();
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
 

@@ -6,9 +6,11 @@ import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 let system;
 /** @type {HTMLElement} */
 let host;
+/** @type {any} */
+let ctx;
 beforeEach(async () => {
   stubBrowserGaps();
-  ({ system } = await bootAllApps({ onMount: (_m, result, args) => ((host = args[0]), result) }));
+  ({ system } = await bootAllApps({ onMount: (_m, result, args) => (([host, ctx] = args), result) }));
 }, 20000);
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -38,4 +40,12 @@ it('Focus keeps its phase, with the time of that phase', async () => {
   expect(time).toMatch(/^0?5:00$/);
   await reload('nexus.focus', id);
   expect(host.querySelector('.nx-focus-digits')?.textContent).toBe(time);
+});
+
+it('Journal shows a stored entry', async () => {
+  const id = await system.lifecycle.launch('nexus.journal');
+  const entry = { id: '2026-08-01', date: '2026-08-01', title: 'Lake', content: 'A **long** swim', mood: 4 };
+  await ctx.storage.collection('entries').put(entry);
+  await reload('nexus.journal', id);
+  await vi.waitFor(() => expect(host.querySelector('.nx-journal-markdown strong')?.textContent).toBe('long'));
 });

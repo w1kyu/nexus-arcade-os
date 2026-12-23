@@ -49,6 +49,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Photos shows the picture that you opened, and an imported picture no longer replaces another one with the same file name. A picture that cannot be saved is reported. Before, it was gone after a reload without a word.
 - Flashcards imports Anki decks (.apkg) again. Before, every import failed, because the security rules of the page block the WebAssembly that it used. A deck in the new Anki format is refused with a hint instead of one card "Please update".
 - Undo in Write, Whiteboard, Mind Map and Pixel Art stops at the document that is open. Before, Undo after New, Open or a template brought the previous document back, and the next save wrote it into the file you had opened.
+- Journal shows your entries again. Before, its window stayed empty or did not change once there was an entry.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

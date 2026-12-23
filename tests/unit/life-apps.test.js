@@ -234,3 +234,21 @@ it('Converter: a new category shows its converted value, and each number base ch
   for (const args of ['5 m to cm', '100 C to F']) await terminal.convert(ctx, { args: args.split(' '), out, err: out });
   expect(text).toBe('5 m = 500 cm\n100 C = 212 F\n');
 });
+
+it('Budget: the commands open the dialogs, also in an open window, and the split uses the typed amounts', async () => {
+  const { terminal } = await import('../../src/apps/budget/index.js');
+  await open('budget');
+  await ctx.storage.collection('accounts').put({ id: 'a', name: 'Giro', type: 'bank', initialBalance: 0 });
+  await system.commands.execute('budget.newTransaction');
+  await fill(2, '3');
+  await save();
+  await vi.waitFor(async () => expect(await all('transactions')).toMatchObject([{ amount: 3 }]));
+  await terminal.budget(ctx, /** @type {any} */ ({ args: ['add', '12,50', 'Eating', 'out'], out: () => {} }));
+  expect(await all('transactions')).toContainEqual(expect.objectContaining({ amount: 12.5, category: 'Eating out' }));
+
+  await system.commands.execute('budget.split');
+  await vi.waitFor(() => expect(lastModal().textContent).toContain('Bob pays Alice'));
+  await fill(0, 'Deniz, Kim');
+  await fill(1, '30');
+  expect(lastModal().textContent).toMatch(/Kim pays Deniz 15,00/);
+});

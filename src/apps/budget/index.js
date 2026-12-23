@@ -12,6 +12,7 @@ import {
   computeMonthlySpending,
   exportTransactionsCsv,
   formatCurrency,
+  parseAmount,
   parseTransactionsCsv,
 } from './model.js';
 import './styles.css';
@@ -59,8 +60,8 @@ export const terminal = {
     }
 
     if (sub === 'add') {
-      const amount = parseFloat(io.args[1]);
-      const category = io.args[2] || 'Uncategorized';
+      const amount = parseAmount(io.args[1] ?? '');
+      const category = io.args.slice(2).join(' ') || 'Uncategorized';
       if (isNaN(amount) || amount <= 0) {
         io.err('Usage: budget add <amount> <category>\n');
         return 1;
@@ -92,16 +93,24 @@ export const terminal = {
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
   'budget.newTransaction': (ctx) =>
-    ctx.commands.execute('shell.launchApp', { appId: 'nexus.budget', args: { action: 'newTransaction' } }),
+    ctx.commands.execute('shell.launchApp', { appId: 'nexus.budget', args: { intent: intent('newTransaction') } }),
   'budget.split': (ctx) =>
-    ctx.commands.execute('shell.launchApp', { appId: 'nexus.budget', args: { action: 'split' } }),
+    ctx.commands.execute('shell.launchApp', { appId: 'nexus.budget', args: { intent: intent('split') } }),
 };
+
+/** An intent also reaches a window that is already open. */
+const intent = (/** @type {string} */ action) => ({
+  action: 'open',
+  type: 'application/x-nexus-budget',
+  data: { action },
+});
 
 /**
  * @param {HTMLElement} root
  * @param {import('../../kernel/types').AppContext} ctx
+ * @param {import('../../kernel/types').LaunchArgs} args
  */
-export async function mount(root, ctx) {
+export async function mount(root, ctx, args = {}) {
   const frame = createAppFrame({
     label: ctx.i18n.t('appTitle'),
     locale: () => ctx.i18n.locale,
@@ -126,6 +135,9 @@ export async function mount(root, ctx) {
 
   const container = h('div', { class: 'nx-budget' });
   replace(root, container);
+
+  const typeName = (/** @type {import('./model.js').AccountType} */ type) =>
+    ctx.i18n.t({ bank: 'typeBank', cash: 'typeCash', savings: 'typeSavings', credit: 'typeCredit' }[type]);
 
   async function render() {
     const accounts = await accountsCol.all();
@@ -194,7 +206,7 @@ export async function mount(root, ctx) {
             render();
           },
         },
-        h('span', { style: { fontWeight: '600' }, text: 'All Accounts' }),
+        h('span', { style: { fontWeight: '600' }, text: ctx.i18n.t('allAccounts') }),
         h('span', { style: { color: '#4ade80', fontWeight: '700' }, text: formatCurrency(netWorth) }),
       ),
       ...accounts.map((acc) => {
@@ -213,7 +225,10 @@ export async function mount(root, ctx) {
             'div',
             { style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
             h('span', { style: { fontWeight: '500' }, text: acc.name }),
-            h('span', { style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' }, text: acc.type }),
+            h('span', {
+              style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+              text: typeName(acc.type),
+            }),
           ),
           h('span', {
             style: { fontWeight: '700', color: bal >= 0 ? '#4ade80' : '#f87171' },
@@ -559,7 +574,7 @@ export async function mount(root, ctx) {
           borderRadius: '8px',
         },
       },
-      h('span', { style: { fontSize: '13px', fontWeight: '600' }, text: 'Spending by Category' }),
+      h('span', { style: { fontSize: '13px', fontWeight: '600' }, text: ctx.i18n.t('spendingByCategory') }),
       ...catRows,
     );
 
@@ -576,7 +591,7 @@ export async function mount(root, ctx) {
     let balance = 0;
     let curr = 'EUR';
 
-    const nameIn = h('input', { type: 'text', class: 'nx-input', placeholder: 'e.g. DKB Girokonto' });
+    const nameIn = h('input', { type: 'text', class: 'nx-input', placeholder: ctx.i18n.t('accountPlaceholder') });
     nameIn.addEventListener('input', (e) => {
       name = /** @type {HTMLInputElement} */ (e.target).value;
     });
@@ -682,7 +697,7 @@ export async function mount(root, ctx) {
       date = /** @type {HTMLInputElement} */ (e.target).value;
     });
 
-    const noteIn = h('input', { type: 'text', class: 'nx-input', placeholder: 'Note' });
+    const noteIn = h('input', { type: 'text', class: 'nx-input', placeholder: ctx.i18n.t('note') });
     noteIn.addEventListener('input', (e) => {
       note = /** @type {HTMLInputElement} */ (e.target).value;
     });
@@ -708,13 +723,13 @@ export async function mount(root, ctx) {
           value: true,
           variant: 'primary',
           accept: async () => {
-            if (amount <= 0) return false;
+            if (amount <= 0 || !date) return false;
             await transCol.put({
               id: crypto.randomUUID(),
               accountId: accId,
               type: /** @type {any} */ (type),
               amount,
-              category: category.trim() || 'Other',
+              category: category.trim() || ctx.i18n.t('categoryOther'),
               date,
               note: note.trim() || undefined,
               createdAt: Date.now(),
@@ -733,14 +748,14 @@ export async function mount(root, ctx) {
     let cat = '';
     let limit = 100;
 
-    const catIn = h('input', { type: 'text', class: 'nx-input', placeholder: 'e.g. Groceries, Dining' });
+    const catIn = h('input', { type: 'text', class: 'nx-input', placeholder: ctx.i18n.t('categoryGroceries') });
     catIn.addEventListener('input', (e) => {
       cat = /** @type {HTMLInputElement} */ (e.target).value;
     });
 
     const limIn = h('input', { type: 'number', step: '10', class: 'nx-input', value: '100' });
     limIn.addEventListener('input', (e) => {
-      limit = parseFloat(/** @type {HTMLInputElement} */ (e.target).value) || 100;
+      limit = parseFloat(/** @type {HTMLInputElement} */ (e.target).value);
     });
 
     const form = h(
@@ -760,7 +775,7 @@ export async function mount(root, ctx) {
           value: true,
           variant: 'primary',
           accept: async () => {
-            if (!cat.trim()) return false;
+            if (!cat.trim() || !(limit >= 0)) return false;
             await budgetsCol.put({
               id: cat.trim(),
               category: cat.trim(),
@@ -777,27 +792,43 @@ export async function mount(root, ctx) {
    * Expense Split Calculator Modal ("Who owes whom").
    */
   function showSplitModal() {
-    let participants = ['Alice', 'Bob', 'Carol'];
-    /** @type {Array<{ person: string, paid: number }>} */
-    const payments = [
-      { person: 'Alice', paid: 60 },
-      { person: 'Bob', paid: 0 },
-      { person: 'Carol', paid: 0 },
-    ];
+    /** @type {Record<string, string>} What each person paid, as typed. */
+    const paid = { Alice: '60' };
 
-    const partIn = h('input', { type: 'text', class: 'nx-input', value: participants.join(', ') });
+    const partIn = h('input', { type: 'text', class: 'nx-input', value: 'Alice, Bob, Carol' });
+    const paidBox = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } });
     const resultBox = h('div', {
       style: { padding: '10px', background: 'var(--nx-bg-surface, #1a1d26)', borderRadius: '6px', fontSize: '13px' },
     });
 
+    const participants = () => [...new Set(partIn.value.split(',').map((p) => p.trim()))].filter(Boolean);
+
+    function showPaid() {
+      const fields = participants().map((person) => {
+        const input = h('input', {
+          type: 'number',
+          min: '0',
+          step: '0.01',
+          class: 'nx-input',
+          value: paid[person] ?? '',
+          placeholder: '0',
+        });
+        input.addEventListener('input', () => {
+          paid[person] = input.value;
+          updateSplit();
+        });
+        return h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('paidBy', { person }), input);
+      });
+      replace(paidBox, ...fields);
+      updateSplit();
+    }
+
     function updateSplit() {
-      const parts = partIn.value
-        .split(',')
-        .map((p) => p.trim())
-        .filter(Boolean);
+      const parts = participants();
+      const payments = parts.map((person) => ({ person, paid: parseFloat(paid[person]) || 0 }));
       const settlements = computeExpenseSplit(payments, parts);
       if (settlements.length === 0) {
-        resultBox.textContent = 'All settled!';
+        resultBox.textContent = ctx.i18n.t('allSettled');
       } else {
         resultBox.innerHTML = '';
         for (const s of settlements) {
@@ -811,14 +842,15 @@ export async function mount(root, ctx) {
       }
     }
 
-    partIn.addEventListener('input', () => updateSplit());
-    updateSplit();
+    partIn.addEventListener('input', showPaid);
+    showPaid();
 
     const form = h(
       'div',
       { style: { display: 'flex', flexDirection: 'column', gap: '12px', minWidth: '340px' } },
       h('p', { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' }, text: ctx.i18n.t('splitDesc') }),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('participants'), partIn),
+      paidBox,
       h('label', { style: { fontSize: '12px', fontWeight: '600' } }, ctx.i18n.t('settlements'), resultBox),
     );
 
@@ -833,7 +865,10 @@ export async function mount(root, ctx) {
    * @param {Account[]} accounts
    */
   function showCsvImportModal(accounts) {
-    if (accounts.length === 0) return;
+    if (accounts.length === 0) {
+      alert(ctx.i18n.t('noAccountsYet'));
+      return;
+    }
     let targetAcc = accounts[0].id;
     let csvText = '';
     let dCol = 0;
@@ -859,17 +894,17 @@ export async function mount(root, ctx) {
 
     const dIn = h('input', { type: 'number', class: 'nx-input', value: '0' });
     dIn.addEventListener('input', (e) => {
-      dCol = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10) || 0;
+      dCol = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10);
     });
 
     const aIn = h('input', { type: 'number', class: 'nx-input', value: '1' });
     aIn.addEventListener('input', (e) => {
-      aCol = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10) || 1;
+      aCol = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10);
     });
 
     const descIn = h('input', { type: 'number', class: 'nx-input', value: '2' });
     descIn.addEventListener('input', (e) => {
-      descCol = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10) || 2;
+      descCol = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10);
     });
 
     const form = h(
@@ -897,15 +932,12 @@ export async function mount(root, ctx) {
           variant: 'primary',
           accept: async () => {
             if (!csvText.trim()) return false;
-            const imported = parseTransactionsCsv(
-              csvText,
-              { dateCol: dCol, amountCol: aCol, descCol, delimiter: csvText.includes(';') ? ';' : ',' },
-              targetAcc,
-            );
+            const imported = parseTransactionsCsv(csvText, { dateCol: dCol, amountCol: aCol, descCol }, targetAcc);
             for (const t of imported) {
               await transCol.put(t);
             }
-            return true;
+            ctx.notify({ title: ctx.i18n.t('csvImport'), body: ctx.i18n.t('csvImported', { count: imported.length }) });
+            return imported.length > 0;
           },
         },
       ],
@@ -916,4 +948,13 @@ export async function mount(root, ctx) {
   transCol.onChange(() => void render());
   budgetsCol.onChange(() => void render());
   await render();
+
+  /** @param {import('../../kernel/types').Intent} request */
+  async function onIntent({ data }) {
+    const action = /** @type {{ action?: string } | undefined} */ (data)?.action;
+    if (action === 'split') showSplitModal();
+    else if (action === 'newTransaction') showTransactionModal(await accountsCol.all());
+  }
+  if (args.intent && !args.restoredState) void onIntent(args.intent); // not again after a reload
+  return { onIntent, saveState: () => ({}) };
 }

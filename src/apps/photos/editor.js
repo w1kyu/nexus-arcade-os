@@ -211,7 +211,7 @@ export function drawArrow(canvas, fromX, fromY, toX, toY, color = '#f43f5e', wid
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const headlen = 16;
+  const headlen = 4 * width;
   const dx = toX - fromX;
   const dy = toY - fromY;
   const angle = Math.atan2(dy, dx);
@@ -268,10 +268,11 @@ export function drawTextAnnotation(canvas, text, x, y, color = '#facc15', fontSi
  * @returns {Promise<Blob>}
  */
 export async function exportPhoto(canvas, mimeType = 'image/jpeg', quality = 0.92, stripExifData = false) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     canvas.toBlob(
       async (blob) => {
-        if (!blob) return;
+        // A browser that cannot write the format gives PNG.
+        if (blob?.type !== mimeType) return reject(new Error(`The browser cannot write ${mimeType}`));
         if (stripExifData && mimeType === 'image/jpeg') {
           const buffer = await blob.arrayBuffer();
           const cleanBuf = stripExif(buffer);

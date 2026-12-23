@@ -86,5 +86,7 @@
     "cool": "Kühl",
     "warm": "Warm",
     "cyberpunk": "Cyberpunk"
-  }
+  },
+  "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format.",
+  "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?"
 }

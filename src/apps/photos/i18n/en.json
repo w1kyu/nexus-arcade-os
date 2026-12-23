@@ -86,5 +86,7 @@
     "cool": "Cool",
     "warm": "Warm",
     "cyberpunk": "Cyberpunk"
-  }
+  },
+  "openFailed": "“{name}” cannot be opened. The file is damaged or has another format.",
+  "confirmUnsaved": "You have unsaved changes. Continue anyway?"
 }

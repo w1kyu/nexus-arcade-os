@@ -348,6 +348,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   corner of an enlarged picture.
 - Paint: blur works in both directions, transparent parts become white in a JPEG file, "Save As" keeps
   umlauts in the file name, and a failed export shows a message.
+- Photos: "Save Copy" and "Overwrite" keep the file format (PNG and WebP files got JPEG data), a second copy
+  no longer replaces the first, and a failed save shows a message. Closing with unsaved edits asks first.
+- Photos: Next, Previous and the slideshow follow the order and the filter of the gallery. Names sort from
+  A to Z, dates are the dates of the files, and an imported photo stays a favorite after a restart.
+- Photos: an arrow or a text no longer applies the brightness twice, and its size fits large photos.
+  Drawing may end beside the picture.
+- Photos: a damaged picture shows a message, and camera data is also found behind XMP data.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

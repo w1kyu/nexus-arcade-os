@@ -117,3 +117,37 @@ it('Paint: the keys from the tooltips work, and Undo keeps the active layer', as
   await vi.waitFor(() => expect(layers()).toHaveLength(2));
   expect(active()).toBe(1);
 });
+
+it('Photos: Next follows the order of the gallery, and a PNG copy is a PNG file with its own name', async () => {
+  for (const name of ['c.png', 'a.png', 'b.png']) {
+    await system.vfs.writeFile(`${home}/Pictures/${name}`, new Blob(['x']), { createParents: true });
+  }
+  await system.vfs.writeFile(`${home}/Pictures/Edited_a.png`, 'keep');
+  vi.stubGlobal(
+    'Image',
+    class {
+      set src(_) {
+        setTimeout(() => this.onload?.());
+      }
+      naturalWidth = 4;
+      naturalHeight = 4;
+      decode = async () => {};
+    },
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => done(new Blob(['y'], { type })));
+  await launch('nexus.photos');
+  await find('.nx-photos-thumb-name', 'c.png');
+  const sort = await find('.nx-photos select[aria-label="Sort"]');
+  sort.value = 'name';
+  sort.dispatchEvent(new Event('change'));
+  (await find('.nx-photos-thumb-card', 'a.png')).click();
+  (await find('button[title="Edit Photo"]')).click();
+  await vi.waitFor(() => expect(document.querySelector('.nx-photos-canvas')).not.toBeNull());
+  (await find('button', 'Save Copy')).click();
+  const copy = await vi.waitFor(() => system.vfs.readFile(`${home}/Pictures/Edited_a (2).png`, { as: 'blob' }));
+  expect(copy.type).toBe('image/png');
+  expect(await system.vfs.readText(`${home}/Pictures/Edited_a.png`)).toBe('keep');
+
+  (await find('.nx-photos-nav-next')).click();
+  expect((await find('.nx-photos-viewer-topbar span')).textContent).toBe('b.png');
+});

@@ -1,5 +1,5 @@
 // @ts-check
-import { h, icon } from '../../ui/dom.js';
+import { capturePointer, h, icon } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import {
   applyAdjustments,
@@ -29,6 +29,11 @@ import './styles.css';
  * @property {boolean} isFavorite
  * @property {import('./exif').ExifData | null} [exif]
  */
+
+/** The formats a canvas can write. @type {Record<string, string>} */
+const SAVE_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+/** @param {string} name */
+const extensionOf = (name) => name.slice(name.lastIndexOf('.') + 1).toLowerCase();
 
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
@@ -72,8 +77,8 @@ export async function mount(container, ctx, args = {}) {
   let activeFilter = 'all';
   /** @type {'date' | 'name' | 'size'} */
   let sortBy = 'date';
-  let sortAsc = false;
-  let activeViewerIndex = -1;
+  /** The photo in the viewer. @type {PhotoItem | null} */
+  let viewed = null;
   let isSlideshow = false;
   /** @type {ReturnType<typeof setInterval> | null} */
   let slideshowInterval = null;
@@ -97,6 +102,7 @@ export async function mount(container, ctx, args = {}) {
   /** @type {'adjust' | 'crop' | 'annotate' | 'pixelate' | 'arrow' | 'text'} */
   let editorMode = 'adjust';
   let stripExifOnSave = false;
+  let isEdited = false;
 
   // Load favorites
   /** @type {string[]} */
@@ -283,7 +289,7 @@ export async function mount(container, ctx, args = {}) {
           const path = entry.path;
           if (!photos.some((p) => p.path === path)) {
             const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
-            const item = await createPhotoItem(blob, entry.name, path);
+            const item = await createPhotoItem(blob, entry.name, path, entry.modified);
             photos.push(item);
             added++;
           }
@@ -303,9 +309,10 @@ export async function mount(container, ctx, args = {}) {
    * @param {Blob} blob
    * @param {string} name
    * @param {string} [path]
-   * @returns {Promise<PhotoItem>}
+   * @param {number} [date]
+   * @returns {Promise<PhotoItem>} width 0: the picture is damaged
    */
-  async function createPhotoItem(blob, name, path) {
+  async function createPhotoItem(blob, name, path, date = Date.now()) {
     const url = objectUrl(blob);
     let exif = null;
     if (/\.(jpg|jpeg)$/i.test(name)) {
@@ -321,7 +328,7 @@ export async function mount(container, ctx, args = {}) {
     const dims = await new Promise((resolve) => {
       const img = new Image();
       img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
-      img.onerror = () => resolve({ w: 800, h: 600 });
+      img.onerror = () => resolve({ w: 0, h: 0 });
       img.src = url;
     });
 
@@ -334,7 +341,7 @@ export async function mount(container, ctx, args = {}) {
       size: blob.size,
       width: dims.w,
       height: dims.h,
-      date: Date.now(),
+      date,
       isFavorite: favoriteIds.includes(path || name),
       exif,
     };
@@ -351,35 +358,35 @@ export async function mount(container, ctx, args = {}) {
       if (!files || files.length === 0) return;
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        const item = await createPhotoItem(file, file.name);
-        photos.push(item);
-        // Also copy to VFS /Pictures
+        /** @type {string | undefined} */
+        let path;
         try {
-          const path = await ctx.fs.uniquePath(`${picturesDir}/${file.name}`); // cameras use a name again and again
-          await ctx.fs.writeFile(path, file, { createParents: true });
-          item.path = path;
+          const target = await ctx.fs.uniquePath(`${picturesDir}/${file.name}`); // cameras use a name again and again
+          await ctx.fs.writeFile(target, file, { createParents: true });
+          path = target;
         } catch (error) {
           ctx.log.warn('Could not save the picture', error);
           void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: file.name }));
         }
+        photos.push(await createPhotoItem(file, path?.split('/').pop() ?? file.name, path));
       }
       renderGallery();
     };
     input.click();
   }
 
+  /** The photos of the gallery in its order. */
+  const shownPhotos = () =>
+    photos
+      .filter((p) => activeFilter !== 'favorites' || p.isFavorite)
+      .sort((a, b) => {
+        if (sortBy === 'name') return a.name.localeCompare(b.name, undefined, { numeric: true });
+        return sortBy === 'size' ? b.size - a.size : b.date - a.date;
+      });
+
   // Render gallery grid
   function renderGallery() {
-    let list = photos.filter((p) => {
-      if (activeFilter === 'favorites') return p.isFavorite;
-      return true;
-    });
-
-    list.sort((a, b) => {
-      if (sortBy === 'name') return sortAsc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name);
-      if (sortBy === 'size') return sortAsc ? a.size - b.size : b.size - a.size;
-      return sortAsc ? a.date - b.date : b.date - a.date;
-    });
+    const list = shownPhotos();
 
     if (list.length === 0) {
       gallery.replaceChildren(
@@ -402,7 +409,7 @@ export async function mount(container, ctx, args = {}) {
           'div',
           {
             class: 'nx-photos-thumb-card',
-            onclick: () => openViewer(photos.indexOf(photo)),
+            onclick: () => openViewer(photo),
           },
           h('img', { class: 'nx-photos-thumb-img', src: photo.url, alt: photo.name, loading: 'lazy' }),
           h(
@@ -447,11 +454,12 @@ export async function mount(container, ctx, args = {}) {
   }
 
   // Open Lightbox Viewer
-  function openViewer(index) {
-    if (index < 0 || index >= photos.length) return;
-    activeViewerIndex = index;
-    const photo = photos[index];
+  /** @param {PhotoItem} photo */
+  function openViewer(photo) {
+    viewed = photo;
     mainImg.src = photo.url;
+    // The browser shows this text in place of a damaged picture.
+    mainImg.alt = photo.width ? photo.name : ctx.i18n.t('openFailed', { name: photo.name });
     viewerTitle.textContent = photo.name;
     zoomLevel = 1.0;
     panX = 0;
@@ -500,75 +508,29 @@ export async function mount(container, ctx, args = {}) {
 
     if (photo.exif) {
       const ex = photo.exif;
-      // append() writes the word "null" for a missing value.
       const rows = [
-        h('div', { class: 'nx-photos-meta-heading', text: ctx.i18n.t('meta.camera') }),
-        ex.make
-          ? h(
-              'div',
-              { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.make') }),
-              h('span', { class: 'nx-photos-meta-value', text: ex.make }),
-            )
-          : null,
-        ex.model
-          ? h(
-              'div',
-              { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.model') }),
-              h('span', { class: 'nx-photos-meta-value', text: ex.model }),
-            )
-          : null,
-        ex.lensModel
-          ? h(
-              'div',
-              { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.lens') }),
-              h('span', { class: 'nx-photos-meta-value', text: ex.lensModel }),
-            )
-          : null,
-        ex.exposureTime
-          ? h(
-              'div',
-              { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.exposure') }),
-              h('span', { class: 'nx-photos-meta-value', text: ex.exposureTime }),
-            )
-          : null,
-        ex.fNumber
-          ? h(
-              'div',
-              { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.aperture') }),
-              h('span', { class: 'nx-photos-meta-value', text: `f/${ex.fNumber}` }),
-            )
-          : null,
-        ex.iso
-          ? h(
-              'div',
-              { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: 'ISO:' }),
-              h('span', { class: 'nx-photos-meta-value', text: String(ex.iso) }),
-            )
-          : null,
-        ex.focalLength
-          ? h(
-              'div',
-              { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.focal') }),
-              h('span', { class: 'nx-photos-meta-value', text: `${ex.focalLength} mm` }),
-            )
-          : null,
-        ex.dateTime
-          ? h(
-              'div',
-              { class: 'nx-photos-meta-row' },
-              h('span', { class: 'nx-photos-meta-label', text: ctx.i18n.t('meta.taken') }),
-              h('span', { class: 'nx-photos-meta-value', text: ex.dateTime }),
-            )
-          : null,
+        [ctx.i18n.t('meta.make'), ex.make],
+        [ctx.i18n.t('meta.model'), ex.model],
+        [ctx.i18n.t('meta.lens'), ex.lensModel],
+        [ctx.i18n.t('meta.exposure'), ex.exposureTime],
+        [ctx.i18n.t('meta.aperture'), ex.fNumber && `f/${ex.fNumber}`],
+        ['ISO:', ex.iso],
+        [ctx.i18n.t('meta.focal'), ex.focalLength && `${ex.focalLength} mm`],
+        [ctx.i18n.t('meta.taken'), ex.dateTime],
       ];
-      metaPanel.append(...rows.filter((row) => row !== null));
+      metaPanel.append(
+        h('div', { class: 'nx-photos-meta-heading', text: ctx.i18n.t('meta.camera') }),
+        ...rows
+          .filter(([, value]) => value)
+          .map(([label, value]) =>
+            h(
+              'div',
+              { class: 'nx-photos-meta-row' },
+              h('span', { class: 'nx-photos-meta-label', text: label }),
+              h('span', { class: 'nx-photos-meta-value', text: String(value) }),
+            ),
+          ),
+      );
 
       if (ex.latitude !== undefined && ex.longitude !== undefined) {
         metaPanel.append(
@@ -639,12 +601,14 @@ export async function mount(container, ctx, args = {}) {
     applyViewerTransform();
   };
 
-  btnPrev.onclick = () => {
-    if (activeViewerIndex > 0) openViewer(activeViewerIndex - 1);
-  };
-  btnNext.onclick = () => {
-    if (activeViewerIndex + 1 < photos.length) openViewer(activeViewerIndex + 1);
-  };
+  /** @param {number} by @param {boolean} [wrap]  after the last photo comes the first */
+  function step(by, wrap = false) {
+    const list = shownPhotos();
+    const next = list[list.findIndex((p) => p === viewed) + by] ?? (wrap ? list[0] : null);
+    if (next) openViewer(next);
+  }
+  btnPrev.onclick = () => step(-1);
+  btnNext.onclick = () => step(1);
   btnCloseViewer.onclick = () => closeViewer();
 
   btnInfo.onclick = () => {
@@ -657,11 +621,7 @@ export async function mount(container, ctx, args = {}) {
     if (isSlideshow) {
       btnSlideshow.replaceChildren(icon('pause', { size: 18 }));
       // eslint-disable-next-line no-restricted-syntax -- closeViewer() clears it; unmount calls closeViewer()
-      slideshowInterval = setInterval(() => {
-        let nextIdx = activeViewerIndex + 1;
-        if (nextIdx >= photos.length) nextIdx = 0;
-        openViewer(nextIdx);
-      }, 4000);
+      slideshowInterval = setInterval(() => step(1, true), 4000);
     } else {
       btnSlideshow.replaceChildren(icon('play', { size: 18 }));
       if (slideshowInterval) clearInterval(slideshowInterval);
@@ -671,7 +631,7 @@ export async function mount(container, ctx, args = {}) {
 
   // Set as wallpaper intent
   btnWallpaper.onclick = async () => {
-    const photo = photos[activeViewerIndex];
+    const photo = viewed;
     // The wallpaper reads the file by its path ('image:<path>'); a blob URL dies with this window.
     if (photo?.path && ctx.system?.settings) {
       ctx.system.settings.set('system', 'wallpaper', `image:${photo.path}`);
@@ -684,12 +644,11 @@ export async function mount(container, ctx, args = {}) {
 
   // Open Photo Editor
   btnEdit.onclick = () => {
-    if (activeViewerIndex < 0) return;
-    openEditor(photos[activeViewerIndex]);
+    if (viewed) void openEditor(viewed);
   };
 
+  /** @param {PhotoItem} photo */
   async function openEditor(photo) {
-    editor.style.display = 'flex';
     currentAdjustments = { ...DEFAULT_ADJUSTMENTS };
     currentPreset = 'original';
 
@@ -697,7 +656,15 @@ export async function mount(container, ctx, args = {}) {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.src = photo.url;
-    await img.decode();
+    try {
+      await img.decode();
+    } catch {
+      void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: photo.name }));
+      return;
+    }
+    editor.style.display = 'flex';
+    isEdited = false;
+    btnOverwrite.disabled = !photo.path || !SAVE_TYPES[extensionOf(photo.name)];
 
     originalCanvas = document.createElement('canvas');
     originalCanvas.width = img.naturalWidth;
@@ -718,58 +685,63 @@ export async function mount(container, ctx, args = {}) {
   }
 
   function closeEditor() {
+    isEdited = false;
     editor.style.display = 'none';
   }
 
   btnCancelEdit.onclick = () => closeEditor();
 
+  /** @param {string} path  its ending gives the format */
+  async function saveEdited(path) {
+    const type = SAVE_TYPES[extensionOf(path)];
+    const blob = await exportPhoto(/** @type {HTMLCanvasElement} */ (editorCanvas), type, 0.92, stripExifOnSave);
+    await ctx.fs.writeFile(path, blob, { createParents: true });
+    return createPhotoItem(blob, path.slice(path.lastIndexOf('/') + 1), path);
+  }
+
   btnSaveCopy.onclick = async () => {
-    if (!editorCanvas || activeViewerIndex < 0) return;
-    const photo = photos[activeViewerIndex];
-    const blob = await exportPhoto(editorCanvas, 'image/jpeg', 0.92, stripExifOnSave);
-    const newName = `Edited_${photo.name}`;
-    const newPath = `${picturesDir}/${newName}`;
+    if (!editorCanvas || !viewed) return;
+    const { name } = viewed;
+    const newName = `Edited_${SAVE_TYPES[extensionOf(name)] ? name : `${name}.png`}`;
     try {
-      await ctx.fs.writeFile(newPath, blob, { createParents: true });
-      const newItem = await createPhotoItem(blob, newName, newPath);
+      const newItem = await saveEdited(await ctx.fs.uniquePath(`${picturesDir}/${newName}`));
       photos.push(newItem);
       renderGallery();
       closeEditor();
       ctx.notifications.show({
         title: ctx.i18n.t('messages.saved'),
-        body: ctx.i18n.t('messages.savedTo', { path: newPath }),
+        body: ctx.i18n.t('messages.savedTo', { path: newItem.path }),
       });
-    } catch (err) {
-      console.warn('Save error:', err);
+    } catch (error) {
+      ctx.log.warn('Could not save the picture', error);
+      void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: newName }));
     }
   };
 
   btnOverwrite.onclick = async () => {
-    if (!editorCanvas || activeViewerIndex < 0) return;
-    const photo = photos[activeViewerIndex];
-    const blob = await exportPhoto(editorCanvas, 'image/jpeg', 0.92, stripExifOnSave);
-    if (photo.path) {
-      try {
-        await ctx.fs.writeFile(photo.path, blob);
-        photo.blob = blob;
-        URL.revokeObjectURL(photo.url);
-        objectUrls.delete(photo.url);
-        photo.url = objectUrl(blob);
-        mainImg.src = photo.url;
-        renderGallery();
-        closeEditor();
-        ctx.notifications.show({
-          title: ctx.i18n.t('messages.updated'),
-          body: ctx.i18n.t('messages.overwrote', { path: photo.path }),
-        });
-      } catch (err) {
-        console.warn('Overwrite error:', err);
-      }
+    const photo = viewed;
+    if (!editorCanvas || !photo?.path) return;
+    try {
+      const saved = await saveEdited(photo.path);
+      URL.revokeObjectURL(photo.url);
+      objectUrls.delete(photo.url);
+      Object.assign(photo, saved, { id: photo.id, isFavorite: photo.isFavorite });
+      openViewer(photo);
+      renderGallery();
+      closeEditor();
+      ctx.notifications.show({
+        title: ctx.i18n.t('messages.updated'),
+        body: ctx.i18n.t('messages.overwrote', { path: photo.path }),
+      });
+    } catch (error) {
+      ctx.log.warn('Could not save the picture', error);
+      void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: photo.name }));
     }
   };
 
   function updateEditorCanvas() {
     if (!originalCanvas || !editorCanvas) return;
+    isEdited = true;
     const adjusted = applyAdjustments(originalCanvas, currentAdjustments);
     editorCanvas.width = adjusted.width;
     editorCanvas.height = adjusted.height;
@@ -868,10 +840,10 @@ export async function mount(container, ctx, args = {}) {
           editorMode = /** @type {any} */ (/** @type {HTMLSelectElement} */ (e.target).value);
         },
       },
-      h('option', { value: 'adjust', text: ctx.i18n.t('editor.toolAdjust') }),
-      h('option', { value: 'arrow', text: ctx.i18n.t('editor.toolArrow') }),
-      h('option', { value: 'text', text: ctx.i18n.t('editor.toolText') }),
-      h('option', { value: 'pixelate', text: ctx.i18n.t('editor.toolPixelate') }),
+      h('option', { value: 'adjust', selected: editorMode === 'adjust', text: ctx.i18n.t('editor.toolAdjust') }),
+      h('option', { value: 'arrow', selected: editorMode === 'arrow', text: ctx.i18n.t('editor.toolArrow') }),
+      h('option', { value: 'text', selected: editorMode === 'text', text: ctx.i18n.t('editor.toolText') }),
+      h('option', { value: 'pixelate', selected: editorMode === 'pixelate', text: ctx.i18n.t('editor.toolPixelate') }),
     );
 
     // Privacy EXIF Toggle
@@ -920,6 +892,7 @@ export async function mount(container, ctx, args = {}) {
       const rect = editorCanvas?.getBoundingClientRect();
       if (!rect || !editorCanvas) return;
       isDrawing = true;
+      capturePointer(editorCanvas, e.pointerId); // a stroke may end beside the picture
       const scaleX = editorCanvas.width / rect.width;
       const scaleY = editorCanvas.height / rect.height;
       startX = (e.clientX - rect.left) * scaleX;
@@ -932,34 +905,26 @@ export async function mount(container, ctx, args = {}) {
       const rect = editorCanvas.getBoundingClientRect();
       const scaleX = editorCanvas.width / rect.width;
       const scaleY = editorCanvas.height / rect.height;
-      const endX = (e.clientX - rect.left) * scaleX;
-      const endY = (e.clientY - rect.top) * scaleY;
+      const endX = Math.min(editorCanvas.width, Math.max(0, (e.clientX - rect.left) * scaleX));
+      const endY = Math.min(editorCanvas.height, Math.max(0, (e.clientY - rect.top) * scaleY));
 
+      // On the unadjusted picture: the adjustments come on top of it, once.
+      if (!originalCanvas) return;
+      const scale = Math.max(1, Math.max(originalCanvas.width, originalCanvas.height) / 1000);
       if (editorMode === 'arrow') {
-        drawArrow(editorCanvas, startX, startY, endX, endY);
-        if (originalCanvas) {
-          const octx = originalCanvas.getContext('2d');
-          if (octx) octx.drawImage(editorCanvas, 0, 0);
-        }
+        drawArrow(originalCanvas, startX, startY, endX, endY, undefined, 4 * scale);
       } else if (editorMode === 'pixelate') {
         const x = Math.min(startX, endX);
         const y = Math.min(startY, endY);
-        const w = Math.abs(endX - startX);
-        const h = Math.abs(endY - startY);
-        pixelateArea(editorCanvas, x, y, w, h);
-        if (originalCanvas) {
-          pixelateArea(originalCanvas, x, y, w, h);
-        }
+        pixelateArea(originalCanvas, x, y, Math.abs(endX - startX), Math.abs(endY - startY), 12 * scale);
       } else if (editorMode === 'text') {
         const text = await ctx.dialog.prompt(
           ctx.i18n.t('editor.annotationPrompt'),
           ctx.i18n.t('editor.annotationDefault'),
         );
-        if (text) {
-          drawTextAnnotation(editorCanvas, text, startX, startY);
-          if (originalCanvas) drawTextAnnotation(originalCanvas, text, startX, startY);
-        }
+        if (text) drawTextAnnotation(originalCanvas, text, startX, startY, undefined, 24 * scale);
       }
+      updateEditorCanvas();
     };
   }
 
@@ -972,16 +937,19 @@ export async function mount(container, ctx, args = {}) {
         const item = await createPhotoItem(/** @type {Blob} */ (blob), openPath.split('/').pop() || 'Photo', openPath);
         photos.push(item);
         renderGallery();
-        openViewer(photos.indexOf(item));
+        openViewer(item);
       })
-      .catch(() => {})
+      .catch((error) => {
+        ctx.log.warn('Could not open the picture', error);
+        void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: openPath.split('/').pop() }));
+      })
       .then(scanVfsPictures); // after it, or a picture from /Pictures appears twice
   } else {
     const scanned = scanVfsPictures();
     if (args.slideshow && !args.restoredState) {
       void scanned.then(() => {
         if (!photos.length || !root.isConnected) return;
-        openViewer(0);
+        openViewer(shownPhotos()[0]);
         btnSlideshow.click();
       });
     }
@@ -990,6 +958,7 @@ export async function mount(container, ctx, args = {}) {
   container.append(root);
 
   return {
+    canClose: async () => !isEdited || ctx.dialog.confirm(ctx.i18n.t('confirmUnsaved')),
     saveState: () => ({}), // tells a reload from a launch
     unmount() {
       closeViewer();

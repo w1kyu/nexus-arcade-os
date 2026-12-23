@@ -83,12 +83,14 @@ export function createPalette(shell) {
   const crumb = h('span', { class: 'nx-palette-crumb', hidden: true });
   const list = h('ul', { class: 'nx-palette-list', id: 'nx-palette-list', role: 'listbox' });
   const hint = h('p', { class: 'nx-palette-hint' });
+  const live = h('p', { class: 'nx-visually-hidden', role: 'status' });
   const panel = h(
     'div',
     { class: 'nx-palette nx-glass', role: 'dialog', 'aria-modal': 'true' },
     h('div', { class: 'nx-palette-search' }, icon('search', { size: 18 }), crumb, input),
     list,
     hint,
+    live,
   );
   const backdrop = h('div', { class: 'nx-palette-backdrop', hidden: true }, panel);
   document.body.append(backdrop);
@@ -498,15 +500,10 @@ export function createPalette(shell) {
   let lastPointerY = -1;
 
   function render() {
-    if (!items.length) {
-      replace(
-        list,
-        h('li', {
-          class: 'nx-palette-empty',
-          role: 'presentation',
-          text: input.value.trim() ? t('palette.noResults') : t('palette.empty'),
-        }),
-      );
+    const empty = items.length ? '' : t(input.value.trim() ? 'palette.noResults' : 'palette.empty');
+    live.textContent = empty;
+    if (empty) {
+      replace(list, h('li', { class: 'nx-palette-empty', role: 'presentation', text: empty }));
       input.removeAttribute('aria-activedescendant');
       return;
     }
@@ -563,7 +560,7 @@ export function createPalette(shell) {
       el.classList.toggle('is-active', j === active);
       el.setAttribute('aria-selected', String(j === active));
     });
-    list.children[active]?.scrollIntoView({ block: 'nearest' });
+    list.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
     input.setAttribute('aria-activedescendant', `nx-palette-opt-${active}`);
     items[active]?.onFocus?.();
   }

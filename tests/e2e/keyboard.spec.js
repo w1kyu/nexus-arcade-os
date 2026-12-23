@@ -199,3 +199,17 @@ test('the AI provider form is a dialog, and every Settings switch has a name', a
   await expect(form).toHaveCount(0);
   await expect(add).toBeFocused();
 });
+
+test('the command palette keeps the chosen result in view and says when there is none', async ({ page }) => {
+  await start(page);
+  await pressMod(page, 'k');
+  const input = page.locator('.nx-palette-input');
+  await input.fill('e');
+  const results = page.locator('.nx-palette-list [role=option]');
+  await expect(results.nth(15)).toBeAttached();
+  for (let i = 1; i <= 15; i++) await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#nx-palette-opt-15')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#nx-palette-opt-15')).toBeInViewport({ ratio: 0.9 });
+  await input.fill('qqxxzz');
+  await expect(page.locator('.nx-palette [role=status]')).toHaveText('Nothing found');
+});

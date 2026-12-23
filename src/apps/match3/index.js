@@ -159,6 +159,7 @@ export async function mount(container, ctx) {
 
     // Try swap if adjacent
     if (isAdjacent(selectedIdx, idx)) {
+      const game = state; // a restart replaces it: the old swap must not touch the new board
       const from = selectedIdx;
       const to = idx;
       selectedIdx = -1;
@@ -172,6 +173,7 @@ export async function mount(container, ctx) {
         // Invalid swap: revert
         audio.play('drop');
         setTimeout(() => {
+          if (state !== game) return;
           swapGems(state.board, from, to);
           busy = false;
           render();
@@ -182,6 +184,7 @@ export async function mount(container, ctx) {
         state.movesRemaining--;
         updateHUD();
         await resolveCascades();
+        if (state !== game) return;
         busy = false;
         render();
         checkGameEnd();
@@ -198,6 +201,7 @@ export async function mount(container, ctx) {
   }
 
   async function resolveCascades() {
+    const game = state;
     let cascades = 0;
 
     while (true) {
@@ -222,6 +226,7 @@ export async function mount(container, ctx) {
       render();
 
       await new Promise((res) => setTimeout(res, 220));
+      if (state !== game) return;
     }
 
     if (cascades >= 4) {

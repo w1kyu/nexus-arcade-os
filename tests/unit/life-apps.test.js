@@ -189,3 +189,29 @@ it('Typing: the command opens it, and a pause does not count', async () => {
   await vi.waitFor(() => expect(host.textContent).toContain('GAME OVER'));
   expect(host.querySelector('.nx-game-score-num')?.textContent).toBe(String(Math.round((keys.length / 5) * 2)));
 });
+
+it('Clock: a timer counts down, is stored and reports its end', async () => {
+  await open('clock', { tab: 'timers' });
+  await vi.waitFor(() => expect(host.textContent).toContain('Pomodoro'));
+  // Without the shell, ctx.dialog uses the browser's dialogs.
+  vi.stubGlobal('prompt', vi.fn().mockReturnValueOnce('Eggs').mockReturnValueOnce('abc'));
+  vi.stubGlobal('alert', vi.fn());
+  await click('New Timer');
+  await vi.waitFor(() => expect(alert).toHaveBeenCalled());
+  expect(await all('timers')).toHaveLength(2);
+  for (const id of ['1', '2']) await ctx.storage.collection('timers').delete(id);
+  await ctx.storage.collection('timers').put({ id: 'eggs', name: 'Eggs', totalSec: 120, remSec: 120 });
+  await vi.waitFor(() => expect(host.textContent).toContain('02:00'));
+  expect(await all('timers')).toHaveLength(1);
+
+  await click('Start');
+  await vi.waitFor(() => expect(host.textContent).toContain('Pause'));
+  const pause = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Pause');
+  await vi.waitFor(() => expect(host.textContent).toContain('01:59'), { timeout: 3000 });
+  expect(pause?.isConnected).toBe(true); // the tick does not replace the buttons
+  expect(await ctx.scheduler.list()).toMatchObject([{ title: 'Eggs', kind: 'alarm' }]);
+
+  await click('Pause');
+  await vi.waitFor(async () => expect(await ctx.scheduler.list()).toEqual([]));
+  expect((await all('timers'))[0].remSec).toBeLessThan(120);
+});

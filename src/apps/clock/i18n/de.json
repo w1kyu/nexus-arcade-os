@@ -16,5 +16,11 @@
   "timerDuration": "Dauer",
   "idealTime": "Optimale Meetingzeiten (Überschneidung für alle):",
   "noIdealTime": "Keine gemeinsame Arbeitszeit-Überschneidung über alle gewählten Städte gefunden.",
-  "deleteTimer": "Timer löschen"
+  "deleteTimer": "Timer löschen",
+  "timerMinutes": "Minuten",
+  "timerInvalid": "Gib eine Anzahl Minuten größer als 0 ein.",
+  "timerDone": "Die Zeit ist um.",
+  "timerTea": "Tee",
+  "lapsCopied": "Runden in die Zwischenablage kopiert",
+  "city": "Stadt"
 }

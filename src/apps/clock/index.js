@@ -24,13 +24,24 @@ export const terminal = {
     }
 
     if (sub === 'meeting') {
-      const chosenTzs = ['Europe/Berlin', 'America/New_York', 'Asia/Tokyo'];
+      let cities = DEFAULT_CITIES.filter((c) => ['berlin', 'new_york', 'tokyo'].includes(c.id));
+      let names = io.args.slice(1).join(' ').toLowerCase();
+      if (names) {
+        cities = DEFAULT_CITIES.filter((c) => names.includes(c.name.toLowerCase()));
+        for (const c of cities) names = names.replaceAll(c.name.toLowerCase(), '');
+        const unknown = names.replaceAll(',', ' ').trim();
+        if (unknown) {
+          io.err(`Unknown city "${unknown}". Try: ${DEFAULT_CITIES.map((c) => c.name).join(', ')}\n`);
+          return 1;
+        }
+      }
+      const chosenTzs = cities.map((c) => c.timeZone);
       const overlap = planMeetingOverlap(chosenTzs);
       const ideal = overlap.filter((o) => o.isIdeal);
 
-      io.out(`--- Meeting Planner (Berlin, New York, Tokyo) ---\n`);
+      io.out(`--- Meeting Planner (${cities.map((c) => c.name).join(', ')}) ---\n`);
       if (ideal.length === 0) {
-        io.out(`No single hour has all 3 locations within 09:00 - 18:00.\n`);
+        io.out(`No single hour has all ${cities.length} locations within 09:00 - 18:00.\n`);
       } else {
         io.out(`Ideal UTC hours: ${ideal.map((i) => `${i.utcHour}:00`).join(', ')}\n`);
       }
@@ -50,12 +61,28 @@ export const commands = {
 };
 
 /**
+ * @typedef {object} Timer
+ * @property {string} id
+ * @property {string} name
+ * @property {number} totalSec
+ * @property {number} remSec      seconds left while it does not run
+ * @property {number} [endsAt]    set while it runs
+ * @property {string} [jobId]     the scheduler job that reports the end
+ */
+
+const timerSeconds = (/** @type {Timer} */ t) =>
+  t.endsAt ? Math.max(0, Math.ceil((t.endsAt - Date.now()) / 1000)) : t.remSec;
+
+/**
  * @param {HTMLElement} root
  * @param {import('../../kernel/types').AppContext} ctx
+ * @param {import('../../kernel/types').LaunchArgs} [args]
  */
-export async function mount(root, ctx) {
+export async function mount(root, ctx, args = {}) {
   /** @type {'world' | 'timers' | 'stopwatch' | 'meeting'} */
-  let activeTab = 'world';
+  let activeTab = args.tab === 'timers' || args.tab === 'stopwatch' ? args.tab : 'world';
+  /** Updates the times on screen. The elements stay, so focus, scroll position and clicks are not lost. */
+  let tick = () => {};
 
   // Stopwatch state
   let swRunning = false;
@@ -65,26 +92,44 @@ export async function mount(root, ctx) {
   const swLaps = [];
 
   // Multi-timer state
-  /** @type {Array<{ id: string, name: string, totalSec: number, remSec: number, running: boolean }>} */
-  const timers = [
-    { id: '1', name: 'Pomodoro', totalSec: 25 * 60, remSec: 25 * 60, running: false },
-    { id: '2', name: 'Tea', totalSec: 3 * 60, remSec: 3 * 60, running: false },
-  ];
+  const timersCol = /** @type {import('../../kernel/types').Collection<Timer>} */ (ctx.storage.collection('timers'));
+  /** @type {Timer[]} */
+  let timers = await timersCol.all();
+  if (!(await ctx.storage.kv.get('samplesAdded', false))) {
+    await ctx.storage.kv.set('samplesAdded', true);
+    if (!timers.length) {
+      await timersCol.put({ id: '1', name: 'Pomodoro', totalSec: 25 * 60, remSec: 25 * 60 });
+      await timersCol.put({ id: '2', name: ctx.i18n.t('timerTea'), totalSec: 3 * 60, remSec: 3 * 60 });
+    }
+    timers = await timersCol.all();
+  }
+  timersCol.onChange(async () => {
+    timers = await timersCol.all();
+    if (activeTab === 'timers') render();
+  });
+
+  /** Starts, pauses or resets a timer. The system reports its end, also with the window closed. */
+  async function setTimer(/** @type {Timer} */ t, /** @type {number} */ remSec, /** @type {boolean} */ running) {
+    if (t.jobId) await ctx.scheduler.cancel(t.jobId);
+    const endsAt = running ? Date.now() + remSec * 1000 : undefined;
+    const jobId = endsAt
+      ? await ctx.scheduler.schedule({ title: t.name, body: ctx.i18n.t('timerDone'), kind: 'alarm', at: endsAt })
+      : undefined;
+    await timersCol.put({ ...t, remSec, endsAt, jobId });
+  }
 
   const container = h('div', { class: 'nx-clock' });
   replace(root, container);
 
-  (ctx.timers?.setInterval ?? setInterval)(() => {
-    if (activeTab === 'world' || activeTab === 'timers' || (activeTab === 'stopwatch' && swRunning)) {
-      render();
-    }
-  }, 1000);
+  ctx.timers.setInterval(() => tick(), 1000);
 
   /** Stops the stopwatch tick (ctx.timers ends it with the window too). */
   /** @type {(() => void) | null} */
   let swInterval = null;
+  let showStopwatch = () => {};
 
   function render() {
+    tick = () => {};
     const nav = h(
       'header',
       { class: 'nx-clock-nav' },
@@ -146,33 +191,31 @@ export async function mount(root, ctx) {
   }
 
   function renderWorldClock(host) {
-    const now = new Date();
+    const updates = [];
     const cards = DEFAULT_CITIES.map((city) => {
-      const { timeStr, dateStr, hour, minute, second } = getCityTime(now, city.timeZone);
-
-      // Analog hand rotations
-      const hourDeg = (hour % 12) * 30 + minute * 0.5;
-      const minDeg = minute * 6;
-      const secDeg = second * 6;
-
-      const analog = h(
-        'div',
-        { class: 'nx-analog-clock' },
-        h('div', { class: 'nx-analog-hand nx-hand-hour', style: { transform: `rotate(${hourDeg}deg)` } }),
-        h('div', { class: 'nx-analog-hand nx-hand-min', style: { transform: `rotate(${minDeg}deg)` } }),
-        h('div', { class: 'nx-analog-hand nx-hand-sec', style: { transform: `rotate(${secDeg}deg)` } }),
-        h('div', { class: 'nx-analog-center-dot' }),
-      );
+      const hands = ['hour', 'min', 'sec'].map((name) => h('div', { class: `nx-analog-hand nx-hand-${name}` }));
+      const digital = h('div', { class: 'nx-clock-digital' });
+      const date = h('div', { class: 'nx-clock-date' });
+      updates.push(() => {
+        const { timeStr, dateStr, hour, minute, second } = getCityTime(new Date(), city.timeZone, ctx.i18n.locale);
+        [(hour % 12) * 30 + minute * 0.5, minute * 6, second * 6].forEach((deg, i) => {
+          hands[i].style.transform = `rotate(${deg}deg)`;
+        });
+        digital.textContent = timeStr;
+        date.textContent = dateStr;
+      });
 
       return h(
         'div',
         { class: 'nx-clock-card' },
-        analog,
+        h('div', { class: 'nx-analog-clock' }, ...hands, h('div', { class: 'nx-analog-center-dot' })),
         h('div', { class: 'nx-clock-city', text: city.name }),
-        h('div', { class: 'nx-clock-digital', text: timeStr }),
-        h('div', { class: 'nx-clock-date', text: dateStr }),
+        digital,
+        date,
       );
     });
+    tick = () => updates.forEach((update) => update());
+    tick();
 
     const grid = h(
       'div',
@@ -183,10 +226,19 @@ export async function mount(root, ctx) {
   }
 
   function renderTimers(host) {
+    const updates = [];
     const items = timers.map((t) => {
-      const mins = Math.floor(t.remSec / 60);
-      const secs = t.remSec % 60;
-      const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      const running = timerSeconds(t) > 0 && Boolean(t.endsAt);
+      const time = h('span', {
+        style: { fontSize: '24px', fontWeight: '700', fontFamily: 'monospace', color: '#ff8a3d' },
+      });
+      const update = () => {
+        const left = timerSeconds(t);
+        time.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+        if (running && !left) renderTimers(host);
+      };
+      update();
+      if (running) updates.push(update);
 
       return h(
         'div',
@@ -205,59 +257,51 @@ export async function mount(root, ctx) {
           'div',
           { style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
           h('strong', { text: t.name }),
-          h('span', {
-            style: { fontSize: '24px', fontWeight: '700', fontFamily: 'monospace', color: '#ff8a3d' },
-            text: timeStr,
-          }),
+          time,
         ),
         h(
           'div',
           { style: { display: 'flex', gap: '8px' } },
           button({
-            label: t.running ? ctx.i18n.t('pause') : ctx.i18n.t('start'),
-            variant: t.running ? 'secondary' : 'primary',
-            onClick: () => {
-              t.running = !t.running;
-              renderTimers(host);
-            },
+            label: running ? ctx.i18n.t('pause') : ctx.i18n.t('start'),
+            variant: running ? 'secondary' : 'primary',
+            onClick: () => setTimer(t, timerSeconds(t) || t.totalSec, !running),
           }),
           button({
             label: ctx.i18n.t('reset'),
             variant: 'secondary',
-            onClick: () => {
-              t.remSec = t.totalSec;
-              t.running = false;
-              renderTimers(host);
-            },
+            onClick: () => setTimer(t, t.totalSec, false),
           }),
           button({
             icon: 'trash',
             title: ctx.i18n.t('deleteTimer'),
-            onClick: () => {
-              const idx = timers.findIndex((x) => x.id === t.id);
-              if (idx !== -1) timers.splice(idx, 1);
-              renderTimers(host);
+            onClick: async () => {
+              if (t.jobId) await ctx.scheduler.cancel(t.jobId);
+              await timersCol.delete(t.id);
             },
           }),
         ),
       );
     });
 
+    tick = () => updates.forEach((update) => update());
+
     const addTimerBtn = button({
       label: ctx.i18n.t('newTimer'),
       icon: 'plus',
       variant: 'primary',
-      onClick: () => {
-        const name = prompt('Timer Name:') || 'Timer';
-        const mins = parseInt(prompt('Minutes:') || '5', 10);
-        timers.push({
-          id: crypto.randomUUID(),
-          name,
-          totalSec: mins * 60,
-          remSec: mins * 60,
-          running: false,
-        });
-        renderTimers(host);
+      onClick: async () => {
+        const title = ctx.i18n.t('newTimer');
+        const name = await ctx.dialog.prompt(ctx.i18n.t('timerName'), 'Timer', { title });
+        if (name === null) return;
+        const minutes = await ctx.dialog.prompt(ctx.i18n.t('timerMinutes'), '5', { title });
+        if (minutes === null) return;
+        const totalSec = Math.round(Number(minutes.replace(',', '.')) * 60);
+        if (!(totalSec > 0)) {
+          await ctx.dialog.alert(ctx.i18n.t('timerInvalid'), { title });
+          return;
+        }
+        await timersCol.put({ id: crypto.randomUUID(), name: name.trim() || 'Timer', totalSec, remSec: totalSec });
       },
     });
 
@@ -280,6 +324,9 @@ export async function mount(root, ctx) {
 
   function renderStopwatch(host) {
     const timeDisplay = h('div', { class: 'nx-stopwatch-display', text: formatStopwatchTime(swElapsed) });
+    showStopwatch = () => {
+      timeDisplay.textContent = formatStopwatchTime(swElapsed);
+    };
 
     const startBtn = button({
       label: swRunning ? ctx.i18n.t('pause') : ctx.i18n.t('start'),
@@ -292,7 +339,7 @@ export async function mount(root, ctx) {
             const now = Date.now();
             swElapsed += now - swLastTimestamp;
             swLastTimestamp = now;
-            timeDisplay.textContent = formatStopwatchTime(swElapsed);
+            showStopwatch();
           }, 50);
         } else {
           swInterval?.();
@@ -303,7 +350,6 @@ export async function mount(root, ctx) {
 
     const lapBtn = button({
       label: ctx.i18n.t('lap'),
-      disabled: !swRunning,
       onClick: () => {
         const prevTotal = swLaps.reduce((acc, l) => acc + l.lapTimeMs, 0);
         const lapTime = swElapsed - prevTotal;
@@ -330,13 +376,13 @@ export async function mount(root, ctx) {
 
     const exportBtn = button({
       label: ctx.i18n.t('exportLaps'),
-      disabled: swLaps.length === 0,
-      onClick: () => {
-        const txt = exportLapsText(swLaps);
-        navigator.clipboard.writeText(txt);
-        alert('Copied laps to clipboard!');
+      onClick: async () => {
+        await ctx.clipboard.writeText(exportLapsText(swLaps));
+        ctx.notify({ title: ctx.i18n.t('lapsCopied'), level: 'success' });
       },
     });
+    lapBtn.disabled = !swRunning;
+    exportBtn.disabled = swLaps.length === 0;
 
     const lapsList = h(
       'div',
@@ -354,7 +400,7 @@ export async function mount(root, ctx) {
               fontFamily: 'monospace',
             },
           },
-          h('span', { text: `Lap ${l.lapIndex}` }),
+          h('span', { text: `${ctx.i18n.t('lap')} ${l.lapIndex}` }),
           h('span', { style: { color: '#ff8a3d' }, text: formatStopwatchTime(l.lapTimeMs) }),
           h('span', { style: { color: 'var(--nx-text-muted, #7d8590)' }, text: formatStopwatchTime(l.overallTimeMs) }),
         ),
@@ -375,7 +421,7 @@ export async function mount(root, ctx) {
     const header = h(
       'div',
       { class: 'nx-meeting-row' },
-      h('strong', { text: 'City' }),
+      h('strong', { text: ctx.i18n.t('city') }),
       ...Array.from({ length: 24 }, (_, i) =>
         h('div', {
           style: { textAlign: 'center', fontSize: '10px', color: 'var(--nx-text-muted, #7d8590)' },

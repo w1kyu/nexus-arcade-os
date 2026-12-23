@@ -85,6 +85,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Password Vault: a new entry no longer overwrites the first entry in the list. Before, New Entry opened the first entry, and Save replaced it. The search keeps its focus and what you typed in the editor, one-time codes refresh, website addresses without https:// open, and Generate Password and Lock Vault in the command palette work. The strength shown for a passphrase is now the real one (21 bits, not about 130).
 - Snippets: new, changed, deleted and imported snippets are stored. Before, nothing was saved, and the three samples came back after every reload. `snippet <name>` in the terminal finds a snippet, New Code Snippet makes one, and several windows show the same list.
 - Typing Trainer: `typing` in the terminal and Open Typing Trainer in the command palette work. The speed counts up to the last key and no longer counts a pause, Escape also ends the pause, and Enter types the line breaks in code.
+- Clock: a timer counts down, stays after a reload and reports its end. Before, the timers stood still, the New Timer button added one with fixed values and `meeting` in the Terminal ignored the cities.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

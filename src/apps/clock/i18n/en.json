@@ -16,5 +16,11 @@
   "timerDuration": "Duration",
   "idealTime": "Optimal meeting hours (overlap for all):",
   "noIdealTime": "No common working-hour overlap found across all selected cities.",
-  "deleteTimer": "Delete timer"
+  "deleteTimer": "Delete timer",
+  "timerMinutes": "Minutes",
+  "timerInvalid": "Enter a number of minutes greater than 0.",
+  "timerDone": "The time is up.",
+  "timerTea": "Tea",
+  "lapsCopied": "Laps copied to the clipboard",
+  "city": "City"
 }

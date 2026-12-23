@@ -648,7 +648,7 @@ describe('Tasks', () => {
     expect(button('Delete column', column('todo'))).toBeUndefined();
     button('Delete column', column('review')).click();
     await vi.waitFor(() => expect(column('todo').textContent).toContain('Book the hall'));
-    expect((await project()).columns.map((c) => c.id)).toEqual(['todo', 'doing', 'done']);
+    await vi.waitFor(async () => expect((await project()).columns.map((c) => c.id)).toEqual(['todo', 'doing', 'done']));
     expect(await ctx.storage.collection('tasks').get('own')).toMatchObject({ sectionId: '', status: 'todo' });
   });
 

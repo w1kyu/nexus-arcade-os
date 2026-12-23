@@ -30,6 +30,13 @@
     "saveFailed": "Speichern fehlgeschlagen: {error}",
     "loaded": "Level geladen",
     "noLevel": "Noch kein Level gespeichert",
-    "loadFailed": "Laden fehlgeschlagen: {error}"
+    "loadFailed": "Laden fehlgeschlagen: {error}",
+    "cell": "Zeile {row}, Spalte {col}: {block}"
+  },
+  "hud": {
+    "score": "Punkte",
+    "lives": "Leben",
+    "launch": "Leertaste startet den Ball",
+    "cleared": "LEVEL GESCHAFFT!"
   }
 }

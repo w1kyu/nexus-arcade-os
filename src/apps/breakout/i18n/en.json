@@ -30,6 +30,13 @@
     "saveFailed": "Save failed: {error}",
     "loaded": "Level loaded successfully!",
     "noLevel": "No custom level saved yet",
-    "loadFailed": "Load failed: {error}"
+    "loadFailed": "Load failed: {error}",
+    "cell": "Row {row}, column {col}: {block}"
+  },
+  "hud": {
+    "score": "Score",
+    "lives": "Lives",
+    "launch": "Press Space to launch",
+    "cleared": "LEVEL CLEAR!"
   }
 }

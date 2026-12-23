@@ -13,6 +13,8 @@ import {
   circleAabbIntersects,
   createGameOverModal,
   createPauseModal,
+  engineLabels,
+  openModal,
 } from '../../games/engine/index.js';
 import { COLS, ROWS, createBreakoutLevels } from './levels.js';
 
@@ -28,14 +30,14 @@ export const ARENA_H = 650;
  */
 
 export const POWER_UP_CONFIGS = {
-  wide: { color: '#00f0ff', label: 'Wide Paddle' },
-  narrow: { color: '#e74c3c', label: 'Narrow Paddle' },
-  multiball: { color: '#f1c40f', label: 'Multi-Ball' },
-  laser: { color: '#e056fd', label: 'Laser Blaster' },
-  sticky: { color: '#2ecc71', label: 'Sticky Paddle' },
-  slow: { color: '#3498db', label: 'Slow Ball' },
-  life: { color: '#ff3366', label: 'Extra Life' },
-  fireball: { color: '#ff793f', label: 'Fireball' },
+  wide: { color: '#00f0ff' },
+  narrow: { color: '#e74c3c' },
+  multiball: { color: '#f1c40f' },
+  laser: { color: '#e056fd' },
+  sticky: { color: '#2ecc71' },
+  slow: { color: '#3498db' },
+  life: { color: '#ff3366' },
+  fireball: { color: '#ff793f' },
 };
 
 export class BreakoutGame {
@@ -186,6 +188,7 @@ export class BreakoutGame {
     if (this.input.justPressed('pause')) {
       this.loop.pause();
       const modal = createPauseModal({
+        labels: engineLabels(this.ctx),
         onResume: () => this.loop.resume(),
         onRestart: () => this.restart(),
         onQuit: () => {
@@ -194,7 +197,7 @@ export class BreakoutGame {
         },
         audio: this.audio,
       });
-      this.container.append(modal);
+      openModal(this.container, modal);
       return;
     }
 
@@ -398,7 +401,7 @@ export class BreakoutGame {
     }
 
     // Check life loss if all balls are lost
-    if (this.balls.length === 0) {
+    if (this.balls.length === 0 && !this.levelWon) {
       this.lives--;
       this.audio.play('hit');
       this.renderer.camera.shake(8, 0.3);
@@ -551,8 +554,9 @@ export class BreakoutGame {
       }
       case 'slow':
         for (const b of this.balls) {
-          b.vx = (b.vx / Math.hypot(b.vx, b.vy)) * this.baseBallSpeed;
-          b.vy = (b.vy / Math.hypot(b.vx, b.vy)) * this.baseBallSpeed;
+          const speed = Math.hypot(b.vx, b.vy);
+          b.vx = (b.vx / speed) * this.baseBallSpeed;
+          b.vy = (b.vy / speed) * this.baseBallSpeed;
         }
         break;
       case 'life':
@@ -586,6 +590,7 @@ export class BreakoutGame {
     const xpEarned = Math.min(50, Math.max(10, Math.floor(this.score / 60)));
 
     const modal = createGameOverModal({
+      labels: engineLabels(this.ctx),
       score: this.score,
       isNewHigh,
       rank,
@@ -596,7 +601,7 @@ export class BreakoutGame {
         this.onQuit?.();
       },
     });
-    this.container.append(modal);
+    openModal(this.container, modal);
   }
 
   restart() {
@@ -694,14 +699,20 @@ export class BreakoutGame {
     this.particles.render(ctx);
 
     // Draw HUD
-    this.renderer.drawText(`Score: ${this.score}`, 16, 24, { size: 16, bold: true, color: '#ffffff' });
-    this.renderer.drawText(`Level ${this.currentLevelIndex + 1}/30`, ARENA_W / 2, 24, {
-      size: 16,
-      bold: true,
-      align: 'center',
-      color: '#ffd700',
-    });
-    this.renderer.drawText(`Lives: ${'♥ '.repeat(this.lives)}`, ARENA_W - 16, 24, {
+    const { t } = this.ctx.i18n;
+    this.renderer.drawText(`${t('hud.score')}: ${this.score}`, 16, 24, { size: 16, bold: true, color: '#ffffff' });
+    this.renderer.drawText(
+      `Level ${(this.currentLevelIndex % this.levels.length) + 1}/${this.levels.length}`,
+      ARENA_W / 2,
+      24,
+      {
+        size: 16,
+        bold: true,
+        align: 'center',
+        color: '#ffd700',
+      },
+    );
+    this.renderer.drawText(`${t('hud.lives')}: ${'♥ '.repeat(this.lives)}`, ARENA_W - 16, 24, {
       size: 16,
       bold: true,
       align: 'right',
@@ -709,7 +720,7 @@ export class BreakoutGame {
     });
 
     if (this.balls.some((b) => b.stuck)) {
-      this.renderer.drawText('Press SPACE or Action to Launch', ARENA_W / 2, ARENA_H - 80, {
+      this.renderer.drawText(t('hud.launch'), ARENA_W / 2, ARENA_H - 80, {
         size: 14,
         align: 'center',
         color: '#8b9bb4',
@@ -717,7 +728,7 @@ export class BreakoutGame {
     }
 
     if (this.levelWon) {
-      this.renderer.drawText('LEVEL CLEAR!', ARENA_W / 2, ARENA_H / 2, {
+      this.renderer.drawText(t('hud.cleared'), ARENA_W / 2, ARENA_H / 2, {
         size: 32,
         bold: true,
         align: 'center',

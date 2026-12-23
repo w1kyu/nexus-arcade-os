@@ -14,5 +14,19 @@
     "colors": "Cyber-Neon",
     "cs_terms": "Informatik-Begriffe",
     "numbers": "Mathematische Konstanten"
+  },
+  "hud": {
+    "moves": "ZÜGE",
+    "matches": "PAARE",
+    "combo": "KOMBO",
+    "score": "PUNKTE"
+  },
+  "card": {
+    "hidden": "Karte {number}, verdeckt",
+    "open": "Karte {number}: {value}"
+  },
+  "result": {
+    "title": "GEWONNEN!",
+    "moves": "{moves} Züge in {time}s"
   }
 }

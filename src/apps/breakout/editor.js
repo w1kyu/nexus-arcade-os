@@ -62,8 +62,7 @@ export class BreakoutEditor {
     btnClear.addEventListener('click', () => {
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
-          this.layout[r][c] = 0;
-          this.cellElements[r][c].style.background = BLOCK_TYPES[0].color;
+          this._setCell(r, c, 0);
         }
       }
     });
@@ -102,8 +101,7 @@ export class BreakoutEditor {
       for (const [r, row] of this.cellElements.entries()) {
         const c = row.indexOf(/** @type {HTMLButtonElement} */ (el));
         if (c < 0) continue;
-        this.layout[r][c] = this.selectedType;
-        row[c].style.background = BLOCK_TYPES[this.selectedType].color;
+        this._setCell(r, c, this.selectedType);
       }
     };
     grid.addEventListener('pointerdown', (e) => {
@@ -117,21 +115,27 @@ export class BreakoutEditor {
     });
     // Without this, Chrome ignores a tap on a button directly after a fast drag
     grid.addEventListener('touchmove', (e) => isDrawing && e.preventDefault(), { passive: false });
+    // Keyboard: Enter or Space paints (such a click has no pointer: detail 0), arrows move the focus
+    grid.addEventListener('click', (e) => {
+      if (e.detail === 0) paint(/** @type {Element} */ (e.target));
+    });
+    grid.addEventListener('keydown', (e) => {
+      const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+      const r = this.cellElements.findIndex((row) => row.includes(/** @type {HTMLButtonElement} */ (e.target)));
+      if (!step || r < 0) return;
+      e.preventDefault();
+      const c = this.cellElements[r].indexOf(/** @type {HTMLButtonElement} */ (e.target));
+      this.cellElements[r + step[0]]?.[c + step[1]]?.focus();
+    });
     for (const type of ['pointerup', 'pointercancel']) grid.addEventListener(type, () => (isDrawing = false));
 
     for (let r = 0; r < ROWS; r++) {
       this.cellElements[r] = [];
       const rowEl = h('div', { class: 'nx-editor-row' });
       for (let c = 0; c < COLS; c++) {
-        const type = this.layout[r][c];
-        const cell = /** @type {HTMLButtonElement} */ (
-          h('button', {
-            class: 'nx-editor-cell',
-            style: `background: ${BLOCK_TYPES[type].color}`,
-          })
-        );
-
+        const cell = /** @type {HTMLButtonElement} */ (h('button', { class: 'nx-editor-cell' }));
         this.cellElements[r][c] = cell;
+        this._setCell(r, c, this.layout[r][c]);
         rowEl.append(cell);
       }
       grid.append(rowEl);
@@ -139,6 +143,16 @@ export class BreakoutEditor {
 
     this.root.append(header, palette, grid);
     this.container.append(this.root);
+  }
+
+  /** @param {number} r @param {number} c @param {number} type */
+  _setCell(r, c, type) {
+    const { t } = this.ctx.i18n;
+    const { name, color } = BLOCK_TYPES[type];
+    this.layout[r][c] = type;
+    this.cellElements[r][c].style.background = color;
+    const block = t(`editor.blocks.${name}`);
+    this.cellElements[r][c].setAttribute('aria-label', t('editor.cell', { row: r + 1, col: c + 1, block }));
   }
 
   /** The level file in the VFS, or null without a ctx (tests). */
@@ -152,13 +166,13 @@ export class BreakoutEditor {
       const path = this._levelPath;
       if (path) {
         await this.ctx.fs.writeFile(path, JSON.stringify(this.layout, null, 2), { createParents: true });
-        alert(t('editor.saved', { path }));
+        await this.ctx.dialog.alert(t('editor.saved', { path }));
       } else {
         localStorage.setItem('breakout:custom-level', JSON.stringify(this.layout));
-        alert(t('editor.savedLocally'));
+        await this.ctx.dialog.alert(t('editor.savedLocally'));
       }
     } catch (err) {
-      alert(t('editor.saveFailed', { error: err.message }));
+      await this.ctx.dialog.alert(t('editor.saveFailed', { error: err.message }));
     }
   }
 
@@ -178,17 +192,16 @@ export class BreakoutEditor {
           this.layout = parsed;
           for (let r = 0; r < ROWS; r++) {
             for (let c = 0; c < COLS; c++) {
-              const type = this.layout[r][c];
-              this.cellElements[r][c].style.background = BLOCK_TYPES[type].color;
+              this._setCell(r, c, this.layout[r][c]);
             }
           }
-          alert(t('editor.loaded'));
+          await this.ctx.dialog.alert(t('editor.loaded'));
         }
       } else {
-        alert(t('editor.noLevel'));
+        await this.ctx.dialog.alert(t('editor.noLevel'));
       }
     } catch (err) {
-      alert(t('editor.loadFailed', { error: err.message }));
+      await this.ctx.dialog.alert(t('editor.loadFailed', { error: err.message }));
     }
   }
 

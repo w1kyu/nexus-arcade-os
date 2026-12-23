@@ -1,12 +1,19 @@
 // @ts-check
 // Memory Master logic with combo system, animations, and rating calculations
 
-import { GameAudio, GameScoreService, SeededRng } from '../../games/engine/index.js';
-import { icon } from '../../ui/dom.js';
+import {
+  GameAudio,
+  GameScoreService,
+  SeededRng,
+  createGameOverModal,
+  engineLabels,
+  openModal,
+} from '../../games/engine/index.js';
+import { h, icon } from '../../ui/dom.js';
 import { MEMORY_THEMES } from './themes.js';
 
 /**
- * @typedef {{ id: string, uniqueId: number, type: string, value: string, label: string, flipped: boolean, matched: boolean }} MemoryCard
+ * @typedef {{ id: string, uniqueId: number, type: string, value: string, label: string, labelDe?: string, flipped: boolean, matched: boolean }} MemoryCard
  */
 
 export const GRID_CONFIGS = {
@@ -53,6 +60,7 @@ export class MemoryGame {
     this.timerId = null;
     this.isLocked = false;
     this.isOver = false;
+    this.disposed = false;
 
     this._createBoard();
     this._startTimer();
@@ -91,6 +99,7 @@ export class MemoryGame {
   }
 
   _renderBoard() {
+    const { t } = this.ctx.i18n;
     this.container.innerHTML = '';
 
     const root = document.createElement('div');
@@ -102,23 +111,23 @@ export class MemoryGame {
 
     hud.innerHTML = `
       <div class="nx-hud-stat">
-        <span class="nx-hud-label">MOVES</span>
+        <span class="nx-hud-label">${t('hud.moves')}</span>
         <span class="nx-hud-val nx-memory-moves-val">${this.moves}</span>
       </div>
       <div class="nx-hud-stat">
-        <span class="nx-hud-label">MATCHES</span>
+        <span class="nx-hud-label">${t('hud.matches')}</span>
         <span class="nx-hud-val nx-memory-matches-val">${this.matches}/${this.config.pairs}</span>
       </div>
       <div class="nx-hud-stat">
-        <span class="nx-hud-label">COMBO</span>
+        <span class="nx-hud-label">${t('hud.combo')}</span>
         <span class="nx-hud-val nx-memory-combo-val ${this.combo > 1 ? 'active' : ''}">x${Math.max(1, this.combo)}</span>
       </div>
       <div class="nx-hud-stat">
-        <span class="nx-hud-label">SCORE</span>
+        <span class="nx-hud-label">${t('hud.score')}</span>
         <span class="nx-hud-val nx-memory-score-val">${this.score}</span>
       </div>
       <div class="nx-hud-stat">
-        <span class="nx-hud-label">TIME</span>
+        <span class="nx-hud-label">${engineLabels(this.ctx).time}</span>
         <span class="nx-hud-val nx-memory-timer-val">0:00</span>
       </div>
     `;
@@ -130,20 +139,22 @@ export class MemoryGame {
     gridEl.style.setProperty('--grid-rows', String(this.config.rows));
 
     for (const card of this.cards) {
-      const cardEl = document.createElement('div');
+      const cardEl = document.createElement('button');
+      cardEl.type = 'button';
       cardEl.className = 'nx-memory-card';
       cardEl.dataset.uid = String(card.uniqueId);
+      this._labelCard(card, cardEl);
 
-      const inner = document.createElement('div');
+      const inner = document.createElement('span');
       inner.className = 'nx-memory-card-inner';
 
       // Card Back
-      const back = document.createElement('div');
+      const back = document.createElement('span');
       back.className = 'nx-memory-card-face nx-card-back';
       back.innerHTML = '<span class="nx-card-logo">N</span>';
 
       // Card Front
-      const front = document.createElement('div');
+      const front = document.createElement('span');
       front.className = 'nx-memory-card-face nx-card-front';
 
       if (card.type === 'icon') {
@@ -168,6 +179,18 @@ export class MemoryGame {
   }
 
   /**
+   * The name for screen readers: the position of a hidden card, or what an open card shows.
+   * @param {MemoryCard} card
+   * @param {Element} cardEl
+   */
+  _labelCard(card, cardEl) {
+    const { t, locale } = this.ctx.i18n;
+    const number = this.cards.indexOf(card) + 1;
+    const value = (locale === 'de' && card.labelDe) || card.label;
+    cardEl.setAttribute('aria-label', card.flipped ? t('card.open', { number, value }) : t('card.hidden', { number }));
+  }
+
+  /**
    * @param {MemoryCard} card
    * @param {HTMLElement} cardEl
    */
@@ -177,6 +200,7 @@ export class MemoryGame {
     // Flip card
     card.flipped = true;
     cardEl.classList.add('flipped');
+    this._labelCard(card, cardEl);
     this.audio.play('jump');
     this.flippedCards.push(card);
 
@@ -225,10 +249,12 @@ export class MemoryGame {
         setTimeout(() => {
           c1.flipped = false;
           c2.flipped = false;
-          const el1 = this.container.querySelector(`[data-uid="${c1.uniqueId}"]`);
-          const el2 = this.container.querySelector(`[data-uid="${c2.uniqueId}"]`);
-          el1?.classList.remove('flipped');
-          el2?.classList.remove('flipped');
+          for (const c of [c1, c2]) {
+            const el = this.container.querySelector(`[data-uid="${c.uniqueId}"]`);
+            if (!el) continue;
+            el.classList.remove('flipped');
+            this._labelCard(c, el);
+          }
           this.flippedCards = [];
           this.isLocked = false;
         }, 850);
@@ -271,58 +297,47 @@ export class MemoryGame {
     const { isNewHigh } = await this.scores.submitScore(this.score, this.gridSize);
     await this.scores.recordTime(this.elapsedSeconds);
 
-    const xpEarned = stars * 15;
+    if (this.disposed) return;
 
-    // Victory modal
-    const overlay = document.createElement('div');
-    overlay.className = 'nx-game-modal-overlay';
-    const modal = document.createElement('div');
-    modal.className = 'nx-game-modal';
-
-    const starIcons = '★ '.repeat(stars) + '☆ '.repeat(3 - stars);
-
-    modal.innerHTML = `
-      <h2 class="nx-game-modal-title">VICTORY!</h2>
-      <div style="font-size: 28px; color: #ffd700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.6);">${starIcons.trim()}</div>
-      <div class="nx-game-score-box">
-        <div class="nx-game-score-label">FINAL SCORE</div>
-        <div class="nx-game-score-num">${this.score}</div>
-        <div class="nx-game-badge">${this.moves} Moves in ${this.elapsedSeconds}s</div>
-        ${isNewHigh ? '<div class="nx-game-badge nx-badge-high">★ NEW HIGH SCORE! ★</div>' : ''}
-        <div class="nx-game-xp-badge">+${xpEarned} XP Earned</div>
-      </div>
-      <div class="nx-game-modal-actions">
-        <button class="nx-game-btn nx-btn-primary nx-memory-btn-again">Play Again</button>
-        <button class="nx-game-btn nx-memory-btn-menu">Main Menu</button>
-      </div>
-    `;
-
-    modal.querySelector('.nx-memory-btn-again')?.addEventListener('click', () => {
-      overlay.remove();
-      this.cards = [];
-      this.flippedCards = [];
-      this.moves = 0;
-      this.matches = 0;
-      this.combo = 0;
-      this.score = 0;
-      this.elapsedSeconds = 0;
-      this.isLocked = false;
-      this.isOver = false;
-      this._createBoard();
-      this._startTimer();
+    const { t } = this.ctx.i18n;
+    const modal = createGameOverModal({
+      labels: engineLabels(this.ctx),
+      title: t('result.title'),
+      won: true,
+      score: this.score,
+      isNewHigh,
+      xpEarned: stars * 15,
+      onRestart: () => {
+        this.cards = [];
+        this.flippedCards = [];
+        this.moves = 0;
+        this.matches = 0;
+        this.combo = 0;
+        this.score = 0;
+        this.elapsedSeconds = 0;
+        this.isLocked = false;
+        this.isOver = false;
+        this._createBoard();
+        this._startTimer();
+      },
+      onQuit: () => {
+        this.dispose();
+        this.onComplete?.();
+      },
     });
-
-    modal.querySelector('.nx-memory-btn-menu')?.addEventListener('click', () => {
-      overlay.remove();
-      this.dispose();
-      this.onComplete?.();
-    });
-
-    overlay.append(modal);
-    this.container.append(overlay);
+    modal
+      .querySelector('.nx-game-modal-title')
+      ?.after(h('div', { class: 'nx-memory-stars' }, '★ '.repeat(stars) + '☆ '.repeat(3 - stars)));
+    modal
+      .querySelector('.nx-game-score-num')
+      ?.after(
+        h('div', { class: 'nx-game-badge' }, t('result.moves', { moves: this.moves, time: this.elapsedSeconds })),
+      );
+    openModal(this.container, modal);
   }
 
   dispose() {
+    this.disposed = true;
     this.isOver = true;
     if (this.timerId) {
       this.timerId();

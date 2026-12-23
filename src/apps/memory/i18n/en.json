@@ -14,5 +14,19 @@
     "colors": "Cyber Neon",
     "cs_terms": "CS Terms",
     "numbers": "Math Constants"
+  },
+  "hud": {
+    "moves": "MOVES",
+    "matches": "MATCHES",
+    "combo": "COMBO",
+    "score": "SCORE"
+  },
+  "card": {
+    "hidden": "Card {number}, face down",
+    "open": "Card {number}: {value}"
+  },
+  "result": {
+    "title": "VICTORY!",
+    "moves": "{moves} moves in {time}s"
   }
 }

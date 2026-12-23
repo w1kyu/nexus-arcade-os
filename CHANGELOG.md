@@ -35,6 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A backup shows one moment in time. Before, a change during the export could be in one part of the backup and missing in another.
 - When the browser closes the storage while Nexus runs (its data was deleted, or the disk has a problem), Nexus reconnects, or tells you that changes can no longer be saved. Before, every later save failed without a word.
 - Write keeps the doctype, the head and the styles of an HTML file that you open and save again. Before, only the text of the page was left. If the page contains parts that Write cannot keep (scripts, forms, comments), it asks before it saves.
+- The file dialogs of Calendar (Import .ics, Export) and Chat (attach a text file) show only the files that fit and suggest a file name. Before, they listed every file and the name was empty.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

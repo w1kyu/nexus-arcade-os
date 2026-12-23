@@ -1,6 +1,7 @@
 // @ts-check
 // Implementations of the 6 Reaction Trainer tests
 
+import { createTouchPad } from '../../games/engine/index.js';
 import { h, isForeignKey } from '../../ui/dom.js';
 
 /** @typedef {import('../../games/engine/index.js').GameAudio} GameAudio */
@@ -388,8 +389,9 @@ export function runVisualMemory(container, audio, onComplete) {
  * @param {HTMLElement} container
  * @param {GameAudio} audio
  * @param {(results: { average: number, min: number, max: number }) => void} onComplete
+ * @param {string} [locale] language of the on-screen keys
  */
-export function runChoiceReaction(container, audio, onComplete) {
+export function runChoiceReaction(container, audio, onComplete, locale) {
   container.innerHTML = '';
   const root = h('div', { class: 'nx-reaction-screen nx-choice-screen' });
   container.append(root);
@@ -408,7 +410,7 @@ export function runChoiceReaction(container, audio, onComplete) {
   let startTime = 0;
 
   const content = h('div', { class: 'nx-reaction-center-content' });
-  root.append(content);
+  root.append(content, createTouchPad(root, locale, ['left', 'up', 'down', 'right']));
 
   function startTrial() {
     trial++;

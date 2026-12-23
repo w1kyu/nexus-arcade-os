@@ -121,6 +121,10 @@
   pointer-events: none;
 }
 
+.nx-reaction-center-content :is(button, input) {
+  pointer-events: auto;
+}
+
 .nx-reaction-big-icon {
   font-size: calc(var(--text-2xl) * 1.35);
   margin-bottom: 10px;

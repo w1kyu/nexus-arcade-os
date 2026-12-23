@@ -102,11 +102,12 @@ export async function mount(container, ctx) {
         renderResult('visual', `Level ${level}`, level);
       });
     } else if (testId === 'choice') {
-      stopTest = runChoiceReaction(viewWrap, audio, async ({ average }) => {
+      const onComplete = async ({ average }) => {
         scores.unlockAchievement('reaction_first_test');
         await scores.submitScore(average, 'choice');
         renderResult('choice', `${average} ms`, average);
-      });
+      };
+      stopTest = runChoiceReaction(viewWrap, audio, onComplete, ctx.i18n.locale);
     }
   }
 

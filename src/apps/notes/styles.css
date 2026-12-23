@@ -31,22 +31,6 @@
   display: none;
 }
 
-@container (max-width: 600px) {
-  .nx-notes-split {
-    flex-direction: column;
-    & > .nx-notes-list-pane {
-      width: auto;
-      max-height: 40%;
-      border-right: 0;
-      border-bottom: 1px solid var(--border);
-    }
-    & > .nx-notes-main {
-      flex: 1 1 0;
-      min-height: 0;
-    }
-  }
-}
-
 .nx-notes-sidebar {
   width: 210px;
   display: flex;
@@ -465,4 +449,30 @@
 
 .nx-notes-inspector[hidden] {
   display: none;
+}
+
+@container (max-width: 600px) {
+  .nx-notes-split {
+    flex-direction: column;
+    overflow-y: auto;
+    & > .nx-notes-list-pane {
+      width: auto;
+      max-height: 30%;
+      border-right: 0;
+      border-bottom: 1px solid var(--border);
+    }
+    & > .nx-notes-main {
+      flex: 1 0 400px;
+    }
+  }
+
+  /* The text needs the height: the tools and filters stay in one row that scrolls sideways. */
+  .nx-notes-toolbar,
+  .nx-notes-filter-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    & > * {
+      flex: none;
+    }
+  }
 }

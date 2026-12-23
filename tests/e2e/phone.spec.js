@@ -213,3 +213,14 @@ test('an app that scrolls to one of its parts does not push its window off the s
     .evaluate((el) => el.scrollIntoView({ inline: 'start' }));
   expect((await win.boundingBox())?.x).toBe(x);
 });
+
+test('Notes: there is room to read and write on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.notes');
+  const text = win.locator('.nx-notes-editor-pane');
+  await text.scrollIntoViewIfNeeded();
+  const box = /** @type {{ y: number, height: number }} */ (await text.boundingBox());
+  const bar = /** @type {{ y: number }} */ (await page.locator('.nx-mbar').boundingBox());
+  expect(Math.min(box.y + box.height, bar.y) - box.y).toBeGreaterThan(120);
+});

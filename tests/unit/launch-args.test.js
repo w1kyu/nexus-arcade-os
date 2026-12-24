@@ -325,3 +325,27 @@ it('Edit: a reload does not open the file or the new tab again that it was launc
   id = await reload(id);
   expect(state()).toEqual([[], undefined]);
 });
+
+it('Photos: a picture from Files that was closed stays closed after a reload', async () => {
+  vi.stubGlobal(
+    'Image',
+    class {
+      set src(_url) {
+        queueMicrotask(() => /** @type {any} */ (this).onerror()); // jsdom loads no images
+      }
+    },
+  );
+  await launch('nexus.notes');
+  const { fs } = apps['nexus.notes'].ctx;
+  const path = `${fs.home}/Pictures/a.png`;
+  await fs.writeFile(path, 'x', { createParents: true });
+  const viewer = () => /** @type {HTMLElement} */ (apps['nexus.photos'].host.querySelector('.nx-photos-viewer'));
+  let id = await launch('nexus.photos', { path });
+  await vi.waitFor(() => expect(viewer().style.display).toBe('flex'));
+  id = await reload(id);
+  await vi.waitFor(() => expect(viewer().style.display).toBe('flex'));
+  /** @type {HTMLElement} */ (viewer().querySelector('.nx-photos-viewer-topbar button:last-child')).click();
+  await reload(id);
+  await vi.waitFor(() => expect(apps['nexus.photos'].host.textContent).toContain('a.png'));
+  expect(viewer().style.display).not.toBe('flex');
+});

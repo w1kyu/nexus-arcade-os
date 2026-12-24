@@ -477,6 +477,9 @@ export async function mount(container, ctx, args = {}) {
     }
   }
 
+  /** The person closed the viewer: a reload does not open the picture from Files again. */
+  let closed = Boolean(/** @type {any} */ (args.restoredState)?.closed);
+
   // Open Lightbox Viewer
   /** @param {PhotoItem} photo */
   function openViewer(photo) {
@@ -633,7 +636,11 @@ export async function mount(container, ctx, args = {}) {
   }
   btnPrev.onclick = () => step(-1);
   btnNext.onclick = () => step(1);
-  btnCloseViewer.onclick = () => closeViewer();
+  btnCloseViewer.onclick = () => {
+    closeViewer();
+    closed = true;
+    ctx.window?.stateChanged();
+  };
 
   btnInfo.onclick = () => {
     showMetaPanel = !showMetaPanel;
@@ -1026,7 +1033,7 @@ export async function mount(container, ctx, args = {}) {
         const item = await createPhotoItem(/** @type {Blob} */ (blob), openPath.split('/').pop() || 'Photo', openPath);
         photos.push(item);
         renderGallery();
-        openViewer(item);
+        if (!closed) openViewer(item);
       })
       .catch((error) => {
         ctx.log.warn('Could not open the picture', error);
@@ -1048,7 +1055,7 @@ export async function mount(container, ctx, args = {}) {
 
   return {
     canClose: async () => !isEdited || ctx.dialog.confirm(ctx.i18n.t('confirmUnsaved')),
-    saveState: () => ({}), // tells a reload from a launch
+    saveState: () => ({ closed }),
     unmount() {
       closeViewer();
       for (const url of objectUrls) URL.revokeObjectURL(url);

@@ -581,6 +581,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Help: a reload shows the page that you read last. Before, it went back to the page that Help was opened with.
 - Notes: a reload shows the note that was open last. Before, it went back to the note that Notes was opened with.
 - Edit: a reload keeps the tabs as they were. Before, it went back to the file or the new tab that Edit was opened with, also when you had closed it.
+- Photos: a picture opened from Files that you closed stays closed after a reload.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

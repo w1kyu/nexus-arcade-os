@@ -152,6 +152,9 @@ describe('Nexus Notes model', () => {
     expect(again).toContain(extra.join('\n'));
     expect(parseFrontMatter(again)).toEqual({ meta, body });
 
+    const list = parseFrontMatter('---\r\ntags: [\r\n  one,\r\n  "b, c"\r\n]\r\nkey: 1\r\n---\r\ntext');
+    expect([list.meta.tags, list.body]).toEqual([['one', 'b, c'], 'text']);
+
     const rules = '---\nJust a paragraph.\n---\nmore';
     expect(parseFrontMatter(rules).body).toBe(rules);
   });

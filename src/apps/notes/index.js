@@ -7,7 +7,7 @@ import { readAnyText } from '../../ui/document.js';
 import { button, escapeHtml, h, icon, iconButton, replace, replaceLong } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
-import { renderMarkdown, renderMarkdownInto } from '../../ui/markdown.js';
+import { embedImages, renderMarkdown, renderMarkdownInto } from '../../ui/markdown.js';
 import { attachContextMenu, openMenu } from '../../ui/menu.js';
 import { baseName, joinPath, parentOf, resolvePath } from '../../ui/paths.js';
 import { createNoteEditor } from './editor.js';
@@ -1626,12 +1626,10 @@ export async function mount(container, ctx, args = {}) {
         const active = getActiveNote();
         if (!active) return;
         const newTitle = sanitizeTitle(rawNewTitle);
-        if (newTitle === active.title || !(await saveUnsaved())) return;
+        if (newTitle === active.title) return;
+        if (!(await saveUnsaved())) throw new Error('The note could not be saved');
         const oldTitle = active.title;
         const oldPath = active.path;
-        if (active.body.startsWith(`# ${oldTitle}\n`)) {
-          active.body = `# ${newTitle}\n` + active.body.slice(`# ${oldTitle}\n`.length);
-        }
         const newPath = await fs.uniquePath(joinPath(parentOf(active.path), `${newTitle}.md`));
         selfWritingPaths.add(oldPath);
         selfWritingPaths.add(newPath);
@@ -1641,6 +1639,9 @@ export async function mount(container, ctx, args = {}) {
         } finally {
           selfWritingPaths.delete(oldPath);
           selfWritingPaths.delete(newPath);
+        }
+        if (active.body.startsWith(`# ${oldTitle}\n`)) {
+          active.body = `# ${newTitle}\n` + active.body.slice(`# ${oldTitle}\n`.length);
         }
         const session = unlockedSessions.get(oldPath);
         if (session) {
@@ -1653,7 +1654,13 @@ export async function mount(container, ctx, args = {}) {
         await saveNoteNow(renamedEntry);
         selectNote(newPath);
       })
-      .catch(() => {});
+      .catch((error) => {
+        ctx.log.warn('Could not rename the note', error);
+        const active = getActiveNote();
+        ctx.notify({ title: t('renameFailed', { name: sanitizeTitle(rawNewTitle) }) });
+        const input = /** @type {HTMLInputElement | null} */ (mainEl.querySelector('[data-testid=note-title]'));
+        if (input && active?.path === targetPath) input.value = active.title;
+      });
     return renameQueue;
   }
 
@@ -1915,7 +1922,8 @@ export async function mount(container, ctx, args = {}) {
           disabled: !active || active.locked,
           run: async () => {
             if (!active) return;
-            const bodyHtml = await renderMarkdown(active.body, { math: true, footnotes: true, wikiLinks: true });
+            const rendered = await renderMarkdown(active.body, { math: true, footnotes: true, wikiLinks: true });
+            const bodyHtml = await embedImages(rendered, fs, parentOf(active.path));
             const doc = `<!doctype html>\n<html lang="${ctx.i18n.locale}"><head><meta charset="utf-8"><title>${escapeHtml(active.title)}</title></head><body>${bodyHtml}</body></html>`;
             fs.downloadBlob(new Blob([doc], { type: 'text/html;charset=utf-8' }), `${active.title}.html`);
           },

@@ -57,7 +57,9 @@ export function parseFrontMatter(raw, fallbackTime = Date.now()) {
   };
   const text = String(raw ?? '');
   const match = FM_REGEX.exec(text);
-  const lines = match?.[1]?.split(/\r?\n/) ?? [];
+  // A list in brackets may go over several lines.
+  const yaml = match?.[1]?.replace(/^tags\s*:\s*\[[^\]]*\]/m, (list) => list.replace(/\s*\n\s*/g, ' '));
+  const lines = yaml?.split(/\r?\n/) ?? [];
   if (!match || !lines.every((line) => YAML_LINE.test(line))) {
     return { meta, body: text };
   }

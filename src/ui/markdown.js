@@ -8,6 +8,7 @@
 import './content.css';
 import { escapeHtml } from './dom.js';
 import { highlight } from './highlight.js';
+import { resolvePath } from './paths.js';
 
 /**
  * @typedef {object} RenderMarkdownOptions
@@ -272,6 +273,55 @@ export async function renderMarkdown(markdown, options = {}) {
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|help|wiki):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
   });
 }
+
+/**
+ * Puts the pictures of a Markdown file into its rendered HTML, so that they also show in an exported page.
+ * @param {string} html  from renderMarkdown()
+ * @param {any} fs  ctx.fs
+ * @param {string} dir  the folder of the Markdown file
+ * @param {Map<string, { modified: number, url: string }>} [cache]  for a caller that renders again and again
+ */
+export async function embedImages(html, fs, dir, cache = new Map()) {
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  const images = [...page.querySelectorAll('img[data-blocked-src]')];
+  await Promise.all(
+    images.map(async (img) => {
+      const src = img.getAttribute('data-blocked-src') ?? '';
+      if (/^([a-z][a-z\d+.-]*:|\/\/)/i.test(src)) return;
+      const names = [src];
+      try {
+        names.push(decodeURIComponent(src)); // other apps write a space as %20
+      } catch {
+        // A "%" that is part of the name.
+      }
+      for (const name of names) {
+        const path = resolvePath(name, dir, fs.home);
+        const stat = await fs.stat(path).catch(() => null);
+        if (!stat?.mime?.startsWith('image/')) continue;
+        let known = cache.get(path);
+        if (known?.modified !== stat.modified) {
+          const blob = await fs.readFile(path, { as: 'blob' }).catch(() => null);
+          if (!blob) return;
+          known = { modified: stat.modified, url: await dataUrl(blob.slice(0, blob.size, stat.mime)) };
+          cache.set(path, known);
+        }
+        img.setAttribute('src', known.url);
+        img.removeAttribute('data-blocked-src');
+        return;
+      }
+    }),
+  );
+  return images.length ? page.body.innerHTML : html;
+}
+
+/** @param {Blob} blob @returns {Promise<string>} */
+const dataUrl = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 
 /**
  * Sanitizes HTML from a file for a rich-text editor: keeps inline styles and image addresses (the

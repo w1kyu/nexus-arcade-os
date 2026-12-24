@@ -412,6 +412,37 @@ describe('Notes', () => {
     await vi.waitFor(() => expect(host.querySelector('.nx-markdown')?.innerHTML).toMatch(/blob:/));
   });
 
+  it('says so when a note cannot be renamed, and changes nothing', async () => {
+    await system.vfs.writeFile(path, '# Plan\ntext');
+    await vi.waitFor(() => expect(editor().state.doc.toString()).toBe('# Plan\ntext'));
+    const notify = vi.spyOn(ctx, 'notify');
+    vi.spyOn(ctx.fs, 'move').mockRejectedValue(new Error('No space left'));
+    const title = /** @type {HTMLInputElement} */ (host.querySelector('[data-testid=note-title]'));
+    title.value = 'Other';
+    title.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledWith({ title: 'The note could not be renamed to “Other”.' }));
+    expect(title.value).toBe('Plan');
+    type('!');
+    await settle();
+    expect(await body()).toBe('# Plan\ntext!');
+  });
+
+  it('exports a note with its pictures', async () => {
+    await system.vfs.writeFile(`${ctx.fs.home}/Documents/Notes/pic one.png`, new Blob(['png'], { type: 'image/png' }));
+    type('\n\n![A](./pic%20one.png) ![B](https://example.com/b.png) ![C](Plan.md)');
+    const download = vi.spyOn(ctx.fs, 'downloadBlob').mockImplementation(() => {});
+    const click = (label) =>
+      /** @type {HTMLElement} */ (
+        [...document.querySelectorAll('button, [role=menuitem]')].find((b) => b.textContent === label)
+      ).click();
+    click('Export');
+    click('Export note (.html)');
+    await vi.waitFor(() => expect(download).toHaveBeenCalled());
+    const page = new DOMParser().parseFromString(await download.mock.calls[0][0].text(), 'text/html');
+    const srcs = [...page.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    expect(srcs).toEqual([`data:image/png;base64,${btoa('png')}`, null, null]);
+  });
+
   it('prints the note, and not the desktop, also when only the editor shows', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {
       window.dispatchEvent(new Event('beforeprint'));

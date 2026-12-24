@@ -483,6 +483,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   form, and the form opens again. Before, the text was lost.
 - Edit keeps the byte order mark and the line end of every line that you did not change. Before, a save removed the mark and gave all lines the same end, so the file changed in places nobody edited.
 - Diff: two texts that differ only in their line ends (Windows and Unix) no longer show every line as changed; a note says that the line ends differ. The exported patch names the two files. Before, it always said `file.txt`.
+- Notes: a rename that fails says so and shows the old title again; before, it failed without a word. Tags in brackets over several lines are read; before, the whole front matter was shown as text. The HTML export contains the pictures of the note.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

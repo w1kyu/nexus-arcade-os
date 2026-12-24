@@ -128,15 +128,26 @@ export async function mount(container, ctx, args = {}) {
   );
 
   // Preset selector
+  let chosenPreset = 'synthwave-arcade';
   const presetSelect = h(
     'select',
     {
       'aria-label': ctx.i18n.t('controls.kit'),
       class: 'nx-select',
       style: 'width: 130px;',
-      onchange: (e) => {
-        const pKey = /** @type {HTMLSelectElement} */ (e.target).value;
+      onchange: async () => {
+        const pKey = presetSelect.value;
         const p = BEAT_PRESETS[pKey];
+        // Another preset or an empty pattern is no work of the user.
+        const current = scheduler.patterns[scheduler.currentPatternKey];
+        const isOwn =
+          Object.values(current).some((steps) => steps.some(Boolean)) &&
+          !Object.values(BEAT_PRESETS).some((preset) => JSON.stringify(preset.pattern) === JSON.stringify(current));
+        if (isDirty && isOwn && !(await ctx.dialog.confirm(ctx.i18n.t('confirmUnsaved')))) {
+          presetSelect.value = chosenPreset;
+          return;
+        }
+        chosenPreset = pKey;
         if (p) {
           scheduler.bpm = p.bpm;
           scheduler.swing = p.swing;

@@ -452,6 +452,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Clearing the document index of the AI Assistant now counts in all tabs. Before, another tab still searched
   the old index and could write it back.
 - A plugin that you uninstall in one tab also goes away in the other tabs, and they no longer write it back.
+- Beat Lab asks before a preset replaces a pattern of yours that is not saved.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

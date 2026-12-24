@@ -73,6 +73,29 @@ describe('opening files', () => {
     expect(row.querySelector('.is-active-mute')).not.toBeNull();
   });
 
+  it('Beat Lab asks before a preset replaces your pattern', async () => {
+    const kick = Array(16).fill(1);
+    await open('nexus.beatlab', 'a.nbeat', JSON.stringify({ bpm: 77, swing: 20, patterns: { A: { kick } } }));
+    const select = /** @type {HTMLSelectElement} */ (host.querySelector('select[aria-label="Drum kit"]'));
+    const choose = async (/** @type {string} */ value) => {
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      await new Promise((r) => setTimeout(r));
+    };
+    const step = /** @type {HTMLElement} */ (host.querySelector('.nx-beatlab-track [data-step="3"]'));
+    step.click();
+    ctx.dialog.confirm = vi.fn(async () => false);
+    await choose('909-techno');
+    expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain('77 BPM');
+    expect(select.value).toBe('synthwave-arcade');
+    ctx.dialog.confirm = vi.fn(async () => true);
+    await choose('909-techno');
+    expect(host.textContent).not.toContain('77 BPM');
+    await choose('808-trap'); // only a preset is replaced: no question
+    expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1);
+  });
+
   it('Synth shows the opened preset, and Load asks which one', async () => {
     const attack = () => /** @type {HTMLInputElement} */ (host.querySelector('[aria-label="Attack"]')).value;
     const preset = (value) => JSON.stringify({ osc1: { type: 'square' }, ampEnv: { attack: value } });

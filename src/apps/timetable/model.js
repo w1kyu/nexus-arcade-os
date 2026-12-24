@@ -2,6 +2,7 @@
 // Timetable model: course scheduling, semester periods, biweekly A/B calculations,
 // Now & Next detection, attendance stats, and RFC 5545 .ics / JSON import & export.
 import { formatLocalDate } from '../../ui/dates.js';
+import { foldICSLine } from '../../ui/ics.js';
 
 /**
  * @typedef {'lecture' | 'tutorial' | 'lab' | 'seminar' | 'other'} CourseType
@@ -229,7 +230,7 @@ export function exportTimetableToICS(courses, semester, weekType) {
   }
 
   lines.push('END:VCALENDAR');
-  return lines.join('\r\n');
+  return lines.map(foldICSLine).join('\r\n');
 }
 
 /**

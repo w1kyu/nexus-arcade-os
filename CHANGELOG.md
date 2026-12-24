@@ -382,6 +382,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - HTTP Client: after a request, a line names the headers that the browser did not send, such as `Cookie` and `Host`. Before, they were missing without a word.
 - Focus: the list of apps to block no longer offers "Browser", which does not exist.
 - Clock: the stopwatch keeps its time and its laps over a reload, and a running one goes on. Before, it started again at zero.
+- Timetable: the .ics export breaks long lines as the standard asks for, as Calendar does.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

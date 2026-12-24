@@ -4,6 +4,7 @@
 // German public holidays by federal state (including Hesse / Easter-based),
 // and natural-language quick event parsing.
 import { formatLocalDate } from '../../ui/dates.js';
+import { foldICSLine } from '../../ui/ics.js';
 import { WINDOWS_ZONES } from './windows-zones.js';
 
 /**
@@ -987,26 +988,6 @@ function formatICSDateTime(dateStr, timeStr = '09:00', allDay = false) {
   if (allDay) return ymd;
   const hm = (timeStr || '09:00').replace(/:/g, '').padEnd(4, '0').slice(0, 4);
   return `${ymd}T${hm}00`;
-}
-
-/**
- * Folds a line after 75 octets (RFC 5545), never inside of a character.
- * @param {string} line
- */
-function foldICSLine(line) {
-  const encoder = new TextEncoder();
-  let folded = '';
-  let octets = 0;
-  for (const char of line) {
-    const { length } = encoder.encode(char);
-    if (octets + length > 75) {
-      folded += '\r\n ';
-      octets = 1;
-    }
-    folded += char;
-    octets += length;
-  }
-  return folded;
 }
 
 /**

@@ -154,4 +154,12 @@ describe('Timetable Model', () => {
     ]);
     expect(ics).toContain('SUMMARY:Law\\, Ethics\\; Tech');
   });
+
+  it('folds long lines of the .ics export after 75 octets', () => {
+    /** @type {any} */
+    const course = { id: 'c', name: 'Größen und Übungen '.repeat(8), type: 'lecture', dayOfWeek: 2 };
+    const ics = exportTimetableToICS([course]);
+    expect(ics.split('\r\n').filter((line) => new TextEncoder().encode(line).length > 75)).toEqual([]);
+    expect(ics.replaceAll('\r\n ', '')).toContain(`SUMMARY:${course.name}\r\n`);
+  });
 });

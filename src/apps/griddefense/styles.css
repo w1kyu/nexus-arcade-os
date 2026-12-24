@@ -155,3 +155,7 @@
   font-family: monospace;
   font-size: var(--text-xs);
 }
+
+.nx-gd-build.selected .nx-gd-build-cost {
+  color: inherit;
+}

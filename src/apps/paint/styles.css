@@ -122,8 +122,10 @@
   overflow: auto;
   background-color: var(--surface-3);
   background-image:
-    linear-gradient(45deg, #1e293b 25%, transparent 25%), linear-gradient(-45deg, #1e293b 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #1e293b 75%), linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+    linear-gradient(45deg, var(--surface-1) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--surface-1) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--surface-1) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--surface-1) 75%);
   background-size: 20px 20px;
   background-position:
     0 0,

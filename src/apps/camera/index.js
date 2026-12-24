@@ -68,7 +68,6 @@ export async function mount(container, ctx) {
   const deviceSelect = h('select', {
     'aria-label': ctx.i18n.t('controls.device'),
     class: 'nx-select',
-    style: 'background: rgba(15,23,42,0.8); color: white;',
   });
   deviceSelect.onchange = () => {
     const devId = /** @type {HTMLSelectElement} */ (deviceSelect).value;
@@ -80,7 +79,6 @@ export async function mount(container, ctx) {
     {
       'aria-label': ctx.i18n.t('controls.timer'),
       class: 'nx-select',
-      style: 'background: rgba(15,23,42,0.8); color: white;',
     },
     h('option', { value: '0', text: ctx.i18n.t('timer.off') }),
     h('option', { value: '3', text: ctx.i18n.t('timer.s3') }),
@@ -108,7 +106,6 @@ export async function mount(container, ctx) {
     {
       'aria-label': ctx.i18n.t('controls.filter'),
       class: 'nx-select',
-      style: 'background: rgba(15,23,42,0.8); color: white;',
       onchange: (e) => {
         activeFilter = /** @type {any} */ (/** @type {HTMLSelectElement} */ (e.target).value);
       },

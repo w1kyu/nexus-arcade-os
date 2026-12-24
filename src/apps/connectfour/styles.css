@@ -102,11 +102,11 @@
 }
 
 .nx-c4 .nx-gs-status[data-turn='1'] {
-  color: #5cf6ff;
+  color: var(--info);
 }
 
 .nx-c4 .nx-gs-status[data-turn='2'] {
-  color: #ffa53d;
+  color: var(--warning);
 }
 
 @media (prefers-reduced-motion: reduce) {

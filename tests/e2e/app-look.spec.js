@@ -245,6 +245,33 @@ test('Mind Map: the map is in the middle of the window, also after a resize', as
   await expect.poll(offCentre).toBeLessThan(0.05);
 });
 
+test('light theme: texts in Grid Defense, Connect Four and the note graph are readable', async ({ page }) => {
+  await start(page, 'arctic-light');
+  const defense = await open(page, 'griddefense');
+  expect(await contrast(defense.locator('.nx-gd-build.selected .nx-gd-build-cost'))).toBeGreaterThan(4.5);
+  await defense.locator('[data-action="close"]').click();
+
+  const four = await open(page, 'connectfour');
+  expect(await contrast(four.locator('.nx-gs-status[data-turn]'))).toBeGreaterThan(3);
+  await four.locator('[data-action="close"]').click();
+
+  const notes = await open(page, 'notes');
+  await notes.getByRole('button', { name: 'Graph View' }).first().click();
+  await expect
+    .poll(() =>
+      notes.locator('.nx-notes-graph-canvas').evaluate((node) => {
+        const canvas = /** @type {HTMLCanvasElement} */ (node);
+        const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+        const { data } = g.getImageData(0, 0, canvas.width, canvas.height);
+        let dark = 0;
+        for (let i = 0; i < data.length; i += 4)
+          if (data[i + 3] > 200 && data[i] + data[i + 1] + data[i + 2] < 200) dark++;
+        return dark;
+      }),
+    )
+    .toBeGreaterThan(20);
+});
+
 test('no sign is cut or covered in Clipboard, Turing Machine and Solitaire', async ({ page }) => {
   await start(page);
   const clipboard = await open(page, 'clipboard');

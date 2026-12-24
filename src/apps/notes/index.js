@@ -1610,9 +1610,9 @@ export async function mount(container, ctx, args = {}) {
         }
       }
 
-      const accent = ctx.theme.token('--accent') || '#6ee7b7';
-      const textCol = ctx.theme.token('--text-1') || '#f3f4f6';
-      const lineCol = ctx.theme.token('--border') || '#374151';
+      const accent = ctx.theme.token('accent');
+      const textCol = ctx.theme.token('text-1');
+      const lineCol = ctx.theme.token('border');
 
       g.clearRect(0, 0, w, hPx);
       g.strokeStyle = lineCol;

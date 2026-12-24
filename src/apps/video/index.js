@@ -186,7 +186,7 @@ export async function mount(hostElement, ctx, args = {}) {
     {
       class: 'nx-select',
       'aria-label': t('controls.speed'),
-      style: 'background: rgba(30, 41, 59, 0.8); color: white; width: 68px; padding: 2px 4px; font-size: 11px;',
+      style: 'width: 84px; font-size: 11px;',
       onchange: (e) => {
         // The default counts for the next video.
         video.defaultPlaybackRate = video.playbackRate = parseFloat(/** @type {HTMLSelectElement} */ (e.target).value);
@@ -207,7 +207,7 @@ export async function mount(hostElement, ctx, args = {}) {
     {
       class: 'nx-select',
       'aria-label': t('controls.filter'),
-      style: 'background: rgba(30, 41, 59, 0.8); color: white; width: 88px; padding: 2px 4px; font-size: 11px;',
+      style: 'width: 112px; font-size: 11px;',
       onchange: (e) => {
         const f = /** @type {HTMLSelectElement} */ (e.target).value;
         if (f === 'bright') video.style.filter = 'brightness(1.3) contrast(1.1)';

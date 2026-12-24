@@ -506,7 +506,7 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     });
 
     test('Clear Formatting also ends headings, lists and the colors of a paragraph', async ({ page }) => {
-      const { put, select, getHtml, button, type } = await openWrite(page);
+      const { text, put, select, getHtml, button, type } = await openWrite(page);
       const clear = () => button('Clear Formatting').click();
       const before = '<h1>one</h1><h2 style="color: red">two <b>b</b></h2><p style="color: red">three</p><h3>four</h3>';
       await put(before, 'h1');
@@ -536,6 +536,19 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await select('li', 'li:last-child');
       await clear();
       expect(await getHtml()).toBe('<p>milk</p><p><br></p>');
+      // Select all can start before the checkbox.
+      await put(`<ul class="checklist"><li>${box}milk</li><li>${box}tea</li></ul>`, 'li');
+      await text.evaluate((el) => getSelection()?.setBaseAndExtent(el, 0, el, 1));
+      await clear();
+      expect(await getHtml()).toBe('<p>milk</p><p>tea</p>');
+      expect(await page.evaluate(() => getSelection()?.toString().replace(/\n+/g, ' '))).toBe('milk tea');
+      await put('<ul><li>one<ul><li>in</li></ul>tail</li></ul>', 'li');
+      await clear();
+      expect(await getHtml()).toBe('<p>one</p><ul><li>in</li></ul><p>tail</p>');
+      const cell = '<table><tbody><tr><td>a</td><td><ul><li>b</li></ul></td></tr></tbody></table>';
+      await put(`<ul><li>one${cell}</li></ul>`, 'td li');
+      await clear();
+      expect(await getHtml()).toBe(`<ul><li>one${cell.replace('<ul><li>b</li></ul>', '<p>b</p>')}</li></ul>`);
     });
 
     test('Enter in the fields of a dialog inserts the link, the image and the table', async ({ page }) => {

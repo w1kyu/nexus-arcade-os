@@ -65,7 +65,8 @@ export function pageCss(settings) {
   return `${pageRule(settings)}
 body { font-family: ${font ?? 'system-ui, sans-serif'}; }
 table { width: 100%; border-collapse: collapse; }
-th, td { border: 1px solid #999; padding: 8px 12px; text-align: left; }`;
+th, td { border: 1px solid #999; padding: 8px 12px; }
+th:not([align]) { text-align: left; }`;
 }
 
 /**

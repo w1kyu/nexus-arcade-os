@@ -1346,19 +1346,24 @@ export async function mount(container, ctx, args) {
             (node) => (node instanceof Element || node.textContent?.trim()) && isSelected(range, node),
           ),
     );
+    // Before the selection is held: a checkbox at its start would be gone afterwards.
+    for (const node of items.flatMap(ownNodes))
+      if (node instanceof Element) (node.matches('input') ? node : node.querySelector('input'))?.remove();
     const restore = holdSelection();
     for (const el of [...selected('p,h1,h2,h3,h4,h5,h6'), ...items]) el.removeAttribute('style');
     for (const heading of headings) heading.replaceWith(h('p', {}, ...heading.childNodes));
-    for (const item of items) takeOutOfList(item, ownNodes(item));
+    for (const item of items) takeOutOfList(item);
     restore();
     onContentChange();
   }
 
-  /** Makes a list item a paragraph, between the two halves of its list. @param {Element} item @param {Node[]} nodes */
-  function takeOutOfList(item, nodes) {
+  /** Makes a list item a paragraph, between the two halves of its list. @param {Element} item */
+  function takeOutOfList(item) {
+    const nodes = [...item.childNodes];
     let part = /** @type {Element} */ (item.parentElement);
-    for (let list = part; list; list = /** @type {any} */ (list.parentElement?.closest('.nx-write-page :is(ul,ol)')))
-      part = list;
+    // Up to the outermost list, but not out of a table cell or a quote.
+    const limits = 'ul,ol,td,th,blockquote,.nx-write-page';
+    for (let el = part; el.matches('ul,ol'); el = /** @type {any} */ (el.parentElement?.closest(limits))) part = el;
     const range = document.createRange();
     range.setStartBefore(item);
     range.setEnd(part, part.childNodes.length);
@@ -1371,14 +1376,10 @@ export async function mount(container, ctx, args) {
     if (part instanceof HTMLOListElement && rest instanceof HTMLOListElement)
       rest.start = part.start + part.children.length; // the item itself does not count any more
     const list = /** @type {Element} */ (item.parentElement);
-    list.before(...item.childNodes);
+    list.before(...nodes);
     item.remove();
     if (!list.childElementCount) list.remove();
-    for (const node of nodes) {
-      const box = node instanceof Element && (node.matches('input') ? node : node.querySelector('input'));
-      if (box) box.remove();
-    }
-    wrapText(nodes.filter((node) => node.isConnected));
+    wrapText(nodes);
   }
 
   /** The selected text, for a block that takes it over. */

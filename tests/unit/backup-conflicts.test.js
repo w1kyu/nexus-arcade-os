@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createEventBus } from '../../src/kernel/bus.js';
+import { repairBestScores } from '../../src/services/achievements/repair-best-scores.js';
 import { createBackup } from '../../src/services/backup/backup.js';
 import { JOBS_STORE_SCHEMA } from '../../src/services/scheduler/scheduler.js';
 import { SETTINGS_STORE_SCHEMA } from '../../src/services/settings/settings.js';
@@ -41,6 +42,31 @@ async function makeProfile(engine, name) {
 }
 
 describe('backup merge conflict detection & resolution', () => {
+  it.each(/** @type {any[]} */ ([{ mode: 'replace' }, { mode: 'merge', conflictStrategy: 'overwrite' }]))(
+    '%o: best scores from before their repair are repaired again',
+    async (options) => {
+      const engine = createIdbEngine();
+      const old = await makeProfile(engine, `old-${options.mode}`);
+      const here = await makeProfile(engine, `here-${options.mode}`);
+      const stats = (bestScore) => ({ scope: 'system:xp', key: 'stats', value: { 'nexus.snake': { bestScore } } });
+      const scores = { scope: 'nexus.snake', key: 'highscores_classic', value: [{ score: 300 }, { score: 100 }] };
+      const best = async () => (await here.db.get('kv', ['system:xp', 'stats'])).value['nexus.snake'].bestScore;
+      for (const record of [stats(400), scores]) await old.db.put('kv', record);
+      await here.db.put('kv', stats(50));
+      await repairBestScores(here.db);
+      await here.backup.restore((await old.backup.export()).blob, options);
+      await repairBestScores(here.db); // the next start
+      expect(await best()).toBe(300);
+
+      // A backup from after the repair is right as it is.
+      await old.db.put('kv', stats(777));
+      await old.db.put('kv', { scope: 'system:xp', key: 'bestScoreRepaired', value: true });
+      await here.backup.restore((await old.backup.export()).blob, options);
+      await repairBestScores(here.db);
+      expect(await best()).toBe(777);
+    },
+  );
+
   it('overwrite: what is encrypted with another password here stays readable', async () => {
     const engine = createIdbEngine();
     const vault = async (name, password) => {

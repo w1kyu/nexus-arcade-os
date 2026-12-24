@@ -31,6 +31,7 @@ const CONTENT = 'vfs-content';
 /** Where the permissions service keeps what the user allowed, in the `kv` store. */
 const PERMISSIONS_KEY = ['system:permissions', 'decisions'];
 const AI_SCOPE = 'system:ai';
+const XP_SCOPE = 'system:xp';
 /** The user name of the restored data in the `kv` store; it goes before the one of the profile. */
 export const USERNAME_KEY = ['system:profile-meta', 'username'];
 
@@ -472,6 +473,7 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
               if (ours && JSON.stringify(ours) !== JSON.stringify(theirs)) locked.add(store.split('/')[0]);
             }
           }
+          const isRepaired = kvEntries?.some(([key]) => key[0] === XP_SCOPE && key[1] === 'bestScoreRepaired');
           const hasApiKeys = kvEntries?.some(([key]) => key[0] === AI_SCOPE && key[1] === 'device_key');
           /** Records that a merge never overwrites: nobody could read the ones here again. */
           const isOurs = (/** @type {string} */ store, /** @type {any} */ key, /** @type {any} */ value) =>
@@ -494,6 +496,9 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
               }
               await tx.put(store, value, inline ? undefined : key);
               restored[store]++;
+              // Statistics from before repair-best-scores.js: the next start must repair them.
+              if (store === 'kv' && key[0] === XP_SCOPE && key[1] === 'stats' && !isRepaired)
+                await tx.delete('kv', [XP_SCOPE, 'bestScoreRepaired']);
             }
           }
         });

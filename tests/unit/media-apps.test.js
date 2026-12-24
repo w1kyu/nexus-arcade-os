@@ -239,13 +239,46 @@ const stubImage = () =>
     },
   );
 
-it('Photos: Next follows the order of the gallery, and a PNG copy is a PNG file with its own name', async () => {
-  for (const name of ['c.png', 'a.png', 'b.png']) {
+/** Puts pictures into the Pictures folder and lets jsdom "read" and "write" them. @param {string[]} names */
+async function pictures(...names) {
+  for (const name of names) {
     await system.vfs.writeFile(`${home}/Pictures/${name}`, new Blob(['x']), { createParents: true });
   }
-  await system.vfs.writeFile(`${home}/Pictures/Edited_a.png`, 'keep');
   stubImage();
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => done(new Blob(['y'], { type })));
+}
+
+it('Photos: Overwrite goes into the edited picture, and asks when another app changed it', async () => {
+  await pictures('a.png', 'b.png');
+  const read = (name) => system.vfs.readText(`${home}/Pictures/${name}`);
+  const every = vi.spyOn(globalThis, 'setInterval');
+  await launch('nexus.photos');
+  await find('.nx-photos-thumb-name', 'b.png');
+  (await find('.nx-photos-thumb-card', 'a.png')).click();
+  (await find('button[title="Slideshow"]')).click();
+  const nextPicture = /** @type {() => void} */ (every.mock.calls.find(([, ms]) => ms === 4000)?.[0]);
+  const edit = async () => {
+    document.querySelector('.nx-photos-canvas')?.remove();
+    (await find('button[title="Edit Photo"]')).click();
+    await find('.nx-photos-canvas');
+  };
+  await edit();
+  nextPicture();
+  (await find('button', 'Overwrite')).click();
+  await vi.waitFor(async () => expect([await read('a.png'), await read('b.png')]).toEqual(['y', 'x']));
+
+  await vi.waitFor(async () => expect((await find('.nx-photos-viewer-topbar span')).textContent).toBe('a.png'));
+  await edit();
+  await system.vfs.writeFile(`${home}/Pictures/a.png`, 'newer');
+  dialog.confirm = vi.fn(async () => false);
+  (await find('button', 'Overwrite')).click();
+  await vi.waitFor(() => expect(dialog.confirm).toHaveBeenCalledWith(expect.stringContaining('“a.png” was changed')));
+  expect(await read('a.png')).toBe('newer');
+});
+
+it('Photos: Next follows the order of the gallery, and a PNG copy is a PNG file with its own name', async () => {
+  await pictures('c.png', 'a.png', 'b.png');
+  await system.vfs.writeFile(`${home}/Pictures/Edited_a.png`, 'keep');
   await launch('nexus.photos');
   await find('.nx-photos-thumb-name', 'c.png');
   const sort = await find('.nx-photos select[aria-label="Sort"]');

@@ -1,4 +1,5 @@
 // @ts-check
+import { followFile } from '../../ui/document.js';
 import { capturePointer, h, icon } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import {
@@ -103,6 +104,16 @@ export async function mount(container, ctx, args = {}) {
   let editorMode = 'adjust';
   let stripExifOnSave = false;
   let isEdited = false;
+  /** The photo in the editor. A slideshow can already show another one behind it. @type {PhotoItem | null} */
+  let edited = null;
+  const file = followFile(ctx, {
+    path: () => edited?.path ?? null,
+    isDirty: () => true, // the editor keeps its picture, and Overwrite asks
+    askReplace: (name) => ctx.i18n.t('confirmChanged', { name }),
+    moved: (path) => void (edited && Object.assign(edited, { path, name: path.split('/').pop() })),
+    removed: () => {},
+    reload: () => {},
+  });
 
   // Load favorites
   /** @type {string[]} */
@@ -656,13 +667,19 @@ export async function mount(container, ctx, args = {}) {
     // Load original image into canvas
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.src = photo.url;
+    // Another app can have saved a newer picture than the gallery shows.
+    const current = photo.path ? await file.readBytes(photo.path).catch(() => null) : null;
+    const url = current ? URL.createObjectURL(current) : photo.url;
+    img.src = url;
     try {
       await img.decode();
     } catch {
       void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: photo.name }));
       return;
+    } finally {
+      if (current) URL.revokeObjectURL(url);
     }
+    edited = photo;
     editor.style.display = 'flex';
     isEdited = false;
     btnOverwrite.disabled = !photo.path || !SAVE_TYPES[extensionOf(photo.name)];
@@ -687,6 +704,7 @@ export async function mount(container, ctx, args = {}) {
 
   function closeEditor() {
     isEdited = false;
+    edited = null;
     editor.style.display = 'none';
   }
 
@@ -701,8 +719,8 @@ export async function mount(container, ctx, args = {}) {
   }
 
   btnSaveCopy.onclick = async () => {
-    if (!editorCanvas || !viewed) return;
-    const { name } = viewed;
+    if (!editorCanvas || !edited) return;
+    const { name } = edited;
     const newName = `Edited_${SAVE_TYPES[extensionOf(name)] ? name : `${name}.png`}`;
     try {
       const newItem = await saveEdited(await ctx.fs.uniquePath(`${picturesDir}/${newName}`));
@@ -720,9 +738,10 @@ export async function mount(container, ctx, args = {}) {
   };
 
   btnOverwrite.onclick = async () => {
-    const photo = viewed;
+    const photo = edited;
     if (!editorCanvas || !photo?.path) return;
     try {
+      if (!(await file.mayWrite(photo.path))) return;
       const saved = await saveEdited(photo.path);
       URL.revokeObjectURL(photo.url);
       objectUrls.delete(photo.url);

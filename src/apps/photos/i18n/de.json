@@ -88,5 +88,6 @@
     "cyberpunk": "Cyberpunk"
   },
   "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format.",
+  "confirmChanged": "„{name}“ wurde in einem anderen Fenster geändert. Diese Version ersetzen?",
   "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?"
 }

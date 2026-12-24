@@ -95,6 +95,14 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     await pressMod(page, 'Shift+z');
     await expectCell(1, 1, '=A2*2');
 
+    // Copy and paste.
+    await page.mouse.click(...at(0, 1));
+    await pressMod(page, 'c');
+    await page.mouse.click(...at(3, 3));
+    await page.keyboard.press('ControlOrMeta+v'); // the paste comes from the system, not from the app's shortcut
+    await expectCell(3, 3, '20');
+    await page.mouse.click(...at(1, 1));
+
     // The arrow keys keep the active cell and the column names in view.
     for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowDown');
     await expect(win.locator('.nx-sheets-cell-addr')).toHaveText('B42');

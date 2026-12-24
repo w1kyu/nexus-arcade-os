@@ -526,13 +526,14 @@ describe('unsaved work', () => {
     const cells = () => JSON.parse(mounted.get('nexus.sheets').saveState().doc).sheets[0].cells;
     let text = '';
     vi.spyOn(system.clipboard, 'writeText').mockImplementation(async (value) => void (text = value));
-    vi.spyOn(system.clipboard, 'readText').mockImplementation(async () => text);
+    const paste = () => document.body.dispatchEvent(Object.assign(new Event('paste', { bubbles: true }), { clipboardData: { getData: () => text } })); // prettier-ignore
+    grid.focus();
     press('c', true);
     press('ArrowDown');
-    press('v', true);
+    paste();
     await vi.waitFor(() => expect(cells()['0:1']).toMatchObject({ raw: '=B2*2', value: 42 }));
     text = 'from outside';
-    press('v', true);
+    paste();
     await vi.waitFor(() => expect(cells()['0:1'].raw).toBe('from outside'));
   });
 });

@@ -68,6 +68,7 @@ export function createClipboard({
   /** Legacy copy for browsers/contexts without the async API (e.g. some file:// cases). @param {string} text */
   function legacyCopy(text) {
     if (!document?.body) return false;
+    const focused = /** @type {HTMLElement | null} */ (document.activeElement);
     const area = document.createElement('textarea');
     area.value = text;
     area.setAttribute('readonly', '');
@@ -82,6 +83,7 @@ export function createClipboard({
       ok = false;
     }
     area.remove();
+    focused?.focus?.({ preventScroll: true }); // the next keys belong to the app, not to nothing
     return ok;
   }
 

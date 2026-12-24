@@ -559,6 +559,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Notes: the preview shows every picture that the export finds, also one with a path like `../pic.png` or outside the notes folder. Before, its place stayed empty.
 - Desktop: the keyboard focus stays on the desktop when you remove the last widget or icon. Before, it was lost.
 - Top bar: the open volume popover follows a volume or mute change from somewhere else, for example another tab.
+- Sheets: in Firefox and Safari you can type into the cell you clicked. Before, the keys did nothing.
+- Sheets: Ctrl+V pastes without a question from the browser in Firefox and Safari.
+- After a copy in a browser that refuses the clipboard, the keyboard still works in the app. Before, the next keys did nothing.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

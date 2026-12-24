@@ -760,6 +760,11 @@ export async function mount(container, ctx, args = {}) {
       return;
     }
 
+    if (e.type === 'mousedown') {
+      // The redraw removes the pressed cell, and Safari then gives the focus to nothing.
+      e.preventDefault();
+      viewport.focus({ preventScroll: true });
+    }
     activeCol = col;
     activeRow = row;
 
@@ -966,22 +971,9 @@ export async function mount(container, ctx, args = {}) {
     } else if (key === 'mod+c' || key === 'mod+x') {
       const { minCol, maxCol, minRow, maxRow } = selection();
       copied = { ...model.copyRange(sheet.id, minCol, minRow, maxCol, maxRow), cut: key === 'mod+x' };
-      ctx.clipboard.writeText(copied.text).catch(() => {}); // pasting in this window still works
+      ctx.clipboard.writeText(copied.text).catch(() => {});
       if (key === 'mod+x') changeSelection((c, r) => model.setCell(sheet.id, c, r, ''));
       updateFormulaBar();
-    } else if (key === 'mod+v') {
-      const { minCol, maxCol, minRow, maxRow } = selection();
-      // Without the right to read the clipboard, the cells that were copied here still paste.
-      const read = ctx.clipboard.readText().catch(() => copied?.text);
-      void read.then((text) => {
-        if (!text) return;
-        // The clipboard holds only the values: the formulas come from the cells that were copied here.
-        if (text.replaceAll('\r\n', '\n') === copied?.text)
-          model.pasteRange(sheet.id, minCol, minRow, copied, maxCol, maxRow);
-        else model.importTSV(sheet.id, minCol, minRow, text, maxCol, maxRow);
-        renderGrid();
-        updateFormulaBar();
-      });
     } else {
       // A typed sign replaces the content of the cell: the browser puts it into the new editor.
       if (key.length === 1 && !e.ctrlKey && !e.metaKey) startInlineEdit(activeCol, activeRow, '');
@@ -989,6 +981,25 @@ export async function mount(container, ctx, args = {}) {
     }
     e.preventDefault();
   }
+
+  // Firefox and Safari ask before an app reads the clipboard, but not for a paste. Firefox sends it to the body.
+  document.addEventListener(
+    'paste',
+    (e) => {
+      const text = e.clipboardData?.getData('text/plain');
+      if (!text || document.activeElement !== viewport) return;
+      e.preventDefault();
+      const { minCol, maxCol, minRow, maxRow } = selection();
+      const sheet = model.getActiveSheet();
+      // The clipboard holds only the values: the formulas come from the cells that were copied here.
+      if (text.replaceAll('\r\n', '\n') === copied?.text)
+        model.pasteRange(sheet.id, minCol, minRow, copied, maxCol, maxRow);
+      else model.importTSV(sheet.id, minCol, minRow, text, maxCol, maxRow);
+      renderGrid();
+      updateFormulaBar();
+    },
+    { signal: ctx.signal },
+  );
 
   function showAddChartDialog() {
     const sheet = model.getActiveSheet();

@@ -91,6 +91,7 @@ export const profiles = {
                 type: 'button',
                 class: 'nx-btn is-danger',
                 text: t('profile.delete'),
+                'aria-label': `${t('profile.delete')}: ${p.name}`,
                 onclick: async () => {
                   if (
                     !(await pc.confirm(t('profile.deleteConfirm', { name: p.name }), {
@@ -142,6 +143,20 @@ export const profiles = {
   },
 };
 
+/** Enter in a field presses the main button of the dialog. @param {KeyboardEvent} e */
+function submitOnEnter(e) {
+  if (e.key !== 'Enter' || e.isComposing || !(e.target instanceof HTMLInputElement)) return;
+  e.preventDefault();
+  const modal = e.target.closest('.nx-modal');
+  /** @type {HTMLElement | null | undefined} */ (modal?.querySelector('.nx-modal-actions .nx-btn:last-child'))?.click();
+}
+
+/** @param {import('./types.js').PageContext['t']} t @param {unknown} error */
+function lockError(t, error) {
+  const { code, message } = /** @type {Error & { code?: string }} */ (error);
+  return code ? t(`lock.error.${code}`) : message;
+}
+
 /** @param {import('./types.js').PageContext} pc @param {boolean} hasLock */
 async function editLock(pc, hasLock) {
   const { t, system } = pc;
@@ -177,7 +192,7 @@ async function editLock(pc, hasLock) {
     size: 'sm',
     body: h(
       'div',
-      { class: 'nx-set-form' },
+      { class: 'nx-set-form', onkeydown: submitOnEnter },
       field(t('lock.kind'), kind),
       hasLock ? field(t('lock.current'), current) : null,
       field(t('lock.new'), secret),
@@ -206,7 +221,7 @@ async function editLock(pc, hasLock) {
             });
             return true;
           } catch (e) {
-            error.textContent = String(/** @type {Error} */ (e).message);
+            error.textContent = lockError(t, e);
             error.hidden = false;
             return false;
           }
@@ -235,7 +250,7 @@ async function removeLock(pc) {
     title: t('lock.remove'),
     body: h(
       'div',
-      { class: 'nx-set-form' },
+      { class: 'nx-set-form', onkeydown: submitOnEnter },
       h('label', { class: 'nx-field' }, h('span', { text: t('lock.current') }), current),
       error,
     ),
@@ -250,7 +265,7 @@ async function removeLock(pc) {
             await system.profiles.clearLock(current.value);
             return true;
           } catch (e) {
-            error.textContent = String(/** @type {Error} */ (e).message);
+            error.textContent = lockError(t, e);
             error.hidden = false;
             return false;
           }
@@ -270,7 +285,7 @@ async function addProfile(pc) {
     title: t('profile.add'),
     body: h(
       'div',
-      { class: 'nx-set-form' },
+      { class: 'nx-set-form', onkeydown: submitOnEnter },
       h('label', { class: 'nx-field' }, h('span', { text: t('profile.name') }), name),
       h('p', { class: 'nx-set-desc', text: t('profile.addHint') }),
     ),

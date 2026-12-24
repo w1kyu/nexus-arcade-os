@@ -476,6 +476,7 @@
     "switchProfile": "Switch profile",
     "createProfile": "Create profile",
     "name": "Name",
+    "nameEmpty": "Enter a name",
     "optionalPin": "PIN (optional, 4–12 digits)",
     "create": "Create",
     "lockCommand": "Lock the screen",
@@ -581,6 +582,7 @@
     "notification": "Notification: {title}. {body}"
   },
   "tour": {
+    "ctrl": "Ctrl",
     "title": "First-run tour",
     "command": "Start interactive tour",
     "badge": "Step {step} of {total}",
@@ -596,17 +598,17 @@
       },
       "snap": {
         "title": "Snap & tile windows",
-        "body": "Drag windows to any screen edge, hover the Maximize button for layouts, or use Ctrl+Arrow shortcuts.",
+        "body": "Drag windows to any screen edge, hover the Maximize button for layouts, or use {mod}+Arrow shortcuts.",
         "action": "Snap active window"
       },
       "palette": {
         "title": "Command Palette",
-        "body": "Press Ctrl+K anywhere to search apps, commands, files (/), settings (@), calculations (=), and help (?).",
+        "body": "Press {mod}+K anywhere to search apps, commands, files (/), settings (@), calculations (=), and help (?).",
         "action": "Open Palette"
       },
       "workspaces": {
         "title": "Virtual workspaces",
-        "body": "Organize tasks across multiple desktops using the workspace dots or the Overview (Ctrl+Shift+Space).",
+        "body": "Organize tasks across multiple desktops using the workspace dots or the Overview ({mod}+Shift+Space).",
         "action": "Open Overview"
       },
       "backup": {
@@ -625,7 +627,7 @@
     "tryAction": "Try it",
     "palette": {
       "title": "Tip: Quick launcher & math",
-      "body": "Press Ctrl+K and type “= 42 * 12” or “/roadmap” to calculate or jump straight to a file."
+      "body": "Press {mod}+K and type “= 42 * 12” or “/roadmap” to calculate or jump straight to a file."
     },
     "snap": {
       "title": "Tip: Window tiling",

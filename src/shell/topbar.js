@@ -231,11 +231,18 @@ export function createTopBar(shell) {
 
   // Profile ----------------------------------------------------------------
   const profile = sys.profile;
-  profileBtn.innerHTML =
-    profile.avatar.kind === 'identicon' ? identiconSvg(profile.avatar.seed, profile.accent, '#0b0e1a') : '';
-  if (profile.avatar.kind === 'image')
-    profileBtn.append(h('img', { src: URL.createObjectURL(profile.avatar.image), alt: '' }));
-  profileBtn.dataset.tooltip = profile.name;
+  const renderProfile = () => {
+    profileBtn.innerHTML =
+      profile.avatar.kind === 'identicon' ? identiconSvg(profile.avatar.seed, profile.accent, '#0b0e1a') : '';
+    if (profile.avatar.kind === 'image') {
+      const src = URL.createObjectURL(profile.avatar.image);
+      const release = () => URL.revokeObjectURL(src);
+      profileBtn.append(h('img', { src, alt: '', onload: release, onerror: release }));
+    }
+    profileBtn.dataset.tooltip = profile.name;
+  };
+  renderProfile();
+  sys.bus.on('profile:updated', renderProfile);
   profileBtn.addEventListener('click', () =>
     openMenu(
       [

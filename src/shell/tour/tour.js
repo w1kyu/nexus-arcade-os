@@ -1,7 +1,8 @@
 // @ts-check
 // Interactive, skippable 5-step first-run tour (non-modal corner coachmark).
-// Steps: open app -> snap windows -> Ctrl+K command palette -> workspaces -> backup.
-import { h, icon, replaceKeepFocus } from '../../ui/dom.js';
+// Steps: open app -> snap windows -> command palette -> workspaces -> backup.
+import { isApplePlatform } from '../../services/commands/keys.js';
+import { focusedElement, h, icon, replaceKeepFocus } from '../../ui/dom.js';
 import { registerCommand } from '../util.js';
 import './tour.css';
 
@@ -17,14 +18,19 @@ const STEPS = [
 export function createTour(shell) {
   const sys = shell.system();
   const { t } = shell;
+  const mod = () => (isApplePlatform() ? 'Cmd' : t('tour.ctrl')); // the language may change after the start
   /** @type {HTMLElement | null} */
   let card = null;
   let step = 0;
+  /** @type {HTMLElement | null} */
+  let previousFocus = null;
 
   async function finish(completed = true) {
     if (card) {
+      const focused = card.contains(document.activeElement);
       card.remove();
       card = null;
+      if (focused) previousFocus?.focus({ preventScroll: true });
     }
     if (completed) {
       await sys.settings.set('system', 'tourCompleted', true).catch(() => {});
@@ -78,7 +84,7 @@ export function createTour(shell) {
         ),
       ),
       h('h3', { id: 'nx-tour-title', class: 'nx-tour-title', text: t(`tour.steps.${def.key}.title`) }),
-      h('p', { id: 'nx-tour-body', class: 'nx-tour-body', text: t(`tour.steps.${def.key}.body`) }),
+      h('p', { id: 'nx-tour-body', class: 'nx-tour-body', text: t(`tour.steps.${def.key}.body`, { mod: mod() }) }),
       h(
         'div',
         { class: 'nx-tour-actions' },
@@ -126,8 +132,10 @@ export function createTour(shell) {
         }
       });
       shell.layers.chrome.append(card);
+      previousFocus = focusedElement();
     }
     render();
+    /** @type {HTMLElement | null} */ (card.querySelector('[data-key=next]'))?.focus();
   }
 
   registerCommand(sys, {

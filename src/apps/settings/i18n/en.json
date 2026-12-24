@@ -237,6 +237,11 @@
     "save": "Save",
     "saved": "Lock saved",
     "mismatch": "The two entries don't match",
+    "error": {
+      "wrongSecret": "The current PIN or password is wrong",
+      "pinFormat": "A PIN has 4 to 12 digits",
+      "passwordShort": "A password needs at least 4 characters"
+    },
     "now": "Lock now",
     "nowButton": "Lock"
   },

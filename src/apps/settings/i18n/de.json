@@ -237,6 +237,11 @@
     "save": "Speichern",
     "saved": "Sperre gespeichert",
     "mismatch": "Die beiden Eingaben stimmen nicht überein",
+    "error": {
+      "wrongSecret": "Die aktuelle PIN oder das aktuelle Passwort ist falsch",
+      "pinFormat": "Eine PIN hat 4 bis 12 Ziffern",
+      "passwordShort": "Ein Passwort braucht mindestens 4 Zeichen"
+    },
     "now": "Jetzt sperren",
     "nowButton": "Sperren"
   },

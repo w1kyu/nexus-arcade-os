@@ -476,6 +476,7 @@
     "switchProfile": "Profil wechseln",
     "createProfile": "Profil erstellen",
     "name": "Name",
+    "nameEmpty": "Gib einen Namen ein",
     "optionalPin": "PIN (optional, 4–12 Ziffern)",
     "create": "Erstellen",
     "lockCommand": "Bildschirm sperren",
@@ -581,6 +582,7 @@
     "notification": "Benachrichtigung: {title}. {body}"
   },
   "tour": {
+    "ctrl": "Strg",
     "title": "Einführungstour",
     "command": "Interaktive Tour starten",
     "badge": "Schritt {step} von {total}",
@@ -596,17 +598,17 @@
       },
       "snap": {
         "title": "Fenster andocken",
-        "body": "Ziehe Fenster an den Rand, nutze das Maximieren-Menü für Layouts oder drücke Strg+Pfeiltasten.",
+        "body": "Ziehe Fenster an den Rand, nutze das Maximieren-Menü für Layouts oder drücke {mod}+Pfeiltasten.",
         "action": "Fenster andocken"
       },
       "palette": {
         "title": "Befehlspalette",
-        "body": "Drücke überall Strg+K für Apps, Befehle, Dateien (/), Einstellungen (@), Rechner (=) und Hilfe (?).",
+        "body": "Drücke überall {mod}+K für Apps, Befehle, Dateien (/), Einstellungen (@), Rechner (=) und Hilfe (?).",
         "action": "Palette öffnen"
       },
       "workspaces": {
         "title": "Arbeitsflächen",
-        "body": "Verteile deine Aufgaben auf mehrere Desktops oder wechsle in der Übersicht (Strg+Umschalt+Leertaste).",
+        "body": "Verteile deine Aufgaben auf mehrere Desktops oder wechsle in der Übersicht ({mod}+Umschalt+Leertaste).",
         "action": "Übersicht öffnen"
       },
       "backup": {
@@ -625,7 +627,7 @@
     "tryAction": "Ausprobieren",
     "palette": {
       "title": "Tipp: Schnellstart & Rechner",
-      "body": "Drücke Strg+K und tippe „= 42 * 12“ oder „/Roadmap“, um direkt zu rechnen oder Dateien zu öffnen."
+      "body": "Drücke {mod}+K und tippe „= 42 * 12“ oder „/Roadmap“, um direkt zu rechnen oder Dateien zu öffnen."
     },
     "snap": {
       "title": "Tipp: Fenster-Layouts",

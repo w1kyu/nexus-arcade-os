@@ -258,7 +258,7 @@ export function generateTocHtml(
     )
     .join('\n');
 
-  return `<div class="nx-write-toc" contenteditable="false"><div class="nx-write-toc-title">${title}</div><ul class="nx-write-toc-list">\n${items}\n</ul></div><p><br></p>`;
+  return `<div class="nx-write-toc" contenteditable="false"><div class="nx-write-toc-title">${title}</div><ul class="nx-write-toc-list">\n${items}\n</ul></div>`;
 }
 
 /**

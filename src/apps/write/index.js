@@ -625,7 +625,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.hr', 'Horizontal Rule'),
-          onclick: () => exec('insertHorizontalRule'),
+          onclick: () => insertBlocks('<hr>'),
         },
         icon('minus'),
       ),
@@ -882,6 +882,36 @@ export async function mount(container, ctx, args) {
     clearTimeout(outlineDebounce);
     outlineDebounce = window.setTimeout(updateOutline, 300);
   }
+  /** The nearest element around the caret that matches, inside the page. @param {string} selector */
+  function blockAt(selector) {
+    const node = window.getSelection()?.focusNode;
+    const block = (node instanceof Element ? node : node?.parentElement)?.closest(selector);
+    return block && block !== pageEl && pageEl.contains(block) ? block : null;
+  }
+
+  /** Enter in a code block and in a checklist. True: done here. */
+  function enterAtCaret() {
+    const range = window.getSelection()?.getRangeAt(0);
+    const code = blockAt('pre');
+    if (range && code?.contains(range.commonAncestorContainer)) {
+      // Safari would start a new code block.
+      saveHistoryState();
+      range.deleteContents();
+      const line = new Text('\n');
+      range.insertNode(line);
+      const rest = document.createRange();
+      rest.setStartAfter(line);
+      rest.setEnd(code, code.childNodes.length);
+      if (!rest.toString()) line.after('\n'); // the last line end of a block is not visible
+      // One piece of text: Safari loses the caret when a snapshot joins the pieces.
+      const start = line.previousSibling instanceof Text ? line.previousSibling : line;
+      const at = start === line ? 0 : start.length;
+      pageEl.normalize();
+      window.getSelection()?.collapse(at ? start : line, at + 1);
+      onContentChange();
+      return true;
+    }
+  }
 
   pageEl.addEventListener('beforeinput', (e) => {
     // The browser's own undo does not know the changes that Write makes.
@@ -891,6 +921,7 @@ export async function mount(container, ctx, args) {
       else redoAction();
       return;
     }
+    if (e.inputType === 'insertParagraph' && enterAtCaret()) return e.preventDefault();
     const isTyping = /^(insertText|insertCompositionText|deleteContent(Back|For)ward)$/.test(e.inputType);
     if (!isTyping || Date.now() - lastTyped > 1000) saveHistoryState();
     if (isTyping) lastTyped = Date.now();
@@ -972,20 +1003,85 @@ export async function mount(container, ctx, args) {
   }
 
   // ─── Formatting Enhancements ────────────────────────────────────────────
-  function insertChecklist() {
+  /**
+   * Puts blocks at the caret, between the two halves of its paragraph. insertHTML would turn a code block
+   * into text of the paragraph (Chrome, Safari) or leave an empty line at the caret (Firefox).
+   * @param {string} html
+   * @param {string} [placeholder] a text in the new blocks that the next typed letter replaces
+   * @param {boolean} [isReplacing] the selected text is in the new blocks
+   */
+  function insertBlocks(html, placeholder = '', isReplacing = false) {
+    const selection = /** @type {Selection} */ (window.getSelection());
+    if (!pageEl.contains(selection.focusNode)) pageEl.focus();
     saveHistoryState();
-    const checklistHtml = `<ul class="checklist"><li><input type="checkbox"> ${t('insert.checkItem')}</li></ul><p><br></p>`;
-    document.execCommand('insertHTML', false, checklistHtml);
-    pageEl.focus();
+    const range = selection.getRangeAt(0);
+    if (isReplacing) range.deleteContents();
+    range.collapse(false);
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const blocks = [...template.content.children];
+    const isEmpty = (/** @type {Element} */ el) =>
+      !el.textContent?.trim() && !el.querySelector('img,input,audio,video,table,hr');
+    const last = blocks[blocks.length - 1];
+    let part = blockAt('p,h1,h2,h3,h4,h5,h6,pre');
+    for (
+      let list = blockAt('ul,ol');
+      list;
+      list = list.parentElement?.closest('.nx-write-page ul,.nx-write-page ol') ?? null
+    )
+      part = list; // the whole list, not the item
+    if (part) {
+      range.setEnd(part, part.childNodes.length);
+      const rest = /** @type {Element} */ (part.cloneNode(false));
+      rest.removeAttribute('id');
+      rest.append(range.extractContents());
+      part.after(...blocks, rest);
+      for (const half of [part, rest]) {
+        for (const item of half.querySelectorAll('li')) if (isEmpty(item)) item.remove();
+        if (isEmpty(half)) half.remove();
+      }
+      if (part instanceof HTMLOListElement && rest instanceof HTMLOListElement)
+        rest.start = part.start + part.children.length; // goes on counting
+    } else {
+      range.insertNode(template.content);
+      // What is left of the first and the last paragraph of a selection.
+      for (const el of [blocks[0].previousElementSibling, last.nextElementSibling])
+        if (el?.matches('p,h1,h2,h3,h4,h5,h6') && isEmpty(el) && !el.querySelector('br')) el.remove();
+    }
+
+    let next = last.nextElementSibling;
+    if (!next?.matches('p,h1,h2,h3,h4,h5,h6')) last.after((next = h('p', {}, h('br'))));
+    const walker = document.createTreeWalker(blocks[0], NodeFilter.SHOW_TEXT);
+    while (placeholder && walker.nextNode()) {
+      const text = /** @type {Text} */ (walker.currentNode);
+      const start = text.data.indexOf(placeholder);
+      if (start < 0) continue;
+      selection.setBaseAndExtent(text, start, text, start + placeholder.length);
+      break;
+    }
+    if (!placeholder) selection.collapse(next, 0);
+    pageEl.focus({ preventScroll: true });
+    blocks[0].scrollIntoView({ block: 'nearest' });
     onContentChange();
   }
 
+  /** The selected text, for a block that takes it over. */
+  const selectedText = () => {
+    const selection = window.getSelection();
+    return selection && pageEl.contains(selection.focusNode) ? selection.toString().trim() : '';
+  };
+
+  function insertChecklist() {
+    const text = selectedText();
+    const items = (text || t('insert.checkItem')).split(/\n+/);
+    const html = items.map((item) => `<li><input type="checkbox"> ${escapeHtml(item)}</li>`).join('');
+    insertBlocks(`<ul class="checklist">${html}</ul>`, text ? '' : items[0], !!text);
+  }
+
   function insertCodeBlock() {
-    saveHistoryState();
-    const codeHtml = `<pre><code>// ${t('insert.code')}\n</code></pre><p><br></p>`;
-    document.execCommand('insertHTML', false, codeHtml);
-    pageEl.focus();
-    onContentChange();
+    const text = selectedText();
+    const code = text.replace(/\n\n/g, '\n') || `// ${t('insert.code')}`; // two line ends between paragraphs
+    insertBlocks(`<pre><code>${escapeHtml(code)}\n</code></pre>`, text ? '' : code, !!text);
   }
 
   /** The fields of a dialog take the caret from the page. Returns a function that puts it back. */
@@ -1032,13 +1128,10 @@ export async function mount(container, ctx, args) {
       for (let c = 0; c < cols; c++) tableHtml += `<td>${t('insert.cell')}</td>`;
       tableHtml += '</tr>';
     }
-    tableHtml += '</tbody></table><p><br></p>';
+    tableHtml += '</tbody></table>';
 
-    restoreCaret(); // first: the history keeps the place of the caret
-    saveHistoryState();
-    document.execCommand('insertHTML', false, tableHtml);
-    pageEl.focus();
-    onContentChange();
+    restoreCaret();
+    insertBlocks(tableHtml, t('insert.header', { n: 1 }));
   }
 
   async function promptInsertLink() {
@@ -1090,7 +1183,7 @@ export async function mount(container, ctx, args) {
   }
 
   function insertTableOfContents() {
-    saveHistoryState();
+    saveHistoryState(); // before the headings get their ids
     let number = 0;
     for (const heading of pageEl.querySelectorAll('h1, h2, h3')) {
       if (heading.id) continue;
@@ -1103,9 +1196,7 @@ export async function mount(container, ctx, args) {
       empty: t('outline.none'),
       untitled: t('outline.untitled'),
     });
-    document.execCommand('insertHTML', false, tocHtml);
-    pageEl.focus();
-    onContentChange();
+    insertBlocks(tocHtml);
   }
 
   // ─── Find & Replace Logic ───────────────────────────────────────────────

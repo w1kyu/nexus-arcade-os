@@ -219,6 +219,38 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       return { win, text, put, button, blocks, type: (/** @type {string} */ s) => page.keyboard.type(s) };
     }
 
+    test('a code block is a block, and the typed text goes into it', async ({ page }) => {
+      const { text, put, button, blocks, type } = await openWrite(page);
+      await type('abc');
+      await button('Code Block').click();
+      await type('let a;');
+      await page.keyboard.press('Enter');
+      await type('a = 1;');
+      expect(await blocks()).toBe('p pre p');
+      expect((await text.locator('pre').textContent())?.trim()).toBe('let a;\na = 1;');
+      for (let i = 0; i < 4; i++) await button('Undo').click(); // text, Enter, text, block
+      await expect(text).toHaveText('abc');
+
+      await put('<p>one</p><p>two</p>');
+      await pressMod(page, 'a');
+      await button('Code Block').click();
+      expect((await text.locator('pre').textContent())?.trim()).toBe('one\ntwo');
+    });
+
+    test('blocks go between the two halves of a paragraph or a list', async ({ page }) => {
+      const { text, put, button, blocks, type } = await openWrite(page, '<p>one</p><p>two</p>');
+      await button('Horizontal Rule').click();
+      await type('X');
+      await page.keyboard.press('Enter');
+      await type('Y');
+      expect(await blocks()).toBe('p hr p p');
+      await expect(text.locator('p')).toHaveText(['one', 'X', 'Ytwo']);
+      await put('<ol><li>one</li><li>two</li></ol>', 'li');
+      await button('Horizontal Rule').click();
+      expect(await blocks()).toBe('ol hr p ol');
+      await expect(text.locator('ol').last()).toHaveAttribute('start', '2');
+    });
+
     test('the text stands out from the page', async ({ page }) => {
       const { text } = await openWrite(page);
       const difference = await text.evaluate((el) => {

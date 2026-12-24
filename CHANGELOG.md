@@ -624,6 +624,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: the word count is right for more than one paragraph. Before, the last word of a paragraph and the first word of the next one counted as one.
 - Write: you can scroll to the left edge of a landscape or enlarged page. Before, a part of it was cut off. Print ignores the zoom of the screen.
 - Write: the find field removes its marks and gives the caret back to the text, also when you close it with Ctrl+F or its button.
+- Write: Code Block, Checklist, Table, Horizontal Rule and Table of Contents make real blocks at the caret, and what you type goes into them. Before, Chrome and Safari put a code block into the line as colored text, and Code Block and Checklist deleted the selected text. Now they take it over.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

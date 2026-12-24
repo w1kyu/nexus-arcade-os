@@ -177,8 +177,8 @@ export async function mount(container, ctx, args) {
 
   // ─── Actions ─────────────────────────────────────────────────────────────
   async function promptAddImages() {
-    const path = await ctx.dialog.openFile({ accept: ['.png', '.jpg', '.jpeg', '.webp'] });
-    if (typeof path === 'string') await importImageFile(path);
+    const paths = await ctx.dialog.openFile({ accept: ['.png', '.jpg', '.jpeg', '.webp'], multiple: true });
+    for (const path of /** @type {string[]} */ (paths ?? [])) await importImageFile(path);
   }
 
   async function importImageFile(filePath) {

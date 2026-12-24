@@ -108,7 +108,7 @@ describe('PDF Tools', () => {
     await vi.waitFor(() => expect(alert).toHaveBeenCalled());
     expect(print).not.toHaveBeenCalled();
 
-    vi.spyOn(ctx.dialog, 'openFile').mockResolvedValue(`${dir}/a.png`);
+    vi.spyOn(ctx.dialog, 'openFile').mockResolvedValue([`${dir}/a.png`]);
     [...host.querySelectorAll('button')].find((b) => /Add Images/.test(b.textContent)).click();
     await vi.waitFor(() => expect(names(result.saveState())).toEqual(['a.png']));
     button.click();
@@ -116,6 +116,16 @@ describe('PDF Tools', () => {
     frame.dispatchEvent(new Event('load'));
     await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
     expect(host.querySelector('.nx-pdf-viewer-container').style.display).toBe('flex');
+  });
+
+  it('Add Images takes several images at once', async () => {
+    for (const name of ['a.png', 'b.png']) await system.vfs.writeFile(`${dir}/${name}`, 'image');
+    const { host, ctx, result } = await open('nexus.pdf', {});
+    vi.spyOn(ctx.dialog, 'openFile').mockImplementation(async ({ multiple }) =>
+      multiple ? [`${dir}/a.png`, `${dir}/b.png`] : `${dir}/a.png`,
+    );
+    [...host.querySelectorAll('button')].find((b) => /Add Images/.test(b.textContent)).click();
+    await vi.waitFor(() => expect(names(result.saveState())).toEqual(['a.png', 'b.png']));
   });
 
   it('says that a file is not an image', async () => {

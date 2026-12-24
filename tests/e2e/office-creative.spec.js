@@ -99,9 +99,12 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     // Copy and paste.
     await page.mouse.click(...at(0, 1));
     await pressMod(page, 'c');
-    await page.mouse.click(...at(3, 3));
-    await page.keyboard.press('ControlOrMeta+v'); // the paste comes from the system, not from the app's shortcut
-    await expectCell(3, 3, '20');
+    // Again until the browser has the copied text: nobody else pastes 20 ms after the copy.
+    await expect(async () => {
+      await page.mouse.click(...at(3, 3));
+      await page.keyboard.press('ControlOrMeta+v'); // the paste comes from the system, not from the app's shortcut
+      await expect(bar).toHaveValue('20', { timeout: 500 });
+    }).toPass();
     await page.mouse.click(...at(1, 1));
 
     // The arrow keys keep the active cell and the column names in view.

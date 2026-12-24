@@ -944,6 +944,30 @@ it('Graph Editor exports to a new file and leaves a picture with that name alone
   expect(await system.vfs.readText(picture)).toBe('mine');
 });
 
+it('Breakout keeps an unsaved level over a test play, and asks before Back drops it', async () => {
+  const { host, ctx } = await open('nexus.breakout');
+  const press = (name) => [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === name).click();
+  const cell = () => host.querySelector('.nx-editor-cell')?.getAttribute('aria-label');
+  ctx.dialog.confirm = vi.fn(async () => false);
+  press('Level editor');
+  host.querySelector('.nx-editor-cell').click();
+  press('Test Play');
+  expect(cell()).toBeUndefined();
+  dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+  await vi.waitFor(() => press('Quit'));
+  expect(cell()).toMatch(/Normal/);
+
+  press('Back');
+  await vi.waitFor(() => expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1));
+  expect(cell()).toMatch(/Normal/);
+  ctx.dialog.confirm = vi.fn(async () => true);
+  press('Back');
+  await vi.waitFor(() => expect(cell()).toBeUndefined());
+  press('Level editor');
+  press('Back'); // nothing changed
+  expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1);
+});
+
 it('Breakout asks before a level replaces a saved one that the editor does not show', async () => {
   const path = `${system.vfs.home}/.config/breakout/custom-level.json`;
   const { host, ctx } = await open('nexus.breakout');

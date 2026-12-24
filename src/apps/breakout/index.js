@@ -60,14 +60,11 @@ export async function mount(container, ctx) {
    * @param {number[][]} [customLayout]
    */
   function startGame(startLevel, customLayout) {
-    if (editor) {
-      editor.destroy();
-      editor = null;
-    }
     game = new BreakoutGame(canvas, root, ctx, {
       startLevel,
       customLayout,
-      onQuit: () => renderMenu(),
+      // A test play ends in the editor, which still has the level.
+      onQuit: () => (editor ? root.append(editor.root) : renderMenu()),
     });
   }
 
@@ -78,8 +75,7 @@ export async function mount(container, ctx) {
     }
     editor = new BreakoutEditor(root, ctx, {
       onTestPlay: (layout) => {
-        editor?.destroy();
-        editor = null;
+        editor?.root.remove();
         startGame(1, layout);
       },
       onBack: () => renderMenu(),

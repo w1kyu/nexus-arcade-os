@@ -27,6 +27,7 @@
     },
     "saved": "Gespeichert unter {path}",
     "confirmReplace": "Es ist schon ein anderes Level gespeichert. Durch dieses ersetzen?",
+    "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
     "savedLocally": "Level in diesem Browser gespeichert",
     "saveFailed": "Speichern fehlgeschlagen: {error}",
     "loaded": "Level geladen",

@@ -654,6 +654,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Video keeps the chosen video and the playlist over a reload. Before, it went back to the file it was opened with.
 - An app that was still starting at a page reload is in front again after it. Before, it came back behind the other windows.
 - The login screen starts at the profile of this tab. Before, it started at the one that another tab used last.
+- Breakout: Back in the level editor asks before it drops an unsaved level, and a test play returns to the editor with your level. Before, both dropped it without a word.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

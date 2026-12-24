@@ -33,6 +33,8 @@ export class BreakoutEditor {
     this.layout = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
     /** The level file as this editor last read or wrote it. @type {string | null} */
     this.stored = null;
+    /** The level without unsaved changes, as JSON. */
+    this.clean = JSON.stringify(this.layout);
     /** @type {HTMLButtonElement[][]} */
     this.cellElements = [];
 
@@ -47,7 +49,10 @@ export class BreakoutEditor {
     const title = h('h2', { class: 'nx-editor-title' }, t('editor.title'));
 
     const btnBack = h('button', { class: 'nx-game-btn' }, t('editor.back'));
-    btnBack.addEventListener('click', () => this.onBack());
+    btnBack.addEventListener('click', async () => {
+      const isDirty = JSON.stringify(this.layout) !== this.clean;
+      if (!isDirty || (await this.ctx.dialog.confirm(t('editor.confirmUnsaved')))) this.onBack();
+    });
 
     const btnTest = h('button', { class: 'nx-game-btn nx-btn-primary' }, t('editor.testPlay'));
     btnTest.addEventListener('click', () => {
@@ -171,11 +176,14 @@ export class BreakoutEditor {
         const old = (await fs.exists(path)) ? await fs.readText(path) : null;
         if (old !== null && old !== this.stored && !(await dialog.confirm(t('editor.confirmReplace')))) return;
         const text = JSON.stringify(this.layout, null, 2);
+        const saved = JSON.stringify(this.layout);
         await fs.writeFile(path, text, { createParents: true });
         this.stored = text;
+        this.clean = saved;
         await this.ctx.dialog.alert(t('editor.saved', { path }));
       } else {
         localStorage.setItem('breakout:custom-level', JSON.stringify(this.layout));
+        this.clean = JSON.stringify(this.layout);
         await this.ctx.dialog.alert(t('editor.savedLocally'));
       }
     } catch (err) {
@@ -198,6 +206,7 @@ export class BreakoutEditor {
         if (Array.isArray(parsed) && parsed.length === ROWS) {
           this.layout = parsed;
           this.stored = data;
+          this.clean = JSON.stringify(parsed);
           for (let r = 0; r < ROWS; r++) {
             for (let c = 0; c < COLS; c++) {
               this._setCell(r, c, this.layout[r][c]);

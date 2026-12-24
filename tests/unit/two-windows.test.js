@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // Two windows of one app show the same record. A click in one of them, before it has redrawn, must save
 // only what the click changes: the other window has just saved something else.
-import { locks } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 import { formatLocalDate } from '../../src/ui/dates.js';
@@ -33,7 +32,6 @@ const secondWindow = async (app) => {
 
 beforeEach(async () => {
   stubBrowserGaps();
-  Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
   vi.spyOn(window, 'alert').mockImplementation(() => {});
   const onMount = (_m, result, args) => (([host, ctx] = args), result);
   ({ system } = await bootAllApps({ onMount }));
@@ -421,6 +419,48 @@ describe('Vault in two windows', () => {
     for (const save of saves) save.click();
     await settle();
     expect(windows.filter((root) => root.querySelector('.nx-vault-lock-screen'))).toHaveLength(1);
+  });
+
+  it('shows what the other window saves, keeps its own typed text, and two saves at once keep both fields', async () => {
+    const set = (/** @type {any} */ input, /** @type {string} */ value) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    await system.lifecycle.launch('nexus.vault');
+    await find('button', 'Save');
+    for (const input of host.querySelectorAll('input')) set(input, 'a password');
+    (await find('button', 'Save')).click();
+    await vi.waitFor(() => expect(host.querySelector('.nx-vault-lock-screen')).toBeNull(), 5000);
+    const other = await secondWindow('nexus.vault');
+    await find('button', 'Unlock', other);
+    set(other.querySelector('input'), 'a password');
+    (await find('button', 'Unlock', other)).click();
+    await vi.waitFor(() => expect(other.querySelector('.nx-vault-lock-screen')).toBeNull(), 5000);
+
+    const field = (/** @type {any} */ root, /** @type {string} */ hint) =>
+      vi.waitFor(() => root.querySelector(`[placeholder*="${hint}"]`) ?? Promise.reject(new Error(`no ${hint}`)));
+    set(await field(other, 'GitHub'), 'typed here');
+    set(await field(host, 'GitHub'), 'Shared');
+    (await find('button', 'Save')).click();
+    await find('.nx-vault-item', 'Shared', other);
+    expect((await field(other, 'GitHub')).value).toBe('typed here');
+
+    for (const root of [host, other]) {
+      (await find('.nx-vault-item', 'Shared', root)).click();
+      (await find('button', 'Edit Entry', root)).click();
+    }
+    set(await field(host, 'username'), 'ada');
+    set(await field(other, 'https'), 'https://new.example');
+    const saves = [await find('button', 'Save'), await find('button', 'Save', other)];
+    for (const save of saves) save.click();
+    const credentials = ctx.storage.collection('credentials');
+    await vi.waitFor(async () => {
+      const [entry] = await credentials.all();
+      expect(entry).toMatchObject({ username: 'ada', url: 'https://new.example' });
+    }, 5000);
+
+    await credentials.delete((await credentials.all())[0].id);
+    await vi.waitFor(() => expect(other.querySelector('.nx-vault-item')).toBeNull());
   });
 });
 

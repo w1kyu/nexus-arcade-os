@@ -1,7 +1,7 @@
 // @ts-check
 // Nexus Password Vault: master-password AES-GCM encrypted vault,
 // password & passphrase generator, RFC 6238 TOTP authenticator, and local security audit.
-import { button, h, icon, replace } from '../../ui/dom.js';
+import { button, h, icon, released, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { openModal } from '../../ui/overlay.js';
 import { changedFields, updateRecord } from '../../ui/record-form.js';
@@ -113,6 +113,8 @@ export async function mount(root, ctx, args = {}) {
   let isEditing = false;
   let searchQuery = '';
   let renders = 0;
+  /** Not only the list: the next render replaces an open editor too. */
+  let redrawAll = false;
   let stopTotp = () => {};
   /** Opened entries while the vault is unlocked: every decryption derives a slow key. @type {Map<string, any>} */
   const opened = new Map();
@@ -120,7 +122,8 @@ export async function mount(root, ctx, args = {}) {
   const container = h('div', { class: 'nx-vault' });
   replace(root, container);
 
-  async function render() {
+  async function render(all = true) {
+    redrawAll ||= all;
     const run = ++renders;
     stopTotp();
     /** @type {{ id: string, passwordHash?: import('../../services/crypto.js').SecretHash } | null} */
@@ -286,10 +289,14 @@ export async function mount(root, ctx, args = {}) {
       entriesList,
     );
 
+    if (!redrawAll && isEditing) return frame.setSidebar(sidebar); // the typed text stays
+    redrawAll = false;
+
     // Main area
     const mainPane = h('main', { class: 'nx-vault-main' });
 
-    if (isEditing || !selectedEntry) {
+    isEditing ||= !selectedEntry;
+    if (isEditing) {
       renderEditor(mainPane, selectedEntry);
     } else {
       renderViewer(mainPane, selectedEntry);
@@ -349,8 +356,8 @@ export async function mount(root, ctx, args = {}) {
           // Another window can be faster: its password counts, for entries may be stored with it already.
           await navigator.locks.request('nexus.vault-master', async () => {
             if ((await configCol.get('master'))?.passwordHash) return;
+            activeMasterPassword = p1; // before the put, whose change event renders
             await configCol.put({ id: 'master', passwordHash: hash });
-            activeMasterPassword = p1;
           });
           render();
         },
@@ -666,32 +673,40 @@ export async function mount(root, ctx, args = {}) {
         try {
           const id = entry?.id ?? crypto.randomUUID();
           const fields = read();
-          // The entry as it is now: another window can have changed it.
-          const raw = entry && (await credsCol.get(id));
-          const secrets =
-            raw?.encryptedPayload && JSON.parse(await ctx.crypto.decryptText(raw.encryptedPayload, masterPassword));
-          const { title, username, password, url, notes, totpSecret } = entry
-            ? { ...entry, ...raw, ...secrets, ...changedFields(before, fields) }
-            : fields;
+          for (;;) {
+            // The entry as it is now: another window can have changed it.
+            const raw = entry && (await credsCol.get(id));
+            const secrets =
+              raw?.encryptedPayload && JSON.parse(await ctx.crypto.decryptText(raw.encryptedPayload, masterPassword));
+            const { title, username, password, url, notes, totpSecret } = entry
+              ? { ...entry, ...raw, ...secrets, ...changedFields(before, fields) }
+              : fields;
 
-          // Encrypt credentials JSON
-          const payloadData = JSON.stringify({ username, password, url, notes, totpSecret });
-          // shortcut: a save in another window during this encryption (under a second) is lost, retry if it matters
-          const encrypted = await ctx.crypto.encrypt(payloadData, masterPassword);
+            // Encrypt credentials JSON
+            const payloadData = JSON.stringify({ username, password, url, notes, totpSecret });
+            const encrypted = await ctx.crypto.encrypt(payloadData, masterPassword);
 
-          const stored = {
-            title,
-            username: username || undefined,
-            password: '', // Never store plaintext password on disk
-            url: url || undefined,
-            notes: '',
-            totpSecret: '',
-            isEncrypted: true,
-            encryptedPayload: encrypted,
-            updatedAt: Date.now(),
-          };
-          if (!entry) await credsCol.put({ id, createdAt: Date.now(), ...stored });
-          else if (!(await updateRecord(ctx, credsCol, id, stored))) return;
+            const stored = {
+              title,
+              username: username || undefined,
+              password: '', // Never store plaintext password on disk
+              url: url || undefined,
+              notes: '',
+              totpSecret: '',
+              isEncrypted: true,
+              encryptedPayload: encrypted,
+              updatedAt: Date.now(),
+            };
+            if (!entry) {
+              await credsCol.put({ id, createdAt: Date.now(), ...stored });
+              break;
+            }
+            const isSame = (/** @type {any} */ now) => now.encryptedPayload?.iv === raw?.encryptedPayload?.iv;
+            const saved = await updateRecord(ctx, credsCol, id, (now) => (isSame(now) ? stored : {}));
+            if (!saved) return;
+            if (saved.encryptedPayload?.iv === encrypted.iv) break;
+            // Another window saved during the encryption: once more with its fields.
+          }
 
           selectedEntryId = id;
           isEditing = false;
@@ -848,6 +863,13 @@ export async function mount(root, ctx, args = {}) {
       void render();
     }
   }
+
+  credsCol.onChange(async () => {
+    await released(container);
+    if (activeMasterPassword) void render(false);
+  });
+  // Another window has set the first password.
+  configCol.onChange(() => void (activeMasterPassword || render()));
 
   await render();
   if (args.intent && args.restoredState === undefined) onIntent(args.intent); // not again after a reload

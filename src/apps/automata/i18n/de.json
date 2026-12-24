@@ -45,7 +45,8 @@
     "regex": "Regulärer Ausdruck, zum Beispiel (a|b)*abb:",
     "words": "Wörter, getrennt durch Kommas oder Leerzeichen:",
     "symbol": "Symbol des Übergangs, zum Beispiel 0, 1, a, b (leer oder ε für Epsilon):",
-    "conversionError": "Umwandeln fehlgeschlagen: {error}"
+    "conversionError": "Umwandeln fehlgeschlagen: {error}",
+    "badRegex": "Der reguläre Ausdruck ist ungültig. Vor jedem Operator muss etwas stehen, und jede Klammer braucht ihr Gegenstück."
   },
   "cli": {
     "simulating": "Wort „{word}“ wird auf {name} simuliert…"

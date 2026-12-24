@@ -7,6 +7,8 @@ import {
   batchTestWords,
   complementDfa,
   convertNfaToDfa,
+  hasEpsilon,
+  isDeterministic,
   minimizeDfa,
   regexToNfa,
   simulateWord,
@@ -129,7 +131,7 @@ export async function mount(container, ctx, args) {
       }
       resetSimulation();
     } catch (err) {
-      await ctx.dialog.alert(t('prompts.conversionError', { error: err.message || err }));
+      await ctx.dialog.alert(t('prompts.conversionError', { error: t(err.message) }));
     }
     convertSelect.selectedIndex = 0;
   });
@@ -177,6 +179,8 @@ export async function mount(container, ctx, args) {
   });
   wordInput.addEventListener('input', () => {
     inputWord = wordInput.value;
+    engine.init(simulateWord, automaton, inputWord);
+    engine.reset(); // the shown run belongs to the word before
   });
 
   const simBtn = h('button', { class: 'nx-cs-btn primary' }, t('controls.simulate'));
@@ -211,6 +215,10 @@ export async function mount(container, ctx, args) {
   function resetSimulation() {
     activeStateIds.clear();
     simulationMessage = '';
+    batchResults = batchTestWords(
+      automaton,
+      batchResults.map((r) => r.word),
+    );
     engine.init(simulateWord, automaton, inputWord);
     updateInfo();
     renderSvg();
@@ -236,7 +244,7 @@ export async function mount(container, ctx, args) {
     }
 
     infoContent.innerHTML = `
-      <div>${t('info.type')}: <strong>${automaton.isDfa ? 'DFA' : t('info.nfa')}</strong></div>
+      <div>${t('info.type')}: <strong>${isDeterministic(automaton) ? 'DFA' : hasEpsilon(automaton) ? t('info.nfa') : 'NFA'}</strong></div>
       <div>${t('info.states')}: <strong>${automaton.states.length}</strong></div>
       <div>${t('info.alphabet')}: <strong>{${escapeHtml(val.alphabet.join(', '))}}</strong></div>
       <div>${t('info.complete')}: <strong>${val.isCompleteDfa ? t('info.yes') : t('info.no')}</strong></div>
@@ -265,11 +273,30 @@ export async function mount(container, ctx, args) {
 
     const stateMap = new Map(automaton.states.map((s) => [s.id, s]));
 
-    // Draw Transitions
+    // Draw Transitions: one arrow for all symbols between two states
+    /** @type {Map<string, import('./engine').AutomatonTransition[]>} */
+    const arrows = new Map();
+    const arrowKey = (/** @type {string} */ from, /** @type {string} */ to) => JSON.stringify([from, to]);
     for (const tr of automaton.transitions) {
+      const key = arrowKey(tr.from, tr.to);
+      arrows.set(key, [...(arrows.get(key) ?? []), tr]);
+    }
+    for (const group of arrows.values()) {
+      const tr = group[group.length - 1];
+      const symbols = group.map((g) => g.symbol || EPSILON).join(', ');
       const u = stateMap.get(tr.from);
       const v = stateMap.get(tr.to);
       if (!u || !v) continue;
+      const deletable = (/** @type {SVGElement} */ arrow) => {
+        arrow.style.cursor = 'pointer';
+        arrow.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (activeTool === 'delete') {
+            automaton.transitions = automaton.transitions.filter((t) => t.id !== tr.id);
+            resetSimulation();
+          }
+        });
+      };
 
       if (u.id === v.id) {
         // Self-loop
@@ -282,6 +309,7 @@ export async function mount(container, ctx, args) {
         loop.setAttribute('stroke', '#8791b3');
         loop.setAttribute('stroke-width', '2');
         loop.setAttribute('marker-end', 'url(#aut-arrow)');
+        deletable(loop);
         svg.appendChild(loop);
 
         const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
@@ -291,14 +319,23 @@ export async function mount(container, ctx, args) {
         text.setAttribute('fill', '#ffc857');
         text.setAttribute('font-size', '12');
         text.setAttribute('font-weight', 'bold');
-        text.textContent = tr.symbol || EPSILON;
+        text.textContent = symbols;
         svg.appendChild(text);
       } else {
         // Curve transition line
-        const ux = u.x || 100;
-        const uy = u.y || 100;
-        const vx = v.x || 200;
-        const vy = v.y || 100;
+        let ux = u.x || 100;
+        let uy = u.y || 100;
+        let vx = v.x || 200;
+        let vy = v.y || 100;
+        // With an arrow back, each one moves to its own side, and its symbols with it.
+        const length = Math.hypot(vx - ux, vy - uy) || 1;
+        const side = arrows.has(arrowKey(v.id, u.id)) ? [(vy - uy) / length, (ux - vx) / length] : null;
+        if (side) {
+          ux += side[0] * 6;
+          uy += side[1] * 6;
+          vx += side[0] * 6;
+          vy += side[1] * 6;
+        }
 
         const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
         line.setAttribute('x1', String(ux));
@@ -309,19 +346,12 @@ export async function mount(container, ctx, args) {
         line.setAttribute('stroke-width', '2');
         line.setAttribute('marker-end', 'url(#aut-arrow)');
 
-        line.style.cursor = 'pointer';
-        line.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          if (activeTool === 'delete') {
-            automaton.transitions = automaton.transitions.filter((t) => t.id !== tr.id);
-            resetSimulation();
-          }
-        });
+        deletable(line);
         svg.appendChild(line);
 
         // Transition symbol
-        const midX = (ux + vx) / 2;
-        const midY = (uy + vy) / 2 - 6;
+        const midX = (ux + vx) / 2 + (side ? side[0] * 12 : 0);
+        const midY = (uy + vy) / 2 + (side ? side[1] * 12 + 4 : -6);
         const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         text.setAttribute('x', String(midX));
         text.setAttribute('y', String(midY));
@@ -329,7 +359,7 @@ export async function mount(container, ctx, args) {
         text.setAttribute('fill', '#ffc857');
         text.setAttribute('font-size', '12');
         text.setAttribute('font-weight', 'bold');
-        text.textContent = tr.symbol || EPSILON;
+        text.textContent = symbols;
         svg.appendChild(text);
       }
     }
@@ -415,12 +445,13 @@ export async function mount(container, ctx, args) {
             ev.preventDefault(); // the press must not take the focus from the dialog
             const sym = await ctx.dialog.prompt(t('prompts.symbol'), '0');
             if (sym !== null) {
-              automaton.transitions.push({
-                id: `tr_${Date.now()}`,
-                from: transitionSourceStateId,
-                to: s.id,
-                symbol: sym === '' ? EPSILON : sym,
-              });
+              const from = transitionSourceStateId;
+              // "0,1" or "01" is one transition for each symbol
+              for (const symbol of sym.replaceAll('eps', EPSILON).replace(/[\s,]+/g, '') || EPSILON) {
+                if (automaton.transitions.some((tr) => tr.from === from && tr.to === s.id && tr.symbol === symbol))
+                  continue;
+                automaton.transitions.push({ id: `tr_${Date.now()}_${symbol}`, from, to: s.id, symbol });
+              }
               transitionSourceStateId = null;
               resetSimulation();
             } else {
@@ -487,7 +518,7 @@ export const terminal = {
     }
 
     const presetKey = Object.keys(AUTOMATA_PRESETS).find((k) => k.toLowerCase() === args[0].toLowerCase());
-    const word = args[1] || '110';
+    const word = args[1] ?? '110';
     const preset = AUTOMATA_PRESETS[presetKey];
     if (!preset) {
       io.err(`Usage: automata [${Object.keys(AUTOMATA_PRESETS).join('|')}] [word]\n`);

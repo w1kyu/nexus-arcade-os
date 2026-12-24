@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+// What the windows of the labs show after an input changes.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+
+let system;
+/** @type {HTMLElement} */
+let host;
+/** @type {any} */
+let ctx;
+const boot = async (languages = ['en']) =>
+  ({ system } = await bootAllApps({ languages, onMount: (_m, result, args) => (([host, ctx] = args), result) }));
+
+beforeEach(() => stubBrowserGaps());
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  await system?.stop();
+  document.body.innerHTML = '';
+});
+
+const text = (/** @type {string} */ selector) => host.querySelector(selector)?.textContent ?? '';
+const press = (/** @type {string} */ label) => {
+  const button = [...host.querySelectorAll('button')].find((b) => (b.textContent || b.title).trim() === label);
+  if (!button) throw new Error(`No button "${label}"`);
+  button.click();
+};
+/** Sets a field as a user does. */
+const enter = (/** @type {string} */ selector, /** @type {string} */ value, type = 'input') => {
+  const field = /** @type {HTMLInputElement} */ (host.querySelector(selector));
+  field.value = value;
+  field.dispatchEvent(new Event(type, { bubbles: true }));
+};
+
+describe('Automata Lab', () => {
+  const preset = (/** @type {string} */ name) => enter('.nx-automata-controls-row select', name, 'change');
+
+  it('simulates the word in the field, also after it was changed', async () => {
+    await boot();
+    await system.lifecycle.launch('nexus.automata');
+    const forward = /** @type {HTMLButtonElement} */ (host.querySelector('[title="Step forward"]'));
+    forward.click();
+    enter('.nx-automata-sim-bar input', '10');
+    expect(text('.nx-automata-panel')).not.toContain('Initial states');
+    while (!forward.disabled) forward.click();
+    expect(text('.nx-automata-panel')).toContain("Word '10' rejected!");
+  });
+
+  it('names the states as the drawing does, and the kind of automaton as it is', async () => {
+    await boot();
+    await system.lifecycle.launch('nexus.automata');
+    /** @type {HTMLElement} */ (host.querySelector('[title="Step forward"]')).click();
+    expect(text('.nx-automata-panel')).toContain('Initial states: {mod 0}');
+    expect(text('.nx-automata-panel')).toContain('Type: DFA');
+    preset('endsAb');
+    await vi.waitFor(() => expect(text('.nx-automata-panel')).toMatch(/Type: NFA\s/));
+    expect(text('.nx-automata-panel')).not.toContain('ε');
+  });
+
+  it('tests the words again when the automaton changes', async () => {
+    await boot();
+    await system.lifecycle.launch('nexus.automata');
+    ctx.dialog.prompt = async () => 'ε, 11, 10';
+    press('Batch Test Words');
+    const verdicts = () => [...host.querySelectorAll('.nx-batch-table tbody tr')].map((row) => row.textContent);
+    await vi.waitFor(() => expect(verdicts()).toEqual(['εAccepted', '11Accepted', '10Rejected']));
+    enter('[aria-label="Conversions"]', 'complement', 'change');
+    await vi.waitFor(() => expect(verdicts()).toEqual(['εRejected', '11Rejected', '10Accepted']));
+  });
+
+  it('writes all symbols between two states on one arrow', async () => {
+    await boot();
+    await system.lifecycle.launch('nexus.automata');
+    preset('endsAb');
+    const labels = () => [...host.querySelectorAll('.nx-automata-svg > text')].map((el) => el.textContent);
+    await vi.waitFor(() => expect(labels()).toEqual(['a, b', 'a', 'b']));
+  });
+
+  it('makes one transition for each symbol of "0,1"', async () => {
+    await boot();
+    await system.lifecycle.launch('nexus.automata');
+    preset('endsAb');
+    await vi.waitFor(() => expect(text('.nx-automata-panel')).toContain('NFA'));
+    enter('[aria-label="Mode"]', 'addTransition', 'change');
+    ctx.dialog.prompt = async () => 'a,b';
+    const state = (/** @type {number} */ i) => host.querySelectorAll('.nx-automata-svg > g')[i];
+    state(2).dispatchEvent(new Event('pointerdown'));
+    state(2).dispatchEvent(new Event('pointerdown'));
+    const labels = () => [...host.querySelectorAll('.nx-automata-svg > text')].map((el) => el.textContent);
+    await vi.waitFor(() => expect(labels()).toEqual(['a, b', 'a', 'b', 'a, b']));
+  });
+
+  it('says in German why a conversion fails', async () => {
+    await boot(['de']);
+    await system.lifecycle.launch('nexus.automata');
+    ctx.dialog.prompt = async () => '(a';
+    ctx.dialog.alert = vi.fn(async () => {});
+    enter('[aria-label="Konvertierungen"]', 'regexToNfa', 'change');
+    await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalled());
+    expect(ctx.dialog.alert.mock.calls[0][0]).toContain('reguläre Ausdruck ist ungültig');
+  });
+});

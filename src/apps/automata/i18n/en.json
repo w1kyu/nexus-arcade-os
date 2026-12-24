@@ -45,7 +45,8 @@
     "regex": "Enter regular expression (e.g. (a|b)*abb):",
     "words": "Enter candidate words separated by commas or spaces:",
     "symbol": "Transition symbol (e.g. 0, 1, a, b, or empty/ε for epsilon):",
-    "conversionError": "Conversion error: {error}"
+    "conversionError": "Conversion error: {error}",
+    "badRegex": "the regular expression is not valid. Each operator needs something before it, and each bracket needs its partner."
   },
   "cli": {
     "simulating": "Simulating word \"{word}\" on {name}..."

@@ -11,5 +11,5 @@ Solitaire Collection features the three most popular patience games in clean, mo
 ## Controls & Features
 
 - **Infinite Undo:** Step back as many moves as needed.
-- **Auto-Complete:** In Klondike, Auto Complete appears when the stock is empty and all cards are face up. It moves the rest to the foundations.
+- **Auto-Complete:** In Klondike, Auto Complete appears when the stock and the waste pile are empty and all cards are face up. It moves the rest to the foundations.
 - **Restart Deal:** Play the same shuffle again. New Deal shuffles new cards. Not every deal can be solved.

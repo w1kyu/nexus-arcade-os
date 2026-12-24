@@ -11,11 +11,14 @@ Interactive visualization and step-by-step animation of core data structures in 
 - **Singly & Doubly Linked Lists**: Dynamic node linking with pointers.
 - **Binary Search Tree (BST)**: Binary search insertion, deletion, and search.
 - **AVL Tree**: Self-balancing BST with LL, RR, LR, and RL rotations.
-- **Binary Heap**: Array and tree view with bubble-up and sink-down operations.
-- **Hash Table**: Separate chaining and open addressing (linear / quadratic probing).
+- **Binary Heap**: Max-heap as array and tree view with bubble-up and sink-down operations.
+- **Hash Table**: Separate chaining.
 - **Trie (Prefix Tree)**: Character branching for string search and autocomplete prefixes.
 
 ## Interactive Mini-CLI
 
 Execute commands directly in the command bar:
-`insert 42`, `delete 10`, `search 7`, `push 15`, `pop`, `enqueue 9`, `dequeue`.
+`insert 42`, `delete 10`, `search 7`, `push 15`, `pop`, `enqueue 9`, `dequeue`, `extract` (heap).
+Not every structure has every operation: a stack, for example, has no search.
+
+In the Terminal, `ds tree`, `ds avl` and `ds heap` show an example.

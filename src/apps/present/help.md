@@ -31,8 +31,7 @@ Nexus Present is a lightweight Markdown-powered slide deck editor and presentati
   - `Right Arrow` / `Down Arrow` / `Space` / `Page Down`: Next slide
   - `Left Arrow` / `Up Arrow` / `Page Up` / `Backspace`: Previous slide
   - `Home` / `End`: Jump to first / last slide
-  - `F`: Toggle Fullscreen
-  - `P`: Open Presenter Mode
+  - `Esc`: End the slide show
 
 ## Exporting
 

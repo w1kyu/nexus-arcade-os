@@ -8,7 +8,7 @@ Nexus Mind Map is a fast, keyboard-first tool for mapping thoughts, brainstormin
 - **Add Sibling (`Enter`):** Create a new parallel topic at the same level.
 - **Delete (`Delete` / `Backspace`):** Remove the selected topic and its subtopics.
 - **Fold / Unfold (`Space`):** Collapse or expand child branches of the selected topic.
-- **Navigate (`Arrows`):** Move selection across parent, children, and siblings.
+- **Navigate (`Arrows`):** Right or Down goes to the first subtopic, Left or Up to the parent.
 - **Edit Text:** Double-click any node to rename it.
 
 ## Auto-Layout Modes
@@ -20,5 +20,5 @@ Nexus Mind Map is a fast, keyboard-first tool for mapping thoughts, brainstormin
 ## Data Exchange
 
 - **Markdown:** Import existing Markdown outlines or export your mind map to a clean Markdown bullet list.
-- **Graphics:** Export high-resolution PNG or vector SVG graphics.
-- **Tasks:** Extract all subtopics in a branch into a Markdown checklist for Nexus Tasks.
+- **Graphics:** Export PNG or vector SVG graphics.
+- **Tasks:** Turn a branch into a Markdown checklist that you can copy.

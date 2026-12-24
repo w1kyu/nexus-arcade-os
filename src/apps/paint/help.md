@@ -4,6 +4,7 @@ Nexus Paint is a layered raster painting and digital art application for Nexus A
 
 ## Tools
 
+- **Selection (`M`):** Select a rectangle.
 - **Round Brush (`B`):** Smooth solid brush with pointer pressure sensitivity.
 - **Airbrush:** Soft feathered brush for shading and airbrush gradients.
 - **Pencil:** Single-pixel aliased precision drawing.
@@ -17,9 +18,8 @@ Nexus Paint is a layered raster painting and digital art application for Nexus A
 
 ## Layer Management
 
-- Create, delete, duplicate and reorder layers in the right sidebar.
-- Toggle layer visibility and adjust layer opacity from 0 to 100%.
-- Blend modes: Normal, Multiply, Screen, Overlay.
+- Create, duplicate, and delete layers in the right sidebar; double-click a name to change it.
+- Show or hide a layer. The opacity slider belongs to the brush, not to the layer.
 - Merge layer down to combine artwork into a single layer.
 
 ## Image Adjustments
@@ -31,5 +31,5 @@ Nexus Paint is a layered raster painting and digital art application for Nexus A
 
 ## Export & Saving
 
-- Native `.npaint` JSON format preserves all layers and blend modes.
+- Native `.npaint` JSON format preserves all layers.
 - Export clean PNG, JPEG, or WebP images.

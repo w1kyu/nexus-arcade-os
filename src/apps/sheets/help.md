@@ -10,7 +10,7 @@ Nexus Sheets is a full-featured, offline spreadsheet application built for Nexus
   - Text: `CONCAT`, `LEFT`, `RIGHT`, `MID`, `LEN`, `UPPER`, `LOWER`, `TRIM`
   - Date & Time: `TODAY`, `NOW`, `DATE`, `YEAR`, `MONTH`, `DAY`
   - Lookup: `VLOOKUP`, `XLOOKUP`, `INDEX`, `MATCH`
-- **Virtual Scrolling:** Seamless grid navigation handling up to 10,000 rows and 100 columns.
-- **Embedded Charts:** Visualize data instantly with Bar, Line, Pie, and Scatter plots rendered via HTML5 Canvas.
-- **Data Exchange:** Copy and paste tab-separated values (TSV) to and from external spreadsheets, and export clean CSV files.
+- **Virtual Scrolling:** Smooth scrolling in a grid of 1,000 rows and 52 columns; a larger CSV file makes the grid larger.
+- **Embedded Charts:** Select cells and make a bar chart from them.
+- **Data Exchange:** Copy and paste tab-separated values (TSV) to and from external spreadsheets, open CSV files, and export CSV. Only `.nsheet` files keep formulas, formats, and charts.
 - **Undo / Redo:** Full history tracking up to 100 actions.

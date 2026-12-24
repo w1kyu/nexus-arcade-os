@@ -84,7 +84,7 @@ export async function mount(container, ctx, args = {}) {
         const isTable = /\.[ct]sv$/i.test(path);
         const next = newModel(isTable ? name.slice(0, -4) : undefined);
         if (isTable) {
-          next.importCSV(next.activeSheetId, text);
+          next.importCSV(next.activeSheetId, text, /\.tsv$/i.test(path) ? '\t' : undefined);
           next.undoStack = [];
         } else if (checkDocument(text, 'sheets').trim()) next.loadJSON(JSON.parse(text));
         return next;
@@ -360,6 +360,7 @@ export async function mount(container, ctx, args = {}) {
   function onResize() {
     viewportWidth = viewport.clientWidth || 800;
     viewportHeight = viewport.clientHeight || 600;
+    if (isEditing) scrollToActiveCell(); // the keyboard of a phone takes half of the window
     renderGrid();
   }
 
@@ -420,6 +421,13 @@ export async function mount(container, ctx, args = {}) {
     activeCol = Math.max(0, Math.min(col, sheet.colCount - 1));
     activeRow = Math.max(0, Math.min(row, sheet.rowCount - 1));
     if (!extend) [selectStartCol, selectStartRow] = [activeCol, activeRow];
+    scrollToActiveCell();
+    renderGrid();
+    updateFormulaBar();
+  }
+
+  function scrollToActiveCell() {
+    const sheet = model.getActiveSheet();
     const left = getColOffset(sheet, activeCol);
     const top = getRowOffset(sheet, activeRow);
     const right = left + getColWidth(sheet, activeCol);
@@ -427,8 +435,6 @@ export async function mount(container, ctx, args = {}) {
     scrollLeft = Math.min(left - HEADER_WIDTH, Math.max(viewport.scrollLeft, right - viewportWidth));
     scrollTop = Math.min(top - HEADER_HEIGHT, Math.max(viewport.scrollTop, bottom - viewportHeight));
     viewport.scrollTo(scrollLeft, scrollTop);
-    renderGrid();
-    updateFormulaBar();
   }
 
   function renderTabs() {
@@ -466,7 +472,8 @@ export async function mount(container, ctx, args = {}) {
   function renderGrid() {
     // Every change ends here: the session keeps the unsaved work for the next start.
     ctx.window?.stateChanged();
-    grid.innerHTML = '';
+    // An open editor stays in the page: its removal is a blur, and a blur commits.
+    for (const el of [...grid.children]) if (el !== inlineInputEl) el.remove();
     const sheet = model.getActiveSheet();
 
     const totalWidth = getColOffset(sheet, sheet.colCount);
@@ -887,7 +894,8 @@ export async function mount(container, ctx, args = {}) {
     });
 
     grid.appendChild(inlineInputEl);
-    inlineInputEl.focus();
+    scrollToActiveCell();
+    inlineInputEl.focus({ preventScroll: true });
   }
 
   function commitInlineEdit() {

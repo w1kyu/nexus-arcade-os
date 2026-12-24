@@ -668,8 +668,9 @@ export class SpreadsheetModel {
    * Imports CSV text into a sheet.
    * @param {string} sheetId
    * @param {string} csvText
+   * @param {string} [separator] between the fields; without it the first line decides
    */
-  importCSV(sheetId, csvText) {
+  importCSV(sheetId, csvText, separator) {
     const sheet = this.getSheet(sheetId);
     if (!sheet) return;
 
@@ -680,7 +681,7 @@ export class SpreadsheetModel {
     // Where the comma is the decimal sign, as in German, programs put `;` between the fields.
     const [head] = text.slice(0, 10_000).replace(/"[^"]*"/g, '').trim().split(/[\r\n]/); // prettier-ignore
     const count = (/** @type {string} */ sign) => head.split(sign).length;
-    const delimiter = [',', ';', '\t'].reduce((best, sign) => (count(sign) > count(best) ? sign : best));
+    const delimiter = separator ?? [',', ';', '\t'].reduce((best, sign) => (count(sign) > count(best) ? sign : best));
     const rows = splitRows(text, delimiter);
     const decimal =
       delimiter !== ',' && rows.some((row) => row.some((f) => /^\s*[+-]?[\d.]*\d,\d+\s*$/.test(f))) ? ',' : '.';

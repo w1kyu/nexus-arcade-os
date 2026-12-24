@@ -109,6 +109,12 @@ describe('opening files', () => {
     expect(JSON.parse(mounted.get('nexus.sheets').saveState().doc).sheets).toHaveLength(1);
   });
 
+  it('Sheets splits a .tsv only at the tabs', async () => {
+    await openFile('nexus.sheets', 'a.tsv', 'Meier, Anna, Dr.\t1,5');
+    const { cells } = JSON.parse(mounted.get('nexus.sheets').saveState().doc).sheets[0];
+    expect([cells['0:0'].raw, cells['1:0'].raw]).toEqual(['Meier, Anna, Dr.', '1.5']);
+  });
+
   it('Code does not open text that is not UTF-8', async () => {
     await system.vfs.mkdir(`${system.vfs.home}/Projects`).catch(() => {});
     await system.vfs.writeFile(`${system.vfs.home}/Projects/index.html`, latin1);

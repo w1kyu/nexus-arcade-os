@@ -592,6 +592,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Budget: text of a new transaction whose accounts are all deleted no longer gives a message at each start, and other unsaved forms open again.
 - Calendar: a quick entry without a title gets its name in your language. Before, it was always “New event”.
 - Turing Machine: the status says “Halted” when the machine stops without a rule. Before, it showed `status.halted`.
+- Sheets: a cell keeps every letter you type when it is only partly in view or scrolled away, and when the window or the keyboard of a phone changes the size of the table. Before, only the first letter stayed.
+- Sheets: a .tsv file is always split at the tabs. Before, one with many commas in its first line came into the wrong columns.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

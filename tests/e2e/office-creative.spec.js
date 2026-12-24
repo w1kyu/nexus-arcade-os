@@ -111,6 +111,46 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Sheets: the open editor keeps every letter while the grid scrolls and changes its size', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    const win = await openAppFromPalette(page, 'Nexus Sheets', 'nexus.sheets');
+    const viewport = win.locator('.nx-sheets-viewport');
+    const editor = win.locator('.nx-sheets-cell-editor');
+    const bar = win.locator('.nx-sheets-formula');
+    await bar.click(); // waits until the window stands still
+    const grid = await viewport.boundingBox();
+    await page.mouse.click(grid.x + 74, grid.y + 36);
+
+    // The active cell is scrolled away: the first letter brings it back, the others follow.
+    await viewport.evaluate((el) => el.scrollTo(300, 400));
+    await expect(win.locator('.nx-sheets-cell-addr')).toHaveText('A1');
+    await expect(win.locator('.nx-sheets-cell.is-active')).toHaveCount(0);
+    await page.keyboard.type('hello', { delay: 40 });
+    await expect(editor).toHaveValue('hello');
+    await expect(editor).toBeInViewport({ ratio: 1 });
+
+    await viewport.evaluate((el) => el.scrollTo(0, 30));
+    await expect
+      .poll(() =>
+        win
+          .locator('.nx-sheets-col-header')
+          .first()
+          .evaluate((el) => el.offsetTop),
+      )
+      .toBe(30);
+    await page.keyboard.type(' you');
+    await win.getByRole('button', { name: 'Maximize' }).evaluate((el) => el.click()); // leaves the focus alone
+    await expect.poll(async () => (await viewport.boundingBox())?.width).toBeGreaterThan(grid.width);
+    await page.keyboard.type(' all', { delay: 40 });
+    await expect(editor).toHaveValue('hello you all');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowUp');
+    await expect(bar).toHaveValue('hello you all');
+    expect(errors).toEqual([]);
+  });
+
   test('Write: the find field and the dialogs leave the text alone', async ({ page }) => {
     const errors = collectErrors(page);
     await startNexus(page);

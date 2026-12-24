@@ -1,8 +1,8 @@
 // @ts-check
 import { h, icon } from '../../ui/dom.js';
-import { renderMarkdown } from '../../ui/markdown.js';
+import { embedImages, renderMarkdown } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
-import { resolvePath } from '../../ui/paths.js';
+import { parentOf, resolvePath } from '../../ui/paths.js';
 import { checkDocument, followFile } from '../../ui/document.js';
 import {
   createPresentDoc,
@@ -89,16 +89,25 @@ export async function mount(container, ctx, args) {
   const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
 
   // ─── Slide Rendering ─────────────────────────────────────────────────────
+  const images = new Map();
+  let started = 0;
+  let shown = 0;
   async function refreshRenderedSlides() {
+    const run = ++started;
     parsedSlides = parseSlides(doc.source);
     if (currentSlideIndex >= parsedSlides.length) {
       currentSlideIndex = Math.max(0, parsedSlides.length - 1);
     }
 
     // Render markdown for all slides
+    const dir = currentPath ? parentOf(currentPath) : fs.home;
     const renders = await Promise.all(
-      parsedSlides.map((slide) => renderMarkdown(slide.content, { math: true, footnotes: true })),
+      parsedSlides.map(async (slide) =>
+        embedImages(await renderMarkdown(slide.content, { math: true, footnotes: true }), fs, dir, images),
+      ),
     );
+    if (run < shown) return; // a later text was faster than the pictures of this one
+    shown = run;
     renderedSlidesHtml = renders;
     renderCurrentSlide();
     updateSlideCounter();
@@ -556,8 +565,10 @@ export async function mount(container, ctx, args) {
       void ctx.dialog.alert(t('dialog.saveFailed', { name: path.split('/').pop() }));
       return;
     }
+    const moved = path !== currentPath;
     currentPath = path;
     updateStatus(isDirty);
+    if (moved) void refreshRenderedSlides(); // pictures are found from the folder of the file
     ctx.notify({ title: t('export.saved', 'Presentation saved successfully') });
   }
 

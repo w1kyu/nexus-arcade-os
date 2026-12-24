@@ -397,6 +397,17 @@ describe('office apps', () => {
     expect(await system.vfs.readText(path)).toBe('# One');
   });
 
+  it('Present shows the pictures next to its file, and puts them into the export', async () => {
+    await system.vfs.writeFile(`${dir}/pic.png`, new Blob(['png'], { type: 'image/png' }));
+    await openFile('nexus.present', 'talk.md', '# One\n\n![A](pic.png)');
+    const src = `data:image/png;base64,${btoa('png')}`;
+    expect($('.nx-present-slide-body img').getAttribute('src')).toBe(src);
+    vi.spyOn(dialog, 'saveFile').mockResolvedValue(`${dir}/talk.html`);
+    [...document.querySelectorAll('.nx-present button')].find((b) => /Export/.test(b.textContent)).click();
+    await vi.waitFor(async () => expect(await system.vfs.exists(`${dir}/talk.html`)).toBe(true));
+    expect(await system.vfs.readText(`${dir}/talk.html`)).toContain(src);
+  });
+
   it('Present counts the slides of the opened file, and starts a new one at slide 1', async () => {
     await openFile('nexus.present', 'talk.md', '# One\n\n---\n\n# Two');
     expect($('.nx-present-editor-header').lastChild.textContent).toBe('2 slides');

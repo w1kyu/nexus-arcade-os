@@ -112,6 +112,10 @@ Note: Mention high availability and replication.
     });
   });
 
+  it('draws the lines of a table in the exported page', () => {
+    expect(generateStandaloneHtml(createPresentDoc('T'), [''])).toMatch(/\.slide-content td \{ border: 1px solid;/);
+  });
+
   it('leaves code blocks whole, and does not show front matter as a slide', () => {
     const code = '```yaml\n# not a title\na: 1\n---\nNote: b\n<!-- note: c -->\n```';
     const slides = parseSlides(`---\ntitle: Deck\n---\n# One\n\n${code}\n\nNote: say it\n---\n~~~\n---\n~~~\n\n## Two`);

@@ -151,7 +151,8 @@
   opacity: 0.9;
 }
 
-.nx-present-slide-body p {
+.nx-present-slide-body p,
+.nx-present-slide-body table {
   font-size: 1.1rem;
   margin-bottom: 12px;
 }
@@ -189,6 +190,20 @@
   padding-left: 12px;
   font-style: italic;
   opacity: 0.85;
+}
+
+.nx-present-slide-body table {
+  border-collapse: collapse;
+}
+
+.nx-present-slide-body :is(th, td) {
+  border: 1px solid currentColor;
+  padding: 4px 10px;
+}
+
+.nx-present-slide-body img {
+  max-width: 100%;
+  max-height: 300px;
 }
 
 .nx-present-slide-footer {

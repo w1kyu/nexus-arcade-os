@@ -425,6 +425,9 @@ export function generateStandaloneHtml(doc, renderedSlidesHtml) {
       opacity: 0.85;
       margin-bottom: 16px;
     }
+    .slide-content table { font-size: 1.3rem; border-collapse: collapse; margin-bottom: 16px; }
+    .slide-content th, .slide-content td { border: 1px solid; padding: 6px 12px; }
+    .slide-content img { max-width: 100%; max-height: 480px; }
     .slide-footer {
       display: flex;
       justify-content: space-between;

@@ -233,6 +233,17 @@ describe('Notes', () => {
     expect(await ctx.crypto.decryptText(parseFrontMatter(text).meta.encrypted, 'secret')).toBe('typed elsewhere');
   }, 15000);
 
+  it('does not encrypt the text of a closed window a second time', async () => {
+    const meta = { ...parseFrontMatter('').meta, encrypted: await ctx.crypto.encrypt('typed elsewhere', 'old') };
+    const text = serializeFrontMatter(meta, '');
+    await ctx.storage.kv.set('draft:x', { id: 'x', owner: 'a closed window', path, text, at: Date.now() });
+    ctx.dialog.prompt = async () => 'secret';
+    press('Lock note with password');
+    await vi.waitFor(() => expect(host.querySelector('[aria-label="Lock now"]')).toBeTruthy(), 5000);
+    const draft = parseFrontMatter((await ctx.storage.kv.get('draft:x')).text);
+    expect(await ctx.crypto.decryptText(draft.meta.encrypted, 'old')).toBe('typed elsewhere');
+  }, 15000);
+
   it('hides the text when another window gives the note a password', async () => {
     const meta = { ...parseFrontMatter('').meta, encrypted: await ctx.crypto.encrypt('first', 'secret') };
     await system.vfs.writeFile(path, serializeFrontMatter(meta, ''));

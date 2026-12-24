@@ -377,6 +377,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Color Laboratory: your color and palette are still there after a reload, and a HEX value without # is read.
 - Color Laboratory: "Extract from Image" opens SVG pictures, shows the picture without distortion and lists
   every color once. A message tells you when copying is not possible.
+- Notes: a password for a note keeps a text of a closed window that already had a password. It opens with its old password. Before, that text was lost.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

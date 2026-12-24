@@ -119,7 +119,7 @@ export async function mount(container, ctx, args = {}) {
     journalNote: '',
     compact: false,
     blockGames: /** @type {boolean} */ (restored.blockGames ?? true),
-    blockedApps: /** @type {string[]} */ (restored.blockedApps ?? ['nexus.browser']),
+    blockedApps: /** @type {string[]} */ (restored.blockedApps ?? []),
     sessionOverrides: 0,
     totalOverrides: 0,
   };
@@ -746,7 +746,6 @@ export async function mount(container, ctx, args = {}) {
 
   function renderBlockerTab() {
     const candidateApps = [
-      { id: 'nexus.browser', label: 'Browser' },
       { id: 'nexus.appcenter', label: 'App Center' },
       { id: 'nexus.terminal', label: 'Terminal' },
     ];

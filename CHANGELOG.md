@@ -380,6 +380,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Notes: a password for a note keeps a text of a closed window that already had a password. It opens with its old password. Before, that text was lost.
 - Clipboard: a pin that you add or remove in one window also changes in a second Clipboard window. Before, it changed only after the next copy.
 - HTTP Client: after a request, a line names the headers that the browser did not send, such as `Cookie` and `Host`. Before, they were missing without a word.
+- Focus: the list of apps to block no longer offers "Browser", which does not exist.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

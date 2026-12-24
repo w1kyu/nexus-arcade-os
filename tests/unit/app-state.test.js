@@ -49,3 +49,14 @@ it('Journal shows a stored entry', async () => {
   await reload('nexus.journal', id);
   await vi.waitFor(() => expect(host.querySelector('.nx-journal-markdown strong')?.textContent).toBe('long'));
 });
+
+it('Focus offers only apps that exist, also with an older selection', async () => {
+  await system.lifecycle.launch('nexus.focus', {
+    restoredState: { tab: 'blocker', blockedApps: ['nexus.browser', 'nexus.terminal'] },
+  });
+  const rows = [...host.querySelectorAll('.nx-focus-list .nx-focus-row')];
+  expect(rows.map((row) => [row.textContent, /** @type {any} */ (row.querySelector('input')).checked])).toEqual([
+    ['App Center', false],
+    ['Terminal', true],
+  ]);
+});

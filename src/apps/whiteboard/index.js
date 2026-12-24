@@ -417,7 +417,6 @@ export async function mount(container, ctx, args) {
     board.viewport.zoom = 1;
     board.viewport.x = 0;
     board.viewport.y = 0;
-    updateZoomLabel();
     render();
   };
   zoomFitBtn.onclick = () => fitAllContent();
@@ -469,7 +468,6 @@ export async function mount(container, ctx, args) {
     board.viewport.zoom = newZoom;
     board.viewport.x = screenX - worldX * newZoom;
     board.viewport.y = screenY - worldY * newZoom;
-    updateZoomLabel();
     render();
   }
 
@@ -483,7 +481,6 @@ export async function mount(container, ctx, args) {
     board.viewport.zoom = scale;
     board.viewport.x = (viewport.clientWidth - bounds.width * scale) / 2 - bounds.minX * scale;
     board.viewport.y = (viewport.clientHeight - bounds.height * scale) / 2 - bounds.minY * scale;
-    updateZoomLabel();
     render();
   }
 
@@ -530,6 +527,7 @@ export async function mount(container, ctx, args) {
   // ─── Rendering Engine ───────────────────────────────────────────────────
   function render() {
     if (!ctx2d) return;
+    updateZoomLabel();
     const dpr = window.devicePixelRatio || 1;
 
     ctx2d.save();

@@ -367,4 +367,11 @@ describe('office apps', () => {
     drag(view, [[50, 50]]);
     expect(board().elements).toEqual([]);
   });
+
+  it('Whiteboard shows the zoom that was saved with the board', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
+    await openFile('nexus.whiteboard', 'a.nboard', '{"elements":[],"viewport":{"x":0,"y":0,"zoom":2}}');
+    await vi.waitFor(() => expect($('.nx-whiteboard').textContent).toContain('200%'));
+  });
 });

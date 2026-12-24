@@ -1124,8 +1124,8 @@ export async function mount(hostElement, ctx, args = {}) {
   const onLaunch = ({ scan }) => {
     if (scan) void scanVfsMusicFolder();
   };
-  const scanned = scanVfsMusicFolder({ silent: args.restoredState || !args.scan });
-  if (!args.restoredState) {
+  const scanned = scanVfsMusicFolder({ silent: args.restoredState !== undefined || !args.scan });
+  if (args.restoredState === undefined) {
     if (args.intent?.path) void openTrack(args.intent.path);
   }
 

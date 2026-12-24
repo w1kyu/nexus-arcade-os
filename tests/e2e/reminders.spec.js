@@ -1,7 +1,7 @@
 // A click on a reminder opens what it is about: from its toast, from the notification center
 // after a reload, and from a system notification.
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
+import { collectErrors, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -90,6 +90,25 @@ test('a reminder opens its event from the toast with the keyboard, and from the 
   await expect(page.locator('.nx-center-backdrop')).toBeHidden();
   await expectEventOpen(page);
   expect(errors).toEqual([]);
+});
+
+test.describe('while Calendar still starts', () => {
+  test.use({ serviceWorkers: 'block' }); // it would answer before page.route()
+
+  test('a reload does not open the event of the reminder again', async ({ page }) => {
+    await startNexus(page);
+    await remind(page);
+    const script = /\/assets\/calendar-[^/]+\.js$/;
+    await page.route(script, () => {}); // never answers: Calendar keeps loading until the reload
+    await toast(page).click();
+    await waitForStored(page, 'kv', /"appId":"nexus\.calendar","args":\{"focusDate"/);
+    await page.unroute(script);
+
+    await page.reload();
+    await waitForDesktop(page);
+    await expect(calendar(page).locator('.nx-cal-body')).toBeVisible();
+    await expect(calendar(page).locator('.nx-cal-inspector')).toBeHidden();
+  });
 });
 
 test('a system notification brings the tab to the front and opens the event, but not over the lock screen', async ({

@@ -695,7 +695,7 @@ export async function mount(container, ctx, args) {
   if (again) select(again);
   const launchPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
   if (launchPath) await openPath(launchPath);
-  if (args.intent?.action === 'share' && !args.restoredState) onIntent(args.intent); // not again after a reload
+  if (args.intent?.action === 'share' && args.restoredState === undefined) onIntent(args.intent); // not again after a reload
   if (!tabs.length) {
     if (args.newFile || !saved) newTab();
     else showEmpty();

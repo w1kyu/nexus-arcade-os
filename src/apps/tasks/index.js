@@ -1542,7 +1542,7 @@ export async function mount(container, ctx, args = {}) {
     }
     setTimeout(() => quickInput.focus(), 50);
   }
-  if (!args.restoredState) onLaunch(args);
+  if (args.restoredState === undefined) onLaunch(args);
 
   /** @param {import('../../kernel/types').Intent} intent */
   function onIntent(intent) {
@@ -1556,7 +1556,7 @@ export async function mount(container, ctx, args = {}) {
       }
     }
   }
-  if (args.intent?.action === 'share' && !args.restoredState) onIntent(args.intent); // not again after a reload
+  if (args.intent?.action === 'share' && args.restoredState === undefined) onIntent(args.intent); // not again after a reload
 
   return {
     saveState: () => ({

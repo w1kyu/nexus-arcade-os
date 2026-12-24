@@ -1035,7 +1035,7 @@ export async function mount(container, ctx, args = {}) {
       .then(scanVfsPictures); // after it, or a picture from /Pictures appears twice
   } else {
     const scanned = scanVfsPictures();
-    if (args.slideshow && !args.restoredState) {
+    if (args.slideshow && args.restoredState === undefined) {
       void scanned.then(() => {
         if (!photos.length || !root.isConnected) return;
         openViewer(shownPhotos()[0]);

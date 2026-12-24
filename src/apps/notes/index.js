@@ -2120,7 +2120,7 @@ export async function mount(container, ctx, args = {}) {
       void createNewNote({ body: intent.data });
     }
   }
-  if (args.intent?.action === 'share' && !args.restoredState) onIntent(args.intent); // not again after a reload
+  if (args.intent?.action === 'share' && args.restoredState === undefined) onIntent(args.intent); // not again after a reload
 
   return {
     async canClose() {

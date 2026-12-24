@@ -151,7 +151,8 @@ export async function startShell(
   shell.session.pause();
   for (const w of saved) {
     await system.lifecycle
-      .launch(w.appId, { ...w.args, ...(w.state === undefined ? {} : { restoredState: w.state }) })
+      // null tells an app without a saved state (it was still starting) that this is no new launch.
+      .launch(w.appId, { ...w.args, restoredState: w.state ?? null })
       .catch(() => {});
   }
   shell.wm.endRestore();

@@ -844,6 +844,6 @@ export async function mount(root, ctx, args = {}) {
   }
 
   await render();
-  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
+  if (args.intent && args.restoredState === undefined) onIntent(args.intent); // not again after a reload
   return { onIntent, saveState: () => ({}) };
 }

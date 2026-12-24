@@ -1824,7 +1824,7 @@ export async function mount(container, ctx, args = {}) {
   const unsaved = restored.form && findOccurrence(restored.form.occurrence, [restored.form.occurrence.eventId]);
   if (unsaved) selectOccurrence(unsaved, restored.form.input);
   // Not again after a reload.
-  if (!args.restoredState) {
+  if (args.restoredState === undefined) {
     await onLaunch(args);
     if (args.intent?.path) await importICS(args.intent.path);
   }

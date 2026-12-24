@@ -29,10 +29,10 @@ afterEach(async () => {
 
 const launch = (appId, args) => system.lifecycle.launch(appId, args);
 const run = (command, args) => system.commands.execute(command, args);
-/** Reopens an app as a browser reload does. */
+/** Reopens an app as a browser reload does: null says that the app gave no state. */
 async function reload(id) {
   const { appId, args } = system.lifecycle.get(id);
-  const restoredState = structuredClone(system.lifecycle.appState(id));
+  const restoredState = structuredClone(system.lifecycle.appState(id) ?? null);
   await system.lifecycle.close(id, { force: true });
   return launch(appId, { ...args, restoredState });
 }
@@ -218,4 +218,43 @@ it('Photos: the slideshow command starts it, a reload does not start it again', 
   await reload(id);
   await new Promise((r) => setTimeout(r, 100));
   expect(slides()).toBe(1);
+});
+
+const ofNew = { intent: { action: 'open', data: { action: 'new' } } };
+const shared = { intent: { action: 'share', type: 'text/plain', data: 'shared text' } };
+const dialogs = () => document.querySelectorAll('[role="dialog"]').length;
+const count = (name) => (app) => app.ctx.storage.collection(name).count();
+it.each([
+  ['nexus.habits', ofNew, dialogs],
+  ['nexus.exams', ofNew, dialogs],
+  ['nexus.bookmarks', ofNew, dialogs],
+  ['nexus.timetable', ofNew, dialogs],
+  ['nexus.budget', { intent: { action: 'open', data: { action: 'split' } } }, dialogs],
+  ['nexus.vault', { intent: { action: 'open', data: { action: 'generator' } } }, dialogs],
+  ['nexus.flashcards', { intent: { action: 'open', data: { action: 'study' } } }, (app) => app.host.innerHTML.length],
+  ['nexus.focus', { intent: { action: 'open', data: { action: 'start', minutes: 7 } } }, (app) => app.host.innerHTML],
+  ['nexus.snippets', { action: 'new' }, count('snippets')],
+  ['nexus.calendar', { createNew: true }, count('events')],
+  ['nexus.tasks', shared, count('tasks')],
+  ['nexus.notes', shared, async (app) => (await app.ctx.fs.walk(app.ctx.fs.home)).length],
+  [
+    'nexus.editor',
+    shared,
+    (app) => app.host.querySelector('.nx-edit-host')?.shadowRoot?.querySelector('.cm-content')?.textContent,
+  ],
+])('%s: a reload while it still starts does not repeat what it was launched for', async (appId, args, look) => {
+  /** What there is to see after a start with these arguments. */
+  const start = async (launchArgs) => {
+    const id = await launch(appId, launchArgs);
+    await new Promise((r) => setTimeout(r, 100));
+    const seen = await look(apps[appId]);
+    await system.lifecycle.close(id, { force: true });
+    for (const dialog of document.querySelectorAll('[role="dialog"]')) dialog.remove(); // they fade out
+    return seen;
+  };
+  await start({}); // makes the samples
+  const plain = await start({});
+  expect(await start(args)).not.toEqual(plain);
+  const next = await start({}); // with what it made
+  expect(await start({ ...args, restoredState: null })).toEqual(next);
 });

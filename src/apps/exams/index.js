@@ -408,7 +408,7 @@ export async function mount(container, ctx, args = {}) {
     if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'new') void promptEditExam();
   }
   // Not again after a reload.
-  if (args.intent && !args.restoredState) onIntent(args.intent);
+  if (args.intent && args.restoredState === undefined) onIntent(args.intent);
   else void forms.restore();
 
   return { onIntent, saveState: () => ({}), unmount: forms.close };

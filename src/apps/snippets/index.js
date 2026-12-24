@@ -373,7 +373,7 @@ export async function mount(container, ctx, args = {}) {
   restored.typed?.forEach((value, i) => (fields[i].value = value));
   if (activeSnippet && restored.typed && restored.clean) clean = restored.clean;
   renderList();
-  if (args.action === 'new' && !args.restoredState) await addNew(); // not again after a reload
+  if (args.action === 'new' && args.restoredState === undefined) await addNew(); // not again after a reload
 
   const saveState = () => ({
     id: activeSnippet?.id,

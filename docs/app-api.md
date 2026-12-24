@@ -113,7 +113,9 @@ export async function mount(container, ctx, args) {
     onLaunch(args) {
       /* For singleInstance: true apps launched again with other arguments while open */
     },
-    saveState: () => ({ openId }), // Restored as args.restoredState on reload
+    // Restored as args.restoredState on reload. It is null when the page reloaded before a state was saved, and
+    // undefined on a new launch: act on arguments such as "new note" only then.
+    saveState: () => ({ openId }),
     unmount() {
       container.replaceChildren();
     },

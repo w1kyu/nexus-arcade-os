@@ -1065,7 +1065,7 @@ export async function mount(root, ctx, args = {}) {
     else if (action === 'newTransaction') showTransactionModal(await accountsCol.all());
   }
   // Not again after a reload.
-  if (args.intent && !args.restoredState) void onIntent(args.intent);
+  if (args.intent && args.restoredState === undefined) void onIntent(args.intent);
   else void forms.restore();
   return { onIntent, saveState: () => ({}), unmount: forms.close };
 }

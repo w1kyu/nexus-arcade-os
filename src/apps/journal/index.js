@@ -640,7 +640,7 @@ export async function mount(root, ctx) {
     // Markdown rendered content
     const contentEl = h('div', { class: 'nx-journal-markdown' });
     if (entry.unreadable) contentEl.textContent = ctx.i18n.t('unreadable');
-    else void renderMarkdownInto(contentEl, entry.content || '_No content_');
+    else void renderMarkdownInto(contentEl, entry.content || `_${ctx.i18n.t('noContent')}_`);
 
     // Photos
     const photosEl = h('div', { class: 'nx-journal-photos' });

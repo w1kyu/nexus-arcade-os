@@ -239,6 +239,29 @@ test('Mind Map: the map is in the middle of the window, also after a resize', as
   await expect.poll(offCentre).toBeLessThan(0.05);
 });
 
+test.describe('in German', () => {
+  test.use({ locale: 'de-DE' });
+  test('Mind Map, Notes, Journal and Profile show no English word and no year with a dot', async ({ page }) => {
+    await start(page);
+    const mindmap = await open(page, 'mindmap', 'de');
+    await expect(mindmap.getByRole('button', { name: 'Löschen' }).first()).toBeVisible();
+    await mindmap.locator('[data-action="close"]').click();
+    const notes = await open(page, 'notes', 'de');
+    const tools = notes.locator('.nx-notes-toolbar');
+    await expect(tools).toContainText('Liste');
+    await expect(tools).not.toContainText(/List\b|Task|Table|Math/);
+    await notes.locator('[data-action="close"]').click();
+    const journal = await open(page, 'journal', 'de');
+    await journal.getByPlaceholder('Titel').fill('Leer');
+    await journal.getByRole('button', { name: 'Speichern' }).click();
+    await expect(journal).toContainText('Kein Text');
+    await journal.locator('[data-action="close"]').click();
+    const profile = await open(page, 'profile', 'de');
+    await profile.getByText('Rückblick', { exact: false }).first().click();
+    await expect(profile).toContainText(new RegExp(`Rückblick ${new Date().getFullYear()}`));
+  });
+});
+
 test('Checkers and Connect Four: the whole board is in the window, with its right shape', async ({ page }) => {
   await start(page);
   for (const [folder, board, shape] of /** @type {[string, string, number][]} */ ([

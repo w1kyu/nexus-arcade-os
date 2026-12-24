@@ -37,6 +37,7 @@
     "subtopic": "Subtopic",
     "sibling": "Sibling",
     "fold": "Fold",
+    "deleteShort": "Delete",
     "tasksShort": "To Tasks"
   },
   "dialog": {

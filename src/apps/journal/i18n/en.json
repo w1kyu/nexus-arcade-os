@@ -13,6 +13,7 @@
   "tagsPlaceholder": "Comma-separated tags (e.g. uni, workout, reflection)",
   "photos": "Photos",
   "addPhoto": "Attach Photo",
+  "noContent": "No text",
   "wordCount": "{count} words",
   "onThisDay": "On This Day",
   "noOnThisDay": "No entries from previous years on this date.",

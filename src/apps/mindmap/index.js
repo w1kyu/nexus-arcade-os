@@ -218,7 +218,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('toolbar.delete', 'Delete (Del)') },
     icon('trash'),
-    ' Delete',
+    ` ${t('toolbar.deleteShort')}`,
   );
   deleteBtn.onclick = () => onDeleteSelected();
 

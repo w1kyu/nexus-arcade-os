@@ -37,6 +37,7 @@
     "subtopic": "Unterthema",
     "sibling": "Geschwister",
     "fold": "Einklappen",
+    "deleteShort": "Löschen",
     "tasksShort": "Zu Aufgaben"
   },
   "dialog": {

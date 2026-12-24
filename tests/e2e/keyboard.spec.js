@@ -2,7 +2,7 @@
 // controls have a name and a state, and text can be read in the default themes.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { pressMod, startNexus } from '../helpers/nexus.js';
+import { pressMod, startNexus, waitForStored } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -287,6 +287,28 @@ test('removing the last widget keeps the focus with the widgets and away from th
   await expect(page.locator('.nx-widget')).toHaveCount(0);
   await expect(page.locator('.nx-widgets')).toBeFocused();
   await expect(page.locator('.nx-desk-icon[aria-selected="true"]')).toHaveCount(0); // one more Delete does nothing
+});
+
+test('widgets: the content fits at the default size, and a removed Pomodoro sends no reminder', async ({ page }) => {
+  await start(page);
+  const add = async (/** @type {string} */ key) => {
+    await page.locator('.nx-desk-grid').click({ button: 'right', position: { x: 900, y: 500 } });
+    await page.getByRole('menuitem', { name: /Add widgets/ }).click();
+    await page.locator(`.nx-widget-card[data-key="${key}"]`).click();
+    return page.locator(`.nx-widget[data-key="${key}"]`);
+  };
+  for (const key of ['nexus.journal/journal-widget', 'nexus.budget/budget-widget']) {
+    const body = (await add(key)).locator('.nx-widget-body');
+    await expect(body.locator('button').last()).toBeVisible();
+    const cut = await body.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]);
+    expect.soft(cut, key).toEqual([0, 0]);
+  }
+
+  const pomodoro = await add('nexus.widgets/pomodoro');
+  await pomodoro.getByRole('button', { name: 'Start' }).click();
+  await waitForStored(page, 'jobs', /Focus time is over/);
+  await pomodoro.press('Delete');
+  await waitForStored(page, 'jobs', /^(?!.*Focus time is over)/);
 });
 
 test('the calendar in the top bar has no broken table roles', async ({ page }) => {

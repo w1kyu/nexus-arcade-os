@@ -40,7 +40,7 @@ export async function mount(root, ctx) {
           style: {
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px',
+            gap: '6px',
             height: '100%',
             padding: '8px',
             boxSizing: 'border-box',

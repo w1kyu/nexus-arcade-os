@@ -226,7 +226,8 @@ export interface Intent {
 }
 
 export interface WidgetModule {
-  mount(container: HTMLElement, ctx: WidgetContext): { unmount?(): void } | void;
+  /** `unmount` also runs when the workspace changes; `onRemove` only when the person takes the widget away. */
+  mount(container: HTMLElement, ctx: WidgetContext): { unmount?(): void; onRemove?(): void } | void;
 }
 
 /** ctx for a placed desktop widget: headless ctx plus a lifetime (timers, signal) and its own settings. */

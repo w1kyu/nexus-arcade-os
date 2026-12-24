@@ -51,6 +51,7 @@ export function createWidgetHost(shell) {
    * @property {HTMLElement} el
    * @property {HTMLElement} body
    * @property {() => void} dispose
+   * @property {() => void} [onRemove]
    * @property {Set<(size: [number, number]) => void>} resizeFns
    * @property {Set<(key: string) => void>} configFns
    */
@@ -160,6 +161,7 @@ export function createWidgetHost(shell) {
       const mod = await entry.decl.load();
       if (mounted.get(p.id) !== m) return dispose();
       const handle = await /** @type {any} */ (mod).mount(body, widgetCtx, shell);
+      m.onRemove = () => handle?.onRemove?.();
       const inner = m.dispose;
       m.dispose = () => {
         try {
@@ -336,6 +338,7 @@ export function createWidgetHost(shell) {
     if (i < 0) return;
     const el = mounted.get(id)?.el;
     const next = el && /** @type {HTMLElement | null} */ (el.nextElementSibling ?? el.previousElementSibling);
+    mounted.get(id)?.onRemove?.();
     unmount(id);
     placed.splice(i, 1);
     save();

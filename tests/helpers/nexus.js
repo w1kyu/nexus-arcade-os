@@ -65,7 +65,8 @@ export async function waitForDesktop(page) {
  * Waits until the records of a store of the profile match every pattern. Use it before a reload: saves are
  * debounced and storage can be slow, so no fixed time is always long enough.
  * @param {import('@playwright/test').Page} page
- * @param {'kv' | 'settings'} store `kv` holds the session (windows with their state, workspaces, widgets) and the drafts
+ * @param {'jobs' | 'kv' | 'settings'} store `kv` holds the session (windows with their state, workspaces, widgets) and
+ *   the drafts, `jobs` the reminders
  * @param {...(RegExp | string)} patterns for the JSON of the records
  */
 export async function waitForStored(page, store, ...patterns) {

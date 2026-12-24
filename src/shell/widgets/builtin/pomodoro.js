@@ -158,4 +158,10 @@ export function mount(container, ctx, shell) {
     render();
   });
   render();
+  return {
+    onRemove() {
+      const { job } = read();
+      if (job) void ctx.scheduler.cancel(job).catch(() => {});
+    },
+  };
 }

@@ -67,7 +67,7 @@ export default {
       id: 'budget-widget',
       title: { en: 'Budget & Balance', de: 'Finanzübersicht' },
       icon: 'wallet',
-      size: [2, 2],
+      size: [2, 3],
       minSize: [2, 1],
       load: () => import('./widget.js'),
     },

@@ -1513,7 +1513,7 @@ export async function mount(container, ctx, args) {
     let url = urlInput.value.trim();
     if (!ok || !url) return;
     // Without a scheme the address would be a page of this desktop; "localhost:3000" has none.
-    if (!/^((tel|sms):|[a-z][a-z\d+-]*:(?!\d)|[/#.])/i.test(url))
+    if (!/^((tel|sms):|[a-z][a-z\d+-]*:(?!\d+([/?#]|$))|[/#.])/i.test(url))
       url = `${/^[^/]+@/.test(url) ? 'mailto:' : 'https://'}${url}`;
     restoreCaret();
     const selection = window.getSelection();

@@ -328,6 +328,11 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await put('<p>see </p>');
       await link('localhost:3000');
       await expect(text.locator('a')).toHaveAttribute('href', 'https://localhost:3000');
+      for (const address of ['mailto:4711@example.com', 'geo:50.1,8.2', 'tel:110']) {
+        await put('<p>see </p>');
+        await link(address);
+        await expect(text.locator('a')).toHaveAttribute('href', address);
+      }
       await put('<p>see <a href="https://a.example/">here</a></p>', 'a');
       await link('me@example.com');
       await expect(text.locator('a')).toHaveText('here');

@@ -279,6 +279,16 @@ test.describe('a redraw during a press keeps the click', () => {
     );
   });
 
+  test('command palette: the results of the last typed letters come', async ({ page }) => {
+    await startNexus(page);
+    await pressMod(page, 'k');
+    const input = page.locator('.nx-palette-input');
+    await input.fill('App');
+    const entry = page.locator('.nx-palette-item', { hasText: 'App Center', has: page.locator('mark') }).first();
+    await expectClick(page, entry, () => input.fill('App C'));
+    await expect(page.locator('.nx-windows .nx-window[data-app="nexus.appcenter"]')).toBeVisible();
+  });
+
   test('app center: another browser tab uninstalls an app', async ({ page }) => {
     await startNexus(page);
     await openApp(page, 'App Center');

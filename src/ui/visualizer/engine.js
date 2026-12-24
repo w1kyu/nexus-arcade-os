@@ -472,7 +472,7 @@ export function renderPseudocodePanel(codeByLocale, getCurrentLine, opts = {}) {
 async function saveExport(data, filename, type, fs) {
   if (fs) {
     try {
-      const path = `${fs.home}/Pictures/${filename}`;
+      const path = await fs.uniquePath(`${fs.home}/Pictures/${filename}`);
       await fs.writeFile(path, data, { createParents: true });
       return path;
     } catch {

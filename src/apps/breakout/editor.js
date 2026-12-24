@@ -31,6 +31,8 @@ export class BreakoutEditor {
     this.selectedType = 1;
     /** @type {number[][]} */
     this.layout = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+    /** The level file as this editor last read or wrote it. @type {string | null} */
+    this.stored = null;
     /** @type {HTMLButtonElement[][]} */
     this.cellElements = [];
 
@@ -165,7 +167,12 @@ export class BreakoutEditor {
     try {
       const path = this._levelPath;
       if (path) {
-        await this.ctx.fs.writeFile(path, JSON.stringify(this.layout, null, 2), { createParents: true });
+        const { fs, dialog } = this.ctx;
+        const old = (await fs.exists(path)) ? await fs.readText(path) : null;
+        if (old !== null && old !== this.stored && !(await dialog.confirm(t('editor.confirmReplace')))) return;
+        const text = JSON.stringify(this.layout, null, 2);
+        await fs.writeFile(path, text, { createParents: true });
+        this.stored = text;
         await this.ctx.dialog.alert(t('editor.saved', { path }));
       } else {
         localStorage.setItem('breakout:custom-level', JSON.stringify(this.layout));
@@ -190,6 +197,7 @@ export class BreakoutEditor {
         const parsed = JSON.parse(data);
         if (Array.isArray(parsed) && parsed.length === ROWS) {
           this.layout = parsed;
+          this.stored = data;
           for (let r = 0; r < ROWS; r++) {
             for (let c = 0; c < COLS; c++) {
               this._setCell(r, c, this.layout[r][c]);

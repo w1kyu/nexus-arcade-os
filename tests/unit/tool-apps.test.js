@@ -811,3 +811,41 @@ describe('Terminal', () => {
     await vi.waitFor(async () => expect(await kv.get('history')).toEqual(['pwd']));
   });
 });
+
+it('Graph Editor exports to a new file and leaves a picture with that name alone', async () => {
+  const picture = `${system.vfs.home}/Pictures/graph.svg`;
+  await system.vfs.writeFile(picture, 'mine', { createParents: true });
+  const { host } = await open('nexus.graphlab');
+  button(host, 'Export SVG').click();
+  await vi.waitFor(async () => expect(await system.vfs.list(`${system.vfs.home}/Pictures`)).toHaveLength(2));
+  expect(await system.vfs.readText(picture)).toBe('mine');
+});
+
+it('Breakout asks before a level replaces a saved one that the editor does not show', async () => {
+  const path = `${system.vfs.home}/.config/breakout/custom-level.json`;
+  const { host, ctx } = await open('nexus.breakout');
+  const press = (name) => [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === name).click();
+  const paint = () => host.querySelector('.nx-editor-grid button').click();
+  ctx.dialog.alert = vi.fn(async () => {});
+  ctx.dialog.confirm = vi.fn(async () => false);
+  press('Level editor');
+  paint();
+  press('Save VFS');
+  await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledTimes(1));
+  const mine = await system.vfs.readText(path);
+  press('Save VFS'); // its own level
+  await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledTimes(2));
+  expect(ctx.dialog.confirm).not.toHaveBeenCalled();
+
+  press('Back');
+  press('Level editor'); // empty again
+  press('Save VFS');
+  await vi.waitFor(() => expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1));
+  expect(await system.vfs.readText(path)).toBe(mine);
+  press('Load VFS');
+  await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledTimes(3));
+  paint();
+  press('Save VFS');
+  await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledTimes(4));
+  expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1);
+});

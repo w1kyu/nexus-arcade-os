@@ -382,6 +382,48 @@ describe('Clock in two windows', () => {
   });
 });
 
+describe('Vault in two windows', () => {
+  it('the master password that was set first counts', async () => {
+    await system.lifecycle.launch('nexus.vault');
+    const config = ctx.storage.collection('config');
+    const fill = async (/** @type {any} */ root, /** @type {string} */ password) => {
+      await find('button', 'Save', root);
+      for (const input of root.querySelectorAll('input')) {
+        input.value = password;
+        input.dispatchEvent(new Event('input'));
+      }
+      return find('button', 'Save', root);
+    };
+    const other = await secondWindow('nexus.vault');
+    const late = await fill(host, 'second');
+    (await fill(other, 'first')).click();
+    await vi.waitFor(async () => expect(await config.get('master')).toBeTruthy(), 5000);
+    const { passwordHash } = await config.get('master');
+    late.click();
+    await find('button', 'Unlock');
+    expect((await config.get('master')).passwordHash).toEqual(passwordHash);
+  });
+
+  it('two first passwords saved at the same moment: one window opens, the other asks', async () => {
+    await system.lifecycle.launch('nexus.vault');
+    const hash = await ctx.crypto.hashSecret('a password');
+    vi.spyOn(ctx.crypto, 'hashSecret').mockResolvedValue(hash); // both are ready at the same time
+    const windows = [host, await secondWindow('nexus.vault')];
+    const saves = [];
+    for (const [i, root] of windows.entries()) {
+      const save = await find('button', 'Save', root);
+      for (const input of root.querySelectorAll('input')) {
+        input.value = `password ${i}`;
+        input.dispatchEvent(new Event('input'));
+      }
+      saves.push(save);
+    }
+    for (const save of saves) save.click();
+    await settle();
+    expect(windows.filter((root) => root.querySelector('.nx-vault-lock-screen'))).toHaveLength(1);
+  });
+});
+
 describe('Journal in two windows', () => {
   const text = { date: '2030-01-01', title: 'Left', content: 'left behind', mood: 3 };
 

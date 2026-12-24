@@ -344,8 +344,12 @@ export async function mount(root, ctx, args = {}) {
             return;
           }
           const hash = await ctx.crypto.hashSecret(p1);
-          await configCol.put({ id: 'master', passwordHash: hash });
-          activeMasterPassword = p1;
+          // Another window can be faster: its password counts, for entries may be stored with it already.
+          await navigator.locks.request('nexus.vault-master', async () => {
+            if ((await configCol.get('master'))?.passwordHash) return;
+            await configCol.put({ id: 'master', passwordHash: hash });
+            activeMasterPassword = p1;
+          });
           render();
         },
       }),

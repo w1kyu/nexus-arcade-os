@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The study and life apps, used as a person uses them: fill in a dialog, save, look at what is stored.
+import { locks } from 'node:worker_threads';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 
@@ -10,6 +11,7 @@ let host;
 let ctx;
 beforeEach(async () => {
   stubBrowserGaps();
+  Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
   ({ system } = await bootAllApps({ onMount: (_m, result, args) => (([host, ctx] = args), result) }));
   // The shell has this command; there is no shell here.
   const run = (/** @type {any} */ { appId, args }) => system.lifecycle.launch(appId, args);

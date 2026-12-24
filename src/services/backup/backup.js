@@ -14,6 +14,7 @@
 // run on the next boot (the caller reloads), so old backups load into new versions.
 import { decrypt, encrypt } from '../crypto.js';
 import { decode, encode } from '../storage/serialize.js';
+import { unzip } from './unzip.js';
 
 export const BACKUP_FORMAT = 'nexus-backup';
 const ENCRYPTED_FORMAT = 'nexus-backup-encrypted';
@@ -120,6 +121,11 @@ const depth = (path) => (path === '/' ? 0 : path.split('/').length - 1);
 
 export class InvalidBackupError extends Error {
   name = 'InvalidBackupError';
+  /** @param {string} message @param {'damaged' | 'newer'} [code] what the UI tells the user */
+  constructor(message, code = 'damaged') {
+    super(message);
+    this.code = code;
+  }
 }
 
 /**
@@ -222,7 +228,7 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
    * @param {string} [password]
    */
   async function open(file, password) {
-    const { unzipSync, strFromU8 } = await fflate();
+    const { inflateSync, strFromU8 } = await fflate();
     /** @type {Uint8Array} */
     let bytes = new Uint8Array(await file.arrayBuffer());
     let encrypted = false;
@@ -242,7 +248,7 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
     /** @type {Record<string, Uint8Array>} */
     let files;
     try {
-      files = unzipSync(bytes);
+      files = unzip(bytes, (data) => inflateSync(data));
     } catch {
       throw new InvalidBackupError('The backup file is damaged or not a Nexus backup');
     }
@@ -253,6 +259,7 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
     if (manifest.formatVersion > FORMAT_VERSION) {
       throw new InvalidBackupError(
         `This backup was made by a newer Nexus (format ${manifest.formatVersion}); update Nexus first`,
+        'newer',
       );
     }
     return { encrypted, needsPassword: false, manifest, files };

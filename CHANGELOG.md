@@ -539,6 +539,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Widgets that stay open go on with the time: Habits, Journal, Tasks, Budget, Focus and Calendar show the new day after midnight (a click in Habits changed the day before), and Timetable goes on to the next course
 - Pomodoro widget: a double click on Start no longer sets two reminders, and the widget follows a start or pause in another tab
 - Tasks widget: the number counts all tasks that are due, not only the six in the list; World clock: time zones with half hours show the right difference; App launcher: “All apps” follows apps that are added or removed; Focus widget: a new daily goal shows at once
+- CS Lab: the checked topics of the syllabus belong to the profile and are in the backup. Before, all profiles shared them and a backup left them out.
+- Backup restore: a damaged file is recognized and refused. Before, a file with a changed byte was restored with wrong content and without a message.
+- Backup restore: a backup with more than 65,535 files with binary content opens again. Before, it counted as damaged.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

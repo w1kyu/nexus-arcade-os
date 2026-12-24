@@ -1,8 +1,10 @@
+import { inflateSync, strFromU8, strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { createEventBus } from '../../src/kernel/bus.js';
 import { createLogger } from '../../src/kernel/logger.js';
 import { createAi } from '../../src/services/ai/ai.js';
 import { BACKUP_FORMAT, createBackup, InvalidBackupError } from '../../src/services/backup/backup.js';
+import { unzip } from '../../src/services/backup/unzip.js';
 import { WrongPasswordError } from '../../src/services/crypto.js';
 import { JOBS_STORE_SCHEMA } from '../../src/services/scheduler/scheduler.js';
 import { createSettings, SETTINGS_STORE_SCHEMA } from '../../src/services/settings/settings.js';
@@ -282,5 +284,29 @@ describe('backup', () => {
       'nexus-backup.json': strToU8(JSON.stringify({ format: BACKUP_FORMAT, formatVersion: 99, stores: {} })),
     });
     await expect(backup.inspect(new Blob([future]))).rejects.toThrow(/newer Nexus/);
+  });
+
+  it('notices a changed byte in a backup without a password, and changes nothing', async () => {
+    const engine = createIdbEngine();
+    const p = await openProfile(engine);
+    await populate(p);
+    const before = await dump(p.db);
+    const bytes = new Uint8Array(await (await p.backup.export()).blob.arrayBuffer());
+    // The picture is stored as it is: change its first byte.
+    const at = bytes.findIndex((_, i) => [137, 80, 78, 71, 0, 255].every((b, n) => bytes[i + n] === b));
+    expect(at).toBeGreaterThan(0);
+    bytes[at] ^= 1;
+    const broken = new Blob([bytes]);
+    await expect(p.backup.inspect(broken)).rejects.toMatchObject({ name: 'InvalidBackupError', code: 'damaged' });
+    await expect(p.backup.restore(broken, { mode: 'replace' })).rejects.toBeInstanceOf(InvalidBackupError);
+    expect(await dump(p.db)).toEqual(before);
+  });
+
+  it('reads more files than the entry count of a zip can hold', () => {
+    const count = 65_600;
+    const zip = zipSync(Object.fromEntries(Array.from({ length: count }, (_, i) => [`blobs/${i}`, strToU8(`${i}`)])));
+    const files = unzip(zip, (data) => inflateSync(data));
+    expect(Object.keys(files)).toHaveLength(count);
+    expect(strFromU8(files['blobs/65599'])).toBe('65599');
   });
 });

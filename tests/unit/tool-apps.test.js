@@ -352,6 +352,17 @@ describe('Code Playground', () => {
     expect(await system.vfs.readText(`${project}/index.html`)).toBe(page);
     expect(await again.result.canClose()).toBe(false);
     expect(result.saveState().projectName).toBe('demo');
+
+    // Nor its own project after another app changed a file of it.
+    confirm.mockClear();
+    css.value = 'p { color: blue; }';
+    press(host, 'Save Project');
+    await vi.waitFor(async () => expect(await system.vfs.readText(`${project}/style.css`)).toContain('blue'));
+    expect(confirm).not.toHaveBeenCalled();
+    await system.vfs.writeFile(`${project}/script.js`, 'better();');
+    press(host, 'Save Project');
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(await system.vfs.readText(`${project}/script.js`)).toBe('better();');
   });
 });
 

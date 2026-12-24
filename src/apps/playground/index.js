@@ -321,17 +321,9 @@ export async function mount(container, ctx, args) {
     }
   });
 
-  // Save project in VFS
-  saveBtn.addEventListener('click', async () => {
-    const name = (await ctx.dialog.prompt(t('dialog.projectName'), projectName || 'MyPlayground'))?.trim();
-    if (!name) return;
-    const dir = joinPath(joinPath(ctx.fs.home, 'Projects'), name);
-    try {
-      if (name !== projectName && (await ctx.fs.exists(dir))) {
-        if (!(await ctx.dialog.confirm(t('dialog.confirmReplace', { name })))) return;
-      }
-      const { html, css, js } = code();
-      const page = `<!DOCTYPE html>
+  /** The files of a project. @param {string} name @param {{ html: string, css: string, js: string }} parts */
+  const projectFiles = (name, { html, css, js }) => ({
+    'index.html': `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -343,12 +335,34 @@ ${html}
   <script src="script.js"></${'script'}>
 </body>
 </html>
-`;
-      await ctx.fs.writeFile(joinPath(dir, 'index.html'), page, { createParents: true });
-      await ctx.fs.writeFile(joinPath(dir, 'style.css'), css);
-      await ctx.fs.writeFile(joinPath(dir, 'script.js'), js);
+`,
+    'style.css': css,
+    'script.js': js,
+  });
+
+  /** True if the project still has the files that this window saved last. @param {string} name @param {string} dir */
+  async function isUnchanged(name, dir) {
+    if (name !== projectName) return false;
+    const saved = Object.entries(projectFiles(name, JSON.parse(savedCode)));
+    const same = saved.map(async ([file, text]) => (await ctx.fs.readText(joinPath(dir, file))) === text);
+    return (await Promise.all(same).catch(() => [false])).every(Boolean);
+  }
+
+  // Save project in VFS
+  saveBtn.addEventListener('click', async () => {
+    const name = (await ctx.dialog.prompt(t('dialog.projectName'), projectName || 'MyPlayground'))?.trim();
+    if (!name) return;
+    const dir = joinPath(joinPath(ctx.fs.home, 'Projects'), name);
+    try {
+      if ((await ctx.fs.exists(dir)) && !(await isUnchanged(name, dir))) {
+        if (!(await ctx.dialog.confirm(t('dialog.confirmReplace', { name })))) return;
+      }
+      const saving = code();
+      for (const [file, text] of Object.entries(projectFiles(name, saving))) {
+        await ctx.fs.writeFile(joinPath(dir, file), text, { createParents: true });
+      }
       projectName = name;
-      savedCode = JSON.stringify({ html, css, js });
+      savedCode = JSON.stringify(saving);
       ctx.window?.stateChanged();
       ctx.notify({ title: t('messages.saved', { path: dir }) });
     } catch {

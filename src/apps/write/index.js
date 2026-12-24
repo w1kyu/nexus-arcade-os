@@ -1245,13 +1245,21 @@ export async function mount(container, ctx, args) {
       dismissValue: false,
     });
 
-    if (ok && urlInput.value.trim()) {
-      restoreCaret();
-      saveHistoryState();
-      document.execCommand('createLink', false, urlInput.value.trim());
-      pageEl.focus();
-      onContentChange();
+    let url = urlInput.value.trim();
+    if (!ok || !url) return;
+    // Without a scheme the address would be a page of this desktop.
+    if (!/^([a-z][a-z\d+-]*:|[/#.])/i.test(url)) url = `${/^[^/]+@/.test(url) ? 'mailto:' : 'https://'}${url}`;
+    restoreCaret();
+    const selection = window.getSelection();
+    if (!selection?.isCollapsed) return exec('createLink', url);
+    saveHistoryState();
+    const link = blockAt('a') ?? h('a', {}, urlInput.value.trim());
+    link.setAttribute('href', url);
+    if (!link.isConnected) {
+      selection.getRangeAt(0).insertNode(link);
+      selection.collapse(link.parentNode, Array.prototype.indexOf.call(link.parentNode?.childNodes, link) + 1);
     }
+    onContentChange();
   }
 
   async function promptInsertImage() {

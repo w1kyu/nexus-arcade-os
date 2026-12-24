@@ -284,6 +284,26 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await expect(win.locator('.nx-write-page ul')).toHaveCount(1);
     });
 
+    test('a link without selected text shows its address', async ({ page }) => {
+      const { text, put, button, type } = await openWrite(page, '<p>see </p>');
+      const link = async (/** @type {string} */ address) => {
+        await button('Link').click();
+        const dialog = page.locator('.nx-modal');
+        await dialog.locator('input').fill(address);
+        await dialog.getByRole('button', { name: 'Insert', exact: true }).click();
+        await expect(dialog).toHaveCount(0);
+      };
+      await link('example.com');
+      await type('Z');
+      await expect(text.locator('a')).toHaveText('example.com');
+      await expect(text.locator('a')).toHaveAttribute('href', 'https://example.com');
+      await expect(text).toHaveText(/example\.comZ$/);
+      await put('<p>see <a href="https://a.example/">here</a></p>', 'a');
+      await link('me@example.com');
+      await expect(text.locator('a')).toHaveText('here');
+      await expect(text.locator('a')).toHaveAttribute('href', 'mailto:me@example.com');
+    });
+
     test('the text stands out from the page', async ({ page }) => {
       const { text } = await openWrite(page);
       const difference = await text.evaluate((el) => {

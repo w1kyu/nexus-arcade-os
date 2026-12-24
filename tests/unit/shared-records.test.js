@@ -93,15 +93,18 @@ describe('records changed elsewhere', () => {
   });
 
   it('CS Lab keeps the topics that another window ticked', async () => {
-    const saved = () => JSON.parse(localStorage.getItem('nexus_cslab_syllabus') ?? '[]');
+    // The list of an older version, which all profiles shared, moves into this profile.
+    localStorage.setItem('nexus_cslab_syllabus', '["old"]');
     await system.lifecycle.launch('nexus.cslab');
+    expect(localStorage.getItem('nexus_cslab_syllabus')).toBeNull();
+    const store = system.kv('nexus.cslab');
+    expect(await store.get('syllabus')).toEqual(['old']);
     const box = /** @type {HTMLInputElement} */ (host.querySelector('.nx-checklist-item input'));
-    localStorage.setItem('nexus_cslab_syllabus', '["from-the-other-window"]');
+    await store.set('syllabus', ['from-the-other-window']);
     box.click();
-    expect(saved()).toHaveLength(2);
+    await vi.waitFor(async () => expect(await store.get('syllabus')).toHaveLength(2));
     box.click();
-    expect(saved()).toEqual(['from-the-other-window']);
-    localStorage.removeItem('nexus_cslab_syllabus');
+    await vi.waitFor(async () => expect(await store.get('syllabus')).toEqual(['from-the-other-window']));
   });
 
   it('Flashcards counts the cards studied in another window for the daily limit', async () => {

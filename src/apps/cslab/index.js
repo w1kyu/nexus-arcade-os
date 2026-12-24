@@ -145,17 +145,19 @@ export async function mount(container, ctx) {
 
   // Completed syllabus topics
   /** @type {Set<string>} */
-  const completedTopics = new Set();
-  function loadTopics() {
-    try {
-      const saved = JSON.parse(localStorage.getItem('nexus_cslab_syllabus') ?? '[]');
-      completedTopics.clear();
-      for (const id of saved) completedTopics.add(id);
-    } catch {
-      // Ignore storage errors
+  let completedTopics = new Set();
+  const { kv } = ctx.storage;
+  try {
+    // Older versions had one list for all profiles: the first profile that opens CS Lab takes it.
+    const old = localStorage.getItem('nexus_cslab_syllabus');
+    if (old) {
+      await kv.update('syllabus', (saved) => saved ?? JSON.parse(old));
+      localStorage.removeItem('nexus_cslab_syllabus');
     }
+  } catch {
+    // No localStorage, or a damaged list
   }
-  loadTopics();
+  completedTopics = new Set(await kv.get('syllabus', []));
 
   const root = h('div', { class: 'nx-cslab-app' });
 
@@ -253,20 +255,19 @@ export async function mount(container, ctx) {
       type: 'checkbox',
       checked: isChecked,
     });
-    cb.addEventListener('change', () => {
-      loadTopics(); // another window may have ticked some
-      if (cb.checked) {
-        completedTopics.add(item.id);
-      } else {
-        completedTopics.delete(item.id);
-      }
-      try {
-        localStorage.setItem('nexus_cslab_syllabus', JSON.stringify(Array.from(completedTopics)));
-      } catch {
-        // Ignore
-      }
-      updateChecklistHeader();
-    });
+    cb.addEventListener(
+      'change',
+      ctx.guard(async () => {
+        const { checked } = cb;
+        // Another window may have ticked some.
+        const saved = await kv.update('syllabus', (ids = []) => [
+          ...ids.filter((/** @type {string} */ id) => id !== item.id),
+          ...(checked ? [item.id] : []),
+        ]);
+        completedTopics = new Set(saved);
+        updateChecklistHeader();
+      }),
+    );
 
     const itemLabel = h('label', { class: 'nx-checklist-item' }, cb, h('span', {}, item.text[ctx.i18n.locale]));
     checklistItems.append(itemLabel);

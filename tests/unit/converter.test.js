@@ -76,4 +76,25 @@ describe('Unit Converter Model', () => {
     expect(find('volume', 'gallon')).toBe('gal_us');
     expect(find('length', 'x')).toBeUndefined();
   });
+
+  it('uses the exact factors, and shows whole numbers in full', () => {
+    expect(convertUnit(16, 'oz', 'lb', 'mass')).toBe(1);
+    expect(convertUnit(1, 'st', 'lb', 'mass')).toBe(14);
+    expect(convertUnit(1, 'knot', 'km/h', 'speed')).toBe(1.852);
+    expect(convertUnit(1, 'gal_us', 'floz_us', 'volume')).toBe(128);
+    expect(convertUnit(1, 'psi', 'pa', 'pressure')).toBe(6894.757293168);
+    expect(convertUnit(5, 'l100km', 'mpg_us', 'fueleconomy')).toBeCloseTo(47.0429166667, 9);
+    expect(convertUnit(1, 'TiB', 'B', 'datasize')).toBe(1099511627776);
+    expect(convertUnit(1, 'PiB', 'B', 'datasize')).toBe(1125899906842624);
+  });
+
+  it('has no finite consumption for 0 km per liter', () => {
+    expect(convertUnit(0, 'kml', 'l100km', 'fueleconomy')).toBe(Infinity);
+    expect(convertUnit(0, 'kml', 'mpg_us', 'fueleconomy')).toBe(0);
+  });
+
+  it('refuses what is not a Roman or a decimal number', () => {
+    for (const text of ['IIII', 'IC', 'VX', 'IIX', 'MMMM']) expect(romanToArabic(text)).toBeNull();
+    for (const text of ['0x10', '--5']) expect(convertBase(text, 10, 16)).toBe('');
+  });
 });

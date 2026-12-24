@@ -260,7 +260,7 @@ export async function mount(root, ctx) {
 
     romIn.addEventListener('input', () => {
       const num = romanToArabic(romIn.value);
-      if (num !== null) arabIn.value = String(num);
+      arabIn.value = num === null ? '' : String(num);
     });
 
     const romanCard = h(

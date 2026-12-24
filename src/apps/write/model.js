@@ -55,6 +55,19 @@ export const DEFAULT_PAGE_SETTINGS = {
   lineHeight: 1.6,
 };
 
+/** The paper of a printer. @param {PageSettings} settings @param {string} [name] of a named page */
+export const pageRule = ({ pageSize, orientation, margins }, name = '') =>
+  `@page ${name} { size: ${pageSize} ${orientation}; margin: ${{ normal: '25mm', narrow: '12.7mm', wide: '38mm' }[margins]}; }`;
+
+/** The styles of an exported HTML page: its page setup, and the table borders that a browser does not draw by itself. @param {PageSettings} settings */
+export function pageCss(settings) {
+  const font = { serif: 'Georgia, serif', mono: 'ui-monospace, monospace' }[settings.fontFamily];
+  return `${pageRule(settings)}
+body { font-family: ${font ?? 'system-ui, sans-serif'}; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #999; padding: 8px 12px; text-align: left; }`;
+}
+
 /**
  * Create a new DocumentData structure.
  * @param {string} [title]

@@ -15,6 +15,8 @@ import {
   htmlToMarkdown,
   htmlToText,
   markdownToHtml,
+  pageCss,
+  pageRule,
   parseDocument,
   serializeDocument,
   hasUnusedDefinitions,
@@ -114,7 +116,7 @@ export async function mount(container, ctx, args) {
 
   /** The document as an HTML file of its own. Without the charset a browser shows "GrÃ¼ÃŸe". */
   const newHtmlPage = () =>
-    `<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>${escapeHtml(doc.title)}</title>\n</head>\n<body>\n${pageEl.innerHTML}\n</body>\n</html>\n`;
+    `<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>${escapeHtml(doc.title)}</title>\n<style>\n${pageCss(doc.settings)}\n</style>\n</head>\n<body>\n${pageEl.innerHTML}\n</body>\n</html>\n`;
 
   /**
    * The document as HTML. Write shows only the body of an HTML file, so the rest (doctype, head, styles)
@@ -784,10 +786,7 @@ export async function mount(container, ctx, args) {
     const copy = /** @type {HTMLElement} */ (pageEl.cloneNode(true));
     copy.removeAttribute('contenteditable');
     copy.removeAttribute('style'); // the zoom of the screen
-    const { pageSize, orientation, margins } = doc.settings;
-    const margin = { normal: '25mm', narrow: '12.7mm', wide: '38mm' }[margins];
-    const setup = h('style', {}, `@page nx-write { size: ${pageSize} ${orientation}; margin: ${margin}; }`);
-    paper.replaceChildren(setup, copy);
+    paper.replaceChildren(h('style', {}, pageRule(doc.settings, 'nx-write')), copy);
     document.body.append(paper);
   };
   window.addEventListener('beforeprint', fillPaper, { signal: ctx.signal });

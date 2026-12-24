@@ -1,4 +1,5 @@
 // @ts-check
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { collectErrors, pressMod, startNexus, waitForStored } from '../helpers/nexus.js';
 
@@ -573,6 +574,23 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await expect(text).toBeFocused();
       await type('X');
       await expect(text).toHaveText(/^X/);
+    });
+
+    test('an exported HTML page has the borders of a table and the page setup', async ({ page }) => {
+      const table = '<table><tbody><tr><td>a</td></tr></tbody></table>';
+      const { win, button } = await openWrite(page, table, 'td');
+      await button('Orientation').selectOption('landscape');
+      await button('Margins').selectOption('narrow');
+      await win.getByRole('button', { name: 'File' }).click();
+      await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
+      const download = page.waitForEvent('download');
+      await page.getByRole('menuitem', { name: 'Export as HTML' }).click();
+      const file = readFileSync(await (await download).path(), 'utf8');
+      expect(file).toContain('size: A4 landscape; margin: 12.7mm');
+      const sheet = await page.context().newPage();
+      await sheet.setContent(file);
+      await expect(sheet.locator('td')).toHaveCSS('border-top-width', '1px');
+      await expect(sheet.locator('table')).toHaveCSS('border-collapse', 'collapse');
     });
 
     test('a new table keeps to its limits', async ({ page }) => {

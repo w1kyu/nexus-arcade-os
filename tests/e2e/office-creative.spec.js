@@ -195,6 +195,41 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     expect(errors).toEqual([]);
   });
 
+  test.describe('Write', () => {
+    /** Opens Write with this page and the caret behind the first text of `at`. */
+    async function openWrite(/** @type {Page} */ page, html = '<p><br></p>', at = 'p') {
+      await startNexus(page);
+      await page.keyboard.press('Escape');
+      const win = await openAppFromPalette(page, 'Nexus Write', 'nexus.write');
+      const text = win.locator('.nx-write-page');
+      await text.click();
+      const put = (/** @type {string} */ html, at = 'p') =>
+        text.evaluate(
+          (el, [html, at]) => {
+            el.innerHTML = html;
+            const place = /** @type {Element} */ (el.querySelector(at));
+            const node = document.createTreeWalker(place, NodeFilter.SHOW_TEXT).nextNode() ?? place;
+            getSelection()?.collapse(node, node.textContent?.length);
+          },
+          [html, at],
+        );
+      await put(html, at);
+      const button = (/** @type {string} */ name) => win.locator('.nx-write-toolbar').getByTitle(name, { exact: true });
+      const blocks = () => text.evaluate((el) => [...el.children].map((child) => child.localName).join(' '));
+      return { win, text, put, button, blocks, type: (/** @type {string} */ s) => page.keyboard.type(s) };
+    }
+
+    test('the text stands out from the page', async ({ page }) => {
+      const { text } = await openWrite(page);
+      const difference = await text.evaluate((el) => {
+        const { color, backgroundColor } = getComputedStyle(el);
+        const [front, back] = [color, backgroundColor].map((c) => Number(c.match(/\d+/)?.[0])); // red of the grays
+        return Math.abs(front - back);
+      });
+      expect(difference).toBeGreaterThan(120);
+    });
+  });
+
   for (const [name, id] of [
     ['Nexus Whiteboard', 'whiteboard'],
     ['Nexus Mind Map', 'mindmap'],

@@ -189,7 +189,7 @@
 /* The Page Sheet */
 .nx-write-page {
   background-color: var(--surface-sunken);
-  color: var(--bg);
+  color: var(--text-1);
   box-shadow:
     0 4px 20px rgba(0, 0, 0, 0.15),
     0 0 1px rgba(0, 0, 0, 0.2);
@@ -200,15 +200,6 @@
   transition: transform var(--dur-fast) var(--ease-out);
   transform-origin: top center;
   word-break: break-word;
-}
-
-/* Theme adaptation for document sheet */
-[data-theme='dark'] .nx-write-page {
-  background-color: var(--surface-sunken);
-  color: var(--text-1);
-  box-shadow:
-    0 4px 24px rgba(0, 0, 0, 0.4),
-    0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 /* Paper dimensions (A4: 210mm x 297mm, Letter: 8.5in x 11in) */

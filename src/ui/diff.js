@@ -508,6 +508,7 @@ export function createDiffViewer(opts = {}) {
 
   function jumpToChange(/** @type {number} */ delta) {
     if (changeIndices.length === 0) return;
+    if (currentChangeIndex < 0 && delta < 0) currentChangeIndex = 0; // back from the start: the last change
     currentChangeIndex = (currentChangeIndex + delta + changeIndices.length) % changeIndices.length;
     const targetRowIdx = changeIndices[currentChangeIndex];
 

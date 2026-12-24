@@ -93,4 +93,12 @@ describe('diff engine', () => {
     expect(left).toEqual(['1x', '2-a1', '3-a2', '4-a3', '5y']);
     expect(right).toEqual(['1x', '2+b1', '3+b2', '', '4y']);
   });
+
+  it('goes back from the start to the last change', () => {
+    HTMLElement.prototype.scrollIntoView ??= () => {};
+    const { root } = createDiffViewer({ oldText: 'a\nx\nb\ny\nc\nz', newText: 'A\nx\nB\ny\nC\nz' });
+    /** @type {HTMLElement} */ (root.querySelector('[title="Previous change"]')).click();
+    expect(root.querySelector('.active-change')?.textContent).toContain('c');
+    expect(root.textContent).toContain('3/3');
+  });
 });

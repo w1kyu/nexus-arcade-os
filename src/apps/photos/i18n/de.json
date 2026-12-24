@@ -28,6 +28,7 @@
   "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
   "notFound": "„{path}“ existiert nicht",
   "editor": {
+    "undo": "Rückgängig (Mod+Z)",
     "cancel": "Abbrechen",
     "saveCopy": "Kopie speichern",
     "overwrite": "Überschreiben",

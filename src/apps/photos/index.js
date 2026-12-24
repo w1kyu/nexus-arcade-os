@@ -4,6 +4,7 @@ import { capturePointer, h, icon } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import {
   applyAdjustments,
+  cropCanvas,
   DEFAULT_ADJUSTMENTS,
   drawArrow,
   drawTextAnnotation,
@@ -271,7 +272,7 @@ export async function mount(container, ctx, args = {}) {
   );
 
   // Editor View Elements
-  const editor = h('div', { class: 'nx-photos-editor', style: 'display: none;' });
+  const editor = h('div', { class: 'nx-photos-editor', style: 'display: none; outline: none;', tabindex: '-1' });
   const editorTopbar = h('div', { class: 'nx-photos-editor-topbar' });
   const editorWorkspace = h('div', { class: 'nx-photos-editor-workspace' });
   const canvasWrap = h('div', { class: 'nx-photos-editor-canvas-wrap' });
@@ -283,11 +284,16 @@ export async function mount(container, ctx, args = {}) {
 
   // Editor controls topbar
   const btnCancelEdit = h('button', { class: 'nx-btn is-ghost', type: 'button', text: ctx.i18n.t('editor.cancel') });
+  const btnUndo = h(
+    'button',
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('editor.undo'), onclick: () => undoEdit() },
+    icon('undo'),
+  );
   const btnSaveCopy = h('button', { class: 'nx-btn is-primary', type: 'button', text: ctx.i18n.t('editor.saveCopy') });
   const btnOverwrite = h('button', { class: 'nx-btn is-ghost', type: 'button', text: ctx.i18n.t('editor.overwrite') });
   editorTopbar.append(
     h('span', { style: 'font-weight: 700; font-size: 15px;', text: ctx.i18n.t('editor.title') }),
-    h('div', { style: 'display: flex; gap: 8px;' }, btnCancelEdit, btnOverwrite, btnSaveCopy),
+    h('div', { style: 'display: flex; gap: 8px;' }, btnUndo, btnCancelEdit, btnOverwrite, btnSaveCopy),
   );
 
   // Scan /Pictures in VFS
@@ -296,7 +302,7 @@ export async function mount(container, ctx, args = {}) {
       const entries = await ctx.fs.list(picturesDir);
       let added = 0;
       for (const entry of entries) {
-        if (entry.type === 'file' && /\.(jpg|jpeg|png|webp|gif|svg|bmp)$/i.test(entry.name)) {
+        if (entry.type === 'file' && /\.(jpg|jpeg|png|webp|gif|svg|bmp|avif)$/i.test(entry.name)) {
           const path = entry.path;
           if (!photos.some((p) => p.path === path)) {
             const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
@@ -682,6 +688,7 @@ export async function mount(container, ctx, args = {}) {
     edited = photo;
     editor.style.display = 'flex';
     isEdited = false;
+    clearUndo();
     btnOverwrite.disabled = !photo.path || !SAVE_TYPES[extensionOf(photo.name)];
 
     originalCanvas = document.createElement('canvas');
@@ -705,6 +712,7 @@ export async function mount(container, ctx, args = {}) {
   function closeEditor() {
     isEdited = false;
     edited = null;
+    clearUndo();
     editor.style.display = 'none';
   }
 
@@ -759,6 +767,51 @@ export async function mount(container, ctx, args = {}) {
     }
   };
 
+  // shortcut: 10 steps, because each may hold a whole picture (50 MB for 12 megapixels); store only the changed part for more
+  const MAX_HISTORY = 10;
+  /** @type {{ canvas: HTMLCanvasElement | null, adjustments: typeof currentAdjustments, preset: string, isEdited: boolean }[]} */
+  let undoStack = [];
+  /** The slider that moves now: its drag is one step. @type {string | null} */
+  let movedSlider = null;
+
+  function clearUndo() {
+    undoStack = [];
+    movedSlider = null;
+    btnUndo.disabled = true;
+  }
+
+  /** Remembers the picture; call it before each change. Whoever draws on `originalCanvas` draws on a copy. */
+  function pushUndo() {
+    undoStack.push({ canvas: originalCanvas, adjustments: { ...currentAdjustments }, preset: currentPreset, isEdited });
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    movedSlider = null;
+    btnUndo.disabled = false;
+  }
+
+  function undoEdit() {
+    const step = undoStack.pop();
+    if (!step) return;
+    originalCanvas = step.canvas;
+    currentAdjustments = step.adjustments;
+    currentPreset = step.preset;
+    movedSlider = null;
+    updateEditorCanvas();
+    renderEditorSidebar();
+    isEdited = step.isEdited;
+    btnUndo.disabled = !undoStack.length;
+    editor.focus(); // the slider or button that had the focus is new or off
+  }
+
+  (container.closest('.nx-window') ?? container).addEventListener(
+    'keydown',
+    (/** @type {any} */ e) => {
+      if (!edited || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      e.preventDefault();
+      undoEdit();
+    },
+    { signal: ctx.signal },
+  );
+
   function updateEditorCanvas() {
     if (!originalCanvas || !editorCanvas) return;
     isEdited = true;
@@ -779,6 +832,7 @@ export async function mount(container, ctx, args = {}) {
         text: ctx.i18n.t('editor.rotate'),
         onclick: () => {
           if (originalCanvas) {
+            pushUndo();
             originalCanvas = rotateCanvas(originalCanvas);
             updateEditorCanvas();
           }
@@ -790,6 +844,7 @@ export async function mount(container, ctx, args = {}) {
         text: ctx.i18n.t('editor.flipH'),
         onclick: () => {
           if (originalCanvas) {
+            pushUndo();
             originalCanvas = flipCanvas(originalCanvas, 'h');
             updateEditorCanvas();
           }
@@ -801,6 +856,7 @@ export async function mount(container, ctx, args = {}) {
         text: ctx.i18n.t('editor.flipV'),
         onclick: () => {
           if (originalCanvas) {
+            pushUndo();
             originalCanvas = flipCanvas(originalCanvas, 'v');
             updateEditorCanvas();
           }
@@ -815,6 +871,7 @@ export async function mount(container, ctx, args = {}) {
         'aria-label': ctx.i18n.t('photos.preset'),
         class: 'nx-select',
         onchange: (e) => {
+          pushUndo();
           currentPreset = /** @type {HTMLSelectElement} */ (e.target).value;
           currentAdjustments = { ...PHOTO_PRESETS[currentPreset] };
           updateEditorCanvas();
@@ -836,7 +893,10 @@ export async function mount(container, ctx, args = {}) {
         min: String(min),
         max: String(max),
         value: String(currentAdjustments[key]),
+        onchange: () => (movedSlider = null),
         oninput: (e) => {
+          if (movedSlider !== key) pushUndo();
+          movedSlider = key;
           currentAdjustments[key] = parseFloat(/** @type {HTMLInputElement} */ (e.target).value);
           valLabel.textContent = String(currentAdjustments[key]);
           updateEditorCanvas();
@@ -931,18 +991,21 @@ export async function mount(container, ctx, args = {}) {
       // On the unadjusted picture: the adjustments come on top of it, once.
       if (!originalCanvas) return;
       const scale = Math.max(1, Math.max(originalCanvas.width, originalCanvas.height) / 1000);
+      const [width, height] = [Math.abs(endX - startX), Math.abs(endY - startY)];
+      if (editorMode === 'pixelate' && !(width && height)) return;
+      const text =
+        editorMode === 'text' &&
+        (await ctx.dialog.prompt(ctx.i18n.t('editor.annotationPrompt'), ctx.i18n.t('editor.annotationDefault')));
+      if (editorMode === 'text' && !text) return;
+
+      pushUndo();
+      const canvas = (originalCanvas = cropCanvas(originalCanvas, 0, 0, originalCanvas.width, originalCanvas.height));
       if (editorMode === 'arrow') {
-        drawArrow(originalCanvas, startX, startY, endX, endY, undefined, 4 * scale);
+        drawArrow(canvas, startX, startY, endX, endY, undefined, 4 * scale);
       } else if (editorMode === 'pixelate') {
-        const x = Math.min(startX, endX);
-        const y = Math.min(startY, endY);
-        pixelateArea(originalCanvas, x, y, Math.abs(endX - startX), Math.abs(endY - startY), 12 * scale);
-      } else if (editorMode === 'text') {
-        const text = await ctx.dialog.prompt(
-          ctx.i18n.t('editor.annotationPrompt'),
-          ctx.i18n.t('editor.annotationDefault'),
-        );
-        if (text) drawTextAnnotation(originalCanvas, text, startX, startY, undefined, 24 * scale);
+        pixelateArea(canvas, Math.min(startX, endX), Math.min(startY, endY), width, height, 12 * scale);
+      } else if (text) {
+        drawTextAnnotation(canvas, text, startX, startY, undefined, 24 * scale);
       }
       updateEditorCanvas();
     };

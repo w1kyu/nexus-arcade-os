@@ -507,6 +507,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   reload. The angle is off for a radial gradient, which has none.
 - Color Lab: the APCA score is the real one (APCA-W3 0.1.9), such as 106 for black on white. Before, it was a rough
   estimate (114).
+- Photos: the editor has Undo (button and Ctrl/Cmd+Z) for the last 10 steps: turn, flip, look, slider, arrow, text and
+  pixelate. Imported AVIF pictures stay in the gallery after a reload.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

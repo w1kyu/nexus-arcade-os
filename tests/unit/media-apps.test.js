@@ -296,6 +296,47 @@ it('Photos: Next follows the order of the gallery, and a PNG copy is a PNG file 
   expect((await find('.nx-photos-viewer-topbar span')).textContent).toBe('b.png');
 });
 
+it('Photos: Undo takes back each edit, a slider drag as one step, and then nothing is unsaved', async () => {
+  await pictures('a.avif');
+  const Wide = class extends /** @type {any} */ (globalThis.Image) {
+    naturalWidth = 6;
+  };
+  vi.stubGlobal('Image', Wide);
+  await launch('nexus.photos');
+  (await find('.nx-photos-thumb-card', 'a.avif')).click();
+  (await find('button[title="Edit Photo"]')).click();
+  const canvas = await find('.nx-photos-canvas');
+  const undo = await find('.nx-photos-editor button[title^="Undo"]');
+  const slider = () => /** @type {any} */ (document.querySelector('input[aria-label="Brightness"]'));
+  const preset = () => /** @type {any} */ (document.querySelector('select[aria-label="Look"]'));
+  const state = () => [canvas.width, canvas.height, slider().value, preset().value];
+  dialog.confirm = vi.fn(async () => false);
+  const opened = state();
+  expect([opened, undo.disabled]).toEqual([[6, 4, '0', 'original'], true]);
+
+  (await find('button', 'Rotate 90°')).click();
+  const rotated = state();
+  expect(rotated).toEqual([4, 6, '0', 'original']);
+  for (const value of ['10', '20', '30']) {
+    slider().value = value;
+    slider().dispatchEvent(new Event('input'));
+  }
+  slider().dispatchEvent(new Event('change'));
+  const brighter = state();
+  preset().value = 'bw';
+  preset().dispatchEvent(new Event('change'));
+  expect(state()).not.toEqual(brighter);
+
+  undo.click();
+  expect(state()).toEqual(brighter);
+  canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+  expect(state()).toEqual(rotated);
+  expect(await mounted.get('nexus.photos').canClose()).toBe(false);
+  undo.click();
+  expect([state(), undo.disabled]).toEqual([opened, true]);
+  expect(await mounted.get('nexus.photos').canClose()).toBe(true);
+});
+
 it('Photos keeps the favorites that another window added', async () => {
   stubImage();
   await system.vfs.writeFile(`${home}/Pictures/a.png`, new Blob(['x']), { createParents: true });

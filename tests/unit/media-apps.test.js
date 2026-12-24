@@ -672,6 +672,22 @@ describe('Video', () => {
     expect(button.disabled).toBe(false);
   });
 
+  it('Play says again that a damaged video cannot be opened', async () => {
+    await system.vfs.writeFile(`${home}/Videos/a.webm`, new Blob(['x']), { createParents: true });
+    await launch('nexus.video');
+    dialog.alert = vi.fn(async () => {});
+    const video = await find('.nx-video-element');
+    (await find('.nx-video-playlist-item', 'a.webm')).click();
+    // A browser fires the error for each new address, and not for play().
+    Object.defineProperty(video, 'error', { value: { code: 4 } });
+    const fail = () => {
+      video.dispatchEvent(new Event('error'));
+    };
+    Object.defineProperty(video, 'src', { set: fail });
+    (await find('.nx-video button[aria-label="Play or pause"]')).click();
+    await vi.waitFor(() => expect(dialog.alert).toHaveBeenCalledWith(expect.stringContaining('a.webm')));
+  });
+
   it('lists the other videos when one cannot be read', async () => {
     for (const name of ['a.webm', 'b.webm'])
       await system.vfs.writeFile(`${home}/Videos/${name}`, new Blob(['x']), { createParents: true });

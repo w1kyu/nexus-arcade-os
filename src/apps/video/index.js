@@ -365,6 +365,8 @@ export async function mount(hostElement, ctx, args = {}) {
   function togglePlay() {
     if (playlist.length === 0) {
       importVideoFile();
+    } else if (video.error) {
+      playVideoIndex(currentVideoIndex); // tries again, or says again why there is no picture
     } else if (video.paused) {
       video.play().catch(() => {});
     } else {

@@ -633,6 +633,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: Tab and Shift+Tab go through the cells of a table. Before, Tab left the document.
 - Write: a new table has at most 20 rows and 10 columns, as its dialog says. Before, a very large number could freeze the window.
 - Write: text from a white web page stays readable on a dark page in Chrome and Safari. Before, it kept its black color and white background.
+- Video: Play on a damaged video says again that it cannot be opened. Before, the button did nothing after you closed the message.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

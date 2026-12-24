@@ -98,6 +98,8 @@ test.describe('while Calendar still starts', () => {
   test('a reload does not open the event of the reminder again', async ({ page }) => {
     await startNexus(page);
     await remind(page);
+    // Welcome opens at every start without windows. On a phone it would cover Calendar after the reload.
+    await page.locator('.nx-windows [data-app="nexus.welcome"] [data-action="close"]').click();
     const script = /\/assets\/calendar-[^/]+\.js$/;
     await page.route(script, () => {}); // never answers: Calendar keeps loading until the reload
     await toast(page).click();

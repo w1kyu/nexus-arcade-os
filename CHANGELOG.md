@@ -711,6 +711,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tool bars: a selection list is as wide as its text. Before, in many apps (Automata Lab, Turing Machine and others) each one took a whole row.
 - Calculator, Clock, Budget, Journal, Password Vault and others use the colors of your theme everywhere. Before, some boxes stayed dark in a light theme, with unreadable text.
 - Circuits: the tools are a bar above the drawing. Before, they covered a part of it.
+- Small windows: Chess, Checkers, Connect Four, Sudoku, Typing Trainer, Photos, Focus, Color Laboratory, Unit Converter, Grade Tracker, Clipboard, Screen Recorder and System Monitor show all their controls. Before, boards and buttons were cut, because the layout asked for the size of the screen.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

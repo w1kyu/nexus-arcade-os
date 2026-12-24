@@ -6,6 +6,7 @@
   background: var(--bg);
   color: var(--text-1);
   overflow: hidden;
+  container-type: inline-size;
 }
 
 .nx-conv-toolbar {
@@ -85,7 +86,7 @@
   gap: 12px;
 }
 
-@media (max-width: 600px) {
+@container (max-width: 480px) {
   .nx-conv-grid {
     grid-template-columns: minmax(0, 1fr);
   }

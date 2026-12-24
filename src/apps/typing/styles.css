@@ -11,6 +11,12 @@
   overflow: auto;
   align-items: center;
   position: relative;
+  container-type: inline-size;
+}
+
+/* The app scrolls instead of squeezing its parts. */
+.nx-typing-app > * {
+  flex: none;
 }
 
 .nx-typing-toolbar {
@@ -190,10 +196,7 @@
   border-radius: 50%;
 }
 
-@media (max-width: 600px) {
-  .nx-typing-app > * {
-    flex: none;
-  }
+@container (max-width: 600px) {
   .nx-typing-modes,
   .nx-typing-options {
     flex-wrap: wrap;

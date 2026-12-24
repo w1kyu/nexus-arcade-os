@@ -28,12 +28,12 @@
 }
 
 .nx-cb-tab {
-  flex: 1;
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 6px;
   border: none;
   background: transparent;
   color: var(--text-2);
@@ -42,12 +42,6 @@
   font-weight: 500;
   cursor: pointer;
   transition: all var(--dur-fast) var(--ease-out);
-}
-
-@media (max-width: 600px) {
-  .nx-cb-tab {
-    padding-inline: 6px;
-  }
 }
 
 .nx-cb-tab:hover {

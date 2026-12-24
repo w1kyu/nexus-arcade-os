@@ -108,3 +108,102 @@ test('Circuits: the tools do not cover the drawing', async ({ page }) => {
   const drawing = await win.locator('.nx-circuits-svg').boundingBox();
   expect(drawing?.y).toBeGreaterThanOrEqual((tools?.y ?? 0) + (tools?.height ?? Infinity) - 1);
 });
+
+test('Chess, Sudoku and Typing fit a small window', async ({ page }) => {
+  await start(page);
+  const chess = await open(page, 'chess');
+  await shrink(page, chess);
+  const board = await chess.locator('.nx-chess-board').boundingBox();
+  const body = await chess.locator('.nx-window-body').boundingBox();
+  if (!board || !body) throw new Error('no board');
+  expect(board.x).toBeGreaterThanOrEqual(body.x);
+  expect(board.x + board.width).toBeLessThanOrEqual(body.x + body.width);
+  await chess.locator('[data-action="close"]').click();
+
+  const sudoku = await open(page, 'sudoku');
+  await shrink(page, sudoku);
+  await noSidewaysScroll(sudoku.locator('.nx-sudoku-app'));
+  await sudoku.locator('[data-action="close"]').click();
+
+  const typing = await open(page, 'typing');
+  await shrink(page, typing);
+  await noSidewaysScroll(typing.locator('.nx-typing-app'));
+  // No part is squeezed below its content, so none lies on the next one.
+  const squeezed = await typing
+    .locator('.nx-typing-app > *')
+    .evaluateAll((parts) => parts.filter((p) => p.scrollHeight > p.clientHeight + 4).map((p) => p.className));
+  expect(squeezed).toEqual([]);
+});
+
+test('a small window shows all controls of an app without a sideways scroll', async ({ page }) => {
+  await start(page);
+  for (const [folder, root] of [
+    ['photos', '.nx-photos-header'],
+    ['focus', '.nx-focus'],
+    ['colorlab', '.nx-colorlab-app'],
+    ['converter', '.nx-converter'],
+    ['grades', '.nx-grades-whatif-section'],
+    ['clipboard', '.nx-clipboard'],
+    ['recorder', '.nx-recorder-main'],
+  ]) {
+    const win = await open(page, folder);
+    await shrink(page, win);
+    const outside = await win.locator(root).evaluate((el) => {
+      const body = /** @type {Element} */ (el.closest('.nx-window-body')).getBoundingClientRect();
+      return [...el.querySelectorAll('button, input, select')]
+        .filter((c) => c.checkVisibility() && !c.closest('.nx-colorlab-nav')) // this row scrolls on purpose
+        .filter((c) => c.getBoundingClientRect().right > body.right + 1)
+        .map((c) => c.textContent || c.className);
+    });
+    expect(outside, folder).toEqual([]);
+    if (folder === 'recorder')
+      await expect(win.locator('.nx-recorder-main button:visible').first()).toBeInViewport({ ratio: 1 });
+    await win.locator('[data-action="close"]').click();
+  }
+  const monitor = await open(page, 'monitor');
+  await shrink(page, monitor);
+  const note = await monitor.locator('.nx-mon-note').first().boundingBox();
+  const body = await monitor.locator('.nx-window-body').boundingBox();
+  if (!note || !body) throw new Error('no note');
+  expect(note.x + note.width).toBeLessThanOrEqual(body.x + body.width);
+});
+
+test('Checkers and Connect Four: the whole board is in the window, with its right shape', async ({ page }) => {
+  await start(page);
+  for (const [folder, board, shape] of /** @type {[string, string, number][]} */ ([
+    ['checkers', '.nx-ck-board', 1],
+    ['connectfour', '.nx-c4-board', 7 / 6],
+  ])) {
+    const win = await open(page, folder);
+    const check = async () => {
+      const area = await win.locator('.nx-gs-main').boundingBox();
+      const box = await win.locator(board).boundingBox();
+      if (!area || !box) throw new Error('no board');
+      expect(box.y + box.height, folder).toBeLessThanOrEqual(area.y + area.height);
+      expect(box.width / box.height, folder).toBeCloseTo(shape, 1);
+    };
+    await check();
+    await shrink(page, win);
+    await check();
+    await win.locator('[data-action="close"]').click();
+  }
+});
+
+test.describe('on a narrow screen', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test('Grades and Photos keep their controls on the screen', async ({ page }) => {
+    await start(page);
+    for (const [folder, root] of [
+      ['grades', '.nx-grades-whatif-section'],
+      ['photos', '.nx-photos-header'],
+    ]) {
+      const win = await open(page, folder);
+      const right = await win
+        .locator(`${root} :is(button, input, select)`)
+        .evaluateAll((all) => Math.max(...all.map((c) => c.getBoundingClientRect().right)));
+      expect(right, folder).toBeLessThanOrEqual(390);
+      if (folder === 'grades')
+        expect((await win.locator('.nx-grades-list-section').boundingBox())?.height).toBeGreaterThan(200);
+    }
+  });
+});

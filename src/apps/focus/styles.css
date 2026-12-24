@@ -6,6 +6,7 @@
   color: var(--text-1);
   overflow: hidden;
   user-select: none;
+  container-type: inline-size;
 }
 
 .nx-focus-top {
@@ -44,7 +45,7 @@
   grid-template-columns: 1fr;
 }
 
-@media (max-width: 600px) {
+@container (max-width: 600px) {
   .nx-focus-timer-layout {
     grid-template-columns: minmax(0, 1fr);
   }

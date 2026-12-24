@@ -185,11 +185,25 @@ export function createTopBar(shell) {
       step: '0.05',
       'aria-label': t('shell.volume'),
     });
-    slider.value = String(sys.settings.get('system', 'soundMaster'));
-    slider.addEventListener('input', () => sys.settings.set('system', 'soundMaster', Number(slider.value)));
     const mute = h('input', { type: 'checkbox', role: 'switch' });
-    mute.checked = !!sys.settings.get('system', 'soundMuted');
-    mute.addEventListener('change', () => sys.settings.set('system', 'soundMuted', mute.checked));
+    let saving = 0;
+    const sync = () => {
+      if (saving) return; // an older value of a drag would pull the slider back
+      slider.value = String(sys.settings.get('system', 'soundMaster'));
+      mute.checked = !!sys.settings.get('system', 'soundMuted');
+    };
+    const save = async (/** @type {string} */ key, /** @type {number | boolean} */ value) => {
+      saving++;
+      try {
+        await sys.settings.set('system', key, value);
+      } finally {
+        saving--;
+        sync();
+      }
+    };
+    sync();
+    slider.addEventListener('input', () => save('soundMaster', Number(slider.value)));
+    mute.addEventListener('change', () => save('soundMuted', mute.checked));
     openPopover(
       volumeBtn,
       h(
@@ -198,7 +212,7 @@ export function createTopBar(shell) {
         h('div', { class: 'nx-tb-volume-row' }, icon('volume-low', { size: 16 }), slider, icon('volume', { size: 16 })),
         h('label', { class: 'nx-toggle' }, mute, h('span'), t('shell.mute')),
       ),
-      { label: t('shell.volume') },
+      { label: t('shell.volume'), onClose: sys.settings.onChange('system', '*', sync) },
     );
   });
 

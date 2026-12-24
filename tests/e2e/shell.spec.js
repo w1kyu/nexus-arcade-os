@@ -214,6 +214,27 @@ test.describe('desktop', () => {
     expect((widget?.y ?? 0) + (widget?.height ?? 0)).toBeLessThanOrEqual(dock?.y ?? 0);
   });
 
+  test('an open volume popover follows the volume of the other tab', async ({ page }) => {
+    await startNexus(page);
+    const other = await page.context().newPage();
+    await other.goto('/');
+    await waitForDesktop(other);
+    for (const tab of [page, other]) await tab.getByRole('button', { name: /^Volume/ }).click();
+    const slider = other.getByRole('slider', { name: 'Volume' });
+    const mute = other.locator('.nx-tb-volume [role="switch"]');
+    await expect(mute).not.toBeChecked();
+
+    await page.getByRole('slider', { name: 'Volume' }).fill('0.2');
+    await expect(slider).toHaveValue('0.2');
+    await page.locator('.nx-tb-volume .nx-toggle').click();
+    await expect(mute).toBeChecked();
+
+    await slider.focus();
+    for (let i = 0; i < 6; i++) await slider.press('ArrowRight'); // its own slow saves do not pull it back
+    await expect(slider).toHaveValue('0.5');
+    await expect(page.getByRole('slider', { name: 'Volume' })).toHaveValue('0.5');
+  });
+
   test('icon positions and recent palette items reach the other tab and survive its saves', async ({ page }) => {
     await startNexus(page);
     const first = await page.context().newPage();

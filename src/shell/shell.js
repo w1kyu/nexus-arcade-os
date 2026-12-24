@@ -6,7 +6,7 @@ import { edition, version } from '../env.js';
 import { bootKernel } from '../kernel/system.js';
 import { h } from '../ui/dom.js';
 import { installTooltips } from '../ui/overlay.js';
-import { consumeLoginRequest, loginScreen } from './lock/lock.js';
+import { loginRequested, loginScreen } from './lock/lock.js';
 import { createSession } from './session.js';
 import { appName, createStore } from './util.js';
 import './shell.css';
@@ -89,7 +89,7 @@ export async function startShell(
   // Login screen when the last profile is locked, or after "Switch profile" / "Log out".
   const last = await kernel.lastProfile();
   let profile;
-  if (consumeLoginRequest() || last?.locked) {
+  if (loginRequested() || last?.locked) {
     beforeLogin?.();
     profile = await loginScreen({ parent: document.body, kernel });
   } else profile = await kernel.defaultProfile();

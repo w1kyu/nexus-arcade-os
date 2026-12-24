@@ -13,6 +13,7 @@ import { registerCommand } from '../util.js';
 import './lock.css';
 
 const LOGIN_FLAG = 'nexus:login';
+const ATTEMPTS_KEY = 'nexus:attempts';
 const MAX_ATTEMPTS = 5;
 const COOLDOWN_MS = 30_000;
 
@@ -25,15 +26,38 @@ export function requestLoginOnNextStart() {
   }
 }
 
-/** @returns {boolean} true once if the login screen was requested */
-export function consumeLoginRequest() {
+/** @returns {boolean} true until somebody signs in: a reload of the login screen must not open a profile */
+export function loginRequested() {
   try {
-    const requested = sessionStorage.getItem(LOGIN_FLAG) === '1';
-    sessionStorage.removeItem(LOGIN_FLAG);
-    return requested;
+    return sessionStorage.getItem(LOGIN_FLAG) === '1';
   } catch {
     return false;
   }
+}
+
+/** @type {Record<string, { count: number, until: number }>} for a browser without localStorage */
+const wrongAttempts = {};
+
+/**
+ * Wrong attempts of a profile, kept on the device: "Switch profile" or a reload must not give new ones.
+ * @param {string} id
+ * @param {{ count: number, until: number }} [value]  stores it
+ */
+function attempts(id, value) {
+  try {
+    Object.assign(wrongAttempts, JSON.parse(localStorage.getItem(ATTEMPTS_KEY) ?? '{}'));
+  } catch {
+    // Blocked or damaged: the copy in memory counts.
+  }
+  if (value) {
+    wrongAttempts[id] = value;
+    try {
+      localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(wrongAttempts));
+    } catch {
+      // See above.
+    }
+  }
+  return wrongAttempts[id] ?? { count: 0, until: 0 };
 }
 
 /**
@@ -98,7 +122,22 @@ function unlockForm({ profile, t, verify, onSuccess }) {
     icon('unlock', { size: 16 }),
     t('lock.unlock'),
   );
-  let attempts = 0;
+  /** @returns {boolean} true while no attempt is allowed */
+  const coolingDown = () => {
+    const left = Math.min(attempts(profile.id).until - Date.now(), COOLDOWN_MS);
+    if (!(left > 0)) return false;
+    error.textContent = t('lock.tooMany', { seconds: Math.ceil(left / 1000) });
+    input.value = '';
+    input.readOnly = true; // a disabled field would drop the focus
+    submit.disabled = true;
+    setTimeout(() => {
+      input.readOnly = false;
+      submit.disabled = false;
+      error.textContent = '';
+      input.focus();
+    }, left);
+    return true;
+  };
   const form = h(
     'form',
     { class: 'nx-lock-form' },
@@ -108,7 +147,7 @@ function unlockForm({ profile, t, verify, onSuccess }) {
   );
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!input.value) return;
+    if (!input.value || coolingDown()) return;
     submit.disabled = true;
     let ok;
     try {
@@ -120,29 +159,22 @@ function unlockForm({ profile, t, verify, onSuccess }) {
       input.focus(); // the disabled button dropped it
       return;
     }
-    if (ok) return onSuccess();
-    attempts++;
+    if (ok) {
+      attempts(profile.id, { count: 0, until: 0 });
+      return onSuccess();
+    }
+    const count = attempts(profile.id).count + 1;
+    attempts(profile.id, count < MAX_ATTEMPTS ? { count, until: 0 } : { count: 0, until: Date.now() + COOLDOWN_MS });
     input.value = '';
     form.classList.remove('is-shaking');
     void form.offsetWidth;
     form.classList.add('is-shaking');
-    if (attempts >= MAX_ATTEMPTS) {
-      error.textContent = t('lock.tooMany', { seconds: COOLDOWN_MS / 1000 });
-      input.readOnly = true; // a disabled field would drop the focus
-      setTimeout(() => {
-        attempts = 0;
-        input.readOnly = false;
-        submit.disabled = false;
-        error.textContent = '';
-        input.focus();
-      }, COOLDOWN_MS);
-      input.focus();
-      return;
-    }
+    if (coolingDown()) return input.focus();
     error.textContent = t(isPin ? 'lock.wrongPin' : 'lock.wrongPassword');
     submit.disabled = false;
     input.focus();
   });
+  coolingDown();
   return { form, focus: () => input.focus() };
 }
 
@@ -165,23 +197,53 @@ export async function loginScreen({ parent, kernel }) {
     const panel = h('div', { class: 'nx-lock-panel' });
     const screen = h(
       'div',
-      { class: 'nx-lock is-login', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('lock.title') },
+      {
+        class: 'nx-lock is-login',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': t('lock.title'),
+        tabindex: '-1',
+      },
       time.el,
       panel,
     );
     parent.append(screen);
     trapFocus(screen);
     const finish = (/** @type {any} */ p) => {
+      try {
+        sessionStorage.removeItem(LOGIN_FLAG);
+      } catch {
+        // ignore
+      }
       time.stop();
       screen.classList.add('is-leaving');
       setTimeout(() => screen.remove(), 300);
       resolve(p);
     };
 
+    let creating = false;
+    /**
+     * Opens the profile that `create` makes; a second click or Enter meanwhile makes no second one.
+     * @param {HTMLElement} error
+     * @param {() => Promise<import('../../services/profiles/profiles.js').PublicProfile>} create
+     */
+    async function openNew(error, create) {
+      if (creating) return;
+      creating = true;
+      try {
+        finish(await create());
+      } catch (err) {
+        const { code, message } = /** @type {Error & { code?: string }} */ (err);
+        error.textContent = code === 'nameEmpty' ? t('lock.nameEmpty') : message;
+        creating = false;
+      }
+    }
+
     async function pick() {
       const list = await profiles.list();
       if (!list.length) return create();
       const last = await kernel.lastProfile();
+      const error = h('p', { class: 'nx-lock-error', role: 'alert' });
       replace(
         panel,
         h('h1', { class: 'nx-visually-hidden', text: t('lock.title') }),
@@ -194,7 +256,7 @@ export async function loginScreen({ parent, kernel }) {
               {
                 class: 'nx-lock-profile',
                 type: 'button',
-                onclick: () => choose(p),
+                onclick: () => choose(p.id),
                 dataset: { profile: p.id },
               },
               avatar(p, 72),
@@ -220,23 +282,23 @@ export async function loginScreen({ parent, kernel }) {
             {
               class: 'nx-btn is-ghost',
               type: 'button',
-              onclick: async () => {
-                const demo = await profiles.create({ name: t('demo.profileName'), demo: true });
-                finish(demo);
-              },
+              onclick: () => openNew(error, () => profiles.create({ name: t('demo.profileName'), demo: true })),
             },
             icon('sparkles', { size: 16 }),
             t('lock.tryDemo'),
           ),
         ),
+        error,
       );
       /** @type {HTMLElement | null} */ (
         panel.querySelector(`[data-profile="${last?.id}"]`) ?? panel.querySelector('.nx-lock-profile')
       )?.focus();
     }
 
-    /** @param {import('../../services/profiles/profiles.js').PublicProfile} p */
-    function choose(p) {
+    /** @param {string} id */
+    async function choose(id) {
+      const p = await profiles.get(id); // another tab may have locked or deleted it since the list was made
+      if (!p) return pick();
       if (!p.locked) return finish(p);
       const form = unlockForm({ profile: p, t, verify: (s) => profiles.unlock(p.id, s), onSuccess: () => finish(p) });
       replace(
@@ -286,15 +348,19 @@ export async function loginScreen({ parent, kernel }) {
           h('button', { class: 'nx-btn is-primary', type: 'submit', text: t('lock.create') }),
         ),
       );
-      form.addEventListener('submit', async (e) => {
+      form.addEventListener('submit', (e) => {
         e.preventDefault();
-        try {
+        void openNew(error, async () => {
           const p = await profiles.create({ name: name.value });
-          if (pin.value) await profiles.setLock(p.id, { kind: 'pin', secret: pin.value });
-          finish((await profiles.get(p.id)) ?? p);
-        } catch (err) {
-          error.textContent = String(/** @type {Error} */ (err).message);
-        }
+          if (!pin.value) return p;
+          try {
+            await profiles.setLock(p.id, { kind: 'pin', secret: pin.value });
+          } catch (err) {
+            await profiles.remove(p.id).catch(() => {}); // not a profile without the PIN the user asked for
+            throw err;
+          }
+          return (await profiles.get(p.id)) ?? p;
+        });
       });
       replace(panel, h('h1', { class: 'nx-lock-name', text: t('lock.createProfile') }), form);
       name.focus();
@@ -312,11 +378,15 @@ export function createLockScreen(shell) {
   /** @type {HTMLElement | null} */
   let screen = null;
   let idleTimer = 0;
+  let locking = false;
 
   async function lock() {
-    if (screen) return;
+    if (screen || locking) return;
+    locking = true;
     sys.shortcuts.setEnabled(false, 'lock');
-    const profile = /** @type {any} */ (await sys.profiles.get(sys.profile.id)) ?? sys.profile;
+    // Without an answer from the storage the screen must still come.
+    const profile = /** @type {any} */ ((await sys.profiles.get(sys.profile.id).catch(() => null)) ?? sys.profile);
+    locking = false;
     const time = clock(sys.i18n.region ?? sys.i18n.locale);
     const panel = h(
       'div',

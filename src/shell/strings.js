@@ -17,6 +17,8 @@ const en = {
   lostBody:
     'Nexus can no longer save changes. The browser closed its storage, for example because its data was deleted or the disk has a problem. Copy text you have not saved, then reload.',
   lostStay: 'Stay here',
+  failedTitle: 'Nexus could not start',
+  failedBody: 'Your files are not deleted. Reload to try again or to choose another profile.',
   bootSteps: {
     storage: 'Opening storage…',
     profile: 'Loading your profile…',
@@ -48,6 +50,9 @@ const de = {
   lostBody:
     'Nexus kann keine Änderungen mehr speichern. Der Browser hat seinen Speicher geschlossen, zum Beispiel weil seine Daten gelöscht wurden oder der Datenträger ein Problem hat. Kopiere nicht gespeicherten Text und lade dann neu.',
   lostStay: 'Hier bleiben',
+  failedTitle: 'Nexus konnte nicht starten',
+  failedBody:
+    'Deine Dateien sind nicht gelöscht. Lade neu, um es noch einmal zu versuchen oder ein anderes Profil zu wählen.',
   bootSteps: {
     storage: 'Speicher wird geöffnet …',
     profile: 'Profil wird geladen …',

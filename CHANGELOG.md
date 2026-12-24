@@ -550,6 +550,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Help: the page about backups says what is not in a backup, what "Merge" keeps and what the Sync Folder copies.
 - Files and desktop: a copy of the folder “v1.2” is called “v1.2 (2)”. Before, its name was “v1 (2).2”.
 - Files and desktop: Paste finds files that you cut or copied also after they, or a folder above them, are renamed or moved. Before, it reported an error.
+- Files: an added, pasted or renamed file no longer gets a name that looks the same as another one in the folder. Before, this happened with umlauts from macOS (stored as a letter plus an accent).
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

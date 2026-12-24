@@ -343,6 +343,16 @@ describe('vfs', () => {
     expect(await vfs.search({ name: 'plan', under: '/.trash' })).toHaveLength(1);
   });
 
+  it('takes both Unicode forms of a name as the same name', async () => {
+    const { vfs } = await setup();
+    const [nfc, nfd] = ['NFC', 'NFD'].map((form) => 'Übung.txt'.normalize(form));
+    await vfs.writeFile(`/home/ada/${nfc}`, 'typed');
+    const added = await vfs.writeFile(`/home/ada/${nfd}`, 'from macOS', { unique: true });
+    expect(added.name.normalize('NFC')).toBe('Übung (2).txt'.normalize('NFC'));
+    await expect(vfs.rename(added.path, nfd)).rejects.toMatchObject({ code: 'EEXIST' });
+    expect((await vfs.rename(`/home/ada/${nfc}`, nfd)).name).toBe(nfd); // its own name in the other form
+  });
+
   it('keeps both of two metadata changes at once', async () => {
     const { vfs } = await setup();
     await vfs.writeFile('/home/ada/a.txt', '');

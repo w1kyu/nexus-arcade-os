@@ -236,6 +236,21 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
   }
 
   /**
+   * The item that makes a new name unavailable. macOS writes "ü" as two characters, other systems as one:
+   * both look the same, so both count as the same name.
+   * shortcut: a name that mixes both forms is not found, compare all names in the folder if that ever matters.
+   * @param {import('../storage/types.js').StoreOps} tx
+   * @param {VfsNode} parent
+   * @param {string} name
+   */
+  async function sameName(tx, parent, name) {
+    for (const form of new Set([name, name.normalize('NFC'), name.normalize('NFD')])) {
+      const node = await nodeAt(tx, join(parent.path, form));
+      if (node) return node;
+    }
+  }
+
+  /**
    * "name.txt" → "name (2).txt", "name (3).txt", … until free. A folder has no extension: "v1.2" → "v1.2 (2)".
    * @param {import('../storage/types.js').StoreOps} tx
    * @param {VfsNode} parent
@@ -243,14 +258,14 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
    * @param {boolean} folder
    */
   async function freeName(tx, parent, name, folder) {
-    if (!(await nodeAt(tx, join(parent.path, name)))) return name;
+    if (!(await sameName(tx, parent, name))) return name;
     const dot = name.lastIndexOf('.');
     const stem = !folder && dot > 0 && !name.startsWith('.') ? name.slice(0, dot) : name;
     for (let i = 2; ; i++) {
       const suffix = ` (${i})${name.slice(stem.length)}`;
       // A long name gets shorter, but never by half an emoji.
       const candidate = stem.slice(0, MAX_NAME - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
-      if (!(await nodeAt(tx, join(parent.path, candidate)))) return candidate;
+      if (!(await sameName(tx, parent, candidate))) return candidate;
     }
   }
 
@@ -449,7 +464,8 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
         if (isProtected(p)) throw new VfsError('EACCES', 'This folder cannot be renamed', p);
         assertWritable(node, system);
         const parent = await mustExist(tx, dirname(p));
-        if (newName !== node.name && (await nodeAt(tx, join(parent.path, newName)))) {
+        const other = await sameName(tx, parent, newName);
+        if (other && other.id !== node.id) {
           throw new VfsError('EEXIST', 'Already exists', join(parent.path, newName));
         }
         return relocate(tx, node, parent, newName);

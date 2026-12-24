@@ -487,6 +487,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Present shows pictures that lie next to the presentation, also in the HTML export, and tables have lines. Before, such pictures stayed empty.
 - Mind Map shows the note of the selected topic, and marks the topics that have one. A note in a file was kept but never shown.
 - Whiteboard no longer keeps a drawn shape selected, so the next key does not change or delete it. A sticky note grows with its text.
+- PDF Tools stores the pictures of unsaved pages once, and no longer in the session, which is written on every window change.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

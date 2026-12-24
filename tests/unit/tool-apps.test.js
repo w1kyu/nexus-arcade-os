@@ -62,6 +62,28 @@ describe('PDF Tools', () => {
     expect(again.host.querySelectorAll('.nx-pdf-page-card')).toHaveLength(2);
   });
 
+  it('keeps the images of unsaved pages out of the session, and drops them when they are not needed', async () => {
+    Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
+    await system.vfs.writeFile(`${dir}/a.png`, 'image');
+    const first = await open('nexus.pdf', { path: `${dir}/a.png` });
+    await vi.waitFor(() => expect(names(first.result.saveState())).toEqual(['a.png']));
+    const restoredState = structuredClone(first.result.saveState());
+    expect(JSON.stringify(restoredState)).not.toContain('data:');
+    const images = async () => Object.keys(await first.ctx.storage.kv.entries());
+    await vi.waitFor(async () => expect(await images()).toHaveLength(1));
+
+    // A second browser tab with the same session throws its pages away: the first one keeps the image.
+    vi.stubGlobal('confirm', () => true);
+    const second = await open('nexus.pdf', { restoredState });
+    const src = second.host.querySelector('.nx-pdf-page-thumb')?.getAttribute('src');
+    expect(src).toMatch(new RegExp(`^data:.*${btoa('image')}$`));
+    await vi.waitFor(async () => expect(await images()).toHaveLength(2));
+    await system.lifecycle.close(second.id);
+    expect(await images()).toEqual([`draft:${restoredState.pages[0].id}`]);
+    await system.lifecycle.close(first.id);
+    expect(await images()).toEqual([]);
+  });
+
   it('Save next to the pages writes the pages, not the PDF that was opened after them', async () => {
     await system.vfs.writeFile(`${dir}/a.png`, 'image');
     await system.vfs.writeFile(`${dir}/other.pdf`, 'other');

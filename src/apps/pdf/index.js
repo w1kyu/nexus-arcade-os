@@ -1,5 +1,6 @@
 // @ts-check
 import { h, icon } from '../../ui/dom.js';
+import { createDrafts } from '../../ui/drafts.js';
 import { draggedPaths, PATHS_MIME } from '../../ui/file-icons.js';
 import { baseName, resolvePath } from '../../ui/paths.js';
 import { addPage, createPdfDoc, generatePdfBinary, movePage, removePage, rotatePage } from './model.js';
@@ -39,10 +40,27 @@ export async function mount(container, ctx, args) {
   /** `doc.pdfBytes` was made from the pages, not read from a file. */
   let isFromPages = false;
 
+  const drafts = createDrafts(ctx);
+  /** The pages whose image is stored. @type {Set<string>} */
+  const stored = new Set();
+  /**
+   * The session is written with every change of a window, also of other apps: it has only the list of the
+   * unsaved pages, and each image is stored once.
+   * @param {import('./model.js').ScannedPage[]} pages
+   */
+  function storeImages(pages) {
+    for (const { id, dataUrl } of pages) if (!stored.has(id)) drafts.set(id, () => ({ dataUrl }));
+    const gone = [...stored].filter((id) => !pages.some((page) => page.id === id));
+    stored.clear();
+    for (const { id } of pages) stored.add(id);
+    return Promise.all(gone.map((id) => drafts.drop(id)));
+  }
+
   /** A PDF made from the old pages is out of date; the session keeps the unsaved pages. */
   function pagesChanged() {
     doc.pdfBytes = null;
     isDirty = doc.pages.length > 0;
+    void storeImages(doc.pages);
     ctx.window?.stateChanged();
   }
 
@@ -322,6 +340,7 @@ export async function mount(container, ctx, args) {
       }
       if (isFromPages && doc.pdfBytes === bytes) {
         isDirty = false;
+        void storeImages([]);
         ctx.window?.stateChanged();
       }
       ctx.notify({ title: t('dialog.saved') });
@@ -444,10 +463,19 @@ export async function mount(container, ctx, args) {
   renderCombinerGrid();
 
   if (restored?.pages) {
-    Object.assign(doc, { pages: restored.pages, pageSize: restored.pageSize, orientation: restored.orientation });
+    const { all, left } = await drafts.list();
+    const pages = restored.pages
+      .map((/** @type {any} */ page) => ({
+        dataUrl: all.find((d) => d.id === page.id)?.dataUrl, // up to 1.1.1 it was in the page
+        ...page,
+        // Another browser tab with the same session has the image too: this window needs its own.
+        id: left.some((d) => d.id === page.id) ? page.id : crypto.randomUUID(),
+      }))
+      .filter((/** @type {any} */ page) => page.dataUrl);
+    Object.assign(doc, { pages, pageSize: restored.pageSize, orientation: restored.orientation });
     sizeSelect.value = doc.pageSize;
     orientSelect.value = doc.orientation;
-    isDirty = true;
+    pagesChanged();
     renderCombinerGrid();
   }
   if (restored) {
@@ -457,14 +485,28 @@ export async function mount(container, ctx, args) {
     void openPaths(args.paths ?? (path ? [path] : []));
   }
 
+  // Images that no window has any more. Later, when every window of the last session has taken its own.
+  ctx.timers.setTimeout(async () => {
+    for (const draft of (await drafts.list()).left) void drafts.drop(draft.id);
+  }, 60_000);
+
   return {
-    canClose: mayDiscard,
-    // Paths of images are not kept: the pages hold the images.
+    canClose: async () => {
+      const ok = await mayDiscard();
+      if (ok) await storeImages([]);
+      return ok;
+    },
+    // Paths of images are not kept: the drafts hold the images.
     saveState: () => ({
       path: currentPath,
-      ...(isDirty && { pages: doc.pages, pageSize: doc.pageSize, orientation: doc.orientation }),
+      ...(isDirty && {
+        pages: doc.pages.map(({ dataUrl: _stored, ...page }) => page),
+        pageSize: doc.pageSize,
+        orientation: doc.orientation,
+      }),
     }),
     unmount() {
+      drafts.close();
       if (doc.pdfBlobUrl) {
         URL.revokeObjectURL(doc.pdfBlobUrl);
       }

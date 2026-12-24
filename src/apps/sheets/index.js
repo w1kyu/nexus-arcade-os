@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument, readUtf8 } from '../../ui/document.js';
+import { checkDocument, followFile, readUtf8 } from '../../ui/document.js';
 import { capturePointer, h, icon } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import { colToLetters, shiftFormula, parseRangeAddress, formatCellAddress } from './engine.js';
@@ -34,10 +34,14 @@ export const terminal = {
 export async function mount(container, ctx, args = {}) {
   const t = (key, fallback = '') => ctx.i18n.t(key) || fallback;
 
-  let model = new SpreadsheetModel();
+  function newModel(title = t('app.untitled')) {
+    const next = new SpreadsheetModel();
+    next.title = title;
+    next.sheets[0].name = ctx.i18n.t('sheet.name', { n: 1 });
+    return next;
+  }
+  let model = newModel();
   const sheetName = () => ctx.i18n.t('sheet.name', { n: model.sheets.length + 1 });
-  model.title = t('app.untitled');
-  model.sheets[0].name = ctx.i18n.t('sheet.name', { n: 1 });
   const dialog = /** @type {any} */ (ctx.dialog);
   const restored = args.restoredState;
   let currentFilePath = /** @type {string | null} */ (
@@ -46,26 +50,53 @@ export async function mount(container, ctx, args = {}) {
   /** The content without the open tab: what a save would change. */
   const content = () => JSON.stringify([model.title, model.sheets]);
 
-  if (restored?.dirty) model.loadJSON(JSON.parse(restored.doc));
-  else if (currentFilePath && ctx.fs) {
+  let savedContent = restored?.dirty ? '' : content();
+
+  const file = followFile(ctx, {
+    restored,
+    path: () => currentFilePath,
+    // Text in a cell or in the formula bar is not in the workbook yet.
+    isDirty: () => !!container.querySelector('input:focus') || content() !== savedContent,
+    askReplace: (name) => ctx.i18n.t('dialog.confirmChanged', { name }),
+    moved: (path) => {
+      currentFilePath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: () => {
+      savedContent = '';
+      ctx.window?.stateChanged();
+    },
+    reload: async (path) => {
+      await loadFile(path);
+      renderAll();
+    },
+  });
+
+  /** @param {string} path */
+  async function loadFile(path) {
+    const name = path.split('/').pop() ?? '';
     try {
-      const file = await /** @type {any} */ (ctx.fs).readFile(currentFilePath, { as: 'blob' });
+      const blob = await file.readBytes(path);
       // A CSV from Excel is often not UTF-8. The file itself stays as it is: a save writes an .nsheet.
-      const text = (await readUtf8(file)) ?? new TextDecoder('windows-1252').decode(await file.arrayBuffer());
+      const text = (await readUtf8(blob)) ?? new TextDecoder('windows-1252').decode(await blob.arrayBuffer());
       if (text.includes('\0')) throw new Error('Not a text file');
-      if (/\.[ct]sv$/i.test(currentFilePath)) {
-        model.title = currentFilePath.split('/').pop().slice(0, -4);
-        model.importCSV(model.activeSheetId, text);
-        model.undoStack = [];
-      } else if (checkDocument(text, 'sheets').trim()) model.loadJSON(JSON.parse(text));
+      const isTable = /\.[ct]sv$/i.test(path);
+      const next = newModel(isTable ? name.slice(0, -4) : undefined);
+      if (isTable) {
+        next.importCSV(next.activeSheetId, text);
+        next.undoStack = [];
+      } else if (checkDocument(text, 'sheets').trim()) next.loadJSON(JSON.parse(text));
+      model = next;
+      savedContent = content();
     } catch (e) {
       ctx.log.warn('Could not open the file', e);
-      void dialog.alert(ctx.i18n.t('dialog.openFailed', { name: currentFilePath.split('/').pop() }));
-      model = new SpreadsheetModel();
+      void dialog.alert(ctx.i18n.t('dialog.openFailed', { name }));
       currentFilePath = null;
     }
   }
-  let savedContent = restored?.dirty ? '' : content();
+
+  if (restored?.dirty) model.loadJSON(JSON.parse(restored.doc));
+  else if (currentFilePath && ctx.fs) await loadFile(currentFilePath);
 
   function commitEdits() {
     commitInlineEdit();
@@ -79,9 +110,11 @@ export async function mount(container, ctx, args = {}) {
       ? currentFilePath
       : await dialog.saveFile({ suggestedName: `${model.title}.nsheet` });
     if (!path) return;
-    const saving = content();
+    let saving;
     try {
-      await /** @type {any} */ (ctx.fs).writeFile(path, JSON.stringify(model.toJSON()));
+      if (!(await file.mayWrite(path))) return;
+      saving = content();
+      await file.write(path, JSON.stringify(model.toJSON()));
     } catch (error) {
       ctx.log.warn('Could not save the file', error);
       void dialog.alert(ctx.i18n.t('dialog.saveFailed', { name: path.split('/').pop() }));
@@ -89,6 +122,7 @@ export async function mount(container, ctx, args = {}) {
     }
     currentFilePath = path;
     savedContent = saving;
+    ctx.window?.stateChanged(); // the session forgets the unsaved copy
     ctx.notify({ title: ctx.i18n.t('file.saved') });
   }
 
@@ -984,6 +1018,7 @@ export async function mount(container, ctx, args = {}) {
       doc: JSON.stringify(model.toJSON()),
       path: currentFilePath,
       dirty: content() !== savedContent,
+      fileMark: file.mark(),
     }),
     unmount() {
       root.remove();

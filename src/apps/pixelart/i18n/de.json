@@ -62,6 +62,7 @@
   },
   "dialog": {
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
+    "confirmChanged": "„{name}“ wurde in einem anderen Fenster geändert. Diese Version ersetzen?",
     "deleteFrameConfirm": "Diesen Frame wirklich löschen?",
     "cannotDeleteLastFrame": "Der einzige Frame der Animation kann nicht gelöscht werden.",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",

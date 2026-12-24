@@ -62,6 +62,7 @@
   },
   "dialog": {
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
+    "confirmChanged": "“{name}” was changed in another window. Replace that version with yours?",
     "deleteFrameConfirm": "Delete this frame?",
     "cannotDeleteLastFrame": "You cannot delete the only frame in the animation.",
     "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed.",

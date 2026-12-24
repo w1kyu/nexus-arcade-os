@@ -6,6 +6,7 @@ import { InputManager } from '../../src/games/engine/input.js';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 import { runNumberMemory } from '../../src/apps/reaction/tests.js';
 import { createPixelDoc, serializePixelDoc } from '../../src/apps/pixelart/model.js';
+import { SpreadsheetModel } from '../../src/apps/sheets/model.js';
 import { SYNTH_PRESETS } from '../../src/apps/synth/presets.js';
 import { formatOf, htmlToText } from '../../src/apps/write/model.js';
 
@@ -246,10 +247,14 @@ describe('unsaved work', () => {
     ['nexus.present', 'a.npresent', '{"title": "Old", "source": "# Old"}'],
     ['nexus.whiteboard', 'a.nboard', '{"title": "Old", "elements": []}'],
     ['nexus.mindmap', 'a.nmap', '{"title": "Old", "root": {"id": "root", "text": "Old"}}'],
+    ['nexus.pixelart', 'a.npixel', serializePixelDoc(createPixelDoc('Old', 16, 16))],
+    ['nexus.sheets', 'a.nsheet', JSON.stringify(Object.assign(new SpreadsheetModel(), { title: 'Old' }).toJSON())],
   ];
   const pressSave = () =>
     document
-      .querySelector('.nx-write [contenteditable], .nx-present textarea, .nx-whiteboard, .nx-mindmap')
+      .querySelector(
+        '.nx-write [contenteditable], .nx-present textarea, .nx-whiteboard, .nx-mindmap, .nx-pixelart, .nx-sheets',
+      )
       ?.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
 
   it.each(files)('%s asks before a restored document replaces a newer file', async (appId, name, data) => {
@@ -274,12 +279,26 @@ describe('unsaved work', () => {
     win.stateChanged = vi.fn();
     pressSave();
     await vi.waitFor(() => expect(mounted.get(appId).saveState().dirty).toBe(false));
-    expect(await system.vfs.readText(path)).toContain('changed');
+    expect(await system.vfs.readText(path)).toMatch(/changed|fps[^,]*4/);
     expect(dialog.confirm).not.toHaveBeenCalled();
     expect(win.stateChanged).toHaveBeenCalled(); // or a reload brings the unsaved copy back
   });
 
-  it.each(files)('%s still knows its file after another one could not be opened', async (appId, name, data) => {
+  it.each(files)('%s follows its file', async (appId, name, data) => {
+    let path = await openFile(appId, name, data);
+    const shown = () => JSON.stringify(mounted.get(appId).saveState());
+    await vi.waitFor(() => expect(shown()).toContain('Old'));
+    await system.vfs.writeFile(path, data.replaceAll('Old', 'New')); // another window saves
+    await vi.waitFor(() => expect(shown()).toContain('New'));
+    await system.vfs.move(path, (path = `${dir}/b-${name}`));
+    expect(mounted.get(appId).saveState().path).toBe(path);
+    expect(mounted.get(appId).saveState().dirty).toBe(false);
+    await system.vfs.trash(path);
+    expect(mounted.get(appId).saveState().dirty).toBe(true); // the document is in no file now
+  });
+
+  const withOpen = files.filter(([appId]) => appId !== 'nexus.sheets'); // opens files only from Files
+  it.each(withOpen)('%s still knows its file after another one could not be opened', async (appId, name, data) => {
     const path = await openFile(appId, name, data);
     await vi.waitFor(() => expect(JSON.stringify(mounted.get(appId).saveState())).toContain('Old'));
     await system.vfs.writeFile(`${dir}/damaged-${name}`, '{');

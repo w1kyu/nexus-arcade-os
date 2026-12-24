@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument } from '../../ui/document.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import { resolvePath } from '../../ui/paths.js';
@@ -118,14 +118,27 @@ export async function mount(container, ctx, args) {
   function updateStatus() {
     statusLabel.textContent = isDirty ? '●' : '';
     statusLabel.title = isDirty ? t('common.unsaved') : t('common.saved');
+    // The session keeps the unsaved work for the next start, and forgets it after a save.
+    ctx.window?.stateChanged();
   }
 
   function markDirty() {
     isDirty = true;
     updateStatus();
-    // The session keeps the unsaved work for the next start.
-    ctx.window?.stateChanged();
   }
+
+  const file = followFile(ctx, {
+    restored,
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    askReplace: (name) => t('dialog.confirmChanged', { name }),
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: markDirty,
+    reload: (path) => loadFile(path),
+  });
 
   /** Asks before unsaved changes are lost. */
   const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
@@ -963,9 +976,10 @@ export async function mount(container, ctx, args) {
   async function saveFile() {
     const path = currentPath ?? (await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'untitled'}.npixel` }));
     if (!path) return;
-    isDirty = false; // a change during the save sets it again
     try {
-      await fs.writeFile(path, serializePixelDoc(doc));
+      if (!(await file.mayWrite(path))) return;
+      isDirty = false; // a change during the save sets it again
+      await file.write(path, serializePixelDoc(doc));
     } catch (error) {
       ctx.log.warn('Could not save the file', error);
       isDirty = true;
@@ -980,7 +994,7 @@ export async function mount(container, ctx, args) {
 
   async function loadFile(filePath) {
     try {
-      const content = await fs.readText(filePath);
+      const content = await file.read(filePath);
       doc = parsePixelDoc(checkDocument(content, 'frames'));
       undoStack.length = redoStack.length = 0; // they belong to the document before
       currentPath = filePath;
@@ -1067,7 +1081,7 @@ export async function mount(container, ctx, args) {
 
   return {
     canClose: mayDiscard,
-    saveState: () => ({ doc: serializePixelDoc(doc), path: currentPath, dirty: isDirty }),
+    saveState: () => ({ doc: serializePixelDoc(doc), path: currentPath, dirty: isDirty, fileMark: file.mark() }),
     unmount() {
       stopPlayback();
     },

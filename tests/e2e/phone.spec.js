@@ -6,7 +6,8 @@ import { startNexus } from '../helpers/nexus.js';
 /** @typedef {import('@playwright/test').Page} Page */
 
 test.skip(({ isMobile }) => !isMobile, 'phone layout');
-test.use({ actionTimeout: 6000 });
+// Without the service worker: its notice "ready to work offline" comes at any time and covers controls for 6 s.
+test.use({ actionTimeout: 6000, serviceWorkers: 'block' });
 
 /** Opens an app through the launcher and returns its window. */
 async function openApp(/** @type {Page} */ page, /** @type {string} */ id) {

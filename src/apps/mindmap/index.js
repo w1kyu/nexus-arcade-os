@@ -58,10 +58,12 @@ export async function mount(container, ctx, args) {
 
   // Viewport pan/zoom
   const viewportState = {
-    x: 100,
-    y: 300,
+    x: 0,
+    y: 0,
     zoom: 1,
   };
+  /** @type {{ w: number, h: number } | null} the size at the last draw; null: the map was never on the screen */
+  let lastSize = null;
 
   let isPanning = false;
   let startX = 0;
@@ -346,6 +348,12 @@ export async function mount(container, ctx, args) {
     canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
+    const before = lastSize;
+    lastSize = { w, h };
+    if (!before) return fitAllContent(1);
+    // What was in the middle stays in the middle.
+    viewportState.x += (w - before.w) / 2;
+    viewportState.y += (h - before.h) / 2;
     render();
   }
 
@@ -369,7 +377,7 @@ export async function mount(container, ctx, args) {
     render();
   }
 
-  function fitAllContent() {
+  function fitAllContent(maxZoom = 1.5) {
     const layout = computeLayout(mapData.root, mapData.layout);
     /** @type {import('./model.js').LayoutNode[]} */
     const all = [];
@@ -392,10 +400,10 @@ export async function mount(container, ctx, args) {
 
     const w = maxX - minX;
     const h = maxY - minY;
-    const padding = 80;
+    const padding = Math.min(80, viewport.clientWidth / 10);
     const vw = viewport.clientWidth - padding * 2;
     const vh = viewport.clientHeight - padding * 2;
-    const scale = Math.max(0.2, Math.min(1.5, Math.min(vw / w, vh / h)));
+    const scale = Math.max(0.2, Math.min(maxZoom, vw / w, vh / h));
 
     viewportState.zoom = scale;
     viewportState.x = (viewport.clientWidth - w * scale) / 2 - minX * scale;

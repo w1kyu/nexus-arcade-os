@@ -716,6 +716,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Neon Glide: the game waits for your first key or tap and says so. Before, the glider fell at once, before you could look.
 - Synth: the sliders stay in their boxes, and the piano keys are white and black with readable names in each theme.
 - Profile: a small window shows the level and the tabs completely. Before, it scrolled sideways.
+- Mind Map: the map is in the middle when you open it and stays there when the window changes its size. Before, it was at the edge or outside.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

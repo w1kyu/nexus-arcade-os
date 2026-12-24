@@ -211,6 +211,34 @@ test('Profile: a small window does not scroll sideways', async ({ page }) => {
   await noSidewaysScroll(win.locator('.nx-profile-app'));
 });
 
+test('Mind Map: the map is in the middle of the window, also after a resize', async ({ page }) => {
+  await start(page);
+  const win = await open(page, 'mindmap');
+  /** How far the middle of the bright pixels (the nodes) is from the middle of the canvas, as a part of its width. */
+  const offCentre = () =>
+    win.locator('canvas').evaluate((node) => {
+      const canvas = /** @type {HTMLCanvasElement} */ (node);
+      const { width, height } = canvas;
+      const { data } = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(
+        0,
+        0,
+        width,
+        height,
+      );
+      let [min, max] = [width, 0];
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] + data[i + 1] + data[i + 2] < 330) continue;
+        const x = (i / 4) % width;
+        min = Math.min(min, x);
+        max = Math.max(max, x);
+      }
+      return Math.abs((min + max) / 2 / width - 0.5);
+    });
+  await expect.poll(offCentre).toBeLessThan(0.05);
+  await win.locator('[data-action="maximize"]').click();
+  await expect.poll(offCentre).toBeLessThan(0.05);
+});
+
 test('Checkers and Connect Four: the whole board is in the window, with its right shape', async ({ page }) => {
   await start(page);
   for (const [folder, board, shape] of /** @type {[string, string, number][]} */ ([

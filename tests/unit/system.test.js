@@ -313,6 +313,40 @@ describe('the test app', () => {
     expect(await system.kv('system:profile-meta').get('isDemo')).toBeUndefined();
   });
 
+  it('saves nothing of the old data after a restore that replaces everything', async () => {
+    const { system } = await boot();
+    const { backup } = system.systemApi('nexus.settings');
+    await system.kv('t').set('who', 'backup');
+    const { blob } = await system.backup.export();
+    await system.kv('t').set('who', 'old');
+
+    // A restore that fails lets the writes go on.
+    const failed = expect(backup.restore(new Blob(['x']), { mode: 'replace' })).rejects.toThrow();
+    const during = system.kv('t').set('during', 1);
+    await failed;
+    await during;
+    expect(await system.kv('t').get('during')).toBe(1);
+
+    await backup.restore(blob, { mode: 'replace' });
+    const late = vi.fn();
+    void system.kv('t').set('who', 'old').then(late);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await system.kv('t').get('who')).toBe('backup');
+    expect(late).not.toHaveBeenCalled();
+    expect(await system.kv('nexus.settings').get('restored')).toMatchObject({ skipped: 0 });
+  });
+
+  it('does not restore while another tab has the profile open', async () => {
+    const { system } = await boot();
+    const { blob } = await system.backup.export();
+    await system.kv('t').set('who', 'here');
+    const lock = { name: `nexus-scheduler:${profileDbName(system.profile.id)}` };
+    vi.stubGlobal('navigator', { locks: { query: async () => ({ held: [lock], pending: [lock] }) } });
+    const restore = system.systemApi('nexus.settings').backup.restore(blob, { mode: 'replace' });
+    await expect(restore.finally(() => vi.unstubAllGlobals())).rejects.toMatchObject({ name: 'OtherTabError' });
+    expect(await system.kv('t').get('who')).toBe('here');
+  });
+
   it('opens data from a newer version read-only, with a notice', async () => {
     const engine = createIdbEngine();
     const first = await boot({ engine });

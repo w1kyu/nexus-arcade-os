@@ -26,6 +26,7 @@ import { createKeyValue, KV_STORE_SCHEMA } from '../services/storage/collections
 import { META_STORE_SCHEMA } from '../services/storage/migrations.js';
 import { requestPersistence } from '../services/storage/persist.js';
 import { QUARANTINE_STORE_SCHEMA } from '../services/storage/quarantine.js';
+import { withHold } from '../services/storage/hold.js';
 import { storageBreakdown, withQuotaReporting } from '../services/storage/quota.js';
 import { selectEngine, withTimeout } from '../services/storage/select.js';
 import { isQuotaError } from '../services/storage/types.js';
@@ -284,7 +285,8 @@ async function openProfile(options, k, profile) {
       onClose,
     },
   );
-  const db = withQuotaReporting(rawDb, ({ store }) => {
+  const { db: heldDb, hold: holdWrites } = withHold(rawDb);
+  const db = withQuotaReporting(heldDb, ({ store }) => {
     bus.emit('storage:quota-exceeded', { store });
     if (Date.now() - quotaNotifiedAt < 10_000) return;
     quotaNotifiedAt = Date.now();
@@ -447,6 +449,8 @@ async function openProfile(options, k, profile) {
     notifications.notify({ title: i18n.t('system', 'achievements.levelUp', { level }), silent: true }).catch(() => {});
   });
 
+  /** Web Lock that every tab of this profile holds or waits for. */
+  const tabLock = `nexus-scheduler:${profileDbName(profile.id)}`;
   const scheduler = createScheduler({
     db,
     bus,
@@ -460,7 +464,7 @@ async function openProfile(options, k, profile) {
       },
     },
     // One leader per profile: a tab only knows the jobs of its own.
-    whenLeader: options.whenLeader ?? webLocksLeader(`nexus-scheduler:${profileDbName(profile.id)}`),
+    whenLeader: options.whenLeader ?? webLocksLeader(tabLock),
   });
   const network = createNetworkLog({ bus });
   const ai = createAi({
@@ -803,6 +807,8 @@ async function openProfile(options, k, profile) {
     systemText: (key, vars) => i18n.t('system', key, vars),
     admin: {
       db: rawDb,
+      holdWrites,
+      tabLock,
       registry,
       vfs,
       backup,

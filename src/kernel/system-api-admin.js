@@ -13,6 +13,8 @@ import { liveWorkers } from './workers.js';
 /**
  * @typedef {object} AdminDeps
  * @property {import('../services/storage/types.js').Database} db
+ * @property {() => () => void} holdWrites   holds the writes of this page back; returns the release
+ * @property {string} tabLock                 Web Lock that every tab of this profile holds or waits for
  * @property {import('./registry.js').Registry} registry
  * @property {import('../services/vfs/vfs.js').Vfs} vfs
  * @property {import('../services/backup/backup.js').Backup} backup
@@ -40,6 +42,10 @@ import { liveWorkers } from './workers.js';
 
 /** Store name → owning app id ('app:<id>/<collection>'), or null for system stores. @param {string} store */
 const appOfStore = (store) => (store.startsWith('app:') ? store.slice(4, store.indexOf('/')) : null);
+
+class OtherTabError extends Error {
+  name = 'OtherTabError';
+}
 
 /** @param {AdminDeps} deps */
 export function createAdminApi(deps) {
@@ -148,11 +154,29 @@ export function createAdminApi(deps) {
     /** @param {Blob} file @param {string} [password] */
     inspectMerge: (file, password) => backup.inspectMerge(file, password),
     /**
-     * Restores a backup; the page must reload afterwards (migrations run on boot).
+     * Restores a backup; the page must reload afterwards (migrations run on boot, and after a 'replace'
+     * no write of this page is saved any more).
      * @param {Blob} file
      * @param {{ mode: 'replace' | 'merge', password?: string, conflictStrategy?: 'keep' | 'overwrite' }} options
      */
-    restore: (file, options) => backup.restore(file, options),
+    async restore(file, options) {
+      // Another tab would write its old data over the restored data, and lose its unsaved text.
+      // shortcut: a tab opened during the restore is not seen, hold a lock of its own if that ever matters.
+      const locks = await globalThis.navigator?.locks?.query();
+      const tabs = [...(locks?.held ?? []), ...(locks?.pending ?? [])].filter((l) => l.name === deps.tabLock);
+      if (tabs.length > 1) throw new OtherTabError('This profile is open in another tab');
+      // A merge keeps what is saved here meanwhile, a replace must not.
+      const release = options.mode === 'replace' ? deps.holdWrites() : () => {};
+      try {
+        const result = await backup.restore(file, options);
+        const value = { at: Date.now(), skipped: result.skipped };
+        await db.put('kv', { scope: 'nexus.settings', key: 'restored', value }); // Settings shows it after the reload
+        return result;
+      } catch (error) {
+        release();
+        throw error;
+      }
+    },
     /** @returns {Promise<number | null>} when the last backup was made here */
     lastBackupAt: async () => /** @type {number | null} */ ((await deps.backupState.get('lastAt')) ?? null),
     syncFolder,

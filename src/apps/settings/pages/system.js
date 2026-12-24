@@ -200,12 +200,11 @@ export const backup = {
             )
               return;
             try {
-              const result = await sysBackup.restore(file, {
+              await sysBackup.restore(file, {
                 mode: /** @type {'replace' | 'merge'} */ (mode.value),
                 password: pass,
                 conflictStrategy: /** @type {'keep' | 'overwrite'} */ (strategy.value),
               });
-              await ctx.storage.kv.set('restored', { at: Date.now(), skipped: result.skipped });
               // Migrations and every service start fresh with the restored data.
               location.reload();
             } catch (e) {

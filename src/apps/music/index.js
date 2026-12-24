@@ -106,9 +106,16 @@ export async function mount(hostElement, ctx, args = {}) {
     // The library itself is not stored: /Music in the VFS is the source, read at every start.
     const savedPlaylists = await ctx.storage.kv.get('playlists');
     if (savedPlaylists) playlists = { ...playlists, ...savedPlaylists };
+    const sound = await ctx.storage.kv.get('sound');
+    if (sound) {
+      engine.setVolume(sound.volume);
+      engine.setEqualizer(sound.eqGains);
+    }
   } catch {
     /* storage not available or empty */
   }
+
+  const saveSound = () => void ctx.storage.kv.set('sound', { volume: engine.volume, eqGains: engine.eqGains });
 
   const container = h('div', { class: 'nx-music' });
 
@@ -545,7 +552,7 @@ export async function mount(hostElement, ctx, args = {}) {
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
-    input.accept = 'audio/*,.mp3,.ogg,.opus,.flac,.wav,.m4a';
+    input.accept = 'audio/*,.mp3,.ogg,.oga,.opus,.flac,.wav,.m4a,.aac';
     input.onchange = async () => {
       const files = input.files;
       if (!files || files.length === 0) return;
@@ -896,6 +903,7 @@ export async function mount(hostElement, ctx, args = {}) {
         onchange: (e) => {
           const p = /** @type {HTMLSelectElement} */ (e.target).value;
           engine.applyEqualizerPreset(p);
+          saveSound();
           renderContent();
         },
       },
@@ -929,6 +937,7 @@ export async function mount(hostElement, ctx, args = {}) {
           showPreset();
           gainLabel.textContent = `${val > 0 ? '+' : ''}${val}dB`;
         },
+        onchange: saveSound,
       });
 
       const freqText = freq >= 1000 ? `${freq / 1000}k` : `${freq}`;
@@ -1042,6 +1051,7 @@ export async function mount(hostElement, ctx, args = {}) {
   btnTimer.onclick = () => openSleepTimerDialog();
 
   volumeSlider.oninput = (e) => engine.setVolume(parseFloat(/** @type {HTMLInputElement} */ (e.target).value));
+  volumeSlider.onchange = saveSound;
 
   progressBar.oninput = (e) => {
     const pct = parseFloat(/** @type {HTMLInputElement} */ (e.target).value) / 100;

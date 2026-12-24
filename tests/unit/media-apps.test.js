@@ -412,6 +412,30 @@ describe('Music', () => {
     await vi.waitFor(async () => expect(await saved()).toMatchObject({ neu: [], third: ['/x.mp3'] }));
   });
 
+  it('keeps the volume and the equalizer after a restart', async () => {
+    const { getSharedAudioEngine } = await import('../../src/apps/music/player.js');
+    const engine = getSharedAudioEngine();
+    await launch('nexus.music');
+    const change = (/** @type {any} */ input, /** @type {string} */ value) => {
+      input.value = value;
+      for (const type of ['input', 'change']) input.dispatchEvent(new Event(type));
+    };
+    change(await find('.nx-music input[aria-label="Volume"]'), '0.3');
+    (await find('.nx-music-nav-item', 'Equalizer')).click();
+    change(await find('.nx-music-eq-gain[aria-label="32 Hz"]'), '7');
+    const kv = system.kv('nexus.music');
+    await vi.waitFor(async () => expect((await kv.get('sound'))?.eqGains[0]).toBe(7));
+
+    for (const { id } of system.lifecycle.list()) await system.lifecycle.close(id, { force: true });
+    mounted.clear();
+    engine.setVolume(0.8); // a reload makes a new player
+    engine.applyEqualizerPreset('flat');
+    await launch('nexus.music');
+    expect((await find('.nx-music input[aria-label="Volume"]')).value).toBe('0.3');
+    expect([engine.volume, engine.eqGains[0]]).toEqual([0.3, 7]);
+    engine.applyEqualizerPreset('flat');
+  });
+
   it('the built-in favorites cannot be deleted', async () => {
     await launch('nexus.music');
     (await find('.nx-music-nav-item', 'Favorites')).click();
@@ -462,7 +486,9 @@ describe('Music', () => {
         createAnalyser = node;
       },
     );
+    engine.setVolume(0.5);
     engine._initWebAudio();
+    expect([engine.audioEl?.volume, engine.gainNode?.gain.value]).toEqual([1, 0.5]); // not 0.5 × 0.5
     expect(engine.eqFilters.map((f) => f.gain.value)).toEqual([4, 3, 1, -1, -2, -1, 2, 3, 4, 4]);
   });
 });
@@ -489,11 +515,48 @@ describe('Video', () => {
     return cue.style.display === 'none' ? '' : cue.textContent;
   };
 
+  it('an imported video is still there after a restart; other files get a message', async () => {
+    await launch('nexus.video');
+    dialog.alert = vi.fn(async () => {});
+    await choose(
+      await find('.nx-video button[title="Open local video file"]'),
+      new File(['x'], 'Film.mkv'),
+      new File(['x'], 'a.txt'),
+    );
+    expect(dialog.alert.mock.calls).toEqual([[expect.stringContaining('a.txt')]]);
+    await find('.nx-video-playlist-item', 'Film.mkv');
+
+    for (const { id } of system.lifecycle.list()) await system.lifecycle.close(id, { force: true });
+    mounted.clear();
+    await launch('nexus.video');
+    await find('.nx-video-playlist-item', 'Film.mkv');
+  });
+
+  it('plays an imported video that cannot be saved, and says so', async () => {
+    vi.spyOn(system.vfs, 'writeFile').mockRejectedValue(new Error('no space'));
+    await launch('nexus.video');
+    dialog.alert = vi.fn(async () => {});
+    await choose(await find('.nx-video button[title="Open local video file"]'), new File(['x'], 'Film.mp4'));
+    expect(dialog.alert).toHaveBeenCalledWith(expect.stringContaining('Film.mp4'));
+    await find('.nx-video-playlist-item', 'Film.mp4');
+  });
+
   it('Play asks for a video when there is none', async () => {
     await launch('nexus.video');
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockReturnValue();
     (await find('.nx-video button[aria-label="Play or pause"]')).click();
     expect(click).toHaveBeenCalled();
+  });
+
+  it('lists the other videos when one cannot be read', async () => {
+    for (const name of ['a.webm', 'b.webm'])
+      await system.vfs.writeFile(`${home}/Videos/${name}`, new Blob(['x']), { createParents: true });
+    const readFile = system.vfs.readFile.bind(system.vfs);
+    vi.spyOn(system.vfs, 'readFile').mockImplementation((path, ...rest) =>
+      path.endsWith('a.webm') ? Promise.reject(new Error('damaged')) : readFile(path, ...rest),
+    );
+    await launch('nexus.video');
+    await find('.nx-video-playlist-item', 'b.webm');
   });
 
   it('keeps the positions that another window stored', async () => {

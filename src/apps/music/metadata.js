@@ -42,6 +42,19 @@ function decodeText(bytes, encoding = 'utf-8') {
 /** ID3v2 text encodings. */
 const ID3_ENCODINGS = ['iso-8859-1', 'utf-16', 'utf-16be', 'utf-8'];
 
+/** The frames of ID3v2.2, which has names of three letters. @type {Record<string, string>} */
+const ID3V22_FRAMES = {
+  TT2: 'TIT2',
+  TP1: 'TPE1',
+  TP2: 'TPE2',
+  TAL: 'TALB',
+  TYE: 'TYER',
+  TCO: 'TCON',
+  TRK: 'TRCK',
+  ULT: 'USLT',
+  PIC: 'APIC',
+};
+
 /**
  * Parses ID3v2 metadata from an ArrayBuffer.
  * @param {DataView} view
@@ -54,7 +67,7 @@ function parseID3v2(view) {
     return null;
   }
 
-  const majorVersion = view.getUint8(3); // 3 for ID3v2.3, 4 for ID3v2.4
+  const majorVersion = view.getUint8(3); // 2 for ID3v2.2, 3 for ID3v2.3, 4 for ID3v2.4
   const flags = view.getUint8(5);
   // Synchsafe integer size (7 bits per byte)
   const size =
@@ -63,18 +76,24 @@ function parseID3v2(view) {
     ((view.getUint8(8) & 0x7f) << 7) |
     (view.getUint8(9) & 0x7f);
 
-  const tagEnd = Math.min(view.byteLength, 10 + size);
+  let tagEnd = Math.min(view.byteLength, 10 + size);
+  if (flags & 0x80 && majorVersion < 4) {
+    // Unsynchronised tag: a 0 was put after every 0xFF, also in the cover.
+    const tag = new Uint8Array(view.buffer, view.byteOffset, tagEnd);
+    view = new DataView(tag.filter((byte, i) => i < 10 || byte || tag[i - 1] !== 0xff).buffer);
+    tagEnd = view.byteLength;
+  }
   let offset = 10;
 
-  // Extended header flag (bit 6)
-  if (flags & 0x40 && offset + 4 <= tagEnd) {
+  // Extended header flag (bit 6); in ID3v2.2 it has another meaning
+  if (flags & 0x40 && majorVersion > 2 && offset + 4 <= tagEnd) {
     const extSize =
       majorVersion === 4
         ? ((view.getUint8(offset) & 0x7f) << 21) |
           ((view.getUint8(offset + 1) & 0x7f) << 14) |
           ((view.getUint8(offset + 2) & 0x7f) << 7) |
           (view.getUint8(offset + 3) & 0x7f)
-        : view.getUint32(offset);
+        : 4 + view.getUint32(offset); // ID3v2.3 does not count the size itself
     offset += extSize;
   }
 
@@ -82,22 +101,26 @@ function parseID3v2(view) {
   const meta = {};
   let albumArtist = '';
 
-  while (offset + 10 <= tagEnd) {
-    // Read 4-character Frame ID
-    const frameIdBytes = new Uint8Array(view.buffer, view.byteOffset + offset, 4);
-    const frameId = String.fromCharCode(...frameIdBytes);
+  const idLength = majorVersion === 2 ? 3 : 4;
+  const headerLength = majorVersion === 2 ? 6 : 10;
+  while (offset + headerLength <= tagEnd) {
+    const frameIdBytes = new Uint8Array(view.buffer, view.byteOffset + offset, idLength);
+    const id = String.fromCharCode(...frameIdBytes);
+    const frameId = majorVersion === 2 ? (ID3V22_FRAMES[id] ?? '') : id;
     // If we hit padding (0s), stop
     if (frameIdBytes[0] === 0) break;
 
     const frameSize =
-      majorVersion === 4
-        ? ((view.getUint8(offset + 4) & 0x7f) << 21) |
-          ((view.getUint8(offset + 5) & 0x7f) << 14) |
-          ((view.getUint8(offset + 6) & 0x7f) << 7) |
-          (view.getUint8(offset + 7) & 0x7f)
-        : view.getUint32(offset + 4);
+      majorVersion === 2
+        ? (view.getUint16(offset + 3) << 8) | view.getUint8(offset + 5)
+        : majorVersion === 4
+          ? ((view.getUint8(offset + 4) & 0x7f) << 21) |
+            ((view.getUint8(offset + 5) & 0x7f) << 14) |
+            ((view.getUint8(offset + 6) & 0x7f) << 7) |
+            (view.getUint8(offset + 7) & 0x7f)
+          : view.getUint32(offset + 4);
 
-    offset += 10;
+    offset += headerLength;
     if (frameSize <= 0 || offset + frameSize > tagEnd) break;
 
     const frameBytes = new Uint8Array(view.buffer, view.byteOffset + offset, frameSize);
@@ -132,13 +155,18 @@ function parseID3v2(view) {
       try {
         const encodingByte = frameBytes[0];
         let p = 1;
-        // MIME type is latin1 terminated by 0
+        // MIME type is latin1 terminated by 0; ID3v2.2 has three letters such as JPG
         let mime = '';
-        while (p < frameBytes.length && frameBytes[p] !== 0) {
-          mime += String.fromCharCode(frameBytes[p]);
-          p++;
+        if (majorVersion === 2) {
+          mime = String.fromCharCode(...frameBytes.subarray(1, 4)) === 'PNG' ? 'image/png' : 'image/jpeg';
+          p = 4;
+        } else {
+          while (p < frameBytes.length && frameBytes[p] !== 0) {
+            mime += String.fromCharCode(frameBytes[p]);
+            p++;
+          }
+          p++; // skip null
         }
-        p++; // skip null
         p++; // skip picture type byte
         // Description terminated by null (1 byte or 2 for utf16)
         if (encodingByte === 1 || encodingByte === 2) {

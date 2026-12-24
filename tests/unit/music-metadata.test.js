@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   parseAudioMetadata,
   parseFromFilename,
@@ -123,6 +123,59 @@ describe('Audio Metadata Parser', () => {
       'x.mp3',
     );
     expect([two.artist, two.lyrics]).toEqual(['Various', 'Öl']);
+  });
+
+  describe('older ID3v2 tags', () => {
+    const latin = (/** @type {string} */ text) => [...text].map((c) => c.charCodeAt(0));
+    const tag = (/** @type {number} */ version, /** @type {number} */ flags, /** @type {number[]} */ data) =>
+      new Uint8Array([...latin('ID3'), version, 0, flags, 0, 0, data.length >> 7, data.length & 0x7f, ...data]).buffer;
+    const v22 = (/** @type {string} */ id, /** @type {number[]} */ body) => [...latin(id), 0, 0, body.length, ...body];
+    const v23 = (/** @type {string} */ id, /** @type {number[]} */ body) =>
+      [...latin(id), 0, 0, 0, body.length, 0, 0, ...body]; // prettier-ignore
+    const covers = () => {
+      /** @type {Blob[]} */
+      const blobs = [];
+      vi.stubGlobal('URL', { createObjectURL: (/** @type {Blob} */ blob) => `blob:${blobs.push(blob)}` });
+      return blobs;
+    };
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('reads ID3v2.2 with its cover', async () => {
+      const [blobs, frames] = [
+        covers(),
+        [
+          ...v22('TT2', [0, ...latin('Blau')]),
+          ...v22('TP1', [0, ...latin('Ärzte')]),
+          ...v22('TAL', [0, ...latin('Alt')]),
+          ...v22('TYE', [0, ...latin('2003')]),
+          ...v22('TRK', [0, ...latin('4/12')]),
+          ...v22('COM', [0, ...latin('engx'), 0, ...latin('y')]), // unknown here
+          ...v22('PIC', [0, ...latin('PNG'), 3, 0, 9, 8, 7]),
+        ],
+      ];
+      const meta = await parseAudioMetadata(tag(2, 0, frames), 'x.mp3');
+      expect(meta).toMatchObject({
+        title: 'Blau',
+        artist: 'Ärzte',
+        album: 'Alt',
+        year: '2003',
+        track: 4,
+        trackTotal: 12,
+      });
+      expect(blobs.map((blob) => [blob.type, blob.size])).toEqual([['image/png', 3]]);
+    });
+
+    it('reads the frames after an extended header and after a cover with 0xFF bytes', async () => {
+      const blobs = covers();
+      const extended = [0, 0, 0, 6, 0, 0, 0, 0, 0, 0];
+      expect(await parseAudioMetadata(tag(3, 0x40, [...extended, ...v23('TIT2', [0, 65])]), 'x.mp3')).toMatchObject({
+        title: 'A',
+      });
+      const cover = v23('APIC', [0, ...latin('image/jpeg'), 0, 3, 0, 0xff, 0xd8, 0xff, 0]);
+      const stored = [...cover.slice(0, -1), 0, 0, ...v23('TIT2', [0, 66])]; // FF 00 is written as FF 00 00
+      expect(await parseAudioMetadata(tag(3, 0x80, stored), 'x.mp3')).toMatchObject({ title: 'B' });
+      expect([...new Uint8Array(await blobs[0].arrayBuffer())]).toEqual([0xff, 0xd8, 0xff, 0]);
+    });
   });
 
   it('a hyphen inside a word does not divide the file name', () => {

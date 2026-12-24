@@ -497,6 +497,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   counted. Half a range such as `A1:B` is an error, and a text such as `#1` is none.
 - Sheets: a new sheet name also goes into the formulas that use the sheet. A formula on a deleted sheet shows `#REF!`,
   where SUM showed 0.
+- Music: the tags and covers of old MP3 files (ID3v2.2) are read, also tags with an extended header or with protected
+  0xFF bytes. Before, such songs showed only their file name.
+- Music: volume and equalizer stay after a reload. A volume set before the first song no longer counts twice.
+- Files: `.opus`, `.aac`, `.m4v`, `.ogv` and `.mkv` have their file type.
+- Video: imported videos go into the Videos folder and are there again after a reload. Before, they were gone. The
+  Picture-in-Picture button is hidden in browsers that do not have it.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

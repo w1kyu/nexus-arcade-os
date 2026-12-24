@@ -133,6 +133,7 @@ export class AudioEngine {
       // Output to destination
       this.analyserNode.connect(this.audioCtx.destination);
       this.webAudioInitialized = true;
+      this.audioEl.volume = 1; // the gain node sets the volume now: with both it would count twice
     } catch {
       // Audio element plays through default audio output if WebAudio fails
     }

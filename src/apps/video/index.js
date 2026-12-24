@@ -6,6 +6,9 @@ import { resolvePath } from '../../ui/paths.js';
 import './styles.css';
 import { parseSubtitles } from './subtitles.js';
 
+/** The files of the Videos folder that are videos. */
+const VIDEO_FILE = /\.(mp4|m4v|webm|ogv|mkv|mov)$/i;
+
 function formatVideoTime(sec) {
   if (isNaN(sec) || sec < 0) return '0:00';
   const h = Math.floor(sec / 3600);
@@ -325,7 +328,7 @@ export async function mount(hostElement, ctx, args = {}) {
     filterSelect,
     btnSubtitles,
     btnScreenshot,
-    btnPip,
+    document.pictureInPictureEnabled ? btnPip : null, // Firefox has no such function for pages
     btnFullscreen,
     btnPlaylistToggle,
   );
@@ -606,22 +609,37 @@ export async function mount(hostElement, ctx, args = {}) {
     input.click();
   }
 
-  // Import local video
+  // Import local videos: they go into the Videos folder, the source of the playlist at the next start.
   function importVideoFile() {
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
-    input.accept = 'video/*,.mp4,.webm,.ogv,.mkv,.mov';
-    input.onchange = () => {
+    input.accept = 'video/*,.mp4,.m4v,.webm,.ogv,.mkv,.mov';
+    input.onchange = async () => {
       const files = input.files;
       if (!files || files.length === 0) return;
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        const url = URL.createObjectURL(file);
+        if (!VIDEO_FILE.test(file.name)) {
+          void ctx.dialog.alert(ctx.i18n.t('dialog.openFailed', { name: file.name }));
+          continue;
+        }
+        /** @type {string | undefined} */
+        let path;
+        try {
+          // Another video may have the same name.
+          path = await ctx.fs.uniquePath(`${ctx.fs.home}/Videos/${file.name}`);
+          await ctx.fs.writeFile(path, file, { createParents: true });
+        } catch (error) {
+          path = undefined; // it still plays until the window closes
+          ctx.log.warn('Could not save the video', error);
+          void ctx.dialog.alert(ctx.i18n.t('dialog.saveFailed', { name: file.name }));
+        }
         playlist.push({
-          id: `vid-${Date.now()}-${i}`,
-          name: file.name,
-          url,
+          id: path ?? `vid-${Date.now()}-${i}`,
+          name: path?.split('/').pop() ?? file.name,
+          url: URL.createObjectURL(file),
+          path,
           blob: file,
         });
       }
@@ -659,9 +677,10 @@ export async function mount(hostElement, ctx, args = {}) {
     try {
       const entries = await ctx.fs.list(`${ctx.fs.home}/Videos`);
       for (const entry of entries) {
-        if (entry.type === 'file' && /\.(mp4|webm|ogv|mov)$/i.test(entry.name)) {
+        if (entry.type === 'file' && VIDEO_FILE.test(entry.name)) {
           const path = entry.path;
-          const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
+          const blob = await ctx.fs.readFile(path, { as: 'blob' }).catch(() => null);
+          if (!blob) continue; // a damaged file does not hide the others
           playlist.push({
             id: path,
             name: entry.name,

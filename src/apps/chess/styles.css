@@ -219,7 +219,7 @@
   color: var(--text-1);
 }
 
-.nx-chess-move.active {
+.nx-chess-move[aria-pressed='true'] {
   background: color-mix(in srgb, var(--accent) 13%, transparent);
   color: var(--accent);
   font-weight: 700;

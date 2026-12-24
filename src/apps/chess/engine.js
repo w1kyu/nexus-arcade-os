@@ -92,17 +92,21 @@ export class Position {
           continue;
         }
         const type = PIECE_LETTERS.indexOf(ch.toUpperCase());
-        if (type < 1 || file > 7) throw new Error('Invalid FEN: bad piece placement');
+        if (type < 1 || file > 7 || (type === PAWN && (i === 0 || i === 7)))
+          throw new Error('Invalid FEN: bad piece placement');
         const color = ch === ch.toUpperCase() ? WHITE : BLACK;
         const sq = (7 - i) * 16 + file;
         this.board[sq] = type | (color << 3);
+        if (type === KING && this.kings[color] >= 0) throw new Error('Invalid FEN: more than one king of a color');
         if (type === KING) this.kings[color] = sq;
         file++;
       }
       if (file !== 8) throw new Error('Invalid FEN: bad rank length');
     });
     if (this.kings[0] < 0 || this.kings[1] < 0) throw new Error('Invalid FEN: both kings are required');
+    if (parts[1] !== 'w' && parts[1] !== 'b') throw new Error('Invalid FEN: w or b must be to move');
     this.turn = parts[1] === 'b' ? BLACK : WHITE;
+    if (this.inCheck(this.turn ^ 1)) throw new Error('Invalid FEN: the side to move could capture the king');
     this.castling = 0;
     for (const ch of parts[2] ?? '-') {
       const bit = { K: 1, Q: 2, k: 4, q: 8 }[ch];
@@ -481,8 +485,10 @@ export class Position {
 export class Game {
   /** @param {string} [fen] */
   constructor(fen = START_FEN) {
-    this.startFen = fen;
     this.pos = new Position(fen);
+    this.startFen = this.pos.fen();
+    /** Half-moves before the start position: odd when Black begins */
+    this.startPly = (this.pos.fullmove - 1) * 2 + this.pos.turn;
     /** @type {{ move: Move, san: string, fen: string }[]} */
     this.moves = [];
     this.keys = [this.pos.key()];

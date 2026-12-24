@@ -610,6 +610,18 @@ describe('Video', () => {
     expect(click).toHaveBeenCalled();
   });
 
+  it('offers the screenshot only while a video shows a picture', async () => {
+    await launch('nexus.video');
+    const button = await find('.nx-video button[title^="Screenshot"]');
+    expect(button.disabled).toBe(true);
+    const video = await find('.nx-video-element');
+    video.dispatchEvent(new Event('loadeddata')); // a file with sound only
+    expect(button.disabled).toBe(true);
+    Object.defineProperty(video, 'videoWidth', { value: 640 });
+    video.dispatchEvent(new Event('loadeddata'));
+    expect(button.disabled).toBe(false);
+  });
+
   it('lists the other videos when one cannot be read', async () => {
     for (const name of ['a.webm', 'b.webm'])
       await system.vfs.writeFile(`${home}/Videos/${name}`, new Blob(['x']), { createParents: true });

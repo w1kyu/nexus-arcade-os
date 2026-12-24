@@ -255,6 +255,7 @@ export async function mount(hostElement, ctx, args = {}) {
       class: 'nx-btn is-ghost',
       type: 'button',
       title: t('video.screenshot', 'Screenshot Frame to Pictures'),
+      disabled: true, // until a video shows a picture
       onclick: () => captureFrameScreenshot(),
     },
     icon('camera', { size: 18 }),
@@ -393,6 +394,9 @@ export async function mount(hostElement, ctx, args = {}) {
     video.play().catch(() => {});
     renderPlaylist();
   }
+
+  for (const type of ['loadeddata', 'error'])
+    video.addEventListener(type, () => (btnScreenshot.disabled = !video.videoWidth));
 
   video.addEventListener('error', () => {
     const { name } = playlist[currentVideoIndex];

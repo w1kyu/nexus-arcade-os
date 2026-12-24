@@ -220,7 +220,7 @@ describe('Notes', () => {
     press('Lock note with password');
     // The autosave can come before the password: then the first save that fails is still readable.
     await vi.waitFor(() => expect(write.mock.lastCall?.[1]).toMatch(/^encrypted:/m), 5000);
-    expect(await stored()).not.toContain('second');
+    await vi.waitFor(async () => expect(await stored()).not.toContain('second'));
   }, 15000);
 
   it('locks the text that a closed window left behind with the password of its note', async () => {

@@ -10,7 +10,7 @@ import { attachContextMenu } from '../../ui/menu.js';
 import { baseName } from '../../ui/paths.js';
 import { changedFields, updateRecord } from '../../ui/record-form.js';
 import { addDays, completeTask, computeTaskStats, mergeTask, parseQuickAdd } from './model.js';
-import { putTask, syncTaskReminder, writeSharedTasksSnapshot } from './store.js';
+import { putTask, shareTasks, syncTaskReminder, writeSharedTasksSnapshot } from './store.js';
 import './styles.css';
 
 /** @typedef {import('./model.js').TaskItem} TaskItem */
@@ -102,8 +102,9 @@ export const terminal = {
         io.err(`${ctx.i18n.t(matches.length ? 'cli.ambiguous' : 'cli.notFound', { prefix })}\n`);
         return 1;
       }
+      const before = structuredClone(matches[0]);
       const next = completeTask(matches[0]);
-      await putTask(ctx, matches[0]);
+      if (!(await putTask(ctx, matches[0], before))) return 1;
       if (next) await putTask(ctx, next);
       io.out(
         `${ctx.i18n.t('cli.completed', { title: matches[0].title })}${next ? ` ${ctx.i18n.t('cli.next', { date: next.dueDate })}` : ''}\n`,
@@ -142,9 +143,13 @@ export const commands = {
   },
   'tasks.track': async (ctx, args) => {
     const { taskId, minutes } = /** @type {any} */ (args);
-    const item = /** @type {TaskItem | undefined} */ (await ctx.storage.collection('tasks').get(taskId));
-    if (!item) return;
-    await putTask(ctx, { ...item, trackedMinutes: (item.trackedMinutes || 0) + minutes, updatedAt: Date.now() });
+    const tasksCol = /** @type {import('../../kernel/types').Collection<TaskItem>} */ (ctx.storage.collection('tasks'));
+    if (!(await tasksCol.get(taskId))) return;
+    await tasksCol.update(taskId, ({ trackedMinutes }) => ({
+      trackedMinutes: (trackedMinutes || 0) + minutes,
+      updatedAt: Date.now(),
+    }));
+    await shareTasks(ctx);
   },
 };
 

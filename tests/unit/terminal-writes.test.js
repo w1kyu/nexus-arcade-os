@@ -84,6 +84,22 @@ describe('tasks', () => {
     expect(await open()).toBe(before - 1);
   });
 
+  it('done and tracked time keep what a window saves meanwhile', async () => {
+    const tasks = await records('nexus.tasks', 'tasks');
+    const example = { ...(await tasks.all())[0], recurrence: null, dueDate: inDays(2), dueTime: '10:00' };
+    await tasks.put({ ...example, id: 'aa', title: 'Old', reminderMinutesBefore: 0, schedulerJobId: 'none' });
+    const { cancel } = system.scheduler;
+    vi.spyOn(system.scheduler, 'cancel').mockImplementation(async (/** @type {any[]} */ ...args) => {
+      await tasks.update('aa', { title: 'New' });
+      return cancel(...args);
+    });
+    const track = () => system.commands.execute('tasks.track', { taskId: 'aa', minutes: 5 });
+    await Promise.all([track(), track()]);
+    expect(await tasks.get('aa')).toMatchObject({ trackedMinutes: (example.trackedMinutes ?? 0) + 10 });
+    expect((await run('nexus.tasks', 'tasks', 'done', 'aa')).status).toBe(0);
+    expect(await tasks.get('aa')).toMatchObject({ title: 'New', completed: true });
+  });
+
   it('add uses the @project, and says so when there is none with this name', async () => {
     const projects = await records('nexus.tasks', 'projects');
     await projects.put({ id: 'p1', name: 'Garden', color: 'cyan', columns: [], createdAt: 1 });

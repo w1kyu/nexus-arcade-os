@@ -73,13 +73,17 @@ export async function syncTaskReminder(ctx, task) {
  */
 export async function putTask(ctx, item, before) {
   const tasksCol = /** @type {import('../../kernel/types').Collection<TaskItem>} */ (ctx.storage.collection('tasks'));
-  const projectsCol = /** @type {import('../../kernel/types').Collection<TaskProject>} */ (
-    ctx.storage.collection('projects')
-  );
   await syncTaskReminder(ctx, item);
   if (!before) await tasksCol.put(item);
   else if (!(await updateRecord(ctx, tasksCol, item.id, changedFields(before, item)))) return false;
-  await writeSharedTasksSnapshot(ctx.fs, await tasksCol.all(), await projectsCol.all());
-  ctx.events.emit('tasks:changed', {});
+  await shareTasks(ctx);
   return true;
+}
+
+/** Tells the other apps about the stored tasks. @param {import('../../kernel/types').HeadlessContext} ctx */
+export async function shareTasks(ctx) {
+  const tasks = /** @type {TaskItem[]} */ (await ctx.storage.collection('tasks').all());
+  const projects = /** @type {TaskProject[]} */ (await ctx.storage.collection('projects').all());
+  await writeSharedTasksSnapshot(ctx.fs, tasks, projects);
+  ctx.events.emit('tasks:changed', {});
 }

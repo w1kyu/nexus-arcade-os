@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 // Games in the running system: things that only show between a game's rules, its loop and its window.
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
-import { GameScoreService, openModal } from '../../src/games/engine/index.js';
+import { dayKey, GameScoreService, openModal } from '../../src/games/engine/index.js';
+import { builtInApps } from '../../src/apps/index.js';
 import { BUNDLED_PUZZLES } from '../../src/apps/nonogram/puzzles.js';
 import { MinesweeperBoard } from '../../src/apps/minesweeper/logic.js';
 import { BUILTIN_LEVELS, LEVEL_COLS, LEVEL_ROWS, TILE } from '../../src/apps/runner/logic.js';
@@ -106,6 +108,40 @@ it('Grid Defense keeps the chosen speed after a restart', async () => {
   await wait(50);
   expect(select.value).toBe('4');
   expect(speed).toBe(4);
+});
+
+const unlocked = async (app, id) => (await system.achievements.list(app)).find((a) => a.id === id)?.unlockedAt;
+
+it('Grid Defense gives the achievement for a boss', async () => {
+  grid.step = (state) => (state.bossesKilled = 1);
+  await system.lifecycle.launch('nexus.griddefense');
+  await vi.waitFor(async () => expect(await unlocked('nexus.griddefense', 'griddefense_boss_slayer')).toBeTruthy());
+});
+
+it('Hexword gives the achievement for three wins in a row', async () => {
+  const { getDailyWord } = await import('../../src/apps/hexword/logic.js');
+  await system.lifecycle.launch('nexus.hexword');
+  const app = () => document.querySelector('[data-testid="hw-keyboard"]').closest('[tabindex]');
+  for (let win = 1; win <= 3; win++) {
+    expect(await unlocked('nexus.hexword', 'hexword_streak_3')).toBeFalsy();
+    for (const key of [...getDailyWord('en', dayKey()), 'Enter'])
+      app().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    await vi.waitFor(() => expect(document.querySelector('[data-result="won"]')).not.toBeNull());
+    if (win < 3) document.querySelector('[data-testid="game-again"]').click();
+  }
+  await vi.waitFor(async () => expect(await unlocked('nexus.hexword', 'hexword_streak_3')).toBeTruthy());
+});
+
+it('every achievement of an app is given somewhere in its code', () => {
+  const missing = builtInApps.flatMap(({ id, achievements = [] }) => {
+    const dir = `src/apps/${id.replace('nexus.', '')}`;
+    const code = readdirSync(dir, { recursive: true })
+      .filter((file) => String(file).endsWith('.js') && file !== 'manifest.js')
+      .map((file) => readFileSync(`${dir}/${file}`, 'utf8'))
+      .join();
+    return achievements.map((a) => a.id).filter((name) => !code.includes(name));
+  });
+  expect(missing).toEqual([]);
 });
 
 it('Neon Racer lets go of a key that goes up while the game is paused', async () => {

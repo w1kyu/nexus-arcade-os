@@ -557,6 +557,7 @@ export function createGameState(mapIndex = 0, initialCredits = 450, initialLives
     credits: initialCredits,
     lives: initialLives,
     score: 0,
+    bossesKilled: 0,
     waveIndex: 0,
     totalWaves: waves.length,
     waves,
@@ -1026,6 +1027,7 @@ function killCreep(state, index) {
 
   state.credits += creep.bounty;
   state.score += creep.score;
+  if (creep.isBoss) state.bossesKilled++;
   state.burstEvents.push({ x: creep.x, y: creep.y, radius: creep.isBoss ? 35 : 18, color: '#f59e0b', time: 0.2 });
   state.creeps.splice(index, 1);
 }

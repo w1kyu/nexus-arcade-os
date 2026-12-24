@@ -489,8 +489,11 @@ export async function mount(container, ctx) {
     if (!shell.paused && !state.gameOver) {
       const prevCredits = state.credits;
       const prevLives = state.lives;
+      const prevBosses = state.bossesKilled;
 
       stepSimulation(state, dt);
+
+      if (state.bossesKilled > prevBosses) ctx.achievements.unlock('griddefense_boss_slayer');
 
       // The end of a wave pays a bonus, so it changes the credits too
       if (state.credits !== prevCredits || state.lives !== prevLives) {

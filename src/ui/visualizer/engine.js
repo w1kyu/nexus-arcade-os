@@ -207,11 +207,16 @@ export class VisualizerEngine {
     this._notify();
   }
 
+  /** True when the last step of a finished run shows; false again after a step back. */
+  get atEnd() {
+    return this.isDone && this.currentIndex >= this.history.length - 1;
+  }
+
   /**
    * Starts playback.
    */
   play() {
-    if (this.isPlaying || this.isDone) return;
+    if (this.isPlaying || this.atEnd) return;
     this.isPlaying = true;
     this._notify();
 
@@ -246,7 +251,7 @@ export class VisualizerEngine {
     if (this.isPlaying) {
       this.pause();
     } else {
-      if (this.isDone) {
+      if (this.atEnd) {
         this.reset();
       }
       this.play();
@@ -375,7 +380,7 @@ export function renderVisualizerControls(engine, opts = {}) {
     }
 
     stepBackBtn.disabled = engine.currentIndex < 0 || engine.isPlaying;
-    stepForwardBtn.disabled = engine.isDone || engine.isPlaying;
+    stepForwardBtn.disabled = engine.atEnd || engine.isPlaying;
 
     stepBadge.innerHTML = `${s().step}: <strong>${Math.max(0, engine.currentIndex + 1)}</strong>`;
     compBadge.innerHTML = `${s().comparisons}: <strong>${engine.counters.comparisons || 0}</strong>`;

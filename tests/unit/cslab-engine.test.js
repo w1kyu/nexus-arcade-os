@@ -18,6 +18,25 @@ describe('Shared Visualizer Engine', () => {
     expect(state.costs.get('a')).toBe(Infinity);
   });
 
+  it('goes forward again after a step back from the end', () => {
+    const engine = new VisualizerEngine();
+    const controls = renderVisualizerControls(engine);
+    const forward = /** @type {HTMLButtonElement} */ (controls.querySelector('[title="Step forward"]'));
+    engine.init(function* () {
+      yield {};
+      yield {};
+    });
+    while (engine.stepForward());
+    expect(forward.disabled).toBe(true);
+    engine.stepBackward();
+    expect(forward.disabled).toBe(false);
+    engine.togglePlay();
+    expect([engine.isPlaying, engine.currentIndex]).toEqual([true, 0]); // not from the start again
+    engine.pause();
+    forward.click();
+    expect(engine.currentIndex).toBe(1);
+  });
+
   it('steps forward and backward through a generator with counters and snapshots', () => {
     let state = [3, 1, 2];
 

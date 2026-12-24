@@ -333,6 +333,9 @@ export async function mount(container, ctx, args) {
   root.appendChild(toolbar);
   root.appendChild(viewport);
 
+  const noteBox = h('div', { class: 'nx-mindmap-note', role: 'note', tabindex: '0', hidden: true });
+  root.appendChild(noteBox);
+
   const ctx2d = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
 
   function resizeCanvas() {
@@ -442,6 +445,9 @@ export async function mount(container, ctx, args) {
   let currentLayoutRoot = /** @type {import('./model.js').LayoutNode | null} */ (null);
 
   function render() {
+    const note = findNode(mapData.root, selectedId)?.note ?? '';
+    noteBox.hidden = !note.trim();
+    noteBox.textContent = note;
     if (!ctx2d) return;
     const dpr = window.devicePixelRatio || 1;
 
@@ -534,6 +540,9 @@ export async function mount(container, ctx, args) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(node.text, node.x + node.width / 2, node.y + node.height / 2);
+
+    // The topic has a note: it shows when the topic is selected
+    if (node.note?.trim()) ctx.fillText('≡', node.x + node.width - 10, node.y + 10);
 
     // Collapsed indicator badge
     if (node.hasChildren && node.collapsed) {

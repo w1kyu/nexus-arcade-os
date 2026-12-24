@@ -257,6 +257,14 @@ describe('office apps', () => {
     await vi.waitFor(() => expect($('.nx-diff-added')?.textContent).toContain('Mörz'));
   });
 
+  it('Mind Map shows the note of the selected topic', async () => {
+    await openFile('nexus.mindmap', 'a.md', '# A\n\n> About A\n> and more\n\n- B');
+    const note = $('.nx-mindmap-note');
+    expect([note.hidden, note.textContent]).toEqual([false, 'About A\nand more']);
+    key($('.nx-mindmap'), 'Tab'); // a new topic, which is then selected
+    expect(note.hidden).toBe(true);
+  });
+
   it('Mind Map takes back a title, a layout and a new topic, and goes on from there', async () => {
     await openFile('nexus.mindmap', 'a.nmap', '{"title":"A","root":{"id":"root","text":"A"}}');
     const map = $('.nx-mindmap');

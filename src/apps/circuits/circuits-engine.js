@@ -68,7 +68,9 @@ export function evalGate(type, inPins, compState = 0) {
 export function simulateCircuit(components, wires, iterations = Math.max(6, components.length + 2)) {
   const compMap = new Map(components.map((c) => [c.id, c]));
 
-  for (let iter = 0; iter < iterations; iter++) {
+  let changed = true; // a pass that changes no input is the last one
+  for (let iter = 0; changed && iter < iterations; iter++) {
+    changed = false;
     // 1. Evaluate component outputs
     for (const c of components) {
       if (!c.inPins) c.inPins = [0, 0];
@@ -86,6 +88,7 @@ export function simulateCircuit(components, wires, iterations = Math.max(6, comp
         const val = src.outPins[w.fromPin] ?? 0;
         w.state = val;
         if (!dst.inPins) dst.inPins = [0, 0];
+        if (dst.inPins[w.toPin] !== val) changed = true;
         dst.inPins[w.toPin] = val;
       }
     }

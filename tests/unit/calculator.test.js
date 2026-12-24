@@ -106,6 +106,14 @@ describe('Calculator Model', () => {
         mean: 1766534400124,
         median: 1766534400124,
       });
+      expect(computeStatistics([1766534400123, 1766534400124]).mean).toBe(1766534400123.5);
+    });
+
+    it('shows no rounding noise for ordinary decimals', () => {
+      expect(computeStatistics([36.6, 36.8])).toMatchObject({ sum: 73.4, mean: 36.7, variance: 0.01, stdDev: 0.1 });
+      expect(computeStatistics([99.9, 100.1])).toMatchObject({ mean: 100, variance: 0.01, stdDev: 0.1 });
+      expect(computeStatistics(Array(100).fill(0.1))).toMatchObject({ sum: 10, stdDev: 0 });
+      expect(computeStatistics([0, 0])).toMatchObject({ sum: 0, mean: 0, variance: 0, stdDev: 0 });
     });
   });
 });

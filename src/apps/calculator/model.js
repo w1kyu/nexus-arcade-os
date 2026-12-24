@@ -220,20 +220,22 @@ export function computeStatistics(nums) {
   const min = sorted[0];
   const max = sorted[count - 1];
 
-  // Drops the binary rounding noise, measured against the data: 0.1 + 0.2 - 0.3 is 0, and 1e-7 stays 1e-7.
+  // Drops the binary rounding noise. A result has only as many correct decimals as the numbers it comes from:
+  // 0.1 + 0.2 - 0.3 is 0, and 1e-7 stays 1e-7.
   const largest = Math.max(Math.abs(min), Math.abs(max));
-  const clean = (/** @type {number} */ v, /** @type {number} */ noise) =>
-    Math.abs(v) < noise ? 0 : Number(v.toPrecision(15));
-  const variance = clean(nums.reduce((acc, n) => acc + (n - mean) ** 2, 0) / count, (largest * 1e-15) ** 2);
+  const clean = (/** @type {number} */ v, /** @type {number} */ size) =>
+    Number(v.toFixed(Math.min(100, Math.max(0, 14 - Math.floor(Math.log10(size)))))) + 0; // no -0
+  const rawVariance = nums.reduce((acc, n) => acc + (n - mean) ** 2, 0) / count;
+  const stdDev = clean(Math.sqrt(rawVariance), largest);
 
   return {
     count,
-    sum: clean(sum, largest * count * 1e-15),
-    mean: clean(mean, largest * 1e-15),
-    median: clean(median, largest * 1e-15),
+    sum: clean(sum, largest * count),
+    mean: clean(mean, largest),
+    median: clean(median, largest),
     min,
     max,
-    variance,
-    stdDev: clean(Math.sqrt(variance), 0),
+    variance: stdDev && clean(rawVariance, largest * stdDev),
+    stdDev,
   };
 }

@@ -48,7 +48,7 @@ export default {
     },
   ],
   commands: [
-    { id: 'notes.new', title: { en: 'New note', de: 'Neue Notiz' }, icon: 'note', shortcut: 'Mod+Alt+M' },
+    { id: 'notes.new', title: { en: 'New note', de: 'Neue Notiz' }, icon: 'note', shortcut: 'Mod+Alt+O' },
     { id: 'notes.daily', title: { en: "Today's daily note", de: 'Heutige Tagesnotiz' }, icon: 'calendar' },
     { id: 'notes.create', title: { en: 'Add a note', de: 'Notiz hinzufügen' }, hidden: true },
     { id: 'notes.append', title: { en: 'Add text to a note', de: 'Text an Notiz anhängen' }, hidden: true },

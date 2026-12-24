@@ -107,7 +107,8 @@ export function createShortcuts({ commands, log, store, activeScope, bus, apple 
     }
     /** @type {{ kind: 'command', id: string, combos: string[] }[]} */
     const cmds = [];
-    for (const id of new Set([...defaults.keys(), ...overrides.keys()])) {
+    // The user's own shortcuts come first: they win over a default on the same keys.
+    for (const id of new Set([...overrides.keys(), ...defaults.keys()])) {
       const combos = bindingOf(id);
       if (!combos) continue;
       if (key(combos) === combo || (chordStart && combos.length === 2 && combos[0] === combo)) {

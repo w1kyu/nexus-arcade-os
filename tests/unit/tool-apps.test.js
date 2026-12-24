@@ -1002,7 +1002,7 @@ it('Breakout asks before a level replaces a saved one that the editor does not s
   expect(ctx.dialog.confirm).not.toHaveBeenCalled();
 
   press('Back');
-  press('Level editor'); // empty again
+  await vi.waitFor(() => press('Level editor')); // empty again
   press('Save VFS');
   await vi.waitFor(() => expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1));
   expect(await system.vfs.readText(path)).toBe(mine);
@@ -1012,4 +1012,30 @@ it('Breakout asks before a level replaces a saved one that the editor does not s
   press('Save VFS');
   await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledTimes(4));
   expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1);
+});
+
+it('Breakout asks before Load, Clear and closing the window drop an unsaved level', async () => {
+  const { host, ctx, id } = await open('nexus.breakout');
+  const press = (name) => [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === name).click();
+  const cell = () => host.querySelector('.nx-editor-cell').getAttribute('aria-label');
+  const isAsked = (times) => vi.waitFor(() => expect(ctx.dialog.confirm).toHaveBeenCalledTimes(times));
+  ctx.dialog.alert = vi.fn(async () => {});
+  ctx.dialog.confirm = vi.fn(async () => false);
+  press('Level editor');
+  press('Save VFS'); // an empty level
+  await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledTimes(1));
+  host.querySelector('.nx-editor-cell').click();
+  press('Clear');
+  await isAsked(1);
+  press('Load VFS');
+  await isAsked(2);
+  expect(await system.lifecycle.close(id)).toBe(false);
+  expect(ctx.dialog.confirm).toHaveBeenCalledTimes(3);
+  expect(cell()).toMatch(/Normal/);
+
+  ctx.dialog.confirm = vi.fn(async () => true);
+  press('Clear');
+  await vi.waitFor(() => expect(cell()).not.toMatch(/Normal/));
+  expect(await system.lifecycle.close(id)).toBe(true);
+  expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1); // the empty level is saved
 });

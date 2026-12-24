@@ -86,15 +86,18 @@ export async function mount(container, ctx) {
   renderMenu();
   container.append(root);
 
-  return () => {
-    if (game) {
-      game.dispose();
-      game = null;
-    }
-    if (editor) {
-      editor.destroy();
-      editor = null;
-    }
+  return {
+    canClose: async () => !editor || editor.mayDiscard(),
+    unmount() {
+      if (game) {
+        game.dispose();
+        game = null;
+      }
+      if (editor) {
+        editor.destroy();
+        editor = null;
+      }
+    },
   };
 }
 

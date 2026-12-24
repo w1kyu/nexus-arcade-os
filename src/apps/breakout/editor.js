@@ -50,8 +50,7 @@ export class BreakoutEditor {
 
     const btnBack = h('button', { class: 'nx-game-btn' }, t('editor.back'));
     btnBack.addEventListener('click', async () => {
-      const isDirty = JSON.stringify(this.layout) !== this.clean;
-      if (!isDirty || (await this.ctx.dialog.confirm(t('editor.confirmUnsaved')))) this.onBack();
+      if (await this.mayDiscard()) this.onBack();
     });
 
     const btnTest = h('button', { class: 'nx-game-btn nx-btn-primary' }, t('editor.testPlay'));
@@ -66,7 +65,8 @@ export class BreakoutEditor {
     btnLoad.addEventListener('click', () => this._loadFromVfs());
 
     const btnClear = h('button', { class: 'nx-game-btn nx-btn-danger' }, t('editor.clear'));
-    btnClear.addEventListener('click', () => {
+    btnClear.addEventListener('click', async () => {
+      if (!(await this.mayDiscard())) return;
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           this._setCell(r, c, 0);
@@ -162,6 +162,12 @@ export class BreakoutEditor {
     this.cellElements[r][c].setAttribute('aria-label', t('editor.cell', { row: r + 1, col: c + 1, block }));
   }
 
+  /** True if the level has no unsaved changes or the person lets them go. */
+  async mayDiscard() {
+    const isDirty = JSON.stringify(this.layout) !== this.clean;
+    return !isDirty || this.ctx.dialog.confirm(this.ctx.i18n.t('editor.confirmUnsaved'));
+  }
+
   /** The level file in the VFS, or null without a ctx (tests). */
   get _levelPath() {
     return this.ctx?.fs ? `${this.ctx.fs.home}/.config/breakout/custom-level.json` : null;
@@ -204,6 +210,7 @@ export class BreakoutEditor {
       if (data) {
         const parsed = JSON.parse(data);
         if (Array.isArray(parsed) && parsed.length === ROWS) {
+          if (!(await this.mayDiscard())) return;
           this.layout = parsed;
           this.stored = data;
           this.clean = JSON.stringify(parsed);

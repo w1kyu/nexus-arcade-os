@@ -147,17 +147,24 @@ export async function mount(container, ctx) {
   /** @type {Set<string>} */
   let completedTopics = new Set();
   const { kv } = ctx.storage;
+  // Older versions had one list for all profiles: the first profile that opens CS Lab takes it.
+  /** @type {string[]} */
+  let old = [];
+  const oldIsSaved = () => {
+    localStorage.removeItem('nexus_cslab_syllabus');
+    old = [];
+  };
   try {
-    // Older versions had one list for all profiles: the first profile that opens CS Lab takes it.
-    const old = localStorage.getItem('nexus_cslab_syllabus');
-    if (old) {
-      await kv.update('syllabus', (saved) => saved ?? JSON.parse(old));
-      localStorage.removeItem('nexus_cslab_syllabus');
+    const list = JSON.parse(localStorage.getItem('nexus_cslab_syllabus') ?? '[]');
+    if (Array.isArray(list)) old = list;
+    if (old.length) {
+      await kv.update('syllabus', (saved) => saved ?? old);
+      oldIsSaved();
     }
   } catch {
-    // No localStorage, or a damaged list
+    // No localStorage, a damaged list, or a full disk: then the next tick saves the old list too.
   }
-  completedTopics = new Set(await kv.get('syllabus', []));
+  completedTopics = new Set(await kv.get('syllabus', old));
 
   const root = h('div', { class: 'nx-cslab-app' });
 
@@ -260,10 +267,11 @@ export async function mount(container, ctx) {
       ctx.guard(async () => {
         const { checked } = cb;
         // Another window may have ticked some.
-        const saved = await kv.update('syllabus', (ids = []) => [
+        const saved = await kv.update('syllabus', (ids = old) => [
           ...ids.filter((/** @type {string} */ id) => id !== item.id),
           ...(checked ? [item.id] : []),
         ]);
+        if (old.length) oldIsSaved();
         completedTopics = new Set(saved);
         updateChecklistHeader();
       }),

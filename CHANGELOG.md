@@ -604,6 +604,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Profiles: the log of a deleted profile does not come back when another browser tab still has the profile open.
 - Lock screen: the wait after wrong PINs is never longer than normal, also when the clock of the computer is set back.
 - Settings: a PIN that cannot be saved because the disk is full shows the reason. Before, it showed `lock.error.22`.
+- CS Lab: the list of learned topics from an older version is shown and kept when it cannot be moved to the profile, for example on a full disk. Before, the next tick deleted it.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -122,6 +122,26 @@ describe('records changed elsewhere', () => {
     await vi.waitFor(async () => expect(await store.get('syllabus')).toEqual(['from-the-other-window']));
   });
 
+  it('CS Lab shows the shared list of an older version and keeps it when it cannot be moved', async () => {
+    localStorage.setItem('nexus_cslab_syllabus', '["arch_cpu"]');
+    const store = system.kv('nexus.cslab');
+    await system.lifecycle.launch('nexus.cslab'); // to get the storage of the app
+    await store.delete('syllabus');
+    localStorage.setItem('nexus_cslab_syllabus', '["arch_cpu"]');
+    await system.lifecycle.close(system.lifecycle.list()[0].id);
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    await system.lifecycle.launch('nexus.cslab');
+    put.mockRestore();
+    const boxes = () => /** @type {HTMLInputElement[]} */ ([...host.querySelectorAll('.nx-checklist-item input')]);
+    expect(boxes().filter((box) => box.checked)).toHaveLength(1);
+    boxes()[0].click();
+    await vi.waitFor(async () => expect(await store.get('syllabus')).toHaveLength(2));
+    expect(await store.get('syllabus')).toContain('arch_cpu');
+    expect(localStorage.getItem('nexus_cslab_syllabus')).toBeNull(); // no other profile gets it too
+  });
+
   it('Settings says why a PIN could not be saved, also when the disk is full', async () => {
     await system.lifecycle.launch('nexus.settings', { page: 'profiles' });
     const press = (/** @type {string} */ label) =>

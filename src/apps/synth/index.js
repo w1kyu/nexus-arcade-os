@@ -4,7 +4,7 @@ import { h, icon, isForeignKey } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import { Arpeggiator } from './arpeggiator.js';
 import { SynthEngine } from './engine.js';
-import { SYNTH_PRESETS } from './presets.js';
+import { checkPreset, SYNTH_PRESETS } from './presets.js';
 import './styles.css';
 
 /**
@@ -202,7 +202,10 @@ export async function mount(container, ctx, args = {}) {
   async function openPreset(path) {
     try {
       await file.read(path, (text) => {
-        if (checkDocument(text, 'osc1').trim()) showSound(JSON.parse(text));
+        if (!checkDocument(text, 'osc1').trim()) return;
+        const sound = JSON.parse(text);
+        checkPreset(sound);
+        showSound(sound);
       });
       currentPath = path;
       isDirty = false;

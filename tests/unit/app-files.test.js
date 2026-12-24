@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { SYNTH_PRESETS } from '../../src/apps/synth/presets.js';
 import { getSharedAudioEngine } from '../../src/apps/music/player.js';
 
 describe('file dialogs', () => {
@@ -98,7 +99,8 @@ describe('opening files', () => {
 
   it('Synth shows the opened preset, and Load asks which one', async () => {
     const attack = () => /** @type {HTMLInputElement} */ (host.querySelector('[aria-label="Attack"]')).value;
-    const preset = (value) => JSON.stringify({ osc1: { type: 'square' }, ampEnv: { attack: value } });
+    const { retroBrass } = SYNTH_PRESETS;
+    const preset = (value) => JSON.stringify({ ...retroBrass, ampEnv: { ...retroBrass.ampEnv, attack: value } });
     await open('nexus.synth', 'a.nsynth', preset(1.5));
     expect(attack()).toBe('1.5');
     const path = `${system.vfs.home}/Music/b.nsynth`;
@@ -106,6 +108,18 @@ describe('opening files', () => {
     ctx.dialog.openFile = vi.fn(async () => path);
     [...host.querySelectorAll('button')].find((b) => b.textContent === 'Load')?.click();
     await vi.waitFor(() => expect(attack()).toBe('0.5'));
+  });
+
+  it('Synth keeps its sound when a preset is broken', async () => {
+    const values = () =>
+      [...host.querySelectorAll('input[type="range"], .nx-synth-dashboard select')].map((e) => e.value);
+    await system.lifecycle.launch('nexus.synth');
+    const before = values();
+    ctx.dialog.alert = vi.fn();
+    const broken = { ...SYNTH_PRESETS.subBass, ampEnv: { attack: 1 }, delayMix: 0.9 };
+    await open('nexus.synth', 'broken.nsynth', JSON.stringify(broken));
+    expect(ctx.dialog.alert).toHaveBeenCalled();
+    expect(values()).toEqual(before);
   });
 
   it('Files shows search results as results, also when the folder before them loads slowly', async () => {

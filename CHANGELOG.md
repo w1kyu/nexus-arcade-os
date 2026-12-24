@@ -649,6 +649,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Typing Trainer: a letter that you delete and type again counts once in the speed, German keyboards show the right finger for Y, Z, Ö and the signs, and signs typed with Option on a Mac are taken.
 - Quiz: a question pack with a broken answer number is refused.
 - Diff: "Previous change" at the first change goes to the last one. Before, it went to the one before the last.
+- Synth: a preset file with missing or wrong values no longer changes a part of the sound. Synth says that it cannot open the file.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

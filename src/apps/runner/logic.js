@@ -597,14 +597,7 @@ function handleVerticalCollisions(state, p) {
         if (p.vy > 0) {
           p.y = ty * TILE_SIZE - p.height;
           p.grounded = true;
-          if (p.jumpBufferTimer > 0) {
-            p.vy = JUMP_VELOCITY;
-            p.grounded = false;
-            p.jumpBufferTimer = 0;
-            p.coyoteTimer = 0;
-          } else {
-            p.vy = 0;
-          }
+          p.vy = 0;
           if (tile === TILE.CRUMBLE && !state.crumbling.has(idx)) {
             state.crumbling.set(idx, 0.45); // breaks in 0.45s
           }
@@ -625,6 +618,14 @@ function handleVerticalCollisions(state, p) {
       }
       interactWithTile(state, tx, ty, tile);
     }
+  }
+
+  // Not in the loop: the next tile below the player would take the jump for a hit from below
+  if (p.grounded && p.jumpBufferTimer > 0) {
+    p.vy = JUMP_VELOCITY;
+    p.grounded = false;
+    p.jumpBufferTimer = 0;
+    p.coyoteTimer = 0;
   }
 }
 

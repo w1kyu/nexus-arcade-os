@@ -69,6 +69,16 @@ describe('Pixel Runner Logic & Physics', () => {
     expect(state.player.vy).toBeLessThan(0);
   });
 
+  it('a buffered jump starts from the ground, also over two tiles', () => {
+    const state = createRunnerState(0);
+    Object.assign(state.player, { x: 2 * TILE_SIZE + 20, y: 12 * TILE_SIZE - 30, vy: 200 });
+    const jump = { left: false, right: false, jump: true };
+    stepRunner(state, 0.02, { ...jump, jumpPressed: true });
+    expect(state.player.y).toBe(12 * TILE_SIZE - state.player.height);
+    stepRunner(state, 0.02, { ...jump, jumpPressed: false });
+    expect(state.player.y).toBeLessThan(12 * TILE_SIZE - state.player.height);
+  });
+
   it('bounces player when landing on spring bouncer', () => {
     const state = createRunnerState(2); // Spring Fling level
     state.player.x = 6 * TILE_SIZE;

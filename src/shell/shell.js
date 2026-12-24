@@ -116,7 +116,8 @@ export async function startShell(
       names: shell.wm.workspaces.map((w) => w.name),
       current: shell.wm.current,
     },
-    windows: shell.wm.list().map((w) => {
+    // Front to back: list() has a window that is still loading last, although it opened in front.
+    windows: byDepth(shell.wm.list()).map((w) => {
       const info = system.lifecycle.get(w.id);
       const { restoredState: _old, ...args } = info?.args ?? {};
       return {
@@ -162,3 +163,6 @@ export async function startShell(
 
   return shell;
 }
+
+/** @param {import('./wm/window-manager.js').Win[]} windows */
+const byDepth = (windows) => windows.sort((a, b) => Number(b.el.style.zIndex) - Number(a.el.style.zIndex));

@@ -652,6 +652,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Synth: a preset file with missing or wrong values no longer changes a part of the sound. Synth says that it cannot open the file.
 - When a file that is open changes twice in quick succession, the window shows the newest version. Before, a slow first version could replace it.
 - Video keeps the chosen video and the playlist over a reload. Before, it went back to the file it was opened with.
+- An app that was still starting at a page reload is in front again after it. Before, it came back behind the other windows.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

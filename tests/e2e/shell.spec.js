@@ -20,6 +20,28 @@ async function reloadDesktop(page, ...saved) {
   await waitForDesktop(page);
 }
 
+test.describe('an app that still starts', () => {
+  test.use({ serviceWorkers: 'block' }); // it would answer before page.route()
+
+  test('is in front again after a reload', async ({ page }) => {
+    await startNexus(page);
+    await expect(welcome(page)).toBeVisible();
+    const script = /\/assets\/calendar-[^/]+\.js$/;
+    await page.route(script, () => {}); // never answers: Calendar keeps loading until the reload
+    await pressMod(page, 'k');
+    await page.keyboard.type('Calendar');
+    await page
+      .getByRole('option', { name: /^Calendar/ })
+      .first()
+      .click();
+    await waitForStored(page, 'kv', /"appId":"nexus\.calendar","args"/);
+    await page.unroute(script);
+    await page.reload();
+    await waitForDesktop(page);
+    await expect(page.locator('.nx-windows .nx-window.is-focused')).toHaveAttribute('data-app', 'nexus.calendar');
+  });
+});
+
 test.describe('desktop', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop flows');
 

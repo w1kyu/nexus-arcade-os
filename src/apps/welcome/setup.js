@@ -5,7 +5,16 @@ import { field, segmented } from '../../ui/components.js';
 import { button, h, icon } from '../../ui/dom.js';
 
 const THEMES = ['nexus-hud', 'neon-night', 'arctic-light', 'paper', 'high-contrast'];
-const ACCENTS = ['', '#ffb040', '#5ce1ff', '#ff5fa2', '#8b7bff', '#3ddc97', '#ff7a59'];
+/** Color → key of its name. */
+const ACCENTS = {
+  '': 'themeAccent',
+  '#ffb040': 'accents.amber',
+  '#5ce1ff': 'accents.cyan',
+  '#ff5fa2': 'accents.pink',
+  '#8b7bff': 'accents.violet',
+  '#3ddc97': 'accents.green',
+  '#ff7a59': 'accents.coral',
+};
 
 /**
  * @param {import('../../kernel/types').AppContext} ctx
@@ -82,13 +91,13 @@ export async function renderSetup(ctx, draft, onDone) {
   const accents = h(
     'div',
     { class: 'nx-setup-accents', role: 'radiogroup', 'aria-label': t('setup.accent') },
-    ...ACCENTS.map((color) =>
+    ...Object.entries(ACCENTS).map(([color, key]) =>
       h('button', {
         class: 'nx-setup-accent',
         type: 'button',
         role: 'radio',
-        'aria-label': color ? color : t('setup.themeAccent'),
-        'data-tooltip': color ? undefined : t('setup.themeAccent'),
+        'aria-label': t(`setup.${key}`),
+        'data-tooltip': t(`setup.${key}`),
         'aria-checked': String((settings.get('accent') ?? '') === color),
         style: color ? { background: color } : undefined,
         onclick: (/** @type {MouseEvent} */ e) => {

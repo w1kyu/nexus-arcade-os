@@ -50,6 +50,14 @@
     "theme": "Theme",
     "accent": "Accent color",
     "themeAccent": "Theme color",
+    "accents": {
+      "amber": "Amber",
+      "cyan": "Cyan",
+      "pink": "Pink",
+      "violet": "Violet",
+      "green": "Green",
+      "coral": "Coral"
+    },
     "start": "Start using Nexus",
     "skip": "Skip"
   }

@@ -714,6 +714,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Small windows: Chess, Checkers, Connect Four, Sudoku, Typing Trainer, Photos, Focus, Color Laboratory, Unit Converter, Grade Tracker, Clipboard, Screen Recorder and System Monitor show all their controls. Before, boards and buttons were cut, because the layout asked for the size of the screen.
 - Small windows: in Quiz Arena, Match-3 Puzzle, Ultimate Tic-Tac-Toe, Voice Recorder and the board games you can scroll to the top of the content, and the record button stays in view. Before, the upper part was out of reach.
 - Neon Glide: the game waits for your first key or tap and says so. Before, the glider fell at once, before you could look.
+- Synth: the sliders stay in their boxes, and the piano keys are white and black with readable names in each theme.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -250,7 +250,7 @@ export async function mount(container, ctx, args = {}) {
 
   // Module creation helpers
   function createSlider(label, min, max, step, getValue, setValue) {
-    const valDisplay = h('span', { style: 'color:#94a3b8;font-size:10px;' }, String(getValue()));
+    const valDisplay = h('span', { style: 'color:var(--text-2);font-size:10px;' }, String(getValue()));
     const slider = h('input', {
       'aria-label': label,
       type: 'range',
@@ -258,7 +258,7 @@ export async function mount(container, ctx, args = {}) {
       max: String(max),
       step: String(step),
       value: String(getValue()),
-      style: 'flex:1;',
+      style: 'flex:1;min-width:0;',
     });
     slider.addEventListener('input', () => {
       const num = parseFloat(slider.value);

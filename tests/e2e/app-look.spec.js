@@ -189,6 +189,20 @@ test('a small window shows all controls of an app without a sideways scroll', as
   expect(note.x + note.width).toBeLessThanOrEqual(body.x + body.width);
 });
 
+test('Synth: sliders stay in their module and key names are readable', async ({ page }) => {
+  await start(page, 'nexus-hud');
+  const win = await open(page, 'synth');
+  const outside = await win.locator('.nx-synth-param-row').evaluateAll(
+    (rows) =>
+      rows.filter((row) => {
+        const right = row.closest('.nx-synth-module')?.getBoundingClientRect().right ?? 0;
+        return [...row.children].some((c) => c.getBoundingClientRect().right > right);
+      }).length,
+  );
+  expect(outside).toBe(0);
+  expect(await contrast(win.locator('.nx-synth-key-white').first())).toBeGreaterThan(4.5);
+});
+
 test('Checkers and Connect Four: the whole board is in the window, with its right shape', async ({ page }) => {
   await start(page);
   for (const [folder, board, shape] of /** @type {[string, string, number][]} */ ([

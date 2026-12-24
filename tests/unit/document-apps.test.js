@@ -688,7 +688,7 @@ it.each(['nexus.whiteboard', 'nexus.mindmap', 'nexus.pixelart'])(
   },
 );
 
-it.each([
+const sounds = [
   [
     'nexus.beatlab',
     'Lied ä.nbeat',
@@ -707,7 +707,8 @@ it.each([
     },
     (data) => data.filter.cutoff === 5000 && data.delayMix === 0.7,
   ],
-])(
+];
+it.each(sounds)(
   '%s asks before unsaved work is lost, and Save writes the opened file',
   async (appId, name, data, edit, isEdited) => {
     const path = await openFile(appId, name, JSON.stringify(data));
@@ -723,6 +724,92 @@ it.each([
     await vi.waitFor(async () => expect(await app.canClose()).toBe(true));
   },
 );
+
+describe.each(sounds)('%s and its file', (appId, name, data, edit, isEdited) => {
+  const state = () => mounted.get(appId).saveState();
+  const shown = () => state().project ?? state().sound;
+  const save = () =>
+    /** @type {HTMLElement} */ (
+      [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save')
+    ).click();
+  /** The same file, saved by another window. */
+  const [key, value] = appId === 'nexus.beatlab' ? ['bpm', 111] : ['delayMix', 0.11];
+  const newer = JSON.stringify({ ...data, [key]: value });
+  const isNewer = () => shown()[key] === value;
+
+  it('asks before Save replaces the version of another window, also after a reload', async () => {
+    const path = await openFile(appId, name, JSON.stringify(data));
+    edit();
+    const restoredState = structuredClone(state());
+    await system.vfs.writeFile(path, newer);
+    dialog.confirm = vi.fn(async () => false);
+    save();
+    await vi.waitFor(() =>
+      expect(dialog.confirm).toHaveBeenCalledWith(expect.stringContaining(`“${name}” was changed`)),
+    );
+    expect(await system.vfs.readText(path)).toBe(newer);
+    expect([state().dirty, isEdited(shown())]).toEqual([true, true]);
+
+    await system.stop();
+    document.body.innerHTML = '';
+    ({ system } = await bootAllApps({ onMount }));
+    await system.lifecycle.launch(appId, { restoredState });
+    dialog.confirm = vi.fn(async () => false);
+    save();
+    await vi.waitFor(() => expect(dialog.confirm).toHaveBeenCalled());
+    expect(await system.vfs.readText(path)).toBe(newer);
+
+    await system.vfs.writeFile(path, JSON.stringify(data)); // as this window knows it
+    dialog.confirm.mockClear();
+    save();
+    await vi.waitFor(() => expect(state().dirty).toBe(false));
+    expect(isEdited(JSON.parse(await system.vfs.readText(path)))).toBe(true);
+    expect(dialog.confirm).not.toHaveBeenCalled();
+  });
+
+  it('follows a change, a rename and a deletion', async () => {
+    let path = await openFile(appId, name, JSON.stringify(data));
+    await system.vfs.writeFile(path, newer);
+    await vi.waitFor(() => expect(isNewer()).toBe(true));
+    await system.vfs.move(path, (path = `${dir}/b-${name}`));
+    expect(state()).toMatchObject({ path, dirty: false });
+    await system.vfs.trash(path);
+    expect(state().dirty).toBe(true); // the work is in no file now
+  });
+
+  it('shows the current file after a reload, and keeps the work if the file is gone', async () => {
+    const path = await openFile(appId, name, JSON.stringify(data));
+    const restoredState = structuredClone(state());
+    await system.vfs.writeFile(path, newer);
+    await system.lifecycle.launch(appId, { restoredState });
+    expect([isNewer(), state().dirty]).toEqual([true, false]);
+
+    const last = structuredClone(state());
+    await system.vfs.deletePermanently(path);
+    dialog.alert = vi.fn();
+    vi.stubGlobal('alert', vi.fn());
+    await system.lifecycle.launch(appId, { restoredState: last });
+    expect([isNewer(), state().dirty]).toEqual([true, true]);
+  });
+
+  it('a change during the save stays unsaved', async () => {
+    const write = system.vfs.writeFile.bind(system.vfs);
+    let saving = false;
+    vi.spyOn(system.vfs, 'writeFile').mockImplementation(async (...args) => {
+      const node = await write(...args);
+      if (saving) edit();
+      return node;
+    });
+    const path = await openFile(appId, name, JSON.stringify(data));
+    dialog.confirm = vi.fn(async () => false);
+    win.stateChanged = vi.fn();
+    saving = true;
+    save();
+    await vi.waitFor(() => expect(win.stateChanged).toHaveBeenCalledTimes(2)); // the change, the save
+    expect(isEdited(JSON.parse(await system.vfs.readText(path)))).toBe(false);
+    expect(await mounted.get(appId).canClose()).toBe(false);
+  });
+});
 
 describe.each([
   ['nexus.write', '.nx-write [contenteditable]', 'a.ndoc'],

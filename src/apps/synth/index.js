@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument } from '../../ui/document.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import { h, icon, isForeignKey } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import { Arpeggiator } from './arpeggiator.js';
@@ -76,6 +76,20 @@ export async function mount(container, ctx, args = {}) {
     isDirty = true;
     ctx.window?.stateChanged();
   };
+  const file = followFile(ctx, {
+    restored: args.restoredState,
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    askReplace: (name) => ctx.i18n.t('confirmChanged', { name }),
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: markDirty,
+    reload: async (path) => {
+      if (!(await openPreset(path))) markDirty(); // the old version is in no file now
+    },
+  });
 
   const activeMidiNotes = new Set();
   /** @type {Record<number, HTMLElement>} */
@@ -145,9 +159,11 @@ export async function mount(container, ctx, args = {}) {
     const path = currentPath ?? `${ctx.fs.home}/Music/Preset_${Date.now()}.nsynth`;
     const filename = path.split('/').pop();
     try {
-      await ctx.fs.writeFile(path, JSON.stringify(soundData(), null, 2), { createParents: true });
+      if (!(await file.mayWrite(path))) return;
+      const saved = JSON.stringify(soundData(), null, 2);
+      await file.write(path, saved, { createParents: true });
       currentPath = path;
-      isDirty = false;
+      isDirty = JSON.stringify(soundData(), null, 2) !== saved;
       ctx.window?.stateChanged();
       ctx.notifications.show({ title: ctx.i18n.t('messages.saved'), body: ctx.i18n.t('messages.savedTo', { path }) });
     } catch (error) {
@@ -159,7 +175,7 @@ export async function mount(container, ctx, args = {}) {
   const btnLoadPreset = h('button', { class: 'nx-btn' }, icon('folder'), ctx.i18n.t('controls.load'));
   btnLoadPreset.onclick = async () => {
     const path = await ctx.dialog.openFile({ accept: ['.nsynth'], startIn: `${ctx.fs.home}/Music` });
-    if (path) await openPreset(path);
+    if (path) await loadPreset(path);
   };
 
   const soundData = () => ({ ...engine.patch, ...fx });
@@ -184,22 +200,28 @@ export async function mount(container, ctx, args = {}) {
     engine.effects?.setReverb(v);
   }
 
-  /** @param {string} path */
+  /** @param {string} path @returns {Promise<boolean>} false if it cannot be opened */
   async function openPreset(path) {
-    const name = path.split('/').pop();
     try {
-      const text = checkDocument(await ctx.fs.readText(path), 'osc1');
+      const text = checkDocument(await file.read(path), 'osc1');
       if (text.trim()) showSound(JSON.parse(text));
       currentPath = path;
       isDirty = false;
-      ctx.notifications.show({
-        title: ctx.i18n.t('messages.loaded'),
-        body: ctx.i18n.t('messages.loadedName', { name }),
-      });
+      return true;
     } catch (error) {
       ctx.log.warn('Could not open the preset', error);
-      void ctx.dialog.alert(ctx.i18n.t('openFailed', { name }));
+      void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: path.split('/').pop() }));
+      return false;
     }
+  }
+
+  /** Opens a preset the user chose. @param {string} path */
+  async function loadPreset(path) {
+    if (!(await openPreset(path))) return;
+    ctx.notifications.show({
+      title: ctx.i18n.t('messages.loaded'),
+      body: ctx.i18n.t('messages.loadedName', { name: path.split('/').pop() }),
+    });
   }
 
   topbar.append(
@@ -727,12 +749,14 @@ export async function mount(container, ctx, args = {}) {
     showSound(args.restoredState.sound);
     currentPath = args.restoredState.path ?? null;
     isDirty = args.restoredState.dirty === true;
-  } else if (path) await openPreset(path);
+    // Without unsaved work the file counts. If it is gone, the work is only here.
+    if (currentPath && !isDirty && !(await openPreset(currentPath))) markDirty();
+  } else if (path) await loadPreset(path);
   active = silence;
 
   return {
     canClose: async () => !isDirty || ctx.dialog.confirm(ctx.i18n.t('confirmUnsaved')),
-    saveState: () => ({ sound: soundData(), path: currentPath, dirty: isDirty }),
+    saveState: () => ({ sound: soundData(), path: currentPath, dirty: isDirty, fileMark: file.mark() }),
     unmount() {
       if (active === silence) active = null;
       if (animId) cancelAnimationFrame(animId);

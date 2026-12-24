@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument } from '../../ui/document.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import { BEAT_PRESETS } from './presets.js';
@@ -54,6 +54,21 @@ export async function mount(container, ctx, args = {}) {
     isDirty = true;
     ctx.window?.stateChanged();
   };
+  const file = followFile(ctx, {
+    restored,
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    askReplace: (name) => ctx.i18n.t('confirmChanged', { name }),
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: markDirty,
+    reload: async (path) => {
+      if (!(await openProject(path))) markDirty(); // the old version is in no file now
+      renderMatrix();
+    },
+  });
 
   const root = h('div', { class: 'nx-beatlab' });
 
@@ -346,11 +361,12 @@ export async function mount(container, ctx, args = {}) {
   });
 
   async function saveProject() {
-    const jsonStr = JSON.stringify(projectData(), null, 2);
     const path = currentPath ?? `${ctx.fs.home}/Music/Project_${Date.now()}.nbeat`;
     const filename = path.split('/').pop();
     try {
-      await ctx.fs.writeFile(path, jsonStr, { createParents: true, mime: 'application/json' });
+      if (!(await file.mayWrite(path))) return;
+      const jsonStr = JSON.stringify(projectData(), null, 2);
+      await file.write(path, jsonStr, { createParents: true, mime: 'application/json' });
       currentPath = path;
       isDirty = JSON.stringify(projectData(), null, 2) !== jsonStr;
       ctx.window?.stateChanged();
@@ -377,16 +393,18 @@ export async function mount(container, ctx, args = {}) {
     for (const slider of [bpmSlider, swingSlider]) slider.dispatchEvent(new Event('input'));
   }
 
-  /** @param {string} path */
+  /** @param {string} path @returns {Promise<boolean>} false if it cannot be opened */
   async function openProject(path) {
     try {
-      const text = checkDocument(await ctx.fs.readText(path), 'patterns');
+      const text = checkDocument(await file.read(path), 'patterns');
       if (text.trim()) showProject(JSON.parse(text));
       currentPath = path;
       isDirty = false;
+      return true;
     } catch (error) {
       ctx.log.warn('Could not open the project', error);
       void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: path.split('/').pop() }));
+      return false;
     }
   }
 
@@ -395,6 +413,8 @@ export async function mount(container, ctx, args = {}) {
     showProject(restored.project);
     currentPath = restored.path ?? null;
     isDirty = restored.dirty === true;
+    // Without unsaved work the file counts. If it is gone, the work is only here.
+    if (currentPath && !isDirty && !(await openProject(currentPath))) markDirty();
   } else if (path) await openProject(path);
   renderMatrix();
 
@@ -403,7 +423,7 @@ export async function mount(container, ctx, args = {}) {
 
   return {
     canClose: async () => !isDirty || ctx.dialog.confirm(ctx.i18n.t('confirmUnsaved')),
-    saveState: () => ({ project: projectData(), path: currentPath, dirty: isDirty }),
+    saveState: () => ({ project: projectData(), path: currentPath, dirty: isDirty, fileMark: file.mark() }),
     unmount() {
       if (active === togglePlay) active = null;
       scheduler.stop();

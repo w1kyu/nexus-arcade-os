@@ -440,6 +440,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - PDF Tools: Print next to the pages prints the pages, and says when there is nothing to print. Before, it printed an empty sheet.
 - PDF Tools: Add Images takes several images at once. Before, you had to open the dialog again for each image.
 - Files: a search typed right after you opened a folder shows its results as results. Before, on a slow computer, Files treated them as a folder: the status said "2 items" and Paste was on offer.
+- A short press of Mod+/ keeps the list of shortcuts open, also on a busy computer. Before, the list could close at once.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -1,7 +1,7 @@
 // Phase 2 "done when": the shell works entirely with the keyboard, with the mouse and with touch,
 // and everything is restored after a reload.
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
+import { collectErrors, modKey, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
 
 const windows = (/** @type {import('@playwright/test').Page} */ page) => page.locator('.nx-windows .nx-window');
 const appBar = (/** @type {import('@playwright/test').Page} */ page) =>
@@ -53,6 +53,23 @@ test.describe('desktop', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('.nx-launcher-backdrop')).toBeHidden();
     await pressMod(page, '/');
+    await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeHidden();
+
+    // A tap keeps the overlay open, also when the page is too busy to handle the release at once.
+    await page.evaluate(
+      (mod) => {
+        const init = { key: '/', code: 'Slash', [mod]: true, bubbles: true, cancelable: true };
+        const key = (/** @type {string} */ type) => new KeyboardEvent(type, init);
+        document.activeElement?.dispatchEvent(key('keydown'));
+        const release = key('keyup');
+        const busy = performance.now() + 400;
+        while (performance.now() < busy);
+        document.activeElement?.dispatchEvent(release);
+      },
+      (await modKey(page)) === 'Meta' ? 'metaKey' : 'ctrlKey',
+    );
     await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeHidden();

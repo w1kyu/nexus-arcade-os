@@ -115,7 +115,8 @@ export function createShortcutsOverlay(shell) {
     (e) => {
       if (!isOpen() || pinned) return;
       if (!['Control', 'Meta', '/'].includes(e.key)) return;
-      if (performance.now() - openedAt >= HOLD_MS) close();
+      // The time of the release itself: a busy page handles it later.
+      if (e.timeStamp - openedAt >= HOLD_MS) close();
       else pinned = true;
     },
     { capture: true },

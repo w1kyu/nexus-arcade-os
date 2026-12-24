@@ -46,5 +46,5 @@ All 91 built-in applications under `src/apps/` were audited for offline operatio
 ## 4. Automated Verification
 
 - [`tests/e2e/smoke.spec.js`](../tests/e2e/smoke.spec.js): Loads `/`, awaits `navigator.serviceWorker.ready`, switches browser context to `offline: true`, reloads, and asserts `<html data-kernel="ready">`, `<html data-storage="indexeddb">`, `<html data-search="worker">`, and loaded `Inter Variable` fonts with zero errors.
-- [`tests/e2e/offline.spec.js`](../tests/e2e/offline.spec.js): Serves the build from its own server and replaces it with a second version, a broken one or none: first visit and hard reload offline, two tabs during an update, wrong content, and a browser without a Service Worker.
+- [`tests/e2e/offline.spec.js`](../tests/e2e/offline.spec.js): Serves the build from its own server and replaces it with a second version, a broken one or none: first visit and hard reload offline, two tabs during an update, wrong content, a running recording, and a browser without a Service Worker.
 - [`tests/e2e/lite.spec.js`](../tests/e2e/lite.spec.js): Loads `dist/nexus-lite.html` directly via `file://`, asserts zero external requests and `NEXUS_EDITION === 'lite'`.

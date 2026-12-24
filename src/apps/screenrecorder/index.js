@@ -313,6 +313,9 @@ export async function mount(container, ctx) {
     }
   }
 
+  // Also for the reload of an update: the browser asks before the recording is lost.
+  addEventListener('beforeunload', (event) => isRecording && event.preventDefault(), { signal: ctx.signal });
+
   container.append(root);
   toggleActive = toggleScreenRecording;
 

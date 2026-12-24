@@ -485,6 +485,9 @@ export async function mount(container, ctx) {
   startCamera();
   renderFrame();
 
+  // Also for the reload of an update: the browser asks before the video is lost.
+  addEventListener('beforeunload', (event) => isRecording && event.preventDefault(), { signal: ctx.signal });
+
   container.append(root);
   captureActive = capturePhoto;
 

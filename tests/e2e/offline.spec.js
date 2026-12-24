@@ -177,6 +177,43 @@ test('an update with wrong content is not installed, and Settings says so', asyn
   await expect(await checkInSettings(page)).toHaveText('A new version is ready.');
 });
 
+test('the browser asks before an update ends a recording', async ({ page }) => {
+  await page.addInitScript(() => {
+    const stream = async () => {
+      const canvas = document.createElement('canvas');
+      canvas.getContext('2d')?.fillRect(0, 0, 9, 9);
+      return canvas.captureStream(5);
+    };
+    Object.assign(MediaDevices.prototype, { getDisplayMedia: stream, getUserMedia: stream });
+  });
+  await visit(page);
+  /** @type {string[]} */
+  const dialogs = [];
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.type());
+    void dialog.dismiss();
+  });
+  const recorder = await openApp(page, 'Screen Recorder', 'nexus.screenrecorder');
+  await recorder.getByRole('button', { name: /Start/ }).click();
+  await expect(recorder.locator('.nx-screenrecorder-badge')).toBeVisible();
+  release();
+  await checkNow(page);
+  await offer(page).getByRole('button', { name: 'Reload' }).click();
+  await expect.poll(() => dialogs).toEqual(['beforeunload']);
+  // Cancelled: the recording runs, this version still has its files, and the offer is there again.
+  await expect(recorder.locator('.nx-screenrecorder-badge')).toBeVisible();
+  expect(await status(page, oldFile)).toBe(200);
+  await expect(offer(page)).toBeVisible();
+
+  await recorder.getByRole('button', { name: /Stop/ }).click();
+  const camera = await openApp(page, 'Camera', 'nexus.camera');
+  await camera.getByRole('button', { name: /Video/ }).first().click();
+  await camera.locator('.nx-camera-shutter').click();
+  await expect(camera.locator('.is-recording')).toBeVisible();
+  await page.evaluate(() => void setTimeout(() => location.reload()));
+  await expect.poll(() => dialogs).toEqual(['beforeunload', 'beforeunload']);
+});
+
 test.describe('without a Service Worker', () => {
   test.use({ serviceWorkers: 'block' });
 

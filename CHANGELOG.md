@@ -573,6 +573,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Update: Reload also works in the first visit and after a hard reload. Before, the message closed and nothing happened.
 - Settings → Updates says when an update could not be loaded. Before, "Checking…" stayed for ever, or a new version was "ready" that was not.
 - When a part of Nexus cannot be loaded, for example after a new release in a browser without offline storage, a message offers a reload. Before, the app only said that it stopped working.
+- Screen Recorder and Camera: the browser asks before a reload, also the one of an update, ends a running recording. Before, the recording was lost.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

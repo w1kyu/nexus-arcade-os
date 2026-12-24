@@ -347,6 +347,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Sheets: a CSV file that is not UTF-8 opens with the right umlauts, and a file that is no table gives a message.
 - Sheets: `=A1&"-"&B1` and other formulas with a sign in quotes work, and so does a number such as 1e5. `=1.2.3` is an error now.
 - Sheets: a running balance over thousands of rows no longer stops the calculation.
+- Sheets: a big sheet opens faster, and Sheets, Whiteboard and Mind Map draw only once when they open.
 - Sheets: a circle of formulas shows #REF! in all its cells at once, and a total shows the error of a cell instead of leaving the cell out.
 - Sheets: ROUND rounds a half away from zero, so that 1.005 gives 1.01 and -2.5 gives -3. DAY, MONTH and YEAR read dates such as 31.12.2026.
 - Synth: the Gain sliders of the oscillators work. A noise sound stops completely after the key is released.

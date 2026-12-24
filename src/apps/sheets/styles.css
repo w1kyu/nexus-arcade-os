@@ -65,7 +65,7 @@
 .nx-sheets-viewport {
   flex: 1;
   position: relative;
-  overflow: auto;
+  overflow: scroll; /* not auto: bars that appear after the first drawing make a second one */
   background: var(--bg);
 }
 

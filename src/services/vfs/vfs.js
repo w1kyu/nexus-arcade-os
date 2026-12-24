@@ -57,7 +57,7 @@ export const DEFAULT_FOLDERS = [
  * @property {{ at: number, originalPath: string }} [trash]
  */
 
-/** @typedef {'ENOENT' | 'EEXIST' | 'ENOTDIR' | 'EISDIR' | 'EACCES' | 'EINVAL' | 'ENOTEMPTY'} VfsErrorCode */
+/** @typedef {'ENOENT' | 'EEXIST' | 'ENOTDIR' | 'EISDIR' | 'EACCES' | 'EINVAL' | 'ENOTEMPTY' | 'ECHANGED'} VfsErrorCode */
 
 export class VfsError extends Error {
   /** @param {VfsErrorCode} code @param {string} message @param {string} [path] */
@@ -385,11 +385,17 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
 
     /**
      * Creates or overwrites a file. With `unique` it never overwrites: a taken name gets " (2)" etc.
+     * With `ifModified` it only replaces the version of that time (`stat().modified`): another window may have
+     * saved or deleted the file since the caller looked, and then it fails with ECHANGED.
      * @param {string} path
      * @param {FileData} data
-     * @param {{ mime?: string, createParents?: boolean, unique?: boolean, tags?: string[], meta?: Record<string, unknown>, system?: boolean }} [options]
+     * @param {{ mime?: string, createParents?: boolean, unique?: boolean, tags?: string[], meta?: Record<string, unknown>, ifModified?: number, system?: boolean }} [options]
      */
-    async writeFile(path, data, { mime, createParents = false, unique = false, tags, meta, system = false } = {}) {
+    async writeFile(
+      path,
+      data,
+      { mime, createParents = false, unique = false, tags, meta, ifModified, system = false } = {},
+    ) {
       const p = abs(path);
       if (p === '/') throw new VfsError('EISDIR', 'Is a folder', p);
       const { content, size } = await toContent(data);
@@ -401,6 +407,9 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
         else parent = await mustExist(tx, dirname(p));
         const name = unique ? await freeName(tx, parent, basename(p), false) : basename(p);
         const existing = await sameName(tx, parent, name);
+        if (ifModified !== undefined && existing?.modified !== ifModified) {
+          throw new VfsError('ECHANGED', 'Changed in the meantime', p);
+        }
         let node;
         if (existing) {
           if (existing.type === 'folder') throw new VfsError('EISDIR', 'Is a folder', p);
@@ -408,7 +417,7 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
           node = {
             ...existing,
             size,
-            modified: now(),
+            modified: Math.max(now(), existing.modified + 1), // no two versions share a time, see `ifModified`
             ...(mime ? { mime } : {}),
             ...(tags ? { tags: [...new Set(tags)] } : {}),
             ...(meta ? { meta } : {}),

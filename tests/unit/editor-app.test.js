@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { locks } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorView } from '@codemirror/view';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
@@ -14,7 +13,6 @@ let ctx;
 let apps;
 beforeEach(async () => {
   stubBrowserGaps();
-  Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
   document.execCommand = () => false; // CodeMirror reads the selection with it, jsdom has none
   Range.prototype.getClientRects ??= () => /** @type {any} */ ([]);
   ({ system } = await bootAllApps({ onMount: (_m, result, args) => ((ctx = args[1]), result) }));
@@ -139,6 +137,24 @@ describe('Edit', () => {
     expect(await system.vfs.readText(path)).toBe('newer');
     expect(host.querySelector('.nx-edit-notice.is-changed')).toBeTruthy();
     await answer('Replace');
+    await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe('my base'));
+  });
+
+  it('asks when another window saves between its look at the file and its write', async () => {
+    const path = `${system.vfs.home}/Documents/a.txt`;
+    await system.vfs.writeFile(path, 'base');
+    const { host, type, texts } = await open({ path });
+    type('my ');
+    const { writeFile } = ctx.fs;
+    vi.spyOn(ctx.fs, 'writeFile').mockImplementationOnce(async (/** @type {any[]} */ ...args) => {
+      await system.vfs.writeFile(path, 'newer');
+      return writeFile(...args);
+    });
+    /** @type {HTMLElement} */ (host.querySelector('[aria-label^="Save ("]')).click();
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeTruthy());
+    expect(await system.vfs.readText(path)).toBe('newer');
+    expect(texts()).toEqual(['my base']);
+    /** @type {HTMLElement} */ ([...document.querySelectorAll('.nx-modal button')].at(-1)).click();
     await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe('my base'));
   });
 

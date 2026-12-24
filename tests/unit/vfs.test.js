@@ -413,6 +413,20 @@ describe('vfs', () => {
       await expect(change).rejects.toMatchObject({ code: 'EACCES' });
   });
 
+  it('replaces only the version that the caller has seen, also when two save in the same millisecond', async () => {
+    const db = await createIdbEngine().open('profile', VFS_STORE_SCHEMA);
+    const vfs = createVfs({ db, bus: createEventBus(), user: 'ada', now: () => 1000 });
+    await vfs.init();
+    const file = '/home/ada/a.txt';
+    const { modified: ifModified } = await vfs.writeFile(file, 'one');
+    const saves = ['two', 'three'].map((text) => vfs.writeFile(file, text, { ifModified }));
+    await expect(saves[0]).resolves.toBeTruthy();
+    await expect(saves[1]).rejects.toMatchObject({ code: 'ECHANGED' });
+    expect(await vfs.readText(file)).toBe('two');
+    await vfs.trash(file);
+    await expect(vfs.writeFile(file, 'four', { ifModified })).rejects.toMatchObject({ code: 'ECHANGED' });
+  });
+
   it('keeps both of two metadata changes at once', async () => {
     const { vfs } = await setup();
     await vfs.writeFile('/home/ada/a.txt', '');

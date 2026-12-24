@@ -741,7 +741,7 @@ export async function mount(container, ctx, args = {}) {
   async function saveEdited(path) {
     const type = SAVE_TYPES[extensionOf(path)];
     const blob = await exportPhoto(/** @type {HTMLCanvasElement} */ (editorCanvas), type, 0.92, stripExifOnSave);
-    await ctx.fs.writeFile(path, blob, { createParents: true });
+    await file.write(path, blob, { createParents: true });
     return createPhotoItem(blob, path.slice(path.lastIndexOf('/') + 1), path);
   }
 

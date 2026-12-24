@@ -63,6 +63,10 @@ export function followFile(ctx, doc) {
   let reloading = Promise.resolve();
   /** The file during a reload, which ends with the old path as a saved document. @type {{ from: string, path: string, gone: boolean, typed: boolean, giveUp: () => void } | null} */
   let during = null;
+  /** The version that `mayWrite` allows to replace. @type {{ path: string, modified: number } | null} */
+  let allowed = null;
+  /** The running write. The apps count the document as saved during it. @type {Promise<unknown>} */
+  let writing = Promise.resolve();
   /** False: the window got another document during the reload. */
   const sameFile = (/** @type {{ from: string, path: string }} */ { from, path }) =>
     [from, path].includes(doc.path() ?? '');
@@ -93,6 +97,7 @@ export function followFile(ctx, doc) {
       } else if (change.type === 'modified' && path === from && !doc.isDirty()) {
         const change = ++changes;
         const reload = reloading.then(async () => {
+          await writing; // if it fails, the document is unsaved again
           const path = doc.path(); // it may have moved during the reload before
           if (!path || change !== changes) return; // the newer change reloads
           const mark = await readBlob(path).then(markOf, () => null);
@@ -158,21 +163,41 @@ export function followFile(ctx, doc) {
     },
     /** False: another window changed the file and the user wants to keep that. @param {string} path */
     async mayWrite(path) {
+      allowed = null;
       const mark = path === doc.path() && known.get(path); // the Save dialog has asked about another file
-      if (!mark || !(await ctx.fs.exists(path)) || (await markOf(await readBlob(path))) === mark) return true;
-      return ctx.dialog.confirm(doc.askReplace(path.split('/').pop() ?? ''));
+      if (!mark || !(await ctx.fs.exists(path))) return true;
+      const { modified } = await ctx.fs.stat(path);
+      const changed = (await markOf(await readBlob(path))) !== mark;
+      if (changed && !(await ctx.dialog.confirm(doc.askReplace(path.split('/').pop() ?? '')))) return false;
+      allowed = { path, modified };
+      return true;
     },
-    /** @param {string} path @param {string | Blob} data @param {object} [options]  those of `ctx.fs.writeFile` */
+    /**
+     * Throws if the file could not be written, or if another window saved it after `mayWrite` and the user wants
+     * to keep that.
+     * @param {string} path
+     * @param {string | Blob} data
+     * @param {object} [options]  those of `ctx.fs.writeFile`
+     */
     async write(path, data, options) {
-      const before = known.get(path);
-      known.set(path, await markOf(new Blob([data]))); // first: the change is announced during the write
-      try {
-        await ctx.fs.writeFile(path, data, options);
-      } catch (error) {
-        if (before) known.set(path, before);
-        else known.delete(path);
-        throw error;
-      }
+      const run = async () => {
+        const mark = await markOf(new Blob([data]));
+        for (;;) {
+          const before = known.get(path);
+          const ifModified = allowed?.path === path ? allowed.modified : undefined;
+          known.set(path, mark); // first: the change is announced during the write
+          try {
+            return await ctx.fs.writeFile(path, data, { ...options, ifModified });
+          } catch (error) {
+            if (before) known.set(path, before);
+            else known.delete(path);
+            if (/** @type {any} */ (error).code !== 'ECHANGED' || !(await this.mayWrite(path))) throw error;
+          }
+        }
+      };
+      const write = run();
+      writing = write.catch(() => {});
+      await write;
     },
   };
 }

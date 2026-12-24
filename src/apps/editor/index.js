@@ -27,6 +27,7 @@ export const commands = {
  * @property {import('./editor.js').Editor} editor
  * @property {string} saved           text at the last save/load ("\n" line ends)
  * @property {string} raw             the file at the last save/load: its byte order mark and line ends
+ * @property {number} [modified]     the version of the file at the last save/load; none: any may be replaced
  * @property {import('./model.js').Eol} eol
  * @property {import('./model.js').Eol} savedEol  line end at the last save/load
  * @property {boolean} readOnly
@@ -127,7 +128,7 @@ export async function mount(container, ctx, args) {
   const titles = () => tabTitles(tabs.map((x) => ({ id: x.id, path: x.path, untitled: x.untitled })));
 
   /**
-   * @param {{ path?: string | null, text?: string, saved?: string, raw?: string, eol?: import('./model.js').Eol, savedEol?: import('./model.js').Eol, readOnly?: boolean, untitled?: string }} init
+   * @param {{ path?: string | null, text?: string, saved?: string, raw?: string, modified?: number, eol?: import('./model.js').Eol, savedEol?: import('./model.js').Eol, readOnly?: boolean, untitled?: string }} init
    */
   function addTab(init) {
     const { path = null, text = '', saved: savedText = text, eol = 'LF', readOnly = false, untitled } = init;
@@ -147,6 +148,7 @@ export async function mount(container, ctx, args) {
       untitled: path ? '' : name,
       saved: savedText,
       raw: init.raw ?? '',
+      modified: init.modified,
       eol,
       savedEol: init.savedEol ?? eol,
       readOnly,
@@ -298,7 +300,11 @@ export async function mount(container, ctx, args) {
             h('button', { class: 'nx-btn', type: 'button', onclick: () => void reload(tab) }, t('notice.reload')),
             h(
               'button',
-              { class: 'nx-btn', type: 'button', onclick: () => ((tab.conflict = null), renderNotice(tab)) },
+              {
+                class: 'nx-btn',
+                type: 'button',
+                onclick: () => ((tab.conflict = null), (tab.modified = undefined), renderNotice(tab)),
+              },
               t('notice.keep'),
             ),
           ]
@@ -351,7 +357,7 @@ export async function mount(container, ctx, args) {
       const text = toEditor(raw);
       // An empty untitled tab that was never touched is replaced by the opened file.
       const blank = tabs.length === 1 && !tabs[0]?.path && !tabs[0]?.editor.text ? tabs[0] : null;
-      addTab({ path, text, raw, eol, readOnly: !!node.readOnly || lossy });
+      addTab({ path, text, raw, modified: node.modified, eol, readOnly: !!node.readOnly || lossy });
       if (blank) void closeTab(blank, { force: true });
     } catch (error) {
       ctx.notify({ title: t('errors.openTitle'), body: String(/** @type {Error} */ (error).message) });
@@ -379,8 +385,19 @@ export async function mount(container, ctx, args) {
   /** @param {Tab} tab @returns {Promise<boolean>} */
   async function save(tab) {
     if (!tab.path || tab.readOnly || tab.conflict === 'deleted') return saveAs(tab);
-    if (tab.conflict === 'changed' && !(await askReplace(tab))) return false;
-    return writeTo(tab, tab.path);
+    if (tab.conflict === 'changed') {
+      const node = await fs.stat(tab.path); // the version that the user allows to replace
+      if (!(await askReplace(tab))) return false;
+      tab.modified = node?.modified;
+    }
+    const saved = await writeTo(tab, tab.path, tab.modified);
+    if (saved !== null) return saved;
+    // Not the version that this tab knows: renamed or tagged, or another window was faster.
+    const node = await fs.stat(tab.path);
+    if (node && (await readRaw(tab.path)).raw === tab.raw) tab.modified = node.modified;
+    else tab.conflict = node ? 'changed' : 'deleted';
+    renderNotice(tab);
+    return save(tab);
   }
 
   /** @param {Tab} tab @returns {Promise<boolean>} */
@@ -392,7 +409,7 @@ export async function mount(container, ctx, args) {
       startIn: tab.path && !tab.readOnly ? tab.path.slice(0, tab.path.lastIndexOf('/')) : `${ctx.fs.home}/Documents`,
     });
     if (!path) return false;
-    const ok = await writeTo(tab, path);
+    const ok = !!(await writeTo(tab, path));
     if (ok && path !== tab.path) {
       tab.path = path;
       tab.untitled = '';
@@ -407,14 +424,17 @@ export async function mount(container, ctx, args) {
     return ok;
   }
 
-  /** @param {Tab} tab @param {string} path */
-  async function writeTo(tab, path) {
+  /**
+   * @param {Tab} tab @param {string} path @param {number} [ifModified]  the version that it may replace
+   * @returns {Promise<boolean | null>} null: the file has another version
+   */
+  async function writeTo(tab, path, ifModified) {
     const { eol } = tab;
     const { text } = tab.editor;
     const raw = toFile(text, eol, tab.raw);
     tab.saving = true;
     try {
-      await fs.writeFile(path, raw);
+      tab.modified = (await fs.writeFile(path, raw, { ifModified })).modified;
       tab.saved = text;
       tab.raw = raw;
       // In a file with mixed line ends another one may be the usual one now.
@@ -428,6 +448,7 @@ export async function mount(container, ctx, args) {
       ctx.notify({ title: t('done.saved', { name: fileName(path) }), timeoutMs: 2000 });
       return true;
     } catch (error) {
+      if (/** @type {any} */ (error).code === 'ECHANGED') return null;
       ctx.notify({ title: t('errors.saveTitle'), body: String(/** @type {Error} */ (error).message) });
       return false;
     } finally {
@@ -438,6 +459,7 @@ export async function mount(container, ctx, args) {
   /** @param {Tab} tab */
   async function reload(tab) {
     if (!tab.path) return;
+    const node = await fs.stat(tab.path);
     const { raw, lossy } = await readRaw(tab.path);
     if (lossy) {
       tab.readOnly = true;
@@ -446,6 +468,7 @@ export async function mount(container, ctx, args) {
     const text = toEditor(raw);
     tab.saved = text;
     tab.raw = raw;
+    tab.modified = node?.modified;
     tab.eol = tab.savedEol = detectEol(raw);
     tab.editor.setText(text);
     tab.conflict = null;
@@ -686,6 +709,7 @@ export async function mount(container, ctx, args) {
         text: draft?.text ?? diskText,
         saved: disk === null ? '\u0000' : (draft?.base ?? diskText),
         raw: disk?.raw,
+        modified: node?.modified,
         eol: draft?.eol ?? detectEol(disk?.raw ?? ''),
         savedEol: detectEol(disk?.raw ?? ''),
         readOnly: !!node?.readOnly || !!disk?.lossy,

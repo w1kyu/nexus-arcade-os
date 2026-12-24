@@ -1,4 +1,7 @@
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createEventBus } from '../../src/kernel/bus.js';
+import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
+import { createVfs, VFS_STORE_SCHEMA } from '../../src/services/vfs/vfs.js';
 import { followFile } from '../../src/ui/document.js';
 
 /**
@@ -169,6 +172,7 @@ it('text typed while the new version is read stays, and the next save asks', asy
   const fs = {
     watch: (_path, fn) => (changed = fn),
     exists: async () => true,
+    stat: async () => ({ modified: 1 }),
     readFile: async () => (await slow, new Blob([disk])),
   };
   const file = followFile(
@@ -198,4 +202,57 @@ it('text typed while the new version is read stays, and the next save asks', asy
   expect(removed).not.toHaveBeenCalled();
   expect(await file.mayWrite('/a.txt')).toBe(false);
   expect(confirm).toHaveBeenCalled();
+});
+
+describe('two windows save the same file at the same moment', () => {
+  /** Two windows with the same file and their own unsaved text. */
+  async function two(/** @type {boolean} */ answer) {
+    const db = await createIdbEngine().open('profile', VFS_STORE_SCHEMA);
+    const fs = createVfs({ db, bus: createEventBus(), user: 'ada' });
+    await fs.init();
+    const path = '/home/ada/a.txt';
+    await fs.writeFile(path, 'old');
+    const confirm = vi.fn(async () => answer);
+    const windows = await Promise.all(
+      ['first', 'second'].map(async (text) => {
+        const win = { text, dirty: true };
+        const file = followFile(/** @type {any} */ ({ fs, dialog: { confirm } }), {
+          path: () => path,
+          isDirty: () => win.dirty,
+          askReplace: String,
+          moved: () => {},
+          removed: () => {},
+          reload: (from) => file.read(from, async (stored) => void (win.text = stored)).then(() => true),
+        });
+        await file.read(path, async () => {});
+        const save = async () => {
+          if (!(await file.mayWrite(path))) return;
+          win.dirty = false; // as the apps do, so that typing during the write counts as unsaved
+          await file.write(path, win.text).catch((error) => {
+            win.dirty = true;
+            throw error;
+          });
+        };
+        return { win, save };
+      }),
+    );
+    const results = await Promise.allSettled(windows.map(({ save }) => save()));
+    await new Promise((r) => setTimeout(r, 50));
+    return { stored: await fs.readText(path), confirm, results, windows: windows.map(({ win }) => win) };
+  }
+
+  it('the second one asks, and "no" keeps its text as unsaved', async () => {
+    const { stored, confirm, results, windows } = await two(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(windows.map((w) => w.text)).toEqual(['first', 'second']);
+    expect(windows.find((w) => !w.dirty)?.text).toBe(stored);
+  });
+
+  it('"yes" replaces the other version, and both windows show it', async () => {
+    const { stored, confirm, results, windows } = await two(true);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled']);
+    expect(windows.map((w) => w.text)).toEqual([stored, stored]);
+  });
 });

@@ -222,10 +222,7 @@
 .nx-presenter-modal {
   display: flex;
   flex-direction: column;
-  width: 900px;
-  max-width: 95vw;
-  height: 600px;
-  max-height: 90vh;
+  height: min(600px, 70vh);
   background: var(--surface-sunken);
   color: var(--text-1);
   overflow: hidden;
@@ -283,6 +280,8 @@
 }
 
 .nx-presenter-current-preview {
+  --box: 220;
+
   height: 220px;
   background: var(--bg);
   border-radius: 4px;
@@ -293,6 +292,8 @@
 }
 
 .nx-presenter-next-preview {
+  --box: 140;
+
   height: 140px;
   background: var(--bg);
   border-radius: 4px;
@@ -301,6 +302,16 @@
   align-items: center;
   justify-content: center;
   opacity: 0.8;
+}
+
+/* The slide in its real size, made as high as the box. */
+.nx-presenter-card .nx-present-slide-frame {
+  flex: none;
+  zoom: calc(var(--box) / 450);
+
+  &.ratio-4-3 {
+    zoom: calc(var(--box) / 540);
+  }
 }
 
 .nx-presenter-notes-col {

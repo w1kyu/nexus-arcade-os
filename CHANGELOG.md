@@ -430,6 +430,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Whiteboard: in an SVG the highlighter lets the text below it through, and the head of an arrow has the color of its line.
 - Present: a slide with a code block stays one slide, also with `---`, `#` or `Note:` in the code; the front matter of a Markdown file is no slide, and text after a note stays on the slide in a Windows file. Before, the code was cut into two slides and lines of it went to the speaker notes.
 - Whiteboard and Mind Map: the drawing area fills the window after you make the window larger. Before, it kept its first size, with an empty strip that took no clicks.
+- Present: the presenter view shows the current and the next slide, fits its window, and follows the arrow keys, Page Up/Down and Space. Before, the slides were empty, the right side was cut off, and the keys did nothing (Space reset the timer).
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

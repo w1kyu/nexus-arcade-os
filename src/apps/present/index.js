@@ -131,6 +131,17 @@ export async function mount(container, ctx, args) {
     slideBody.innerHTML = currentHtml;
   }
 
+  /** A finished slide, for the paper and the presenter view. @param {number} i */
+  function slideElement(i) {
+    const body = h('div', { class: 'nx-present-slide-body' });
+    body.innerHTML = renderedSlidesHtml[i] ?? '';
+    const counter = h('span', {}, `${i + 1} / ${renderedSlidesHtml.length}`);
+    const footer = h('div', { class: 'nx-present-slide-footer' }, h('span', {}, doc.title), counter);
+    const frame = h('div', { class: 'nx-present-slide-frame' }, body, footer);
+    applySlideTheme(frame);
+    return frame;
+  }
+
   function updateSlideCounter() {
     slideCounterText.textContent = t('nav.slideOf', {
       current: currentSlideIndex + 1,
@@ -295,17 +306,12 @@ export async function mount(container, ctx, args) {
   const timerDisplayEl = h('span', {}, '00:00');
 
   function renderPresenterContent() {
-    // Current slide mini preview
-    const curHtml = renderedSlidesHtml[currentSlideIndex] ?? '';
-    currentPreviewEl.innerHTML = `<div style="transform: scale(0.35); transform-origin: top left; width: 800px; height: 450px; padding: 20px; background: ${PRESENT_THEMES[doc.theme]?.bg || '#0f172a'}; color: ${PRESENT_THEMES[doc.theme]?.text || '#f8fafc'};">${curHtml}</div>`;
-
-    // Next slide mini preview
-    const nextHtml = renderedSlidesHtml[currentSlideIndex + 1];
-    if (nextHtml) {
-      nextPreviewEl.innerHTML = `<div style="transform: scale(0.25); transform-origin: top left; width: 800px; height: 450px; padding: 20px; background: ${PRESENT_THEMES[doc.theme]?.bg || '#0f172a'}; color: ${PRESENT_THEMES[doc.theme]?.text || '#f8fafc'};">${nextHtml}</div>`;
-    } else {
-      nextPreviewEl.innerHTML = `<div style="color: #64748b; font-size: 12px;">${t('presenter.end')}</div>`;
-    }
+    currentPreviewEl.replaceChildren(slideElement(currentSlideIndex));
+    nextPreviewEl.replaceChildren(
+      currentSlideIndex + 1 < renderedSlidesHtml.length
+        ? slideElement(currentSlideIndex + 1)
+        : h('div', { style: 'color: #64748b; font-size: 12px;' }, t('presenter.end')),
+    );
 
     // Notes
     const curSlide = parsedSlides[currentSlideIndex];
@@ -345,6 +351,7 @@ export async function mount(container, ctx, args) {
     if (!timerRunning) startTimer();
 
     const presenterRoot = h('div', { class: 'nx-presenter-modal' });
+    const nextButton = h('button', { class: 'nx-btn is-xs is-primary', onclick: nextSlide }, t('presenter.nextSlide'));
 
     // Header with timer and controls
     const timerHeader = h('div', { class: 'nx-presenter-header' }, [
@@ -355,7 +362,7 @@ export async function mount(container, ctx, args) {
       ]),
       h('div', { class: 'nx-present-group' }, [
         h('button', { class: 'nx-btn is-xs', onclick: prevSlide }, t('presenter.previous')),
-        h('button', { class: 'nx-btn is-xs is-primary', onclick: nextSlide }, t('presenter.nextSlide')),
+        nextButton,
       ]),
     ]);
 
@@ -384,12 +391,14 @@ export async function mount(container, ctx, args) {
     presenterRoot.append(timerHeader, bodyEl);
     renderPresenterContent();
 
-    await openModal({
+    const closed = openModal({
       title: `${t('presenter.title', 'Presenter View')} — ${doc.title}`,
       body: presenterRoot,
       actions: [{ label: t('common.close'), value: undefined, variant: 'ghost' }],
       size: 'lg',
     });
+    nextButton.focus(); // not "Reset timer": Space goes to the next slide
+    await closed;
     isPresenterOpen = false;
     stopTimer();
   }
@@ -439,16 +448,7 @@ export async function mount(container, ctx, args) {
   const paper = h('div', { class: 'nx-present-print' });
   const fillPaper = () => {
     if (ctx.window?.isFocused === false) return;
-    const slides = renderedSlidesHtml.map((html, i) => {
-      const body = h('div', { class: 'nx-present-slide-body' });
-      body.innerHTML = html;
-      const counter = h('span', {}, `${i + 1} / ${renderedSlidesHtml.length}`);
-      const footer = h('div', { class: 'nx-present-slide-footer' }, h('span', {}, doc.title), counter);
-      const frame = h('div', { class: 'nx-present-slide-frame' }, body, footer);
-      applySlideTheme(frame);
-      return frame;
-    });
-    paper.replaceChildren(...slides);
+    paper.replaceChildren(...renderedSlidesHtml.map((_, i) => slideElement(i)));
     document.body.append(paper);
   };
   window.addEventListener('beforeprint', fillPaper, { signal: ctx.signal });
@@ -586,7 +586,8 @@ export async function mount(container, ctx, args) {
   function handleKeyDown(e) {
     // Only keys pressed inside this window: the listener is on `window`, and other apps, the
     // palette or a focused editor must not change slides or start the slideshow ("F").
-    const owner = container.closest('.nx-window') ?? container;
+    const owner =
+      (isPresenterOpen ? currentPreviewEl.closest('.nx-modal') : container.closest('.nx-window')) ?? container;
     if (!(e.target instanceof Node) || !owner.contains(e.target)) return;
     if (e.target instanceof HTMLElement && e.target.isContentEditable) return;
     // If typing in any input or textarea, don't capture navigation keys
@@ -604,6 +605,7 @@ export async function mount(container, ctx, args) {
       return;
     }
 
+    if (e.key === ' ' && e.target instanceof HTMLButtonElement) return; // Space presses the button
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ' || e.key === 'PageDown') {
       e.preventDefault();
       nextSlide();
@@ -616,6 +618,8 @@ export async function mount(container, ctx, args) {
     } else if (e.key === 'End') {
       e.preventDefault();
       goToSlide(parsedSlides.length - 1);
+    } else if (isPresenterOpen) {
+      return; // F and P open a view from the window only
     } else if (e.key.toLowerCase() === 'f') {
       e.preventDefault();
       launchFullscreenSlideShow();

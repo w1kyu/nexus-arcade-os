@@ -374,4 +374,16 @@ describe('office apps', () => {
     await openFile('nexus.whiteboard', 'a.nboard', '{"elements":[],"viewport":{"x":0,"y":0,"zoom":2}}');
     await vi.waitFor(() => expect($('.nx-whiteboard').textContent).toContain('200%'));
   });
+
+  it('Present shows the slides in the presenter view and follows the keys there', async () => {
+    await openFile('nexus.present', 'talk.md', '# One\n\nNote: hello\n\n---\n\n# Two\n\n---\n\n# Three');
+    [...document.querySelectorAll('.nx-present button')].find((b) => /Presenter/.test(b.textContent)).click();
+    const view = () =>
+      ['current-preview h1', 'next-preview', 'notes-body'].map((c) => $(`.nx-presenter-${c}`).textContent);
+    expect(view()).toEqual(['One', expect.stringContaining('Two'), 'hello']);
+    expect(document.activeElement?.textContent).toBe('Next Slide'); // Space must not reset the timer
+    for (const name of ['ArrowRight', 'PageDown', 'p', 'f']) key(document.activeElement, name);
+    expect(view()).toEqual(['Three', 'End of Presentation', 'No notes for this slide.']);
+    expect(document.querySelectorAll('.nx-presenter-modal, .nx-present-fullscreen-overlay')).toHaveLength(1);
+  });
 });

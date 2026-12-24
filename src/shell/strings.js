@@ -5,6 +5,7 @@ const en = {
   updateAvailable: 'Update available — reload to get the new version.',
   reload: 'Reload',
   offlineReady: 'Nexus is ready to work offline.',
+  loadFailed: 'A part of Nexus could not be loaded. Check your connection, then reload to get the current version.',
   dismiss: 'Dismiss',
   bootTitle: 'Nexus is starting',
   bootSkip: 'Press any key to skip (hold Shift for Safe Mode)',
@@ -38,6 +39,8 @@ const de = {
   updateAvailable: 'Update verfügbar – neu laden, um die neue Version zu erhalten.',
   reload: 'Neu laden',
   offlineReady: 'Nexus ist bereit für die Offline-Nutzung.',
+  loadFailed:
+    'Ein Teil von Nexus konnte nicht geladen werden. Prüfe deine Verbindung und lade dann neu, um die aktuelle Version zu erhalten.',
   dismiss: 'Schließen',
   bootTitle: 'Nexus startet',
   bootSkip: 'Beliebige Taste zum Überspringen (Shift für abgesicherten Modus)',

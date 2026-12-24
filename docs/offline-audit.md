@@ -7,9 +7,11 @@ Nexus Arcade OS v1.0.0 is designed offline-first with zero required backend serv
 ## 1. Website Edition (PWA) Precache & Routing
 
 - **Strategy:** Workbox `injectManifest` (`vite.config.js` → `src/sw.js`).
-- **Precached Assets:** `**/*.{js,css,html,svg,png,ico,woff2,webmanifest}` (excluding `nexus-lite.html`), covering the app shell, all 91 lazy-loaded app chunks, workers, WebAssembly/SQLite support bundles, self-hosted `Inter Variable` and `JetBrains Mono Variable` fonts, and PWA icons.
+- **Precached Assets:** `**/*.{js,css,html,svg,png,jpg,ico,woff2,webmanifest}` (excluding `nexus-lite.html`), covering the app shell, all 91 lazy-loaded app chunks, workers, WebAssembly/SQLite support bundles, self-hosted `Inter Variable` and `JetBrains Mono Variable` fonts, and PWA icons.
 - **Navigation Fallback:** `NavigationRoute(createHandlerBoundToURL('index.html'))` with denylist for `/nexus-lite.html$` and icons/manifest files.
-- **Update Flow:** `registerType: 'prompt'`; a waiting Service Worker activates only on explicit `SKIP_WAITING` when the user confirms the update toast.
+- **File Check:** each entry of the precache list, except pictures (PNG, JPG), has a SHA-256 `integrity` value (`manifestTransforms` in `vite.config.js`). A file with other content, such as an error page with status 200, makes the installation fail, and the old version stays. A host or proxy that rewrites these files therefore blocks updates. Pictures have no hash because the CDN of the live site compresses them again.
+- **First Visit:** the Service Worker takes over open pages when it activates (`clients.claim()`), and a page after a hard reload asks for that with a `CLAIM` message.
+- **Update Flow:** `registerType: 'prompt'`; a waiting Service Worker activates only on explicit `SKIP_WAITING` when the user confirms the update toast. Only that tab reloads. The other tabs still run the old version: its files move to the cache `nexus-previous-version` until the next update, and these tabs offer the reload again.
 - **Cache Safety:** Clearing caches in **Settings → Storage** clears runtime caches while preserving the Workbox precache so offline availability is never broken.
 
 ---
@@ -44,4 +46,5 @@ All 91 built-in applications under `src/apps/` were audited for offline operatio
 ## 4. Automated Verification
 
 - [`tests/e2e/smoke.spec.js`](../tests/e2e/smoke.spec.js): Loads `/`, awaits `navigator.serviceWorker.ready`, switches browser context to `offline: true`, reloads, and asserts `<html data-kernel="ready">`, `<html data-storage="indexeddb">`, `<html data-search="worker">`, and loaded `Inter Variable` fonts with zero errors.
+- [`tests/e2e/offline.spec.js`](../tests/e2e/offline.spec.js): Serves the build from its own server and replaces it with a second version, a broken one or none: first visit and hard reload offline, two tabs during an update, wrong content, and a browser without a Service Worker.
 - [`tests/e2e/lite.spec.js`](../tests/e2e/lite.spec.js): Loads `dist/nexus-lite.html` directly via `file://`, asserts zero external requests and `NEXUS_EDITION === 'lite'`.

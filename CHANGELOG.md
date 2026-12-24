@@ -567,6 +567,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Voice Recorder, Camera and Screen Recorder name a file by what is in it: `.ogg` in Firefox, `.m4a` and `.mp4` in Safari. Before, every file was called `.webm`, and Screen Recorder could not start in an older Safari.
 - Photos: brightness, contrast, saturation, blur and the presets change the picture in Safari, too. Before, they did nothing there.
 - Notes, Flashcards, Present: Firefox showed each formula twice, once as a formula and once as its LaTeX source.
+- Offline: every app works from the first visit on, also after a hard reload. Before, an app that you had not opened yet stopped working offline until the next normal reload. The pictures in App Center are there offline, too.
+- Update: a file (except pictures) that arrives with wrong content, for example an error page, is refused, and you keep the version you have. Before, Nexus could stay broken after such an update.
+- Update: Reload in the message starts the new version in the tab where you click it. Other tabs keep working and offer the reload themselves. Before, they reloaded at once without a question, and unsaved input could be lost.
+- Update: Reload also works in the first visit and after a hard reload. Before, the message closed and nothing happened.
+- Settings → Updates says when an update could not be loaded. Before, "Checking…" stayed for ever, or a new version was "ready" that was not.
+- When a part of Nexus cannot be loaded, for example after a new release in a browser without offline storage, a message offers a reload. Before, the app only said that it stopped working.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

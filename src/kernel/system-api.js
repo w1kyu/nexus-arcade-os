@@ -219,7 +219,7 @@ export function createSystemApi(deps) {
     get available() {
       return !!host.updates?.available;
     },
-    /** @returns {Promise<'available' | 'current' | 'offline' | 'unavailable'>} */
+    /** @returns {Promise<'available' | 'current' | 'offline' | 'failed' | 'unavailable'>} */
     check: async () => (host.updates ? host.updates.check() : 'unavailable'),
     apply: () => host.updates?.apply(),
   };

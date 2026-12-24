@@ -405,6 +405,7 @@
       "available": "Eine neue Version ist bereit.",
       "current": "Du hast die neueste Version.",
       "offline": "Du bist offline. Verbinde dich, um nach Updates zu suchen.",
+      "failed": "Das Update konnte nicht geladen werden. Du behältst diese Version. Versuche es später noch einmal.",
       "unavailable": "Hier kann nicht nach Updates gesucht werden."
     },
     "unavailable": "Diese Kopie von Nexus kann nicht nach Updates suchen (kein Service Worker).",

@@ -40,6 +40,7 @@
     "idle": "Idle",
     "accepted": "Accepted",
     "rejected": "Rejected",
+    "halted": "Halted",
     "limit": "Step limit reached"
   },
   "table": {

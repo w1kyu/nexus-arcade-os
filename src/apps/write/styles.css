@@ -181,7 +181,7 @@
   background-color: color-mix(in srgb, var(--surface-1) 85%, var(--bg));
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: safe center; /* a wide page starts at the left edge, where scrolling can reach it */
   padding: 32px 16px 64px 16px;
   user-select: text;
 }
@@ -197,8 +197,6 @@
   outline: none;
   box-sizing: border-box;
   position: relative;
-  transition: transform var(--dur-fast) var(--ease-out);
-  transform-origin: top center;
   word-break: break-word;
 }
 
@@ -501,7 +499,6 @@
     background: none;
     color-scheme: light;
     color: CanvasText;
-    transform: none;
   }
 }
 

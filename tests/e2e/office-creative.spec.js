@@ -228,6 +228,23 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       });
       expect(difference).toBeGreaterThan(120);
     });
+
+    test('a wide or enlarged page can be scrolled to its left edge', async ({ page }) => {
+      const { win, text, button } = await openWrite(page);
+      const hidden = () =>
+        win.locator('.nx-write-viewport').evaluate((el) => {
+          el.scrollLeft = -10_000;
+          const sheet = /** @type {Element} */ (el.querySelector('.nx-write-page'));
+          return Math.max(0, el.getBoundingClientRect().left - sheet.getBoundingClientRect().left);
+        });
+      await button('Orientation').selectOption('landscape');
+      expect(await hidden()).toBe(0);
+      await button('Orientation').selectOption('portrait');
+      const width = (await text.boundingBox())?.width ?? 0;
+      await button('Zoom').selectOption('1.5');
+      await expect.poll(async () => (await text.boundingBox())?.width).toBeGreaterThan(width * 1.4);
+      expect(await hidden()).toBe(0);
+    });
   });
 
   for (const [name, id] of [

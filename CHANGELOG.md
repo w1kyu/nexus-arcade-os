@@ -622,6 +622,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Offline: after a hard reload while an update waits, apps that were not opened yet work without a connection too.
 - Write: the text of a document is readable in the dark themes. Before, it was almost black on a dark page.
 - Write: the word count is right for more than one paragraph. Before, the last word of a paragraph and the first word of the next one counted as one.
+- Write: you can scroll to the left edge of a landscape or enlarged page. Before, a part of it was cut off. Print ignores the zoom of the screen.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

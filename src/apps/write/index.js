@@ -307,7 +307,7 @@ export async function mount(container, ctx, args) {
   );
   zoomSelect.onchange = () => {
     currentZoom = parseFloat(zoomSelect.value);
-    pageEl.style.transform = `scale(${currentZoom})`;
+    pageEl.style.zoom = String(currentZoom);
   };
 
   // Page setup controls
@@ -775,6 +775,7 @@ export async function mount(container, ctx, args) {
     if (ctx.window?.isFocused === false) return;
     const copy = /** @type {HTMLElement} */ (pageEl.cloneNode(true));
     copy.removeAttribute('contenteditable');
+    copy.removeAttribute('style'); // the zoom of the screen
     const { pageSize, orientation, margins } = doc.settings;
     const margin = { normal: '25mm', narrow: '12.7mm', wide: '38mm' }[margins];
     const setup = h('style', {}, `@page nx-write { size: ${pageSize} ${orientation}; margin: ${margin}; }`);

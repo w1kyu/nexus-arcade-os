@@ -424,7 +424,7 @@ export async function mount(container, ctx, args = {}) {
                 if (lastUndo) {
                   setSchedule(lastUndo.card, lastUndo.side, lastUndo.prevFSRS);
                   countStudied(lastUndo.prevFSRS.state, -1);
-                  void cardsCol.put(lastUndo.card);
+                  void saveSchedule(lastUndo.card, lastUndo.side);
                   currentCardIndex = Math.max(0, currentCardIndex - 1);
                   typedAnswer = '';
                   lastUndo = null;
@@ -530,6 +530,23 @@ export async function mount(container, ctx, args = {}) {
     main.append(toolbar, content);
   }
 
+  /**
+   * Stores only the schedule of one side: another window can have changed the card. A deleted card stays deleted.
+   * @param {Flashcard} card
+   * @param {number} side
+   */
+  async function saveSchedule(card, side) {
+    try {
+      await cardsCol.update(card.id, (stored) => {
+        const next = { ...stored, updatedAt: Date.now() };
+        setSchedule(next, side, getSchedule(card, side));
+        return next;
+      });
+    } catch (error) {
+      if (await cardsCol.get(card.id)) throw error;
+    }
+  }
+
   async function handleCardRating(/** @type {import('./fsrs.js').Rating} */ rating) {
     if (!isFlipped) return; // a second click before the next card is drawn
     const { card, side } = studyQueue[currentCardIndex];
@@ -545,7 +562,7 @@ export async function mount(container, ctx, args = {}) {
     isFlipped = false;
     typedAnswer = '';
     if (currentCardIndex >= studyQueue.length) isStudying = false;
-    await cardsCol.put(card);
+    await saveSchedule(card, side);
     if (!isStudying) ctx.notify({ title: t('appTitle'), body: t('sessionComplete') });
     render();
   }

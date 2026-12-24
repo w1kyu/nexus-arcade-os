@@ -227,6 +227,25 @@ describe('a record that another window changes while its form is open', () => {
     );
   });
 
+  it('Flashcards: a rating and its undo keep a changed card, and a deleted one stays deleted', async () => {
+    await launch('nexus.flashcards');
+    const cards = ctx.storage.collection('cards');
+    await press('Start Review');
+    for (const card of await cards.all()) await cards.put({ ...card, back: 'other' });
+    const rated = async () => (await cards.all()).filter((c) => c.fsrs.state !== 'new');
+    await press('Flip Card');
+    await press('Good');
+    await vi.waitFor(async () => expect(await rated()).toMatchObject([{ back: 'other' }]));
+    await press('Undo Answer');
+    await vi.waitFor(async () => expect(await rated()).toEqual([]));
+    expect((await cards.all()).every((c) => c.back === 'other')).toBe(true);
+    await cards.clear();
+    await press('Flip Card');
+    await press('Good');
+    await press('Flip Card'); // the next card
+    expect(await cards.count()).toBe(0);
+  });
+
   describe('Snippets', () => {
     const snippet = { id: 'x', title: 'Old', language: 'css', tags: ['a'], code: 'old', updated: Date.now() + 1e6 };
     const code = () => /** @type {HTMLTextAreaElement} */ (host.querySelector('.nx-snippets-code'));

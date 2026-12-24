@@ -9,7 +9,6 @@ exposeRpc(self, {
   remove: (ids) => index.remove(ids),
   removePrefix: (prefix) => index.removePrefix(prefix),
   query: (query, options) => index.query(query, options),
-  recordUse: (id) => index.recordUse(id),
   setUsage: (entries) => index.setUsage(entries),
   size: () => index.size,
 });

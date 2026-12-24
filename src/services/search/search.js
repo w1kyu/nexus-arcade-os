@@ -22,15 +22,12 @@ const PROVIDER_TIMEOUT_MS = 1500;
  * @param {object} options
  * @param {import('./backend.js').SearchBackend} options.backend
  * @param {import('../../kernel/logger.js').Logger} options.log
- * @param {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void> }} options.store  usage stats
+ * @param {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void>,
+ *   update(key: string, change: (stored: any) => any): Promise<any> }} options.store  usage stats
  */
 export function createSearch({ backend, log, store }) {
   /** @type {Map<string, (query: string) => Promise<ProviderResult[]>>} */
   const providers = new Map();
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let saveTimer;
-  /** @type {Record<string, unknown> | null} */
-  let pendingUsage = null;
 
   /**
    * @param {string} appId
@@ -116,18 +113,20 @@ export function createSearch({ backend, log, store }) {
      * @param {string} id
      */
     async recordUse(id) {
-      pendingUsage = await backend.call('recordUse', id);
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => {
-        if (pendingUsage) store.set('usage', pendingUsage).catch((e) => log.warn('Could not save search usage', e));
-        pendingUsage = null;
-      }, 1000);
+      try {
+        // Onto what is stored: another tab may have saved a pick since this one read the usage.
+        const usage = await store.update('usage', (stored) => ({
+          ...stored,
+          [id]: { count: (stored?.[id]?.count ?? 0) + 1, last: Date.now() },
+        }));
+        await backend.call('setUsage', usage);
+      } catch (error) {
+        log.warn('Could not save search usage', error);
+      }
     },
 
     /** Forgets what the user picked before (Settings → Privacy). */
     async clearUsage() {
-      clearTimeout(saveTimer);
-      pendingUsage = null;
       await backend.call('setUsage', {});
       await store.set('usage', {});
     },

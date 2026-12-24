@@ -586,6 +586,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Paint: a change that another window saves while Paint makes the image file no longer replaces your picture; Save asks. Before, the window showed the other picture, and the file got yours without a question.
 - Write, Whiteboard, Mind Map, Present, Paint, Pixel Art, Sheets, Beat Lab, Synth: when another window or app replaces the open file with one that cannot be opened, your document stays as unsaved work, and Save asks before it replaces that file. Before, some apps closed without a question and the last good copy was lost, others replaced the new file without a question.
 - Arcade Hub: a click on a star also shows the favorites that you changed in another window. Before, their stars stayed wrong until the next start.
+- Search: what you pick in two browser tabs at nearly the same time counts in both. Before, the last tab overwrote the pick of the other one.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

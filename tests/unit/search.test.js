@@ -119,8 +119,7 @@ describe('search index', () => {
     ]);
     // Equal tier: the shorter title wins.
     expect(index.query('cal').map((r) => r.id)).toEqual(['a', 'b']);
-    const usage = index.recordUse('b');
-    index.recordUse('b');
+    index.setUsage({ b: { count: 2, last: t } });
     expect(index.query('cal').map((r) => r.id)).toEqual(['b', 'a']);
     t += 30 * 86_400_000;
     const fresh = createSearchIndex({ now: () => t });
@@ -130,7 +129,6 @@ describe('search index', () => {
     ]);
     fresh.setUsage({ b: { count: 1, last: 0 } });
     expect(fresh.query('cal')[0].id).toBe('b'); // still frequent, no longer recent
-    expect(usage.b.count).toBe(1);
   });
 
   it('removes documents by id and prefix', () => {
@@ -162,7 +160,11 @@ async function setupService() {
   const search = createSearch({
     backend: mainThreadBackend(),
     log: logger.child('search'),
-    store: { get: async (k) => store.get(k), set: async (k, v) => void store.set(k, v) },
+    store: {
+      get: async (k) => store.get(k),
+      set: async (k, v) => void store.set(k, v),
+      update: async (k, change) => store.set(k, change(store.get(k))).get(k),
+    },
   });
   return { search, store, logger };
 }
@@ -184,14 +186,11 @@ describe('search service', () => {
     expect(logger.entries({ minLevel: 'warn' })[0].message).toMatch(/nexus.broken/);
   });
 
-  it('persists usage (debounced) and restores it', async () => {
-    vi.useFakeTimers();
+  it('persists usage and restores it', async () => {
     const { search, store } = await setupService();
     await search.index([{ id: 'app:a', type: 'app', title: 'A' }]);
     await search.recordUse('app:a');
-    vi.advanceTimersByTime(1000);
-    vi.useRealTimers();
-    await vi.waitFor(() => expect(store.get('usage')).toMatchObject({ 'app:a': { count: 1 } }));
+    expect(store.get('usage')).toMatchObject({ 'app:a': { count: 1 } });
 
     // A new session restores usage: the used item outranks an equally good match.
     const second = await setupService();

@@ -93,13 +93,6 @@ export function createSearchIndex({ now = Date.now } = {}) {
       usage = new Map(Object.entries(entries));
     },
 
-    /** @param {string} id */
-    recordUse(id) {
-      const u = usage.get(id) ?? { count: 0, last: 0 };
-      usage.set(id, { count: u.count + 1, last: now() });
-      return Object.fromEntries(usage);
-    },
-
     /**
      * @param {string} query
      * @param {{ limit?: number, types?: SearchDoc['type'][] }} [options]

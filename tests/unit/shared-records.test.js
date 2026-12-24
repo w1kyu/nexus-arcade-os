@@ -96,6 +96,17 @@ describe('records changed elsewhere', () => {
     expect(await store.get('usage')).toHaveProperty('app:other');
   });
 
+  it('the search keeps a pick that another tab saves right after one here', async () => {
+    const store = system.kv('system:search');
+    await system.search.recordUse('app:here');
+    const other = { 'app:other': { count: 1, last: 1 } };
+    await store.update('usage', (/** @type {any} */ stored) => ({ ...stored, ...other }));
+    system.bus.emit('storage:kv-changed', { scope: 'system:search', key: 'usage', remote: true });
+    await new Promise((r) => setTimeout(r, 100));
+    await system.search.recordUse('app:here');
+    expect(await store.get('usage')).toMatchObject({ ...other, 'app:here': { count: 2 } });
+  });
+
   it('CS Lab keeps the topics that another window ticked', async () => {
     // The list of an older version, which all profiles shared, moves into this profile.
     localStorage.setItem('nexus_cslab_syllabus', '["old"]');

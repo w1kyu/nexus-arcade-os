@@ -67,7 +67,7 @@ const DEFAULT_PRESETS = [
 /**
  * @param {object} options
  * @param {import('../../kernel/bus.js').EventBus} options.bus
- * @param {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void> }} [options.store]
+ * @param {import('./rag.js').RagStore} [options.store]
  * @param {any} [options.network] Network log service for System Monitor
  * @param {any} [options.log]
  * @param {(key: string, vars?: Record<string, unknown>) => string} [options.t] system messages
@@ -183,7 +183,7 @@ export function createAi({ bus, store, network, log, t = (key) => key }) {
 
   const rag = createRagService({
     t,
-    store: store || { get: async () => null, set: async () => {} },
+    store: store || { get: async () => null, set: async () => {}, update: async (_key, change) => change(null) },
     getEmbedder: () => {
       const active = getActiveRawProfile();
       if (!active || !active.enabled) return null;

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createEventBus } from '../../src/kernel/bus.js';
 import { createAi } from '../../src/services/ai/ai.js';
-import { chunkText, cosineSimilarity } from '../../src/services/ai/rag.js';
+import { chunkText, cosineSimilarity, createRagService } from '../../src/services/ai/rag.js';
 import { decryptApiKey, encryptApiKey } from '../../src/services/ai/security.js';
 import { appI18n } from '../helpers/i18n.js';
 import { formatToolConfirmation, TOOL_DECLARATIONS } from '../../src/services/ai/tools.js';
@@ -16,6 +16,10 @@ function createMockStore() {
     },
     async set(/** @type {string} */ key, /** @type {any} */ value) {
       map.set(key, value);
+    },
+    async update(/** @type {string} */ key, /** @type {(old: any) => any} */ change) {
+      map.set(key, change(map.get(key)));
+      return map.get(key);
     },
     has: (/** @type {string} */ key) => map.has(key),
   };
@@ -258,6 +262,25 @@ describe('AI Diagnostics', () => {
 });
 
 describe('RAG Knowledge & Text Chunking', () => {
+  it('two tabs share one index: a cleared document does not come back', async () => {
+    const store = createMockStore();
+    const embedder = { embed: async (/** @type {string[]} */ texts) => texts.map(() => [1, 0]) };
+    const tab = () => createRagService({ store, getEmbedder: () => embedder, t });
+    const fs = {
+      exists: async () => true,
+      walk: async (/** @type {string} */ path) => [{ type: 'file', name: 'n.md', path: `${path}/n.md` }],
+      readFile: async (/** @type {string} */ path) => `text of ${path}`,
+    };
+    const [a, b] = [tab(), tab()];
+    await a.indexFolder(fs, '/private');
+    expect((await b.getStatus()).documentCount).toBe(1);
+    await a.clearIndex();
+    expect(await b.search('text')).toEqual([]);
+    await b.indexFolder(fs, '/school');
+    await a.indexFolder(fs, '/work');
+    expect((await b.search('text')).map((r) => r.chunk.docPath)).toEqual(['/school/n.md', '/work/n.md']);
+  });
+
   it('splits text into chunks with overlap', () => {
     const sample =
       'First paragraph about AI systems.\n\nSecond paragraph discussing neural networks and embeddings in Nexus Arcade OS.\n\nThird paragraph about vector similarity search.';

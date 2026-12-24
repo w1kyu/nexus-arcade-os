@@ -449,6 +449,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   Voice Recorder it is in the list, with its bookmarks; at most the last 2 seconds are missing.
 - Voice Recorder: a recording keeps its bookmarks when you rename or move it in Files. Before, they were lost.
 - A reminder that you cancel in one tab no longer comes back when another tab fires reminders at that moment.
+- Clearing the document index of the AI Assistant now counts in all tabs. Before, another tab still searched
+  the old index and could write it back.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

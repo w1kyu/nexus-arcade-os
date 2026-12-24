@@ -13,6 +13,13 @@
  */
 
 /**
+ * @typedef {object} RagStore
+ * @property {(key: string) => Promise<unknown>} get
+ * @property {(key: string, value: unknown) => Promise<void>} set
+ * @property {<T>(key: string, change: (value: any) => T) => Promise<T>} update
+ */
+
+/**
  * Splits text into overlapping chunks.
  * @param {string} text
  * @param {number} [chunkSize] default 400 characters
@@ -81,35 +88,22 @@ export function cosineSimilarity(a, b) {
 
 /**
  * @param {object} options
- * @param {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void> }} options.store
+ * @param {RagStore} options.store
  * @param {() => any} options.getEmbedder  returns active provider with .embed()
  * @param {(key: string, vars?: Record<string, unknown>) => string} options.t system messages
  */
 export function createRagService({ store, getEmbedder, t }) {
-  /** @type {RagChunk[]} */
-  let chunks = [];
-  let isLoaded = false;
-  let lastIndexedAt = 0;
-
+  /** Read at each use: another tab can clear or extend the index. */
   async function load() {
-    if (isLoaded) return;
     const saved = /** @type {{ chunks?: RagChunk[], lastIndexedAt?: number } | undefined} */ (
       await store.get('rag_store')
     );
-    if (saved && Array.isArray(saved.chunks)) {
-      chunks = saved.chunks;
-      lastIndexedAt = saved.lastIndexedAt || 0;
-    }
-    isLoaded = true;
-  }
-
-  async function save() {
-    await store.set('rag_store', { chunks, lastIndexedAt });
+    return { chunks: saved?.chunks ?? [], lastIndexedAt: saved?.lastIndexedAt ?? 0 };
   }
 
   return {
     async getStatus() {
-      await load();
+      const { chunks, lastIndexedAt } = await load();
       return {
         chunkCount: chunks.length,
         documentCount: new Set(chunks.map((c) => c.docPath)).size,
@@ -118,9 +112,7 @@ export function createRagService({ store, getEmbedder, t }) {
     },
 
     async clearIndex() {
-      chunks = [];
-      lastIndexedAt = 0;
-      await save();
+      await store.set('rag_store', { chunks: [], lastIndexedAt: 0 });
     },
 
     /**
@@ -132,7 +124,6 @@ export function createRagService({ store, getEmbedder, t }) {
      * @param {(status: { current: number, total: number, file: string }) => void} [options.onProgress]
      */
     async indexFolder(fs, folderPath, options = {}) {
-      await load();
       const embedder = getEmbedder();
       if (!embedder || typeof embedder.embed !== 'function') {
         throw new Error(t('ai.noEmbeddings'));
@@ -149,9 +140,8 @@ export function createRagService({ store, getEmbedder, t }) {
         return { indexedDocs: 0, indexedChunks: 0 };
       }
 
-      // Remove previous chunks for this folder
-      chunks = chunks.filter((c) => !c.docPath.startsWith(folderPath));
-
+      /** @type {RagChunk[]} */
+      const added = [];
       /** @type {Array<{ docPath: string, title: string, text: string, chunkIndex: number }>} */
       const itemsToEmbed = [];
 
@@ -185,7 +175,7 @@ export function createRagService({ store, getEmbedder, t }) {
           for (let j = 0; j < slice.length; j++) {
             const item = slice[j];
             const vector = vectors[j] || [];
-            chunks.push({
+            added.push({
               id: `${item.docPath}#${item.chunkIndex}`,
               docPath: item.docPath,
               title: item.title,
@@ -198,8 +188,14 @@ export function createRagService({ store, getEmbedder, t }) {
         }
       }
 
-      lastIndexedAt = Date.now();
-      await save();
+      // The new chunks replace the previous ones of this folder.
+      await store.update('rag_store', (saved) => ({
+        chunks: [
+          ...(saved?.chunks ?? []).filter((/** @type {RagChunk} */ c) => !c.docPath.startsWith(folderPath)),
+          ...added,
+        ],
+        lastIndexedAt: Date.now(),
+      }));
 
       return {
         indexedDocs: files.length,
@@ -217,7 +213,7 @@ export function createRagService({ store, getEmbedder, t }) {
      * @returns {Promise<Array<{ chunk: RagChunk, score: number }>>}
      */
     async search(query, options = {}) {
-      await load();
+      const { chunks } = await load();
       if (chunks.length === 0) return [];
 
       const embedder = getEmbedder();

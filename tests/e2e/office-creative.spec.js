@@ -245,6 +245,17 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await expect.poll(async () => (await text.boundingBox())?.width).toBeGreaterThan(width * 1.4);
       expect(await hidden()).toBe(0);
     });
+
+    test('the find button removes the marks and gives the caret back', async ({ page }) => {
+      const { text, button, type } = await openWrite(page, '<p>one</p>');
+      const marks = () => page.evaluate(() => /** @type {any} */ (CSS).highlights.size);
+      await button('Find & Replace').click();
+      await type('one');
+      await expect.poll(marks).toBe(1);
+      await button('Find & Replace').click();
+      expect(await marks()).toBe(0);
+      await expect(text).toBeFocused();
+    });
   });
 
   for (const [name, id] of [

@@ -387,8 +387,12 @@ export async function mount(container, ctx, args) {
     isFindOpen = !isFindOpen;
     findBtn.setAttribute('aria-pressed', String(!!isFindOpen));
     findBar.style.display = isFindOpen ? 'flex' : 'none';
-    if (isFindOpen) findInput.focus();
-    else clearFindHighlights();
+    if (isFindOpen) {
+      findInput.focus();
+    } else {
+      clearFindHighlights();
+      pageEl.focus({ preventScroll: true });
+    }
   };
 
   const spellcheckBtn = h(

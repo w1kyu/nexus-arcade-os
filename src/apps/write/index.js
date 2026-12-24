@@ -1413,6 +1413,13 @@ export async function mount(container, ctx, args) {
     };
   }
 
+  /** Enter in a field of a dialog does what its Insert button does. @param {HTMLInputElement[]} inputs */
+  const enterInserts =
+    (...inputs) =>
+    (/** @type {(value: boolean) => void} */ close) => {
+      for (const input of inputs) input.addEventListener('keydown', (e) => e.key === 'Enter' && close(true));
+    };
+
   async function promptInsertTable() {
     const restoreCaret = keepCaret();
     const rowsInput = h('input', { type: 'number', value: '3', min: '1', max: '20', class: 'nx-input' });
@@ -1431,6 +1438,7 @@ export async function mount(container, ctx, args) {
         { label: t('common.insert'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
+      onOpen: enterInserts(rowsInput, colsInput),
     });
 
     if (!ok) return;
@@ -1464,6 +1472,7 @@ export async function mount(container, ctx, args) {
         { label: t('common.insert'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
+      onOpen: enterInserts(urlInput),
     });
 
     let url = urlInput.value.trim();
@@ -1499,6 +1508,7 @@ export async function mount(container, ctx, args) {
         { label: t('common.insert'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
+      onOpen: enterInserts(urlInput),
     });
 
     if (ok && urlInput.value.trim()) {

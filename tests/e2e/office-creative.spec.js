@@ -537,6 +537,28 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       expect(await getHtml()).toBe('<p>milk</p><p><br></p>');
     });
 
+    test('Enter in the fields of a dialog inserts the link, the image and the table', async ({ page }) => {
+      const { text, button, type } = await openWrite(page, '<p>see </p>');
+      const dialog = page.locator('.nx-modal');
+      await button('Link').click();
+      await type('example.com');
+      await page.keyboard.press('Enter');
+      await expect(dialog).toHaveCount(0);
+      await expect(text.locator('a')).toHaveAttribute('href', 'https://example.com');
+      await button('Insert Image').click();
+      await type('data:image/gif;base64,R0lGODlhAQABAAAAACw=');
+      await page.keyboard.press('Enter');
+      await expect(text.locator('img')).toHaveCount(1);
+      await button('Insert Table').click();
+      await dialog.locator('input').last().fill('2');
+      await page.keyboard.press('Enter');
+      await expect(text.locator('th')).toHaveCount(2);
+      await button('Insert Table').click();
+      await dialog.getByRole('button', { name: 'Cancel' }).press('Enter');
+      await expect(dialog).toHaveCount(0);
+      await expect(text.locator('table')).toHaveCount(1);
+    });
+
     test('a new table keeps to its limits', async ({ page }) => {
       const { text, button } = await openWrite(page);
       await button('Insert Table').click();

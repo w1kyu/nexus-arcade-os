@@ -223,7 +223,7 @@ export function computeStatistics(nums) {
   // Drops the binary rounding noise, measured against the data: 0.1 + 0.2 - 0.3 is 0, and 1e-7 stays 1e-7.
   const largest = Math.max(Math.abs(min), Math.abs(max));
   const clean = (/** @type {number} */ v, /** @type {number} */ noise) =>
-    Math.abs(v) < noise ? 0 : Number(v.toPrecision(12));
+    Math.abs(v) < noise ? 0 : Number(v.toPrecision(15));
   const variance = clean(nums.reduce((acc, n) => acc + (n - mean) ** 2, 0) / count, (largest * 1e-15) ** 2);
 
   return {

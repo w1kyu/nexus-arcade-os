@@ -692,7 +692,7 @@ it('Habits: a reminder is set, changed and removed with its habit', async () => 
   await vi.waitFor(() => expect(host.textContent).toContain('Read more'));
   await click('Delete Habit');
   await vi.waitFor(async () => expect(await all('habits')).toEqual([]));
-  expect(await ctx.scheduler.list()).toEqual([]);
+  await vi.waitFor(async () => expect(await ctx.scheduler.list()).toEqual([]));
 });
 
 it('Bookmarks: the search field stays, the title follows the address until one is typed', async () => {

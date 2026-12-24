@@ -99,5 +99,13 @@ describe('Calculator Model', () => {
       expect(computeStatistics([0.1, 0.2, -0.3]).sum).toBe(0);
       expect(computeStatistics([0.1, 0.1, 0.1])).toMatchObject({ sum: 0.3, mean: 0.1, stdDev: 0 });
     });
+
+    it('keeps every digit of long numbers', () => {
+      expect(computeStatistics([1766534400123, 1766534400125])).toMatchObject({
+        sum: 3533068800248,
+        mean: 1766534400124,
+        median: 1766534400124,
+      });
+    });
   });
 });

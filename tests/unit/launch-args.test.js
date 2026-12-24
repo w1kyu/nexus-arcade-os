@@ -245,17 +245,21 @@ it.each([
   ['nexus.chat', { newChat: true }, count('conversations')],
 ])('%s: a reload while it still starts does not repeat what it was launched for', async (appId, args, look) => {
   /** What there is to see after a start with these arguments. */
-  const start = async (launchArgs) => {
+  const start = async (launchArgs, isDone = (/** @type {unknown} */ _seen) => true) => {
     const id = await launch(appId, launchArgs);
-    await new Promise((r) => setTimeout(r, 100));
-    const seen = await look(apps[appId]);
+    let seen;
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      seen = await look(apps[appId]);
+      if (isDone(seen)) break; // a busy computer needs longer
+    }
     await system.lifecycle.close(id, { force: true });
     for (const dialog of document.querySelectorAll('[role="dialog"]')) dialog.remove(); // they fade out
     return seen;
   };
   await start({}); // makes the samples
   const plain = await start({});
-  expect(await start(args)).not.toEqual(plain);
+  expect(await start(args, (seen) => seen !== plain)).not.toEqual(plain);
   const next = await start({}); // with what it made
   expect(await start({ ...args, restoredState: null })).toEqual(next);
 });

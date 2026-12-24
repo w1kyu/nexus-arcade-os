@@ -65,7 +65,7 @@ export function evalGate(type, inPins, compState = 0) {
  * @param {CircuitWire[]} wires
  * @param {number} iterations
  */
-export function simulateCircuit(components, wires, iterations = 6) {
+export function simulateCircuit(components, wires, iterations = Math.max(6, components.length + 2)) {
   const compMap = new Map(components.map((c) => [c.id, c]));
 
   for (let iter = 0; iter < iterations; iter++) {
@@ -117,7 +117,7 @@ export function generateTruthTable(components, wires) {
 
   const run = (/** @type {number} */ r) => {
     switches.forEach((s, bit) => (s.state = (r >> (n - 1 - bit)) & 1));
-    simulateCircuit(components, wires, 6);
+    simulateCircuit(components, wires);
     return leds.map((l) => l.state ?? 0);
   };
 
@@ -142,7 +142,7 @@ export function generateTruthTable(components, wires) {
       c.outPins = b.outPins;
     }
   }
-  simulateCircuit(components, wires, 6);
+  simulateCircuit(components, wires);
 
   return {
     inputLabels: switches.map((s) => s.label || s.id),

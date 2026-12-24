@@ -73,6 +73,19 @@ describe('Logic Circuit Simulator Engine', () => {
     expect(outC.state).toBe(1);
   });
 
+  it('settles a long chain of gates', () => {
+    const gates = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: `n${n}`, type: 'not', label: '', x: 0, y: 0, state: 0 }));
+    const comps = [
+      { id: 'in', type: 'switch', label: 'A', x: 0, y: 0, state: 0 },
+      ...gates,
+      { id: 'out', type: 'led', label: 'Q', x: 0, y: 0, state: 0 },
+    ];
+    const wires = comps
+      .slice(1)
+      .map((c, i) => ({ id: `w${i}`, fromComp: comps[i].id, fromPin: 0, toComp: c.id, toPin: 0, state: 0 }));
+    expect(generateTruthTable(comps, wires)?.rows.map((r) => r.outputs)).toEqual([[1], [0]]);
+  });
+
   it('generates exhaustive truth table for circuit', () => {
     const preset = CIRCUIT_PRESETS.halfAdder;
     const comps = JSON.parse(JSON.stringify(preset.components));

@@ -4,6 +4,7 @@
 import { button, h, icon, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { openModal } from '../../ui/overlay.js';
+import { changedFields, updateRecord } from '../../ui/record-form.js';
 import { generateTotp, getTotpRemainingSeconds } from './totp.js';
 import { estimateEntropy, generatePassphrase, generatePassword, passphraseEntropy } from './generator.js';
 import { auditVaultHealth } from './model.js';
@@ -638,39 +639,53 @@ export async function mount(root, ctx, args = {}) {
       notesVal = /** @type {HTMLTextAreaElement} */ (e.target).value;
     });
 
+    const read = () => ({
+      title: titleVal.trim(),
+      username: userVal.trim(),
+      password: passVal,
+      url: urlVal.trim(),
+      notes: notesVal.trim(),
+      totpSecret: totpVal.trim(),
+    });
+    const before = read();
+
     const saveBtn = button({
       label: ctx.i18n.t('save'),
       variant: 'primary',
       icon: 'check',
       onClick: async () => {
-        if (!titleVal.trim() || !activeMasterPassword) return;
+        const masterPassword = activeMasterPassword;
+        if (!titleVal.trim() || !masterPassword) return;
         saveBtn.disabled = true; // a double click must not save twice
         try {
           const id = entry?.id ?? crypto.randomUUID();
+          const fields = read();
+          // The entry as it is now: another window can have changed it.
+          const raw = entry && (await credsCol.get(id));
+          const secrets =
+            raw?.encryptedPayload && JSON.parse(await ctx.crypto.decryptText(raw.encryptedPayload, masterPassword));
+          const { title, username, password, url, notes, totpSecret } = entry
+            ? { ...entry, ...raw, ...secrets, ...changedFields(before, fields) }
+            : fields;
 
           // Encrypt credentials JSON
-          const payloadData = JSON.stringify({
-            username: userVal.trim(),
-            password: passVal,
-            url: urlVal.trim(),
-            notes: notesVal.trim(),
-            totpSecret: totpVal.trim(),
-          });
-          const encrypted = await ctx.crypto.encrypt(payloadData, activeMasterPassword);
+          const payloadData = JSON.stringify({ username, password, url, notes, totpSecret });
+          // shortcut: a save in another window during this encryption (under a second) is lost, retry if it matters
+          const encrypted = await ctx.crypto.encrypt(payloadData, masterPassword);
 
-          await credsCol.put({
-            id,
-            title: titleVal.trim(),
-            username: userVal.trim() || undefined,
+          const stored = {
+            title,
+            username: username || undefined,
             password: '', // Never store plaintext password on disk
-            url: urlVal.trim() || undefined,
+            url: url || undefined,
             notes: '',
             totpSecret: '',
             isEncrypted: true,
             encryptedPayload: encrypted,
-            createdAt: entry?.createdAt ?? Date.now(),
             updatedAt: Date.now(),
-          });
+          };
+          if (!entry) await credsCol.put({ id, createdAt: Date.now(), ...stored });
+          else if (!(await updateRecord(ctx, credsCol, id, stored))) return;
 
           selectedEntryId = id;
           isEditing = false;

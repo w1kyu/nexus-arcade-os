@@ -56,5 +56,6 @@
   },
   "titleExample": "e.g. GitHub, University Portal",
   "userExample": "username or email",
-  "totpExample": "Base32 secret (e.g. JBSWY3DPEHPK3PXP)"
+  "totpExample": "Base32 secret (e.g. JBSWY3DPEHPK3PXP)",
+  "recordGone": "Not saved: this entry was deleted in the meantime. Your text is still here, so you can copy it."
 }

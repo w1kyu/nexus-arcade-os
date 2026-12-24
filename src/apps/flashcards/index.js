@@ -6,6 +6,7 @@ import { button, h, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdownInto } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
+import { changedFields, updateRecord } from '../../ui/record-form.js';
 import { createNewCardFSRS, nextIntervalDays, scheduleCard } from './fsrs.js';
 import {
   cardSides,
@@ -644,6 +645,13 @@ export async function mount(container, ctx, args = {}) {
       h('label', {}, t('back'), backArea),
     );
 
+    const read = () => ({
+      type: /** @type {any} */ (typeSelect.value),
+      front: frontArea.value.trim(),
+      back: backArea.value.trim(),
+      updatedAt: Date.now(),
+    });
+    const opened = read();
     await openModal({
       title: existing ? t('editCard') : t('newCard'),
       body: form,
@@ -671,22 +679,19 @@ export async function mount(container, ctx, args = {}) {
           value: true,
           variant: 'primary',
           accept: async () => {
-            const front = frontArea.value.trim();
-            if (!front) return false;
-            /** @type {Flashcard} */
-            const item = {
-              id: crypto.randomUUID(),
-              deckId: selectedDeckId,
-              tags: [],
-              fsrs: createNewCardFSRS(),
-              createdAt: Date.now(),
-              ...existing,
-              type: /** @type {any} */ (typeSelect.value),
-              front,
-              back: backArea.value.trim(),
-              updatedAt: Date.now(),
-            };
-            await cardsCol.put(item);
+            const fields = read();
+            if (!fields.front) return false;
+            const item = existing
+              ? await updateRecord(ctx, cardsCol, existing.id, changedFields(opened, fields))
+              : await cardsCol.put({
+                  id: crypto.randomUUID(),
+                  deckId: selectedDeckId,
+                  tags: [],
+                  fsrs: createNewCardFSRS(),
+                  createdAt: Date.now(),
+                  ...fields,
+                });
+            if (!item) return false;
             const idx = cards.findIndex((c) => c.id === item.id);
             if (idx === -1) cards.push(item);
             else cards[idx] = item;

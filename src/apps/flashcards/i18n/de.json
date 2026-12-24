@@ -66,5 +66,6 @@
     "line": "• {name}: {due} fällig, {learning} in Arbeit, {fresh} neu ({total} insgesamt)",
     "started": "Lernsitzung im Fenster „Karteikarten“ gestartet."
   },
-  "deckExample": "Informatik"
+  "deckExample": "Informatik",
+  "recordGone": "Nicht gespeichert: Diese Karte wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

@@ -33,5 +33,6 @@
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "importFailed": "This file has no snippets that can be imported.",
     "noMatch": "no snippet matching \"{query}\""
-  }
+  },
+  "recordGone": "Not saved: this snippet was deleted in the meantime. Your text is still here, so you can copy it."
 }

@@ -33,5 +33,6 @@
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
     "importFailed": "Diese Datei enthält keine importierbaren Snippets.",
     "noMatch": "kein Snippet passt zu „{query}“"
-  }
+  },
+  "recordGone": "Nicht gespeichert: Dieses Snippet wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

@@ -56,5 +56,6 @@
   },
   "titleExample": "z. B. GitHub, Uni-Portal",
   "userExample": "Benutzername oder E-Mail",
-  "totpExample": "Base32-Schlüssel (z. B. JBSWY3DPEHPK3PXP)"
+  "totpExample": "Base32-Schlüssel (z. B. JBSWY3DPEHPK3PXP)",
+  "recordGone": "Nicht gespeichert: Dieser Eintrag wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

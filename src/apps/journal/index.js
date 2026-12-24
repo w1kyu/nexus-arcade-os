@@ -843,7 +843,7 @@ export async function mount(root, ctx) {
     const stats = computeMoodStats(entries);
     const content = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '16px', minWidth: '320px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
       h(
         'div',
         { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' } },
@@ -905,7 +905,11 @@ export async function mount(root, ctx) {
       ),
     );
 
-    void openModal({ title: ctx.i18n.t('moodStats'), body: content });
+    void openModal({
+      title: ctx.i18n.t('moodStats'),
+      body: content,
+      actions: [{ label: ctx.i18n.t('close'), value: undefined }],
+    });
   }
 
   /**
@@ -928,7 +932,7 @@ export async function mount(root, ctx) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '320px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('p', {
         style: { fontSize: '12px', color: '#ff8a3d', lineHeight: '1.4' },
         text: ctx.i18n.t('encryptionNotice'),

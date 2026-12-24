@@ -197,7 +197,7 @@ export async function mount(root, ctx, args = {}) {
       ),
       h(
         'div',
-        { style: { display: 'flex', gap: '8px' } },
+        { class: 'nx-vault-toolbar-actions' },
         button({
           label: ctx.i18n.t('newEntry'),
           icon: 'plus',
@@ -785,12 +785,12 @@ export async function mount(root, ctx, args = {}) {
       title: ctx.i18n.t('generator'),
       body: h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '14px', minWidth: '320px' } },
+        { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
         outIn,
         entSpan,
         h(
           'div',
-          { style: { display: 'flex', gap: '8px' } },
+          { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
           button({
             label: ctx.i18n.t('generatePassword'),
             onClick: () => {
@@ -827,7 +827,7 @@ export async function mount(root, ctx, args = {}) {
       title: ctx.i18n.t('healthCheck'),
       body: h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '14px', minWidth: '340px' } },
+        { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
         h(
           'div',
           {
@@ -851,6 +851,7 @@ export async function mount(root, ctx, args = {}) {
         h('div', { text: `• ${ctx.i18n.t('reusedPasswords', { count: audit.reusedCount })}` }),
         h('div', { text: `• ${ctx.i18n.t('oldPasswords', { count: audit.oldCount })}` }),
       ),
+      actions: [{ label: ctx.i18n.t('close'), value: undefined }],
     });
   }
 

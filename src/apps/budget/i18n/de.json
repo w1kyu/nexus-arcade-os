@@ -55,6 +55,7 @@
   "descCol": "Spaltenindex Verwendungszweck",
   "save": "Speichern",
   "cancel": "Abbrechen",
+  "close": "Schließen",
   "delete": "Löschen",
   "confirmDelete": "Möchtest du dies wirklich löschen?",
   "noTransactionsYet": "Noch keine Buchungen vorhanden.",

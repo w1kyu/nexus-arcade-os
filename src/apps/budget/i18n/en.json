@@ -55,6 +55,7 @@
   "descCol": "Description Column Index",
   "save": "Save",
   "cancel": "Cancel",
+  "close": "Close",
   "delete": "Delete",
   "confirmDelete": "Are you sure you want to delete this?",
   "noTransactionsYet": "No transactions recorded yet.",

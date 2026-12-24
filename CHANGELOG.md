@@ -700,6 +700,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Documents (Write, Sheets, Whiteboard, Mind Map, Present, Paint, Pixel Art, Beat Lab, Synth, Photos, Code and Edit): when two windows or browser tabs save the same file at the same moment, the second one asks. Before, the text of the first was lost without a question.
 - Notes: when two browser tabs save the same note at the same moment, both texts are kept, one of them as a conflict copy. Before, one could be lost.
 - Vault: an entry that another browser tab adds, changes or deletes shows at once. Two tabs that save different fields of an entry at the same moment keep both. Before, one was lost.
+- Vault, Journal, Budget, Habits, Bookmarks and Pixel Art: buttons, long user names and dialogs fit on a small phone. Before, Security Audit and Lock Vault were out of reach, and the dialogs were cut at the right.
+- Vault, Journal and Budget: the security audit, the mood analytics and the expense split have a Close button, and Escape closes them.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

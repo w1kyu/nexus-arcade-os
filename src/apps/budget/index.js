@@ -672,7 +672,7 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '300px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('accountName'), nameIn),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('accountType'), typeSel),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('initialBalance'), balIn),
@@ -783,7 +783,7 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '320px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('accountType'), typeSel),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('selectAccount'), accSel),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('amount'), amtIn),
@@ -845,7 +845,7 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '280px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('category'), catIn),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('monthlyLimit'), limIn),
     );
@@ -949,7 +949,7 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '12px', minWidth: '340px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
       h('p', { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' }, text: ctx.i18n.t('splitDesc') }),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('participants'), partIn),
       paidBox,
@@ -960,6 +960,7 @@ export async function mount(root, ctx, args = {}) {
     void openModal({
       title: ctx.i18n.t('splitExpenses'),
       body: form,
+      actions: [{ label: ctx.i18n.t('close'), value: undefined }],
     }).then(edit.done);
   }
 
@@ -1012,7 +1013,7 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '340px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('selectAccount'), accSel),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('pasteCsv'), ta),
       h(

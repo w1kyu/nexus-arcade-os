@@ -435,7 +435,7 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '12px', minWidth: '320px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
       h(
         'label',
         { style: { display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' } },

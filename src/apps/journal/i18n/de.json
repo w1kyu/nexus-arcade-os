@@ -37,6 +37,7 @@
   "passwordsDoNotMatch": "Passwörter stimmen nicht überein.",
   "save": "Speichern",
   "cancel": "Abbrechen",
+  "close": "Schließen",
   "delete": "Löschen",
   "confirmDelete": "Möchtest du diesen Tagebucheintrag wirklich löschen?",
   "noEntriesYet": "Noch keine Tagebucheinträge vorhanden. Beginne mit deinem ersten Eintrag!",

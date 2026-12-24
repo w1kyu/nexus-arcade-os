@@ -372,7 +372,7 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '320px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('url'), uIn),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('title'), tIn),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('collection'), cIn),
@@ -431,7 +431,7 @@ export async function mount(root, ctx, args = {}) {
 
     void openModal({
       title: ctx.i18n.t('htmlImport'),
-      body: h('div', { style: { minWidth: '340px' } }, ta),
+      body: ta,
       actions: [
         { label: ctx.i18n.t('cancel'), value: false },
         {

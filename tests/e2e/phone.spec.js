@@ -688,3 +688,54 @@ test('Sheets: a pen fills each cell once', async ({ page }) => {
   await win.getByRole('button', { name: /^Undo/ }).click();
   await expect(fives).toHaveCount(1); // a fill is one step, so a second fill would leave more
 });
+
+/** Resolves when no control and no text of the element reaches over its left or right edge. */
+async function fitsAcross(/** @type {import('@playwright/test').Locator} */ el) {
+  const outside = () =>
+    el.evaluate((root) => {
+      const { left, right } = root.getBoundingClientRect();
+      return [...root.querySelectorAll('button, input, textarea, span, p, div')]
+        .map((e) => ({ name: e.getAttribute('aria-label') || e.textContent, box: e.getBoundingClientRect() }))
+        .filter(({ box }) => box.width && (box.left < left - 1 || box.right > right + 1))
+        .map(({ name }) => name);
+    });
+  await expect.poll(outside).toEqual([]);
+}
+
+test('Vault: every button is in reach on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.vault');
+  for (const field of await win.locator('input[type=password]').all()) await field.fill('Horse-9-battery!');
+  await win.getByRole('button', { name: 'Save' }).tap();
+  await win.getByPlaceholder('e.g. GitHub').fill('Mail');
+  await win.getByPlaceholder('username or email').fill('somebody.with.a.long.name@mail.example.com');
+  await win.getByRole('button', { name: 'Save' }).tap();
+  await expect(win.getByRole('button', { name: 'Edit Entry' })).toBeVisible();
+  await fitsAcross(win.locator('.nx-vault-toolbar'));
+  for (const row of await win.locator('.nx-vault-field-val-row').all()) await fitsAcross(row);
+
+  const dialog = page.locator('.nx-modal');
+  await win.getByRole('button', { name: 'Generator' }).tap();
+  await fitsAcross(dialog);
+  await dialog.getByRole('button', { name: 'Copy' }).tap();
+  await dialog.getByRole('button', { name: 'OK' }).tap(); // the notice "Copied"
+  await expect(dialog).toHaveCount(0);
+  await win.getByRole('button', { name: 'Security Audit' }).tap();
+  await fitsAcross(dialog);
+  await dialog.getByRole('button', { name: 'Close' }).tap();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('Journal: the dialogs fit on a small phone and close', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.journal');
+  const dialog = page.locator('.nx-modal');
+  for (const name of ['Set Journal Password', 'Mood Analytics']) {
+    await win.getByRole('button', { name }).tap();
+    await fitsAcross(dialog);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+});

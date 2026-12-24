@@ -852,7 +852,7 @@ export async function mount(container, ctx, args) {
   // ─── Export Modal ────────────────────────────────────────────────────────
   function openExportModal() {
     let selectedScale = 8;
-    const body = h('div', { style: 'display: flex; flex-direction: column; gap: 12px; min-width: 300px;' }, [
+    const body = h('div', { style: 'display: flex; flex-direction: column; gap: 12px;' }, [
       h('label', { style: 'font-size: 12px; display: flex; flex-direction: column; gap: 4px;' }, [
         h('span', {}, t('export.scale', 'Scale factor')),
         h(

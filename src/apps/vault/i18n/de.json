@@ -37,6 +37,7 @@
   "csvImport": "CSV importieren",
   "save": "Speichern",
   "cancel": "Abbrechen",
+  "close": "Schließen",
   "delete": "Löschen",
   "confirmDelete": "Möchtest du diesen Eintrag wirklich löschen?",
   "search": "Tresor durchsuchen...",

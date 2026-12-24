@@ -423,7 +423,7 @@ export async function mount(container, ctx, args = {}) {
         h('span', { text: t('simulatedResult') }),
         h(
           'strong',
-          { style: { fontSize: '20px', color: 'var(--nx-accent, #38bdf8)' } },
+          { style: { fontSize: '20px', color: 'var(--accent)' } },
           simulatedAvg !== null ? simulatedAvg.toFixed(2) : '—',
         ),
       ),

@@ -302,12 +302,11 @@ export const ai = {
                 defaultModel: modelInput.value.trim(),
               });
               testResultEl.textContent = `${res.message}${res.details ? ` (${res.details})` : ''}`;
-              testResultEl.style.color =
-                res.status === 'ok' ? 'var(--color-success, #4ade80)' : 'var(--color-danger, #f87171)';
+              testResultEl.style.color = res.status === 'ok' ? 'var(--success)' : 'var(--danger)';
             } catch (err) {
               const error = /** @type {Error} */ (err);
               testResultEl.textContent = t('ai.error', { error: error.message });
-              testResultEl.style.color = 'var(--color-danger, #f87171)';
+              testResultEl.style.color = 'var(--danger)';
             } finally {
               testBtn.disabled = false;
               testBtn.textContent = t('ai.testConnection');

@@ -1394,7 +1394,7 @@ export async function mount(container, ctx, args = {}) {
     const rect = triggerEl.getBoundingClientRect();
     const menu = h('div', {
       class: 'nx-notes-ai-menu',
-      style: `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; background: var(--bg-surface, #24242e); border: 1px solid var(--border-subtle, rgba(255,255,255,0.15)); border-radius: 6px; padding: 4px; z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 2px;`,
+      style: `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 4px; z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 2px;`,
     });
 
     const items = [

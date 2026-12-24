@@ -54,7 +54,7 @@
 
 .nx-profile-bar {
   height: 9px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-full);
   background: var(--surface-3);
   overflow: hidden;
   border: 1px solid var(--border);
@@ -63,8 +63,8 @@
 .nx-profile-bar > div {
   height: 100%;
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
-  border-radius: var(--radius-pill);
-  transition: width var(--dur-base) var(--ease-out);
+  border-radius: var(--radius-full);
+  transition: width var(--dur-med) var(--ease-out);
 }
 
 .nx-profile-tabs {

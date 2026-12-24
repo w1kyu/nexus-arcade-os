@@ -185,7 +185,6 @@
 }
 
 .nx-wclock-time {
-  font-family: var(--font-display, inherit);
   font-size: clamp(1rem, 17cqi, 2.6rem);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

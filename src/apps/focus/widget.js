@@ -48,7 +48,7 @@ export async function mount(root, ctx) {
             style: {
               width: `${pct}%`,
               height: '100%',
-              background: 'var(--nx-accent, #38bdf8)',
+              background: 'var(--accent)',
             },
           }),
         ),

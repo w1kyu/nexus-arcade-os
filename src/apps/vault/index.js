@@ -260,7 +260,7 @@ export async function mount(root, ctx, args = {}) {
           },
           h('strong', { style: { fontSize: '13px' }, text: c.title }),
           h('span', {
-            style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '11px', color: 'var(--text-3)' },
             text: c.username || ctx.i18n.t('noUsername'),
           }),
         );
@@ -401,7 +401,7 @@ export async function mount(root, ctx, args = {}) {
       { class: 'nx-vault-lock-screen' },
       icon('lock', { size: 48 }),
       h('h2', { text: ctx.i18n.t('lockedTitle') }),
-      h('p', { style: { color: 'var(--nx-text-muted, #7d8590)', maxWidth: '400px' }, text: ctx.i18n.t('lockedDesc') }),
+      h('p', { style: { color: 'var(--text-3)', maxWidth: '400px' }, text: ctx.i18n.t('lockedDesc') }),
       h(
         'div',
         { style: { display: 'flex', gap: '8px' } },
@@ -575,7 +575,7 @@ export async function mount(root, ctx, args = {}) {
             'div',
             { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', {
-              style: { fontSize: '11px', fontWeight: '600', color: 'var(--nx-text-muted, #7d8590)' },
+              style: { fontSize: '11px', fontWeight: '600', color: 'var(--text-3)' },
               text: ctx.i18n.t('totp'),
             }),
             token,
@@ -841,7 +841,7 @@ export async function mount(root, ctx, args = {}) {
           {
             style: {
               padding: '16px',
-              background: 'var(--nx-bg-surface, #1a1d26)',
+              background: 'var(--surface-1)',
               borderRadius: '8px',
               textAlign: 'center',
             },
@@ -851,7 +851,7 @@ export async function mount(root, ctx, args = {}) {
             text: `${audit.score} / 100`,
           }),
           h('div', {
-            style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '12px', color: 'var(--text-3)' },
             text: ctx.i18n.t('healthScore', { score: audit.score }),
           }),
         ),

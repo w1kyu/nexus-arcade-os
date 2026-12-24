@@ -900,7 +900,7 @@ export async function mount(container, ctx, args) {
       h(
         'button',
         {
-          style: 'margin-left: auto; background: var(--accent-primary, #6366f1); color: #fff;',
+          style: 'margin-left: auto; background: var(--accent); color: var(--accent-contrast);',
           onclick: () => {
             ctx.commands.execute('shell.launchApp', {
               appId: 'nexus.playground',

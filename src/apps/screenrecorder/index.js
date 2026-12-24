@@ -70,7 +70,7 @@ export async function mount(container, ctx) {
 
   const placeholder = h(
     'div',
-    { style: 'display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--nx-text-muted);' },
+    { style: 'display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--text-3);' },
     icon('monitor', { size: 48 }),
     h('span', { text: ctx.i18n.t('recorder.ready') }),
   );

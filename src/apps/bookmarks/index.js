@@ -198,7 +198,7 @@ export async function mount(root, ctx, args = {}) {
           fontSize: '11px',
           fontWeight: '600',
           textTransform: 'uppercase',
-          color: 'var(--nx-text-muted, #7d8590)',
+          color: 'var(--text-3)',
           padding: '10px 4px 4px 4px',
         },
         text: ctx.i18n.t('collections'),
@@ -301,7 +301,7 @@ export async function mount(root, ctx, args = {}) {
       listContainer.appendChild(
         h(
           'div',
-          { style: { padding: '40px', textAlign: 'center', color: 'var(--nx-text-muted, #7d8590)' } },
+          { style: { padding: '40px', textAlign: 'center', color: 'var(--text-3)' } },
           h('p', { text: ctx.i18n.t('noBookmarksYet') }),
         ),
       );

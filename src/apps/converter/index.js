@@ -202,14 +202,14 @@ export async function mount(root, ctx) {
     const leftPanel = h(
       'div',
       { class: 'nx-conv-panel' },
-      h('span', { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' } }, ctx.i18n.t('from')),
+      h('span', { style: { fontSize: '12px', color: 'var(--text-3)' } }, ctx.i18n.t('from')),
       leftInput,
       fromSelect,
     );
     const rightPanel = h(
       'div',
       { class: 'nx-conv-panel' },
-      h('span', { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' } }, ctx.i18n.t('to')),
+      h('span', { style: { fontSize: '12px', color: 'var(--text-3)' } }, ctx.i18n.t('to')),
       rightInput,
       toSelect,
     );

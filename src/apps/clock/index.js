@@ -247,9 +247,9 @@ export async function mount(root, ctx, args = {}) {
             alignItems: 'center',
             justifyContent: 'space-between',
             padding: '12px 16px',
-            background: 'var(--nx-bg-surface, #1a1d26)',
+            background: 'var(--surface-1)',
             borderRadius: '8px',
-            border: '1px solid var(--nx-border, #2d3342)',
+            border: '1px solid var(--border)',
           },
         },
         h(
@@ -393,14 +393,14 @@ export async function mount(root, ctx, args = {}) {
               display: 'flex',
               justifyContent: 'space-between',
               padding: '6px 12px',
-              borderBottom: '1px solid var(--nx-border-subtle, #212631)',
+              borderBottom: '1px solid var(--border)',
               fontSize: '13px',
               fontFamily: 'monospace',
             },
           },
           h('span', { text: `${ctx.i18n.t('lap')} ${l.lapIndex}` }),
           h('span', { style: { color: '#ff8a3d' }, text: formatStopwatchTime(l.lapTimeMs) }),
-          h('span', { style: { color: 'var(--nx-text-muted, #7d8590)' }, text: formatStopwatchTime(l.overallTimeMs) }),
+          h('span', { style: { color: 'var(--text-3)' }, text: formatStopwatchTime(l.overallTimeMs) }),
         ),
       ),
     );
@@ -429,7 +429,7 @@ export async function mount(root, ctx, args = {}) {
       h('strong', { text: ctx.i18n.t('city') }),
       ...Array.from({ length: 24 }, (_, i) =>
         h('div', {
-          style: { textAlign: 'center', fontSize: '10px', color: 'var(--nx-text-muted, #7d8590)' },
+          style: { textAlign: 'center', fontSize: '10px', color: 'var(--text-3)' },
           text: `${i}h`,
         }),
       ),
@@ -458,7 +458,7 @@ export async function mount(root, ctx, args = {}) {
     const idealBanner = h(
       'div',
       {
-        style: { padding: '12px', background: 'var(--nx-bg-surface, #1a1d26)', borderRadius: '6px', fontSize: '13px' },
+        style: { padding: '12px', background: 'var(--surface-1)', borderRadius: '6px', fontSize: '13px' },
       },
       ideal.length > 0
         ? h('span', {

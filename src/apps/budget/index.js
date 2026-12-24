@@ -257,7 +257,7 @@ export async function mount(root, ctx, args = {}) {
             { style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
             h('span', { style: { fontWeight: '500' }, text: acc.name }),
             h('span', {
-              style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+              style: { fontSize: '11px', color: 'var(--text-3)' },
               text: typeName(acc.type),
             }),
           ),
@@ -296,7 +296,7 @@ export async function mount(root, ctx, args = {}) {
             fontSize: '12px',
             fontWeight: '600',
             textTransform: 'uppercase',
-            color: 'var(--nx-text-muted, #7d8590)',
+            color: 'var(--text-3)',
           },
           text: ctx.i18n.t('accounts'),
         }),
@@ -320,7 +320,7 @@ export async function mount(root, ctx, args = {}) {
         style: {
           display: 'flex',
           gap: '8px',
-          borderBottom: '1px solid var(--nx-border, #2d3342)',
+          borderBottom: '1px solid var(--border)',
           paddingBottom: '8px',
         },
       },
@@ -383,7 +383,7 @@ export async function mount(root, ctx, args = {}) {
       host.appendChild(
         h(
           'div',
-          { style: { textAlign: 'center', padding: '40px', color: 'var(--nx-text-muted, #7d8590)' } },
+          { style: { textAlign: 'center', padding: '40px', color: 'var(--text-3)' } },
           h('p', { text: ctx.i18n.t('noTransactionsYet') }),
         ),
       );
@@ -468,11 +468,7 @@ export async function mount(root, ctx, args = {}) {
 
     if (budgetProgress.length === 0) {
       host.appendChild(
-        h(
-          'div',
-          { style: { padding: '30px', textAlign: 'center', color: 'var(--nx-text-muted, #7d8590)' } },
-          ctx.i18n.t('newBudget'),
-        ),
+        h('div', { style: { padding: '30px', textAlign: 'center', color: 'var(--text-3)' } }, ctx.i18n.t('newBudget')),
       );
       return;
     }
@@ -492,7 +488,7 @@ export async function mount(root, ctx, args = {}) {
               style: {
                 fontSize: '12px',
                 fontWeight: '600',
-                color: bp.isOver ? '#f87171' : 'var(--nx-text-primary, #e6edf3)',
+                color: bp.isOver ? '#f87171' : 'var(--text-1)',
               },
             },
             `${bp.percent}%`,
@@ -520,7 +516,7 @@ export async function mount(root, ctx, args = {}) {
               display: 'flex',
               justifyContent: 'space-between',
               fontSize: '11px',
-              color: 'var(--nx-text-muted, #7d8590)',
+              color: 'var(--text-3)',
             },
           },
           h('span', {
@@ -546,7 +542,7 @@ export async function mount(root, ctx, args = {}) {
           gridTemplateColumns: 'repeat(3, 1fr)',
           gap: '12px',
           padding: '14px',
-          background: 'var(--nx-bg-surface, #1a1d26)',
+          background: 'var(--surface-1)',
           borderRadius: '8px',
         },
       },
@@ -554,7 +550,7 @@ export async function mount(root, ctx, args = {}) {
         'div',
         {},
         h('div', {
-          style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+          style: { fontSize: '11px', color: 'var(--text-3)' },
           text: ctx.i18n.t('typeIncome'),
         }),
         h('div', {
@@ -566,7 +562,7 @@ export async function mount(root, ctx, args = {}) {
         'div',
         {},
         h('div', {
-          style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+          style: { fontSize: '11px', color: 'var(--text-3)' },
           text: ctx.i18n.t('typeExpense'),
         }),
         h('div', {
@@ -577,7 +573,7 @@ export async function mount(root, ctx, args = {}) {
       h(
         'div',
         {},
-        h('div', { style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' }, text: ctx.i18n.t('balance') }),
+        h('div', { style: { fontSize: '11px', color: 'var(--text-3)' }, text: ctx.i18n.t('balance') }),
         h('div', {
           style: { fontSize: '18px', fontWeight: '700', color: netBalance >= 0 ? '#4ade80' : '#f87171' },
           text: formatCurrency(netBalance),
@@ -602,7 +598,7 @@ export async function mount(root, ctx, args = {}) {
             style: {
               width: '100%',
               height: '6px',
-              background: 'var(--nx-bg-subtle, #212631)',
+              background: 'var(--surface-2)',
               borderRadius: '3px',
               overflow: 'hidden',
             },
@@ -620,7 +616,7 @@ export async function mount(root, ctx, args = {}) {
           flexDirection: 'column',
           gap: '12px',
           padding: '14px',
-          background: 'var(--nx-bg-surface, #1a1d26)',
+          background: 'var(--surface-1)',
           borderRadius: '8px',
         },
       },
@@ -900,7 +896,7 @@ export async function mount(root, ctx, args = {}) {
     const partIn = h('input', { type: 'text', class: 'nx-input', value: 'Alice, Bob, Carol' });
     const paidBox = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } });
     const resultBox = h('div', {
-      style: { padding: '10px', background: 'var(--nx-bg-surface, #1a1d26)', borderRadius: '6px', fontSize: '13px' },
+      style: { padding: '10px', background: 'var(--surface-1)', borderRadius: '6px', fontSize: '13px' },
     });
 
     const participants = () => [...new Set(partIn.value.split(',').map((p) => p.trim()))].filter(Boolean);
@@ -950,7 +946,7 @@ export async function mount(root, ctx, args = {}) {
     const form = h(
       'div',
       { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
-      h('p', { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' }, text: ctx.i18n.t('splitDesc') }),
+      h('p', { style: { fontSize: '12px', color: 'var(--text-3)' }, text: ctx.i18n.t('splitDesc') }),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('participants'), partIn),
       paidBox,
       h('label', { style: { fontSize: '12px', fontWeight: '600' } }, ctx.i18n.t('settlements'), resultBox),

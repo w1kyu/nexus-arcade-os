@@ -419,7 +419,7 @@ export async function mount(container, ctx, args = {}) {
       gallery.replaceChildren(
         h(
           'div',
-          { style: 'grid-column: 1 / -1; padding: 60px; text-align: center; color: var(--nx-text-muted);' },
+          { style: 'grid-column: 1 / -1; padding: 60px; text-align: center; color: var(--text-3);' },
           icon('image', { size: 48 }),
           h('p', {
             style: 'margin-top: 12px; font-size: 15px;',

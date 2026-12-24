@@ -59,7 +59,7 @@ export async function mount(root, ctx) {
         ),
         h(
           'div',
-          { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' } },
+          { style: { fontSize: '12px', color: 'var(--text-3)' } },
           todayEntry ? todayEntry.title || todayEntry.date : ctx.i18n.t('newEntry'),
         ),
         h('div', { style: { display: 'flex', gap: '4px', justifyContent: 'center' } }, ...moodButtons),

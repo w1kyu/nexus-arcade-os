@@ -121,7 +121,7 @@ export async function mount(container, ctx) {
   const playbackPanel = h('div', { class: 'nx-recorder-trim-panel', style: 'display: none;' });
   const playbackProgress = h('input', { class: 'nx-slider', type: 'range', min: '0', max: '100', value: '0' });
   const playbackTime = h('span', {
-    style: 'font-size: 12px; color: var(--nx-text-muted); text-align: center;',
+    style: 'font-size: 12px; color: var(--text-3); text-align: center;',
     text: '00:00 / 00:00',
   });
 
@@ -486,7 +486,7 @@ export async function mount(container, ctx) {
     if (recordings.length === 0) {
       listEl.replaceChildren(
         h('div', {
-          style: 'padding: 20px; text-align: center; color: var(--nx-text-muted); font-size: 12px;',
+          style: 'padding: 20px; text-align: center; color: var(--text-3); font-size: 12px;',
           text: ctx.i18n.t('recorder.empty'),
         }),
       );

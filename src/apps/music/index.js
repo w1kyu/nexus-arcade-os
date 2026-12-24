@@ -958,7 +958,7 @@ export async function mount(hostElement, ctx, args = {}) {
       contentArea.replaceChildren(
         h(
           'div',
-          { style: 'padding: 40px; text-align: center; color: var(--nx-text-muted);' },
+          { style: 'padding: 40px; text-align: center; color: var(--text-3);' },
           icon('file-text', { size: 48 }),
           h('p', { text: ctx.i18n.t('music.noLyrics') }),
         ),

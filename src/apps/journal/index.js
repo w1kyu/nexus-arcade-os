@@ -525,7 +525,7 @@ export async function mount(root, ctx) {
       enteredPass = /** @type {HTMLInputElement} */ (e.target).value;
     });
 
-    const errorMsg = h('div', { style: { color: 'var(--nx-danger, #f87171)', fontSize: '13px', display: 'none' } });
+    const errorMsg = h('div', { style: { color: 'var(--danger)', fontSize: '13px', display: 'none' } });
 
     async function tryUnlock() {
       if (!enteredPass) return;
@@ -558,7 +558,7 @@ export async function mount(root, ctx) {
       { class: 'nx-journal-lock-screen' },
       icon('lock', { size: 48 }),
       h('h2', { text: ctx.i18n.t('lockedTitle') }),
-      h('p', { style: { color: 'var(--nx-text-muted, #7d8590)', maxWidth: '400px' }, text: ctx.i18n.t('lockedDesc') }),
+      h('p', { style: { color: 'var(--text-3)', maxWidth: '400px' }, text: ctx.i18n.t('lockedDesc') }),
       h(
         'div',
         { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
@@ -604,7 +604,7 @@ export async function mount(root, ctx) {
           ? []
           : [
               h('span', {
-                style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' },
+                style: { fontSize: '12px', color: 'var(--text-3)' },
                 text: ctx.i18n.t('wordCount', { count: words }),
               }),
               button({
@@ -632,7 +632,7 @@ export async function mount(root, ctx) {
 
     const meta = h(
       'div',
-      { style: { display: 'flex', gap: '16px', fontSize: '13px', color: 'var(--nx-text-secondary, #94a3b8)' } },
+      { style: { display: 'flex', gap: '16px', fontSize: '13px', color: 'var(--text-2)' } },
       h('span', { text: `📅 ${entry.date}` }),
       h('span', { text: `${ctx.i18n.t('mood')}: ${m.emoji} ${m.label[ctx.i18n.locale] ?? m.label.en}` }),
     );
@@ -660,7 +660,7 @@ export async function mount(root, ctx) {
           {
             type: 'button',
             class: 'nx-journal-on-this-day-entry',
-            style: { fontSize: '13px', color: 'var(--nx-accent, #ff8a3d)' },
+            style: { fontSize: '13px', color: 'var(--accent)' },
             onclick: async () => {
               selectedEntryId = past.id;
               await render();
@@ -789,7 +789,7 @@ export async function mount(root, ctx) {
       style: { width: '100%', minHeight: '340px', fontFamily: 'monospace', fontSize: '13px' },
     });
     textarea.value = text.content;
-    const wordCountSpan = h('span', { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' } });
+    const wordCountSpan = h('span', { style: { fontSize: '12px', color: 'var(--text-3)' } });
     function updateWordCount() {
       wordCountSpan.textContent = ctx.i18n.t('wordCount', { count: countWords(textarea.value) });
     }
@@ -852,7 +852,7 @@ export async function mount(root, ctx) {
           {
             style: {
               padding: '12px',
-              background: 'var(--nx-bg-surface, #1a1d26)',
+              background: 'var(--surface-1)',
               borderRadius: '8px',
               textAlign: 'center',
             },
@@ -862,7 +862,7 @@ export async function mount(root, ctx) {
             text: String(stats.averageMood),
           }),
           h('div', {
-            style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '12px', color: 'var(--text-3)' },
             text: ctx.i18n.t('avgMood'),
           }),
         ),
@@ -871,14 +871,14 @@ export async function mount(root, ctx) {
           {
             style: {
               padding: '12px',
-              background: 'var(--nx-bg-surface, #1a1d26)',
+              background: 'var(--surface-1)',
               borderRadius: '8px',
               textAlign: 'center',
             },
           },
           h('div', { style: { fontSize: '24px', fontWeight: '700' }, text: String(stats.totalEntries) }),
           h('div', {
-            style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '12px', color: 'var(--text-3)' },
             text: ctx.i18n.t('totalEntries'),
           }),
         ),
@@ -896,7 +896,7 @@ export async function mount(root, ctx) {
               style: {
                 height: '18px',
                 borderRadius: '3px',
-                background: m ? m.color : 'var(--nx-bg-subtle, #212631)',
+                background: m ? m.color : 'var(--surface-2)',
               },
               title: `${item.date}: ${m ? `${m.emoji} (${m.label[ctx.i18n.locale]})` : ctx.i18n.t('noEntry')}`,
             });
@@ -918,7 +918,7 @@ export async function mount(root, ctx) {
   function showEncryptionSetupModal() {
     let p1 = '';
     let p2 = '';
-    const errEl = h('div', { style: { color: 'var(--nx-danger, #f87171)', fontSize: '12px', display: 'none' } });
+    const errEl = h('div', { style: { color: 'var(--danger)', fontSize: '12px', display: 'none' } });
 
     const i1 = h('input', { type: 'password', class: 'nx-input', placeholder: ctx.i18n.t('setPassword') });
     i1.addEventListener('input', (e) => {

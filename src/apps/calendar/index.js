@@ -1202,7 +1202,7 @@ export async function mount(container, ctx, args = {}) {
               padding: '6px 8px',
               textAlign: 'center',
               fontWeight: dStr === todayStr ? '700' : '500',
-              color: dStr === todayStr ? 'var(--nx-accent, #38bdf8)' : 'inherit',
+              color: dStr === todayStr ? 'var(--accent)' : 'inherit',
             },
           },
           d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric' }),

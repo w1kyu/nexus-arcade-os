@@ -78,5 +78,6 @@
     "noAccount": "No account created yet. Open Budget app to create an account first.",
     "added": "Recorded expense of {amount} in {category}."
   },
-  "uncategorized": "Uncategorized"
+  "uncategorized": "Uncategorized",
+  "recordGone": "Not saved: this entry was deleted in the meantime. Your text is still here, so you can copy it."
 }

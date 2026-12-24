@@ -94,5 +94,6 @@
     "now": "Jetzt: {name} ({startTime}-{endTime}), Raum: {room}",
     "next": "Danach: {name} ({startTime}-{endTime}), Raum: {room} [{until}]",
     "noRoom": "offen"
-  }
+  },
+  "recordGone": "Nicht gespeichert: Dieser Eintrag wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

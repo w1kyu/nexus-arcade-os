@@ -52,5 +52,6 @@
     },
     "noRoom": "offen",
     "line": "• {name} ({type}): {when}, {time} Uhr, Raum: {room} [Vorbereitung: {score} % – {status}]"
-  }
+  },
+  "recordGone": "Nicht gespeichert: Diese Prüfung wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

@@ -4,7 +4,8 @@
 import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, released, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
-import { computeDaysRemaining, computeReadinessScore, generateStudyPlan } from './model.js';
+import { createRecordForms } from '../../ui/record-form.js';
+import { computeDaysRemaining, computeReadinessScore, generateStudyPlan, mergeTopics } from './model.js';
 import './styles.css';
 
 /** @typedef {import('./model.js').ExamItem} ExamItem */
@@ -90,6 +91,8 @@ export const commands = {
 export async function mount(container, ctx, args = {}) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v) => ctx.i18n.t(k, v);
   const examsCol = /** @type {import('../../kernel/types').Collection<ExamItem>} */ (ctx.storage.collection('exams'));
+
+  const forms = createRecordForms(ctx, { exam: { col: examsCol, open: promptEditExam } });
 
   /** @type {ExamItem[]} */
   let exams = [];
@@ -279,7 +282,11 @@ export async function mount(container, ctx, args = {}) {
     root.append(toolbar, grid);
   }
 
-  async function promptEditExam(/** @type {ExamItem | undefined} */ existing) {
+  /**
+   * @param {ExamItem} [existing]
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
+   */
+  async function promptEditExam(existing, draft) {
     const nameInput = h('input', {
       class: 'nx-input',
       type: 'text',
@@ -326,6 +333,19 @@ export async function mount(container, ctx, args = {}) {
       h('label', {}, t('topics'), topicsInput),
     );
 
+    const read = () => ({
+      moduleName: nameInput.value.trim(),
+      moduleCode: codeInput.value.trim(),
+      date: dateInput.value,
+      time: timeInput.value || '09:00',
+      room: roomInput.value.trim(),
+      topics: topicsInput.value
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean),
+      updatedAt: Date.now(),
+    });
+    const edit = forms.track('exam', { form, record: existing, read, draft });
     await openModal({
       title: existing ? t('editExam') : t('newExam'),
       body: form,
@@ -355,37 +375,13 @@ export async function mount(container, ctx, args = {}) {
           value: true,
           variant: 'primary',
           accept: async () => {
-            const name = nameInput.value.trim();
-            if (!name || !dateInput.value) return false;
-
-            const rawTopics = topicsInput.value
-              .split('\n')
-              .map((l) => l.trim())
-              .filter(Boolean);
-            const oldTopics = existing?.topics ?? [];
-            const topics = rawTopics.map((title, i) => {
-              // The same title, or else the topic that was in this line and got a new title.
-              const inLine = oldTopics[i] && !rawTopics.includes(oldTopics[i].title) ? oldTopics[i] : undefined;
-              const old = oldTopics.find((o) => o.title === title) ?? inLine;
-              return { id: old?.id || crypto.randomUUID(), title, done: old?.done || false };
-            });
-
-            /** @type {ExamItem} */
-            const item = {
-              id: crypto.randomUUID(),
-              type: 'written',
-              createdAt: Date.now(),
-              ...existing,
-              moduleName: name,
-              moduleCode: codeInput.value.trim(),
-              date: dateInput.value,
-              time: timeInput.value || '09:00',
-              room: roomInput.value.trim(),
-              topics,
-              updatedAt: Date.now(),
-            };
-
-            await examsCol.put(item);
+            if (!nameInput.value.trim() || !dateInput.value) return false;
+            const item = await edit.save({ type: 'written', createdAt: Date.now() }, (changes, current) =>
+              changes.topics
+                ? { ...changes, topics: mergeTopics(changes.topics, existing?.topics, current.topics) }
+                : changes,
+            );
+            if (!item) return false;
             const idx = exams.findIndex((e) => e.id === item.id);
             if (idx === -1) exams.push(item);
             else exams[idx] = item;
@@ -395,6 +391,7 @@ export async function mount(container, ctx, args = {}) {
         },
       ],
     });
+    await edit.done();
   }
 
   await loadData();
@@ -410,7 +407,9 @@ export async function mount(container, ctx, args = {}) {
   function onIntent({ data }) {
     if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'new') void promptEditExam();
   }
-  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
+  // Not again after a reload.
+  if (args.intent && !args.restoredState) onIntent(args.intent);
+  else void forms.restore();
 
-  return { onIntent, saveState: () => ({}) };
+  return { onIntent, saveState: () => ({}), unmount: forms.close };
 }

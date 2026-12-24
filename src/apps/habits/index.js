@@ -4,6 +4,7 @@
 import { formatLocalDate, onNewDay } from '../../ui/dates.js';
 import { button, h, icon, released, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
+import { createRecordForms } from '../../ui/record-form.js';
 import { computeHabitStreaks, generateHabitHeatmap } from './model.js';
 import './styles.css';
 
@@ -93,6 +94,8 @@ export async function mount(root, ctx, args = {}) {
     ctx.storage.collection('habits')
   );
   const logsCol = /** @type {import('../../kernel/types').Collection<HabitLog>} */ (ctx.storage.collection('logs'));
+
+  const forms = createRecordForms(ctx, { habit: { col: habitsCol, open: showHabitModal } });
 
   const container = h('div', { class: 'nx-habits' });
   replace(root, container);
@@ -306,8 +309,9 @@ export async function mount(root, ctx, args = {}) {
   /**
    * Modal for creating or editing a habit.
    * @param {HabitItem} [existing]
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  function showHabitModal(existing) {
+  function showHabitModal(existing, draft) {
     const isEdit = Boolean(existing);
     let nameVal = existing?.name ?? '';
     let descVal = existing?.description ?? '';
@@ -316,7 +320,6 @@ export async function mount(root, ctx, args = {}) {
     let targetTypeVal = existing?.targetType ?? 'boolean';
     let targetNumVal = existing?.targetValue ?? 1;
     let unitVal = existing?.unit ?? '';
-    let iconVal = existing?.icon ?? 'flame';
     let reminderVal = existing?.reminderTime ?? '';
 
     const nameInput = h('input', {
@@ -475,6 +478,18 @@ export async function mount(root, ctx, args = {}) {
       ),
     );
 
+    const read = () => ({
+      name: nameVal.trim(),
+      description: descVal.trim() || undefined,
+      freq: freqVal,
+      targetPerWeek: freqVal === 'n_per_week' ? perWeekVal : existing?.targetPerWeek,
+      targetType: targetTypeVal,
+      targetValue: targetNumVal,
+      unit: unitVal.trim() || undefined,
+      reminderTime: reminderVal || undefined,
+      updatedAt: Date.now(),
+    });
+    const edit = forms.track('habit', { form, record: existing, read, draft });
     void openModal({
       title: isEdit ? ctx.i18n.t('editHabit') : ctx.i18n.t('newHabit'),
       body: form,
@@ -486,29 +501,15 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (!nameVal.trim()) return false;
-            const habitId = existing?.id ?? crypto.randomUUID();
-            const habitItem = {
-              ...existing,
-              id: habitId,
-              name: nameVal.trim(),
-              description: descVal.trim() || undefined,
-              color: existing?.color ?? 'flame',
-              icon: iconVal,
-              freq: freqVal,
-              targetPerWeek: freqVal === 'n_per_week' ? perWeekVal : existing?.targetPerWeek,
-              targetType: targetTypeVal,
-              targetValue: targetNumVal,
-              unit: unitVal.trim() || undefined,
-              reminderTime: reminderVal || undefined,
-              createdAt: existing?.createdAt ?? Date.now(),
-              updatedAt: Date.now(),
-            };
-            await habitsCol.put(await withReminder(habitItem));
+            const saved = await edit.save({ color: 'flame', icon: 'flame', createdAt: Date.now() });
+            if (!saved) return false; // no reminder for a habit that is gone
+            const { schedulerJobId } = await withReminder(saved);
+            await habitsCol.update(saved.id, { schedulerJobId });
             return true;
           },
         },
       ],
-    });
+    }).then(edit.done);
   }
 
   habitsCol.onChange(() => void render());
@@ -524,7 +525,9 @@ export async function mount(root, ctx, args = {}) {
   function onIntent({ data }) {
     if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'new') showHabitModal();
   }
-  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
+  // Not again after a reload.
+  if (args.intent && !args.restoredState) onIntent(args.intent);
+  else void forms.restore();
 
-  return { onIntent, saveState: () => ({}) };
+  return { onIntent, saveState: () => ({}), unmount: forms.close };
 }

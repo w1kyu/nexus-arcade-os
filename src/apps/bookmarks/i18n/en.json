@@ -34,5 +34,6 @@
     "unread": "[UNREAD]",
     "saved": "Saved bookmark: \"{title}\" ({url})"
   },
-  "defaultCollection": "Default"
+  "defaultCollection": "Default",
+  "recordGone": "Not saved: this bookmark was deleted in the meantime. Your text is still here, so you can copy it."
 }

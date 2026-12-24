@@ -5,6 +5,7 @@ import { button, h, icon, released, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { notStored } from '../../ui/import.js';
 import { openModal } from '../../ui/overlay.js';
+import { createRecordForms } from '../../ui/record-form.js';
 import { exportNetscapeBookmarksHtml, getLetterAvatar, linkFor, parseNetscapeBookmarksHtml } from './model.js';
 import './styles.css';
 
@@ -99,6 +100,8 @@ export async function mount(root, ctx, args = {}) {
   const col = /** @type {import('../../kernel/types').Collection<BookmarkItem>} */ (
     ctx.storage.collection('bookmarks')
   );
+
+  const forms = createRecordForms(ctx, { bookmark: { col, open: showBookmarkModal } });
 
   /** @type {'all' | 'reading' | string} */
   let activeFilter = 'all';
@@ -311,8 +314,9 @@ export async function mount(root, ctx, args = {}) {
   /**
    * Modal for adding or editing a bookmark.
    * @param {BookmarkItem} [existing]
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  function showBookmarkModal(existing) {
+  function showBookmarkModal(existing, draft) {
     let urlVal = existing?.url ?? '';
     let titleVal = existing?.title ?? '';
     const defaultName = collectionName(ctx);
@@ -381,6 +385,21 @@ export async function mount(root, ctx, args = {}) {
       ),
     );
 
+    const read = () => {
+      const name = colVal.trim();
+      return {
+        url: urlVal.trim(),
+        title: titleVal.trim() || urlVal.trim(),
+        collection: name && name !== defaultName ? name : 'Default',
+        tags: tagsVal
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
+        isReadingList: readingVal,
+        updatedAt: Date.now(),
+      };
+    };
+    const edit = forms.track('bookmark', { form, record: existing, read, draft });
     void openModal({
       title: existing ? ctx.i18n.t('editBookmark') : ctx.i18n.t('newBookmark'),
       body: form,
@@ -392,28 +411,11 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (!urlVal.trim()) return false;
-            const id = existing?.id ?? crypto.randomUUID();
-            const name = colVal.trim();
-            await col.put({
-              ...existing,
-              id,
-              url: urlVal.trim(),
-              title: titleVal.trim() || urlVal.trim(),
-              collection: name && name !== defaultName ? name : 'Default',
-              tags: tagsVal
-                .split(',')
-                .map((t) => t.trim())
-                .filter(Boolean),
-              isReadingList: readingVal,
-              isRead: existing?.isRead ?? false,
-              createdAt: existing?.createdAt ?? Date.now(),
-              updatedAt: Date.now(),
-            });
-            return true;
+            return Boolean(await edit.save({ isRead: false, createdAt: Date.now() }));
           },
         },
       ],
-    });
+    }).then(edit.done);
   }
 
   function showHtmlImportModal() {
@@ -460,7 +462,9 @@ export async function mount(root, ctx, args = {}) {
   function onIntent({ data }) {
     if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'new') showBookmarkModal();
   }
-  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
+  // Not again after a reload.
+  if (args.intent && !args.restoredState) onIntent(args.intent);
+  else void forms.restore();
 
-  return { onIntent, saveState: () => ({}) };
+  return { onIntent, saveState: () => ({}), unmount: forms.close };
 }

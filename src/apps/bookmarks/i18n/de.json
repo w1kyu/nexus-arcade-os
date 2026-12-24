@@ -34,5 +34,6 @@
     "unread": "[UNGELESEN]",
     "saved": "Lesezeichen gespeichert: „{title}“ ({url})"
   },
-  "defaultCollection": "Allgemein"
+  "defaultCollection": "Allgemein",
+  "recordGone": "Nicht gespeichert: Dieses Lesezeichen wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

@@ -52,5 +52,6 @@
     },
     "noRoom": "TBD",
     "line": "• {name} ({type}): {when} @ {time} in {room} [Readiness: {score}% - {status}]"
-  }
+  },
+  "recordGone": "Not saved: this exam was deleted in the meantime. Your text is still here, so you can copy it."
 }

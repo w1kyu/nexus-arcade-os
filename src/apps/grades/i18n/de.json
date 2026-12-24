@@ -59,5 +59,6 @@
     "possible": "Erreichbar: JA",
     "impossible": "Erreichbar: NEIN"
   },
-  "semesterShort": "Sem. {semester}"
+  "semesterShort": "Sem. {semester}",
+  "recordGone": "Nicht gespeichert: Dieses Modul wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

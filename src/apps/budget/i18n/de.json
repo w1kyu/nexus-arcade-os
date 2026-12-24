@@ -78,5 +78,6 @@
     "noAccount": "Es gibt noch kein Konto. Lege zuerst in der Budget-App ein Konto an.",
     "added": "Ausgabe gespeichert: {amount} ({category})."
   },
-  "uncategorized": "Ohne Kategorie"
+  "uncategorized": "Ohne Kategorie",
+  "recordGone": "Nicht gespeichert: Dieser Eintrag wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

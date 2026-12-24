@@ -94,5 +94,6 @@
     "now": "Now: {name} ({startTime}-{endTime}) in {room}",
     "next": "Next: {name} ({startTime}-{endTime}) in {room} [{until}]",
     "noRoom": "TBD"
-  }
+  },
+  "recordGone": "Not saved: this entry was deleted in the meantime. Your text is still here, so you can copy it."
 }

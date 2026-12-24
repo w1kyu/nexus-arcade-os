@@ -6,6 +6,7 @@ import { button, h, icon, released, replace, replaceLong } from '../../ui/dom.js
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { notStored } from '../../ui/import.js';
 import { openModal } from '../../ui/overlay.js';
+import { createRecordForms } from '../../ui/record-form.js';
 import {
   computeAccountBalances,
   computeBudgetProgress,
@@ -138,6 +139,16 @@ export async function mount(root, ctx, args = {}) {
   const budgetsCol = /** @type {import('../../kernel/types').Collection<CategoryBudget>} */ (
     ctx.storage.collection('budgets')
   );
+
+  const forms = createRecordForms(ctx, {
+    account: { col: accountsCol, open: showAccountModal },
+    transaction: {
+      col: transCol,
+      open: async (_record, draft) => showTransactionModal(await accountsCol.all(), draft),
+    },
+    budget: { col: budgetsCol, open: showBudgetModal },
+    split: { open: (_record, draft) => showSplitModal(draft) },
+  });
 
   /** @type {string | null} */
   let selectedAccountId = null; // null = all
@@ -617,8 +628,9 @@ export async function mount(root, ctx, args = {}) {
   /**
    * Modal for creating/editing an Account.
    * @param {Account} [account]
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  function showAccountModal(account) {
+  function showAccountModal(account, draft) {
     let name = account?.name ?? '';
     let type = account?.type ?? 'bank';
     let balance = account?.initialBalance ?? 0;
@@ -659,6 +671,8 @@ export async function mount(root, ctx, args = {}) {
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('initialBalance'), balIn),
     );
 
+    const read = () => ({ name: name.trim(), type, initialBalance: balance });
+    const edit = forms.track('account', { form, record: account, read, draft });
     void openModal({
       title: ctx.i18n.t(account ? 'editAccount' : 'newAccount'),
       body: form,
@@ -671,19 +685,11 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (!name.trim()) return false;
-            await accountsCol.put({
-              id: crypto.randomUUID(),
-              currency: 'EUR',
-              ...account,
-              name: name.trim(),
-              type,
-              initialBalance: balance,
-            });
-            return true;
+            return Boolean(await edit.save({ currency: 'EUR' }));
           },
         },
       ],
-    });
+    }).then(edit.done);
   }
 
   /** @param {string} label @param {() => Promise<boolean>} accept */
@@ -714,8 +720,9 @@ export async function mount(root, ctx, args = {}) {
   /**
    * Modal for creating a Transaction.
    * @param {Account[]} accounts
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  function showTransactionModal(accounts) {
+  function showTransactionModal(accounts, draft) {
     if (accounts.length === 0) {
       void ctx.dialog.alert(ctx.i18n.t('noAccountsYet'));
       return;
@@ -778,6 +785,15 @@ export async function mount(root, ctx, args = {}) {
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('note'), noteIn),
     );
 
+    const read = () => ({
+      accountId: accId,
+      type,
+      amount,
+      category: category.trim() || ctx.i18n.t('categoryOther'),
+      date,
+      note: note.trim() || undefined,
+    });
+    const edit = forms.track('transaction', { form, read, draft });
     void openModal({
       title: ctx.i18n.t('newTransaction'),
       body: form,
@@ -789,28 +805,19 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (amount <= 0 || !date) return false;
-            await transCol.put({
-              id: crypto.randomUUID(),
-              accountId: accId,
-              type: /** @type {any} */ (type),
-              amount,
-              category: category.trim() || ctx.i18n.t('categoryOther'),
-              date,
-              note: note.trim() || undefined,
-              createdAt: Date.now(),
-            });
-            return true;
+            return Boolean(await edit.save({ createdAt: Date.now() }));
           },
         },
       ],
-    });
+    }).then(edit.done);
   }
 
   /**
    * Modal to set or edit a Category Budget.
    * @param {{ category: string, limit: number }} [budget]
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  function showBudgetModal(budget) {
+  function showBudgetModal(budget, draft) {
     let cat = budget?.category ?? '';
     let limit = budget?.limit ?? 100;
 
@@ -836,6 +843,8 @@ export async function mount(root, ctx, args = {}) {
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('monthlyLimit'), limIn),
     );
 
+    const record = budget && { ...budget, id: budget.category };
+    const edit = forms.track('budget', { form, record, read: () => ({ monthlyLimit: limit }), draft });
     void openModal({
       title: ctx.i18n.t(budget ? 'editBudget' : 'newBudget'),
       body: form,
@@ -856,25 +865,28 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (!cat.trim() || !(limit >= 0)) return false;
-            const renamed = budget && budget.category !== cat.trim();
-            if (renamed && (await budgetsCol.get(cat.trim()))) return false; // that category has its own budget
-            await budgetsCol.put({
-              id: cat.trim(),
-              category: cat.trim(),
-              monthlyLimit: limit,
-            });
-            if (renamed) await budgetsCol.delete(budget.category);
+            const name = { id: cat.trim(), category: cat.trim() };
+            if (!budget) return Boolean(await budgetsCol.put({ ...name, monthlyLimit: limit }));
+            const renamed = budget.category !== name.id;
+            if (renamed && (await budgetsCol.get(name.id))) return false; // that category has its own budget
+            const saved = await edit.save();
+            if (!saved) return false;
+            if (renamed) {
+              await budgetsCol.put({ ...saved, ...name });
+              await budgetsCol.delete(budget.category);
+            }
             return true;
           },
         },
       ],
-    });
+    }).then(edit.done);
   }
 
   /**
    * Expense Split Calculator Modal ("Who owes whom").
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  function showSplitModal() {
+  function showSplitModal(draft) {
     /** @type {Record<string, string>} What each person paid, as typed. */
     const paid = { Alice: '60' };
 
@@ -937,10 +949,11 @@ export async function mount(root, ctx, args = {}) {
       h('label', { style: { fontSize: '12px', fontWeight: '600' } }, ctx.i18n.t('settlements'), resultBox),
     );
 
+    const edit = forms.track('split', { form, draft });
     void openModal({
       title: ctx.i18n.t('splitExpenses'),
       body: form,
-    });
+    }).then(edit.done);
   }
 
   /**
@@ -1046,6 +1059,8 @@ export async function mount(root, ctx, args = {}) {
     if (action === 'split') showSplitModal();
     else if (action === 'newTransaction') showTransactionModal(await accountsCol.all());
   }
-  if (args.intent && !args.restoredState) void onIntent(args.intent); // not again after a reload
-  return { onIntent, saveState: () => ({}) };
+  // Not again after a reload.
+  if (args.intent && !args.restoredState) void onIntent(args.intent);
+  else void forms.restore();
+  return { onIntent, saveState: () => ({}), unmount: forms.close };
 }

@@ -50,5 +50,6 @@
       "one": "Checked in \"{name}\"! Current streak: {count} day 🔥",
       "other": "Checked in \"{name}\"! Current streak: {count} days 🔥"
     }
-  }
+  },
+  "recordGone": "Not saved: this habit was deleted in the meantime. Your text is still here, so you can copy it."
 }

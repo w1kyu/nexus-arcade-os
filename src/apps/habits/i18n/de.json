@@ -50,5 +50,6 @@
       "one": "„{name}“ ist erledigt! Aktuelle Serie: {count} Tag 🔥",
       "other": "„{name}“ ist erledigt! Aktuelle Serie: {count} Tage 🔥"
     }
-  }
+  },
+  "recordGone": "Nicht gespeichert: Diese Gewohnheit wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

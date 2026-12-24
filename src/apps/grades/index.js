@@ -3,6 +3,7 @@
 // semester analytics, exam attempts, partial grades, and What-If simulator.
 import { button, h, released, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
+import { createRecordForms } from '../../ui/record-form.js';
 import { computeDegreeStats, computeWhatIfTarget, gradingScale, simulateGradeForModule } from './model.js';
 import './styles.css';
 
@@ -106,6 +107,8 @@ export async function mount(container, ctx, args = {}) {
   const modulesCol = /** @type {import('../../kernel/types').Collection<ModuleItem>} */ (
     ctx.storage.collection('modules')
   );
+
+  const forms = createRecordForms(ctx, { module: { col: modulesCol, open: promptEditModule } });
 
   /** @type {DegreeProfile[]} */
   let profiles = [];
@@ -435,8 +438,9 @@ export async function mount(container, ctx, args = {}) {
   /**
    * Prompts to create or edit a module.
    * @param {ModuleItem} [existing]
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  async function promptEditModule(existing) {
+  async function promptEditModule(existing, draft) {
     const { min, max } = gradingScale(ctx);
     const nameInput = h('input', {
       class: 'nx-input',
@@ -512,6 +516,18 @@ export async function mount(container, ctx, args = {}) {
       h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px' } }, countsCheck, t('countsFinal')),
     );
 
+    const read = () => ({
+      name: nameInput.value.trim(),
+      code: codeInput.value.trim(),
+      ects: Number(ectsInput.value) || 5,
+      grade: gradeInput.value ? Number(gradeInput.value) : null,
+      semester: Number(semInput.value) || 1,
+      status: statusSelect.value,
+      countsTowardsFinal: countsCheck.checked,
+      attempt: Number(attemptInput.value) || 1,
+      updatedAt: Date.now(),
+    });
+    const edit = forms.track('module', { form, record: existing, read, draft });
     await openModal({
       title: existing ? t('editModule') : t('newModule'),
       body: form,
@@ -541,25 +557,9 @@ export async function mount(container, ctx, args = {}) {
           value: true,
           variant: 'primary',
           accept: async () => {
-            const name = nameInput.value.trim();
-            if (!name) return false;
-            const parsedGrade = gradeInput.value ? Number(gradeInput.value) : null;
-            /** @type {ModuleItem} */
-            const item = {
-              ...existing,
-              id: existing?.id || crypto.randomUUID(),
-              profileId: activeProfile.id,
-              name,
-              code: codeInput.value.trim(),
-              ects: Number(ectsInput.value) || 5,
-              grade: parsedGrade,
-              semester: Number(semInput.value) || 1,
-              status: /** @type {any} */ (statusSelect.value),
-              countsTowardsFinal: countsCheck.checked,
-              attempt: Number(attemptInput.value) || 1,
-              updatedAt: Date.now(),
-            };
-            await modulesCol.put(item);
+            if (!nameInput.value.trim()) return false;
+            const item = await edit.save({ profileId: activeProfile.id });
+            if (!item) return false;
             const idx = modules.findIndex((m) => m.id === item.id);
             if (idx === -1) modules.push(item);
             else modules[idx] = item;
@@ -569,6 +569,7 @@ export async function mount(container, ctx, args = {}) {
         },
       ],
     });
+    await edit.done();
   }
 
   await loadData();
@@ -581,7 +582,10 @@ export async function mount(container, ctx, args = {}) {
     render();
   });
 
+  void forms.restore();
+
   return {
+    unmount: forms.close,
     saveState: () => ({ activeProfileId: activeProfile.id, whatIfTargetGrade }),
   };
 }

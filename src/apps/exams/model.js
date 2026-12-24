@@ -103,3 +103,24 @@ export function generateStudyPlan(exam, now = new Date()) {
 
   return plan;
 }
+
+/**
+ * The topics for the lines of the form, on top of the topics as they are stored now.
+ * @param {string[]} lines
+ * @param {ExamTopic[]} [opened]  the topics that the form showed at first
+ * @param {ExamTopic[]} [current]  the stored ones: another window can have ticked, added or removed some
+ * @returns {ExamTopic[]}
+ */
+export function mergeTopics(lines, opened = [], current = []) {
+  const same = (/** @type {ExamTopic} */ a) => (/** @type {ExamTopic} */ b) =>
+    a.id && b.id ? a.id === b.id : a.title === b.title;
+  const topics = lines.flatMap((title, i) => {
+    const unchanged = opened.find((o) => o.title === title);
+    // Or else the topic that was in this line and got a new title.
+    const old = unchanged ?? (opened[i] && !lines.includes(opened[i].title) ? opened[i] : undefined);
+    const now = old && current.find(same(old));
+    if (unchanged && !now) return []; // removed in another window
+    return [{ ...now, id: now?.id || crypto.randomUUID(), title, done: now?.done || false }];
+  });
+  return [...topics, ...current.filter((c) => !opened.some(same(c)))];
+}

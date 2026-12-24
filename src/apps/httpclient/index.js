@@ -294,8 +294,9 @@ export async function mount(container, ctx) {
     spellcheck: 'false',
   });
   const diagCard = h('div', { class: 'nx-http-diag-card', style: 'display: none;' });
+  const droppedNote = h('p', { class: 'nx-http-note', role: 'status', hidden: true });
 
-  resContent.append(resPlaceholder, diagCard, resTextarea, resHeadersList);
+  resContent.append(droppedNote, resPlaceholder, diagCard, resTextarea, resHeadersList);
   resPane.append(resTabsHeader, resContent);
   split.append(reqPane, resPane);
 
@@ -325,6 +326,8 @@ export async function mount(container, ctx) {
     sendBtn.disabled = false;
     sendBtn.replaceChildren(icon('play', { size: 14 }), t('request.send'));
 
+    droppedNote.hidden = !res.dropped?.length;
+    droppedNote.textContent = t('response.dropped', { headers: res.dropped?.join(', ') });
     resPlaceholder.style.display = 'none';
     statusTag.style.display = 'inline-block';
     statusTag.textContent = `${res.status} ${res.error ? t(`failed.${res.error.type}`) : res.statusText}`;

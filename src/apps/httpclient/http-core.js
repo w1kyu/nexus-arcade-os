@@ -128,6 +128,8 @@ export async function executeHttpRequest(req, envVars = {}) {
   }
 
   const startTime = performance.now();
+  /** Headers that the browser takes out without an error, such as Cookie and Host. @type {string[]} */
+  let dropped = [];
 
   // Offline check
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -155,6 +157,8 @@ export async function executeHttpRequest(req, envVars = {}) {
       init.body = resolvedBody;
     }
 
+    const allowed = new Request(resolvedUrl, init).headers;
+    dropped = Object.keys(resolvedHeaders).filter((name) => !allowed.has(name));
     const res = await fetch(resolvedUrl, init);
     const duration = Math.round(performance.now() - startTime);
 
@@ -179,6 +183,7 @@ export async function executeHttpRequest(req, envVars = {}) {
       headers: resHeaders,
       body: text,
       url: resolvedUrl,
+      dropped,
     };
   } catch (err) {
     const duration = Math.round(performance.now() - startTime);
@@ -192,6 +197,7 @@ export async function executeHttpRequest(req, envVars = {}) {
       sizeBytes: 0,
       headers: {},
       body: '',
+      dropped,
       error: {
         type: isCors ? 'cors' : 'network',
         message: isCors

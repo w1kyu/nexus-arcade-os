@@ -37,7 +37,8 @@
     "headers": "Header",
     "empty": "Sende eine Anfrage, um die Antwort zu sehen.",
     "copy": "Antwort kopieren",
-    "copied": "In die Zwischenablage kopiert!"
+    "copied": "In die Zwischenablage kopiert!",
+    "dropped": "Der Browser hat diese Header nicht gesendet: {headers}. Mit dem cURL-Code-Snippet kannst du sie senden."
   },
   "error": {
     "corsTitle": "CORS / Browser-Netzwerk-Einschränkung",

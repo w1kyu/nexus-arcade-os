@@ -37,7 +37,8 @@
     "headers": "Headers",
     "empty": "Send a request to see the response.",
     "copy": "Copy Response",
-    "copied": "Copied to clipboard!"
+    "copied": "Copied to clipboard!",
+    "dropped": "The browser did not send these headers: {headers}. Use the cURL code snippet to send them."
   },
   "error": {
     "corsTitle": "CORS / Browser Network Restriction",

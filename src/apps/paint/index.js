@@ -1289,10 +1289,13 @@ export async function mount(container, ctx, args) {
 
     if (fs) {
       try {
-        if (!(await file.mayWrite(path))) return;
-        isDirty = false; // a change during the save sets it again
         const type = imageTypeOf(path);
-        await file.write(path, type ? await compositeBlob(type) : serializePaintDoc(paintDoc()));
+        const at = change;
+        // Encoded while the painting still counts as unsaved: a change of another window must not replace it now.
+        const data = type ? await compositeBlob(type) : serializePaintDoc(paintDoc());
+        if (!(await file.mayWrite(path))) return;
+        isDirty = change !== at; // a change during the save sets it again
+        await file.write(path, data);
       } catch (error) {
         ctx.log.warn('Could not save the file', error);
         updateStatus(true);

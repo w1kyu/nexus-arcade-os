@@ -655,6 +655,26 @@ describe('Paint', () => {
     expect(await system.vfs.readText(path)).toBe('damaged');
   });
 
+  it('keeps the picture that is being saved when another window saves in the same moment', async () => {
+    const path = await openFile('nexus.paint', 'a.png', new Blob(['old'], { type: 'image/png' }));
+    const title = /** @type {HTMLInputElement} */ (paint().querySelector('input'));
+    title.value = 'changed';
+    title.dispatchEvent(new Event('input'));
+    const encode = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(encode);
+    dialog.confirm = vi.fn(async () => false);
+    loaded = [];
+    save();
+    await vi.waitFor(() => expect(encode).toHaveBeenCalled());
+    await system.vfs.writeFile(path, new Blob(['theirs'], { type: 'image/png' }));
+    await new Promise((r) => setTimeout(r, 50));
+    for (const [done, type] of encode.mock.calls) done(new Blob(['mine'], { type }));
+    await vi.waitFor(() => expect(dialog.confirm).toHaveBeenCalled());
+    expect(loaded).toEqual([]);
+    expect(await system.vfs.readText(path)).toBe('theirs');
+    expect(mounted.get('nexus.paint').saveState().paintDoc).toContain('changed');
+  });
+
   it('does not take a damaged file as the save target', async () => {
     const alert = vi.fn();
     vi.stubGlobal('alert', alert);

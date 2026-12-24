@@ -26,7 +26,10 @@ export function createDesktop(shell) {
   layer.replaceChildren(grid, marquee);
   /** @type {Record<string, { col: number, row: number }>} */
   const positions = session.data.desktopPositions ?? (session.data.desktopPositions = {});
-  /** @type {Map<string, { el: HTMLElement, node: import('../../services/vfs/vfs.js').VfsNode }>} */
+  /**
+   * `at`: the cell where the icon shows.
+   * @type {Map<string, { el: HTMLElement, node: import('../../services/vfs/vfs.js').VfsNode, at: { col: number, row: number } }>}
+   */
   let icons = new Map();
   /** @type {Set<string>} */
   let selected = new Set();
@@ -102,10 +105,11 @@ export function createDesktop(shell) {
         .filter(inside)
         .map(key),
     );
-    for (const { el, node } of next.values()) {
-      const at = inside(positions[node.name]) ? positions[node.name] : freeCell(used);
-      used.add(key(at));
-      place(el, at);
+    for (const icon of next.values()) {
+      const own = positions[icon.node.name];
+      icon.at = inside(own) ? own : freeCell(used);
+      used.add(key(icon.at));
+      place(icon.el, icon.at);
     }
     thumbUrls.forEach((u) => URL.revokeObjectURL(u));
     thumbUrls = urls;
@@ -442,14 +446,14 @@ export function createDesktop(shell) {
       const others = new Set(
         [...icons.values()]
           .filter((i) => !selected.has(i.node.path))
-          .map((i) => key(positions[i.node.name] ?? { col: -1, row: -1 })),
+          .flatMap((i) => [i.at, positions[i.node.name] ?? i.at].map(key)),
       );
       for (const m of moving) {
         m.el.classList.remove('is-dragging');
         let cell = cellAt(m.el.offsetLeft + CELL_W / 2, m.el.offsetTop + CELL_H / 2);
         if (others.has(key(cell))) cell = freeCellNear(cell, others);
         others.add(key(cell));
-        positions[m.node.name] = cell;
+        positions[m.node.name] = m.at = cell;
         place(m.el, cell);
       }
       savePositions();

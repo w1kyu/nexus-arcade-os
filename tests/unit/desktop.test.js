@@ -172,6 +172,22 @@ describe('desktop icons', () => {
     expect(document.querySelector('.is-dragging')).toBeNull();
   });
 
+  it('a dropped icon does not cover one that shows in a free cell of a small window', async () => {
+    const layer = /** @type {HTMLElement} */ (document.body.lastElementChild);
+    Object.defineProperty(layer, 'clientHeight', { value: 900 });
+    Object.assign(session.data.desktopPositions, { 'a.txt': { col: 5, row: 3 }, 'b.txt': { col: 0, row: 1 } });
+    const place = (/** @type {string} */ name) => `${icon(name).style.left} ${icon(name).style.top}`;
+    const first = place('a.txt'); // the first cell; its own place is outside now
+    dispatchEvent(new Event('resize'));
+    await vi.waitFor(() => expect(place('b.txt')).not.toBe(first));
+    expect(place('a.txt')).toBe(first);
+    pointer(icon('b.txt'), 'pointerdown');
+    pointer(icon('b.txt'), 'pointermove', 300);
+    pointer(icon('b.txt'), 'pointerup'); // jsdom has no layout: this drops on the first cell
+    expect(place('b.txt')).not.toBe(first);
+    expect(session.data.desktopPositions['a.txt']).toEqual({ col: 5, row: 3 });
+  });
+
   it('stay reachable in a small window and keep their place for a large one', async () => {
     const layer = /** @type {HTMLElement} */ (document.body.lastElementChild);
     const left = () => icon('b.txt').style.left;

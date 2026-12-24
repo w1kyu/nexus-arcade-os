@@ -689,6 +689,7 @@ export async function mount(container, ctx, args = {}) {
   /** Saves the text that a closed or reloaded browser tab left behind. */
   async function restoreDrafts() {
     for (const { id, path, text, at } of (await drafts.list()).left) {
+      if (!(await drafts.take(id))) continue; // another window saves it
       try {
         const node = await fs.stat(path);
         const newer = node?.modified > at; // changed since: keep both texts

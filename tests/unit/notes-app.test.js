@@ -188,6 +188,25 @@ describe('Notes', () => {
     expect(await body(`${system.vfs.home}/Documents/Notes/${other}`)).toBe('first second');
   });
 
+  it('leaves the text of a closed browser tab to the tab that was faster', async () => {
+    await ctx.storage.kv.set('draft:x', { id: 'x', owner: 'gone', path, text: 'left', at: Date.now() + 9000 });
+    /** @type {any} */
+    let faster;
+    const { kv } = ctx.storage;
+    const entries = async () => {
+      const list = await kv.entries();
+      if (faster) return list;
+      faster = await mount(document.body.appendChild(document.createElement('div')), ctx, { path });
+      expect(await body()).toBe('left');
+      await system.vfs.writeFile(path, 'left and typed on');
+      return list; // the text was saved since
+    };
+    const slower = { ...ctx, storage: { ...ctx.storage, kv: { ...kv, entries } } };
+    const app = await mount(document.body.appendChild(document.createElement('div')), slower, { path });
+    expect(await body()).toBe('left and typed on');
+    for (const window of [faster, app]) window.unmount();
+  });
+
   it('shows a long list in steps, and a click keeps what is shown', async () => {
     const files = Array.from({ length: 250 }, (_, i) => `${system.vfs.home}/Documents/Notes/n${i}.md`);
     await system.lifecycle.close(await opened); // an open window draws its list again for each file

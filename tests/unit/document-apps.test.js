@@ -397,7 +397,8 @@ describe('unsaved work', () => {
       const id = await system.lifecycle.launch('nexus.code');
       const { EditorView } = await import('@codemirror/view');
       const editor = await vi.waitFor(() => {
-        const el = document.querySelector('.nx-code-editor-host')?.shadowRoot?.querySelector('.cm-editor');
+        const host = [...document.querySelectorAll('.nx-code-editor-host')].at(-1); // of the newest window
+        const el = host?.shadowRoot?.querySelector('.cm-editor');
         const view = el && EditorView.findFromDOM(/** @type {HTMLElement} */ (el));
         if (!view) throw new Error('no editor');
         return view;
@@ -524,6 +525,24 @@ describe('unsaved work', () => {
       await vi.waitFor(() => expect(dirtyTabs()).toBe(0));
       await system.vfs.trash(`${project}-2`);
       await vi.waitFor(() => expect(dirtyTabs()).toBe(1)); // the text is in no file now
+    });
+
+    it('opens unsaved text from before a reload in one of two windows that start together', async () => {
+      const first = await openCode();
+      edit(first.editor, 'y');
+      await system.lifecycle.close(first.id, { force: true });
+      await Promise.all([system.lifecycle.launch('nexus.code'), system.lifecycle.launch('nexus.code')]);
+      await vi.waitFor(() => expect(document.querySelectorAll('.nx-code-tab')).toHaveLength(2));
+      expect(dirtyTabs()).toBe(1); // the other one shows the file
+    });
+
+    it('opens two unsaved texts of one file in two windows that start one after the other', async () => {
+      const windows = [await openCode(), await openCode()];
+      edit(windows[0].editor, 'A');
+      edit(windows[1].editor, 'B');
+      for (const { id } of windows) await system.lifecycle.close(id, { force: true });
+      for (let i = 0; i < 2; i++) await system.lifecycle.launch('nexus.code');
+      await vi.waitFor(() => expect(dirtyTabs()).toBe(2));
     });
 
     it('asks before unsaved text from before a reload replaces a newer file, also after a second reload', async () => {

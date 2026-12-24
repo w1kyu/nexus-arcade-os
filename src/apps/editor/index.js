@@ -660,7 +660,10 @@ export async function mount(container, ctx, args) {
   });
 
   // ─── Start: restore tabs and drafts, then open what we were launched with ─────
-  const { all, left } = await drafts.list();
+  const { all, left: found } = await drafts.list();
+  /** Those that no other window takes over. @type {any[]} */
+  const left = [];
+  for (const d of found) if (await drafts.take(d.id)) left.push(d);
   // Up to 1.1.1 all drafts were in one record.
   const old = /** @type {any} */ ((await ctx.storage.kv.get('drafts')) ?? {});
   /** @type {any[]} */
@@ -670,6 +673,7 @@ export async function mount(container, ctx, args) {
   // The tabs of all browser tabs share one saved session, so a draft may be missing there: open it too.
   for (const s of [...known, ...left.filter((d) => !known.some((x) => x.id === d.id))]) {
     const draft = all.find((d) => d.id === s.id) ?? old[s.id];
+    if (found.includes(draft) && !left.includes(draft)) continue; // another window took it over
     /** @type {Tab | undefined} */
     let tab;
     if (s.path) {

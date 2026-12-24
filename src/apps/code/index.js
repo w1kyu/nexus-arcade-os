@@ -269,6 +269,7 @@ export async function mount(container, ctx, args = {}) {
     const idx = tabs.indexOf(tab);
     if (idx === -1) return;
     void drafts.drop(tab.id);
+    tab.file.stop();
     tab.editor?.destroy?.();
     tabs.splice(idx, 1);
     if (activeTab === tab) {
@@ -990,6 +991,8 @@ export async function mount(container, ctx, args = {}) {
   updateStatusBar();
 
   for (const draft of (await drafts.list()).left) {
+    if (tabs.some((tab) => tab.path === draft.path)) continue; // another window or the next start opens it
+    if (!(await drafts.take(draft.id))) continue; // another window opens it
     if (!(await openFile(draft.path, draft))) continue; // stays for the next start
     drafts.flush();
     void drafts.drop(draft.id);

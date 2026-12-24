@@ -63,6 +63,22 @@ describe('Edit', () => {
     expect((await open()).texts().sort()).toEqual(['first tab', 'second tab', 'second tab']);
   });
 
+  it('opens a text that was left behind in one of two windows that start together', async () => {
+    await ctx.storage.kv.set('draft:x', { id: 'x', owner: 'gone', path: null, text: 'left behind', eol: 'LF' });
+    const both = await Promise.all([open(), open()]);
+    expect(both.flatMap((window) => window.texts()).filter((text) => text === 'left behind')).toHaveLength(1);
+  });
+
+  it('opens it in one of two windows also when both know its tab from the session', async () => {
+    const one = await open();
+    one.type('mine');
+    await new Promise((r) => setTimeout(r, 300)); // drafts are written after 100 ms
+    const restoredState = one.app.saveState();
+    one.close();
+    const both = await Promise.all([open({ restoredState }), open({ restoredState })]);
+    expect(both.flatMap((window) => window.texts()).filter((text) => text === 'mine')).toHaveLength(1);
+  });
+
   it('does not bring back text that was thrown away', async () => {
     const one = await open();
     one.type('nonsense');

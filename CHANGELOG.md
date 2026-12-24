@@ -546,6 +546,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Backup restore: "Merge" adds everything or nothing. Before, an error in the middle, such as a full storage, left half of the data.
 - Backup restore: "Merge" with "Overwrite" keeps your Vault and Journal entries when the backup has another password, and your AI providers when the backup has no API keys. Before, nobody could open them again.
 - Backup restore: open apps and other tabs no longer write old data over the restored data. Nexus asks you to close other tabs of the profile first.
+- Backup restore: the messages are in your language and say that nothing was changed. After a wrong password, the field stays. The word "null" no longer shows in the preview.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

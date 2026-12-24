@@ -1,6 +1,6 @@
 // @ts-check
 // Settings → Backup & Restore, Sync Folder, Device Transfer, Updates and About.
-import { h, icon } from '../../../ui/dom.js';
+import { h, icon, replace } from '../../../ui/dom.js';
 import { renderMarkdownInto } from '../../../ui/markdown.js';
 import { generateQrSvg } from '../../../ui/qr.js';
 import { group, infoRow } from '../form.js';
@@ -73,6 +73,15 @@ export const backup = {
       fileInput.value = '';
     });
 
+    /** Why a backup cannot be read or restored, in the language of the user. @param {any} error */
+    const problem = (error) =>
+      ({
+        InvalidBackupError: () => t(error.code === 'newer' ? 'backup.newer' : 'backup.damaged'),
+        WrongPasswordError: () => t('backup.wrongPassword'),
+        OtherTabError: () => t('backup.otherTab'),
+        QuotaExceededError: () => t('backup.noSpace'),
+      })[/** @type {string} */ (error.name)]?.() ?? t('backup.failed', { error: error.message });
+
     /** @param {File} file @param {string} [pass] */
     async function showPreview(file, pass) {
       preview.replaceChildren(h('p', { class: 'nx-set-desc', text: t('backup.reading') }));
@@ -80,10 +89,12 @@ export const backup = {
       try {
         info = await system.backup.inspect(file, pass);
       } catch (e) {
-        preview.replaceChildren(
-          h('p', { class: 'nx-set-error', role: 'alert', text: String(/** @type {Error} */ (e).message) }),
-        );
-        return;
+        // A wrong password: ask again.
+        if (/** @type {Error} */ (e).name !== 'WrongPasswordError') {
+          preview.replaceChildren(h('p', { class: 'nx-set-error', role: 'alert', text: problem(e) }));
+          return;
+        }
+        info = { needsPassword: true };
       }
       if (info.needsPassword || !info.manifest) {
         const input = h('input', {
@@ -95,7 +106,9 @@ export const backup = {
         const go = () => void showPreview(file, input.value);
         input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
         preview.replaceChildren(
-          h('p', { text: pass ? t('backup.wrongPassword') : t('backup.encrypted') }),
+          pass === undefined
+            ? h('p', { text: t('backup.encrypted') })
+            : h('p', { class: 'nx-set-error', role: 'alert', text: t('backup.wrongPassword') }),
           h(
             'div',
             { class: 'nx-set-inline' },
@@ -140,7 +153,8 @@ export const backup = {
             const list = report.vfsConflicts
               .slice(0, 8)
               .map((/** @type {{ path: string }} */ c) => h('li', { text: c.path }));
-            conflictBox.replaceChildren(
+            replace(
+              conflictBox,
               h(
                 'p',
                 { class: 'nx-set-warning' },
@@ -152,14 +166,13 @@ export const backup = {
             );
           }
         } catch (err) {
-          conflictBox.replaceChildren(
-            h('p', { class: 'nx-set-error', text: String(/** @type {Error} */ (err).message) }),
-          );
+          conflictBox.replaceChildren(h('p', { class: 'nx-set-error', text: problem(err) }));
         }
       }
       mode.addEventListener('change', () => void inspectConflictsIfMerge());
 
-      preview.replaceChildren(
+      replace(
+        preview,
         h(
           'dl',
           { class: 'nx-set-keys' },
@@ -191,10 +204,11 @@ export const backup = {
           text: t('backup.restore'),
           dataset: { testid: 'backup-restore' },
           onclick: async () => {
-            const replace = mode.value === 'replace';
+            const all = mode.value === 'replace';
+            const merge = strategy.value === 'keep' ? 'backup.mergeConfirm' : 'backup.mergeOverwriteConfirm';
             if (
-              !(await pc.confirm(t(replace ? 'backup.replaceConfirm' : 'backup.mergeConfirm'), {
-                danger: replace,
+              !(await pc.confirm(t(all ? 'backup.replaceConfirm' : merge), {
+                danger: all || strategy.value !== 'keep',
                 okLabel: t('backup.restore'),
               }))
             )
@@ -208,7 +222,7 @@ export const backup = {
               // Migrations and every service start fresh with the restored data.
               location.reload();
             } catch (e) {
-              pc.toast(String(/** @type {Error} */ (e).message));
+              pc.toast(problem(e));
             }
           },
         }),

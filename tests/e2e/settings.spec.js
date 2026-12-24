@@ -259,11 +259,28 @@ test.describe('settings', () => {
     await settings(page).getByTestId('backup-file').setInputFiles(file);
     const preview = settings(page).getByTestId('backup-preview');
     await expect(preview).toContainText('encrypted');
+    // A wrong password: the field stays for the next try.
+    await preview.getByLabel('Password (optional)').fill('wrong');
+    await preview.getByRole('button', { name: 'Open' }).click();
+    await expect(preview).toContainText('That password is wrong');
     await preview.getByLabel('Password (optional)').fill('secret');
     await preview.getByRole('button', { name: 'Open' }).click();
     await expect(preview).toContainText('Made with');
-    await preview.getByTestId('backup-restore').click();
-    await page.locator('.nx-modal').getByRole('button', { name: 'Restore', exact: true }).click();
+    await expect(preview).not.toContainText('null');
+
+    // Another tab would write its old data over the restored data.
+    const restore = async () => {
+      await preview.getByTestId('backup-restore').click();
+      await page.locator('.nx-modal').getByRole('button', { name: 'Restore', exact: true }).click();
+    };
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    await waitForDesktop(other);
+    await restore();
+    await expect(page.locator('.nx-toast').last()).toContainText('open in another tab');
+    await other.close();
+    await restore();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'matrix');
     await waitForDesktop(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'matrix');
     expect(errors).toEqual([]);

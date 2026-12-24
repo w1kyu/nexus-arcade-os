@@ -566,6 +566,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: Insert Table, Link and Image put it at the caret. Before, nothing was inserted.
 - Voice Recorder, Camera and Screen Recorder name a file by what is in it: `.ogg` in Firefox, `.m4a` and `.mp4` in Safari. Before, every file was called `.webm`, and Screen Recorder could not start in an older Safari.
 - Photos: brightness, contrast, saturation, blur and the presets change the picture in Safari, too. Before, they did nothing there.
+- Notes, Flashcards, Present: Firefox showed each formula twice, once as a formula and once as its LaTeX source.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

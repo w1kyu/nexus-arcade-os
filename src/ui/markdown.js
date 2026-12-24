@@ -149,6 +149,8 @@ async function renderMathPlaceholders(text) {
           displayMode: display,
           throwOnError: false,
         })
+        // The LaTeX source is in data-tex. The sanitizer would leave it as text in the formula, and Firefox shows that.
+        .replace(/<annotation[^]*?<\/annotation>/g, '')
         .replace(/\s+style="[^"]*"/gi, '');
       return display
         ? `<div class="nx-math-block" data-tex="${escapeHtml(tex)}">${mathml}</div>`

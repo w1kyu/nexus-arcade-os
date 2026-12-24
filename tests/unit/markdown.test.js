@@ -43,6 +43,9 @@ describe('renderMarkdown', () => {
       'Inline $E = mc^2$ and block:\n\n$$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$\n\n`$not math$`',
     );
     expect(html).toContain('<math');
+    // Firefox shows loose text in a formula: the LaTeX source must not be there.
+    const math = new DOMParser().parseFromString(html, 'text/html').querySelector('math');
+    expect(math?.textContent).toBe('E=mc2');
     expect(html).toContain('nx-math-inline');
     expect(html).toContain('nx-math-block');
     expect(html).toContain('<code>$not math$</code>');

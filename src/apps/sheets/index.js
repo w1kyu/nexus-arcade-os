@@ -67,36 +67,39 @@ export async function mount(container, ctx, args = {}) {
       ctx.window?.stateChanged();
     },
     reload: async (path) => {
-      await loadFile(path);
+      const loaded = await loadFile(path);
       renderAll();
+      return loaded;
     },
   });
 
-  /** @param {string} path */
+  /** @param {string} path @returns {Promise<boolean>} false if it cannot be opened */
   async function loadFile(path) {
     const name = path.split('/').pop() ?? '';
     try {
-      const blob = await file.readBytes(path);
-      // A CSV from Excel is often not UTF-8. The file itself stays as it is: a save writes an .nsheet.
-      const text = (await readUtf8(blob)) ?? new TextDecoder('windows-1252').decode(await blob.arrayBuffer());
-      if (text.includes('\0')) throw new Error('Not a text file');
-      const isTable = /\.[ct]sv$/i.test(path);
-      const next = newModel(isTable ? name.slice(0, -4) : undefined);
-      if (isTable) {
-        next.importCSV(next.activeSheetId, text);
-        next.undoStack = [];
-      } else if (checkDocument(text, 'sheets').trim()) next.loadJSON(JSON.parse(text));
-      model = next;
+      model = await file.readBytes(path, async (blob) => {
+        // A CSV from Excel is often not UTF-8. The file itself stays as it is: a save writes an .nsheet.
+        const text = (await readUtf8(blob)) ?? new TextDecoder('windows-1252').decode(await blob.arrayBuffer());
+        if (text.includes('\0')) throw new Error('Not a text file');
+        const isTable = /\.[ct]sv$/i.test(path);
+        const next = newModel(isTable ? name.slice(0, -4) : undefined);
+        if (isTable) {
+          next.importCSV(next.activeSheetId, text);
+          next.undoStack = [];
+        } else if (checkDocument(text, 'sheets').trim()) next.loadJSON(JSON.parse(text));
+        return next;
+      });
       savedContent = content();
+      return true;
     } catch (e) {
       ctx.log.warn('Could not open the file', e);
       void dialog.alert(ctx.i18n.t('dialog.openFailed', { name }));
-      currentFilePath = null;
+      return false;
     }
   }
 
   if (restored?.dirty) model.loadJSON(JSON.parse(restored.doc));
-  else if (currentFilePath && ctx.fs) await loadFile(currentFilePath);
+  else if (currentFilePath && ctx.fs && !(await loadFile(currentFilePath))) currentFilePath = null;
 
   function commitEdits() {
     commitInlineEdit();

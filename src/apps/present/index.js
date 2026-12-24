@@ -572,10 +572,11 @@ export async function mount(container, ctx, args) {
     ctx.notify({ title: t('export.saved', 'Presentation saved successfully') });
   }
 
+  /** @param {string} filePath @returns {Promise<boolean>} false if it cannot be opened */
   async function loadFile(filePath) {
     try {
-      const content = await file.read(filePath);
-      doc = parsePresentDoc(/\.(md|markdown)$/i.test(filePath) ? content : checkDocument(content, 'source'));
+      const isMarkdown = /\.(md|markdown)$/i.test(filePath);
+      doc = await file.read(filePath, (text) => parsePresentDoc(isMarkdown ? text : checkDocument(text, 'source')));
       currentPath = filePath;
       textarea.value = doc.source;
       themeSelect.value = doc.theme;
@@ -583,10 +584,11 @@ export async function mount(container, ctx, args) {
       currentSlideIndex = 0;
       updateStatus(false);
       await refreshRenderedSlides();
+      return true;
     } catch (error) {
       ctx.log.warn('Could not open the file', error);
-      if (currentPath === filePath) currentPath = null;
       void ctx.dialog.alert(t('dialog.openFailed', { name: filePath.split('/').pop() }));
+      return false;
     }
   }
 
@@ -665,7 +667,7 @@ export async function mount(container, ctx, args) {
   await refreshRenderedSlides();
 
   if (restored?.dirty) updateStatus(true);
-  else if (currentPath) await loadFile(currentPath);
+  else if (currentPath && !(await loadFile(currentPath))) currentPath = null;
 
   return {
     canClose: mayDiscard,

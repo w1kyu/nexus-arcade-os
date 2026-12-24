@@ -86,9 +86,7 @@ export async function mount(container, ctx, args = {}) {
       ctx.window?.stateChanged();
     },
     removed: markDirty,
-    reload: async (path) => {
-      if (!(await openPreset(path))) markDirty(); // the old version is in no file now
-    },
+    reload: (path) => openPreset(path),
   });
 
   const activeMidiNotes = new Set();
@@ -203,8 +201,9 @@ export async function mount(container, ctx, args = {}) {
   /** @param {string} path @returns {Promise<boolean>} false if it cannot be opened */
   async function openPreset(path) {
     try {
-      const text = checkDocument(await file.read(path), 'osc1');
-      if (text.trim()) showSound(JSON.parse(text));
+      await file.read(path, (text) => {
+        if (checkDocument(text, 'osc1').trim()) showSound(JSON.parse(text));
+      });
       currentPath = path;
       isDirty = false;
       return true;

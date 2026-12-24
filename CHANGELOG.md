@@ -583,6 +583,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Edit: a reload keeps the tabs as they were. Before, it went back to the file or the new tab that Edit was opened with, also when you had closed it.
 - Photos: a picture opened from Files that you closed stays closed after a reload.
 - Music: the shuffle button says if it is on or off, also to screen readers. Before, only its brightness showed it.
+- Write, Whiteboard, Mind Map, Present, Paint, Pixel Art, Sheets, Beat Lab, Synth: when another window or app replaces the open file with one that cannot be opened, your document stays as unsaved work, and Save asks before it replaces that file. Before, some apps closed without a question and the last good copy was lost, others replaced the new file without a question.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

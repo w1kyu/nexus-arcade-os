@@ -41,15 +41,16 @@ async function markOf(blob) {
 /**
  * Keeps the window of a document and its file together: the window follows a rename (also of a folder
  * above the file), an unchanged document follows a change by another window, a document whose file was
- * deleted counts as unsaved, and `write` asks before it replaces the change of another window.
+ * deleted or can no longer be opened counts as unsaved, and `write` asks before it replaces the change of
+ * another window.
  * @param {any} ctx  the app's context
  * @param {object} doc
  * @param {() => string | null} doc.path
  * @param {() => boolean} doc.isDirty
  * @param {(name: string) => string} doc.askReplace  the question before the change of another window is replaced
  * @param {(path: string) => void} doc.moved
- * @param {() => void} doc.removed
- * @param {(path: string) => unknown} doc.reload
+ * @param {() => void} doc.removed  the document is in no file now
+ * @param {(path: string) => unknown} doc.reload  resolves to false if the new version cannot be opened
  * @param {{ path?: string | null, fileMark?: string } | null} [doc.restored]  the saved state of the window
  */
 export function followFile(ctx, doc) {
@@ -73,7 +74,9 @@ export function followFile(ctx, doc) {
         doc.removed();
       } else if (change.type === 'modified' && path === from && !doc.isDirty()) {
         const mark = await readBlob(path).then(markOf, () => null);
-        if (mark && mark !== known.get(path) && path === doc.path() && !doc.isDirty()) await doc.reload(path);
+        if (mark && mark !== known.get(path) && path === doc.path() && !doc.isDirty()) {
+          if ((await doc.reload(path)) === false) doc.removed();
+        }
       }
     },
     { recursive: true },
@@ -82,19 +85,34 @@ export function followFile(ctx, doc) {
   return {
     /** `fileMark` of the saved state: a restored unsaved document still knows which version it is based on. */
     mark: () => known.get(doc.path() ?? ''),
-    /** Reads a file that is no UTF-8 text and remembers it. @param {string} path @returns {Promise<Blob>} */
-    async readBytes(path) {
+    /**
+     * Reads a file that is no UTF-8 text. The version is remembered only when `accept` does not throw: `write`
+     * must ask before it replaces one that the app could not open.
+     * @template [T=Blob]
+     * @param {string} path
+     * @param {(blob: Blob) => T | Promise<T>} [accept]  makes the document
+     * @returns {Promise<T>}
+     */
+    async readBytes(path, accept = (blob) => /** @type {any} */ (blob)) {
       const blob = await readBlob(path);
-      known.set(path, await markOf(blob));
-      return blob;
+      const mark = await markOf(blob);
+      const accepted = await accept(blob);
+      known.set(path, mark);
+      return accepted;
     },
-    /** Reads the text of a file and remembers it. Throws if it is not UTF-8. @param {string} path */
-    async read(path) {
-      const blob = await readBlob(path);
-      const text = await readUtf8(blob);
-      if (text === null) throw new Error('Not UTF-8 text');
-      known.set(path, await markOf(blob));
-      return text;
+    /**
+     * `readBytes` for text. Throws if it is not UTF-8.
+     * @template [T=string]
+     * @param {string} path
+     * @param {(text: string) => T | Promise<T>} [accept]
+     * @returns {Promise<T>}
+     */
+    read(path, accept = (text) => /** @type {any} */ (text)) {
+      return this.readBytes(path, async (blob) => {
+        const text = await readUtf8(blob);
+        if (text === null) throw new Error('Not UTF-8 text');
+        return accept(text);
+      });
     },
     /** False: another window changed the file and the user wants to keep that. @param {string} path */
     async mayWrite(path) {

@@ -87,13 +87,12 @@ export async function mount(container, ctx, args) {
     reload: (path) => openPath(path),
   });
 
-  /** @param {string} path */
-  async function readMap(path) {
-    const data = await file.read(path);
-    if (!/\.md$/i.test(path)) return parseMindmap(checkDocument(data, 'root'));
-    const root = importFromMarkdown(data);
-    return { ...createMindmap(root.text), root };
-  }
+  const readMap = (/** @type {string} */ path) =>
+    file.read(path, (data) => {
+      if (!/\.md$/i.test(path)) return parseMindmap(checkDocument(data, 'root'));
+      const root = importFromMarkdown(data);
+      return { ...createMindmap(root.text), root };
+    });
 
   /** @param {string} path @param {unknown} error */
   function openFailed(path, error) {
@@ -968,7 +967,8 @@ export async function mount(container, ctx, args) {
     try {
       mapData = await readMap(path);
     } catch (e) {
-      return openFailed(path, e);
+      openFailed(path, e);
+      return false;
     }
     currentPath = path;
     selectedId = 'root';

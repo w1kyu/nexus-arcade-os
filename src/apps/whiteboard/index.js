@@ -100,7 +100,8 @@ export async function mount(container, ctx, args) {
     reload: (path) => openPath(path),
   });
 
-  const readBoard = async (/** @type {string} */ path) => parseBoard(checkDocument(await file.read(path), 'elements'));
+  const readBoard = (/** @type {string} */ path) =>
+    file.read(path, (text) => parseBoard(checkDocument(text, 'elements')));
 
   /** @param {string} path @param {unknown} error */
   function openFailed(path, error) {
@@ -1203,7 +1204,8 @@ export async function mount(container, ctx, args) {
     try {
       board = await readBoard(path);
     } catch (e) {
-      return openFailed(path, e);
+      openFailed(path, e);
+      return false;
     }
     currentPath = path;
     titleInput.value = board.title;

@@ -1001,20 +1001,21 @@ export async function mount(container, ctx, args) {
     ctx.notify({ title: t('dialog.saved') });
   }
 
+  /** @param {string} filePath @returns {Promise<boolean>} false if it cannot be opened */
   async function loadFile(filePath) {
     try {
-      const content = await file.read(filePath);
-      doc = parsePixelDoc(checkDocument(content, 'frames'));
+      doc = await file.read(filePath, (text) => parsePixelDoc(checkDocument(text, 'frames')));
       undoStack.length = redoStack.length = 0; // they belong to the document before
       currentPath = filePath;
       isDirty = false;
       currentFrameIndex = 0;
       updateStatus();
       showDoc();
+      return true;
     } catch (error) {
       ctx.log.warn('Could not open the file', error);
-      if (currentPath === filePath) currentPath = null;
       ctx.dialog.alert(t('dialog.openFailed', { name: filePath.split('/').pop() }));
+      return false;
     }
   }
 
@@ -1086,7 +1087,7 @@ export async function mount(container, ctx, args) {
   showDoc();
 
   if (restored?.dirty) markDirty();
-  else if (currentPath) await loadFile(currentPath);
+  else if (currentPath && !(await loadFile(currentPath))) currentPath = null;
 
   return {
     canClose: mayDiscard,

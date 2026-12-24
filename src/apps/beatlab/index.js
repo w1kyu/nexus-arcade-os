@@ -65,8 +65,9 @@ export async function mount(container, ctx, args = {}) {
     },
     removed: markDirty,
     reload: async (path) => {
-      if (!(await openProject(path))) markDirty(); // the old version is in no file now
+      const opened = await openProject(path);
       renderMatrix();
+      return opened;
     },
   });
 
@@ -396,8 +397,9 @@ export async function mount(container, ctx, args = {}) {
   /** @param {string} path @returns {Promise<boolean>} false if it cannot be opened */
   async function openProject(path) {
     try {
-      const text = checkDocument(await file.read(path), 'patterns');
-      if (text.trim()) showProject(JSON.parse(text));
+      await file.read(path, (text) => {
+        if (checkDocument(text, 'patterns').trim()) showProject(JSON.parse(text));
+      });
       currentPath = path;
       isDirty = false;
       return true;

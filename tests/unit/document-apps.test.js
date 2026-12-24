@@ -297,6 +297,20 @@ describe('unsaved work', () => {
     expect(mounted.get(appId).saveState().dirty).toBe(true); // the document is in no file now
   });
 
+  it.each(files)('%s keeps its document when the new version cannot be opened', async (appId, name, data) => {
+    const path = await openFile(appId, name, data);
+    const state = () => mounted.get(appId).saveState();
+    await vi.waitFor(() => expect(JSON.stringify(state())).toContain('Old'));
+    dialog.alert = vi.fn();
+    await system.vfs.writeFile(path, '{"of": "another app"}');
+    await vi.waitFor(() => expect(dialog.alert).toHaveBeenCalled());
+    await vi.waitFor(() => expect(state()).toMatchObject({ path, dirty: true })); // the only copy
+    dialog.confirm = vi.fn(async () => false);
+    pressSave();
+    await vi.waitFor(() => expect(dialog.confirm).toHaveBeenCalledWith(expect.stringContaining('was changed')));
+    expect(await system.vfs.readText(path)).toBe('{"of": "another app"}');
+  });
+
   const withOpen = files.filter(([appId]) => appId !== 'nexus.sheets'); // opens files only from Files
   it.each(withOpen)('%s still knows its file after another one could not be opened', async (appId, name, data) => {
     const path = await openFile(appId, name, data);
@@ -624,6 +638,23 @@ describe('Paint', () => {
     expect(mounted.get('nexus.paint').saveState().paintDoc).toContain('changed'); // it is in no file now
   });
 
+  it.each([
+    ['a.npaint', '{"width": 9, "height": 9, "layers": [{"id": "a", "name": "Mine"}]}'],
+    ['a.png', new Blob(['old'], { type: 'image/png' })],
+  ])('keeps the painting of %s when the new version cannot be opened', async (name, data) => {
+    const path = await openFile('nexus.paint', name, data);
+    dialog.alert = vi.fn();
+    dialog.confirm = vi.fn(async () => false);
+    URL.createObjectURL = () => 'no picture';
+    await system.vfs.writeFile(path, 'damaged');
+    await vi.waitFor(() => expect(dialog.alert).toHaveBeenCalled());
+    await vi.waitFor(() => expect(mounted.get('nexus.paint').saveState().paintDoc).toBeTruthy()); // unsaved now
+    expect(mounted.get('nexus.paint').saveState().path).toBe(path);
+    save();
+    await vi.waitFor(() => expect(dialog.confirm).toHaveBeenCalledWith(expect.stringContaining('was changed')));
+    expect(await system.vfs.readText(path)).toBe('damaged');
+  });
+
   it('does not take a damaged file as the save target', async () => {
     const alert = vi.fn();
     vi.stubGlobal('alert', alert);
@@ -796,6 +827,17 @@ describe.each(sounds)('%s and its file', (appId, name, data, edit, isEdited) => 
     expect(state()).toMatchObject({ path, dirty: false });
     await system.vfs.trash(path);
     expect(state().dirty).toBe(true); // the work is in no file now
+  });
+
+  it('asks before Save replaces a new version that cannot be opened', async () => {
+    const path = await openFile(appId, name, JSON.stringify(data));
+    dialog.alert = vi.fn();
+    dialog.confirm = vi.fn(async () => false);
+    await system.vfs.writeFile(path, '{"of": "another app"}');
+    await vi.waitFor(() => expect(state().dirty).toBe(true));
+    save();
+    await vi.waitFor(() => expect(dialog.confirm).toHaveBeenCalledWith(expect.stringContaining('was changed')));
+    expect(await system.vfs.readText(path)).toBe('{"of": "another app"}');
   });
 
   it('shows the current file after a reload, and keeps the work if the file is gone', async () => {

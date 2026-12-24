@@ -91,8 +91,10 @@ export async function mount(container, ctx, args) {
    * Reads a file into a document. Its HTML is sanitized: a file must not run scripts here.
    * @param {string} path
    */
-  async function readDocument(path) {
-    const data = await file.read(path);
+  const readDocument = (path) => file.read(path, (data) => toDocument(path, data));
+
+  /** @param {string} path @param {string} data */
+  async function toDocument(path, data) {
     const name = path.split('/').pop() ?? '';
     /** @type {import('./model.js').DocumentData} */
     let read;
@@ -1406,7 +1408,8 @@ export async function mount(container, ctx, args) {
     try {
       doc = await readDocument(path);
     } catch (e) {
-      return openFailed(path, e);
+      openFailed(path, e);
+      return false;
     }
     currentPath = path;
     titleInput.value = doc.title;

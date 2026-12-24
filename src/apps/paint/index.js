@@ -1028,23 +1028,24 @@ export async function mount(container, ctx, args) {
   /** Shows a painting or an image file. Throws when it cannot be read. @param {string} path */
   async function loadFile(path) {
     if (imageTypeOf(path)) {
-      const blob = await file.readBytes(path);
-      // Versions up to 1.1.1 wrote images as text (a data URL). Those files can still be read.
-      const isDataUrl = (await blob.slice(0, 11).text()) === 'data:image/';
-      const url = isDataUrl ? await blob.text() : URL.createObjectURL(blob);
-      try {
-        const img = await loadImage(url);
-        setSize(img.naturalWidth, img.naturalHeight);
-        const l = createLayer(t('layers.image'));
-        l.ctx.drawImage(img, 0, 0);
-        layers = [l];
-        activeLayerId = l.id;
-        renderLayersUi();
-      } finally {
-        if (!isDataUrl) URL.revokeObjectURL(url);
-      }
+      await file.readBytes(path, async (blob) => {
+        // Versions up to 1.1.1 wrote images as text (a data URL). Those files can still be read.
+        const isDataUrl = (await blob.slice(0, 11).text()) === 'data:image/';
+        const url = isDataUrl ? await blob.text() : URL.createObjectURL(blob);
+        try {
+          const img = await loadImage(url);
+          setSize(img.naturalWidth, img.naturalHeight);
+          const l = createLayer(t('layers.image'));
+          l.ctx.drawImage(img, 0, 0);
+          layers = [l];
+          activeLayerId = l.id;
+          renderLayersUi();
+        } finally {
+          if (!isDataUrl) URL.revokeObjectURL(url);
+        }
+      });
     } else {
-      await restoreState(parsePaintDoc(checkDocument(await file.read(path), 'layers')));
+      await file.read(path, (text) => restoreState(parsePaintDoc(checkDocument(text, 'layers'))));
     }
     currentPath = path;
     docTitle =
@@ -1058,14 +1059,15 @@ export async function mount(container, ctx, args) {
     updateStatus(false);
   }
 
-  /** @param {string} path */
+  /** @param {string} path @returns {Promise<boolean>} false if it cannot be opened */
   async function openFile(path) {
     try {
       await loadFile(path);
+      return true;
     } catch (error) {
       ctx.log.warn('Could not open the file', error);
-      if (currentPath === path) currentPath = null;
       void ctx.dialog.alert(t('dialog.openFailed', { name: path.split('/').pop() }));
+      return false;
     }
   }
 
@@ -1075,7 +1077,7 @@ export async function mount(container, ctx, args) {
     docTitle = doc.title;
     titleInput.value = docTitle;
     await restoreHistory(doc);
-  } else if (currentPath) await openFile(currentPath);
+  } else if (currentPath && !(await openFile(currentPath))) currentPath = null;
 
   // ─── Adjustments / Filters ───────────────────────────────────────────────
   function showAdjustmentsMenu(anchor) {

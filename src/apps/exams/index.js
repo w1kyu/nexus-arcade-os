@@ -2,7 +2,7 @@
 // Nexus Exam Planner: countdown cards, topic checklists, readiness scores,
 // and automated study plan generation distributed into Tasks.
 import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, replace } from '../../ui/dom.js';
+import { button, h, released, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import { computeDaysRemaining, computeReadinessScore, generateStudyPlan } from './model.js';
 import './styles.css';
@@ -399,6 +399,12 @@ export async function mount(container, ctx, args = {}) {
 
   await loadData();
   render();
+  // Also changes from another window: the next save must not write an old copy back.
+  examsCol.onChange(async () => {
+    exams = await examsCol.all();
+    await released(root);
+    render();
+  });
 
   /** @param {import('../../kernel/types').Intent} intent */
   function onIntent({ data }) {

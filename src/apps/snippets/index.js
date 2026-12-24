@@ -347,9 +347,14 @@ export async function mount(container, ctx, args = {}) {
     ctx.notify({ title: t('messages.imported', { count: items.length }), level: 'success' });
   });
 
-  // Also changes from another window: the list follows, the text in the editor stays.
+  // Also changes from another window: the list follows, and the editor when it has no unsaved text.
   store.onChange(async () => {
     await load();
+    const stored = snippets.find((s) => s.id === activeSnippet?.id);
+    if (stored && typed() === clean && JSON.stringify(stored) !== JSON.stringify(activeSnippet)) {
+      activeSnippet = stored;
+      loadActiveSnippet();
+    }
     await released(listEl);
     renderList();
   });

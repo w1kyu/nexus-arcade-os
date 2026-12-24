@@ -453,6 +453,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   the old index and could write it back.
 - A plugin that you uninstall in one tab also goes away in the other tabs, and they no longer write it back.
 - Beat Lab asks before a preset replaces a pattern of yours that is not saved.
+- Exam Planner, Timetable and Grade Tracker follow changes from another window. Before, the next tick or save
+  wrote the old exam, semester, course or module back.
+- Snippets shows the open snippet as another window saved it, when you have no unsaved text. Before, the next
+  save wrote the old text back.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

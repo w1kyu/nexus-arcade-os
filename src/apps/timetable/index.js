@@ -2,7 +2,7 @@
 // Nexus Timetable: weekly course grid, biweekly A/B weeks, semester periods,
 // Now & Next cards, calendar sync via ~/.config/timetable-snapshot.json, study links.
 import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, replace } from '../../ui/dom.js';
+import { button, h, released, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import { joinPath } from '../../ui/paths.js';
 import {
@@ -785,6 +785,18 @@ export async function mount(container, ctx, args = {}) {
 
   await loadData();
   render();
+  // Also changes from another window: the next save must not write an old copy back.
+  const reload = async () => {
+    semesters = await semestersCol.all();
+    courses = await coursesCol.all();
+    if (!semesters.some((s) => s.id === activeSemesterId)) {
+      activeSemesterId = (semesters.find((s) => s.active) ?? semesters[0])?.id ?? activeSemesterId;
+    }
+    await released(root);
+    render();
+  };
+  semestersCol.onChange(reload);
+  coursesCol.onChange(reload);
 
   ctx.settings.onChange('biweeklyWeekStart', async () => {
     currentWeekType = weekTypeFor(ctx);

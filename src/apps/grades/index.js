@@ -1,7 +1,7 @@
 // @ts-check
 // Nexus Grade Tracker: German 1.0-5.0 & international GPA scales, ECTS weighting,
 // semester analytics, exam attempts, partial grades, and What-If simulator.
-import { button, h, replace } from '../../ui/dom.js';
+import { button, h, released, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import { computeDegreeStats, computeWhatIfTarget, gradingScale, simulateGradeForModule } from './model.js';
 import './styles.css';
@@ -574,6 +574,12 @@ export async function mount(container, ctx, args = {}) {
   await loadData();
   ctx.settings.onChange('defaultScale', render);
   render();
+  // Also changes from another window: the next save must not write an old copy back.
+  modulesCol.onChange(async () => {
+    modules = await modulesCol.all();
+    await released(root);
+    render();
+  });
 
   return {
     saveState: () => ({ activeProfileId: activeProfile.id, whatIfTargetGrade }),

@@ -120,6 +120,64 @@ describe('records changed elsewhere', () => {
     await vi.waitFor(async () => expect(await ctx.storage.kv.get('studied')).toMatchObject({ new: 8, review: 2 }));
   });
 
+  it('Exam Planner keeps the topics that another window ticked', async () => {
+    await system.lifecycle.launch('nexus.exams');
+    const exams = ctx.storage.collection('exams');
+    const topics = ['a', 'b'].map((id) => ({ id, title: `Topic ${id}`, done: false }));
+    const exam = { id: 'x', moduleName: 'Physics', date: '2030-01-01', time: '09:00', room: 'H1', type: 'written' };
+    await exams.put({ ...exam, topics });
+    const box = (id) => /** @type {HTMLInputElement} */ (host.querySelector(`[aria-label="Topic ${id}"]`));
+    await vi.waitFor(() => expect(box('b')).toBeTruthy());
+    await exams.put({ ...exam, room: 'H2', topics: [{ ...topics[0], done: true }, topics[1]] });
+    await vi.waitFor(() => expect(host.textContent).toContain('H2'));
+    box('b').click();
+    await vi.waitFor(async () => {
+      const saved = await exams.get('x');
+      expect([saved.room, ...saved.topics.map((x) => x.done)]).toEqual(['H2', true, true]);
+    });
+  });
+
+  it('Timetable keeps the semester that another window renamed', async () => {
+    await system.lifecycle.launch('nexus.timetable');
+    const semesters = ctx.storage.collection('semesters');
+    const [first] = await semesters.all();
+    const second = { ...first, id: 's2', name: 'Summer', active: false };
+    await semesters.put(second);
+    await semesters.put({ ...second, name: 'Summer 2027', endDate: '2027-09-30' });
+    const select = await vi.waitFor(() => {
+      const el = /** @type {HTMLSelectElement} */ (host.querySelector('select[aria-label="Active"]'));
+      expect(el.textContent).toContain('Summer 2027');
+      return el;
+    });
+    select.value = 's2';
+    select.dispatchEvent(new Event('change'));
+    await vi.waitFor(async () =>
+      expect(await semesters.get('s2')).toMatchObject({ name: 'Summer 2027', endDate: '2027-09-30', active: true }),
+    );
+    expect((await semesters.get(first.id)).active).toBe(false);
+  });
+
+  it('Grade Tracker shows the module that another window changed', async () => {
+    await system.lifecycle.launch('nexus.grades');
+    const modules = ctx.storage.collection('modules');
+    const [module] = await modules.all();
+    await modules.put({ ...module, name: 'Physics' });
+    await vi.waitFor(() => expect(host.textContent).toContain('Physics'));
+  });
+
+  it('Snippets shows the open snippet as another window saved it, but keeps unsaved text', async () => {
+    await system.lifecycle.launch('nexus.snippets');
+    const snippets = ctx.storage.collection('snippets');
+    const code = /** @type {HTMLTextAreaElement} */ (host.querySelector('.nx-snippets-code'));
+    const open = (await snippets.all()).find((s) => s.code === code.value);
+    await snippets.put({ ...open, code: 'from the other window' });
+    await vi.waitFor(() => expect(code.value).toBe('from the other window'));
+    code.value = 'my text';
+    await snippets.put({ ...open, code: 'once more' });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(code.value).toBe('my text');
+  });
+
   it.each([
     ['nexus.tasks', 'tasks', { id: 't9', title: 'New', tags: [], subtasks: [], projectId: 'inbox', priority: 4 }],
     ['nexus.calendar', 'events', { id: 'e9', calendarId: 'personal', title: 'New', startDate: '2026-05-05' }],

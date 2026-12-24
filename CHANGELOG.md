@@ -595,6 +595,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Turing Machine: the status says “Halted” when the machine stops without a rule. Before, it showed `status.halted`.
 - Sheets: a cell keeps every letter you type when it is only partly in view or scrolled away, and when the window or the keyboard of a phone changes the size of the table. Before, only the first letter stayed.
 - Sheets: a .tsv file is always split at the tabs. Before, one with many commas in its first line came into the wrong columns.
+- Sheets: a workbook from 1.1.1 with two sheets of the same name opens, also when their formulas use each other.
 - Write: Replace no longer leaves an empty link behind when it replaces the text of a link. Before, the saved Markdown had a link that nobody could see.
 - Write asks before a save drops link definitions that no link uses, such as `[//]: # (remark)`, from a Markdown file. Before, they were gone without a word.
 - Write: a footnote that is only an address, such as `[^1]: https://…`, stays a footnote. Before, a save made a link of it.

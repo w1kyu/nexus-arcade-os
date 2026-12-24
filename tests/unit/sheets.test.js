@@ -531,6 +531,20 @@ describe('formulas that were wrong or stopped the app', () => {
     expect(shiftFormula('=1e5+A1', 0, 1)).toBe('=1e5+A2');
   });
 
+  it('opens a workbook with two sheets of one name, which 1.1.1 allowed', () => {
+    const sheet = (id, cells) => ({ id, name: 'Sheet2', rowCount: 9, colCount: 9, cells });
+    const sheets = [
+      sheet('a', { '0:0': { raw: '=B1' }, '2:0': { raw: '5' } }),
+      sheet('b', { '1:0': { raw: '=A1' }, '3:0': { raw: '=C1+1' } }),
+    ];
+    const model = new SpreadsheetModel({ sheets });
+    expect(model.sheets.map(({ cells }) => Object.values(cells).map((c) => c.raw))).toEqual([
+      ['=B1', '5'],
+      ['=A1', '=C1+1'],
+    ]);
+    expect(model.sheets[1].cells['3:0'].value).toBe(6);
+  });
+
   it('marks every cell of a circle at once, and heals all when it is broken', () => {
     const circle = { '0:0': '=B1', '1:0': '=C1', '2:0': '=A1', '3:0': '=A1+1' };
     expect(Object.values(values(circle))).toEqual(Array(4).fill('#REF!'));

@@ -657,6 +657,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Breakout: Back in the level editor asks before it drops an unsaved level, and a test play returns to the editor with your level. Before, both dropped it without a word.
 - CS Lab: the "Launch Tool" buttons look right from the start. Before, they had no style until a lab was opened.
 - Screen Recorder: the hint is in the middle of the preview. Before, an empty video pushed it to the left.
+- "Restart" after an app crash opens the file again, but does not repeat an action such as "new task". Before, the item was created a second time.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

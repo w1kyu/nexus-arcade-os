@@ -281,7 +281,8 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
     const i = require(id);
     const { appId, args } = i;
     await close(id);
-    return launch(appId, args);
+    // As after a reload: the file opens again, but an action such as "new note" does not run twice.
+    return launch(appId, { ...args, restoredState: args.restoredState ?? null });
   }
 
   /** @param {string} id */

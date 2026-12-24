@@ -209,8 +209,9 @@ export interface LaunchArgs {
   intent?: Intent;
   command?: string;
   /**
-   * What `saveState()` returned before the page was reloaded, or null when there is nothing (no `saveState()`, or
-   * the app was still starting). Undefined for a new launch: only then act on arguments such as "new note".
+   * What `saveState()` returned before the page was reloaded, or null when there is nothing (no `saveState()`, the
+   * app was still starting, or it restarts after a crash). Undefined for a new launch: only then act on arguments
+   * such as "new note".
    */
   restoredState?: unknown;
   [key: string]: unknown;

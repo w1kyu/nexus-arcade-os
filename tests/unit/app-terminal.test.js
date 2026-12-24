@@ -10,7 +10,7 @@ import { appI18n } from '../helpers/i18n.js';
 const load = (/** @type {string} */ app) => import(`../../src/apps/${app}/index.js`);
 
 /** Runs a terminal command of an app with the IO object that the Terminal passes. */
-async function run(app, name, args = [], files = {}, locale) {
+async function run(app, name, args = [], files = {}, locale, tty = false) {
   let out = '';
   let err = '';
   const execute = vi.fn();
@@ -31,6 +31,7 @@ async function run(app, name, args = [], files = {}, locale) {
     stdin: '',
     cwd: '/home/ada/Documents',
     env: {},
+    tty,
     out: (text) => (out += text),
     err: (text) => (err += text),
     signal: new AbortController().signal,
@@ -94,9 +95,10 @@ describe('terminal commands', () => {
   it('diff compares files of the current folder', async () => {
     const files = { '/home/ada/Documents/a.txt': 'same\nold', '/home/ada/Documents/b.txt': 'same\nnew' };
     const { status, out } = await run('diff', 'diff', ['a.txt', 'b.txt'], files);
-    expect(status).toBe(0);
-    expect(out).toContain('-old');
-    expect(out).toContain('+new');
+    expect(status).toBe(1); // different, so that `diff a b && echo same` is right
+    expect(out).toBe(' same\n-old\n+new\n'); // no colour codes in a file or a pipe
+    expect((await run('diff', 'diff', ['a.txt', 'a.txt'], files)).status).toBe(0);
+    expect((await run('diff', 'diff', ['a.txt', 'b.txt'], files, undefined, true)).out).toContain('\x1b[31m-old');
   });
 
   it.each([
@@ -147,6 +149,8 @@ describe('terminal commands', () => {
     ['converter', 'convert', ['1,5', 'km', 'to', 'm']],
     ['converter', 'convert', ['10x', 'km', 'to', 'm']],
     ['devtools', 'uuid', ['-v9']],
+    ['sorting', 'sorting', ['quikc', '3', '1']],
+    ['sorting', 'sorting', ['merge', '3', 'x', '1']],
     ['cslab', 'cslab', ['open', 'nothing']],
   ])('%s: %s refuses %j', async (app, name, args) => {
     const { status, out } = await run(app, name, args);

@@ -170,6 +170,19 @@ it('the Tasks widget makes the next recurring task and keeps the snapshot readab
   expect(snapshot.tasks.filter((x) => x.title === 'Backup' && !x.completed)).toHaveLength(1);
 });
 
+it('a full name wins over a longer one that comes first', async () => {
+  const habits = await records('nexus.habits', 'habits');
+  const credentials = await records('nexus.vault', 'credentials');
+  for (const [id, name] of Object.entries({ 1: 'Zz work', 2: 'Zz' })) {
+    await habits.put({ id, name, targetValue: 1, frequency: 'daily', createdAt: 1 });
+    await credentials.put({ id, title: name, totpSecret: 'JBSWY3DPEHPK3PXP' });
+  }
+  expect((await run('nexus.habits', 'habit', 'done', 'zz')).status).toBe(0);
+  const logs = await (await records('nexus.habits', 'logs')).all();
+  expect(logs.filter((l) => ['1', '2'].includes(l.habitId)).map((l) => l.habitId)).toEqual(['2']);
+  expect((await run('nexus.vault', 'vault', 'totp', 'zz')).out).not.toContain('work');
+});
+
 it('a word that a command does not know is an error, not a list with success', async () => {
   for (const [app, name, ...args] of [
     ['nexus.tasks', 'tasks', 'delete', 'x'],

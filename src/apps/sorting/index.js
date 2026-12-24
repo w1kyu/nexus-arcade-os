@@ -584,14 +584,12 @@ export const terminal = {
       return 0;
     }
 
-    let algoKey = 'bubble';
-    let nums;
-
-    if (SORTING_ALGORITHMS[args[0].toLowerCase()]) {
-      algoKey = args[0].toLowerCase();
-      nums = args.slice(1).map(Number).filter(Number.isFinite);
-    } else {
-      nums = args.map(Number).filter(Number.isFinite);
+    const named = Object.hasOwn(SORTING_ALGORITHMS, args[0].toLowerCase());
+    const algoKey = named ? args[0].toLowerCase() : 'bubble';
+    let nums = args.slice(named ? 1 : 0).map(Number);
+    if (!nums.every(Number.isFinite)) {
+      io.err(`Usage: sorting [${Object.keys(SORTING_ALGORITHMS).join('|')}] [numbers...]\n`);
+      return 1;
     }
 
     if (nums.length === 0) {

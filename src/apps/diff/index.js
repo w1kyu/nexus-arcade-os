@@ -182,16 +182,19 @@ export const terminal = {
       const textB = await fs.readFile(resolvePath(args[1], io.cwd, fs.home), { as: 'text' });
       const { diffLines } = await import('../../ui/diff.js');
       const { diff, endsDiffer } = diffLines(textA, textB);
+      // Colours only on the screen: in a file or a pipe they are part of the text.
+      const line = (/** @type {number} */ colour, /** @type {string} */ text) =>
+        io.out(io.tty ? `\x1b[${colour}m${text}\x1b[0m\n` : `${text}\n`);
       for (const item of diff) {
-        if (item.type === 'delete') io.out(`\x1b[31m-${item.aItem}\x1b[0m\n`);
-        else if (item.type === 'insert') io.out(`\x1b[32m+${item.bItem}\x1b[0m\n`);
+        if (item.type === 'delete') line(31, `-${item.aItem}`);
+        else if (item.type === 'insert') line(32, `+${item.bItem}`);
         else io.out(` ${item.aItem}\n`);
       }
       if (endsDiffer) io.out('\\ Line ends differ\n');
-      return 0;
+      return endsDiffer || diff.some((item) => item.type !== 'equal') ? 1 : 0; // as in Unix: `diff a b && echo same`
     } catch (err) {
       io.err(`diff: ${String(err.message || err)}\n`);
-      return 1;
+      return 2;
     }
   },
 };

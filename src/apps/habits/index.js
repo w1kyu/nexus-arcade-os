@@ -49,7 +49,10 @@ export const terminal = {
         io.err('Usage: habit done <name>\n');
         return 1;
       }
-      const target = habits.find((h) => h.name.toLowerCase().includes(query.toLowerCase()));
+      const wanted = query.toLowerCase();
+      const target =
+        habits.find((h) => h.name.toLowerCase() === wanted) ??
+        habits.find((h) => h.name.toLowerCase().includes(wanted));
       if (!target) {
         io.err(`${ctx.i18n.t('cli.notFound', { query })}\n`);
         return 1;

@@ -52,7 +52,9 @@ export const terminal = {
         return 1;
       }
       const all = await credsCol.all();
-      const target = all.find((e) => e.title.toLowerCase().includes(title.toLowerCase()));
+      const wanted = title.toLowerCase();
+      const target =
+        all.find((e) => e.title.toLowerCase() === wanted) ?? all.find((e) => e.title.toLowerCase().includes(wanted));
       if (target?.isEncrypted) {
         io.err(`${ctx.i18n.t('cli.encrypted', { title: target.title })}\n`);
         return 1;

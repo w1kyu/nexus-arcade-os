@@ -416,6 +416,20 @@ describe('unsaved work', () => {
       expect(await system.lifecycle.close(id)).toBe(false);
     });
 
+    it('compares a file with Windows line ends without a false note, and gives its name', async () => {
+      await system.vfs.writeFile(path, 'a\r\nb\r\n');
+      const patches = /** @type {Blob[]} */ ([]);
+      vi.spyOn(URL, 'createObjectURL').mockImplementation(
+        (blob) => (patches.push(/** @type {Blob} */ (blob)), 'blob:x'),
+      );
+      const { editor } = await openCode();
+      editor.dispatch({ changes: { from: 0, insert: 'y' } });
+      /** @type {HTMLElement} */ (document.querySelector('[title="Split Editor"]')).click();
+      expect(document.querySelector('.nx-diff-stats')?.textContent).toBe('+1 -1');
+      /** @type {HTMLElement} */ (document.querySelector('[title="Export .patch unified diff"]')).click();
+      expect(await patches[0].text()).toContain('--- a/index.html\n+++ b/index.html\n');
+    });
+
     it('brings unsaved text back after a reload, until it is thrown away', async () => {
       const first = await openCode();
       first.editor.dispatch({ changes: { from: 0, insert: 'y' } });

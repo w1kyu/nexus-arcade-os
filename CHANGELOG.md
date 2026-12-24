@@ -607,6 +607,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - CS Lab: the list of learned topics from an older version is shown and kept when it cannot be moved to the profile, for example on a full disk. Before, the next tick deleted it.
 - Edit: in a file with mixed line ends, each line keeps its own end on every save. Before, the second save could change lines that nobody touched.
 - Edit: a reload keeps an empty new tab with its name.
+- Code: the comparison with the saved file or with a snapshot shows the name of the file in an exported patch, and no longer says "Line ends differ" for each file with Windows line ends.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

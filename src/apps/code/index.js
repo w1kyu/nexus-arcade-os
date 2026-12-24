@@ -320,17 +320,23 @@ export async function mount(container, ctx, args = {}) {
     tabsBar.append(splitBtn);
   }
 
+  /** An older text next to the text in the editor. @param {OpenTab} tab @param {string} oldText @param {'split' | 'inline'} mode */
+  function compare(tab, oldText, mode) {
+    return createDiffViewer({
+      oldText: oldText.replace(/\r\n?/g, '\n'), // as in the editor
+      newText: tab.editor.text,
+      oldTitle: tab.name,
+      newTitle: tab.name,
+      mode,
+      locale: ctx.i18n.locale,
+    }).root;
+  }
+
   function toggleSplit() {
     isSplit = !isSplit;
     splitPane.hidden = !isSplit;
     if (isSplit && activeTab) {
-      const splitViewer = createDiffViewer({
-        oldText: activeTab.content,
-        newText: activeTab.editor.text,
-        mode: 'inline',
-        locale: ctx.i18n.locale,
-      });
-      splitPane.replaceChildren(splitViewer.root);
+      splitPane.replaceChildren(compare(activeTab, activeTab.content, 'inline'));
     } else {
       splitPane.replaceChildren();
     }
@@ -696,13 +702,7 @@ export async function mount(container, ctx, args = {}) {
             if (!activeTab) return;
             const snapFile = snap.files.find((f) => f.path === activeTab?.path);
             if (snapFile) {
-              const diffViewer = createDiffViewer({
-                oldText: snapFile.content,
-                newText: activeTab.editor.text,
-                mode: 'split',
-                locale: ctx.i18n.locale,
-              });
-              primaryPane.replaceChildren(diffViewer.root);
+              primaryPane.replaceChildren(compare(activeTab, snapFile.content, 'split'));
             }
           },
         },

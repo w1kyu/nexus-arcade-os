@@ -531,7 +531,7 @@ describe('formulas that were wrong or stopped the app', () => {
     expect(shiftFormula('=1e5+A1', 0, 1)).toBe('=1e5+A2');
   });
 
-  it('opens a workbook with two sheets of one name, which 1.1.1 allowed', () => {
+  it('opens a workbook file with two sheets of one name', () => {
     const sheet = (id, cells) => ({ id, name: 'Sheet2', rowCount: 9, colCount: 9, cells });
     const sheets = [
       sheet('a', { '0:0': { raw: '=B1' }, '2:0': { raw: '5' } }),

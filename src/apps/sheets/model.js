@@ -277,7 +277,7 @@ export class SpreadsheetModel {
       const [sheetName, col, row] = cellKey.split(':');
       const sheet = this.getSheet(sheetName);
       const key = `${col}:${row}`;
-      if (!sheet?.cells[key]) continue; // 1.1.1 allowed two sheets with one name: the cell can be in the second
+      if (!sheet?.cells[key]) continue; // a file can have two sheets with one name: the cell can be in the second
       if (circular.has(cellKey)) sheet.cells[key].value = ERRORS.REF;
       else this.evaluateCell(sheet, key, false);
     }

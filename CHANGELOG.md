@@ -421,7 +421,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Breakout: the level editor asks before a level replaces a saved one that it does not show. Before, Save from an empty editor or a second window overwrote your level.
 - Sorting, Pathfinding, Automata, Data Structures, Turing Machine, Circuits, Graph Editor and CPU Lab: a picture export gets a free name. Before, it replaced a picture with the same name in Pictures.
 - Code: each tab follows its file like Write and Paint: renames, also of a folder above it, changes from another window, and a question before Save replaces such a change, also after a reload. The text of a deleted file counts as unsaved. Before, Save overwrote the other version, and after a rename it wrote a second file with the old name.
-- Code: after the update from 1.1.1, the first Save of unsaved text asks about a change by another window only when there was one.
+- Code: after an update, the first Save of text that an earlier version kept unsaved asks about a change by another window only when there was one.
 - Edit: Save asks before it replaces a file that was changed somewhere else. Before, it overwrote the other version while the notice about it was visible.
 - Notes: an AI answer or a pasted image goes into the note it was made for, also when you opened or renamed a note meanwhile. Before, it went into the note that was open when it was ready, and Fix Grammar replaced the whole text of that note. Fix Grammar also no longer drops text that you typed while it worked.
 - Write: saving a text file from Windows keeps its lines. Before, each line got an empty line after it.
@@ -595,7 +595,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Turing Machine: the status says “Halted” when the machine stops without a rule. Before, it showed `status.halted`.
 - Sheets: a cell keeps every letter you type when it is only partly in view or scrolled away, and when the window or the keyboard of a phone changes the size of the table. Before, only the first letter stayed.
 - Sheets: a .tsv file is always split at the tabs. Before, one with many commas in its first line came into the wrong columns.
-- Sheets: a workbook from 1.1.1 with two sheets of the same name opens, also when their formulas use each other.
+- Sheets: a workbook file with two sheets of the same name opens, also when their formulas use each other.
 - Write: Replace no longer leaves an empty link behind when it replaces the text of a link. Before, the saved Markdown had a link that nobody could see.
 - Write asks before a save drops link definitions that no link uses, such as `[//]: # (remark)`, from a Markdown file. Before, they were gone without a word.
 - Write: a footnote that is only an address, such as `[^1]: https://…`, stays a footnote. Before, a save made a link of it.

@@ -201,7 +201,11 @@ export async function mount(container, ctx, args = {}) {
         notify({ title: t('messages.cannotReadBinary'), level: 'warning' });
         return false;
       }
-      if (blob && draft && !draft.fileMark && content === draft.base) await file.readBytes(filePath);
+      if (blob && draft && !draft.fileMark && content === draft.base) {
+        const same = (/** @type {string} */ text) =>
+          text === content ? text : Promise.reject(new Error('Changed since'));
+        await file.read(filePath, same).catch(() => {}); // no mark: the first save asks
+      }
       tab.content = draft ? draft.base : content;
       tab.editor = createCodeEditor({
         text: content,

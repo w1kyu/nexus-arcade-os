@@ -488,7 +488,7 @@ describe('unsaved work', () => {
     });
 
     it('asks at the draft of an older version only when the file has changed since', async () => {
-      const draft = { path, base: 'x', text: 'yx', owner: 'gone', id: 'old' }; // 1.1.1 kept no mark
+      const draft = { path, base: 'x', text: 'yx', owner: 'gone', id: 'old' }; // earlier versions kept no mark
       for (const [disk, questions] of /** @type {const} */ ([
         ['x', 0],
         ['newer', 1],

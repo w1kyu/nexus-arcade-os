@@ -177,7 +177,17 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     // 7. Nexus Present
     const presentWin = await openAppFromPalette(page, 'Nexus Present', 'nexus.present');
     await expect(presentWin.locator('.nx-present')).toBeVisible();
-    await expect(presentWin.locator('.nx-present-slide-frame')).toBeVisible();
+    const slide = presentWin.locator('.nx-present-slide-frame');
+    await expect(slide).toBeVisible();
+    // The whole slide in the shape of the slide show, also when there is less room than it needs.
+    await expect
+      .poll(() =>
+        slide.evaluate((el) => [
+          el.offsetWidth / el.offsetHeight,
+          el.parentElement.scrollWidth - el.parentElement.clientWidth,
+        ]),
+      )
+      .toEqual([expect.closeTo(16 / 9, 1), 0]);
 
     // 8. PDF Tools
     const pdfWin = await openAppFromPalette(page, 'PDF Tools', 'nexus.pdf');

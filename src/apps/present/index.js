@@ -122,8 +122,16 @@ export async function mount(container, ctx, args) {
     frameEl.classList.toggle('ratio-4-3', doc.aspectRatio === '4:3');
   }
 
+  /** Makes the slide smaller as a whole: a narrow frame would break the lines in other places than the show. */
+  function fitSlide() {
+    const [width, height] = doc.aspectRatio === '4:3' ? [720, 540] : [800, 450];
+    const fit = Math.min((stage.clientWidth - 48) / width, (stage.clientHeight - 48) / height, 1);
+    if (fit > 0) slideFrame.style.zoom = String(fit);
+  }
+
   function renderCurrentSlide() {
     applySlideTheme(slideFrame);
+    fitSlide();
     slideFooterTitle.textContent = doc.title;
     slideFooterCounter.textContent = `${currentSlideIndex + 1} / ${parsedSlides.length}`;
 
@@ -632,6 +640,7 @@ export async function mount(container, ctx, args) {
   }
 
   window.addEventListener('keydown', handleKeyDown, { signal: ctx.signal });
+  ctx.window?.onResize(fitSlide);
 
   // ─── Assembly & Initial Refresh ──────────────────────────────────────────
   const root = h('div', { class: 'nx-present' }, [

@@ -102,6 +102,7 @@
 
 /* Slide Frame */
 .nx-present-slide-frame {
+  flex: none;
   width: 800px;
   height: 450px; /* 16:9 */
   position: relative;
@@ -306,7 +307,6 @@
 
 /* The slide in its real size, made as high as the box. */
 .nx-presenter-card .nx-present-slide-frame {
-  flex: none;
   zoom: calc(var(--box) / 450);
 
   &.ratio-4-3 {

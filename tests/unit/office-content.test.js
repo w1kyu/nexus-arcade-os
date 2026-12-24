@@ -407,4 +407,19 @@ describe('office apps', () => {
     await vi.waitFor(() => expect($('.nx-present-slide-counter').textContent).toBe('Slide 1 of 5'));
     expect($('.nx-present-editor-header').lastChild.textContent).toBe('5 slides');
   });
+
+  it('Present leaves Ctrl+P, Ctrl+F and the keys of its lists and buttons to the browser', async () => {
+    await openFile('nexus.present', 'talk.md', '# One\n\n---\n\n# Two');
+    const button = $('.nx-present-nav-bar button');
+    const free = [
+      key(button, 'p', { ctrlKey: true }),
+      key(button, 'f', { metaKey: true }),
+      key(button, ' '),
+      key($('.nx-present select'), 'ArrowDown'),
+    ];
+    expect(free).toEqual([true, true, true, true]);
+    expect($('.nx-presenter-modal, .nx-present-fullscreen-overlay')).toBeNull();
+    expect(key(button, 'ArrowRight')).toBe(false);
+    expect($('.nx-present-slide-counter').textContent).toBe('Slide 2 of 2');
+  });
 });

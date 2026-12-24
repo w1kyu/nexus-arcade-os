@@ -605,7 +605,9 @@ export async function mount(container, ctx, args) {
       return;
     }
 
-    if (e.key === ' ' && e.target instanceof HTMLButtonElement) return; // Space presses the button
+    // The browser's own shortcuts (Ctrl+P, Ctrl+F), the keys of a list, and Space on a button keep their work.
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLSelectElement) return;
+    if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ' || e.key === 'PageDown') {
       e.preventDefault();
       nextSlide();

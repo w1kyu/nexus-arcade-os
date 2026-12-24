@@ -433,6 +433,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Present: the presenter view shows the current and the next slide, fits its window, and follows the arrow keys, Page Up/Down and Space. Before, the slides were empty, the right side was cut off, and the keys did nothing (Space reset the timer).
 - Present: Export HTML contains the last words you typed. Before, text typed just before the export was missing in the file.
 - Present: the number of slides above the text is right after you open a file, and a new presentation starts at slide 1. Before, it showed “5 slides” for every file, and New stayed at the slide number of the old presentation.
+- Present: Ctrl+P prints, and you can use the theme list and the buttons with the keyboard. Before, Ctrl+P opened the presenter view, Ctrl+F started the slide show, and the arrow keys and Space changed the slide instead.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

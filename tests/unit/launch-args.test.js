@@ -271,3 +271,11 @@ it('Assistant: a reload keeps the text, but does not ask the AI again', async ()
   expect(apps['nexus.assistant'].host.querySelector('textarea')?.value).toBe('my text');
   expect(chat).toHaveBeenCalledOnce();
 });
+
+it('Terminal: "Open Terminal here" does not add one more tab at each reload', async () => {
+  const { fs } = (await launch('nexus.notes'), apps['nexus.notes'].ctx);
+  const cwd = `${fs.home}/Pictures`;
+  const id = await launch('nexus.terminal', { cwd });
+  expect(system.lifecycle.appState(id).tabs).toEqual([{ cwd }]);
+  expect(system.lifecycle.appState(await reload(id)).tabs).toEqual([{ cwd }]);
+});

@@ -206,7 +206,6 @@ export async function mount(container, ctx, args) {
     for (const tab of saved.tabs) addTab(tab.cwd);
     select(saved.active ?? 0);
   } else addTab(startCwd);
-  if (saved?.tabs?.length && startCwd) addTab(startCwd);
   await runRc(sessions[active]);
 
   /** ~/.nexusrc runs once per window if it exists (aliases, variables …). @param {ReturnType<typeof createSession> | undefined} session */

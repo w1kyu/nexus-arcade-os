@@ -577,6 +577,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A page reload while an app is still starting no longer repeats what the app was opened for. Before, Calendar opened the event of a reminder again, "New event", "New snippet" and shared text could be added twice, and forms opened again.
 - AI Chat: a window opened with "New chat" no longer makes one more empty chat at each reload.
 - AI Assistant: a reload keeps your text and no longer sends it to the AI again.
+- Terminal: a window opened with "Open Terminal here" no longer gets one more tab at each reload.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

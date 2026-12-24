@@ -5,6 +5,7 @@
 // and natural-language quick event parsing.
 import { formatLocalDate } from '../../ui/dates.js';
 import { foldICSLine } from '../../ui/ics.js';
+import { changedFields } from '../../ui/record-form.js';
 import { WINDOWS_ZONES } from './windows-zones.js';
 
 /**
@@ -432,19 +433,6 @@ export function sideBySide(spans) {
     for (const place of group) place.columns = ends.length;
   }
   return places;
-}
-
-/**
- * The fields of `after` that differ from `before`.
- * @template {object} T
- * @param {Record<string, any>} before
- * @param {T} after
- * @returns {Partial<T>}
- */
-export function changedFields(before, after) {
-  return /** @type {Partial<T>} */ (
-    Object.fromEntries(Object.entries(after).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k])))
-  );
 }
 
 /**

@@ -7,10 +7,10 @@ import { formatLocalDate, onNewDay } from '../../ui/dates.js';
 import { button, h, iconButton, released, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { joinPath } from '../../ui/paths.js';
+import { changedFields } from '../../ui/record-form.js';
 import {
   addDays,
   applyRecurringEdit,
-  changedFields,
   computeGermanHolidays,
   deleteRecurringOccurrence,
   expandEventsInRange,

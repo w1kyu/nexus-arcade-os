@@ -256,7 +256,7 @@ export async function mount(container, ctx, args) {
     doc.pdfBlobUrl = URL.createObjectURL(blob);
     doc.pdfBytes = bytes;
     isFromPages = false;
-    doc.title = name.replace(/\.pdf$/i, '') || 'Document';
+    doc.title = name.replace(/\.pdf$/i, '') || t('viewer.document');
     pdfFrame.src = doc.pdfBlobUrl;
     currentPath = path;
     setViewMode('viewer');
@@ -293,18 +293,24 @@ export async function mount(container, ctx, args) {
     }
   }
 
-  async function savePdfToVfs() {
-    // Next to the pages, Save means the pages, also when another PDF is open in the viewer.
+  /** Makes the PDF of the pages when it is needed; false when there is nothing to save or print. */
+  async function ensurePdf() {
+    // Next to the pages, Save and Print mean the pages, also when another PDF is open in the viewer.
     const showsPages = combinerContainer.style.display !== 'none' && doc.pages.length > 0;
     if (!doc.pdfBytes || (showsPages && !isFromPages)) {
       if (doc.pages.length > 0) {
         await compileAndPreviewPdf();
-        if (!isFromPages || !doc.pdfBytes) return;
+        if (!isFromPages || !doc.pdfBytes) return false;
       } else {
         ctx.dialog.alert(t('dialog.noPdf'));
-        return;
+        return false;
       }
     }
+    return true;
+  }
+
+  async function savePdfToVfs() {
+    if (!(await ensurePdf())) return;
     const bytes = doc.pdfBytes;
     const path = await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'document'}.pdf` });
     if (typeof path === 'string') {
@@ -364,12 +370,12 @@ export async function mount(container, ctx, args) {
     icon('printer'),
     h('span', {}, t('toolbar.print', 'Print')),
   ]);
-  printBtn.addEventListener('click', () => {
-    if (pdfFrame.contentWindow) {
-      pdfFrame.contentWindow.print();
-    } else {
-      window.print();
-    }
+  printBtn.addEventListener('click', async () => {
+    const before = pdfFrame.src;
+    if (!(await ensurePdf())) return;
+    setViewMode('viewer'); // a hidden frame prints nothing
+    if (pdfFrame.src !== before) await new Promise((done) => pdfFrame.addEventListener('load', done, { once: true }));
+    pdfFrame.contentWindow?.print();
   });
 
   const clearBtn = h('button', { class: 'nx-btn is-xs' }, [

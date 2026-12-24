@@ -95,6 +95,29 @@ describe('PDF Tools', () => {
     expect(saveFile).toHaveBeenCalledWith({ suggestedName: 'Brief ü.pdf' });
   });
 
+  it('Print next to the pages prints the pages, and says when there is nothing to print', async () => {
+    await system.vfs.writeFile(`${dir}/a.png`, 'image');
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(`data:image/jpeg;base64,${btoa('jpeg')}`);
+    const { host, ctx, result } = await open('nexus.pdf', {});
+    const frame = host.querySelector('iframe');
+    const print = vi.fn();
+    Object.defineProperty(frame, 'contentWindow', { value: { print } });
+    const alert = vi.spyOn(ctx.dialog, 'alert').mockResolvedValue(undefined);
+    const button = [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Print');
+    button.click();
+    await vi.waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(print).not.toHaveBeenCalled();
+
+    vi.spyOn(ctx.dialog, 'openFile').mockResolvedValue(`${dir}/a.png`);
+    [...host.querySelectorAll('button')].find((b) => /Add Images/.test(b.textContent)).click();
+    await vi.waitFor(() => expect(names(result.saveState())).toEqual(['a.png']));
+    button.click();
+    await vi.waitFor(() => expect(frame.src).toMatch(/^blob:/));
+    frame.dispatchEvent(new Event('load'));
+    await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(host.querySelector('.nx-pdf-viewer-container').style.display).toBe('flex');
+  });
+
   it('says that a file is not an image', async () => {
     const alert = vi.fn();
     vi.stubGlobal('alert', alert);

@@ -3,11 +3,11 @@ import { createEventBus } from '../../src/kernel/bus.js';
 import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
 import { createVfs, DEFAULT_FOLDERS, VFS_STORE_SCHEMA } from '../../src/services/vfs/vfs.js';
 
-async function setup() {
+async function setup({ user = 'ada' } = {}) {
   const db = await createIdbEngine().open('profile', VFS_STORE_SCHEMA);
   const bus = createEventBus();
   let t = 1000;
-  const vfs = createVfs({ db, bus, user: 'ada', now: () => ++t });
+  const vfs = createVfs({ db, bus, user, now: () => ++t });
   await vfs.init();
   return { db, bus, vfs };
 }
@@ -351,6 +351,36 @@ describe('vfs', () => {
     expect(added.name.normalize('NFC')).toBe('Übung (2).txt'.normalize('NFC'));
     await expect(vfs.rename(added.path, nfd)).rejects.toMatchObject({ code: 'EEXIST' });
     expect((await vfs.rename(`/home/ada/${nfc}`, nfd)).name).toBe(nfd); // its own name in the other form
+  });
+
+  it('finds an item by both Unicode forms, so no second one gets the same name', async () => {
+    const { vfs } = await setup();
+    const [nfc, nfd] = ['NFC', 'NFD'].map((form) => '/home/ada/Übung'.normalize(form));
+    await vfs.mkdir(nfd); // from macOS
+    await expect(vfs.mkdir(nfc)).rejects.toMatchObject({ code: 'EEXIST' });
+    await vfs.mkdir(nfc, { recursive: true });
+    const saved = await vfs.writeFile(`${nfc}/a.txt`, 'old');
+    expect(saved.path).toBe(`${nfd}/a.txt`);
+    await vfs.writeFile(`${nfc}/a.txt`, 'new');
+    expect(await vfs.readText(`${nfd}/a.txt`)).toBe('new');
+    await expect(vfs.move(nfd, `${nfc}/inside`)).rejects.toMatchObject({ code: 'EINVAL' });
+    await expect(vfs.copy(nfd, `${nfc}/inside`)).rejects.toMatchObject({ code: 'EINVAL' });
+    await vfs.writeFile('/home/ada/b.txt', '');
+    await expect(vfs.move('/home/ada/b.txt', nfc)).rejects.toMatchObject({ code: 'EEXIST' });
+    expect((await vfs.move(nfd, nfc)).path).toBe(nfc); // its own name in the other form
+    expect((await vfs.list('/home/ada')).filter((n) => n.name.normalize('NFC') === 'Übung')).toHaveLength(1);
+  });
+
+  it('protects the home folder in both Unicode forms', async () => {
+    const { vfs } = await setup({ user: 'jürgen' });
+    const other = vfs.home.normalize('NFD');
+    for (const change of [
+      vfs.rename(other, 'x'),
+      vfs.move(other, '/x'),
+      vfs.trash(other),
+      vfs.deletePermanently(other),
+    ])
+      await expect(change).rejects.toMatchObject({ code: 'EACCES' });
   });
 
   it('keeps both of two metadata changes at once', async () => {

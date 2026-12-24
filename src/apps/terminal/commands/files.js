@@ -442,9 +442,12 @@ async function transfer(io, mode) {
       if (mode === 'copy' && node.type === 'folder' && !opts.recursive)
         throw fail(io, 'isFolderUseR', { path: source });
       const target = destNode?.type === 'folder' ? joinPath(dest, baseName(node.path)) : dest;
-      if (target === node.path) throw fail(io, 'same', { path: source });
       const existing = await io.shell.fs.stat(target);
-      if (existing) {
+      // The item itself: only `mv` to the other Unicode form of its name changes something.
+      const itself = existing?.id === node.id;
+      if (itself && (mode === 'copy' || baseName(target) === baseName(node.path)))
+        throw fail(io, 'same', { path: source });
+      if (existing && !itself) {
         if (opts.noClobber) continue;
         if (existing.type === 'folder') throw fail(io, 'exists', { path: target });
         // Overwrite a file: the old one goes to the trash, so nothing is lost by accident.

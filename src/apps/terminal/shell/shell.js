@@ -123,8 +123,8 @@ export class Shell {
     if (!node) throw new ShellError(`cd: ${this.t('err.noEntry', { path })}`);
     if (node.type !== 'folder') throw new ShellError(`cd: ${this.t('err.notFolder', { path })}`);
     this.env.OLDPWD = this.cwd;
-    this.cwd = target;
-    this.env.PWD = target;
+    this.cwd = node.path;
+    this.env.PWD = node.path;
   }
 
   /** @param {string} name */

@@ -214,6 +214,18 @@ describe('shell interpreter', () => {
     expect((await run('cd "" && pwd')).out).toBe('/home/ada\n');
   });
 
+  it('finds a name in both Unicode forms and keeps the item itself out of the trash', async () => {
+    const { run, vfs } = await setup();
+    const [nfc, nfd] = ['NFC', 'NFD'].map((form) => 'Übung'.normalize(form));
+    await vfs.writeFile(`/home/ada/${nfd}/a.txt`, 'text', { createParents: true }); // from macOS
+    expect((await run(`cd ${nfc}; pwd; cd ..`)).out).toBe(`/home/ada/${nfd}\n`);
+    await vfs.writeFile(`/home/ada/${nfd}.txt`, 'text');
+    expect((await run(`cp ${nfd}.txt ${nfc}.txt`)).err).toContain('err.same');
+    expect((await run(`mv ${nfd}.txt ${nfc}.txt`)).status).toBe(0);
+    expect((await run('ls *.txt')).out).toBe(`${nfc}.txt\n`);
+    expect(await vfs.list('/.trash')).toEqual([]);
+  });
+
   it('keeps the old target of mv and cp when the operation fails', async () => {
     const { run, vfs } = await setup();
     await vfs.writeFile('/home/ada/keep.txt', 'keep');

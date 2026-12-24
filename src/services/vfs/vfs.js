@@ -92,10 +92,19 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
     return normalize(path);
   }
 
-  /** @param {import('../storage/types.js').StoreOps} tx @param {string} path @returns {Promise<VfsNode | undefined>} */
+  /**
+   * The item at a path. macOS writes "ü" as two characters, other systems as one: both look the same, so both
+   * find the item. Its own `path` can differ from the one asked for: compare and announce `node.path`.
+   * shortcut: a path that mixes both forms is not found, compare all names in the folder if that ever matters.
+   * @param {import('../storage/types.js').StoreOps} tx
+   * @param {string} path
+   * @returns {Promise<VfsNode | undefined>}
+   */
   async function nodeAt(tx, path) {
-    const [node] = await tx.getAll(NODES, { index: 'path', range: { only: path }, limit: 1 });
-    return node;
+    for (const form of new Set([path, path.normalize('NFC'), path.normalize('NFD')])) {
+      const [node] = await tx.getAll(NODES, { index: 'path', range: { only: form }, limit: 1 });
+      if (node) return node;
+    }
   }
 
   /** @param {import('../storage/types.js').StoreOps} tx @param {string} path */
@@ -236,21 +245,6 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
   }
 
   /**
-   * The item that makes a new name unavailable. macOS writes "ü" as two characters, other systems as one:
-   * both look the same, so both count as the same name.
-   * shortcut: a name that mixes both forms is not found, compare all names in the folder if that ever matters.
-   * @param {import('../storage/types.js').StoreOps} tx
-   * @param {VfsNode} parent
-   * @param {string} name
-   */
-  async function sameName(tx, parent, name) {
-    for (const form of new Set([name, name.normalize('NFC'), name.normalize('NFD')])) {
-      const node = await nodeAt(tx, join(parent.path, form));
-      if (node) return node;
-    }
-  }
-
-  /**
    * "name.txt" → "name (2).txt", "name (3).txt", … until free. A folder has no extension: "v1.2" → "v1.2 (2)".
    * @param {import('../storage/types.js').StoreOps} tx
    * @param {VfsNode} parent
@@ -258,14 +252,14 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
    * @param {boolean} folder
    */
   async function freeName(tx, parent, name, folder) {
-    if (!(await sameName(tx, parent, name))) return name;
+    if (!(await nodeAt(tx, join(parent.path, name)))) return name;
     const dot = name.lastIndexOf('.');
     const stem = !folder && dot > 0 && !name.startsWith('.') ? name.slice(0, dot) : name;
     for (let i = 2; ; i++) {
       const suffix = ` (${i})${name.slice(stem.length)}`;
       // A long name gets shorter, but never by half an emoji.
       const candidate = stem.slice(0, MAX_NAME - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
-      if (!(await sameName(tx, parent, candidate))) return candidate;
+      if (!(await nodeAt(tx, join(parent.path, candidate)))) return candidate;
     }
   }
 
@@ -456,15 +450,16 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
      * @param {{ system?: boolean }} [options]
      */
     async rename(path, newName, { system = false } = {}) {
-      const p = abs(path);
+      let p = abs(path);
       const nameError = validateName(newName);
       if (nameError) throw new VfsError('EINVAL', nameError, newName);
       const node = await write(async (tx) => {
         const node = await mustExist(tx, p);
+        p = node.path;
         if (isProtected(p)) throw new VfsError('EACCES', 'This folder cannot be renamed', p);
         assertWritable(node, system);
         const parent = await mustExist(tx, dirname(p));
-        const other = await sameName(tx, parent, newName);
+        const other = await nodeAt(tx, join(parent.path, newName));
         if (other && other.id !== node.id) {
           throw new VfsError('EEXIST', 'Already exists', join(parent.path, newName));
         }
@@ -481,19 +476,22 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
      * @param {{ system?: boolean }} [options]
      */
     async move(from, to, { system = false } = {}) {
-      const src = abs(from);
+      let src = abs(from);
       const dest = abs(to);
       if (src === dest) return /** @type {VfsNode} */ (await this.stat(src));
       const node = await write(async (tx) => {
         const node = await mustExist(tx, src);
+        src = node.path;
         if (isProtected(src)) throw new VfsError('EACCES', 'This folder cannot be moved', src);
         if (node.type === 'folder' && isInside(src, dest))
           throw new VfsError('EINVAL', 'Cannot move a folder into itself', dest);
         assertWritable(node, system);
         const parent = await mustExist(tx, dirname(dest));
         if (parent.type !== 'folder') throw new VfsError('ENOTDIR', 'Not a folder', parent.path);
+        if (isInside(src, parent.path)) throw new VfsError('EINVAL', 'Cannot move a folder into itself', dest);
         assertWritable(parent, system);
-        if (await nodeAt(tx, dest)) throw new VfsError('EEXIST', 'Already exists', dest);
+        const other = await nodeAt(tx, dest);
+        if (other && other.id !== node.id) throw new VfsError('EEXIST', 'Already exists', dest);
         const nameError = validateName(basename(dest));
         if (nameError) throw new VfsError('EINVAL', nameError, dest);
         // The trash info belongs to the place: only the items directly in the trash have it.
@@ -519,6 +517,7 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
       const root = await write(async (tx) => {
         const node = await mustExist(tx, src);
         const parent = await mustExist(tx, dirname(dest));
+        if (isInside(node.path, parent.path)) throw new VfsError('EINVAL', 'Cannot copy a folder into itself', dest);
         assertWritable(parent, false);
         /** @type {Map<string, VfsNode>} source id → copy */
         const copies = new Map();
@@ -554,10 +553,11 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
      * @param {string} path
      */
     async trash(path) {
-      const p = abs(path);
+      let p = abs(path);
       if (isInside(TRASH, p)) throw new VfsError('EINVAL', 'Already in the trash', p);
       const node = await write(async (tx) => {
         const node = await mustExist(tx, p);
+        p = node.path;
         if (isProtected(p)) throw new VfsError('EACCES', 'This folder cannot be deleted', p);
         assertWritable(node, false);
         const trash = await mustExist(tx, TRASH);
@@ -607,7 +607,7 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
       const p = abs(path);
       const node = await write(async (tx) => {
         const node = await mustExist(tx, p);
-        if (isProtected(p)) throw new VfsError('EACCES', 'This folder cannot be deleted', p);
+        if (isProtected(node.path)) throw new VfsError('EACCES', 'This folder cannot be deleted', p);
         assertWritable(node, system);
         for (const n of [node, ...(await descendants(tx, node))]) {
           await tx.delete(NODES, n.id);

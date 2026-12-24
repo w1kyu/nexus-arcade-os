@@ -20,11 +20,12 @@ registerRoute(
 );
 
 // A page that did not reload yet (another tab, or the user cancelled) still runs the version before this
-// one, and loads its files when the user opens an app.
+// one, and loads its files when the user opens an app. After a hard reload a page can also run the version
+// that still waits: its files are in the cache of Workbox already. The names have a hash, so any cache is right.
 const PREVIOUS = 'nexus-previous-version';
 registerRoute(
   ({ sameOrigin, url }) => sameOrigin && url.pathname.includes('/assets/'),
-  async ({ request }) => (await caches.match(request, { cacheName: PREVIOUS })) ?? fetch(request),
+  async ({ request }) => (await caches.match(request)) ?? fetch(request),
 );
 
 /** Workbox deletes the files of the last version when this one starts: copy them first. */

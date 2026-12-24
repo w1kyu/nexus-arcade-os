@@ -33,6 +33,12 @@ export function registerServiceWorker(shell) {
     });
   }
 
+  function found() {
+    if (waiting) return;
+    waiting = true;
+    offer();
+  }
+
   /** Starts the new version and reloads. When another tab started it already, only the reload is left. */
   function apply() {
     const worker = registration?.waiting;
@@ -52,10 +58,7 @@ export function registerServiceWorker(shell) {
   registerSW({
     immediate: true,
     // New version installed and waiting: activate only when the user confirms.
-    onNeedRefresh() {
-      waiting = true;
-      offer();
-    },
+    onNeedRefresh: found,
     onNeedReload() {}, // `controllerchange` above does it
     onOfflineReady() {
       shell.toast({ message: shell.t.offlineReady });
@@ -65,6 +68,13 @@ export function registerServiceWorker(shell) {
       registration = reg;
       if (!reg) return;
       if (!navigator.serviceWorker.controller) reg.active?.postMessage({ type: 'CLAIM' }); // after a hard reload
+      // Workbox stops listening after the first update that comes later than a minute, also if that one fails.
+      reg.addEventListener('updatefound', () => {
+        const worker = reg.installing;
+        worker?.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && reg.active) found(); // the very first version does not wait
+        });
+      });
       setInterval(() => navigator.onLine && reg.update().catch(() => {}), UPDATE_CHECK_MS);
     },
   });

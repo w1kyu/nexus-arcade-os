@@ -618,6 +618,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Notes: Ctrl+P prints the note also when only the editor shows. Before, it printed the desktop.
 - Notes: the preview shows a picture again as soon as another app has changed it. Before, it kept the old picture.
 - AI Assistant: a reload also keeps the text that you typed and did not send yet.
+- Updates: when a new version could not be installed, an open tab still offers the next one. Before, it stayed silent until a reload.
+- Offline: after a hard reload while an update waits, apps that were not opened yet work without a connection too.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

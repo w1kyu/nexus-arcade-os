@@ -144,6 +144,22 @@ test('files that were never loaded work offline in the first visit and after a h
   await expect.poll(() => status(page, oldFile)).toBe(200);
 });
 
+test('a hard reload while an update waits: files of the new version work offline', async ({ page, context }) => {
+  replies = { '/sw.js': { body: sw2 } }; // here the version before has one file less
+  await visit(page);
+  await visit(await context.newPage()); // keeps the version before running
+  replies = {};
+  await checkNow(page);
+  await expect(offer(page)).toBeVisible();
+  const devtools = await page.context().newCDPSession(page);
+  await Promise.all([page.waitForEvent('load'), devtools.send('Page.reload', { ignoreCache: true })]);
+  await waitForDesktop(page);
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  server.closeAllConnections();
+  server.close();
+  expect(await status(page, oldFile)).toBe(200);
+});
+
 test('Reload starts the new version in this tab only; the other tab keeps its files', async ({ page, context }) => {
   await visit(page); // not reloaded: the first visit must be able to update, too
   const other = await context.newPage();
@@ -175,6 +191,19 @@ test('an update with wrong content is not installed, and Settings says so', asyn
   await expect(await checkInSettings(page)).toHaveText(/could not be loaded/);
   release();
   await expect(await checkInSettings(page)).toHaveText('A new version is ready.');
+});
+
+test('a release that could not be installed does not hide the next one', async ({ page }) => {
+  await visit(page);
+  release({ '/index.html': HTML });
+  await checkNow(page);
+  await expect
+    .poll(() => page.evaluate(async () => !(await navigator.serviceWorker.getRegistration())?.installing))
+    .toBe(true);
+  await expect(offer(page)).toHaveCount(0);
+  release();
+  await checkNow(page);
+  await expect(offer(page)).toHaveCount(1);
 });
 
 test('the browser asks before an update ends a recording', async ({ page }) => {

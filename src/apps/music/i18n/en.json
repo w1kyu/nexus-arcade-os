@@ -43,7 +43,10 @@
     "empty": "No songs yet. Import music files to start."
   },
   "controls": {
-    "shuffle": "Shuffle",
+    "shuffle": {
+      "on": "Shuffle: on",
+      "off": "Shuffle: off"
+    },
     "previous": "Previous track",
     "playPause": "Play or pause",
     "next": "Next track",

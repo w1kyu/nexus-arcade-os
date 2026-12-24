@@ -43,7 +43,10 @@
     "empty": "Noch keine Titel. Importiere zuerst Musikdateien."
   },
   "controls": {
-    "shuffle": "Zufallswiedergabe",
+    "shuffle": {
+      "on": "Zufallswiedergabe: an",
+      "off": "Zufallswiedergabe: aus"
+    },
     "previous": "Vorheriger Titel",
     "playPause": "Abspielen oder pausieren",
     "next": "Nächster Titel",

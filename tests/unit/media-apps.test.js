@@ -520,6 +520,20 @@ describe('Music', () => {
     ]);
   });
 
+  it('tells shuffle on and off apart', async () => {
+    await launch('nexus.music');
+    const button = await find('.nx-music button[aria-label^="Shuffle"]');
+    const looks = [0, 1].map(() => {
+      const look = [button.getAttribute('aria-label'), button.title, button.style.opacity];
+      button.click();
+      return look;
+    });
+    expect(looks).toEqual([
+      ['Shuffle: off', 'Shuffle: off', '0.4'],
+      ['Shuffle: on', 'Shuffle: on', '1'],
+    ]);
+  });
+
   it('stops with a message when no song of the queue can be played', async () => {
     const { AudioEngine } = await import('../../src/apps/music/player.js');
     const onError = vi.fn();

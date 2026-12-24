@@ -184,11 +184,7 @@ export async function mount(hostElement, ctx, args = {}) {
     h('div', { class: 'nx-music-bar-meta' }, barTitle, barArtist),
   );
 
-  const btnShuffle = h(
-    'button',
-    { class: 'nx-btn is-ghost', type: 'button', 'aria-label': t('controls.shuffle'), title: t('controls.shuffle') },
-    icon('refresh', { size: 16 }),
-  );
+  const btnShuffle = h('button', { class: 'nx-btn is-ghost', type: 'button' }, icon('refresh', { size: 16 }));
   const btnPrev = h(
     'button',
     { class: 'nx-btn is-ghost', type: 'button', 'aria-label': t('controls.previous'), title: t('controls.previous') },
@@ -1017,6 +1013,9 @@ export async function mount(hostElement, ctx, args = {}) {
     }
 
     btnPlay.replaceChildren(icon(engine.isPlaying ? 'pause' : 'play', { size: 20 }));
+    const shuffle = t(`controls.shuffle.${engine.isShuffled ? 'on' : 'off'}`);
+    btnShuffle.title = shuffle;
+    btnShuffle.setAttribute('aria-label', shuffle);
     btnShuffle.style.opacity = engine.isShuffled ? '1' : '0.4';
     const repeat = t(`controls.repeat.${engine.repeatMode}`);
     btnRepeat.title = repeat;

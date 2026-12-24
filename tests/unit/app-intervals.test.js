@@ -31,7 +31,7 @@ function trackIntervals() {
 }
 
 describe('click-started intervals end with the window', () => {
-  it('Clock stopwatch', { timeout: 20000 }, async () => {
+  it('Clock stopwatch', async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
     const live = trackIntervals();
@@ -51,7 +51,7 @@ describe('click-started intervals end with the window', () => {
     expect(live.size).toBe(0);
   });
 
-  it('Camera self-timer', { timeout: 20000 }, async () => {
+  it('Camera self-timer', async () => {
     stubBrowserGaps();
     vi.stubGlobal('navigator', {
       ...navigator,

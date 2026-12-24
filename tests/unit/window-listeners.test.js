@@ -57,7 +57,7 @@ const APPS = [
 ];
 
 describe('window listeners are removed on close', () => {
-  it.each(APPS)('%s', { timeout: 20000 }, async (appId) => {
+  it.each(APPS)('%s', async (appId) => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
     const listeners = trackListeners();
@@ -68,7 +68,7 @@ describe('window listeners are removed on close', () => {
     expect(listeners.liveSince(from)).toEqual([]);
   });
 
-  it('nexus.breakout level editor, opened twice', { timeout: 20000 }, async () => {
+  it('nexus.breakout level editor, opened twice', async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
     const listeners = trackListeners();
@@ -86,7 +86,7 @@ describe('window listeners are removed on close', () => {
 const CHOICE_CARD = 5;
 
 describe('Reaction Trainer', () => {
-  it('the choice test removes its key handler when the window closes', { timeout: 20000 }, async () => {
+  it('the choice test removes its key handler when the window closes', async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
     const listeners = trackListeners();
@@ -101,7 +101,7 @@ describe('Reaction Trainer', () => {
 });
 
 describe('Settings → Shortcuts', () => {
-  it('closing the window while it waits for a new shortcut ends the recording', { timeout: 20000 }, async () => {
+  it('closing the window while it waits for a new shortcut ends the recording', async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
     const listeners = trackListeners();
@@ -121,7 +121,7 @@ describe('Settings → Shortcuts', () => {
     expect(system.shortcuts.enabled).toBe(true);
   });
 
-  it('the lock screen ends a recording and gets the first key', { timeout: 20000 }, async () => {
+  it('the lock screen ends a recording and gets the first key', async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
     await system.profiles.setLock(system.profile.id, { kind: 'pin', secret: '1234' });

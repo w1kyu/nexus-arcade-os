@@ -19,7 +19,7 @@ beforeEach(async () => {
   const onMount = (m, result, [, ctx]) => ((dialog = ctx.dialog), mounted.set(m.id, result), result);
   ({ system } = await bootAllApps({ onMount }));
   home = system.vfs.home;
-}, 20000);
+});
 afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

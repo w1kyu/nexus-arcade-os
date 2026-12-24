@@ -17,7 +17,7 @@ beforeEach(async () => {
   ({ system } = await bootAllApps({ onMount: (m, result, args) => (contexts.set(m.id, args[1]), result) }));
   await system.lifecycle.launch('nexus.terminal');
   os = contexts.get('nexus.terminal');
-}, 20000);
+});
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 200));
   vi.unstubAllGlobals();

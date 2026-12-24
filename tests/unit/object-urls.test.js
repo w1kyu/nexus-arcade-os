@@ -48,7 +48,7 @@ describe('object URLs are revoked', () => {
     expect(live.size).toBe(1);
   });
 
-  it('Recorder releases the played recording on the next pick and on close', { timeout: 20000 }, async () => {
+  it('Recorder releases the played recording on the next pick and on close', async () => {
     stubBrowserGaps();
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
@@ -66,7 +66,7 @@ describe('object URLs are revoked', () => {
     expect(live.size).toBe(0);
   });
 
-  it('Photos releases its URLs on close', { timeout: 20000 }, async () => {
+  it('Photos releases its URLs on close', async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
     const dir = `${system.vfs.home}/Pictures`;
@@ -78,7 +78,7 @@ describe('object URLs are revoked', () => {
     expect(live.size).toBe(0);
   });
 
-  it('Video releases its playlist URLs on close', { timeout: 20000 }, async () => {
+  it('Video releases its playlist URLs on close', async () => {
     stubBrowserGaps();
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});

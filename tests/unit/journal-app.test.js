@@ -31,7 +31,7 @@ beforeEach(async () => {
   };
   ({ system } = await bootAllApps({ onMount }));
   await open();
-}, 20000);
+});
 afterEach(async () => {
   await settle();
   vi.unstubAllGlobals();
@@ -47,7 +47,7 @@ const find = (selector, text = '', root = host) =>
     const found = [...root.querySelectorAll(selector)].find((el) => el.textContent.includes(text));
     if (!found) throw new Error(`no ${selector} "${text}"`);
     return found;
-  }, 5000);
+  });
 const press = async (label, root = host) => (await find('button', label, root)).click();
 const fill = async (selector, value, root = host) => {
   const el = await find(selector, '', root);
@@ -216,7 +216,7 @@ describe('Journal', () => {
     await find('textarea');
     await encryptWith('geheim');
     await write('my secret');
-    await vi.waitFor(async () => expect(await stored()).toContain('"secret"'), 5000);
+    await vi.waitFor(async () => expect(await stored()).toContain('"secret"'));
     expect(await stored()).not.toContain('my secret');
     await reload();
     await unlock('geheim');
@@ -226,7 +226,7 @@ describe('Journal', () => {
     expect(await stored()).not.toContain('my secret');
     await unlock('geheim');
     await find('.nx-journal-markdown', 'my secret');
-  }, 20000);
+  });
 
   it('setting a password encrypts the entries and drafts that exist; a failure half way loses nothing', async () => {
     await entries.put(entry('a', '2026-08-01', 'first secret'));
@@ -239,44 +239,44 @@ describe('Journal', () => {
       return encrypt(text, ...rest);
     });
     await encryptWith('geheim');
-    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull(), 5000);
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
     failing.mockRestore();
     expect(await entries.get('a')).toMatchObject({ content: 'first secret' });
     expect(await stored()).not.toMatch(/second secret|third secret/);
 
     await press('Lock Journal');
     await unlock('geheim');
-    await vi.waitFor(() => expect(text()).toBe('third secret'), 5000);
+    await vi.waitFor(() => expect(text()).toBe('third secret'));
     expect(await stored()).not.toMatch(/first secret|second secret|third secret/);
     await press('Save');
     await find('.nx-journal-markdown', 'third secret');
     (await find('.nx-journal-entry-item', 'first secret')).click();
     await find('.nx-journal-markdown', 'first secret');
     await find('.nx-journal-entry-item', 'second secret');
-  }, 20000);
+  });
 
   it('text that is not saved yet when the password is set is kept, encrypted, before the dialog closes', async () => {
     await find('textarea');
     await write('typed before');
     await vi.waitFor(async () => expect(await stored()).toContain('typed before'));
     await encryptWith('geheim');
-    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull(), { timeout: 5000, interval: 5 });
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull(), { interval: 5 });
     expect(await stored()).toContain('"secret"');
     expect(await stored()).not.toContain('typed before');
-  }, 20000);
+  });
 
   it('the dialog for the password closes, and the text stays, when the open draft cannot be encrypted', async () => {
     await find('textarea');
     await write('typed before');
     const failing = vi.spyOn(ctx.crypto, 'encrypt').mockRejectedValueOnce(new Error('stopped'));
     await encryptWith('geheim');
-    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull(), 5000);
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
     expect(failing).toHaveBeenCalled();
     expect(text()).toBe('typed before');
     await press('Lock Journal');
     await find('.nx-journal-lock-screen');
     expect(await stored()).not.toContain('typed before');
-  }, 20000);
+  });
 
   it('an entry that cannot be decrypted says so and cannot be edited', async () => {
     const encryptedPayload = await ctx.crypto.encrypt('from a backup', 'another password');
@@ -286,7 +286,7 @@ describe('Journal', () => {
     await encryptWith('geheim');
     await find('.nx-journal-markdown', 'cannot be decrypted');
     expect((await entries.get('a')).encryptedPayload).toEqual(encryptedPayload);
-  }, 20000);
+  });
 
   it('the commands New Entry and Lock work in a new window and in the open one', async () => {
     // The bare host has no shell: the same command as in src/shell/commands.js.
@@ -309,5 +309,5 @@ describe('Journal', () => {
     await ctx.commands.execute('journal.new');
     await unlock('geheim');
     await vi.waitFor(() => expect(text()).toBe(''));
-  }, 20000);
+  });
 });

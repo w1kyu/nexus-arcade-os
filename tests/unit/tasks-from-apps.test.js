@@ -11,7 +11,7 @@ beforeEach(async () => {
   stubBrowserGaps();
   contexts = new Map();
   ({ system } = await bootAllApps({ onMount: (m, result, args) => (contexts.set(m.id, args[1]), result) }));
-}, 20000);
+});
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 200));
   vi.unstubAllGlobals();

@@ -16,7 +16,7 @@ beforeEach(async () => {
     onMount: (m, result, [host, ctx]) => (mounted.set(m.id, { host, ctx, result }), result),
   }));
   dir = `${system.vfs.home}/Documents`;
-}, 20000);
+});
 afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -542,7 +542,7 @@ describe('Paint', () => {
       ['Undo', 800],
     ]) {
       button(host, name).click();
-      await vi.waitFor(() => expect(width()).toBe(expected), 5000);
+      await vi.waitFor(() => expect(width()).toBe(expected));
     }
     button(host, 'File').click();
     const entry = [...document.querySelectorAll('[role="menuitem"]')].find((e) => /New/.test(e.textContent));
@@ -562,15 +562,15 @@ describe('Paint', () => {
       const modal = await vi.waitFor(() => document.querySelector('.nx-modal') ?? expect.fail());
       modal.querySelector('input').value = String(next);
       button(modal, 'Resize').click();
-      await vi.waitFor(() => expect(width()).toBe(next), 5000);
+      await vi.waitFor(() => expect(width()).toBe(next));
       await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
     }
     button(host, 'Undo').click();
     button(host, 'Undo').click();
-    await vi.waitFor(() => expect(width()).toBe(800), 5000);
+    await vi.waitFor(() => expect(width()).toBe(800));
     for (const expected of [400, 200]) {
       button(host, 'Redo').click();
-      await vi.waitFor(() => expect(width()).toBe(expected), 5000);
+      await vi.waitFor(() => expect(width()).toBe(expected));
     }
   });
 
@@ -586,7 +586,7 @@ describe('Paint', () => {
     };
     const encoded = vi.spyOn(ctx.window, 'stateChanged');
     await resize(400);
-    await vi.waitFor(() => expect(encoded).toHaveBeenCalled(), 5000);
+    await vi.waitFor(() => expect(encoded).toHaveBeenCalled());
     await resize(200);
     expect(width()).toBe(200);
     const toBlob = vi.mocked(HTMLCanvasElement.prototype.toBlob).mockClear();

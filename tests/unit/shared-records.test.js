@@ -13,7 +13,7 @@ beforeEach(async () => {
   stubBrowserGaps();
   const onMount = (_m, result, args) => (([host, ctx] = args), result);
   ({ system } = await bootAllApps({ onMount }));
-}, 20000);
+});
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 200));
   vi.unstubAllGlobals();
@@ -88,7 +88,7 @@ describe('records changed elsewhere', () => {
     system.bus.emit('storage:kv-changed', { scope: 'system:search', key: 'usage', remote: true });
     await new Promise((r) => setTimeout(r, 100));
     await system.search.recordUse('app:here');
-    await vi.waitFor(async () => expect(await store.get('usage')).toHaveProperty('app:here'), { timeout: 3000 });
+    await vi.waitFor(async () => expect(await store.get('usage')).toHaveProperty('app:here'));
     expect(await store.get('usage')).toHaveProperty('app:other');
   });
 

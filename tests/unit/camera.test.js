@@ -42,7 +42,7 @@ function stubMediaDevices() {
 }
 
 describe('Camera', () => {
-  it('stops a stream that arrives after the window closed', { timeout: 20000 }, async () => {
+  it('stops a stream that arrives after the window closed', async () => {
     stubBrowserGaps();
     const pending = stubMediaDevices();
     ({ system } = await bootAllApps());
@@ -56,7 +56,7 @@ describe('Camera', () => {
     for (const track of stream.tracks) expect(track.stop, track.kind).toHaveBeenCalled();
   });
 
-  it('stops the older stream when the device changes twice quickly', { timeout: 20000 }, async () => {
+  it('stops the older stream when the device changes twice quickly', async () => {
     stubBrowserGaps();
     const pending = stubMediaDevices();
     ({ system } = await bootAllApps());

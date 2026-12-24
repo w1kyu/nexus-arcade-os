@@ -14,7 +14,7 @@ let ctx;
 beforeEach(async () => {
   stubBrowserGaps();
   ({ system } = await bootAllApps({ onMount: (_m, result, args) => (([host, ctx] = args), result) }));
-}, 20000);
+});
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 200)); // apps reload 150 ms after a change
   vi.unstubAllGlobals();

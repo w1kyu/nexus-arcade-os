@@ -165,7 +165,7 @@ describe('Checkers', () => {
     at('ck-undo').disabled = false; // also not by a shortcut
     at('ck-undo').click();
     expect(document.querySelector('.nx-ck-sq.movable')).toBeNull();
-    await vi.waitFor(() => expect(at('game-over')).not.toBeNull(), 3000);
+    await vi.waitFor(() => expect(at('game-over')).not.toBeNull());
     expect(submit).toHaveBeenCalledOnce();
   });
 });

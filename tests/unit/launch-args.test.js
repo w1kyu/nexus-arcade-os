@@ -18,7 +18,7 @@ beforeEach(async () => {
     run: ({ appId, args }) => system.lifecycle.launch(appId, args),
   });
   document.execCommand = () => false; // CodeMirror reads the selection with it, jsdom has none
-}, 20000);
+});
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 200)); // apps reload 150 ms after a change
   vi.unstubAllGlobals();

@@ -20,7 +20,7 @@ beforeEach(async () => {
   ({ system } = await bootAllApps({ onMount: (_m, result, args) => ((ctx = args[1]), result) }));
   await system.lifecycle.launch('nexus.editor');
   apps = [];
-}, 20000);
+});
 afterEach(async () => {
   for (const app of apps) app.unmount();
   vi.unstubAllGlobals();

@@ -39,7 +39,7 @@ describe('opening files', () => {
   beforeEach(async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps({ onMount: (_m, result, args) => (([host, ctx] = args), result) }));
-  }, 20000);
+  });
   afterEach(async () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();

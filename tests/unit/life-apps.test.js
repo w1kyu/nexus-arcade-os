@@ -14,7 +14,7 @@ beforeEach(async () => {
   // The shell has this command; there is no shell here.
   const run = (/** @type {any} */ { appId, args }) => system.lifecycle.launch(appId, args);
   system.commands.register({ id: 'shell.launchApp', title: 'Open', run });
-}, 20000);
+});
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 100));
   vi.unstubAllGlobals();
@@ -475,7 +475,7 @@ it('Clock: a timer counts down, is stored and reports its end', async () => {
   await click('Start');
   await vi.waitFor(() => expect(host.textContent).toContain('Pause'));
   const pause = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Pause');
-  await vi.waitFor(() => expect(host.textContent).toContain('01:59'), { timeout: 3000 });
+  await vi.waitFor(() => expect(host.textContent).toContain('01:59'));
   expect(pause?.isConnected).toBe(true); // the tick does not replace the buttons
   expect(await ctx.scheduler.list()).toMatchObject([{ title: 'Eggs', kind: 'alarm' }]);
 

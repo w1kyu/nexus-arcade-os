@@ -30,7 +30,7 @@ beforeEach(async () => {
   });
   await system.lifecycle.launch('nexus.chat');
   chat = contexts.get('nexus.chat');
-}, 20000);
+});
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 200));
   vi.unstubAllGlobals();

@@ -457,6 +457,6 @@ describe('games stop while their window is minimized', () => {
     await wait(1200);
     expect(clock()).toBe(before);
     system.lifecycle.resume(id, 'minimized');
-    await vi.waitFor(() => expect(clock()).not.toBe(before), 2000);
+    await vi.waitFor(() => expect(clock()).not.toBe(before));
   });
 });

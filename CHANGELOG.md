@@ -342,10 +342,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Voice Recorder: Trim saves the part you choose as a new WAV file. Bookmarks are saved, and a click on one goes to that time. "Download WAV" gives a real WAV file.
 - Voice Recorder: Download and Trim use the selected recording also after you make a new one. The recorder writes the length into the file. The clock is right when the tab is in the background; also in Screen Recorder.
 - Voice Recorder: a recording that you start directly after another one no longer mixes its sound and bookmarks with the first one.
+- Voice Recorder: the list shows the right length, also when you start the next recording at once. Before, it could show the length of the next one, or none.
 - Camera: asks for the microphone only when you record a video. The preview no longer plays your own sound; also in Screen Recorder.
 - Camera: a recorded video has the filter you see, "Neon Edges" works, the list shows the camera in use, and a second click during the countdown takes no second photo.
 - Camera: messages about a blocked or missing camera are in your language, and the shutter button tries to start the camera again. A QR code is shown once, and the app says when the browser cannot scan codes.
 - Screen Recorder: says when the microphone cannot be used or the recording cannot start.
+- Screen Recorder: a recording that you start directly after another one no longer mixes its data with the first one.
+- Voice Recorder, Screen Recorder: two recordings that are saved at the same moment are two files. Before, the second one could replace the first.
 - Paint: Ctrl+Z, Ctrl+Y and the tool keys from the tooltips work. Undo keeps the active layer.
 - Paint: a stroke that leaves the picture no longer draws a line along its edge. You can scroll to every
   corner of an enlarged picture.

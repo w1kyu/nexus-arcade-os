@@ -49,8 +49,8 @@ export async function mount(container, ctx) {
   let mixer = null;
   /** @type {MediaRecorder | null} */
   let mediaRecorder = null;
-  /** @type {Blob[]} */
-  let recordedChunks = [];
+  /** One save after the other: two at once would take the same free name. @type {Promise<unknown>} */
+  let saving = Promise.resolve();
   let includeMic = false;
 
   const root = h('div', { class: 'nx-screenrecorder' });
@@ -217,7 +217,9 @@ export async function mount(container, ctx) {
       placeholder.style.display = 'none';
       previewVideo.style.display = 'block';
 
-      recordedChunks = [];
+      // The data can arrive after the next recording has started: each one keeps its own.
+      /** @type {Blob[]} */
+      const recordedChunks = [];
       const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
       mediaRecorder = new MediaRecorder(combinedStream, { mimeType: mime });
 
@@ -225,9 +227,9 @@ export async function mount(container, ctx) {
         if (e.data.size > 0) recordedChunks.push(e.data);
       };
 
-      mediaRecorder.onstop = async () => {
-        const blob = new Blob(recordedChunks, { type: 'video/webm' });
-        await saveRecording(blob);
+      mediaRecorder.onstop = () => {
+        const save = () => saveRecording(new Blob(recordedChunks, { type: 'video/webm' }));
+        saving = saving.then(save, save);
       };
 
       mediaRecorder.start(1000);

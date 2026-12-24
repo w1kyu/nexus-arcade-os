@@ -57,16 +57,17 @@ export async function mount(container, ctx) {
   const drafts = createDrafts(ctx);
   /** Records the same stream in parts, which are stored until the whole file is saved. @type {MediaRecorder | null} */
   let partRecorder = null;
-  /** The running recording: its key in the drafts, when it started, how many parts it has, and if the whole file is stored. */
-  let running = { recording: '', started: 0, parts: 0, saved: false };
+  /** The running recording: its key in the drafts, when it started, its length, how many parts it has, and if the whole file is stored. */
+  let running = { recording: '', started: 0, seconds: 0, parts: 0, saved: false };
   /** Resolves when the last recording is stored. */
   let finished = Promise.resolve();
+  /** One save after the other: two at once would take the same free name. @type {Promise<unknown>} */
+  let saving = Promise.resolve();
   /** @type {AudioContext | null} */
   let audioCtx = null;
   /** @type {AnalyserNode | null} */
   let analyser = null;
 
-  let elapsedSec = 0;
   /** @type {ReturnType<typeof setInterval> | null} */
   let timerInterval = null;
   let animFrameId = 0;
@@ -220,11 +221,11 @@ export async function mount(container, ctx) {
 
   /** Counts from the current time on. A hidden tab slows timers down, so the clock gives the time. */
   function runTimer() {
-    const startedAt = performance.now() - elapsedSec * 1000;
+    const startedAt = performance.now() - running.seconds * 1000;
     // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
     timerInterval = setInterval(() => {
-      elapsedSec = (performance.now() - startedAt) / 1000;
-      timerLabel.textContent = formatRecorderTime(elapsedSec);
+      running.seconds = (performance.now() - startedAt) / 1000;
+      timerLabel.textContent = formatRecorderTime(running.seconds);
     }, 100);
   }
 
@@ -260,13 +261,22 @@ export async function mount(container, ctx) {
         if (e.data.size > 0) audioChunks.push(e.data);
       };
 
-      const current = (running = { recording: crypto.randomUUID(), started: Date.now(), parts: 0, saved: false });
+      const current = (running = {
+        recording: crypto.randomUUID(),
+        started: Date.now(),
+        seconds: 0,
+        parts: 0,
+        saved: false,
+      });
       finished = new Promise((resolve) => {
         /** @type {MediaRecorder} */ (mediaRecorder).onstop = async () => {
           const mimeType = mediaRecorder?.mimeType || 'audio/webm';
           const audioBlob = new Blob(audioChunks, { type: mimeType });
           const path = `${recordingsDir}/Recording_${fileTimestamp()}.webm`;
-          current.saved = await saveRecording(audioBlob, path, elapsedSec, marks);
+          const save = () => saveRecording(audioBlob, path, current.seconds, marks);
+          const saved = saving.then(save, save);
+          saving = saved;
+          current.saved = await saved;
           // If it could not be saved, the next start tries again with the parts.
           if (current.saved) await dropParts(current.recording, current.parts);
           resolve();
@@ -277,7 +287,6 @@ export async function mount(container, ctx) {
       mediaRecorder.start();
       keepParts(mediaStream, current);
       state = 'recording';
-      elapsedSec = 0;
       timerLabel.classList.add('is-recording');
 
       btnRecord.classList.add('is-active');
@@ -394,12 +403,12 @@ export async function mount(container, ctx) {
   btnStop.onclick = () => stopRecording();
 
   btnBookmark.onclick = () => {
-    bookmarks.push(elapsedSec);
+    bookmarks.push(running.seconds);
     const [{ recording }, marks] = [running, bookmarks];
     drafts.set(`${recording}:marks`, () => ({ recording, marks }));
     ctx.notifications.show({
       title: ctx.i18n.t('messages.bookmark'),
-      body: ctx.i18n.t('messages.bookmarkAt', { time: formatRecorderTime(elapsedSec) }),
+      body: ctx.i18n.t('messages.bookmarkAt', { time: formatRecorderTime(running.seconds) }),
     });
   };
 

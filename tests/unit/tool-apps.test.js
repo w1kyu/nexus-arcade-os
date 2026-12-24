@@ -419,30 +419,54 @@ describe('Recorder, Screen Recorder, Camera and Video', () => {
     expect(seen()).toEqual(['Recording Saved', 'Recording Saved']);
   });
 
-  it('Recorder saves a recording whose data comes after the next one has started', async () => {
+  describe.each([
+    ['nexus.recorder', 'Record', 'is-active', 'Music/Recordings'],
+    ['nexus.screenrecorder', 'Start Recording', 'is-danger', 'Videos'],
+  ])('%s, when the data comes late', (appId, label, active, folder) => {
     /** @type {(() => void)[]} */
-    const late = [];
-    const stop = MediaRecorder.prototype.stop;
-    MediaRecorder.prototype.stop = function () {
-      late.push(() => stop.call(this));
+    let late;
+    const deliver = () => late.splice(0).forEach((stopNow) => stopNow()); // all recorders that were stopped
+    const start = async () => {
+      late = [];
+      const stop = MediaRecorder.prototype.stop;
+      MediaRecorder.prototype.stop = function () {
+        late.push(() => stop.call(this));
+      };
+      const { host, ctx } = await open(appId);
+      const record = button(host, label);
+      const press = async (/** @type {boolean} */ recording) => {
+        record.click();
+        await vi.waitFor(() => expect(record.classList.contains(active)).toBe(recording));
+      };
+      return { host, press, seen: messages(ctx) };
     };
-    const { host, ctx } = await open('nexus.recorder');
-    const seen = messages(ctx);
-    const record = button(host, 'Record');
-    const press = async (recording) => {
-      record.click();
-      await vi.waitFor(() => expect(record.classList.contains('is-active')).toBe(recording));
-    };
-    await press(true);
-    await press(false);
-    await press(true);
-    late.splice(0).forEach((stopNow) => stopNow()); // the recorder of the file and the one of the parts
-    await vi.waitFor(() => expect(seen()).toHaveLength(1));
-    await press(false);
-    late.splice(0).forEach((stopNow) => stopNow());
-    await vi.waitFor(() => expect(seen()).toHaveLength(2));
-    const saved = await system.vfs.list(`${system.vfs.home}/Music/Recordings`);
-    expect(saved.map((f) => f.size)).toEqual([4, 4]); // "clip", and not also the data of the other one
+    const sizes = async () => (await system.vfs.list(`${system.vfs.home}/${folder}`)).map((f) => f.size);
+
+    it('keeps the data and the length of each recording apart', async () => {
+      const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+      const { host, press, seen } = await start();
+      await press(true);
+      now.mockReturnValue(65_000);
+      await vi.waitFor(() => expect(host.textContent).toContain('01:05'));
+      await press(false);
+      await press(true);
+      deliver();
+      await vi.waitFor(() => expect(seen()).toHaveLength(1));
+      if (appId === 'nexus.recorder') expect(host.querySelector('.nx-recorder-list')?.textContent).toContain('01:05');
+      await press(false);
+      deliver();
+      await vi.waitFor(() => expect(seen()).toHaveLength(2));
+      expect(await sizes()).toEqual([4, 4]); // "clip", and not also the data of the other one
+    });
+
+    it('saves two that finish at the same time as two files', async () => {
+      vi.spyOn(Date.prototype, 'getSeconds').mockReturnValue(7);
+      const { press, seen } = await start();
+      for (const recording of [true, false, true, false]) await press(recording);
+      deliver();
+      await vi.waitFor(() => expect(seen()).toHaveLength(2));
+      expect(await sizes()).toEqual([4, 4]);
+    });
   });
 
   it.each(['nexus.recorder', 'nexus.screenrecorder'])('%s says that the recording is not saved', async (appId) => {

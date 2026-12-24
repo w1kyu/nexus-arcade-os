@@ -62,6 +62,30 @@ export async function waitForDesktop(page) {
 }
 
 /**
+ * The records of an object store of the profile, as they are stored now.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} store for example `kv`, `vfs-content` or `app:nexus.tasks/tasks`
+ * @returns {Promise<any[]>}
+ */
+export function storedRecords(page, store) {
+  return page.evaluate(async (name) => {
+    /** @type {<T>(request: IDBRequest<T>) => Promise<T>} */
+    const done = (request) =>
+      new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const profile = (await indexedDB.databases()).find((d) => d.name?.startsWith('nexus-profile-'));
+    const db = await done(indexedDB.open(/** @type {string} */ (profile?.name)));
+    try {
+      return await done(db.transaction(name).objectStore(name).getAll());
+    } finally {
+      db.close();
+    }
+  }, store);
+}
+
+/**
  * Waits until the records of a store of the profile match every pattern. Use it before a reload: saves are
  * debounced and storage can be slow, so no fixed time is always long enough.
  * @param {import('@playwright/test').Page} page
@@ -70,24 +94,8 @@ export async function waitForDesktop(page) {
  * @param {...(RegExp | string)} patterns for the JSON of the records
  */
 export async function waitForStored(page, store, ...patterns) {
-  const records = () =>
-    page.evaluate(async (name) => {
-      /** @type {<T>(request: IDBRequest<T>) => Promise<T>} */
-      const done = (request) =>
-        new Promise((resolve, reject) => {
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
-      const profile = (await indexedDB.databases()).find((d) => d.name?.startsWith('nexus-profile-'));
-      const db = await done(indexedDB.open(/** @type {string} */ (profile?.name)));
-      try {
-        return JSON.stringify(await done(db.transaction(name).objectStore(name).getAll()));
-      } finally {
-        db.close();
-      }
-    }, store);
   await expect(async () => {
-    const json = await records();
+    const json = JSON.stringify(await storedRecords(page, store));
     for (const pattern of patterns) expect(json).toMatch(pattern);
   }).toPass({ timeout: 15_000, intervals: [100] });
 }

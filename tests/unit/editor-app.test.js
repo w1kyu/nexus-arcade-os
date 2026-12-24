@@ -137,6 +137,23 @@ describe('Edit', () => {
     expect(second.texts()).toEqual(['old draft']);
   });
 
+  it('keeps the byte order mark and the line end of every line on save', async () => {
+    const path = `${system.vfs.home}/Documents/mixed.csv`;
+    await system.vfs.writeFile(path, '\uFEFFa\r\nb\nc\r\nd\ne\r\n');
+    const bytes = async () =>
+      new TextDecoder('utf-8', { ignoreBOM: true }).decode(
+        await (await system.vfs.readFile(path, { as: 'blob' })).arrayBuffer(),
+      );
+    const one = await open({ path });
+    expect(one.texts()).toEqual(['a\nb\nc\nd\ne\n']);
+    // "d" is edited, "x" is new
+    one.views()[0].dispatch({ changes: { from: 6, to: 7, insert: 'D!\nx' } });
+    await new Promise((r) => setTimeout(r, 300));
+    const again = await open({ restoredState: one.app.saveState() });
+    /** @type {HTMLElement} */ (again.host.querySelector('[aria-label^="Save ("]')).click();
+    await vi.waitFor(async () => expect(await bytes()).toBe('\uFEFFa\r\nb\nc\r\nD!\nx\r\ne\r\n'));
+  });
+
   it('opens text that is not UTF-8 read-only', async () => {
     const path = `${system.vfs.home}/Documents/old.txt`;
     await system.vfs.writeFile(path, new Blob([latin1]), { mime: 'text/plain' });

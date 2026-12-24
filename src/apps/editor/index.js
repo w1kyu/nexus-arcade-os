@@ -3,12 +3,12 @@
 // closing asks before anything is lost. Nothing runs at import time.
 import { h, icon, iconButton } from '../../ui/dom.js';
 import { draggedPaths, PATHS_MIME } from '../../ui/file-icons.js';
-import { readAnyText, readUtf8 } from '../../ui/document.js';
+import { readAnyText } from '../../ui/document.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { renderMarkdown } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
 import { createEditor } from './editor.js';
-import { detectEol, fileName, FONT_SIZES, tabTitles, untitledName, withEol, zoom } from './model.js';
+import { detectEol, fileName, FONT_SIZES, tabTitles, toEditor, toFile, untitledName, zoom } from './model.js';
 import './styles.css';
 
 const MAX_BYTES = 8_000_000;
@@ -26,6 +26,7 @@ export const commands = {
  * @property {string} untitled        name while there is no path
  * @property {import('./editor.js').Editor} editor
  * @property {string} saved           text at the last save/load ("\n" line ends)
+ * @property {string} raw             the file at the last save/load: its byte order mark and line ends
  * @property {import('./model.js').Eol} eol
  * @property {import('./model.js').Eol} savedEol  line end at the last save/load
  * @property {boolean} readOnly
@@ -126,7 +127,7 @@ export async function mount(container, ctx, args) {
   const titles = () => tabTitles(tabs.map((x) => ({ id: x.id, path: x.path, untitled: x.untitled })));
 
   /**
-   * @param {{ path?: string | null, text?: string, saved?: string, eol?: import('./model.js').Eol, savedEol?: import('./model.js').Eol, readOnly?: boolean, untitled?: string }} init
+   * @param {{ path?: string | null, text?: string, saved?: string, raw?: string, eol?: import('./model.js').Eol, savedEol?: import('./model.js').Eol, readOnly?: boolean, untitled?: string }} init
    */
   function addTab(init) {
     const { path = null, text = '', saved: savedText = text, eol = 'LF', readOnly = false, untitled } = init;
@@ -145,6 +146,7 @@ export async function mount(container, ctx, args) {
       path,
       untitled: path ? '' : name,
       saved: savedText,
+      raw: init.raw ?? '',
       eol,
       savedEol: init.savedEol ?? eol,
       readOnly,
@@ -313,9 +315,18 @@ export async function mount(container, ctx, args) {
   }
 
   // ─── Files ─────────────────────────────────────────────────────────────
+  /** UTF-8 text with its byte order mark, null for anything else. @param {Blob} blob */
+  async function readWithMark(blob) {
+    try {
+      return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await blob.arrayBuffer());
+    } catch {
+      return null;
+    }
+  }
+
   /** Text that is not UTF-8 is shown, but read-only: saving it would destroy the file. @param {string} path */
   async function readRaw(path) {
-    const utf8 = await readUtf8(await fs.readFile(path, { as: 'blob' }));
+    const utf8 = await readWithMark(await fs.readFile(path, { as: 'blob' }));
     return { raw: utf8 ?? /** @type {string} */ (await fs.readText(path)), lossy: utf8 === null };
   }
 
@@ -337,10 +348,10 @@ export async function mount(container, ctx, args) {
         throw new Error(t('errors.binary', { name: node.name }));
       const { raw, lossy } = await readRaw(path);
       const eol = detectEol(raw);
-      const text = raw.replace(/\r\n?/g, '\n');
+      const text = toEditor(raw);
       // An empty untitled tab that was never touched is replaced by the opened file.
       const blank = tabs.length === 1 && !tabs[0]?.path && !tabs[0]?.editor.text ? tabs[0] : null;
-      addTab({ path, text, eol, readOnly: !!node.readOnly || lossy });
+      addTab({ path, text, raw, eol, readOnly: !!node.readOnly || lossy });
       if (blank) void closeTab(blank, { force: true });
     } catch (error) {
       ctx.notify({ title: t('errors.openTitle'), body: String(/** @type {Error} */ (error).message) });
@@ -350,9 +361,10 @@ export async function mount(container, ctx, args) {
   /** Text from the computer opens as a new, unsaved tab. @param {File} file */
   async function openFile(file) {
     if (file.size > MAX_BYTES) throw new Error(t('errors.tooLarge', { name: file.name }));
-    const text = await readAnyText(file);
+    const raw = (await readWithMark(file)) ?? (await readAnyText(file));
+    const text = toEditor(raw);
     if (text.includes('\0')) throw new Error(t('errors.binary', { name: file.name }));
-    addTab({ text: text.replace(/\r\n?/g, '\n'), saved: '', eol: detectEol(text), untitled: file.name });
+    addTab({ text, saved: '', raw, eol: detectEol(raw), untitled: file.name });
   }
 
   async function openDialog() {
@@ -399,10 +411,12 @@ export async function mount(container, ctx, args) {
   async function writeTo(tab, path) {
     const { eol } = tab;
     const { text } = tab.editor;
+    const raw = toFile(text, eol, tab.raw);
     tab.saving = true;
     try {
-      await fs.writeFile(path, withEol(text, eol));
+      await fs.writeFile(path, raw);
       tab.saved = text;
+      tab.raw = raw;
       tab.savedEol = eol;
       tab.conflict = null;
       keepDraft(tab); // text typed while the file was written stays a draft
@@ -426,8 +440,9 @@ export async function mount(container, ctx, args) {
       tab.readOnly = true;
       tab.editor.setReadOnly(true);
     }
-    const text = raw.replace(/\r\n?/g, '\n');
+    const text = toEditor(raw);
     tab.saved = text;
+    tab.raw = raw;
     tab.eol = tab.savedEol = detectEol(raw);
     tab.editor.setText(text);
     tab.conflict = null;
@@ -658,11 +673,12 @@ export async function mount(container, ctx, args) {
       const node = await fs.stat(s.path).catch(() => null);
       const disk = node?.type === 'file' ? await readRaw(s.path) : null;
       if (disk === null && !draft) continue;
-      const diskText = (disk?.raw ?? '').replace(/\r\n?/g, '\n');
+      const diskText = toEditor(disk?.raw ?? '');
       tab = addTab({
         path: s.path,
         text: draft?.text ?? diskText,
         saved: disk === null ? '\u0000' : (draft?.base ?? diskText),
+        raw: disk?.raw,
         eol: draft?.eol ?? detectEol(disk?.raw ?? ''),
         savedEol: detectEol(disk?.raw ?? ''),
         readOnly: !!node?.readOnly || !!disk?.lossy,

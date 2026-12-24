@@ -1,5 +1,6 @@
 // @ts-check
 // Pure logic of Nexus Edit (no DOM, no CodeMirror): line endings, tab titles, font zoom.
+import { diffArrays } from '../../ui/diff.js';
 
 /** @typedef {'LF' | 'CRLF' | 'CR'} Eol */
 
@@ -26,6 +27,36 @@ export function withEol(text, eol) {
   if (eol === 'CRLF') return text.replace(/\n/g, '\r\n');
   if (eol === 'CR') return text.replace(/\n/g, '\r');
   return text;
+}
+
+/** The text of a file as the editor shows it: without a byte order mark, with "\n". @param {string} raw */
+export const toEditor = (raw) => raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+
+/**
+ * The text as it goes into the file: with the byte order mark of the file, and if that has mixed line
+ * ends, each line keeps its own unless the user chose another line end.
+ * @param {string} text with \n line breaks
+ * @param {Eol} eol
+ * @param {string} raw the file as last read or written
+ */
+export function toFile(text, eol, raw) {
+  const mark = raw.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const body = raw.slice(mark.length);
+  if (eol !== detectEol(raw) || withEol(toEditor(raw), eol) === body) return mark + withEol(text, eol);
+  const ends = body.match(/\r\n|\r|\n/g) ?? [];
+  const lines = text.split('\n');
+  const result = /** @type {string[]} */ ([]);
+  const replaced = /** @type {(string | undefined)[]} */ ([]);
+  for (const { type, aIndex = 0 } of diffArrays(toEditor(raw).split('\n'), lines)) {
+    if (type === 'delete') {
+      replaced.push(ends[aIndex]);
+      continue;
+    }
+    if (type === 'equal') replaced.length = 0;
+    const own = type === 'equal' ? ends[aIndex] : replaced.shift(); // an edited line keeps the end it had
+    result.push(own ?? withEol('\n', eol));
+  }
+  return mark + lines.map((line, i) => line + (i < lines.length - 1 ? result[i] : '')).join('');
 }
 
 /** Next free "Untitled N" for new tabs. @param {string[]} titles @param {string} base */

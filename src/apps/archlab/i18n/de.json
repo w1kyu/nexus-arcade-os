@@ -55,6 +55,7 @@
     "stage": "Zyklusphase",
     "cycles": "Takte",
     "empty": "leer",
+    "badLine": "Zeile {line} ist kein gültiger Befehl oder passt nicht in den Speicher: {text}",
     "code": "Assembler-Code (Nexus-8)"
   },
   "controls": {

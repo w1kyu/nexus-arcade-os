@@ -170,7 +170,7 @@ export async function mount(container, ctx, args) {
     const bitsSelect = /** @type {HTMLSelectElement} */ (controlsBar.querySelector('#num-bits-select'));
 
     intInput?.addEventListener('input', () => {
-      intVal = parseInt(intInput.value, 10) || 0;
+      intVal = Math.trunc(Number(intInput.value)) || 0;
       updateIntegerCards();
       updateBaseSteps();
     });
@@ -209,9 +209,9 @@ export async function mount(container, ctx, args) {
       formatsContainer.append(
         makeCard(
           t('numbers.twosComp'),
-          rep.twosComplement.binary,
+          rep.twosComplement.inRange ? rep.twosComplement.binary : t('numbers.overflow'),
           rep.twosComplement.inRange,
-          `${t('numbers.range')}: [${rep.twosComplement.min}, ${rep.twosComplement.max}] | Hex: ${rep.hex}`,
+          `${t('numbers.range')}: [${rep.twosComplement.min}, ${rep.twosComplement.max}] | Hex: ${rep.hex ?? t('numbers.overflow')}`,
         ),
         makeCard(
           t('numbers.unsigned'),
@@ -262,7 +262,7 @@ export async function mount(container, ctx, args) {
             value: String(addA),
             style: 'width:80px',
             oninput: (e) => {
-              addA = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10) || 0;
+              addA = Math.trunc(Number(/** @type {HTMLInputElement} */ (e.target).value)) || 0;
               updateAdditionResult();
             },
           }),
@@ -274,7 +274,7 @@ export async function mount(container, ctx, args) {
             value: String(addB),
             style: 'width:80px',
             oninput: (e) => {
-              addB = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10) || 0;
+              addB = Math.trunc(Number(/** @type {HTMLInputElement} */ (e.target).value)) || 0;
               updateAdditionResult();
             },
           }),
@@ -297,7 +297,7 @@ export async function mount(container, ctx, args) {
           value: String(floatVal),
           style: 'width:120px;',
           oninput: (e) => {
-            floatVal = parseFloat(/** @type {HTMLInputElement} */ (e.target).value) || 0;
+            floatVal = Number(/** @type {HTMLInputElement} */ (e.target).value); // keeps -0
             updateIeeeResult();
           },
         }),
@@ -355,7 +355,7 @@ export async function mount(container, ctx, args) {
         h(
           'p',
           { style: 'color:var(--text-2)' },
-          `${t('numbers.signShort')}: ${ieee.signBit === '0' ? '+1' : '-1'} | Exp (raw): ${parseInt(ieee.expBits, 2)} | Exp (val): ${ieee.expVal}`,
+          `${t('numbers.signShort')}: ${ieee.signBit === '0' ? '+1' : '-1'} | Exp (raw): ${parseInt(ieee.expBits, 2)} | Exp (val): ${ieee.expVal ?? '–'}`,
         ),
       ]);
 
@@ -423,7 +423,11 @@ export async function mount(container, ctx, args) {
     }
 
     if (outputBoxEl) {
-      outputBoxEl.textContent = cpu.output.length > 0 ? cpu.output.join(', ') : `(${t('cpu.empty')})`;
+      outputBoxEl.textContent = binaryMap.error
+        ? t('cpu.badLine', binaryMap.error)
+        : cpu.output.length > 0
+          ? cpu.output.join(', ')
+          : `(${t('cpu.empty')})`;
     }
 
     if (memGridEl) {
@@ -569,12 +573,16 @@ export const terminal = {
     const sub = args[0].toLowerCase();
     if (sub === 'num') {
       const val = parseInt(args[1] || '42', 10);
+      if (Number.isNaN(val)) {
+        io.err('Usage: archlab num <val>\n');
+        return 1;
+      }
       const rep = formatInteger(val, 8);
       const orOverflow = (part, text) => (part.inRange ? text : t('numbers.overflow'));
       io.out(
         `${t('cli.integer', { value: String(val) })}\n` +
-          `  Hex: ${rep.hex}\n` +
-          `  ${t('numbers.twosComp')}: ${rep.twosComplement.binary}\n` +
+          `  Hex: ${rep.hex ?? t('numbers.overflow')}\n` +
+          `  ${t('numbers.twosComp')}: ${orOverflow(rep.twosComplement, rep.twosComplement.binary)}\n` +
           `  ${t('numbers.signMag')}: ${orOverflow(rep.signMagnitude, rep.signMagnitude.binary)}\n` +
           `  ${t('numbers.onesComp')}: ${orOverflow(rep.onesComplement, rep.onesComplement.binary)}\n` +
           `  ${t('numbers.unsigned')}: ${orOverflow(rep.unsigned, rep.unsigned.value)}\n`,
@@ -588,7 +596,7 @@ export const terminal = {
       io.out(
         `${t('cli.ieee', { value: String(val) })}\n` +
           `  ${t('numbers.sign')}: ${ieee.signBit}\n` +
-          `  ${t('numbers.exponent')}: ${ieee.expBits} (${parseInt(ieee.expBits, 2)} → ${ieee.expVal})\n` +
+          `  ${t('numbers.exponent')}: ${ieee.expBits} (${parseInt(ieee.expBits, 2)} → ${ieee.expVal ?? '–'})\n` +
           `  ${t('numbers.mantissa')}: ${ieee.mantissaBits}\n` +
           `  ${t('numbers.formula')}: ${ieee.formula.replace('fraction', t('numbers.fraction'))}\n`,
       );

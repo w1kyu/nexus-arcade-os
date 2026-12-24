@@ -21,7 +21,8 @@ export function formatInteger(num, bits = 8) {
     twosCompVal = (1n << BigInt(bits)) + twosCompVal;
   }
   twosCompVal = twosCompVal & maxUnsigned;
-  const twosCompBin = twosCompVal.toString(2).padStart(bits, '0');
+  const twosCompInRange = n >= minSigned && n <= maxSigned;
+  const twosCompBin = twosCompInRange ? twosCompVal.toString(2).padStart(bits, '0') : 'Overflow';
 
   // 2. Unsigned
   const unsignedVal = n >= 0n && n <= maxUnsigned ? n : null;
@@ -53,15 +54,18 @@ export function formatInteger(num, bits = 8) {
   return {
     bits,
     input: n.toString(),
+    // The bit pattern of a signed or unsigned value; null when the number does not fit at all.
     hex:
-      '0x' +
-      twosCompVal
-        .toString(16)
-        .toUpperCase()
-        .padStart(Math.ceil(bits / 4), '0'),
+      n >= minSigned && n <= maxUnsigned
+        ? '0x' +
+          twosCompVal
+            .toString(16)
+            .toUpperCase()
+            .padStart(Math.ceil(bits / 4), '0')
+        : null,
     twosComplement: {
       binary: twosCompBin,
-      inRange: n >= minSigned && n <= maxSigned,
+      inRange: twosCompInRange,
       min: minSigned.toString(),
       max: maxSigned.toString(),
     },
@@ -205,104 +209,57 @@ export const IEEE_SPECS = {
  */
 export function encodeIEEE754(val, precision = 'single') {
   const spec = IEEE_SPECS[precision] || IEEE_SPECS.single;
+  const bits = floatBits(val, precision);
+  const signBit = bits[0];
+  const expBits = bits.slice(1, 1 + spec.expBits);
+  const mantissaBits = bits.slice(1 + spec.expBits);
+  const eNum = parseInt(expBits, 2);
+  const sign = signBit === '1' ? '-' : '+';
 
-  // Handle special cases
-  const isNaN = Number.isNaN(val);
-  const isInfinity = !Number.isFinite(val);
-  const isNegative = Object.is(val, -0) || val < 0;
-  const signBit = isNegative ? '1' : '0';
-
-  if (isNaN) {
-    return {
-      precision,
-      value: val,
-      signBit: '0',
-      expBits: '1'.repeat(spec.expBits),
-      mantissaBits: '1' + '0'.repeat(spec.mantissaBits - 1),
-      type: 'NaN',
-      formula: 'NaN',
-    };
+  // The type belongs to the stored bits: 1e40 is Infinity in single precision, and 1e-50 is 0.
+  let type = 'Normal';
+  /** @type {number | undefined} */
+  let expVal = eNum - spec.bias;
+  let formula = `(-1)^${signBit} × 2^(${eNum} - ${spec.bias}) × (1 + fraction)`;
+  if (!expBits.includes('0')) {
+    type = mantissaBits.includes('1') ? 'NaN' : `${sign}Infinity`;
+    formula = type;
+    expVal = undefined;
+  } else if (eNum === 0 && !mantissaBits.includes('1')) {
+    type = `${sign}0`;
+    formula = '(-1)^s × 0 = 0';
+    expVal = undefined;
+  } else if (eNum === 0) {
+    type = 'Subnormal';
+    expVal = 1 - spec.bias;
+    formula = `(-1)^${signBit} × 2^(1 - ${spec.bias}) × (0 + fraction)`;
   }
+  return { precision, value: val, signBit, expBits, mantissaBits, type, expVal, formula };
+}
 
-  if (isInfinity) {
-    return {
-      precision,
-      value: val,
-      signBit,
-      expBits: '1'.repeat(spec.expBits),
-      mantissaBits: '0'.repeat(spec.mantissaBits),
-      type: isNegative ? '-Infinity' : '+Infinity',
-      formula: `${isNegative ? '-' : '+'}Infinity`,
-    };
+/**
+ * The stored bits of a number: sign, exponent, mantissa.
+ * @param {number} val
+ * @param {'half' | 'single' | 'double'} precision
+ */
+function floatBits(val, precision) {
+  const view = new DataView(new ArrayBuffer(8));
+  if (precision === 'single') {
+    view.setFloat32(0, val);
+    return view.getUint32(0).toString(2).padStart(32, '0');
   }
+  view.setFloat64(0, val);
+  const double = view.getBigUint64(0).toString(2).padStart(64, '0');
+  if (precision === 'double') return double;
+  if (Number.isNaN(val)) return '0111111000000000';
 
-  if (val === 0) {
-    return {
-      precision,
-      value: val,
-      signBit,
-      expBits: '0'.repeat(spec.expBits),
-      mantissaBits: '0'.repeat(spec.mantissaBits),
-      type: isNegative ? '-0' : '+0',
-      formula: '(-1)^s × 0 = 0',
-    };
-  }
-
-  // Decompose via DataView buffer
-  const buffer = new ArrayBuffer(8);
-  const view = new DataView(buffer);
-  view.setFloat64(0, val, false);
-
-  // Read 64-bit double binary representation
-  let bitStr = '';
-  for (let i = 0; i < 8; i++) {
-    bitStr += view.getUint8(i).toString(2).padStart(8, '0');
-  }
-
-  if (precision === 'double') {
-    const s = bitStr[0];
-    const e = bitStr.slice(1, 12);
-    const m = bitStr.slice(12);
-    const expVal = parseInt(e, 2) - spec.bias;
-    return {
-      precision,
-      value: val,
-      signBit: s,
-      expBits: e,
-      mantissaBits: m,
-      type: 'Normal',
-      expVal,
-      formula: `(-1)^${s} × 2^(${parseInt(e, 2)} - ${spec.bias}) × (1 + fraction)`,
-    };
-  }
-
-  // For single precision, use setFloat32
-  const buf32 = new ArrayBuffer(4);
-  const view32 = new DataView(buf32);
-  view32.setFloat32(0, val, false);
-  let bitStr32 = '';
-  for (let i = 0; i < 4; i++) {
-    bitStr32 += view32.getUint8(i).toString(2).padStart(8, '0');
-  }
-
-  const s32 = bitStr32[0];
-  const e32 = bitStr32.slice(1, 9);
-  const m32 = bitStr32.slice(9);
-  const eNum = parseInt(e32, 2);
-  const isSubnormal = eNum === 0;
-
-  return {
-    precision,
-    value: val,
-    signBit: s32,
-    expBits: e32,
-    mantissaBits: m32,
-    type: isSubnormal ? 'Subnormal' : 'Normal',
-    expVal: isSubnormal ? 1 - spec.bias : eNum - spec.bias,
-    formula: isSubnormal
-      ? `(-1)^${s32} × 2^(1 - ${spec.bias}) × (0 + fraction)`
-      : `(-1)^${s32} × 2^(${eNum} - ${spec.bias}) × (1 + fraction)`,
-  };
+  // Half precision: count in steps of the last mantissa bit; a tie goes to the even neighbor.
+  const exp = Math.max(parseInt(double.slice(1, 12), 2) - 1023, -14);
+  const scaled = Math.abs(val) / 2 ** (exp - 10);
+  const floor = Math.floor(scaled);
+  const roundUp = scaled - floor > 0.5 || (scaled - floor === 0.5 && floor % 2 === 1);
+  const code = Math.min((exp + 14) * 1024 + floor + (roundUp ? 1 : 0), 31 * 1024); // the highest is Infinity
+  return double[0] + code.toString(2).padStart(15, '0');
 }
 
 /**

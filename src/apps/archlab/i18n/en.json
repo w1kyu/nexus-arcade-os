@@ -55,6 +55,7 @@
     "stage": "Cycle Stage",
     "cycles": "Cycles",
     "empty": "empty",
+    "badLine": "Line {line} is not a valid instruction or does not fit into the memory: {text}",
     "code": "Assembly Code (Nexus-8)"
   },
   "controls": {

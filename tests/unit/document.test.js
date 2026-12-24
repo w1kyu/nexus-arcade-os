@@ -1,8 +1,11 @@
 import { expect, it, vi } from 'vitest';
 import { followFile } from '../../src/ui/document.js';
 
-/** A document window whose file changes: `slow` is the text that takes until `finish()` to open. */
-function open(slow) {
+/**
+ * A document window whose file changes: `slow` is the text that takes until `finish()` to open; with `slides`
+ * the reload goes on after the path is set.
+ */
+function open(slow, slides = false) {
   let disk = 'one';
   let path = '/a.txt';
   let changed;
@@ -30,6 +33,8 @@ function open(slow) {
             shown.push(text);
             path = from; // as the apps do
           })
+          .then(() => slides && new Promise((r) => setTimeout(r, 60)))
+          .then(() => true)
           .catch(() => false),
     },
   );
@@ -37,8 +42,9 @@ function open(slow) {
     disk = text;
     return changed({ type: 'modified', path: '/a.txt' });
   };
-  const move = (to) => changed({ type: 'moved', path: to, oldPath: path });
-  return { shown, removed, write, move, finish, path: () => path };
+  const move = (to, oldPath = path) => changed({ type: 'moved', path: to, oldPath });
+  const remove = () => changed({ type: 'deleted', path });
+  return { shown, removed, write, move, remove, finish, path: () => path };
 }
 
 it.each([
@@ -66,4 +72,32 @@ it('shows the newest version also when the file moves during a slow reload', asy
   await Promise.all([first, second]);
   expect(shown.at(-1)).toBe('three');
   expect(path()).toBe('/b.txt');
+});
+
+it.each([
+  ['deleted', ['/a.txt']],
+  ['moved twice and deleted', ['/b.txt', '/c.txt']],
+])('a file that is %s during a slow reload counts as unsaved', async (_name, places) => {
+  const { removed, write, move, remove, finish, path } = open('two');
+  const reload = write('two');
+  await new Promise((r) => setTimeout(r, 20));
+  for (const place of places) if (place !== path()) move(place);
+  remove();
+  removed.mockClear(); // the end of a reload makes the document a saved one
+  finish();
+  await reload;
+  expect(path()).toBe(places.at(-1));
+  expect(removed).toHaveBeenCalled();
+});
+
+it('follows a second move after the app has set the old path again', async () => {
+  const { shown, write, move, finish, path } = open('two', true);
+  const reload = write('two');
+  await new Promise((r) => setTimeout(r, 20));
+  move('/b.txt');
+  finish();
+  await vi.waitFor(() => expect(shown).toContain('two'), { interval: 1 });
+  move('/c.txt', '/b.txt');
+  await reload;
+  expect(path()).toBe('/c.txt');
 });

@@ -1339,7 +1339,7 @@ export async function mount(container, ctx, args) {
     /** The content of an item without the lists in it. */
     const ownNodes = (/** @type {Element} */ item) =>
       [...item.childNodes].filter((node) => !(node instanceof Element && node.matches('ul,ol')));
-    const items = selected('li').filter((item) =>
+    const items = selected(':is(ul,ol) > li').filter((item) =>
       range.collapsed
         ? item === caretItem
         : ownNodes(item).some(
@@ -1349,6 +1349,8 @@ export async function mount(container, ctx, args) {
     // Before the selection is held: a checkbox at its start would be gone afterwards.
     for (const node of items.flatMap(ownNodes))
       if (node instanceof Element) (node.matches('input') ? node : node.querySelector('input'))?.remove();
+    for (const item of items)
+      if (ownNodes(item).every((node) => node instanceof Text && !node.data.trim())) item.prepend(h('br', {})); // else no line is left
     const restore = holdSelection();
     for (const el of [...selected('p,h1,h2,h3,h4,h5,h6'), ...items]) el.removeAttribute('style');
     for (const heading of headings) heading.replaceWith(h('p', {}, ...heading.childNodes));

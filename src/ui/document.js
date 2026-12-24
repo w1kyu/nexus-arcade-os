@@ -61,13 +61,13 @@ export function followFile(ctx, doc) {
   let changes = 0;
   /** The reloads run one after the other: a slow one must not end after a newer one. @type {Promise<unknown>} */
   let reloading = Promise.resolve();
-  /** Where the file went during a reload, which still ends with the old path. */
-  let movedTo = '';
+  /** The file during a reload, which ends with the old path as a saved document. @type {{ path: string, gone: boolean } | null} */
+  let during = null;
 
   ctx.fs.watch(
     '/',
     async (/** @type {any} */ change) => {
-      const path = doc.path();
+      const path = during?.path ?? doc.path();
       const from = change.oldPath ?? change.path;
       if (!path || (path !== from && !path.startsWith(`${from}/`))) return;
       if (change.type === 'moved') {
@@ -75,9 +75,10 @@ export function followFile(ctx, doc) {
         const mark = known.get(path);
         if (mark) known.set(to, mark);
         doc.moved(to);
-        movedTo = to;
+        if (during) during.path = to;
       } else if (change.type === 'trashed' || change.type === 'deleted') {
         doc.removed();
+        if (during) during.gone = true;
       } else if (change.type === 'modified' && path === from && !doc.isDirty()) {
         const change = ++changes;
         const reload = reloading.then(async () => {
@@ -85,12 +86,17 @@ export function followFile(ctx, doc) {
           if (!path || change !== changes) return; // the newer change reloads
           const mark = await readBlob(path).then(markOf, () => null);
           if (!mark || mark === known.get(path) || path !== doc.path() || doc.isDirty()) return;
-          movedTo = '';
-          if ((await doc.reload(path)) === false && change === changes) doc.removed();
-          if (movedTo) {
-            known.set(movedTo, /** @type {string} */ (known.get(path)));
-            doc.moved(movedTo);
+          const now = (during = { path, gone: false });
+          try {
+            if ((await doc.reload(path)) === false && change === changes) now.gone = true;
+          } finally {
+            during = null;
           }
+          if (now.path !== path) {
+            known.set(now.path, /** @type {string} */ (known.get(path)));
+            doc.moved(now.path);
+          }
+          if (now.gone) doc.removed();
         });
         reloading = reload.catch(() => {});
         await reload;

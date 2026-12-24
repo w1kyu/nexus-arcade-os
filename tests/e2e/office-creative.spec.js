@@ -536,6 +536,13 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await select('li', 'li:last-child');
       await clear();
       expect(await getHtml()).toBe('<p>milk</p><p><br></p>');
+      await put(`<ul class="checklist"><li>${box}</li></ul>`, 'li');
+      await clear();
+      expect(await getHtml()).toBe('<p><br></p>');
+      // An item without a list, from a file: nothing may leave the page.
+      await put('<p>a</p><li>one</li><p>keep me</p>', 'li');
+      await clear();
+      expect(await getHtml()).toBe('<p>a</p><li>one</li><p>keep me</p>');
       // Select all can start before the checkbox.
       await put(`<ul class="checklist"><li>${box}milk</li><li>${box}tea</li></ul>`, 'li');
       await text.evaluate((el) => getSelection()?.setBaseAndExtent(el, 0, el, 1));

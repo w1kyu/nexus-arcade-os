@@ -26,12 +26,13 @@ async function open(/** @type {Page} */ page, /** @type {string} */ folder, lang
   await page.locator('.nx-palette-list').getByRole('option', { name: name[lang] }).first().click();
   const win = page.locator(`.nx-windows .nx-window[data-app="${id}"]`);
   await expect(win.locator('.nx-window-body > *').first()).toBeVisible();
+  // A window grows while it opens: a place measured then is wrong.
+  await win.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   return win;
 }
 
 /** Makes the window as small as it goes. */
 async function shrink(/** @type {Page} */ page, /** @type {Locator} */ win) {
-  await win.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const box = /** @type {{ x: number, y: number, width: number, height: number }} */ (await win.boundingBox());
   // By the left corner: a message can lie on the right one.
   await page.mouse.move(box.x + 2, box.y + box.height - 2);
@@ -94,6 +95,7 @@ test('a list in a toolbar is as wide as its texts, not as the window', async ({ 
   await start(page);
   for (const folder of ['automata', 'turing', 'sorting', 'tasks', 'timetable']) {
     const win = await open(page, folder);
+    await expect(win.locator('select').first()).toBeAttached();
     const widths = await win.locator('select').evaluateAll((all) => all.map((s) => s.getBoundingClientRect().width));
     expect(Math.max(...widths), folder).toBeGreaterThan(0);
     expect(Math.max(...widths), folder).toBeLessThan(330);

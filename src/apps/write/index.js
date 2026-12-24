@@ -259,7 +259,11 @@ export async function mount(container, ctx, args) {
     h('option', { value: 'h3' }, t('toolbar.h3', 'Heading 3')),
   );
 
-  styleSelect.onchange = () => exec('formatBlock', `<${styleSelect.value}>`);
+  styleSelect.onchange = () => {
+    const isInQuote = blockAt('h1,h2,h3,h4,h5,h6,blockquote,pre')?.matches('blockquote');
+    if (isInQuote && styleSelect.value === 'p') setQuote(true);
+    else exec('formatBlock', `<${styleSelect.value}>`);
+  };
 
   const textColorInput = h('input', {
     'aria-label': t('toolbar.textColor'),
@@ -575,7 +579,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.blockquote', 'Quote'),
-          onclick: () => exec('formatBlock', '<blockquote>'),
+          onclick: () => setQuote(),
         },
         icon('quote'),
       ),
@@ -930,6 +934,11 @@ export async function mount(container, ctx, args) {
       onContentChange();
       return true;
     }
+    const quoted = blockAt('blockquote > p');
+    if (quoted && range?.collapsed && isEmpty(quoted)) {
+      setQuote(true); // Enter in an empty paragraph ends the quote
+      return true;
+    }
     const item = blockAt('ul.checklist > li');
     if (!item || item.textContent?.trim() || item.querySelector('img') || !range?.collapsed) return false;
     saveHistoryState(); // Enter in an empty item ends the list
@@ -1074,6 +1083,32 @@ export async function mount(container, ctx, args) {
   }
 
   /**
+   * Puts the loose text between blocks into paragraphs.
+   * @param {Node[]} nodes
+   * @param {Element} [paragraph] is copied for each one
+   * @param {boolean} [isLines] a line break starts a new paragraph
+   */
+  function wrapText(nodes, paragraph = h('p'), isLines = false) {
+    /** @type {Element | null} */
+    let line = null;
+    for (const node of nodes) {
+      const isBreak = isLines && node.nodeName === 'BR';
+      if (node instanceof Element && node.matches(BLOCK_TAGS)) line = null;
+      else if (isBreak && line) {
+        line = null;
+        node.parentNode?.removeChild(node);
+      } else if (line || node.nodeName === 'BR' || node.textContent?.trim()) {
+        if (!line) {
+          line = /** @type {Element} */ (paragraph.cloneNode(false));
+          node.parentNode?.insertBefore(line, node);
+        }
+        line.append(node);
+        if (isBreak) line = null;
+      }
+    }
+  }
+
+  /**
    * Chrome and Safari put a list into the paragraph it was made from, which no HTML file can hold: it would come
    * back with empty lines. All browsers leave loose text when they take a list away: it becomes paragraphs again.
    * @param {Set<Node>} before the children of the page before the command
@@ -1081,34 +1116,15 @@ export async function mount(container, ctx, args) {
   function tidyLists(before) {
     const selection = /** @type {Selection} */ (window.getSelection());
     const caret = selection.focusNode?.childNodes[selection.focusOffset]; // an empty line: a <br> or an item
-    const wrap = (/** @type {Node[]} */ nodes, /** @type {Element} */ paragraph, /** @type {boolean} */ isLines) => {
-      /** @type {Element | null} */
-      let line = null;
-      for (const node of nodes) {
-        const isBreak = isLines && node.nodeName === 'BR';
-        if (node instanceof Element && node.matches(BLOCK_TAGS)) line = null;
-        else if (isBreak && line) {
-          line = null;
-          node.parentNode?.removeChild(node);
-        } else if (line || node.nodeName === 'BR' || node.textContent?.trim()) {
-          if (!line) {
-            line = /** @type {Element} */ (paragraph.cloneNode(false));
-            node.parentNode?.insertBefore(line, node);
-          }
-          line.append(node);
-          if (isBreak) line = null;
-        }
-      }
-    };
     for (const paragraph of pageEl.querySelectorAll('p:has(> ul, > ol)')) {
       const nodes = [...paragraph.childNodes];
       const style = paragraph.getAttribute('style');
       if (style)
         for (const list of paragraph.querySelectorAll(':scope > ul, :scope > ol')) list.setAttribute('style', style);
       paragraph.replaceWith(...nodes);
-      wrap(nodes, paragraph, false);
+      wrapText(nodes, paragraph);
     }
-    wrap(
+    wrapText(
       [...pageEl.childNodes].filter((node) => !before.has(node)),
       h('p'),
       true,
@@ -1118,6 +1134,87 @@ export async function mount(container, ctx, args) {
     if (caret.nodeName === 'BR')
       selection.collapse(caret.parentNode, Array.prototype.indexOf.call(caret.parentNode?.childNodes, caret));
     else selection.collapse(caret, 0);
+  }
+
+  /** Returns a function that selects the same text again after its blocks have moved. */
+  function holdSelection() {
+    const selection = /** @type {Selection} */ (window.getSelection());
+    const range = selection.getRangeAt(0);
+    /** The text or line break at one end of the selection. @returns {() => [Node, number]} */
+    const hold = (/** @type {Node} */ node, /** @type {number} */ offset, isEnd = false) => {
+      if (node instanceof Text) return () => [node, offset];
+      const isAfter = offset > 0 && (isEnd || offset === node.childNodes.length);
+      let leaf = node.childNodes[isAfter ? offset - 1 : offset];
+      if (!leaf) return () => [node, 0];
+      for (let next = leaf; next; next = /** @type {ChildNode} */ (isAfter ? leaf.lastChild : leaf.firstChild))
+        leaf = next;
+      if (leaf instanceof Text) return () => [leaf, isAfter ? /** @type {Text} */ (leaf).length : 0];
+      return () => {
+        const parent = leaf.parentNode ?? pageEl;
+        return [parent, Array.prototype.indexOf.call(parent.childNodes, leaf) + (isAfter ? 1 : 0)];
+      };
+    };
+    const start = hold(range.startContainer, range.startOffset);
+    const end = range.collapsed ? start : hold(range.endContainer, range.endOffset, true);
+    return () => {
+      const [from, to] = [start(), end()];
+      if (pageEl.contains(from[0]) && pageEl.contains(to[0])) selection.setBaseAndExtent(...from, ...to);
+    };
+  }
+
+  /** @param {Range} range @param {Node} node */
+  function isSelected(range, node) {
+    if (!range.intersectsNode(node)) return false;
+    if (range.collapsed || !node.contains(range.endContainer) || node.contains(range.startContainer)) return true;
+    // A triple click also selects the start of the next block.
+    const part = range.cloneRange();
+    part.setStart(node, 0);
+    return !!part.toString().trim() || !node.textContent?.trim();
+  }
+
+  /**
+   * Puts the selected blocks into one quote, or takes them out of it. The browsers make one paragraph of all
+   * the selected ones, and cannot end a quote that has paragraphs, as those from Markdown files.
+   * @param {boolean} [isEnding] never makes a quote
+   */
+  function setQuote(isEnding = false) {
+    const selection = /** @type {Selection} */ (window.getSelection());
+    if (!pageEl.contains(selection.focusNode)) pageEl.focus();
+    saveHistoryState();
+    const around = selection.getRangeAt(0).commonAncestorContainer;
+    const el = /** @type {Element} */ (around instanceof Element ? around : around.parentElement);
+    const quote = el.closest('blockquote');
+    const parent = quote ?? /** @type {Element} */ (el.closest('td,th,div')); // the page is a div too
+    const restore = holdSelection();
+    wrapText([...parent.childNodes]);
+    if (!parent.childElementCount) parent.append(h('p', {}, h('br')));
+    restore();
+    const range = selection.getRangeAt(0);
+    let blocks = [...parent.children].filter((block) => isSelected(range, block));
+    if (!blocks.length) blocks = [parent.children[Math.min(range.startOffset, parent.childElementCount - 1)]];
+    const quotes = blocks.filter((block) => block.matches('blockquote'));
+    const isLeaving = isEnding || !!quote || quotes.length === blocks.length;
+    for (const inner of quotes) wrapText([...inner.childNodes]);
+    if (quote) {
+      const rest = /** @type {Element} */ (quote.cloneNode(false));
+      rest.removeAttribute('id');
+      while (blocks[blocks.length - 1].nextSibling)
+        rest.append(/** @type {Node} */ (blocks[blocks.length - 1].nextSibling));
+      quote.after(...blocks);
+      if (rest.childElementCount) blocks[blocks.length - 1].after(rest);
+      if (!quote.childElementCount) quote.remove();
+    } else {
+      if (!isLeaving) {
+        const box = h('blockquote');
+        blocks[0].before(box);
+        box.append(...blocks);
+      }
+      for (const inner of quotes) inner.replaceWith(...inner.childNodes);
+    }
+    pageEl.focus({ preventScroll: true });
+    restore();
+    if (selection.focusNode === parent) selection.collapse(blocks[0], 0); // an empty page
+    onContentChange();
   }
 
   // ─── Outline Implementation ─────────────────────────────────────────────

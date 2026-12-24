@@ -459,6 +459,51 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       expect(await getHtml()).toMatch(/<hr><p><br><\/p><ul><li>b<\/li><\/ul>$/);
     });
 
+    test('a quote keeps its paragraphs and can be ended', async ({ page }) => {
+      const three = '<p>one</p><p>two</p><p>three</p>';
+      const { text, put, select, getHtml, button, type } = await openWrite(page, three);
+      await select('p', 'p:nth-child(2)');
+      await button('Quote').click();
+      expect(await getHtml()).toBe('<blockquote><p>one</p><p>two</p></blockquote><p>three</p>');
+      expect(await page.evaluate(() => getSelection()?.toString().replace(/\n+/g, ' '))).toBe('one two');
+      await button('Undo').click();
+      expect(await getHtml()).toBe(three);
+      await text.locator('p').first().click({ clickCount: 3 });
+      await button('Quote').click();
+      expect(await getHtml()).toBe('<blockquote><p>one</p></blockquote><p>two</p><p>three</p>');
+      await pressMod(page, 'a');
+      await button('Quote').click();
+      expect(await getHtml()).toBe(`<blockquote>${three}</blockquote>`);
+      await button('Quote').click();
+      expect(await getHtml()).toBe(three);
+
+      // As a Markdown file gives it.
+      const quote = '<blockquote>\n<p>one</p>\n<p>two</p>\n<p>three</p>\n</blockquote>';
+      await put(quote, 'p:nth-child(2)');
+      await button('Quote').click();
+      expect(await getHtml()).toBe(
+        '<blockquote><p>one</p></blockquote><p>two</p><blockquote><p>three</p></blockquote>',
+      );
+      await type('X');
+      await expect(text.locator('p').nth(1)).toHaveText('twoX');
+      await put(quote, 'p:nth-child(3)');
+      await button('Heading').selectOption('p');
+      expect(await getHtml()).toBe('<blockquote><p>one</p><p>two</p></blockquote><p>three</p>');
+      await put(quote, 'p:nth-child(3)');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await type('end');
+      expect(await getHtml()).toBe(`<blockquote>${three}</blockquote><p>end</p>`);
+
+      await put('');
+      await button('Quote').click();
+      await type('new');
+      expect(await getHtml()).toBe('<blockquote><p>new</p></blockquote>');
+      await put('<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table>', 'td');
+      await button('Quote').click();
+      expect(await getHtml()).toContain('<td><blockquote><p>a</p></blockquote></td><td>b</td>');
+    });
+
     test('a new table keeps to its limits', async ({ page }) => {
       const { text, button } = await openWrite(page);
       await button('Insert Table').click();

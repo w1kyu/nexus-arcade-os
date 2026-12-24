@@ -42,7 +42,7 @@ test('Voice Recorder keeps a recording over a reload, and a normal one knows its
   await page.waitForTimeout(3000);
   await page.getByTitle('Stop', { exact: true }).click();
   await expect(items).toHaveCount(2);
-  await page.evaluate(() => /** @type {any} */ ((window).lengths = []));
+  await page.evaluate(() => /** @type {any} */ (window.lengths = []));
   await items.first().click();
   await expect.poll(() => page.evaluate(() => /** @type {any} */ (window).lengths[0])).toBeGreaterThan(2);
   expect(await page.evaluate(() => /** @type {any} */ (window).lengths[0])).toBeLessThan(5);

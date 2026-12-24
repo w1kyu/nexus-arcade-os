@@ -27,6 +27,7 @@
     "target": "Ziel",
     "box": "Kiste",
     "player": "Spieler",
+    "cell": "Zeile {row}, Spalte {column}: {content}",
     "solvable": "Lösbare Lösung gefunden!",
     "unsolvable": "Keine Lösung gefunden oder Suchlimit überschritten",
     "incomplete": "Ein Level braucht einen Spieler, eine Kiste und für jede Kiste ein Ziel"

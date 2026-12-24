@@ -49,6 +49,7 @@
     "level": "Level {level}",
     "levelLives": "Level {level} — Lives: {lives}",
     "whatNumber": "What was the number?",
+    "cell": "Row {row}, column {column}",
     "submit": "Submit",
     "press": {
       "left": "Press Arrow Key: LEFT",

@@ -70,6 +70,16 @@ it('Pixel Runner shows the result of a level once', async () => {
   expect(document.querySelectorAll('[data-result]')).toHaveLength(1);
 });
 
+it('Pixel Runner tells which tile the editor draws', async () => {
+  await system.lifecycle.launch('nexus.runner');
+  buttons('Level Editor')[0].click();
+  const pressed = () => [...document.querySelectorAll('.nx-runner-tile[aria-pressed="true"]')];
+  const eraser = [...document.querySelectorAll('.nx-runner-tile')].at(-1);
+  expect(pressed()).not.toEqual([eraser]);
+  eraser.click();
+  expect(pressed()).toEqual([eraser]);
+});
+
 it('Grid Defense shows the credits and allows the next wave when a wave ends without a loss', async () => {
   let ended = false;
   grid.step = (state) => {
@@ -174,6 +184,19 @@ describe('Block Pusher', () => {
     draw('Goal', 11);
     button('export').click();
     expect(exported().split('\n').slice(0, 3)).toEqual(['########', '#@$.   #', '#      #']);
+  });
+
+  it('names the cells of the editor, shows the chosen tool and keeps the focus', async () => {
+    await system.lifecycle.launch('nexus.sokoban');
+    button('editor').click();
+    const cell = () => /** @type {HTMLElement} */ (document.querySelectorAll('[data-testid="sk-grid"] > button')[10]);
+    expect(cell().getAttribute('aria-label')).toBe('Row 2, column 3: Floor');
+    buttons('Box')[0].click();
+    expect(['Wall', 'Box'].map((name) => buttons(name)[0].getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    cell().focus();
+    cell().click();
+    expect(document.activeElement).toBe(cell());
+    expect(cell().getAttribute('aria-label')).toBe('Row 2, column 3: Box');
   });
 
   it('exports a played level with its player and boxes', async () => {

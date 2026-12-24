@@ -132,8 +132,7 @@ export async function mount(container, ctx) {
           'aria-pressed': String(opt.tile === selectedEditorTile),
           onclick: () => {
             selectedEditorTile = opt.tile;
-            editorTileButtons.forEach((b) => b.classList.remove('selected'));
-            btn.classList.add('selected');
+            editorTileButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
           },
         },
         opt.label,

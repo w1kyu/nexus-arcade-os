@@ -113,6 +113,11 @@ export async function mount(container, ctx) {
     { id: PLAYER, label: t('editor.player') },
   ];
 
+  const contentName = (/** @type {string} */ ch) =>
+    ch === BOX_ON_TARGET || ch === PLAYER_ON_TARGET
+      ? `${t(ch === BOX_ON_TARGET ? 'editor.box' : 'editor.player')}, ${t('editor.target')}`
+      : tools.find(({ id }) => id === ch)?.label;
+
   /** @type {Record<string, HTMLButtonElement>} */
   const toolBtns = {};
   tools.forEach(({ id, label }) => {
@@ -125,8 +130,7 @@ export async function mount(container, ctx) {
           'aria-pressed': String(editorTool === id),
           onclick: () => {
             editorTool = id;
-            Object.values(toolBtns).forEach((b) => b.classList.remove('active'));
-            btn.classList.add('active');
+            Object.values(toolBtns).forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
           },
         },
         label,
@@ -370,6 +374,7 @@ export async function mount(container, ctx) {
           const cell = h('button', {
             type: 'button',
             class: `nx-sk-cell ${ch === WALL ? 'wall' : 'floor'}`,
+            'aria-label': t('editor.cell', { row: r + 1, column: c + 1, content: contentName(ch) }),
             onclick: () => {
               if (editorTool === PLAYER) {
                 // A level has one player: the old one leaves
@@ -379,6 +384,7 @@ export async function mount(container, ctx) {
               }
               editorGrid[r][c] = editorTool;
               renderGrid();
+              /** @type {HTMLElement} */ (gridEl.children[r * editorWidth + c]).focus();
             },
           });
           if (ch === TARGET || ch === PLAYER_ON_TARGET) cell.classList.add('target');

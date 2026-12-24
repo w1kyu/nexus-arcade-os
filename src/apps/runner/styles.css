@@ -78,13 +78,13 @@
   white-space: nowrap;
 }
 
-.nx-runner-tile.selected {
+.nx-runner-tile[aria-pressed='true'] {
   background: var(--accent);
 
   color: var(--accent-contrast);
   border-color: var(--accent);
 }
 
-.nx-runner-tile:hover:not(.selected) {
+.nx-runner-tile:hover:not([aria-pressed='true']) {
   background: var(--surface-3);
 }

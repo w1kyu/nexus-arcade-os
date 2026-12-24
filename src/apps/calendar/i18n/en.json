@@ -79,5 +79,6 @@
   },
   "removeReminder": "Remove",
   "untitledEvent": "Untitled",
-  "remMin": "{m} min"
+  "remMin": "{m} min",
+  "recordGone": "Not saved: this entry was deleted in the meantime."
 }

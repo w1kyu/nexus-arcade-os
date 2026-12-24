@@ -79,5 +79,6 @@
   },
   "removeReminder": "Erinnerung entfernen",
   "untitledEvent": "Ohne Titel",
-  "remMin": "{m} Min."
+  "remMin": "{m} Min.",
+  "recordGone": "Nicht gespeichert: Dieser Eintrag wurde inzwischen gelöscht."
 }

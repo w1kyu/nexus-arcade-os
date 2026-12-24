@@ -226,6 +226,137 @@ describe('Tasks in two windows', () => {
   });
 });
 
+describe('Calendar in two windows', () => {
+  const day = '2030-05-06'; // a Monday
+  const event = {
+    ...{ id: 'e', calendarId: 'work', title: 'Shift', allDay: false, startDate: day, endDate: day },
+    ...{ startTime: '09:00', endTime: '10:00', location: '', description: '', reminders: [], color: 'cyan' },
+    ...{ recurrence: null, exdates: [], overrides: {}, createdAt: 1, updatedAt: 2 },
+  };
+  const daily = { recurrence: { freq: 'daily', interval: 1, until: '2030-05-10' } };
+  /** @type {any} */
+  let events;
+  /** @type {any} */
+  let calendars;
+  const open = async (more = {}) => {
+    await system.lifecycle.launch('nexus.calendar', { focusDate: day });
+    [events, calendars] = [ctx.storage.collection('events'), ctx.storage.collection('calendars')];
+    await calendars.put({ id: 'work', name: 'Work', color: 'rose', visible: true });
+    await events.put({ ...event, ...more });
+    vi.spyOn(ctx.dialog, 'confirm').mockResolvedValue(true);
+    await find('.nx-cal-source-row', 'Work');
+    return find('.nx-cal-timed-event', 'Shift');
+  };
+  const location = { location: 'Room 5' };
+
+  it('a calendar is hidden in one window and renamed in the other', async () => {
+    await open();
+    const box = (await find('.nx-cal-source-row', 'Work')).querySelector('input');
+    void calendars.update('work', { name: 'Job' });
+    box.click();
+    await settle();
+    expect(await calendars.get('work')).toMatchObject({ name: 'Job', visible: false });
+  });
+
+  it('a drag and a resize save only the times', async () => {
+    const drag = (/** @type {any} */ el) => {
+      el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientY: 0 }));
+      window.dispatchEvent(new MouseEvent('pointermove', { clientY: 48 }));
+    };
+    drag(await open());
+    void events.update('e', location);
+    window.dispatchEvent(new MouseEvent('pointerup'));
+    await settle();
+    expect(await events.get('e')).toMatchObject({ ...location, startTime: '10:00', endTime: '11:00' });
+
+    drag((await find('.nx-cal-timed-event', '10:00')).querySelector('.nx-cal-resize-handle'));
+    void events.update('e', { title: 'Late shift' });
+    window.dispatchEvent(new MouseEvent('pointerup'));
+    await settle();
+    expect(await events.get('e')).toMatchObject({ ...location, title: 'Late shift', endTime: '12:00' });
+  });
+
+  it('a drag does not bring back a deleted event', async () => {
+    const card = await open();
+    const alert = vi.spyOn(ctx.dialog, 'alert').mockResolvedValue(undefined);
+    card.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientY: 0 }));
+    window.dispatchEvent(new MouseEvent('pointermove', { clientY: 48 }));
+    void events.delete('e');
+    window.dispatchEvent(new MouseEvent('pointerup'));
+    await settle();
+    expect(await events.get('e')).toBeUndefined();
+    expect(alert).toHaveBeenCalledOnce();
+    expect(host.querySelector('.nx-cal-body')?.textContent).not.toContain('Shift');
+  });
+
+  /** Opens the form and types a new title. */
+  const edit = async (/** @type {any} */ card, scope = '') => {
+    card.click();
+    const title = await find('.nx-cal-inspector input[aria-label]');
+    title.value = 'Mine';
+    if (scope) (await find('.nx-cal-inspector select', 'All')).value = scope;
+    return find('.nx-cal-inspector button', 'Save');
+  };
+
+  it('the form saves only what was typed', async () => {
+    const save = await edit(await open());
+    void events.update('e', location);
+    save.click();
+    await settle();
+    expect(await events.get('e')).toMatchObject({ ...location, title: 'Mine' });
+  });
+
+  it('the form of a deleted event stays open and saves nothing', async () => {
+    const save = await edit(await open(daily), 'following');
+    vi.spyOn(ctx.dialog, 'alert').mockResolvedValue(undefined);
+    void events.delete('e');
+    save.click();
+    await settle();
+    expect((await events.all()).filter((e) => /Shift|Mine/.test(e.title))).toEqual([]);
+    expect(host.querySelector('.nx-cal-inspector input[aria-label]')).toMatchObject({ value: 'Mine' });
+  });
+
+  it('a series cut in two keeps the changes of the other window in both parts', async () => {
+    await open(daily);
+    const save = await edit((await vi.waitFor(() => host.querySelectorAll('.nx-cal-timed-event')))[2], 'following');
+    void events.update('e', { ...location, exdates: ['2030-05-07', '2030-05-10'] });
+    save.click();
+    await settle();
+    const parts = (await events.all()).filter((e) => /Shift|Mine/.test(e.title));
+    expect(parts.sort((a, b) => a.startDate.localeCompare(b.startDate))).toMatchObject([
+      { ...location, title: 'Shift', startDate: day, recurrence: { until: '2030-05-07' }, exdates: ['2030-05-07'] },
+      { ...location, title: 'Mine', startDate: '2030-05-08', exdates: ['2030-05-10'] },
+    ]);
+  });
+
+  it('one deleted occurrence leaves the rest of the series as it is stored', async () => {
+    const card = await open(daily);
+    card.click();
+    (await find('.nx-cal-inspector select', 'All')).value = 'this';
+    const remove = await find('.nx-cal-inspector button', 'Delete');
+    void events.update('e', { ...location, exdates: ['2030-05-07'] });
+    remove.click();
+    await settle();
+    expect(await events.get('e')).toMatchObject({ ...location, exdates: ['2030-05-07', day] });
+  });
+
+  it('a deleted calendar gives its events to the first one as they are stored now', async () => {
+    await open({ ...daily, overrides: { '2030-05-07': { calendarId: 'work', title: 'Own' } } });
+    const remove = (await find('.nx-cal-source-row', 'Work')).querySelector('[aria-label*="Delete"]');
+    void events.update('e', location);
+    void events.put({ ...event, id: 'new', title: 'Added' });
+    remove.click();
+    await settle();
+    expect(await calendars.get('work')).toBeUndefined();
+    expect(await events.get('e')).toMatchObject({
+      ...location,
+      calendarId: 'personal',
+      overrides: { '2030-05-07': { calendarId: 'personal', title: 'Own' } },
+    });
+    expect(await events.get('new')).toMatchObject({ calendarId: 'personal' });
+  });
+});
+
 describe('Journal in two windows', () => {
   const text = { date: '2030-01-01', title: 'Left', content: 'left behind', mood: 3 };
 

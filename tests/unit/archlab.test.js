@@ -201,7 +201,8 @@ describe('Nexus-8 CPU Engine & Mini-Assembler', () => {
   function run(code) {
     const cpu = new Nexus8Cpu();
     cpu.memory.set(assembleNexus8(code).binary);
-    for (const _step of runCpu(cpu));
+    const steps = runCpu(cpu);
+    while (!steps.next().done);
     return cpu;
   }
 

@@ -222,6 +222,7 @@ describe('Nexus Write Model', () => {
       ['text that looks like a block', '\\# no heading\n\\- no item\n1\\. no number\n\\> no quote\n\\---'],
       ['table alignment and line breaks', '| a | b | c |\n| :--- | :---: | ---: |\n| x<br>y | p\\|q | 1 |'],
       ['quotes with several paragraphs', '> one\n>\n> two\n>\n> - a\n> - b'],
+      ['footnotes that are only an address', 'a[^1] b[^n]\n\n[^1]: https://x.de/p\n[^n]: https://y.de'],
       ['link titles and plain addresses', '[a](https://x.de "Title") and https://y.de/z. ![](p.png)'],
       ['HTML that Markdown has no sign for', 'H<sub>2</sub>O and <kbd>Strg</kbd>'],
       ['bold in italics', '_a **b** and **(c)**._'],

@@ -936,3 +936,69 @@ describe.each([
     expect(mounted.get(appId).saveState().path).toBeNull();
   });
 });
+
+describe('Write', () => {
+  const page = () => /** @type {HTMLElement} */ (document.querySelector('.nx-write-page'));
+  const button = (/** @type {string} */ title) =>
+    /** @type {HTMLElement} */ (document.querySelector(`.nx-write [title="${title}"]`));
+  const save = () => page().dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
+  /** Opens a Markdown file and types into the fields for find and replace. */
+  async function openAndFind(markdown, find, replace) {
+    const path = await openFile('nexus.write', 'a.md', markdown);
+    button('Find & Replace').click();
+    const [findInput, replaceInput] = document.querySelectorAll('.nx-write-find-bar input');
+    /** @type {HTMLInputElement} */ (replaceInput).value = replace;
+    /** @type {HTMLInputElement} */ (findInput).value = find;
+    findInput.dispatchEvent(new Event('input'));
+    return path;
+  }
+
+  it.each([
+    ['at the end of a match', 'see [the page](https://x.de) now', 'see the page', 'read this', 'read this now'],
+    ['with the whole text of the link', 'a [**link**](https://x.de) b', 'link', '', 'a b'],
+    ['that also has other text', 'see [the page](https://x.de) now', 'see the', 'a', 'a[page](https://x.de) now'],
+  ])('leaves no empty link when it replaces a link %s', async (_, markdown, find, replace, expected) => {
+    for (const title of ['Replace', 'Replace All']) {
+      const path = await openAndFind(markdown, find, replace);
+      button(title).click();
+      save();
+      await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe(expected));
+      document.querySelector('.nx-write')?.remove();
+    }
+  });
+
+  it('goes on to the next match when the replaced text is gone', async () => {
+    await openAndFind('**one** two **one** three one', 'one', '');
+    button('Replace').click();
+    expect(document.querySelector('.nx-write-find-bar')?.textContent).toContain('1 of 2');
+    button('Replace').click();
+    button('Replace').click();
+    expect(page().textContent?.trim()).toBe('two  three');
+  });
+
+  it.each([
+    ['[later]: https://x.de\n\ntext', true],
+    ['text\n\n[//]: # (remark)', true],
+    ['> text\n>\n> [later]: https://x.de', true],
+    ['[a][Used  one], [used] and ![p][pic]\n\n[used one]: https://x.de\n[used]: https://y.de\n[pic]: p.png', false],
+    ['```\n[later]: https://x.de\n```', false],
+  ])('asks before it drops a link definition that no link uses: %j', async (markdown, asks) => {
+    const path = await openFile('nexus.write', 'a.md', markdown);
+    dialog.confirm = vi.fn(async () => false);
+    page().append('more');
+    save();
+    if (asks) await vi.waitFor(() => expect(dialog.confirm).toHaveBeenCalledOnce());
+    else await vi.waitFor(async () => expect(await system.vfs.readText(path)).toContain('more'));
+    expect(dialog.confirm).toHaveBeenCalledTimes(asks ? 1 : 0);
+  });
+
+  it('paints no match any more when the find bar is closed', async () => {
+    const painted = new Set();
+    vi.stubGlobal('Highlight', Set);
+    vi.stubGlobal('CSS', { highlights: new Map([['nx-write-find', painted]]) });
+    await openAndFind('one two', 'one', '');
+    expect(painted.size).toBe(1);
+    button('Find & Replace').click();
+    expect(painted.size).toBe(0);
+  });
+});

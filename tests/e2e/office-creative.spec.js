@@ -181,6 +181,16 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     await win.getByTitle('Insert Table').click();
     await dialog.getByRole('button', { name: 'Insert', exact: true }).click();
     await expect(text.locator('table')).toBeVisible();
+    // Undo brings the caret back to its place, although the dialog had the focus.
+    await pressMod(page, 'z');
+    await expect(text.locator('table')).toHaveCount(0);
+    await page.keyboard.type('!');
+    await expect(text).toHaveText('one two one here!');
+    await win.getByTitle('Insert Table').click();
+    await dialog.getByRole('button', { name: 'Insert', exact: true }).click();
+    // Also text that is directly in the page gets the color of a match.
+    const highlight = (/** @type {HTMLElement} */ el) => getComputedStyle(el, '::highlight(nx-write-find)').color;
+    expect(await text.evaluate(highlight)).toBe(await text.locator('p').first().evaluate(highlight));
     await expect(text).toContainText('one two one here');
     expect(errors).toEqual([]);
   });

@@ -17,6 +17,7 @@ import {
   markdownToHtml,
   parseDocument,
   serializeDocument,
+  hasUnusedDefinitions,
   splitFrontMatter,
   TEMPLATES,
 } from './model.js';
@@ -155,7 +156,7 @@ export async function mount(container, ctx, args) {
       const original = (await readUtf8(await fs.readFile(currentPath, { as: 'blob' }))) ?? '';
       const html = `<body>${markdownToHtml(splitFrontMatter(original)[1])}`;
       const body = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
-      isLost = (await sanitizeHtml(body)) !== body;
+      isLost = (await sanitizeHtml(body)) !== body || hasUnusedDefinitions(splitFrontMatter(original)[1]);
     }
     return !isLost || ctx.dialog.confirm(t('dialog.confirmMarkdownLoss'));
   }
@@ -386,9 +387,8 @@ export async function mount(container, ctx, args) {
     isFindOpen = !isFindOpen;
     findBtn.setAttribute('aria-pressed', String(!!isFindOpen));
     findBar.style.display = isFindOpen ? 'flex' : 'none';
-    if (isFindOpen) {
-      findInput.focus();
-    }
+    if (isFindOpen) findInput.focus();
+    else clearFindHighlights();
   };
 
   const spellcheckBtn = h(
@@ -702,12 +702,7 @@ export async function mount(container, ctx, args) {
   replaceAllBtn.onclick = () => replaceAllMatches();
 
   const closeFindBtn = h('button', { class: 'nx-btn is-xs is-ghost', title: t('common.close') }, icon('close'));
-  closeFindBtn.onclick = () => {
-    isFindOpen = false;
-    findBtn.setAttribute('aria-pressed', 'false');
-    findBar.style.display = 'none';
-    clearFindHighlights();
-  };
+  closeFindBtn.onclick = () => findBtn.click();
 
   findInput.oninput = () => updateFindMatches();
   findInput.onkeydown = (e) => {
@@ -1034,8 +1029,8 @@ export async function mount(container, ctx, args) {
     }
     tableHtml += '</tbody></table><p><br></p>';
 
+    restoreCaret(); // first: the history keeps the place of the caret
     saveHistoryState();
-    restoreCaret();
     document.execCommand('insertHTML', false, tableHtml);
     pageEl.focus();
     onContentChange();
@@ -1055,8 +1050,8 @@ export async function mount(container, ctx, args) {
     });
 
     if (ok && urlInput.value.trim()) {
-      saveHistoryState();
       restoreCaret();
+      saveHistoryState();
       document.execCommand('createLink', false, urlInput.value.trim());
       pageEl.focus();
       onContentChange();
@@ -1081,8 +1076,8 @@ export async function mount(container, ctx, args) {
     });
 
     if (ok && urlInput.value.trim()) {
-      saveHistoryState();
       restoreCaret();
+      saveHistoryState();
       document.execCommand('insertImage', false, urlInput.value.trim());
       pageEl.focus();
       onContentChange();
@@ -1109,6 +1104,8 @@ export async function mount(container, ctx, args) {
   }
 
   // ─── Find & Replace Logic ───────────────────────────────────────────────
+  const TEXT_BLOCKS = `${BLOCK_TAGS},td,th,caption`;
+
   /** All places with the text of the find field, in the order of the page. */
   function findMatches() {
     /** @type {Match[]} */
@@ -1133,13 +1130,12 @@ export async function mount(container, ctx, args) {
       }
       pieces = [];
     };
-    const blocks = `${BLOCK_TAGS},td,th,caption`;
-    const blockOf = (/** @type {Node | undefined} */ node) => node?.parentElement?.closest(blocks);
+    const blockOf = (/** @type {Node | undefined} */ node) => node?.parentElement?.closest(TEXT_BLOCKS);
     const walker = document.createTreeWalker(pageEl, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     while (walker.nextNode()) {
       const node = walker.currentNode;
       if (node instanceof Element) {
-        if (node.matches(`${blocks},br,img,input,audio,video`)) searchPieces();
+        if (node.matches(`${TEXT_BLOCKS},br,img,input,audio,video`)) searchPieces();
         continue;
       }
       if (blockOf(node) !== blockOf(pieces[0])) searchPieces();
@@ -1188,6 +1184,13 @@ export async function mount(container, ctx, args) {
   function replaceMatch(match) {
     rangeOf(match).deleteContents();
     match.node.insertData(match.offset, replaceInput.value);
+    // A link without text cannot be seen, but it would be in the file.
+    for (const { parentElement } of [match.node, match.endNode])
+      for (let el = parentElement; el && !el.textContent && !el.firstElementChild && !el.matches(TEXT_BLOCKS);) {
+        const outer = el.parentElement;
+        el.replaceWith(...el.childNodes);
+        el = outer;
+      }
   }
 
   function replaceCurrentMatch() {
@@ -1199,10 +1202,9 @@ export async function mount(container, ctx, args) {
     saveHistoryState();
     replaceMatch(match);
     onContentChange();
-    const end = offset + replaceInput.value.length;
-    const next = findMatches().findIndex((m) =>
-      m.node === node ? m.offset >= end : node.compareDocumentPosition(m.node) & Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    const rest = document.createRange(); // stays in place when the search drops a text that became empty
+    rest.setStart(node, offset + replaceInput.value.length);
+    const next = findMatches().findIndex((m) => rest.comparePoint(m.node, m.offset) >= 0);
     showMatch(Math.max(0, next));
   }
 

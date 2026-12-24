@@ -594,6 +594,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Turing Machine: the status says “Halted” when the machine stops without a rule. Before, it showed `status.halted`.
 - Sheets: a cell keeps every letter you type when it is only partly in view or scrolled away, and when the window or the keyboard of a phone changes the size of the table. Before, only the first letter stayed.
 - Sheets: a .tsv file is always split at the tabs. Before, one with many commas in its first line came into the wrong columns.
+- Write: Replace no longer leaves an empty link behind when it replaces the text of a link. Before, the saved Markdown had a link that nobody could see.
+- Write asks before a save drops link definitions that no link uses, such as `[//]: # (remark)`, from a Markdown file. Before, they were gone without a word.
+- Write: a footnote that is only an address, such as `[^1]: https://…`, stays a footnote. Before, a save made a link of it.
+- Write: the last match is no longer colored after Find is closed with its button or with Ctrl+F, and a match in text without a paragraph is colored too.
+- Write: Undo after a link, picture or table was inserted puts the cursor back to its place. Before, it went to the start.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

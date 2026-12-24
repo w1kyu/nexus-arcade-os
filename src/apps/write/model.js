@@ -1,5 +1,5 @@
 // @ts-check
-import { marked } from 'marked';
+import { Marked } from 'marked';
 import { escapeHtml } from '../../ui/dom.js';
 
 /**
@@ -269,6 +269,31 @@ export function splitFrontMatter(markdown) {
   return head && /^[\w-]+:(\s|$)/.test(head[1]) ? [head[0], markdown.slice(head[0].length)] : ['', markdown];
 }
 
+// "[^1]: https://…" is a footnote, which stays text, and not the address of a link "^1".
+const marked = new Marked({
+  gfm: true,
+  breaks: true,
+  tokenizer: { def: (src) => (/^ {0,3}\[\^/.test(src) ? undefined : false) },
+});
+
+/**
+ * True if the text has link definitions that no link uses, such as "[//]: # (remark)": the page cannot show them.
+ * @param {string} markdown
+ */
+export function hasUnusedDefinitions(markdown) {
+  /** @type {Set<string>} */
+  const defined = new Set();
+  /** @type {Set<string>} */
+  const used = new Set();
+  marked.walkTokens(marked.lexer(markdown), (token) => {
+    if (token.type === 'def') defined.add(token.tag);
+    if (token.type !== 'link' && token.type !== 'image') return;
+    const label = /\[((?:\\.|[^[\]\\])+)\](?:\[\])?$/.exec(token.raw)?.[1]; // [text][label], [label][] or [label]
+    if (label) used.add(label.replace(/\s+/g, ' ').toLowerCase());
+  });
+  return [...defined].some((label) => !used.has(label));
+}
+
 /**
  * Convert Markdown text to HTML.
  * @param {string} markdown
@@ -277,7 +302,7 @@ export function splitFrontMatter(markdown) {
 export function markdownToHtml(markdown) {
   if (!markdown) return '<p><br></p>';
   try {
-    const html = marked.parse(markdown, { gfm: true, breaks: true });
+    const html = marked.parse(markdown);
     // marked makes task boxes read-only; in the page a click ticks them.
     return String(html).replace(/(<input (?:checked="" )?)disabled="" (?=type="checkbox">)/g, '$1');
   } catch {

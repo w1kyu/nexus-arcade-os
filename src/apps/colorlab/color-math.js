@@ -158,27 +158,29 @@ export function parseColor(str) {
   if (!str) return null;
   const s = str.trim().toLowerCase();
 
-  // CSS named
-  if (CSS_NAMED_COLORS[s]) {
-    return parseColor(CSS_NAMED_COLORS[s]);
+  // CSS named; CSS knows each gray also as grey
+  const name = s.replace('grey', 'gray');
+  if (Object.hasOwn(CSS_NAMED_COLORS, name)) {
+    return parseColor(CSS_NAMED_COLORS[name]);
   }
 
   // Hex, also as other programs show it, without the #
   if (s.startsWith('#') || /^([\da-f]{3}|[\da-f]{6})$/.test(s)) {
     const hex = s.replace('#', '');
+    if (/[^\da-f]/.test(hex)) return null;
     if (hex.length === 3 || hex.length === 4) {
       const r = parseInt(hex[0] + hex[0], 16);
       const g = parseInt(hex[1] + hex[1], 16);
       const b = parseInt(hex[2] + hex[2], 16);
       const a = hex.length === 4 ? parseInt(hex[3] + hex[3], 16) / 255 : 1;
-      return isNaN(r) || isNaN(g) || isNaN(b) ? null : [r, g, b, a];
+      return [r, g, b, a];
     }
     if (hex.length === 6 || hex.length === 8) {
       const r = parseInt(hex.slice(0, 2), 16);
       const g = parseInt(hex.slice(2, 4), 16);
       const b = parseInt(hex.slice(4, 6), 16);
       const a = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1;
-      return isNaN(r) || isNaN(g) || isNaN(b) ? null : [r, g, b, a];
+      return [r, g, b, a];
     }
     return null;
   }
@@ -236,6 +238,12 @@ export function rgbToHex(r, g, b, a = 1) {
  * @param {number} b
  */
 export function rgbToHsl(r, g, b) {
+  const [h, s, l] = exactHsl(r, g, b);
+  return [Math.round(h) % 360, Math.round(s), Math.round(l)];
+}
+
+/** rgbToHsl() without rounding. @param {number} r @param {number} g @param {number} b */
+function exactHsl(r, g, b) {
   const rd = r / 255;
   const gd = g / 255;
   const bd = b / 255;
@@ -261,7 +269,7 @@ export function rgbToHsl(r, g, b) {
     }
     h /= 6;
   }
-  return [Math.round(h * 360), Math.round(s * 100), Math.round(l * 100)];
+  return [h * 360, s * 100, l * 100];
 }
 
 /**
@@ -330,7 +338,7 @@ export function rgbToHsv(r, g, b) {
     }
     h /= 6;
   }
-  return [Math.round(h * 360), Math.round(s * 100), Math.round(v * 100)];
+  return [Math.round(h * 360) % 360, Math.round(s * 100), Math.round(v * 100)];
 }
 
 /**
@@ -380,7 +388,8 @@ export function rgbToOklch(r, g, b) {
 
   // Oklab to OKLCH
   const c = Math.sqrt(oklabA * oklabA + oklabB * oklabB);
-  let h = (Math.atan2(oklabB, oklabA) * 180) / Math.PI;
+  // A gray has no hue: only rounding noise would be left.
+  let h = c < 0.0005 ? 0 : (Math.atan2(oklabB, oklabA) * 180) / Math.PI;
   if (h < 0) h += 360;
 
   return [Math.round(oklabL * 1000) / 1000, Math.round(c * 1000) / 1000, Math.round(h * 10) / 10];
@@ -463,7 +472,8 @@ export function simulateColorBlindness([r, g, b], type) {
  * @param {'complementary' | 'analogous' | 'triadic' | 'tetradic' | 'monochromatic' | 'shades'} harmony
  */
 export function generatePalette(baseRgb, harmony) {
-  const [h, s, l] = rgbToHsl(baseRgb[0], baseRgb[1], baseRgb[2]);
+  // Rounded values would give a base color that is a little different from the chosen one.
+  const [h, s, l] = exactHsl(baseRgb[0], baseRgb[1], baseRgb[2]);
   /** @type {string[]} */
   const colors = [];
 

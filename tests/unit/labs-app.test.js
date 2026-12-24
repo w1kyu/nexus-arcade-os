@@ -122,3 +122,14 @@ describe('Circuit Lab', () => {
     expect(text('.nx-circuits-main')).toContain('Expressions are EQUIVALENT');
   });
 });
+
+describe('Color Lab', () => {
+  it('does not round a contrast up to the limit that it fails', async () => {
+    await boot();
+    await system.lifecycle.launch('nexus.colorlab');
+    enter('#nx-contrast-txt', '#28005c');
+    enter('#nx-contrast-bg', '#199754');
+    expect(text('.nx-colorlab-contrast-score')).toBe('4.49 : 1');
+    expect(text('.nx-colorlab-badges')).toContain('WCAG AA Normal: FAIL');
+  });
+});

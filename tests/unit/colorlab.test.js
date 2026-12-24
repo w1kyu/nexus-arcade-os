@@ -91,4 +91,19 @@ describe('color-math', () => {
     const colors = extractKMeansColors(data, 2);
     expect(colors[0]).toBe('#ff0000');
   });
+
+  it('refuses what only looks like a color, and knows the grey spellings', () => {
+    for (const text of ['#1g2g3g', '#ggg', 'constructor']) expect(parseColor(text)).toBeNull();
+    expect(parseColor('DarkSlateGrey')).toEqual([47, 79, 79, 1]);
+  });
+
+  it('gives hues below 360, and none for a gray', () => {
+    expect(rgbToHsl(217, 73, 74)).toEqual([0, 65, 57]);
+    expect(rgbToHsv(217, 73, 74)[0]).toBe(0);
+    expect(rgbToOklch(128, 128, 128).slice(1)).toEqual([0, 0]);
+  });
+
+  it('keeps the chosen color in its palette', () => {
+    expect(generatePalette([18, 52, 86], 'triadic')[0]).toBe('#123456');
+  });
 });

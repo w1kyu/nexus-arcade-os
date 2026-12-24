@@ -482,7 +482,8 @@ export async function mount(container, ctx, args = {}) {
     const ratio = contrastRatio([pTxt[0], pTxt[1], pTxt[2]], [pBg[0], pBg[1], pBg[2]]);
     const apca = apcaContrast([pTxt[0], pTxt[1], pTxt[2]], [pBg[0], pBg[1], pBg[2]]);
 
-    ratioDisplay.textContent = `${ratio.toFixed(2)} : 1`;
+    // Rounded down, so that 4.496 does not look like the 4.5 that it fails.
+    ratioDisplay.textContent = `${(Math.floor(Number((ratio * 100).toFixed(6))) / 100).toFixed(2)} : 1`;
 
     samplePreview.style.backgroundColor = bgHex;
     samplePreview.style.color = txtHex;

@@ -144,6 +144,8 @@ export async function mount(root, ctx, args = {}) {
     account: { col: accountsCol, open: showAccountModal },
     transaction: {
       col: transCol,
+      // Without an account the form cannot open: the draft is dropped like a stored one.
+      stored: async ({ id }) => (await transCol.get(id)) || !(await accountsCol.count()),
       open: async (_record, draft) => showTransactionModal(await accountsCol.all(), draft),
     },
     budget: {

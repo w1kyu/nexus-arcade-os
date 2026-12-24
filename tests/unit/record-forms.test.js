@@ -461,6 +461,20 @@ describe('typed text and a reload', () => {
     expect(dialog()?.textContent).toContain('Ann');
   });
 
+  it('Budget: a transaction without any account left does not hold back the other text', async () => {
+    await launch('nexus.budget');
+    const accounts = ctx.storage.collection('accounts');
+    await accounts.put({ id: 'a', name: 'Bank', type: 'bank', currency: 'EUR' });
+    await settle(50);
+    await press('New Transaction');
+    await type('Note', 'Typed');
+    await settle();
+    for (const { id } of await accounts.all()) await accounts.delete(id);
+    await reload('nexus.budget');
+    await vi.waitFor(async () => expect(await drafts()).toEqual([]));
+    expect(alert).not.toHaveBeenCalled();
+  });
+
   it('Cancel, Escape and an untouched form leave nothing behind', async () => {
     await launch('nexus.exams');
     for (const leave of ['Cancel', 'Escape']) {

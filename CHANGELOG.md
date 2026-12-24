@@ -589,6 +589,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Search: what you pick in two browser tabs at nearly the same time counts in both. Before, the last tab overwrote the pick of the other one.
 - Backup: after you merge an older backup, the best scores are right. Before, the wrong sums from version 1.1.1 came back and stayed.
 - Desktop: in a small window, an icon that you drop no longer covers an icon that has its own place outside of the window.
+- Budget: text of a new transaction whose accounts are all deleted no longer gives a message at each start, and other unsaved forms open again.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

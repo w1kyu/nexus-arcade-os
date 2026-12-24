@@ -138,10 +138,12 @@ export function createIdbEngine(env = {}) {
         if (!connection) {
           connection = connect(name, schema, options, Boolean(current)).then((db) => {
             current = db;
-            db.onversionchange = () => {
+            db.onversionchange = ({ newVersion }) => {
               db.close();
               connection = null;
-              options.onVersionChange?.();
+              if (newVersion !== null) options.onVersionChange?.();
+              // Another tab deletes the database.
+              else if (!closed) options.onClose?.(getDb());
             };
             // The browser closed it: its data was cleared, or the disk has a problem.
             db.onclose = () => {

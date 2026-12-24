@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
 import { selectEngine } from '../../src/services/storage/select.js';
 import { FakeStorage } from '../helpers/fake-storage.js';
 
@@ -37,6 +38,21 @@ describe('engine selection', () => {
     expect(result.engine.kind).toBe('memory');
     expect(result.warning).toBe('memory');
     expect(result.reasons).toHaveLength(2);
+  });
+
+  it('a full disk keeps IndexedDB when data is in there', async () => {
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    try {
+      const empty = await selectEngine({ localStorage: new FakeStorage() });
+      expect(empty.engine.kind).toBe('localstorage');
+      (await createIdbEngine().open('nexus-system', { kv: {} })).close();
+      const { engine, warning } = await selectEngine({ localStorage: new FakeStorage() });
+      expect([engine.kind, warning]).toEqual(['indexeddb', null]);
+    } finally {
+      put.mockRestore();
+    }
   });
 
   describe('IndexedDB does not answer', () => {

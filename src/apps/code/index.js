@@ -592,9 +592,21 @@ export async function mount(container, ctx, args = {}) {
       autofocus: true,
     });
     const optionsRow = h('div', { class: 'nx-code-search-options' });
-    const matchCaseBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, 'Aa');
-    const matchWordBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, '\\b');
-    const regexBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, '.*');
+    const matchCaseBtn = h(
+      'button',
+      { class: 'nx-btn is-sm is-ghost', 'aria-label': t('search.matchCase'), title: t('search.matchCase') },
+      'Aa',
+    );
+    const matchWordBtn = h(
+      'button',
+      { class: 'nx-btn is-sm is-ghost', 'aria-label': t('search.matchWholeWord'), title: t('search.matchWholeWord') },
+      '\\b',
+    );
+    const regexBtn = h(
+      'button',
+      { class: 'nx-btn is-sm is-ghost', 'aria-label': t('search.useRegex'), title: t('search.useRegex') },
+      '.*',
+    );
     optionsRow.append(matchCaseBtn, matchWordBtn, regexBtn);
 
     let matchCase = false;

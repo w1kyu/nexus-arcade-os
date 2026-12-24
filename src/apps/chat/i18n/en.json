@@ -96,6 +96,7 @@
     "diff": "Changes Diff"
   },
   "input": {
+    "removeFile": "Remove {name}",
     "placeholder": "Type a message... (Shift+Enter for newline)",
     "tokenEstimate": "~{count} tokens",
     "listening": "Listening...",

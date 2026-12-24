@@ -660,6 +660,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - "Restart" after an app crash opens the file again, but does not repeat an action such as "new task". Before, the item was created a second time.
 - Clock and Dev Tools show the same tab after a reload. Before, they went back to the first one.
 - Removing a running Pomodoro widget also removes its reminder. The Journal and Budget widgets show all their content at their default size.
+- Screen readers read the name of every icon button: in Photos (close, previous, next, favorite), Chat (remove a file) and Code (the search options).
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

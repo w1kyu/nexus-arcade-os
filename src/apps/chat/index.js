@@ -934,6 +934,7 @@ export async function mount(container, ctx, args) {
             'button',
             {
               class: 'nx-chat-chip-remove',
+              'aria-label': t('input.removeFile', { name: a.name }),
               onclick: () => {
                 attachments.splice(idx, 1);
                 renderMain();

@@ -203,12 +203,12 @@ export async function mount(container, ctx, args = {}) {
 
   const btnPrev = h(
     'button',
-    { class: 'nx-photos-nav nx-photos-nav-prev', type: 'button' },
+    { class: 'nx-photos-nav nx-photos-nav-prev', type: 'button', title: ctx.i18n.t('photos.previous') },
     icon('chevron-left', { size: 24 }),
   );
   const btnNext = h(
     'button',
-    { class: 'nx-photos-nav nx-photos-nav-next', type: 'button' },
+    { class: 'nx-photos-nav nx-photos-nav-next', type: 'button', title: ctx.i18n.t('photos.next') },
     icon('chevron-right', { size: 24 }),
   );
 
@@ -219,7 +219,11 @@ export async function mount(container, ctx, args = {}) {
 
   // Viewer topbar controls
   const viewerTitle = h('span', { style: 'font-weight: 600; font-size: 14px;' });
-  const btnCloseViewer = h('button', { class: 'nx-btn is-ghost', type: 'button' }, icon('close', { size: 18 }));
+  const btnCloseViewer = h(
+    'button',
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('photos.close') },
+    icon('close', { size: 18 }),
+  );
   const btnZoomIn = h(
     'button',
     { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('photos.zoomIn') },
@@ -444,6 +448,8 @@ export async function mount(container, ctx, args = {}) {
               {
                 class: 'nx-photos-fav',
                 type: 'button',
+                title: ctx.i18n.t('photos.favorite'),
+                'aria-pressed': String(Boolean(photo.isFavorite)),
                 onclick: (e) => {
                   e.stopPropagation();
                   photo.isFavorite = !photo.isFavorite;

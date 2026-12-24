@@ -194,7 +194,11 @@ export function createSystemApi(deps) {
   };
 
   /** Version, edition, profile and boot time (Terminal `nexusfetch`, Settings → About). */
-  const info = () => ({ ...deps.info, buildDate, profile: { ...deps.info.profile } });
+  const info = () => ({
+    ...deps.info,
+    buildDate,
+    profile: { name: deps.info.profile.name, username: deps.info.profile.username },
+  });
 
   const about = {
     liveUrl: LIVE_URL,

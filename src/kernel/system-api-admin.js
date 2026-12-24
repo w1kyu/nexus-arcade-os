@@ -27,6 +27,8 @@ import { liveWorkers } from './workers.js';
  * @property {import('../services/search/search.js').Search | null} search
  * @property {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void>, delete(key: string): Promise<void>, entries(): Promise<Record<string, unknown>> }} intentDefaults
  * @property {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void> }} backupState
+ * @property {{ get(key: string): Promise<any>, update(key: string, change: (value: any) => unknown): Promise<unknown> }} session  the shell's saved session
+ * @property {import('./bus.js').EventBus} bus
  * @property {import('../services/network/network.js').NetworkLog} network
  * @property {import('../services/plugins/manager.js').PluginManager | null} [plugins]
  * @property {import('../services/permissions/permissions.js').Permissions} [permissions]
@@ -346,7 +348,7 @@ export function createAdminApi(deps) {
           // ignore
         }
       }
-      const session = /** @type {any} */ (await db.get('kv', ['system:shell', 'session'])) ?? {};
+      const session = (await deps.session.get('session')) ?? {};
       return {
         format: 'nexus-profile-card',
         version: 1,
@@ -376,27 +378,23 @@ export function createAdminApi(deps) {
           }
         }
       }
-      let layoutChanged = false;
-      const existing = /** @type {Record<string, any> | undefined} */ (await db.get('kv', ['system:shell', 'session']));
-      /** @type {Record<string, any>} */
-      const nextSession =
-        existing && typeof existing === 'object'
-          ? { ...existing }
-          : { version: 1, workspaces: { count: 4, names: [], current: 0 }, windows: [], pinned: [], recentApps: [] };
-      if (Array.isArray(card.dock)) {
-        nextSession.pinned = card.dock.filter(
-          (/** @type {unknown} */ id) => typeof id === 'string' && registry.has(id),
-        );
-        layoutChanged = true;
-      }
-      if (Array.isArray(card.widgets)) {
-        nextSession.widgets = card.widgets.filter(
-          (/** @type {unknown} */ w) => w && typeof w === 'object' && typeof (/** @type {any} */ (w).key) === 'string',
-        );
-        layoutChanged = true;
-      }
+      // Cards of older versions have empty lists, because their export found no session: keep the layout then.
+      const pinned = (Array.isArray(card.dock) ? card.dock : []).filter(
+        (/** @type {unknown} */ id) => typeof id === 'string' && registry.has(id),
+      );
+      const widgets = (Array.isArray(card.widgets) ? card.widgets : []).filter(
+        (/** @type {unknown} */ w) => w && typeof w === 'object' && typeof (/** @type {any} */ (w).key) === 'string',
+      );
+      const layoutChanged = pinned.length > 0 || widgets.length > 0;
       if (layoutChanged) {
-        await db.put('kv', nextSession, ['system:shell', 'session']);
+        const change = { ...(pinned.length ? { pinned } : {}), ...(widgets.length ? { widgets } : {}) };
+        const session = await deps.session.update('session', (stored) => ({ ...stored, ...change }));
+        // Every tab, this one too (`remote`), saves its own copy of the session again.
+        for (const remote of [false, true]) {
+          const { pinned, dockFolders = [], widgets } = /** @type {any} */ (session);
+          deps.bus.emit('session:dock-changed', { pinned, dockFolders, remote });
+          if (widgets) deps.bus.emit('session:widgets-changed', { widgets, remote });
+        }
       }
       return { appliedSettings, layoutChanged };
     },

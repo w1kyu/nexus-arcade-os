@@ -97,6 +97,61 @@ describe('system boot', () => {
     }
   });
 
+  it('two tabs at the first start share one new profile', async () => {
+    const engine = createIdbEngine();
+    const [one, two] = await Promise.all([boot({ engine }), boot({ engine })]);
+    expect(two.system.profile.id).toBe(one.system.profile.id);
+    expect(await one.system.profiles.list()).toHaveLength(1);
+  });
+
+  it('keeps the log of each profile apart, and deletes it with the profile', async () => {
+    const engine = createIdbEngine();
+    const { system: one } = await boot({ engine });
+    one.logger.log('info', 'test', 'secret of one');
+    const other = await one.profiles.create({ name: 'Other' });
+    await one.systemDb.put('system-kv', other.id, 'lastProfile');
+    await one.logger.flush();
+    const { system: two } = await boot({ engine });
+    expect(two.profile.id).toBe(other.id);
+    expect(two.logger.entries().map((e) => e.message)).not.toContain('secret of one');
+    expect(JSON.stringify(await two.systemDb.get('log', one.profile.id))).toContain('secret of one');
+    await two.profiles.remove(one.profile.id);
+    await waitFor(async () => expect(await two.systemDb.get('log', one.profile.id)).toBeUndefined());
+  });
+
+  it('the log that all profiles shared before goes to a profile that is alone, and to no other', async () => {
+    const engine = createIdbEngine();
+    const { system: one } = await boot({ engine });
+    await one.systemDb.put('log', [{ level: 'info', source: 'test', message: 'old entry', t: 1 }], 'entries');
+    const { system: alone } = await boot({ engine });
+    expect(alone.logger.entries().map((e) => e.message)).toContain('old entry');
+    const other = await one.profiles.create({ name: 'Other' });
+    await one.systemDb.put('system-kv', other.id, 'lastProfile');
+    const { system: shared } = await boot({ engine });
+    expect(shared.profile.id).toBe(other.id);
+    expect(shared.logger.entries().map((e) => e.message)).not.toContain('old entry');
+  });
+
+  it('a profile card carries the dock and the widgets, and an empty list keeps the layout', async () => {
+    const engine = createIdbEngine();
+    const { system } = await boot({ engine });
+    const { profileCard } = system.systemApi('nexus.settings');
+    const widget = { id: 'w', key: 'nexus.dev.test/w', x: 0, y: 0, w: 2, h: 2, workspace: 0, config: {} };
+    const session = system.kv('system:shell');
+    await session.set('session', { version: 1, pinned: ['nexus.dev.test'], widgets: [widget], recentApps: ['a'] });
+    const card = await profileCard.exportCard();
+    expect(card).toMatchObject({ dock: ['nexus.dev.test'], widgets: [widget] });
+
+    await session.set('session', { version: 1, pinned: [], recentApps: ['a'] });
+    expect(await profileCard.importCard({ ...card, dock: [...card.dock, 'not.installed'] })).toMatchObject({
+      layoutChanged: true,
+    });
+    const applied = { version: 1, pinned: ['nexus.dev.test'], widgets: [widget], recentApps: ['a'] };
+    expect(await session.get('session')).toEqual(applied);
+    expect(await profileCard.importCard({ ...card, dock: [], widgets: [] })).toMatchObject({ layoutChanged: false });
+    expect(await session.get('session')).toEqual(applied);
+  });
+
   it('two tabs do not undo the changes of each other', async () => {
     const engine = createIdbEngine();
     const { system: one } = await boot({ engine });

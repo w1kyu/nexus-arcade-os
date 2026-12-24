@@ -718,6 +718,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Profile: a small window shows the level and the tabs completely. Before, it scrolled sideways.
 - Mind Map: the map is in the middle when you open it and stays there when the window changes its size. Before, it was at the edge or outside.
 - German: Mind Map, the tool bar of Notes and an empty Journal entry have no English words any more, and the year in Profile has no dot ("2.026").
+- Clipboard, Turing Machine and Solitaire: the search text does not start under its icon, the head of the machine does not cover the cell, and the signs of the cards are not cut in a small window.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

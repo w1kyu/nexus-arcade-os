@@ -61,6 +61,10 @@
   align-items: center;
 }
 
+.nx-cb-search-bar .nx-input {
+  padding-left: 32px;
+}
+
 .nx-cb-search-icon {
   position: absolute;
   left: 10px;

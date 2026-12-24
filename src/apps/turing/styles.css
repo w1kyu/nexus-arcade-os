@@ -97,7 +97,7 @@
 
 .nx-tape-head-pointer {
   position: absolute;
-  top: 4px;
+  bottom: 100%;
   color: var(--accent);
   font-size: var(--text-title);
   animation: bounce 0.6s infinite alternate;

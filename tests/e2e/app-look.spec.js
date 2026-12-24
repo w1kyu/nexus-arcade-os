@@ -239,6 +239,38 @@ test('Mind Map: the map is in the middle of the window, also after a resize', as
   await expect.poll(offCentre).toBeLessThan(0.05);
 });
 
+test('no sign is cut or covered in Clipboard, Turing Machine and Solitaire', async ({ page }) => {
+  await start(page);
+  const clipboard = await open(page, 'clipboard');
+  const icon = await clipboard.locator('.nx-cb-search-icon').boundingBox();
+  const input = clipboard.locator('.nx-cb-search-bar input');
+  const text = await input.evaluate(
+    (el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft),
+  );
+  expect(text).toBeGreaterThanOrEqual((icon?.x ?? Infinity) + (icon?.width ?? 0));
+  await clipboard.locator('[data-action="close"]').click();
+
+  const turing = await open(page, 'turing');
+  const covered = await turing.locator('.nx-tape-head-pointer').evaluate((el) => {
+    const cell = /** @type {Element} */ (el.parentElement).getBoundingClientRect();
+    return el.getBoundingClientRect().bottom - cell.top;
+  });
+  expect(covered).toBeLessThan(6); // it jumps a little
+  await turing.locator('[data-action="close"]').click();
+
+  const solitaire = await open(page, 'solitaire');
+  await shrink(page, solitaire);
+  const cut = await solitaire.locator('.nx-card-center').evaluateAll(
+    (signs) =>
+      signs.filter((s) => {
+        const card = /** @type {Element} */ (s.parentElement).getBoundingClientRect();
+        const { bottom, right } = s.getBoundingClientRect();
+        return bottom > card.bottom || right > card.right;
+      }).length,
+  );
+  expect(cut).toBe(0);
+});
+
 test.describe('in German', () => {
   test.use({ locale: 'de-DE' });
   test('Mind Map, Notes, Journal and Profile show no English word and no year with a dot', async ({ page }) => {

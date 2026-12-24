@@ -419,11 +419,20 @@ export async function mount(root, ctx, args = {}) {
    * Helper to copy sensitive password and auto-clear clipboard after 30 seconds.
    * @param {string} text
    */
-  function copySensitive(text) {
-    navigator.clipboard.writeText(text);
+  async function copySensitive(text) {
+    try {
+      await ctx.clipboard.writeText(text, { sensitive: true });
+    } catch {
+      return void ctx.dialog.alert(ctx.i18n.t('copyFailed'));
+    }
     void ctx.dialog.alert(ctx.i18n.t('copied'));
-    setTimeout(() => {
-      navigator.clipboard.writeText('');
+    setTimeout(async () => {
+      try {
+        await navigator.clipboard.writeText('');
+      } catch {
+        // Firefox and Safari refuse to write without a click.
+        ctx.notify({ title: ctx.i18n.t('notCleared'), body: ctx.i18n.t('notClearedHint'), level: 'warning' });
+      }
     }, 30000);
   }
 

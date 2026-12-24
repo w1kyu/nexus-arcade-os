@@ -43,6 +43,9 @@
   "search": "Search vault...",
   "copy": "Copy",
   "copied": "Copied (clipboard auto-clears in 30s)",
+  "copyFailed": "Could not copy to the clipboard",
+  "notCleared": "The copied entry is still in the clipboard",
+  "notClearedHint": "This browser does not let Nexus clear it. Copy something else to replace it.",
   "noEntriesYet": "No credentials in vault yet. Create your first entry!",
   "showPassword": "Show or hide the password",
   "cli": {

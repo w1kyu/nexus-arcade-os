@@ -43,6 +43,9 @@
   "search": "Tresor durchsuchen...",
   "copy": "Kopieren",
   "copied": "Kopiert (Zwischenablage leert sich in 30s)",
+  "copyFailed": "Kopieren in die Zwischenablage nicht möglich",
+  "notCleared": "Der kopierte Eintrag ist noch in der Zwischenablage",
+  "notClearedHint": "Dieser Browser lässt Nexus sie nicht leeren. Kopiere etwas anderes, um ihn zu ersetzen.",
   "noEntriesYet": "Noch keine Zugangsdaten im Tresor. Erstelle deinen ersten Eintrag!",
   "showPassword": "Passwort zeigen oder verbergen",
   "cli": {

@@ -34,7 +34,7 @@ const RESERVED_COMMANDS = /^(shell|wm|workspace|system|dev)\./;
 
 /**
  * @param {object} deps
- * @param {{ get(k: string): Promise<unknown>, set(k: string, v: unknown): Promise<unknown>, delete(k: string): Promise<unknown>, entries(): Promise<Record<string, unknown>> }} deps.kv
+ * @param {{ get(k: string): Promise<unknown>, set(k: string, v: unknown): Promise<unknown>, update<T>(k: string, change: (v: any) => T): Promise<T>, delete(k: string): Promise<unknown>, entries(): Promise<Record<string, unknown>> }} deps.kv
  * @param {(scope: string) => any} deps.pluginKv
  * @param {import('../../kernel/registry.js').Registry} deps.registry
  * @param {import('../../kernel/lifecycle.js').Lifecycle} deps.lifecycle
@@ -344,12 +344,20 @@ export function createPluginManager(deps) {
     }
   }
 
+  /** Throws when another tab removed the plugin: its record must not come back. @param {PluginRecord} record */
+  const updateInstalled = (record) =>
+    kv.update(record.id, (stored) => {
+      if (!stored) throw new Error(`Plugin "${record.id}" is not installed`);
+      return record;
+    });
+
   /**
    * Commits a parsed package into IndexedDB and activates it.
    * @param {Awaited<ReturnType<typeof parsePluginBlob>>} pkg
    * @param {PluginSource} source
+   * @param {(record: PluginRecord) => Promise<unknown>} [save]
    */
-  async function commitPackage(pkg, source) {
+  async function commitPackage(pkg, source, save = (record) => kv.set(record.id, record)) {
     const id = pkg.manifestData.id;
     const prev = records.get(id);
     // Built-in apps cannot be overwritten by a plugin.
@@ -377,8 +385,8 @@ export function createPluginManager(deps) {
       installedAt: prev?.installedAt ?? Date.now(),
       updatedAt: Date.now(),
     };
+    await save(record);
     records.set(id, record);
-    await kv.set(id, record);
     activate(record);
     setupDevWatch(id, source);
     bus.emit('plugins:changed', { action: prev ? 'updated' : 'installed', id });
@@ -411,7 +419,7 @@ export function createPluginManager(deps) {
     if (pkg.manifestData.id !== id) {
       throw new PluginPackageError(`Manifest id changed from "${id}" to "${pkg.manifestData.id}" during reload.`);
     }
-    const info = await commitPackage(pkg, existing.source);
+    const info = await commitPackage(pkg, existing.source, updateInstalled);
     if (!silent) {
       await notifications.notify({
         title: `${localize(pkg.manifestData.name)} reloaded`,
@@ -421,6 +429,23 @@ export function createPluginManager(deps) {
     }
     return info;
   }
+
+  /** @param {string} id */
+  async function deactivate(id) {
+    for (const inst of lifecycle.list()) {
+      if (inst.appId === id) await lifecycle.close(inst.id, { force: true });
+    }
+    watchers.get(id)?.();
+    watchers.delete(id);
+    teardownRegistration(id);
+    records.delete(id);
+  }
+
+  const offRemoved = bus.on('storage:kv-changed', async ({ scope, key, remote }) => {
+    if (!remote || scope !== 'system:plugins' || !records.has(key) || (await kv.get(key))) return;
+    await deactivate(key);
+    bus.emit('plugins:changed', { action: 'uninstalled', id: key });
+  });
 
   return {
     async loadAll() {
@@ -468,8 +493,9 @@ export function createPluginManager(deps) {
     async setDevMode(id, devMode) {
       const rec = records.get(id);
       if (!rec || rec.source.kind !== 'vfs') return;
-      rec.source = { ...rec.source, devMode };
-      await kv.set(id, rec);
+      const source = { ...rec.source, devMode };
+      await updateInstalled({ ...rec, source });
+      rec.source = source;
       setupDevWatch(id, rec.source);
       bus.emit('plugins:changed', { action: 'updated', id });
     },
@@ -477,13 +503,7 @@ export function createPluginManager(deps) {
     /** @param {string} id @param {{ wipeData?: boolean }} [options] */
     async uninstall(id, { wipeData = false } = {}) {
       if (!records.has(id)) return;
-      for (const inst of lifecycle.list()) {
-        if (inst.appId === id) await lifecycle.close(inst.id, { force: true });
-      }
-      watchers.get(id)?.();
-      watchers.delete(id);
-      teardownRegistration(id);
-      records.delete(id);
+      await deactivate(id);
       await kv.delete(id);
       await permissions.clearApp(id);
       for (const job of await scheduler.list(id)) await scheduler.cancel(job.id);
@@ -508,6 +528,7 @@ export function createPluginManager(deps) {
     },
 
     dispose() {
+      offRemoved();
       for (const fn of watchers.values()) fn();
       watchers.clear();
       for (const fn of cleanups.values()) fn();

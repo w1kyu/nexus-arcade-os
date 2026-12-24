@@ -451,6 +451,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A reminder that you cancel in one tab no longer comes back when another tab fires reminders at that moment.
 - Clearing the document index of the AI Assistant now counts in all tabs. Before, another tab still searched
   the old index and could write it back.
+- A plugin that you uninstall in one tab also goes away in the other tabs, and they no longer write it back.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

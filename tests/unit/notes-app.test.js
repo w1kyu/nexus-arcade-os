@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 // Notes saves by itself. Typed text must end up in its note, and only there.
-import { locks } from 'node:worker_threads';
 import { undo } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +19,6 @@ let path;
 let opened;
 beforeEach(async () => {
   stubBrowserGaps();
-  Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
   const onMount = (m, result, args) => {
     if (m.id === 'nexus.notes') [host, ctx, app] = [args[0], args[1], result];
     return result;
@@ -90,6 +88,19 @@ describe('Notes', () => {
     const other = (await notes()).find((n) => n.startsWith('Plan') && n !== 'Plan.md');
     expect(await body(`${system.vfs.home}/Documents/Notes/${other}`)).toBe('first there');
     expect(editor().state.doc.toString()).toBe('first here');
+  });
+
+  it('keeps both texts when another window saves the note right before its own write', async () => {
+    await settle(300);
+    const { writeFile } = ctx.fs;
+    vi.spyOn(ctx.fs, 'writeFile').mockImplementationOnce(async (/** @type {any[]} */ ...args) => {
+      await system.vfs.writeFile(path, 'first there');
+      return writeFile(...args);
+    });
+    type(' here');
+    await vi.waitFor(async () => expect(await body()).toBe('first here'), 3000);
+    const other = (await notes()).find((n) => n.startsWith('Plan') && n !== 'Plan.md');
+    expect(await body(`${system.vfs.home}/Documents/Notes/${other}`)).toBe('first there');
   });
 
   it('saves an encrypted note before it locks', async () => {

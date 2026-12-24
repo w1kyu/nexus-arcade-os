@@ -612,7 +612,9 @@ export async function mount(container, ctx, args = {}) {
 
   /** Saves `note` immediately to VFS. @param {NoteEntry} note @returns {Promise<boolean>} false if it failed */
   function saveNoteNow(note) {
-    const save = writeNote(note);
+    // One after the other: the second save of a note needs the version that the first one made.
+    const save = (note.saving ?? Promise.resolve()).then(() => writeNote(note));
+    note.saving = save.catch(() => {});
     saving = Promise.all([saving, save]);
     return save;
   }
@@ -630,9 +632,27 @@ export async function mount(container, ctx, args = {}) {
         note.meta.encrypted = await ctx.crypto.encrypt(note.body, session.password);
       }
       const serialized = serializeFrontMatter(note.meta, note.body);
-      selfWritingPaths.add(note.path);
-      await fs.writeFile(note.path, serialized, { createParents: true });
-      await fs.setTags(note.path, note.meta.tags).catch(() => {});
+      const tags = note.meta.tags.map((tag) => tag.trim()).filter(Boolean);
+      for (let done = false; !done;) {
+        const { path, modified: ifModified } = note;
+        selfWritingPaths.add(path);
+        try {
+          note.modified = (await fs.writeFile(path, serialized, { createParents: true, tags, ifModified })).modified;
+          done = true;
+        } catch (error) {
+          if (/** @type {any} */ (error).code !== 'ECHANGED') throw error;
+          // Changed here and elsewhere: this window keeps its text, the other version becomes a copy.
+          const other = await fs.stat(path);
+          if (other) {
+            const copy = await fs.uniquePath(path);
+            await fs.copy(path, copy);
+            ctx.notify({ title: t('conflictCopy', { name: baseName(copy).replace(/\.md$/i, '') }) });
+          }
+          note.modified = other?.modified; // undefined: it was deleted, and the new text writes it back
+        } finally {
+          selfWritingPaths.delete(path);
+        }
+      }
       state.saveStatus = unsaved.size ? 'unsaved' : 'saved';
       if (!unsaved.has(note.path)) void drafts.drop(draftId(note));
       ctx.events.emit('notes:saved', { path: note.path, title: note.title });
@@ -642,8 +662,6 @@ export async function mount(container, ctx, args = {}) {
       state.saveStatus = 'failed';
       renderStatus();
       return false;
-    } finally {
-      setTimeout(() => selfWritingPaths.delete(note.path), 150);
     }
     renderStatus();
     renderList();
@@ -2069,12 +2087,8 @@ export async function mount(container, ctx, args = {}) {
       }
       if (event.path.endsWith('.md') && (await fs.exists(event.path))) {
         if (unsaved.has(event.path)) {
-          // Changed here and elsewhere: this window keeps its text, the other version becomes a copy.
           cancelSave?.();
-          const copy = await fs.uniquePath(event.path);
-          await fs.copy(event.path, copy);
-          await saveUnsaved();
-          ctx.notify({ title: t('conflictCopy', { name: baseName(copy).replace(/\.md$/i, '') }) });
+          await saveUnsaved(); // it keeps both versions
           return;
         }
         const wasLocked = notesMap.get(event.path)?.locked;

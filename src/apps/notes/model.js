@@ -27,7 +27,8 @@
  * @property {NoteMeta} meta
  * @property {string} body         decrypted or plain body ('' while locked)
  * @property {boolean} locked      true when `meta.encrypted` is present and not yet unlocked in memory
- * @property {number} modified     VFS modified timestamp
+ * @property {Promise<unknown>} [saving]  its last save
+ * @property {number} [modified]   VFS modified timestamp of the version that this window knows; none: any may be replaced
  */
 
 const FM_REGEX = /^---\r?\n(?:([\s\S]*?)\r?\n)?---(?:\r?\n|$)/;

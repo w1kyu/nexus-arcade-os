@@ -62,7 +62,7 @@ export async function entriesFromDataTransfer(dataTransfer) {
  */
 async function textOrFile(file) {
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
   } catch {
     return file;
   }

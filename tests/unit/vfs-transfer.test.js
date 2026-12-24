@@ -50,12 +50,22 @@ describe('vfs import/export', () => {
       file('two', 'notes.txt', 'text/plain'),
       file('three', 'a\\b.txt', 'text/plain'),
       file(latin1, 'old.csv', 'text/csv'),
+      file('\uFEFF{}', 'excel.json', 'application/json'),
     ]);
     const written = await importEntries(vfs, entries, '/home/ada/Downloads');
-    expect(written.map((p) => p.split('/').pop())).toEqual(['notes.txt', 'notes (2).txt', 'a_b.txt', 'old.csv']);
+    expect(written.map((p) => p.split('/').pop())).toEqual([
+      'notes.txt',
+      'notes (2).txt',
+      'a_b.txt',
+      'old.csv',
+      'excel.json',
+    ]);
     expect(await vfs.readText('/home/ada/Downloads/notes.txt')).toBe('one');
     const blob = await vfs.readFile('/home/ada/Downloads/old.csv', { as: 'blob' });
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(latin1);
+    // Excel needs the byte order mark, JSON.parse fails on it.
+    expect((await vfs.readFile('/home/ada/Downloads/excel.json', { as: 'arraybuffer' })).byteLength).toBe(5);
+    expect(await vfs.readText('/home/ada/Downloads/excel.json')).toBe('{}');
   });
 
   it('walks dropped folders via webkitGetAsEntry', async () => {

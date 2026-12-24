@@ -431,7 +431,7 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
       const value = content ?? '';
       const mode = as ?? (typeof value === 'string' || isTextMime(node.mime) ? 'text' : 'blob');
       if (mode === 'text') {
-        if (typeof value === 'string') return value;
+        if (typeof value === 'string') return value.replace(/^\uFEFF/, ''); // as the two below: JSON.parse fails on it
         if (value instanceof Blob) return value.text();
         return new TextDecoder().decode(value);
       }

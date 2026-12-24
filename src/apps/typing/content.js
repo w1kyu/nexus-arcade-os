@@ -128,11 +128,24 @@ export const KEY_FINGER_MAP = {
   // German umlauts
   ä: 'rightPinky',
   Ä: 'rightPinky',
-  ö: 'rightRing',
-  Ö: 'rightRing',
+  ö: 'rightPinky',
+  Ö: 'rightPinky',
   ü: 'rightPinky',
   Ü: 'rightPinky',
   ß: 'rightPinky',
+};
+
+/** The keys that are in another place on a German keyboard. @type {typeof KEY_FINGER_MAP} */
+export const QWERTZ_FINGER_MAP = {
+  ...KEY_FINGER_MAP,
+  y: 'leftPinky',
+  Y: 'leftPinky',
+  z: 'rightIndex',
+  Z: 'rightIndex',
+  '<': 'leftPinky',
+  '^': 'leftPinky',
+  '+': 'rightPinky',
+  '#': 'rightPinky',
 };
 
 export const COMMON_WORDS_EN = [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KEY_FINGER_MAP } from '../../src/apps/typing/content.js';
+import { KEY_FINGER_MAP, QWERTZ_FINGER_MAP } from '../../src/apps/typing/content.js';
 import { calculateAccuracy, calculateConsistency, calculateRawWpm, calculateWpm } from '../../src/apps/typing/stats.js';
 
 describe('Typing Trainer metrics & layout mapping', () => {
@@ -45,8 +45,13 @@ describe('Typing Trainer metrics & layout mapping', () => {
 
     // German umlauts
     expect(KEY_FINGER_MAP['ä']).toBe('rightPinky');
-    expect(KEY_FINGER_MAP['ö']).toBe('rightRing');
+    expect(KEY_FINGER_MAP['ö']).toBe('rightPinky');
     expect(KEY_FINGER_MAP['ü']).toBe('rightPinky');
     expect(KEY_FINGER_MAP['ß']).toBe('rightPinky');
+  });
+
+  it('knows that Y and Z change places on a German keyboard', () => {
+    expect([KEY_FINGER_MAP.y, KEY_FINGER_MAP.z]).toEqual(['rightIndex', 'leftPinky']);
+    expect([QWERTZ_FINGER_MAP.y, QWERTZ_FINGER_MAP.z]).toEqual(['leftPinky', 'rightIndex']);
   });
 });

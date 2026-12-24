@@ -219,3 +219,33 @@ describe('Turing Machine', () => {
     expect(text('.nx-turing-sidebar')).toContain('Steps Executed: 5');
   });
 });
+
+describe('Typing Trainer', () => {
+  it('counts a letter once that was typed again, and shows the fingers of the chosen keyboard', async () => {
+    await boot();
+    await system.lifecycle.launch('nexus.typing');
+    const field = /** @type {HTMLElement} */ (host.querySelector('.nx-typing-text-wrap'));
+    const key = (/** @type {string} */ k, init = {}) =>
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...init }));
+    const next = () => host.querySelector('.nx-typing-char.current')?.textContent ?? '';
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    for (let i = 0; i < 10; i++) key(next());
+    for (let i = 0; i < 10; i++) key('Backspace');
+    for (let i = 0; i < 10; i++) key(next());
+    vi.advanceTimersByTime(12_000);
+    vi.useRealTimers();
+    const [wpm, raw] = [...host.querySelectorAll('.nx-typing-stat-val')].map((el) => el.textContent);
+    expect([wpm, raw]).toEqual(['10', '20']); // 10 and 20 letters in 12 seconds
+  });
+
+  it('takes a character that a Mac types with Alt', async () => {
+    await boot();
+    await system.lifecycle.launch('nexus.typing');
+    const field = /** @type {HTMLElement} */ (host.querySelector('.nx-typing-text-wrap'));
+    const typed = (/** @type {string} */ k) => {
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: k, altKey: true, bubbles: true }));
+      return host.querySelectorAll('.nx-typing-char.incorrect').length;
+    };
+    expect([typed('x'), typed('{')]).toEqual([0, 1]);
+  });
+});

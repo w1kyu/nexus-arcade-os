@@ -448,6 +448,20 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await expect(text.locator('h1[id]')).toHaveCount(0);
     });
 
+    test('a table of contents on a very large page can be undone', async ({ page }) => {
+      const { text, button } = await openWrite(page);
+      await text.evaluate((el) => {
+        el.innerHTML = '<h1>Head</h1><p><img></p>';
+        // Two states are more than the history holds.
+        el.querySelector('img')?.setAttribute('data-picture', 'x'.repeat(26e6));
+        getSelection()?.collapse(el.querySelector('h1')?.firstChild ?? el, 4);
+      });
+      await button('Table of Contents').click();
+      await expect(text.locator('.nx-write-toc')).toHaveCount(1);
+      await button('Undo').click();
+      await expect(text.locator('.nx-write-toc')).toHaveCount(0);
+    });
+
     test('Tab goes through the cells of a table', async ({ page }) => {
       const { text, type } = await openWrite(page, '<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table>', 'td');
       await page.keyboard.press('Tab');

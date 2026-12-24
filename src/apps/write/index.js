@@ -1570,7 +1570,8 @@ export async function mount(container, ctx, args) {
       untitled: t('outline.untitled'),
     });
     insertBlocks(tocHtml);
-    if (number) undoStack.pop(); // the page with the ids and without the table: Undo would show no change
+    // The page with the ids and without the table: Undo would show no change. A very large page has no older state.
+    if (number && undoStack.length > 1) undoStack.pop();
   }
 
   // ─── Find & Replace Logic ───────────────────────────────────────────────

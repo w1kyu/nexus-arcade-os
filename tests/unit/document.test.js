@@ -4,6 +4,7 @@ import { followFile } from '../../src/ui/document.js';
 /** A document window whose file changes: `slow` is the text that takes until `finish()` to open. */
 function open(slow) {
   let disk = 'one';
+  let path = '/a.txt';
   let changed;
   let finish;
   const waiting = new Promise((resolve) => (finish = resolve));
@@ -16,10 +17,10 @@ function open(slow) {
   const file = followFile(
     { fs },
     {
-      path: () => '/a.txt',
+      path: () => path,
       isDirty: () => removed.mock.calls.length > 0,
       askReplace: String,
-      moved() {},
+      moved: (to) => (path = to),
       removed,
       reload: (path) =>
         file
@@ -35,7 +36,8 @@ function open(slow) {
     disk = text;
     return changed({ type: 'modified', path: '/a.txt' });
   };
-  return { shown, removed, write, finish };
+  const move = (to) => changed({ type: 'moved', path: to, oldPath: path });
+  return { shown, removed, write, move, finish };
 }
 
 it.each([
@@ -51,4 +53,15 @@ it.each([
   await Promise.all([first, second]);
   expect(shown.at(-1)).toBe('three');
   expect(removed).not.toHaveBeenCalled();
+});
+
+it('shows the newest version also when the file moves during a slow reload', async () => {
+  const { shown, write, move, finish } = open('two');
+  const first = write('two');
+  await new Promise((r) => setTimeout(r, 20));
+  const second = write('three');
+  move('/b.txt');
+  finish();
+  await Promise.all([first, second]);
+  expect(shown.at(-1)).toBe('three');
 });

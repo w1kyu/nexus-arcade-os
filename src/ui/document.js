@@ -78,7 +78,8 @@ export function followFile(ctx, doc) {
       } else if (change.type === 'modified' && path === from && !doc.isDirty()) {
         const change = ++changes;
         const reload = reloading.then(async () => {
-          if (change !== changes) return; // the newer change reloads
+          const path = doc.path(); // it may have moved during the reload before
+          if (!path || change !== changes) return; // the newer change reloads
           const mark = await readBlob(path).then(markOf, () => null);
           if (!mark || mark === known.get(path) || path !== doc.path() || doc.isDirty()) return;
           if ((await doc.reload(path)) === false && change === changes) doc.removed();

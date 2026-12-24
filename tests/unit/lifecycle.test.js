@@ -249,6 +249,16 @@ describe('lifecycle', () => {
     expect(mounts[3]).toEqual({ restoredState: { tab: 'b' } });
   });
 
+  it('restarts with the action when the code of the app did not load the first time', async () => {
+    const mount = vi.fn();
+    const load = vi.fn().mockRejectedValueOnce(new Error('chunk is missing')).mockResolvedValue({ mount });
+    const { lifecycle, crashes } = setup({ manifests: [testManifest({ load })] });
+    await lifecycle.launch('test.app', { action: 'new' });
+    crashes[0].actions.restart();
+    await vi.waitFor(() => expect(mount).toHaveBeenCalled());
+    expect(mount.mock.calls[0][2]).toEqual({ action: 'new' });
+  });
+
   it('crashes on errors in guarded callbacks and timers, and cleans up', async () => {
     let ctxRef;
     const unmount = vi.fn();

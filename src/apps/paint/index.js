@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument } from '../../ui/document.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import { capturePointer, h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
@@ -152,8 +152,9 @@ export async function mount(container, ctx, args) {
     change++;
     // The session keeps the unsaved work for the next start.
     clearTimeout(encodeTimer);
-    if (dirty) encodeSoon();
-    else sessionDoc = '';
+    if (dirty) return encodeSoon();
+    sessionDoc = '';
+    ctx.window?.stateChanged();
   }
 
   /** Asks before unsaved changes are lost. */
@@ -1011,11 +1012,23 @@ export async function mount(container, ctx, args) {
     updateStatus(true);
   }
 
+  const file = followFile(ctx, {
+    restored,
+    path: () => currentPath,
+    isDirty: () => isDirty || isDrawing,
+    askReplace: (name) => t('dialog.confirmChanged', { name }),
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: () => updateStatus(true),
+    reload: (path) => openFile(path),
+  });
+
   /** Shows a painting or an image file. Throws when it cannot be read. @param {string} path */
   async function loadFile(path) {
     if (imageTypeOf(path)) {
-      const data = /** @type {string | Blob} */ (await fs.readFile(path));
-      const blob = data instanceof Blob ? data : new Blob([data]);
+      const blob = await file.readBytes(path);
       // Versions up to 1.1.1 wrote images as text (a data URL). Those files can still be read.
       const isDataUrl = (await blob.slice(0, 11).text()) === 'data:image/';
       const url = isDataUrl ? await blob.text() : URL.createObjectURL(blob);
@@ -1031,7 +1044,7 @@ export async function mount(container, ctx, args) {
         if (!isDataUrl) URL.revokeObjectURL(url);
       }
     } else {
-      await restoreState(parsePaintDoc(checkDocument(await fs.readText(path), 'layers')));
+      await restoreState(parsePaintDoc(checkDocument(await file.read(path), 'layers')));
     }
     currentPath = path;
     docTitle =
@@ -1273,10 +1286,11 @@ export async function mount(container, ctx, args) {
     }
 
     if (fs) {
-      isDirty = false; // a change during the save sets it again
       try {
+        if (!(await file.mayWrite(path))) return;
+        isDirty = false; // a change during the save sets it again
         const type = imageTypeOf(path);
-        await fs.writeFile(path, type ? await compositeBlob(type) : serializePaintDoc(paintDoc()));
+        await file.write(path, type ? await compositeBlob(type) : serializePaintDoc(paintDoc()));
       } catch (error) {
         ctx.log.warn('Could not save the file', error);
         updateStatus(true);
@@ -1467,10 +1481,11 @@ export async function mount(container, ctx, args) {
   return {
     canClose: mayDiscard,
     saveState() {
-      if (!isDirty) return { path: currentPath, paintDoc: null };
+      const saved = { path: currentPath, fileMark: file.mark() };
+      if (!isDirty) return { ...saved, paintDoc: null };
       // During a stroke the state from before it is enough: the new one follows. A hidden tab may not live that long.
       const usable = sessionDoc && (sessionChange === change || (isDrawing && !document.hidden));
-      return { path: currentPath, paintDoc: usable ? sessionDoc : serializePaintDoc(paintDoc()) };
+      return { ...saved, paintDoc: usable ? sessionDoc : serializePaintDoc(paintDoc()) };
     },
   };
 }

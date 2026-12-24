@@ -84,6 +84,7 @@
     "height": "Höhe (px):",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
+    "confirmChanged": "„{name}“ wurde in einem anderen Fenster geändert. Diese Version ersetzen?",
     "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
     "textPlaceholder": "Text hier eingeben"
   },

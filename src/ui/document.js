@@ -82,6 +82,12 @@ export function followFile(ctx, doc) {
   return {
     /** `fileMark` of the saved state: a restored unsaved document still knows which version it is based on. */
     mark: () => known.get(doc.path() ?? ''),
+    /** Reads a file that is no UTF-8 text and remembers it. @param {string} path @returns {Promise<Blob>} */
+    async readBytes(path) {
+      const blob = await readBlob(path);
+      known.set(path, await markOf(blob));
+      return blob;
+    },
     /** Reads the text of a file and remembers it. Throws if it is not UTF-8. @param {string} path */
     async read(path) {
       const blob = await readBlob(path);
@@ -96,12 +102,12 @@ export function followFile(ctx, doc) {
       if (!mark || !(await ctx.fs.exists(path)) || (await markOf(await readBlob(path))) === mark) return true;
       return ctx.dialog.confirm(doc.askReplace(path.split('/').pop() ?? ''));
     },
-    /** @param {string} path @param {string} text */
-    async write(path, text) {
+    /** @param {string} path @param {string | Blob} data */
+    async write(path, data) {
       const before = known.get(path);
-      known.set(path, await markOf(new Blob([text]))); // first: the change is announced during the write
+      known.set(path, await markOf(new Blob([data]))); // first: the change is announced during the write
       try {
-        await ctx.fs.writeFile(path, text);
+        await ctx.fs.writeFile(path, data);
       } catch (error) {
         if (before) known.set(path, before);
         else known.delete(path);

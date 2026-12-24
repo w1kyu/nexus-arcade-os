@@ -482,6 +482,36 @@ describe('Paint', () => {
     expect(JSON.parse(mounted.get('nexus.paint').saveState().paintDoc).layers).toHaveLength(2);
   });
 
+  it('follows its file, and asks before it replaces the version of another window', async () => {
+    const painting = (name) => JSON.stringify({ width: 9, height: 9, layers: [{ id: 'a', name }] });
+    let path = await openFile('nexus.paint', 'a.npaint', painting('Mine'));
+    await system.vfs.writeFile(path, painting('Theirs'));
+    await vi.waitFor(() => expect(paint().textContent).toContain('Theirs')); // nothing to lose: it follows
+    await system.vfs.move(path, (path = `${dir}/b.npaint`));
+    expect(mounted.get('nexus.paint').saveState().path).toBe(path);
+
+    const title = /** @type {HTMLInputElement} */ (paint().querySelector('input'));
+    title.value = 'changed';
+    title.dispatchEvent(new Event('input'));
+    const restoredState = structuredClone(mounted.get('nexus.paint').saveState());
+    await system.vfs.writeFile(path, 'newer');
+    dialog.confirm = vi.fn(async () => false);
+    save();
+    await vi.waitFor(() => expect(dialog.confirm).toHaveBeenCalledWith(expect.stringContaining('“b.npaint” was')));
+    expect(await system.vfs.readText(path)).toBe('newer');
+
+    paint().remove();
+    await system.lifecycle.launch('nexus.paint', { restoredState }); // as after a reload
+    dialog.confirm = vi.fn(async () => true);
+    win.stateChanged = vi.fn();
+    save();
+    await vi.waitFor(async () => expect(await system.vfs.readText(path)).toContain('changed'));
+    expect(dialog.confirm).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(win.stateChanged).toHaveBeenCalled()); // or a reload brings the unsaved copy back
+    await system.vfs.trash(path);
+    expect(mounted.get('nexus.paint').saveState().paintDoc).toContain('changed'); // it is in no file now
+  });
+
   it('does not take a damaged file as the save target', async () => {
     const alert = vi.fn();
     vi.stubGlobal('alert', alert);

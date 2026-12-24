@@ -681,6 +681,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tasks, Chat, Terminal and Code: `tasks done`, the time log, the sliders of a chat, the history and aliases of the terminal and the snapshots of a file keep what another window or tab has saved meanwhile.
 - Breakout: Load, Clear and closing the window ask before they drop an unsaved level, as Back does.
 - The Timetable widget shows all its content at its default size.
+- Help: every help page says what its app does. Before, some promised functions that are not there, such as line charts in Sheets or blend modes in Paint. The Terminal command of the Sorting Visualizer is now `sorting`: as `sort` it could never run, because the Terminal has its own `sort`.
+- Glide and Space Invaders: the gamepad works.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

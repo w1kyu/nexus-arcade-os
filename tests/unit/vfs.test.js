@@ -379,6 +379,8 @@ describe('vfs', () => {
     // Older versions could make both.
     const twin = await vfs.stat('/home/ada/twin');
     await db.put('vfs-nodes', { ...twin, name: nfd, path: `/home/ada/${nfd}` });
+    expect(await vfs.stat(`/home/ada/${nfd}/a.txt`)).toBeNull();
+    await expect(vfs.trash(`/home/ada/${nfd}/a.txt`)).rejects.toMatchObject({ code: 'ENOENT' });
     const added = await vfs.writeFile(`/home/ada/${nfd}/a.txt`, 'new');
     expect(added.path).toBe(`/home/ada/${nfd}/a.txt`);
     expect(await vfs.readText(`/home/ada/${nfc}/a.txt`)).toBe('keep');
@@ -392,6 +394,7 @@ describe('vfs', () => {
     const folder = `/home/ada/${'Übungen'.normalize('NFC')}`;
     const [nfc, nfd] = ['NFC', 'NFD'].map((form) => 'Lösung.txt'.normalize(form));
     await vfs.writeFile(`${folder}/${nfd}`, 'from macOS', { createParents: true });
+    expect((await vfs.stat(`${folder.normalize('NFD')}/${nfc}`))?.name).toBe(nfd); // neither form of the whole path
     const added = await vfs.writeFile(`${folder}/${nfc}`, 'typed', { unique: true });
     expect(added.name).toBe('Lösung (2).txt'.normalize('NFC'));
     await expect(vfs.rename(added.path, nfc)).rejects.toMatchObject({ code: 'EEXIST' });

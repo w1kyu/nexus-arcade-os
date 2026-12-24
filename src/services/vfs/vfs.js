@@ -95,12 +95,17 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
   /**
    * The item at a path. macOS writes "ü" as two characters, other systems as one: both look the same, so both
    * find the item. Its own `path` can differ from the one asked for: compare and announce `node.path`.
-   * shortcut: a path that mixes both forms is not found, compare all names in the folder if that ever matters.
+   * Folder by folder, because a folder can have a twin in the other form: its items are not in this one.
    * @param {import('../storage/types.js').StoreOps} tx
    * @param {string} path
    * @returns {Promise<VfsNode | undefined>}
    */
-  const nodeAt = (tx, path) => firstAt(tx, [path, path.normalize('NFC'), path.normalize('NFD')]);
+  async function nodeAt(tx, path) {
+    const node = await firstAt(tx, [path]);
+    if (node || path === '/') return node;
+    const parent = await nodeAt(tx, dirname(path));
+    return parent && sameName(tx, parent, basename(path));
+  }
 
   /**
    * The item that makes a name in this folder unavailable: the same name in either form (see nodeAt). Only the

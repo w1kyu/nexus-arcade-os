@@ -175,6 +175,32 @@ describe('scheduler', () => {
     expect(notifications.notify.mock.calls.map(([n]) => n.title).sort()).toEqual(['one', 'two']);
   });
 
+  it('a job cancelled while others fire stays cancelled', async () => {
+    const { scheduler, time, notifications } = await setup();
+    await scheduler.start();
+    const daily = /** @type {const} */ ({ freq: 'daily' });
+    await scheduler.schedule('a.b', { title: 'first', at: time.now() + MIN });
+    const second = await scheduler.schedule('a.b', { title: 'second', at: time.now() + MIN, rule: daily });
+    notifications.notify.mockImplementationOnce(() => scheduler.cancel(second)); // the first one fires
+    await time.advance(MIN);
+    expect(notifications.notify).toHaveBeenCalledTimes(1);
+    expect(await scheduler.list()).toEqual([]);
+  });
+
+  it('a job cancelled in another tab during the start stays cancelled', async () => {
+    const { scheduler, time, db } = await setup();
+    await scheduler.schedule('a.b', { title: 'daily', at: time.now() + MIN, rule: { freq: 'daily' } });
+    await time.advance(60 * MIN);
+    const getAll = db.getAll.bind(db);
+    vi.spyOn(db, 'getAll').mockImplementationOnce(async (...args) => {
+      const missed = await getAll(...args);
+      await db.delete('jobs', missed[0].id);
+      return missed;
+    });
+    expect(await scheduler.start()).toEqual([]);
+    expect(await scheduler.list()).toEqual([]);
+  });
+
   it('fires on time a job that another tab added', async () => {
     const leading = await setup();
     await leading.scheduler.start();

@@ -914,6 +914,20 @@ export async function mount(container, ctx, args) {
       onContentChange();
       return true;
     }
+    const item = blockAt('ul.checklist > li');
+    if (!item || item.textContent?.trim() || !range?.collapsed) return false;
+    saveHistoryState(); // Enter in an empty item ends the list
+    const list = /** @type {Element} */ (item.parentElement);
+    const rest = /** @type {Element} */ (list.cloneNode(false));
+    while (item.nextSibling) rest.append(item.nextSibling);
+    item.remove();
+    const line = h('p', {}, h('br'));
+    list.after(line);
+    if (rest.childElementCount) line.after(rest);
+    if (!list.childElementCount) list.remove();
+    window.getSelection()?.collapse(line, 0);
+    onContentChange();
+    return true;
   }
 
   pageEl.addEventListener('beforeinput', (e) => {
@@ -929,7 +943,13 @@ export async function mount(container, ctx, args) {
     if (!isTyping || Date.now() - lastTyped > 1000) saveHistoryState();
     if (isTyping) lastTyped = Date.now();
   });
-  pageEl.addEventListener('input', () => {
+  pageEl.addEventListener('input', (e) => {
+    const { inputType } = /** @type {InputEvent} */ (e);
+    const item = inputType === 'insertParagraph' ? blockAt('ul.checklist > li') : null;
+    if (item && !item.querySelector('input')) {
+      item.prepend(h('input', { type: 'checkbox' }));
+      if (!item.textContent) window.getSelection()?.collapse(item, 1);
+    }
     onContentChange();
   });
 

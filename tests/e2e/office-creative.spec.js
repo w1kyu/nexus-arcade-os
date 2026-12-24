@@ -290,6 +290,28 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       expect(await blocks()).toBe('ul p');
     });
 
+    test('a checklist: Enter adds a box, an empty item ends the list', async ({ page }) => {
+      const { text, put, button, blocks, type } = await openWrite(page);
+      await button('Checklist').click();
+      await type('milk');
+      await page.keyboard.press('Enter');
+      await type('bread');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await type('end');
+      await expect(text.locator('li:has(> input[type=checkbox])')).toHaveText(['milk', 'bread']);
+      expect(await blocks()).toBe('ul p p');
+      await expect(text.locator('p').first()).toHaveText('end');
+
+      await put('<ul class="checklist"><li><input type="checkbox"> Buy <b>two</b> milk</li></ul>', 'b');
+      const gap = await text.locator('b').evaluate((el) => {
+        const range = document.createRange();
+        range.selectNode(/** @type {Node} */ (el.nextSibling));
+        return range.getBoundingClientRect().left - el.getBoundingClientRect().right;
+      });
+      expect(gap).toBeLessThan(1); // the words of an item are one line, not columns
+    });
+
     test('the find button removes the marks and gives the caret back', async ({ page }) => {
       const { text, button, type } = await openWrite(page, '<p>one</p>');
       const marks = () => page.evaluate(() => /** @type {any} */ (CSS).highlights.size);

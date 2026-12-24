@@ -340,13 +340,14 @@
 }
 
 .nx-write-page ul.checklist li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  position: relative;
+  padding-left: 21px;
 }
 
 .nx-write-page ul.checklist input[type='checkbox'] {
-  margin-top: 4px;
+  position: absolute;
+  left: 0;
+  margin: 4px 0 0;
   cursor: pointer;
 }
 

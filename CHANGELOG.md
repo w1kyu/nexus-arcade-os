@@ -626,6 +626,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: the find field removes its marks and gives the caret back to the text, also when you close it with Ctrl+F or its button.
 - Write: Code Block, Checklist, Table, Horizontal Rule and Table of Contents make real blocks at the caret, and what you type goes into them. Before, Chrome and Safari put a code block into the line as colored text, and Code Block and Checklist deleted the selected text. Now they take it over.
 - Write: Enter after a heading or a list starts a normal paragraph. Before, that text had no space around it.
+- Write: Enter in a checklist adds an item with a box, and Enter in an empty item ends the list. Before, the new item had no box. Bold words no longer split an item into columns.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -465,6 +465,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   wrote the old exam, semester, course or module back.
 - Snippets shows the open snippet as another window saved it, when you have no unsaved text. Before, the next
   save wrote the old text back.
+- Bookmarks, Exam Planner, Grade Tracker, Timetable, Habits, Budget, Snippets, Vault and Flashcards: Save in
+  an open form writes only the fields that you changed. Before, it also wrote old values over changes from another window.
+- The same apps and Tasks: an entry that you delete in another window stays deleted. When you save its open form, a
+  message says so, and your text stays there to copy. Before, the entry came back.
+- Tasks: a change in the details of a task writes only the field that you changed. Before, a change that another
+  window made at the same moment was lost.
+- Bookmarks, Exam Planner, Grade Tracker, Timetable, Habits and Budget: a reload keeps the text in an open
+  form, and the form opens again. Before, the text was lost.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

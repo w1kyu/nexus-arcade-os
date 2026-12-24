@@ -96,10 +96,11 @@
     "cannotReadBinary": "Binary files cannot be opened in text editor",
     "fileDeleted": "Deleted {name}",
     "notFound": "“{path}” doesn't exist",
-    "changedSince": "“{name}” has changed since you typed this unsaved text. Saving replaces the newer file.",
+    "changedSince": "“{name}” has changed since you typed this unsaved text. Save asks before it replaces the newer file.",
     "opened": "Opened {path} in Nexus Code"
   },
   "dialog": {
+    "confirmChanged": "“{name}” was changed in another window. Replace that version with yours?",
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "saveFailed": "“{name}” could not be saved.",
     "exists": "“{name}” already exists."

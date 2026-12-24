@@ -102,12 +102,12 @@ export function followFile(ctx, doc) {
       if (!mark || !(await ctx.fs.exists(path)) || (await markOf(await readBlob(path))) === mark) return true;
       return ctx.dialog.confirm(doc.askReplace(path.split('/').pop() ?? ''));
     },
-    /** @param {string} path @param {string | Blob} data */
-    async write(path, data) {
+    /** @param {string} path @param {string | Blob} data @param {object} [options]  those of `ctx.fs.writeFile` */
+    async write(path, data, options) {
       const before = known.get(path);
       known.set(path, await markOf(new Blob([data]))); // first: the change is announced during the write
       try {
-        await ctx.fs.writeFile(path, data);
+        await ctx.fs.writeFile(path, data, options);
       } catch (error) {
         if (before) known.set(path, before);
         else known.delete(path);

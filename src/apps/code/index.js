@@ -1,7 +1,7 @@
 // @ts-check
 // Nexus Code: multi-file workspace and code editor.
 import { createDiffViewer } from '../../ui/diff.js';
-import { readUtf8 } from '../../ui/document.js';
+import { followFile, readUtf8 } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { resolvePath } from '../../ui/paths.js';
@@ -17,6 +17,7 @@ import { buildTree, bundleWebProject, flattenFilePaths, searchFiles } from './vf
  * @property {string} name
  * @property {string} content
  * @property {boolean} isDirty
+ * @property {ReturnType<typeof followFile>} file
  * @property {any} [editor]
  */
 
@@ -148,7 +149,7 @@ export async function mount(container, ctx, args = {}) {
   // ─── Tabs & Editor Management ──────────────────────────────────────
   /**
    * @param {string} filePath
-   * @param {{ base: string, text: string }} [draft] unsaved text from before a reload
+   * @param {{ base: string, text: string, fileMark?: string }} [draft] unsaved text from before a reload
    * @returns {Promise<boolean>} true if the file has a new tab
    */
   async function openFile(filePath, draft) {
@@ -159,31 +160,53 @@ export async function mount(container, ctx, args = {}) {
     }
 
     try {
+      const name = filePath.split('/').pop() || filePath;
+      const tab = /** @type {OpenTab} */ ({
+        id: crypto.randomUUID(),
+        path: filePath,
+        name,
+        content: '',
+        isDirty: false,
+      });
+      const file = (tab.file = followFile(ctx, {
+        // The draft of an older version has no mark: its first save asks if there is a file.
+        restored: draft && { path: filePath, fileMark: draft.fileMark ?? 'unknown' },
+        path: () => (tabs.includes(tab) ? tab.path : null),
+        isDirty: () => tab.isDirty,
+        askReplace: (name) => t('dialog.confirmChanged', { name }),
+        moved: (path) => {
+          tab.path = path;
+          tab.name = path.split('/').pop() || path;
+          tab.editor.setName(tab.name);
+          keepDraft(tab);
+          renderTabs();
+          updateStatusBar();
+        },
+        removed: () => markDirty(tab),
+        reload: async (path) => {
+          const text = await file.read(path).catch(() => null);
+          if (text === null) return markDirty(tab); // no text any more: this one is in no file now
+          tab.content = text;
+          tab.editor.setText(text);
+          tab.isDirty = false;
+          keepDraft(tab);
+          renderTabs();
+        },
+      }));
       const deleted = draft && !(await fs.exists(filePath));
-      const content = deleted ? '' : await readUtf8(await fs.readFile(filePath, { as: 'blob' }));
+      // A draft keeps the mark of the version it is based on.
+      const blob = deleted ? null : await (draft ? fs.readFile(filePath, { as: 'blob' }) : file.readBytes(filePath));
+      const content = blob ? await readUtf8(blob) : '';
       if (content === null) {
         notify({ title: t('messages.cannotReadBinary'), level: 'warning' });
         return false;
       }
-      const name = filePath.split('/').pop() || filePath;
-      /** @type {OpenTab} */
-      const tab = {
-        id: crypto.randomUUID(),
-        path: filePath,
-        name,
-        content,
-        isDirty: false,
-      };
-
+      tab.content = draft ? draft.base : content;
       tab.editor = createCodeEditor({
         text: content,
         name,
         onUpdate: (u) => {
-          if (u.docChanged) {
-            tab.isDirty = true;
-            keepDraft(tab);
-            renderTabs();
-          }
+          if (u.docChanged) markDirty(tab);
           cursorInfo = { line: u.line, col: u.column };
           updateStatusBar();
         },
@@ -207,7 +230,19 @@ export async function mount(container, ctx, args = {}) {
   /** @param {OpenTab} tab */
   function keepDraft(tab) {
     if (!tab.isDirty) return void drafts.drop(tab.id);
-    drafts.set(tab.id, () => ({ path: tab.path, base: tab.content, text: tab.editor.text }));
+    drafts.set(tab.id, () => ({
+      path: tab.path,
+      base: tab.content,
+      text: tab.editor.text,
+      fileMark: tab.file.mark(),
+    }));
+  }
+
+  /** @param {OpenTab} tab */
+  function markDirty(tab) {
+    tab.isDirty = true;
+    keepDraft(tab);
+    renderTabs();
   }
 
   /** @param {OpenTab} tab */
@@ -304,9 +339,11 @@ export async function mount(container, ctx, args = {}) {
   async function saveActiveFile() {
     const tab = activeTab;
     if (!tab) return;
-    const currentText = tab.editor.text;
+    let currentText;
     try {
-      await fs.writeFile(tab.path, currentText, { createParents: true });
+      if (!(await tab.file.mayWrite(tab.path))) return;
+      currentText = tab.editor.text;
+      await tab.file.write(tab.path, currentText, { createParents: true });
     } catch {
       await ctx.dialog.alert(t('dialog.saveFailed', { name: tab.name }));
       return;
@@ -472,11 +509,14 @@ export async function mount(container, ctx, args = {}) {
           onclick: async (/** @type {MouseEvent} */ e) => {
             e.stopPropagation();
             if (await ctx.dialog.confirm(t('explorer.confirmDelete', { name: node.name }))) {
+              // Unsaved text stays open: saving it brings the file back.
+              const gone = tabs.filter((tab) => !tab.isDirty && `${tab.path}/`.startsWith(`${node.path}/`));
               await fs.trash(node.path).catch((/** @type {Error} */ err) => ctx.dialog.alert(String(err.message)));
               if (!(await fs.exists(node.path))) {
-                // Unsaved text stays open: saving it brings the file back.
-                const gone = tabs.filter((tab) => !tab.isDirty && `${tab.path}/`.startsWith(`${node.path}/`));
-                for (const tab of gone) await closeTab(tab);
+                for (const tab of gone) {
+                  tab.isDirty = false; // counts as unsaved since the file is gone
+                  await closeTab(tab);
+                }
               }
               renderExplorerView();
             }

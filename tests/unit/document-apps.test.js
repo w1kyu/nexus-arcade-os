@@ -423,6 +423,78 @@ describe('unsaved work', () => {
       );
       await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe('yx'));
     });
+
+    const edit = (editor, text) => editor.dispatch({ changes: { from: 0, insert: text } });
+    const save = (editor) =>
+      editor.dom.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, composed: true }),
+      );
+    const dirtyTabs = () => document.querySelectorAll('.nx-code-tab-dirty').length;
+
+    it('asks before it replaces the version of another window', async () => {
+      const { editor } = await openCode();
+      edit(editor, 'y');
+      await system.vfs.writeFile(path, 'newer');
+      dialog.confirm = vi.fn(async () => false);
+      save(editor);
+      await vi.waitFor(() =>
+        expect(dialog.confirm).toHaveBeenCalledWith(expect.stringContaining('“index.html” was changed')),
+      );
+      expect(await system.vfs.readText(path)).toBe('newer');
+      expect([editor.state.doc.toString(), dirtyTabs()]).toEqual(['yx', 1]);
+
+      dialog.confirm.mockResolvedValue(true);
+      save(editor);
+      await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe('yx'));
+      await vi.waitFor(() => expect(dirtyTabs()).toBe(0));
+      edit(editor, 'z'); // its own version now
+      save(editor);
+      await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe('zyx'));
+      expect(dialog.confirm).toHaveBeenCalledTimes(2);
+    });
+
+    it('each tab follows its own file', async () => {
+      const { editor } = await openCode();
+      const project = `${system.vfs.home}/Projects/site`;
+      await system.vfs.writeFile(path, 'new'); // another window saves
+      await vi.waitFor(() => expect(editor.state.doc.toString()).toBe('new'));
+      expect(dirtyTabs()).toBe(0);
+
+      edit(editor, 'y');
+      await system.vfs.move(project, `${project}-2`);
+      await system.vfs.rename(`${project}-2/index.html`, 'page.html');
+      await vi.waitFor(() => expect(document.querySelector('.nx-code-tab')?.textContent).toBe('page.html'));
+      save(editor);
+      await vi.waitFor(async () => expect(await system.vfs.readText(`${project}-2/page.html`)).toBe('ynew'));
+      expect(await system.vfs.exists(path)).toBe(false);
+
+      await vi.waitFor(() => expect(dirtyTabs()).toBe(0));
+      await system.vfs.trash(`${project}-2`);
+      await vi.waitFor(() => expect(dirtyTabs()).toBe(1)); // the text is in no file now
+    });
+
+    it('asks before unsaved text from before a reload replaces a newer file, also after a second reload', async () => {
+      const first = await openCode();
+      edit(first.editor, 'y');
+      await system.lifecycle.close(first.id, { force: true });
+      await system.vfs.writeFile(path, 'newer');
+      const second = await openCode();
+      expect(second.editor.state.doc.toString()).toBe('yx');
+      await system.lifecycle.close(second.id, { force: true });
+
+      const { editor } = await openCode();
+      expect(editor.state.doc.toString()).toBe('yx');
+      dialog.confirm = vi.fn(async () => false);
+      save(editor);
+      await vi.waitFor(() => expect(dialog.confirm).toHaveBeenCalled());
+      expect(await system.vfs.readText(path)).toBe('newer');
+
+      await system.vfs.writeFile(path, 'x'); // the version the text is based on
+      dialog.confirm.mockClear();
+      save(editor);
+      await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe('yx'));
+      expect(dialog.confirm).not.toHaveBeenCalled();
+    });
   });
 
   it('a clean window shows the current file after a reload, not its old copy', async () => {

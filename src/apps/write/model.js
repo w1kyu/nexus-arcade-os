@@ -1,5 +1,5 @@
 // @ts-check
-import { Marked } from 'marked';
+import { Marked, Renderer } from 'marked';
 import { escapeHtml } from '../../ui/dom.js';
 
 /**
@@ -276,10 +276,17 @@ const marked = new Marked({
   gfm: true,
   breaks: true,
   tokenizer: { def: (src) => (/^ {0,3}\[\^/.test(src) ? undefined : false) },
+  renderer: {
+    list(token) {
+      const html = Renderer.prototype.list.call(this, token);
+      return token.items.every((item) => item.task) ? html.replace(/^<ul>/, '<ul class="checklist">') : html;
+    },
+  },
 });
 
 /**
  * True if the text has link definitions that no link uses, such as "[//]: # (remark)": the page cannot show them.
+ * Also true for a definition directly below a footnote, which marked takes for a part of its text.
  * @param {string} markdown
  */
 export function hasUnusedDefinitions(markdown) {
@@ -293,7 +300,8 @@ export function hasUnusedDefinitions(markdown) {
     const label = /\[((?:\\.|[^[\]\\])+)\](?:\[\])?$/.exec(token.raw)?.[1]; // [text][label], [label][] or [label]
     if (label) used.add(label.replace(/\s+/g, ' ').toLowerCase());
   });
-  return [...defined].some((label) => !used.has(label));
+  const isInFootnote = /^ {0,3}\[\^.*\n {0,3}\[(?!\^)[^\]\n]+\]:/m.test(markdown);
+  return isInFootnote || [...defined].some((label) => !used.has(label));
 }
 
 /**

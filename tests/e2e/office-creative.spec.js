@@ -232,7 +232,7 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await expect(text).toHaveText('abc');
 
       await put('<p>one</p><p>two</p>');
-      await pressMod(page, 'a');
+      await page.keyboard.press('ControlOrMeta+a');
       await button('Code Block').click();
       expect((await text.locator('pre').textContent())?.trim()).toBe('one\ntwo');
     });
@@ -266,7 +266,7 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await type('one');
       expect(await html()).toBe('<p>abc</p><ul><li>one</li></ul>');
       await put('<ul><li>one</li><li>two</li></ul>', 'li');
-      await pressMod(page, 'a');
+      await page.keyboard.press('ControlOrMeta+a');
       await button('Bullet List').click();
       expect(await html()).toBe('<p>one</p><p>two</p>');
       await put('<ul><li>one</li></ul>', 'li');
@@ -298,6 +298,9 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await expect(text.locator('a')).toHaveText('example.com');
       await expect(text.locator('a')).toHaveAttribute('href', 'https://example.com');
       await expect(text).toHaveText(/example\.comZ$/);
+      await put('<p>see </p>');
+      await link('localhost:3000');
+      await expect(text.locator('a')).toHaveAttribute('href', 'https://localhost:3000');
       await put('<p>see <a href="https://a.example/">here</a></p>', 'a');
       await link('me@example.com');
       await expect(text.locator('a')).toHaveText('here');
@@ -377,6 +380,40 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
         return range.getBoundingClientRect().left - el.getBoundingClientRect().right;
       });
       expect(gap).toBeLessThan(1); // the words of an item are one line, not columns
+
+      const picture = '<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">';
+      await put(`<ul class="checklist"><li><input type="checkbox">${picture}</li></ul>`, 'li');
+      await page.keyboard.press('Enter');
+      await expect(text.locator('img')).toHaveCount(1); // an item with a picture is not empty
+    });
+
+    test('a block made from several cells goes below the table', async ({ page }) => {
+      const { text, blocks, button } = await openWrite(
+        page,
+        '<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table>',
+        'td',
+      );
+      await text.evaluate((el) => {
+        const [first, second] = el.querySelectorAll('td');
+        getSelection()?.setBaseAndExtent(
+          /** @type {Node} */ (first.firstChild),
+          0,
+          /** @type {Node} */ (second.firstChild),
+          1,
+        );
+      });
+      await button('Code Block').click();
+      expect(await blocks()).toBe('table pre p');
+    });
+
+    test('one Undo takes the first table of contents back', async ({ page }) => {
+      const { text, put, button } = await openWrite(page);
+      await put('<h1>One</h1><p>abc</p>', 'p');
+      await button('Table of Contents').click();
+      await expect(text.locator('.nx-write-toc')).toHaveCount(1);
+      await pressMod(page, 'z');
+      await expect(text.locator('.nx-write-toc')).toHaveCount(0);
+      await expect(text.locator('h1[id]')).toHaveCount(0);
     });
 
     test('Tab goes through the cells of a table', async ({ page }) => {
@@ -401,7 +438,7 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
 
     test('the find button removes the marks and gives the caret back', async ({ page }) => {
       const { text, button, type } = await openWrite(page, '<p>one</p>');
-      const marks = () => page.evaluate(() => /** @type {any} */ (CSS).highlights.size);
+      const marks = () => page.evaluate(() => /** @type {any} */ (CSS).highlights.get('nx-write-find')?.size ?? 0);
       await button('Find & Replace').click();
       await type('one');
       await expect.poll(marks).toBe(1);
@@ -420,13 +457,13 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
         document.body.append(site);
         getSelection()?.selectAllChildren(site);
       });
-      await pressMod(page, 'c');
+      await page.keyboard.press('ControlOrMeta+c');
       await text.evaluate((el) => {
         document.body.lastElementChild?.remove();
         /** @type {HTMLElement} */ (el).focus();
         getSelection()?.selectAllChildren(el);
       });
-      await pressMod(page, 'v');
+      await page.keyboard.press('ControlOrMeta+v');
       await expect(text).toContainText('more');
       const colors = await text.evaluate((el) =>
         ['b', 'span[style*=red]'].map((s) => getComputedStyle(el.querySelector(s) ?? document.body).color),

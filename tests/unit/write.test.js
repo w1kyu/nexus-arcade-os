@@ -6,6 +6,7 @@ import {
   DEFAULT_PAGE_SETTINGS,
   extractOutline,
   generateTocHtml,
+  hasUnusedDefinitions,
   htmlToMarkdown,
   htmlToPlainText,
   markdownToHtml,
@@ -234,6 +235,22 @@ describe('Nexus Write Model', () => {
       ['emoji and right-to-left text', '**👩‍👩‍👧 مرحبا** שלום ü'],
     ])('keeps %s', (_, markdown) => {
       expect(htmlToMarkdown(markdownToHtml(markdown))).toBe(markdown);
+    });
+
+    it('knows the link addresses that a save would lose', () => {
+      const address = '\n\n[d]: https://x.de';
+      for (const text of ['[t][d]', '[t][D]', '![t][d]', '[d][]', '[d]']) {
+        expect(hasUnusedDefinitions(text + address), text).toBe(false);
+      }
+      expect(hasUnusedDefinitions('text' + address)).toBe(true);
+      expect(hasUnusedDefinitions('a[^1] [t][d]\n\n[^1]: note\n[d]: https://x.de')).toBe(true); // a part of the footnote
+      expect(hasUnusedDefinitions('a[^1]\n\n[^1]: note\n[^2]: note')).toBe(false);
+    });
+
+    it('opens a list of tasks as a checklist, and a list with other items as a list', () => {
+      expect(markdownToHtml('- [ ] a\n- [x] b')).toMatch(/^<ul class="checklist">/);
+      expect(markdownToHtml('- [ ] a\n- b')).toMatch(/^<ul>/);
+      expect(markdownToHtml('1. [ ] a\n   - b')).not.toContain('checklist');
     });
 
     it('writes edited and pasted HTML as Markdown that shows the same', () => {

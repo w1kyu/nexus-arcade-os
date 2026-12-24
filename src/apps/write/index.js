@@ -931,7 +931,7 @@ export async function mount(container, ctx, args) {
       return true;
     }
     const item = blockAt('ul.checklist > li');
-    if (!item || item.textContent?.trim() || !range?.collapsed) return false;
+    if (!item || item.textContent?.trim() || item.querySelector('img') || !range?.collapsed) return false;
     saveHistoryState(); // Enter in an empty item ends the list
     const list = /** @type {Element} */ (item.parentElement);
     const rest = /** @type {Element} */ (list.cloneNode(false));
@@ -1186,7 +1186,10 @@ export async function mount(container, ctx, args) {
       if (part instanceof HTMLOListElement && rest instanceof HTMLOListElement)
         rest.start = part.start + part.children.length; // goes on counting
     } else {
-      range.insertNode(template.content);
+      const at = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+      const table = at?.closest('td,th') ? null : at?.closest('table'); // cells were selected: nothing fits between them
+      if (table) table.after(template.content);
+      else range.insertNode(template.content);
       // What is left of the first and the last paragraph of a selection.
       for (const el of [blocks[0].previousElementSibling, last.nextElementSibling])
         if (el?.matches('p,h1,h2,h3,h4,h5,h6') && isEmpty(el) && !el.querySelector('br')) el.remove();
@@ -1294,8 +1297,9 @@ export async function mount(container, ctx, args) {
 
     let url = urlInput.value.trim();
     if (!ok || !url) return;
-    // Without a scheme the address would be a page of this desktop.
-    if (!/^([a-z][a-z\d+-]*:|[/#.])/i.test(url)) url = `${/^[^/]+@/.test(url) ? 'mailto:' : 'https://'}${url}`;
+    // Without a scheme the address would be a page of this desktop; "localhost:3000" has none.
+    if (!/^((tel|sms):|[a-z][a-z\d+-]*:(?!\d)|[/#.])/i.test(url))
+      url = `${/^[^/]+@/.test(url) ? 'mailto:' : 'https://'}${url}`;
     restoreCaret();
     const selection = window.getSelection();
     if (!selection?.isCollapsed) return exec('createLink', url);
@@ -1350,6 +1354,7 @@ export async function mount(container, ctx, args) {
       untitled: t('outline.untitled'),
     });
     insertBlocks(tocHtml);
+    if (number) undoStack.pop(); // the page with the ids and without the table: Undo would show no change
   }
 
   // ─── Find & Replace Logic ───────────────────────────────────────────────

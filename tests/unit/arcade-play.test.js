@@ -114,6 +114,32 @@ describe('arcade games: one key press acts once', () => {
   });
 });
 
+describe('arcade games: the gamepad the help pages promise', () => {
+  const hold = (...pressed) => {
+    const buttons = Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i) }));
+    const pads = [{ index: 0, axes: [0, 0], buttons }];
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+  };
+  afterEach(() => delete (/** @type {any} */ (navigator).getGamepads));
+
+  it('Invaders moves with the D-pad and fires with A', () => {
+    start(InvadersGame);
+    const { x } = game.player;
+    hold(14, 0);
+    for (let i = 0; i < 3; i++) frame();
+    expect(game.player.x).toBeLessThan(x);
+    expect(game.projectiles).toHaveLength(1);
+  });
+
+  it('Glide flaps with A', () => {
+    start(GlideGame);
+    const flap = vi.spyOn(game.glider, 'flap');
+    hold(0);
+    for (let i = 0; i < 3; i++) frame();
+    expect(flap).toHaveBeenCalledOnce();
+  });
+});
+
 describe('arcade games: a timer of the old game leaves the new one alone', () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
   afterEach(() => vi.useRealTimers());

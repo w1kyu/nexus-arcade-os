@@ -74,7 +74,7 @@ export class GlideGame {
   }
 
   _setupInput() {
-    this.input.bindAction('flap', ['Space', 'ArrowUp', 'KeyW', 'KeyJ']);
+    this.input.bindAction('action', ['Space', 'ArrowUp', 'KeyW', 'KeyJ']);
     this.input.bindAction('pause', ['Escape', 'KeyP']);
 
     this.canvas.addEventListener('pointerdown', (e) => {
@@ -110,7 +110,7 @@ export class GlideGame {
       return;
     }
 
-    if (this.input.isActionJustPressed('flap')) {
+    if (this.input.isActionJustPressed('action')) {
       this.glider.flap();
       this.audio.play('laser');
     }

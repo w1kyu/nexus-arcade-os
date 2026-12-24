@@ -129,6 +129,7 @@
     "imageUrl": "Bild-URL oder Data-URI",
     "imageAlt": "Alt-Text",
     "confirmHtmlLoss": "Diese HTML-Datei enthält Teile, die Write nicht behalten kann, zum Beispiel Skripte, Formulare oder Kommentare. Beim Speichern gehen sie verloren. Trotzdem speichern?",
+    "confirmMarkdownLoss": "Markdown kann Teile dieses Dokuments nicht behalten, zum Beispiel Farben, Ausrichtung oder Kommentare. Nexus-Dokumente (.ndoc) behalten Farben und Ausrichtung. Trotzdem fortfahren?",
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
     "confirmChanged": "„{name}“ wurde in einem anderen Fenster geändert. Diese Version ersetzen?",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",

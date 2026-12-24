@@ -6,6 +6,7 @@ import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
 import { resolvePath } from '../../ui/paths.js';
 import {
+  BLOCK_TAGS,
   computeStats,
   createDocument,
   extractOutline,
@@ -56,7 +57,8 @@ export async function mount(container, ctx, args) {
   let isFindOpen = false;
   let currentZoom = 1;
   let currentFindIndex = -1;
-  /** @type {{ node: CharacterData, offset: number, length: number }[]} */
+  /** @typedef {{ node: CharacterData, offset: number, endNode: CharacterData, endOffset: number }} Match */
+  /** @type {Match[]} */
   let currentMatches = [];
 
   // Undo / Redo history
@@ -132,6 +134,29 @@ export async function mount(container, ctx, args) {
   }
 
   const toMarkdown = () => (doc.frontMatter ?? '') + htmlToMarkdown(pageEl);
+
+  /** @type {object | null} */
+  let lossAccepted = null; // the document that was saved without its colors: they stay on the page
+
+  const hasColorsOrAlignment = () =>
+    [...pageEl.querySelectorAll('font[color], [align], [style]')].some((/** @type {any} */ el) => {
+      const { color, backgroundColor, textAlign } = el.style;
+      const isAligned = /center|right|justify|end/.test(textAlign || el.getAttribute('align'));
+      return el.matches('font[color]') || color || backgroundColor || (isAligned && !el.matches('td, th'));
+    });
+
+  /** Asks before Markdown drops what it has no sign for. False: the user wants to keep it. */
+  async function mayBeMarkdown() {
+    let isLost = lossAccepted !== doc && hasColorsOrAlignment();
+    if (!isLost && currentPath && formatOf(currentPath) === 'markdown' && (await fs.exists(currentPath))) {
+      // The page does not show the comments of the file, so only the file knows them.
+      const original = (await readUtf8(await fs.readFile(currentPath, { as: 'blob' }))) ?? '';
+      const html = `<body>${markdownToHtml(splitFrontMatter(original)[1])}`;
+      const body = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+      isLost = (await sanitizeHtml(body)) !== body;
+    }
+    return !isLost || ctx.dialog.confirm(t('dialog.confirmMarkdownLoss'));
+  }
 
   /** @param {string} path @param {unknown} error */
   function openFailed(path, error) {
@@ -888,6 +913,18 @@ export async function mount(container, ctx, args) {
     signal: ctx.signal,
   });
 
+  pageEl.addEventListener('click', (e) => {
+    const link = /** @type {HTMLElement} */ (e.target).closest('.nx-write-toc a');
+    if (!link) return;
+    e.preventDefault(); // it would change the address of the desktop
+    const id = link.getAttribute('data-target-id');
+    const headings = [...pageEl.querySelectorAll('h1, h2, h3')];
+    // In older documents the headings have no id.
+    const heading =
+      headings.find((el) => el.id === id) ?? headings.find((el) => el.textContent?.trim() === link.textContent);
+    heading?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
   // Handle interactive checkboxes
   pageEl.addEventListener('change', (e) => {
     const target = /** @type {HTMLInputElement} */ (e.target);
@@ -1033,12 +1070,19 @@ export async function mount(container, ctx, args) {
   }
 
   function insertTableOfContents() {
+    saveHistoryState();
+    let number = 0;
+    for (const heading of pageEl.querySelectorAll('h1, h2, h3')) {
+      if (heading.id) continue;
+      do number++;
+      while (pageEl.querySelector(`#heading-${number}`));
+      heading.id = `heading-${number}`;
+    }
     const outline = extractOutline(pageEl);
     const tocHtml = generateTocHtml(outline, t('toolbar.toc', 'Table of Contents'), {
       empty: t('outline.none'),
       untitled: t('outline.untitled'),
     });
-    saveHistoryState();
     document.execCommand('insertHTML', false, tocHtml);
     pageEl.focus();
     onContentChange();
@@ -1047,19 +1091,41 @@ export async function mount(container, ctx, args) {
   // ─── Find & Replace Logic ───────────────────────────────────────────────
   /** All places with the text of the find field, in the order of the page. */
   function findMatches() {
-    /** @type {{ node: CharacterData, offset: number, length: number }[]} */
+    /** @type {Match[]} */
     const matches = [];
     if (!findInput.value) return matches;
     // The page keeps some of the typed spaces as no-break spaces.
     const source = findInput.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ \u00a0]/g, '[ \\u00a0]');
     const pattern = new RegExp(source, 'giu');
     pageEl.normalize(); // typing splits the text into pieces
-    const walker = document.createTreeWalker(pageEl, NodeFilter.SHOW_TEXT);
+    /** @type {CharacterData[]} */
+    let pieces = []; // formatting splits a text into pieces; a block, a line break or a picture ends it
+    const place = (/** @type {number} */ index) => {
+      let i = 0;
+      while (index >= pieces[i].length) index -= pieces[i++].length;
+      return { node: pieces[i], offset: index };
+    };
+    const searchPieces = () => {
+      const text = pieces.map((piece) => piece.data).join('');
+      for (const match of text.matchAll(pattern)) {
+        const last = place(match.index + match[0].length - 1);
+        matches.push({ ...place(match.index), endNode: last.node, endOffset: last.offset + 1 });
+      }
+      pieces = [];
+    };
+    const blocks = `${BLOCK_TAGS},td,th,caption`;
+    const blockOf = (/** @type {Node | undefined} */ node) => node?.parentElement?.closest(blocks);
+    const walker = document.createTreeWalker(pageEl, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     while (walker.nextNode()) {
-      const node = /** @type {CharacterData} */ (walker.currentNode);
-      for (const match of node.data.matchAll(pattern))
-        matches.push({ node, offset: match.index, length: match[0].length });
+      const node = walker.currentNode;
+      if (node instanceof Element) {
+        if (node.matches(`${blocks},br,img,input,audio,video`)) searchPieces();
+        continue;
+      }
+      if (blockOf(node) !== blockOf(pieces[0])) searchPieces();
+      pieces.push(/** @type {CharacterData} */ (node));
     }
+    searchPieces();
     return matches;
   }
 
@@ -1076,13 +1142,19 @@ export async function mount(container, ctx, args) {
   const updateFindMatches = () => showMatch(0);
   const navigateFind = (dir) => showMatch(currentFindIndex + dir);
 
+  /** @param {Match} match */
+  function rangeOf(match) {
+    const range = document.createRange();
+    range.setStart(match.node, match.offset);
+    range.setEnd(match.endNode, match.endOffset);
+    return range;
+  }
+
   function highlightMatch(match) {
     const sel = window.getSelection();
     if (!sel) return;
     try {
-      const range = document.createRange();
-      range.setStart(match.node, match.offset);
-      range.setEnd(match.node, match.offset + match.length);
+      const range = rangeOf(match);
       sel.removeAllRanges();
       sel.addRange(range);
       const parent = match.node.parentElement;
@@ -1092,14 +1164,20 @@ export async function mount(container, ctx, args) {
     }
   }
 
+  /** The new text gets the formatting of the first found character. @param {Match} match */
+  function replaceMatch(match) {
+    rangeOf(match).deleteContents();
+    match.node.insertData(match.offset, replaceInput.value);
+  }
+
   function replaceCurrentMatch() {
-    const match = currentMatches[currentFindIndex];
-    if (!match) return;
-    const { node, offset, length } = match;
+    if (!currentMatches[currentFindIndex]) return;
+    const { node, offset } = currentMatches[currentFindIndex];
     // The text can be another one since the search.
-    if (!findMatches().some((m) => m.node === node && m.offset === offset)) return updateFindMatches();
+    const match = findMatches().find((m) => m.node === node && m.offset === offset);
+    if (!match) return updateFindMatches();
     saveHistoryState();
-    node.replaceData(offset, length, replaceInput.value);
+    replaceMatch(match);
     onContentChange();
     const end = offset + replaceInput.value.length;
     const next = findMatches().findIndex((m) =>
@@ -1113,7 +1191,7 @@ export async function mount(container, ctx, args) {
     if (!findInput.value) return;
     if (matches.length) {
       saveHistoryState();
-      for (const { node, offset, length } of matches.reverse()) node.replaceData(offset, length, replaceInput.value);
+      for (const match of matches.reverse()) replaceMatch(match);
       onContentChange();
     }
     updateFindMatches();
@@ -1139,6 +1217,10 @@ export async function mount(container, ctx, args) {
         if (!(await file.mayWrite(path))) return;
         const html = format === 'html' ? await toHtml() : '';
         if (html === null) return;
+        if (format === 'markdown') {
+          if (!(await mayBeMarkdown())) return;
+          if (hasColorsOrAlignment()) lossAccepted = doc;
+        }
         isDirty = false; // a change during the save sets it again
         if (format === 'markdown') {
           serialized = toMarkdown();
@@ -1218,7 +1300,9 @@ export async function mount(container, ctx, args) {
           },
           {
             label: t('file.exportMd', 'Export as Markdown (.md)'),
-            run: () => downloadFile(`${doc.title}.md`, toMarkdown(), 'text/markdown'),
+            run: async () => {
+              if (await mayBeMarkdown()) downloadFile(`${doc.title}.md`, toMarkdown(), 'text/markdown');
+            },
           },
           {
             label: t('file.exportHtml', 'Export as HTML (.html)'),

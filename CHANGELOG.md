@@ -488,6 +488,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Mind Map shows the note of the selected topic, and marks the topics that have one. A note in a file was kept but never shown.
 - Whiteboard no longer keeps a drawn shape selected, so the next key does not change or delete it. A sticky note grows with its text.
 - PDF Tools stores the pictures of unsaved pages once, and no longer in the session, which is written on every window change.
+- Write asks before a save or export as Markdown drops colors, alignment or comments. The entries of the table of contents go to their headings. Find and Replace also find text that is only partly bold, colored or linked.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

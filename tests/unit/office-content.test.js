@@ -121,6 +121,88 @@ describe('office apps', () => {
     expect(page.textContent).toBe('new text, $&5İ $&5');
   });
 
+  it('Write finds and replaces a text that is partly bold', async () => {
+    const content = '<p>one tw<b>o th</b>ree two</p><p>two<br>x</p><ul><li>tw</li><li>o</li></ul>';
+    await openFile('nexus.write', 'a.ndoc', JSON.stringify({ content }));
+    const [find, replace] = document.querySelectorAll('.nx-write-find-field');
+    const search = (text, by) => {
+      Object.assign(find, { value: text }).dispatchEvent(new Event('input'));
+      Object.assign(replace, { value: by });
+    };
+    search('two three', '2 3');
+    expect(getSelection()?.toString()).toBe('two three');
+    $('[title="Replace"]').click();
+    expect($('.nx-write-page p').innerHTML).toBe('one 2 3 two');
+    search('two', '2');
+    $('[title="Replace All"]').click();
+    expect($('.nx-write-page').textContent).toBe('one 2 3 22xtwo'); // two list items are not one word
+    search('2x', '');
+    expect(document.body.textContent).toContain('No matches');
+  });
+
+  it('Write goes to the heading that was clicked in the table of contents', async () => {
+    const old = '<div class="nx-write-toc"><a href="#heading-3" data-target-id="heading-3">C</a></div>';
+    const content = `${old}<h1>A</h1><h2 id="heading-1">B</h2><h1>C</h1>`;
+    await openFile('nexus.write', 'a.ndoc', JSON.stringify({ content }));
+    const page = $('.nx-write-page');
+    /** @type {string[]} */
+    const seen = [];
+    HTMLElement.prototype.scrollIntoView = function () {
+      seen.push(this.textContent);
+    };
+    const click = () => {
+      for (const link of page.querySelectorAll('.nx-write-toc a'))
+        expect(link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))).toBe(false);
+    };
+    click();
+    expect(seen).toEqual(['C']);
+    page.querySelector('.nx-write-toc').remove();
+    document.execCommand = (_, __, html) => (page.insertAdjacentHTML('afterbegin', String(html)), true);
+    $('[title="Table of Contents"]').click();
+    page.querySelector('h1').before(Object.assign(document.createElement('h1'), { textContent: 'New' }));
+    seen.length = 0;
+    click();
+    expect(seen).toEqual(['A', 'B', 'C']);
+  });
+
+  it.each([
+    ['a color', 'a.ndoc', '{"content":"<p>x <span style=\\"color: red\\">y</span></p>"}', true],
+    ['alignment', 'a.ndoc', '{"content":"<p style=\\"text-align: center\\">x</p>"}', true],
+    ['a comment', 'a.md', '<!-- todo -->\n\n# x\n', true],
+    [
+      'nothing special',
+      'a.md',
+      '---\ntags: a\n---\n\n# x & y\n\n| a |\n| :-: |\n| b |\n\n- [x] <kbd>k</kbd> ![p](p.png)\n',
+      false,
+    ],
+  ])('Write asks before Markdown loses parts: %s', async (_, name, data, asks) => {
+    const from = await openFile('nexus.write', name, data);
+    const path = `${dir}/b.md`;
+    dialog.saveFile = vi.fn(async () => path);
+    dialog.confirm = vi.fn(async () => false);
+    const saveAs = () => {
+      $('.nx-write [title=File]').click();
+      [...document.querySelectorAll('[role=menuitem]')].find((el) => el.textContent?.startsWith('Save As')).click();
+    };
+    saveAs();
+    if (asks) {
+      await vi.waitFor(() => expect(dialog.confirm).toHaveBeenCalled());
+      await new Promise((done) => setTimeout(done, 50));
+      expect(await system.vfs.exists(path)).toBe(false);
+      expect(await system.vfs.readText(from)).toBe(data);
+      dialog.confirm = vi.fn(async () => true);
+      saveAs();
+    }
+    await vi.waitFor(async () => expect(await system.vfs.exists(path)).toBe(true));
+    expect(dialog.confirm).toHaveBeenCalledTimes(asks ? 1 : 0);
+    await saved($('.nx-write-page'), path);
+    expect(dialog.confirm).toHaveBeenCalledTimes(asks ? 1 : 0); // not again for the same document
+    if (asks) return;
+    $('.nx-write-page h1').style.color = 'red';
+    key($('.nx-write-page'), 's', { ctrlKey: true });
+    await vi.waitFor(() => expect(dialog.confirm).toHaveBeenCalledTimes(1));
+  });
+
   it('Write saves with Ctrl+S also from its title field', async () => {
     const path = await openFile('nexus.write', 'a.ndoc', '{"title":"Old","content":"<p>x</p>"}');
     const title = $('.nx-write-title-area input');

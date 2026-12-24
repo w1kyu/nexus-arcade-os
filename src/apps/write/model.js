@@ -285,7 +285,7 @@ export function markdownToHtml(markdown) {
   }
 }
 
-const BLOCK_TAGS =
+export const BLOCK_TAGS =
   'address,article,aside,blockquote,dd,details,div,dl,dt,figcaption,figure,footer,h1,h2,h3,h4,h5,h6,header,hr,li,main,nav,ol,p,pre,section,summary,table,ul';
 
 /**

@@ -435,6 +435,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Present: the number of slides above the text is right after you open a file, and a new presentation starts at slide 1. Before, it showed “5 slides” for every file, and New stayed at the slide number of the old presentation.
 - Present: Ctrl+P prints, and you can use the theme list and the buttons with the keyboard. Before, Ctrl+P opened the presenter view, Ctrl+F started the slide show, and the arrow keys and Space changed the slide instead.
 - Present: the preview shows the slide in its true shape (16:9 or 4:3). Before, a small window made it narrow, so that lines broke in other places than in the slide show.
+- PDF Tools: photos keep their shape on an A4 or Letter page. Before, each photo was stretched to fill the page.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

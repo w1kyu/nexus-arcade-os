@@ -80,8 +80,12 @@ export function buildPdfFromJpegPages(pages) {
       `${pageId} 0 obj\n<< /Type /Page /Parent ${pagesObjId} 0 R /MediaBox [0 0 ${page.widthPt.toFixed(2)} ${page.heightPt.toFixed(2)}] /Contents ${contentId} 0 R /Resources << /XObject << /Im1 ${imageId} 0 R >> >> >>\nendobj\n`,
     );
 
-    // Content Stream: Scale and draw Im1 to fill the page
-    const contentData = `q\n${page.widthPt.toFixed(2)} 0 0 ${page.heightPt.toFixed(2)} 0 0 cm\n/Im1 Do\nQ\n`;
+    // Content Stream: draw Im1 as large as the page allows, in the middle and in its own shape
+    const scale = Math.min(page.widthPt / page.imgWidth, page.heightPt / page.imgHeight);
+    const width = page.imgWidth * scale;
+    const height = page.imgHeight * scale;
+    const matrix = [width, 0, 0, height, (page.widthPt - width) / 2, (page.heightPt - height) / 2];
+    const contentData = `q\n${matrix.map((v) => v.toFixed(2)).join(' ')} cm\n/Im1 Do\nQ\n`;
     xrefOffsets[contentId] = currentOffset();
     writeAscii(`${contentId} 0 obj\n<< /Length ${contentData.length} >>\nstream\n${contentData}endstream\nendobj\n`);
 

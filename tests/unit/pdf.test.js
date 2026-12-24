@@ -69,6 +69,20 @@ describe('PDF Tools Model & PDF Generator', () => {
       expect(pdfText).toContain('%%EOF');
     });
 
+    it('keeps the shape of an image, in the middle of the page', () => {
+      const page = { widthPt: 600, heightPt: 800, jpegBytes: new Uint8Array(4) };
+      const pdf = buildPdfFromJpegPages([
+        { ...page, imgWidth: 300, imgHeight: 100 },
+        { ...page, imgWidth: 100, imgHeight: 200 },
+        { ...page, imgWidth: 1200, imgHeight: 1600 },
+      ]);
+      expect(new TextDecoder().decode(pdf).match(/.+(?= cm)/g)).toEqual([
+        '600.00 0.00 0.00 200.00 0.00 300.00',
+        '400.00 0.00 0.00 800.00 100.00 0.00',
+        '600.00 0.00 0.00 800.00 0.00 0.00',
+      ]);
+    });
+
     it('generates a valid multi-page PDF binary', () => {
       const mockJpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
       const pdfBytes = buildPdfFromJpegPages([

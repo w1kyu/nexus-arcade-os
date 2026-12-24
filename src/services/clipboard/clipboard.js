@@ -19,7 +19,7 @@ const MAX_TEXT_IN_HISTORY = 100_000;
 
 /**
  * @param {object} options
- * @param {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void> }} options.store
+ * @param {Pick<import('../../kernel/types').KeyValueStore, 'get' | 'update'>} options.store
  * @param {import('../../kernel/bus.js').EventBus} options.bus
  * @param {Pick<Clipboard, 'writeText' | 'readText' | 'write'> | undefined} [options.api]
  * @param {Document} [options.document]  for the execCommand fallback
@@ -44,6 +44,12 @@ export function createClipboard({
     history = Array.isArray(saved) ? saved : [];
   }
 
+  /** Changes the history as it is stored now: another tab may have copied something. @param {(list: ClipEntry[]) => ClipEntry[]} edit */
+  async function change(edit) {
+    history = edit(history);
+    history = await store.update('history', (saved) => edit(Array.isArray(saved) ? saved : []));
+  }
+
   // Another tab changed the stored history. Take it over: the next copy here would write the old one back.
   bus.on('clipboard:changed', async (change) => {
     if (!change?.remote || change.reloaded) return;
@@ -60,8 +66,9 @@ export function createClipboard({
 
   /** @param {ClipEntry} entry */
   async function remember(entry) {
-    history = [entry, ...history.filter((h) => !(h.kind === 'text' && h.text === entry.text))].slice(0, HISTORY_LIMIT);
-    await store.set('history', history);
+    await change((list) =>
+      [entry, ...list.filter((h) => !(h.kind === 'text' && h.text === entry.text))].slice(0, HISTORY_LIMIT),
+    );
     bus.emit('clipboard:changed', { id: entry.id });
   }
 
@@ -133,8 +140,7 @@ export function createClipboard({
 
     /** @param {string} id */
     async remove(id) {
-      history = history.filter((h) => h.id !== id);
-      await store.set('history', history);
+      await change((list) => list.filter((h) => h.id !== id));
       bus.emit('clipboard:changed', {});
     },
 
@@ -148,8 +154,7 @@ export function createClipboard({
     },
 
     async clearHistory() {
-      history = [];
-      await store.set('history', history);
+      await change(() => []);
       bus.emit('clipboard:changed', {});
     },
   };

@@ -96,6 +96,17 @@ describe('clipboard in two tabs', () => {
     await b.writeText('new');
     expect(store.map.get('history').map((h) => h.text)).toEqual(['new']);
   });
+
+  it('keeps what another tab copied a moment ago', async () => {
+    const store = kvStore();
+    const tab = () => createClipboard({ store, bus: createEventBus(), api: { writeText: async () => {} } });
+    const [a, b] = [tab(), tab()];
+    await a.writeText('from A');
+    await b.writeText('from B'); // the message of the other tab is still on its way
+    expect(b.history().map((h) => h.text)).toEqual(['from B', 'from A']);
+    await a.remove(a.history()[0].id);
+    expect(store.map.get('history').map((h) => h.text)).toEqual(['from B']);
+  });
 });
 
 describe('XP and levels', () => {

@@ -427,6 +427,16 @@ describe('Notes', () => {
     expect(await body()).toBe('# Plan\ntext!');
   });
 
+  it('the preview finds the same pictures as the export, also outside the folder of the note', async () => {
+    const png = () => new Blob(['png'], { type: 'image/png' });
+    await system.vfs.writeFile(`${ctx.fs.home}/Documents/outside.png`, png());
+    await system.vfs.writeFile(`${ctx.fs.home}/Documents/Notes/pic one.png`, png());
+    type('\n\n![A](../outside.png) ![B](./x/../pic%20one.png) ![C](https://example.com/b.png) ![D](Plan.md)');
+    const srcs = () => [...host.querySelectorAll('.nx-markdown img')].map((img) => img.getAttribute('src'));
+    const blob = expect.stringMatching(/^blob:/);
+    await vi.waitFor(() => expect(srcs()).toEqual([blob, blob, null, null]));
+  });
+
   it('exports a note with its pictures', async () => {
     await system.vfs.writeFile(`${ctx.fs.home}/Documents/Notes/pic one.png`, new Blob(['png'], { type: 'image/png' }));
     type('\n\n![A](./pic%20one.png) ![B](https://example.com/b.png) ![C](Plan.md)');

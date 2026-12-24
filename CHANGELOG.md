@@ -556,6 +556,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Photos and Pixel Art: the tooltips of Undo and Redo name the keys of your computer. Before, they said “Mod+Z”.
 - Video: the screenshot button is off while there is no picture to save. Before, a click did nothing.
 - Music: the repeat button shows and says if it repeats all tracks, this track or nothing. Before, all tracks and this track looked the same.
+- Notes: the preview shows every picture that the export finds, also one with a path like `../pic.png` or outside the notes folder. Before, its place stayed empty.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

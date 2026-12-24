@@ -275,6 +275,37 @@ export async function renderMarkdown(markdown, options = {}) {
 }
 
 /**
+ * The VFS paths that a picture address in a Markdown file can mean; none for an address on the web.
+ * @param {string} src
+ * @param {string} dir  the folder of the Markdown file
+ * @param {string} home
+ */
+export function picturePaths(src, dir, home) {
+  if (!src || /^([a-z][a-z\d+.-]*:|\/\/)/i.test(src)) return [];
+  const names = [src];
+  try {
+    names.push(decodeURIComponent(src)); // other apps write a space as %20
+  } catch {
+    // A "%" that is part of the name.
+  }
+  return names.map((name) => resolvePath(name, dir, home));
+}
+
+/**
+ * Finds the picture that an address in a Markdown file means.
+ * @param {string} src
+ * @param {any} fs  ctx.fs
+ * @param {string} dir  the folder of the Markdown file
+ * @returns {Promise<{ path: string, mime: string, modified: number } | undefined>}
+ */
+export async function findPicture(src, fs, dir) {
+  for (const path of picturePaths(src, dir, fs.home)) {
+    const stat = await fs.stat(path).catch(() => null);
+    if (stat?.mime?.startsWith('image/')) return stat;
+  }
+}
+
+/**
  * Puts the pictures of a Markdown file into its rendered HTML, so that they also show in an exported page.
  * @param {string} html  from renderMarkdown()
  * @param {any} fs  ctx.fs
@@ -286,29 +317,18 @@ export async function embedImages(html, fs, dir, cache = new Map()) {
   const images = [...page.querySelectorAll('img[data-blocked-src]')];
   await Promise.all(
     images.map(async (img) => {
-      const src = img.getAttribute('data-blocked-src') ?? '';
-      if (/^([a-z][a-z\d+.-]*:|\/\/)/i.test(src)) return;
-      const names = [src];
-      try {
-        names.push(decodeURIComponent(src)); // other apps write a space as %20
-      } catch {
-        // A "%" that is part of the name.
+      const picture = await findPicture(img.getAttribute('data-blocked-src') ?? '', fs, dir);
+      if (!picture) return;
+      const { path, mime, modified } = picture;
+      let known = cache.get(path);
+      if (known?.modified !== modified) {
+        const blob = await fs.readFile(path, { as: 'blob' }).catch(() => null);
+        if (!blob) return;
+        known = { modified, url: await dataUrl(blob.slice(0, blob.size, mime)) };
+        cache.set(path, known);
       }
-      for (const name of names) {
-        const path = resolvePath(name, dir, fs.home);
-        const stat = await fs.stat(path).catch(() => null);
-        if (!stat?.mime?.startsWith('image/')) continue;
-        let known = cache.get(path);
-        if (known?.modified !== stat.modified) {
-          const blob = await fs.readFile(path, { as: 'blob' }).catch(() => null);
-          if (!blob) return;
-          known = { modified: stat.modified, url: await dataUrl(blob.slice(0, blob.size, stat.mime)) };
-          cache.set(path, known);
-        }
-        img.setAttribute('src', known.url);
-        img.removeAttribute('data-blocked-src');
-        return;
-      }
+      img.setAttribute('src', known.url);
+      img.removeAttribute('data-blocked-src');
     }),
   );
   return images.length ? page.body.innerHTML : html;

@@ -7,7 +7,7 @@ import { readAnyText } from '../../ui/document.js';
 import { button, escapeHtml, h, icon, iconButton, replace, replaceLong } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
-import { embedImages, renderMarkdown, renderMarkdownInto } from '../../ui/markdown.js';
+import { embedImages, findPicture, picturePaths, renderMarkdown, renderMarkdownInto } from '../../ui/markdown.js';
 import { attachContextMenu, openMenu } from '../../ui/menu.js';
 import { baseName, joinPath, parentOf, resolvePath } from '../../ui/paths.js';
 import { createNoteEditor } from './editor.js';
@@ -485,17 +485,22 @@ export async function mount(container, ctx, args = {}) {
 
   /** Resolves relative image URLs inside the active note's folder to blob: URLs. @param {string} src */
   function resolveNoteImage(src) {
-    if (!src || /^(data|blob|https?):/i.test(src)) return src;
     const active = getActiveNote();
-    const baseDir = active ? parentOf(active.path) : notesRoot;
-    const full = src.startsWith('/') ? src : joinPath(baseDir, src.replace(/^\.\//, ''));
-    let decoded = full; // other note apps write a space as %20
-    try {
-      decoded = decodeURIComponent(full);
-    } catch {
-      // A "%" that is part of the name.
-    }
-    return imageBlobUrls.get(full) ?? imageBlobUrls.get(decoded) ?? src;
+    const known = picturePaths(src, active ? parentOf(active.path) : notesRoot, fs.home).find((p) =>
+      imageBlobUrls.has(p),
+    );
+    return known ? imageBlobUrls.get(known) : src;
+  }
+
+  /** Loads a picture of the preview that is not known yet, for example from outside the notes. @param {Element} img @param {string} dir */
+  async function loadPreviewImage(img, dir) {
+    const picture = await findPicture(img.getAttribute('data-blocked-src') ?? '', fs, dir);
+    if (!picture) return;
+    const blob = await fs.readFile(picture.path, { as: 'blob' }).catch(() => null);
+    if (!blob) return;
+    if (!imageBlobUrls.has(picture.path)) imageBlobUrls.set(picture.path, URL.createObjectURL(blob));
+    img.setAttribute('src', imageBlobUrls.get(picture.path));
+    img.removeAttribute('data-blocked-src');
   }
 
   /** @param {NoteEntry} note @param {string} text */
@@ -716,6 +721,9 @@ export async function mount(container, ctx, args = {}) {
       resolveImage: resolveNoteImage,
       interactiveTasks: true,
     });
+    if (state.activePath !== active.path) return; // another note is open by now
+    const unknown = [...previewPaneEl.querySelectorAll('img[data-blocked-src]')];
+    await Promise.all(unknown.map((img) => loadPreviewImage(img, parentOf(active.path))));
   }
 
   /** Selects a note by VFS path. @param {string | null} path */

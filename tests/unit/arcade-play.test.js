@@ -175,6 +175,20 @@ describe('arcade games: the gamepad the help pages promise', () => {
     expect(flap).toHaveBeenCalledOnce();
   });
 
+  it('Glide waits for the first flap, also after a restart', () => {
+    start(GlideGame);
+    for (const restart of [false, true]) {
+      if (restart) game.restart();
+      const { y } = game.glider;
+      for (let i = 0; i < 200; i++) frame();
+      expect(game.gameOver).toBe(false);
+      expect(game.glider.y).toBe(y);
+      press('Space');
+      for (let i = 0; i < 3; i++) frame();
+      expect(game.glider.y).not.toBe(y);
+    }
+  });
+
   it('Blockfall moves, rotates, holds and drops', () => {
     start(BlockfallGame);
     const spies = ['_moveHorizontal', '_tryRotate', '_holdCurrentPiece', '_hardDrop'].map((m) => vi.spyOn(game, m));

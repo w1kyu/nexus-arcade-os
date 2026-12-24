@@ -5,7 +5,8 @@
   },
   "hud": {
     "gates": "GATES",
-    "score": "SCORE"
+    "score": "SCORE",
+    "start": "Press Space or tap to start"
   },
   "result": {
     "label": "GATES PASSED",

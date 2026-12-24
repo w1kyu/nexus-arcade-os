@@ -84,6 +84,31 @@ describe('PDF Tools', () => {
     expect(await images()).toEqual([]);
   });
 
+  it('gives each of two windows that restore the same session its own images, and keeps those that no window took', async () => {
+    Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
+    await system.vfs.writeFile(`${dir}/a.png`, 'image');
+    const first = await open('nexus.pdf', { path: `${dir}/a.png` });
+    await vi.waitFor(() => expect(names(first.result.saveState())).toEqual(['a.png']));
+    const restoredState = structuredClone(first.result.saveState());
+    const { kv } = first.ctx.storage;
+    const images = async () => Object.keys(await kv.entries());
+    await vi.waitFor(async () => expect(await images()).toHaveLength(1));
+    await system.lifecycle.close(first.id, { force: true });
+
+    const later = globalThis.setTimeout; // the clean-up after a minute runs at once
+    vi.stubGlobal('setTimeout', (fn, ms, ...rest) => later(fn, ms === 60_000 ? 0 : ms, ...rest));
+    await kv.set('draft:old', { id: 'old', owner: 'x', dataUrl: 'x', date: Date.now() - 40 * 86_400_000 });
+    const other = await open('nexus.pdf');
+    await vi.waitFor(async () => expect(await images()).not.toContain('draft:old'));
+    expect(await images()).toEqual([`draft:${restoredState.pages[0].id}`]);
+    await system.lifecycle.close(other.id);
+
+    const ids = await Promise.all([1, 2].map(() => system.lifecycle.launch('nexus.pdf', { restoredState })));
+    const pages = ids.map((id) => system.lifecycle.appState(id).pages.map((page) => page.id));
+    expect(pages.flat()).toHaveLength(2);
+    expect(pages[0]).not.toEqual(pages[1]);
+  });
+
   it('Save next to the pages writes the pages, not the PDF that was opened after them', async () => {
     await system.vfs.writeFile(`${dir}/a.png`, 'image');
     await system.vfs.writeFile(`${dir}/other.pdf`, 'other');

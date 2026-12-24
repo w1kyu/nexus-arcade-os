@@ -6,6 +6,8 @@ import { baseName, resolvePath } from '../../ui/paths.js';
 import { addPage, createPdfDoc, generatePdfBinary, movePage, removePage, rotatePage } from './model.js';
 import './styles.css';
 
+const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+
 /**
  * Commands exported by nexus.pdf.
  * @type {import('../../kernel/types').AppModule['commands']}
@@ -49,7 +51,7 @@ export async function mount(container, ctx, args) {
    * @param {import('./model.js').ScannedPage[]} pages
    */
   function storeImages(pages) {
-    for (const { id, dataUrl } of pages) if (!stored.has(id)) drafts.set(id, () => ({ dataUrl }));
+    for (const { id, dataUrl } of pages) if (!stored.has(id)) drafts.set(id, () => ({ dataUrl, date: Date.now() }));
     const gone = [...stored].filter((id) => !pages.some((page) => page.id === id));
     stored.clear();
     for (const { id } of pages) stored.add(id);
@@ -464,14 +466,16 @@ export async function mount(container, ctx, args) {
 
   if (restored?.pages) {
     const { all, left } = await drafts.list();
-    const pages = restored.pages
-      .map((/** @type {any} */ page) => ({
+    const own = async (/** @type {string} */ id) => left.some((d) => d.id === id) && (await drafts.take(id));
+    const found = await Promise.all(
+      restored.pages.map(async (/** @type {any} */ page) => ({
         dataUrl: all.find((d) => d.id === page.id)?.dataUrl, // up to 1.1.1 it was in the page
         ...page,
         // Another browser tab with the same session has the image too: this window needs its own.
-        id: left.some((d) => d.id === page.id) ? page.id : crypto.randomUUID(),
-      }))
-      .filter((/** @type {any} */ page) => page.dataUrl);
+        id: (await own(page.id)) ? page.id : crypto.randomUUID(),
+      })),
+    );
+    const pages = found.filter((page) => page.dataUrl);
     Object.assign(doc, { pages, pageSize: restored.pageSize, orientation: restored.orientation });
     sizeSelect.value = doc.pageSize;
     orientSelect.value = doc.orientation;
@@ -486,8 +490,10 @@ export async function mount(container, ctx, args) {
   }
 
   // Images that no window has any more. Later, when every window of the last session has taken its own.
+  // shortcut: a stored session may still need a younger one, the app cannot see that: read the session if a month is too short
   ctx.timers.setTimeout(async () => {
-    for (const draft of (await drafts.list()).left) void drafts.drop(draft.id);
+    const { left } = await drafts.list();
+    for (const { id, date = 0 } of left) if (Date.now() - date > KEEP_MS) void drafts.drop(id);
   }, 60_000);
 
   return {

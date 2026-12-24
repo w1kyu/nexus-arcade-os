@@ -489,17 +489,21 @@ describe('typed text and a reload', () => {
     expect(document.querySelectorAll('.nx-modal')).toHaveLength(1);
   });
 
-  it('a new record that was saved right before the reload does not open again', async () => {
-    await launch('nexus.exams');
-    await press('New Exam');
-    await type('Module', 'Typed');
+  it.each([
+    ['nexus.exams', 'New Exam', 'Module'],
+    ['nexus.budget', 'Set Category Budget', 'Category'],
+  ])('%s: a new record that was saved right before the reload does not open again', async (app, button, label) => {
+    await launch(app);
+    if (app === 'nexus.budget') await press('Monthly Budgets');
+    await press(button);
+    await type(label, 'Typed');
     await settle();
     const [key] = await drafts();
     const draft = await ctx.storage.kv.get(key);
     await save();
     await vi.waitFor(async () => expect(await drafts()).toEqual([]));
     await ctx.storage.kv.set(key, draft); // the page went away before the draft did
-    await reload('nexus.exams');
+    await reload(app);
     await vi.waitFor(async () => expect(await drafts()).toEqual([]));
     expect(dialog()).toBeNull();
   });

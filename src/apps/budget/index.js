@@ -146,7 +146,12 @@ export async function mount(root, ctx, args = {}) {
       col: transCol,
       open: async (_record, draft) => showTransactionModal(await accountsCol.all(), draft),
     },
-    budget: { col: budgetsCol, open: showBudgetModal },
+    budget: {
+      col: budgetsCol,
+      open: showBudgetModal,
+      stored: async ({ values: [category, limit] }) =>
+        (await budgetsCol.get(String(category).trim()))?.monthlyLimit === Number(limit),
+    },
     split: { open: (_record, draft) => showSplitModal(draft) },
   });
 

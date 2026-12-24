@@ -42,6 +42,7 @@ export async function updateRecord(ctx, col, id, patch) {
  * @typedef {object} FormKind
  * @property {(record: any, draft: FormDraft) => unknown} open  opens the form again
  * @property {import('../kernel/types').Collection<any>} [col]  where the records are; none for a form that stores nothing
+ * @property {(draft: FormDraft) => Promise<unknown>} [stored]  finds a new record that is saved under another id than its draft
  */
 
 /**
@@ -115,7 +116,7 @@ export function createRecordForms(ctx, kinds) {
       for (const draft of (await drafts.list()).left) {
         const kind = kinds[draft.kind];
         if (!kind || !(await drafts.take(draft.id))) continue;
-        if (!draft.record && (await kind.col?.get(draft.id))) {
+        if (!draft.record && (await (kind.stored?.(draft) ?? kind.col?.get(draft.id)))) {
           await drafts.drop(draft.id); // the page went away right after the save
           continue;
         }

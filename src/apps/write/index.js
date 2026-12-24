@@ -1145,6 +1145,28 @@ export async function mount(container, ctx, args) {
     });
   }
 
+  /** @param {Element} el */
+  const isEmpty = (el) => !el.textContent?.trim() && !el.querySelector('img,input,audio,video,table,hr');
+
+  /**
+   * The second half of a split list can start with an item that has nothing but the rest of a nested list:
+   * this list takes the place of the item.
+   * @param {Element} list
+   * @param {Element} [until] this item stays
+   */
+  function dropShells(list, until) {
+    const item = list.firstElementChild;
+    if (!item || item === until) return;
+    const own = /** @type {Element} */ (item.cloneNode(true));
+    for (const inner of own.querySelectorAll('ul,ol')) inner.remove();
+    const lists = [...item.children].filter((el) => el.matches('ul,ol'));
+    if (!lists.length || !isEmpty(own)) return;
+    list.before(...lists);
+    item.remove();
+    if (!list.childElementCount) list.remove();
+    dropShells(lists[0], until);
+  }
+
   // ─── Formatting Enhancements ────────────────────────────────────────────
   /**
    * Puts blocks at the caret, between the two halves of its paragraph. insertHTML would turn a code block
@@ -1163,8 +1185,6 @@ export async function mount(container, ctx, args) {
     const template = document.createElement('template');
     template.innerHTML = html;
     const blocks = [...template.content.children];
-    const isEmpty = (/** @type {Element} */ el) =>
-      !el.textContent?.trim() && !el.querySelector('img,input,audio,video,table,hr');
     const last = blocks[blocks.length - 1];
     let part = blockAt('p,h1,h2,h3,h4,h5,h6,pre');
     for (
@@ -1185,6 +1205,7 @@ export async function mount(container, ctx, args) {
       }
       if (part instanceof HTMLOListElement && rest instanceof HTMLOListElement)
         rest.start = part.start + part.children.length; // goes on counting
+      if (rest.matches('ul,ol')) dropShells(rest);
     } else {
       const at = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
       const table = at?.closest('td,th') ? null : at?.closest('table'); // cells were selected: nothing fits between them

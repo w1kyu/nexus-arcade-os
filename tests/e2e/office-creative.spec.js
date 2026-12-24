@@ -207,16 +207,39 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
         text.evaluate(
           (el, [html, at]) => {
             el.innerHTML = html;
-            const place = /** @type {Element} */ (el.querySelector(at));
+            const place = /** @type {Element} */ (el.querySelector(at) ?? el);
             const node = document.createTreeWalker(place, NodeFilter.SHOW_TEXT).nextNode() ?? place;
             getSelection()?.collapse(node, node.textContent?.length);
           },
           [html, at],
         );
       await put(html, at);
+      /** Selects from the first text of `from` to the end of the last text (or line break) of `to`. */
+      const select = (/** @type {string} */ from, /** @type {string} */ to) =>
+        text.evaluate(
+          (el, places) => {
+            const [start, end] = places.map((at) => /** @type {Node} */ (el.querySelector(at)));
+            const first = /** @type {Node} */ (document.createTreeWalker(start, NodeFilter.SHOW_TEXT).nextNode());
+            let last = end;
+            while (last.lastChild) last = last.lastChild;
+            if (last instanceof Text) getSelection()?.setBaseAndExtent(first, 0, last, last.length);
+            else getSelection()?.setBaseAndExtent(first, 0, end, end.childNodes.length);
+          },
+          [from, to],
+        );
+      const getHtml = () => text.evaluate((el) => el.innerHTML.replace(/\n/g, ''));
       const button = (/** @type {string} */ name) => win.locator('.nx-write-toolbar').getByTitle(name, { exact: true });
       const blocks = () => text.evaluate((el) => [...el.children].map((child) => child.localName).join(' '));
-      return { win, text, put, button, blocks, type: (/** @type {string} */ s) => page.keyboard.type(s) };
+      return {
+        win,
+        text,
+        put,
+        select,
+        getHtml,
+        button,
+        blocks,
+        type: (/** @type {string} */ s) => page.keyboard.type(s),
+      };
     }
 
     test('a code block is a block, and the typed text goes into it', async ({ page }) => {
@@ -423,6 +446,17 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await page.keyboard.press('Shift+Tab');
       await type('Y');
       await expect(text.locator('td')).toHaveText(['Y', 'X']);
+    });
+
+    test('a rule in a nested list leaves no item without text', async ({ page }) => {
+      const nested = '<ul><li>one<ul><li>a</li><li>b</li></ul></li><li>two</li></ul>';
+      const { put, getHtml, button } = await openWrite(page, nested, 'ul ul li');
+      await button('Horizontal Rule').click();
+      const first = '<ul><li>one<ul><li>a</li></ul></li></ul><hr><p><br></p>';
+      expect(await getHtml()).toBe(`${first}<ul><li>b</li></ul><ul><li>two</li></ul>`);
+      await put('<ol><li>one<ul><li><p>in</p><ul><li>a</li><li>b</li></ul></li></ul></li></ol>', 'ul ul li');
+      await button('Horizontal Rule').click();
+      expect(await getHtml()).toMatch(/<hr><p><br><\/p><ul><li>b<\/li><\/ul>$/);
     });
 
     test('a new table keeps to its limits', async ({ page }) => {

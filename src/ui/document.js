@@ -61,13 +61,20 @@ export function followFile(ctx, doc) {
   let changes = 0;
   /** The reloads run one after the other: a slow one must not end after a newer one. @type {Promise<unknown>} */
   let reloading = Promise.resolve();
-  /** The file during a reload, which ends with the old path as a saved document. @type {{ from: string, path: string, gone: boolean } | null} */
+  /** The file during a reload, which ends with the old path as a saved document. @type {{ from: string, path: string, gone: boolean, typed: boolean, giveUp: () => void } | null} */
   let during = null;
   /** False: the window got another document during the reload. */
   const sameFile = (/** @type {{ from: string, path: string }} */ { from, path }) =>
     [from, path].includes(doc.path() ?? '');
+  /** Ends the reload of `path` when the user has typed since it began: the text stays, and the next save asks. */
+  const keepTyped = (/** @type {string} */ path) => {
+    // A deletion makes the document unsaved too.
+    if (during?.from !== path || !(during.gone ? during.typed : doc.isDirty())) return undefined;
+    during.giveUp();
+    return new Promise(() => {}); // the app's reload goes no further
+  };
 
-  ctx.fs.watch(
+  const stop = ctx.fs.watch(
     '/',
     async (/** @type {any} */ change) => {
       const reloaded = during && sameFile(during) ? during : null;
@@ -81,8 +88,8 @@ export function followFile(ctx, doc) {
         doc.moved(to);
         if (reloaded) reloaded.path = to;
       } else if (change.type === 'trashed' || change.type === 'deleted') {
+        if (reloaded && !reloaded.gone) [reloaded.gone, reloaded.typed] = [true, doc.isDirty()];
         doc.removed();
-        if (reloaded) reloaded.gone = true;
       } else if (change.type === 'modified' && path === from && !doc.isDirty()) {
         const change = ++changes;
         const reload = reloading.then(async () => {
@@ -90,9 +97,11 @@ export function followFile(ctx, doc) {
           if (!path || change !== changes) return; // the newer change reloads
           const mark = await readBlob(path).then(markOf, () => null);
           if (!mark || mark === known.get(path) || path !== doc.path() || doc.isDirty()) return;
-          const now = (during = { from: path, path, gone: false });
+          let giveUp = () => {};
+          const typed = new Promise((resolve) => (giveUp = () => resolve(true)));
+          const now = (during = { from: path, path, gone: false, typed: false, giveUp });
           try {
-            if ((await doc.reload(path)) === false && change === changes) now.gone = true;
+            if ((await Promise.race([doc.reload(path), typed])) === false && change === changes) now.gone = true;
           } finally {
             during = null;
             if (sameFile(now)) {
@@ -112,6 +121,8 @@ export function followFile(ctx, doc) {
   );
 
   return {
+    /** Ends the following before the app's window closes. */
+    stop,
     /** `fileMark` of the saved state: a restored unsaved document still knows which version it is based on. */
     mark: () => known.get(doc.path() ?? ''),
     /**
@@ -125,6 +136,7 @@ export function followFile(ctx, doc) {
     async readBytes(path, accept = (blob) => /** @type {any} */ (blob)) {
       const blob = await readBlob(path);
       const mark = await markOf(blob);
+      await keepTyped(path);
       const accepted = await accept(blob);
       known.set(path, mark);
       return accepted;
@@ -140,6 +152,7 @@ export function followFile(ctx, doc) {
       return this.readBytes(path, async (blob) => {
         const text = await readUtf8(blob);
         if (text === null) throw new Error('Not UTF-8 text');
+        await keepTyped(path);
         return accept(text);
       });
     },

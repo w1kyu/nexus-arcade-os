@@ -276,6 +276,19 @@ test('a desktop icon keeps the focus after a rename and gets it back from the ba
   await expect(page.locator('.nx-tb-launcher')).toBeFocused();
 });
 
+test('removing the last widget keeps the focus with the widgets and away from the icons', async ({ page }) => {
+  await start(page);
+  await page.locator('.nx-desk-grid').click({ button: 'right', position: { x: 600, y: 400 } });
+  await page.getByRole('menuitem', { name: /Add widgets/ }).click();
+  await page.locator('.nx-widget-card[data-key="nexus.widgets/clock"]').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.nx-widget')).toHaveCount(1);
+  await page.locator('.nx-widget').press('Delete');
+  await expect(page.locator('.nx-widget')).toHaveCount(0);
+  await expect(page.locator('.nx-widgets')).toBeFocused();
+  await expect(page.locator('.nx-desk-icon[aria-selected="true"]')).toHaveCount(0); // one more Delete does nothing
+});
+
 test('the calendar in the top bar has no broken table roles', async ({ page }) => {
   await start(page);
   await page.locator('.nx-tb-clock').press('Enter');

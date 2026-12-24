@@ -40,7 +40,7 @@ const MAX_SIZE = 8;
 export function createWidgetHost(shell) {
   const sys = shell.system();
   const { t } = shell;
-  const layer = h('div', { class: 'nx-widgets', role: 'region', 'aria-label': t('widgets.region') });
+  const layer = h('div', { class: 'nx-widgets', role: 'region', 'aria-label': t('widgets.region'), tabindex: '-1' });
   shell.layers.desktop.append(layer);
   const session = shell.session;
   /** @type {PlacedWidget[]} */
@@ -339,7 +339,8 @@ export function createWidgetHost(shell) {
     unmount(id);
     placed.splice(i, 1);
     save();
-    next?.focus();
+    // Not to the desktop: it would select an icon, and the next Delete would put that into the trash.
+    (next ?? layer).focus();
   }
 
   /** Mounts the current workspace's widgets (and unmounts the others: no hidden timers). */

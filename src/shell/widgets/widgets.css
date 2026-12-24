@@ -2,6 +2,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+  outline: none; /* only holds the focus after the last widget is removed */
 }
 
 .nx-widget {

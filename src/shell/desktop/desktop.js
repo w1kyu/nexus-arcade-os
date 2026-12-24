@@ -114,7 +114,10 @@ export function createDesktop(shell) {
     const focused = /** @type {HTMLElement} */ (document.activeElement);
     const hadFocus = focused !== grid && grid.contains(focused);
     grid.replaceChildren(...[...icons.values()].map((i) => i.el));
-    if (hadFocus) (icons.get(focused.dataset.path ?? '') ?? [...icons.values()][0])?.el.focus({ preventScroll: true });
+    if (hadFocus) {
+      const { el } = icons.get(focused.dataset.path ?? '') ?? [...icons.values()][0] ?? { el: grid };
+      el.focus({ preventScroll: true });
+    }
     paintSelection();
     session.schedule();
   }

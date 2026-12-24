@@ -129,6 +129,14 @@ describe('desktop icons', () => {
   const pointer = (/** @type {Element} */ el, /** @type {string} */ type, x = 0) =>
     el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 0 }));
 
+  it('leave the keyboard focus on the desktop when the last one goes', async () => {
+    icon('b.txt').focus();
+    names = [];
+    redraw();
+    await vi.waitFor(() => expect(document.querySelector('.nx-desk-icon')).toBe(null));
+    expect(document.activeElement).toBe(document.querySelector('.nx-desk-grid'));
+  });
+
   it('keep the keyboard focus when files come and go', async () => {
     icon('b.txt').focus();
     names.unshift('new.txt');

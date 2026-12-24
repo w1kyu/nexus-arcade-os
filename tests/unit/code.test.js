@@ -94,10 +94,13 @@ describe('Nexus Code - vfs-helper and history', () => {
     const fakeStorage = {
       kv: {
         async get(k) {
-          return memory.get(k) || null;
+          return structuredClone(memory.get(k));
         },
         async set(k, v) {
           memory.set(k, v);
+        },
+        async update(k, change) {
+          memory.set(k, change(memory.get(k)));
         },
       },
     };
@@ -110,5 +113,9 @@ describe('Nexus Code - vfs-helper and history', () => {
     const snapshots = await loadSnapshots(fakeStorage, '/home/ada/Projects/my-app');
     expect(snapshots.length).toBe(1);
     expect(snapshots[0].files[0].content).toBe('console.log("v1");');
+
+    // Two windows at the same time.
+    await Promise.all([1, 2].map(() => takeSnapshot(fakeStorage, '/home/ada/Projects/my-app', [])));
+    expect(await loadSnapshots(fakeStorage, '/home/ada/Projects/my-app')).toHaveLength(3);
   });
 });

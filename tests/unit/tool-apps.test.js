@@ -937,6 +937,18 @@ describe('Terminal', () => {
     await later.run('pwd');
     await system.lifecycle.close(later.id);
     await vi.waitFor(async () => expect(await kv.get('history')).toEqual(['pwd']));
+
+    // Another browser tab writes at the same time.
+    const last = await start();
+    const names = Array.from({ length: 30 }, (_, i) => `tab${i}`);
+    const otherTab = (async () => {
+      for (const name of names) await kv.update('aliases', (stored) => ({ ...stored, [name]: 'pwd' }));
+    })();
+    for (const name of ['four', 'five', 'six']) await last.run(`alias ${name}=pwd`);
+    await otherTab;
+    await vi.waitFor(async () =>
+      expect(Object.keys(await kv.get('aliases'))).toEqual(expect.arrayContaining([...names, 'four', 'five', 'six'])),
+    );
   });
 });
 

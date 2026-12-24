@@ -562,6 +562,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Sheets: in Firefox and Safari you can type into the cell you clicked. Before, the keys did nothing.
 - Sheets: Ctrl+V pastes without a question from the browser in Firefox and Safari.
 - After a copy in a browser that refuses the clipboard, the keyboard still works in the app. Before, the next keys did nothing.
+- Write: the find field keeps the keyboard while you type. Before, the first match took it, and the next letters replaced text in the document.
+- Write: Insert Table, Link and Image put it at the caret. Before, nothing was inserted.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

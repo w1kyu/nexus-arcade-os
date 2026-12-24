@@ -129,8 +129,11 @@ describe('office apps', () => {
       Object.assign(find, { value: text }).dispatchEvent(new Event('input'));
       Object.assign(replace, { value: by });
     };
+    const shown = new Map(); // jsdom has no highlights
+    vi.stubGlobal('CSS', { highlights: shown });
+    vi.stubGlobal('Highlight', Set); // of the ranges
     search('two three', '2 3');
-    expect(getSelection()?.toString()).toBe('two three');
+    expect([...shown.get('nx-write-find')].join()).toBe('two three');
     $('[title="Replace"]').click();
     expect($('.nx-write-page p').innerHTML).toBe('one 2 3 two');
     search('two', '2');

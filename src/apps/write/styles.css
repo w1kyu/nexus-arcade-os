@@ -212,6 +212,11 @@
 }
 
 /* Paper dimensions (A4: 210mm x 297mm, Letter: 8.5in x 11in) */
+.nx-write-page ::highlight(nx-write-find) {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
 .nx-write-page.size-a4.portrait {
   width: 794px;
   min-height: 1123px;

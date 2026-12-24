@@ -111,6 +111,40 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Write: the find field and the dialogs leave the text alone', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    const win = await openAppFromPalette(page, 'Nexus Write', 'nexus.write');
+    const text = win.locator('.nx-write-page');
+    await text.click();
+    await pressMod(page, 'a');
+    await page.keyboard.type('one two one here');
+
+    await win.getByTitle('Find & Replace').click();
+    await page.keyboard.type('one');
+    await expect(win.getByPlaceholder('Find', { exact: true })).toHaveValue('one');
+    await expect(win.locator('.nx-write-find-bar')).toContainText('1 of 2');
+    await page.keyboard.press('Enter');
+    await expect(win.locator('.nx-write-find-bar')).toContainText('2 of 2');
+    await expect(text).toHaveText('one two one here');
+
+    const dialog = page.locator('.nx-modal');
+    await text.click();
+    await pressMod(page, 'End');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
+    await win.getByTitle('Link', { exact: true }).click();
+    await page.keyboard.type('https://example.com/');
+    await dialog.getByRole('button', { name: 'Insert', exact: true }).click();
+    await expect(text.locator('a')).toHaveText('here');
+    await page.keyboard.press('ArrowRight'); // the link is still selected: a table would replace it
+    await win.getByTitle('Insert Table').click();
+    await dialog.getByRole('button', { name: 'Insert', exact: true }).click();
+    await expect(text.locator('table')).toBeVisible();
+    await expect(text).toContainText('one two one here');
+    expect(errors).toEqual([]);
+  });
+
   for (const [name, id] of [
     ['Nexus Whiteboard', 'whiteboard'],
     ['Nexus Mind Map', 'mindmap'],

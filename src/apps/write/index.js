@@ -986,7 +986,20 @@ export async function mount(container, ctx, args) {
     onContentChange();
   }
 
+  /** The fields of a dialog take the caret from the page. Returns a function that puts it back. */
+  function keepCaret() {
+    const selection = window.getSelection();
+    const range = pageEl.contains(selection?.anchorNode ?? null) ? selection?.getRangeAt(0).cloneRange() : null;
+    return () => {
+      pageEl.focus();
+      if (!range) return;
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    };
+  }
+
   async function promptInsertTable() {
+    const restoreCaret = keepCaret();
     const rowsInput = h('input', { type: 'number', value: '3', min: '1', max: '20', class: 'nx-input' });
     const colsInput = h('input', { type: 'number', value: '3', min: '1', max: '10', class: 'nx-input' });
 
@@ -1020,12 +1033,14 @@ export async function mount(container, ctx, args) {
     tableHtml += '</tbody></table><p><br></p>';
 
     saveHistoryState();
+    restoreCaret();
     document.execCommand('insertHTML', false, tableHtml);
     pageEl.focus();
     onContentChange();
   }
 
   async function promptInsertLink() {
+    const restoreCaret = keepCaret();
     const urlInput = h('input', { type: 'text', placeholder: 'https://example.com', class: 'nx-input' });
     const ok = await openModal({
       title: t('dialog.insertLink', 'Insert Link'),
@@ -1039,6 +1054,7 @@ export async function mount(container, ctx, args) {
 
     if (ok && urlInput.value.trim()) {
       saveHistoryState();
+      restoreCaret();
       document.execCommand('createLink', false, urlInput.value.trim());
       pageEl.focus();
       onContentChange();
@@ -1046,6 +1062,7 @@ export async function mount(container, ctx, args) {
   }
 
   async function promptInsertImage() {
+    const restoreCaret = keepCaret();
     const urlInput = h('input', {
       type: 'text',
       placeholder: t('dialog.imagePlaceholder'),
@@ -1063,6 +1080,7 @@ export async function mount(container, ctx, args) {
 
     if (ok && urlInput.value.trim()) {
       saveHistoryState();
+      restoreCaret();
       document.execCommand('insertImage', false, urlInput.value.trim());
       pageEl.focus();
       onContentChange();
@@ -1135,6 +1153,7 @@ export async function mount(container, ctx, args) {
     const count = currentMatches.length;
     currentFindIndex = count ? (index + count) % count : -1;
     if (count) highlightMatch(currentMatches[currentFindIndex]);
+    else clearFindHighlights();
     if (count) matchLabel.textContent = t('find.count', { n: currentFindIndex + 1, total: count });
     else matchLabel.textContent = findInput.value ? t('find.noMatch', 'No matches') : '';
   }
@@ -1150,18 +1169,17 @@ export async function mount(container, ctx, args) {
     return range;
   }
 
+  /** The match that this window shows; all windows of Write share one highlight. @type {Range | null} */
+  let shownMatch = null;
+
+  /** A selection in the page would take the focus: the next letters of the search would go into the text. */
   function highlightMatch(match) {
-    const sel = window.getSelection();
-    if (!sel) return;
-    try {
-      const range = rangeOf(match);
-      sel.removeAllRanges();
-      sel.addRange(range);
-      const parent = match.node.parentElement;
-      parent?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } catch {
-      // range could be invalid if content changed
-    }
+    clearFindHighlights();
+    shownMatch = rangeOf(match);
+    const all = globalThis.CSS?.highlights;
+    if (all && !all.has('nx-write-find')) all.set('nx-write-find', new Highlight());
+    all?.get('nx-write-find')?.add(shownMatch);
+    match.node.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   /** The new text gets the formatting of the first found character. @param {Match} match */
@@ -1199,9 +1217,9 @@ export async function mount(container, ctx, args) {
   }
 
   function clearFindHighlights() {
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
+    if (shownMatch) globalThis.CSS?.highlights?.get('nx-write-find')?.delete(shownMatch);
   }
+  ctx.signal.addEventListener('abort', clearFindHighlights);
 
   // ─── File Operations ────────────────────────────────────────────────────
   async function saveFile(path = currentPath) {

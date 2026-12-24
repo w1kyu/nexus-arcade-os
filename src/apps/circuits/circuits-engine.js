@@ -93,7 +93,8 @@ export function simulateCircuit(components, wires, iterations = 6) {
 }
 
 /**
- * Generates truth table for all switches and LEDs in circuit.
+ * Generates truth table for all switches and LEDs in circuit. An output that depends on the state before
+ * (a latch that holds) is null.
  * @param {CircuitComponent[]} components
  * @param {CircuitWire[]} wires
  */
@@ -114,17 +115,22 @@ export function generateTruthTable(components, wires) {
     outPins: c.outPins ? [...c.outPins] : [0],
   }));
 
-  for (let r = 0; r < numRows; r++) {
-    const inputs = [];
-    for (let bit = 0; bit < n; bit++) {
-      const val = (r >> (n - 1 - bit)) & 1;
-      switches[bit].state = val;
-      inputs.push(val);
-    }
-
+  const run = (/** @type {number} */ r) => {
+    switches.forEach((s, bit) => (s.state = (r >> (n - 1 - bit)) & 1));
     simulateCircuit(components, wires, 6);
-    const outputs = leds.map((l) => l.state ?? 0);
-    rows.push({ inputs, outputs });
+    return leds.map((l) => l.state ?? 0);
+  };
+
+  for (let r = 0; r < numRows; r++) {
+    /** @type {(number | null)[]} */
+    let outputs = run(r);
+    // Come to this row from each neighbour, with one switch changed: a circuit without memory gives the same again.
+    for (let bit = 0; bit < n; bit++) {
+      run(r ^ (1 << bit));
+      const again = run(r);
+      outputs = outputs.map((v, i) => (v === again[i] ? v : null));
+    }
+    rows.push({ inputs: switches.map((s) => s.state), outputs });
   }
 
   // Restore states

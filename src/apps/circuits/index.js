@@ -160,6 +160,7 @@ export async function mount(container, ctx, args) {
         outPins: [0],
       });
       addSelect.value = '';
+      truthTableResult = null;
       simulateCircuit(components, wires);
       renderCircuitCanvas();
       renderCircuitSidebar();
@@ -315,12 +316,15 @@ export async function mount(container, ctx, args) {
             tr.append(h('td', {}, String(val)));
           }
           for (const val of row.outputs) {
-            tr.append(h('td', { class: val === 1 ? 'cell-one' : '' }, String(val)));
+            tr.append(h('td', { class: val === 1 ? 'cell-one' : '' }, String(val ?? '–')));
           }
           tbody.append(tr);
         }
         table.append(tbody);
         tablePanel.append(table);
+        if (truthTableResult.rows.some((r) => r.outputs.includes(null))) {
+          tablePanel.append(h('p', {}, t('info.holds')));
+        }
         sidebar.append(tablePanel);
       }
     }
@@ -377,6 +381,7 @@ export async function mount(container, ctx, args) {
 
     evalBtn?.addEventListener('click', () => {
       boolExpr = /** @type {HTMLInputElement} */ (exprInput).value;
+      compareExpr = /** @type {HTMLInputElement} */ (compareInput).value;
       updateBooleanLab();
       renderView();
     });
@@ -548,8 +553,9 @@ export const terminal = {
         `${preset.name[ctx.i18n.locale]}\n${ctx.i18n.t('info.inputs')}: ${table?.inputLabels.join(', ')}\n${ctx.i18n.t('info.outputs')}: ${table?.outputLabels.join(', ')}\n`,
       );
       table?.rows.forEach((r) => {
-        io.out(`[${r.inputs.join(', ')}] -> [${r.outputs.join(', ')}]\n`);
+        io.out(`[${r.inputs.join(', ')}] -> [${r.outputs.map((v) => v ?? '–').join(', ')}]\n`);
       });
+      if (table?.rows.some((r) => r.outputs.includes(null))) io.out(`${ctx.i18n.t('info.holds')}\n`);
       return 0;
     }
 

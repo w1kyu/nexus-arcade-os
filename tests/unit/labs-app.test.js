@@ -100,3 +100,25 @@ describe('Automata Lab', () => {
     expect(ctx.dialog.alert.mock.calls[0][0]).toContain('reguläre Ausdruck ist ungültig');
   });
 });
+
+describe('Circuit Lab', () => {
+  it('drops the truth table when a part is added', async () => {
+    await boot();
+    await system.lifecycle.launch('nexus.circuits');
+    press('Generate Truth Table');
+    expect(text('.nx-circuits-sidebar')).toContain('Truth Table');
+    enter('.nx-circuits-tools select:nth-of-type(2)', 'switch', 'change');
+    expect(text('.nx-circuits-sidebar')).not.toContain('Truth Table');
+  });
+
+  it('keeps the typed second expression on Evaluate', async () => {
+    await boot();
+    await system.lifecycle.launch('nexus.circuits');
+    press('Boolean Algebra & KV Maps');
+    enter('#bool-expr-input', 'A & B');
+    enter('#compare-expr-input', 'B & A');
+    press('Evaluate');
+    expect(/** @type {HTMLInputElement} */ (host.querySelector('#compare-expr-input')).value).toBe('B & A');
+    expect(text('.nx-circuits-main')).toContain('Expressions are EQUIVALENT');
+  });
+});

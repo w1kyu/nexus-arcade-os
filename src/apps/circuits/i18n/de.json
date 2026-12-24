@@ -38,6 +38,7 @@
   "info": {
     "circuitsTitle": "Schaltungsinformationen",
     "truthTitle": "Wahrheitstabelle",
+    "holds": "– : Der Ausgang behält seinen letzten Wert. Er hängt vom Zustand davor ab.",
     "booleanTitle": "Ausdrucksanalyse",
     "kvTitle": "Karnaugh-Veitch-Diagramm (KV)",
     "minimizedTitle": "Minimierte Formen",

@@ -38,6 +38,7 @@
   "info": {
     "circuitsTitle": "Circuit Information",
     "truthTitle": "Truth Table",
+    "holds": "– : the output keeps its last value. It depends on the state before.",
     "booleanTitle": "Expression Analysis",
     "kvTitle": "Karnaugh Map (KV)",
     "minimizedTitle": "Minimized Forms",

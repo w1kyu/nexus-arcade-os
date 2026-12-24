@@ -89,23 +89,27 @@ function evaluate(expr, vars) {
     return left;
   }
 
-  function parseOr() {
+  // XOR binds between AND and OR, as in JavaScript, C and Python: A | B ^ C is A | (B ^ C).
+  function parseXor() {
     let left = parseAnd();
     skipWhitespace();
-    while (pos < std.length) {
-      if (std.startsWith('||', pos)) {
-        pos += 2;
-        const right = parseAnd();
-        left = left || right;
-        skipWhitespace();
-      } else if (std.startsWith('!==', pos)) {
-        pos += 3;
-        const right = parseAnd();
-        left = left !== right;
-        skipWhitespace();
-      } else {
-        break;
-      }
+    while (std.startsWith('!==', pos)) {
+      pos += 3;
+      const right = parseAnd();
+      left = left !== right;
+      skipWhitespace();
+    }
+    return left;
+  }
+
+  function parseOr() {
+    let left = parseXor();
+    skipWhitespace();
+    while (std.startsWith('||', pos)) {
+      pos += 2;
+      const right = parseXor();
+      left = left || right;
+      skipWhitespace();
     }
     return left;
   }
@@ -262,7 +266,6 @@ export function buildKarnaughMap(expr) {
 }
 
 /**
-/**
  * Finds prime implicants for a set of integer terms.
  * @param {number[]} terms
  * @param {number} n
@@ -343,6 +346,55 @@ export function findPrimeImplicants(terms, n) {
   return Array.from(primeImplicants);
 }
 
+/** Search steps for the smallest cover; enough for an exact answer with 4 variables and most larger ones. */
+const COVER_STEPS = 20000;
+
+/**
+ * Picks the fewest prime implicants (then the fewest literals) that cover all terms.
+ * shortcut: after COVER_STEPS the best cover so far counts, use a real set cover solver if 10 variables must be exact.
+ * @param {string[]} primes
+ * @param {number[]} terms
+ * @param {number} n
+ * @returns {string[]}
+ */
+function smallestCover(primes, terms, n) {
+  const cost = (pi) => 1000 + pi.replace(/-/g, '').length;
+  const covers = primes.map((pi) => {
+    const care = parseInt(pi.replace(/[01]/g, '1').replace(/-/g, '0'), 2);
+    const value = parseInt(pi.replace(/-/g, '0'), 2);
+    return new Set(terms.filter((m) => (m & care) === value));
+  });
+  const candidates = new Map(terms.map((m) => [m, primes.map((_, i) => i).filter((i) => covers[i].has(m))]));
+
+  let best = primes.map((_, i) => i);
+  let bestCost = Infinity;
+  let steps = 0;
+
+  /** @param {number[]} open @param {number[]} chosen @param {number} spent */
+  function search(open, chosen, spent) {
+    if (open.length === 0) {
+      if (spent < bestCost) [best, bestCost] = [chosen, spent];
+      return;
+    }
+    if (bestCost < Infinity && (steps++ > COVER_STEPS || spent + 1000 >= bestCost)) return;
+    // The term with the fewest choices first: an essential prime implicant has no alternative.
+    const next = open.reduce((a, b) => (candidates.get(b).length < candidates.get(a).length ? b : a));
+    const gain = (i) => open.filter((m) => covers[i].has(m)).length;
+    const order = candidates.get(next).map((i) => ({ i, gain: gain(i) }));
+    order.sort((a, b) => b.gain - a.gain || cost(primes[a.i]) - cost(primes[b.i]));
+    for (const { i } of order) {
+      search(
+        open.filter((m) => !covers[i].has(m)),
+        [...chosen, i],
+        spent + cost(primes[i]),
+      );
+    }
+  }
+  search(terms, [], 0);
+
+  return best.sort((a, b) => a - b).map((i) => primes[i]);
+}
+
 /**
  * Quine-McCluskey minimization algorithm
  * @param {number[]} minterms - List of integer minterms
@@ -356,7 +408,7 @@ export function quineMcCluskey(minterms, variables) {
   const piList = findPrimeImplicants(minterms, n);
 
   // Form DNF expression
-  const termsDnf = piList.map((pi) => {
+  const termsDnf = smallestCover(piList, minterms, n).map((pi) => {
     let term = '';
     for (let i = 0; i < pi.length; i++) {
       if (pi[i] === '1') term += variables[i];
@@ -374,8 +426,7 @@ export function quineMcCluskey(minterms, variables) {
     if (!minterms.includes(i)) maxterms.push(i);
   }
 
-  const piMaxList = findPrimeImplicants(maxterms, n);
-  const termsCnf = piMaxList
+  const termsCnf = smallestCover(findPrimeImplicants(maxterms, n), maxterms, n)
     .map((pi) => {
       const parts = [];
       for (let i = 0; i < pi.length; i++) {

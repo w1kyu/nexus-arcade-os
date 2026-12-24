@@ -94,6 +94,7 @@
   "closeGraph": "Close graph",
   "saveFailed": "Could not be saved",
   "conflictCopy": "This note was also changed in another window. That version is now the note “{name}”.",
+  "resultDropped": "“{name}” was changed, locked or deleted meanwhile. The result was not added.",
   "closeUnsaved": "The note could not be saved. Close anyway and lose the changes?",
   "formatting": "Formatting",
   "ai": {

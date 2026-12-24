@@ -94,6 +94,7 @@
   "closeGraph": "Graph schließen",
   "saveFailed": "Konnte nicht gespeichert werden",
   "conflictCopy": "Diese Notiz wurde auch in einem anderen Fenster geändert. Diese Fassung ist jetzt die Notiz „{name}“.",
+  "resultDropped": "„{name}“ wurde inzwischen geändert, gesperrt oder gelöscht. Das Ergebnis wurde nicht eingefügt.",
   "closeUnsaved": "Die Notiz konnte nicht gespeichert werden. Trotzdem schließen und die Änderungen verlieren?",
   "formatting": "Formatierung",
   "ai": {

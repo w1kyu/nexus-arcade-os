@@ -271,6 +271,85 @@ describe('Notes', () => {
     expect(editor().state.doc.toString()).toBe('other');
   });
 
+  describe('puts a slow result into the note it was made for', () => {
+    let other;
+    /** @type {(text: string) => void} */
+    let answer;
+    const openNote = async (p, text) => {
+      app.onLaunch({ path: p });
+      await vi.waitFor(() => expect(editor().state.doc.toString()).toBe(text));
+    };
+    const ask = async (label) => {
+      press('AI Assistant');
+      /** @type {HTMLElement} */ (
+        [...document.querySelectorAll('.nx-notes-ai-menu button')].find((b) => b.textContent === label)
+      ).click();
+      await vi.waitFor(() => expect(ctx.ai.complete).toHaveBeenCalled());
+    };
+    beforeEach(async () => {
+      document.execCommand = () => false; // CodeMirror needs both to put in text, jsdom has none
+      Range.prototype.getClientRects ??= () => /** @type {any} */ ([]);
+      other = path.replace('Plan', 'Other');
+      await system.vfs.writeFile(other, 'other');
+      vi.spyOn(ctx.ai, 'isAvailable').mockReturnValue(true);
+      vi.spyOn(ctx.ai, 'complete').mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      await openNote(other, 'other');
+      await openNote(path, 'first');
+    });
+
+    it('an AI answer, also when that note was renamed', async () => {
+      await ask('Summarize Note');
+      await openNote(other, 'other');
+      const renamed = path.replace('Plan', 'Idea');
+      await system.vfs.move(path, renamed);
+      await vi.waitFor(() => expect(host.textContent).toContain('Idea'));
+      answer('short');
+      await vi.waitFor(async () => expect(await body(renamed)).toContain('first\n\n## Summary\nshort'), 3000);
+      expect(editor().state.doc.toString()).toBe('other');
+      expect(await body(other)).toBe('other');
+    });
+
+    it('a corrected text, unless the note was changed meanwhile', async () => {
+      await ask('Fix Grammar (EN/DE)');
+      await openNote(other, 'other');
+      answer('First.');
+      await vi.waitFor(async () => expect(await body()).toBe('First.'), 3000);
+      expect(await body(other)).toBe('other');
+
+      const notify = vi.spyOn(ctx, 'notify');
+      ctx.ai.complete.mockClear();
+      await ask('Fix Grammar (EN/DE)');
+      type(' text');
+      answer('Other.');
+      await vi.waitFor(() =>
+        expect(notify).toHaveBeenCalledWith({ title: expect.stringContaining('“Other” was changed') }),
+      );
+      expect(editor().state.doc.toString()).toBe('other text');
+    });
+
+    it('a pasted image', async () => {
+      const write = ctx.fs.writeFile;
+      let stored = () => {};
+      ctx.fs.writeFile = async (p, ...rest) => {
+        if (p.endsWith('.png')) await new Promise((resolve) => (stored = () => resolve(undefined)));
+        return write(p, ...rest);
+      };
+      URL.createObjectURL = () => 'blob:image';
+      const files = [new File(['x'], 'a.png', { type: 'image/png' })];
+      const paste = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+        clipboardData: { files },
+      });
+      editor().contentDOM.dispatchEvent(paste);
+      await openNote(other, 'other');
+      await vi.waitFor(async () => {
+        stored();
+        expect(await body()).toMatch(/!\[image-\d+\.png\]/);
+      }, 3000);
+      expect(editor().state.doc.toString()).toBe('other');
+      ctx.fs.writeFile = write;
+    });
+  });
+
   it('goes along when Files renames the open note or its folder', async () => {
     const dir = `${system.vfs.home}/Documents/Notes`;
     type(' second');

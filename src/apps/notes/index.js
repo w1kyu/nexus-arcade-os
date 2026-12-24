@@ -413,14 +413,8 @@ export async function mount(container, ctx, args = {}) {
       const active = getActiveNote();
       // The same text: the app has just shown another note, nobody typed.
       if (!active || active.locked || active.body === newText) return;
-      active.body = newText;
-      const session = unlockedSessions.get(active.path);
-      if (session) {
-        session.body = newText;
-        touchUnlockedSession(active.path);
-      }
+      changeBody(active, newText);
       schedulePreview();
-      scheduleAutosave(active);
       renderStatus();
     },
     onPasteImages: (files) => void handlePasteOrDropImages(files),
@@ -504,6 +498,39 @@ export async function mount(container, ctx, args = {}) {
     return imageBlobUrls.get(full) ?? imageBlobUrls.get(decoded) ?? src;
   }
 
+  /** @param {NoteEntry} note @param {string} text */
+  function changeBody(note, text) {
+    note.body = text;
+    const session = unlockedSessions.get(note.path);
+    if (session) {
+      session.body = text;
+      touchUnlockedSession(note.path);
+    }
+    scheduleAutosave(note);
+  }
+
+  /** Paths of the notes that wait for a slow result. They follow a rename. @type {Set<{ path: string }>} */
+  const waiting = new Set();
+
+  /**
+   * Puts a slow result into the note that is open now, also when another one is open when it arrives.
+   * @param {Promise<string>} result @param {{ replace?: boolean }} [options]  replace: the whole text, not an addition
+   */
+  async function addWhenReady(result, { replace: whole = false } = {}) {
+    const asked = /** @type {NoteEntry} */ (getActiveNote());
+    const { title, body } = asked;
+    const target = { path: asked.path };
+    waiting.add(target);
+    const text = await result.finally(() => waiting.delete(target));
+    if (!text) return;
+    const note = notesMap.get(target.path);
+    if (!note || note.locked || (whole && note.body !== body))
+      ctx.notify({ title: t('resultDropped', { name: title }) });
+    else if (state.activePath !== note.path) changeBody(note, whole ? text : `${note.body}${text}`);
+    else if (whole) cmEditor.setText(text);
+    else cmEditor.insertText(text);
+  }
+
   /**
    * Pastes or drops image files into the VFS folder next to the active note and inserts `![](...)`.
    * @param {File[]} files
@@ -512,7 +539,7 @@ export async function mount(container, ctx, args = {}) {
     const active = getActiveNote();
     if (!active || active.locked) return;
     const dir = parentOf(active.path);
-    for (const file of files) {
+    const store = async (/** @type {File} */ file) => {
       const ext = (file.name.split('.').pop() || 'png').toLowerCase();
       const base = `image-${Date.now()}.${ext}`;
       const imgPath = await fs.uniquePath(joinPath(dir, base));
@@ -520,8 +547,15 @@ export async function mount(container, ctx, args = {}) {
       const blobUrl = URL.createObjectURL(file);
       imageBlobUrls.set(imgPath, blobUrl);
       const fileName = baseName(imgPath);
-      cmEditor.insertText(`![${fileName}](${fileName})\n`);
-    }
+      return `![${fileName}](${fileName})\n`;
+    };
+    const all = async () => {
+      let links = '';
+      for (const file of files)
+        links += await store(file).catch((error) => (ctx.log.warn('Could not store the image', error), ''));
+      return links;
+    };
+    await addWhenReady(all());
   }
 
   /** Opens a wiki-linked note by title, or creates it if missing. @param {string} targetTitle */
@@ -1336,38 +1370,36 @@ export async function mount(container, ctx, args = {}) {
         label: ctx.i18n.t('ai.summarize'),
         run: async () => {
           ctx.notify({ title: ctx.i18n.t('ai.summarizing'), duration: 2000 });
-          const res = await ctx.ai.complete(`Summarize the following note in 3-5 bullet points:\n\n${cmEditor.text}`);
-          cmEditor.insertText(`\n\n## Summary\n${res}\n`);
+          const answer = ctx.ai.complete(`Summarize the following note in 3-5 bullet points:\n\n${cmEditor.text}`);
+          await addWhenReady(answer.then((res) => `\n\n## Summary\n${res}\n`));
         },
       },
       {
         label: ctx.i18n.t('ai.continue'),
         run: async () => {
           ctx.notify({ title: ctx.i18n.t('ai.continuing'), duration: 2000 });
-          const res = await ctx.ai.complete(
+          const answer = ctx.ai.complete(
             `Continue writing the following note smoothly and cohesively:\n\n${cmEditor.text}`,
           );
-          cmEditor.insertText(`\n\n${res}\n`);
+          await addWhenReady(answer.then((res) => `\n\n${res}\n`));
         },
       },
       {
         label: ctx.i18n.t('ai.grammar'),
         run: async () => {
           ctx.notify({ title: ctx.i18n.t('ai.checking'), duration: 2000 });
-          const res = await ctx.ai.complete(
+          const answer = ctx.ai.complete(
             `Fix any grammar, spelling, or punctuation errors in this text without changing meaning. Output only the corrected text:\n\n${cmEditor.text}`,
           );
-          cmEditor.setText(res);
+          await addWhenReady(answer, { replace: true });
         },
       },
       {
         label: ctx.i18n.t('ai.outline'),
         run: async () => {
           ctx.notify({ title: ctx.i18n.t('ai.outlining'), duration: 2000 });
-          const res = await ctx.ai.complete(
-            `Generate a structured Markdown outline for this note:\n\n${cmEditor.text}`,
-          );
-          cmEditor.insertText(`\n\n## Outline\n${res}\n`);
+          const answer = ctx.ai.complete(`Generate a structured Markdown outline for this note:\n\n${cmEditor.text}`);
+          await addWhenReady(answer.then((res) => `\n\n## Outline\n${res}\n`));
         },
       },
       {
@@ -1605,6 +1637,7 @@ export async function mount(container, ctx, args = {}) {
         selfWritingPaths.add(newPath);
         try {
           await fs.move(oldPath, newPath);
+          for (const target of waiting) if (target.path === oldPath) target.path = newPath;
         } finally {
           selfWritingPaths.delete(oldPath);
           selfWritingPaths.delete(newPath);
@@ -1739,6 +1772,7 @@ export async function mount(container, ctx, args = {}) {
     selfWritingPaths.add(notePath);
     selfWritingPaths.add(destPath);
     await fs.move(notePath, destPath);
+    for (const target of waiting) if (target.path === notePath) target.path = destPath;
     selfWritingPaths.delete(notePath);
     selfWritingPaths.delete(destPath);
     const session = unlockedSessions.get(notePath);
@@ -1952,6 +1986,7 @@ export async function mount(container, ctx, args = {}) {
     const next = (/** @type {string} */ path) =>
       path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path;
     cancelSave?.(); // it would write a note back to its old place
+    for (const target of waiting) target.path = next(target.path);
     for (const path of [...notesMap.keys()].filter((p) => next(p) !== p)) {
       const dest = next(path);
       const session = unlockedSessions.get(path);

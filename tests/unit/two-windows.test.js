@@ -149,6 +149,17 @@ describe('Tasks in two windows', () => {
     vi.spyOn(ctx.dialog, 'confirm').mockResolvedValue(true);
   };
 
+  it('shows a change that started before, but was stored after the one of this window', async () => {
+    await open({ updatedAt: Date.now() + 60_000 }); // both know a later time than the next change gets
+    const other = await secondWindow('nexus.tasks');
+    (await find('.nx-tasks-nav-item', 'Thesis', other)).click();
+    (await find('.nx-tasks-row', 'Write', host)).click();
+    const title = host.querySelector('.nx-tasks-detail input:not([type=checkbox])');
+    title.value = 'New title';
+    title.dispatchEvent(new Event('change', { bubbles: true }));
+    await find('.nx-tasks-row', 'New title', other);
+  });
+
   it('two subtasks ticked, and one added elsewhere', async () => {
     const subtasks = ['a', 'b'].map((id) => ({ id, title: `Step ${id}`, done: false }));
     await open({ subtasks });

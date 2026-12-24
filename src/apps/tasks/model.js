@@ -392,6 +392,8 @@ export function mergeTask(before, changes, current) {
   return Object.fromEntries(
     Object.entries(changes).map(([key, value]) => {
       const [old = [], stored = []] = [/** @type {any} */ (before)[key], /** @type {any} */ (current)[key]];
+      // Never back: a window ignores a stored task that is older than its own.
+      if (key === 'updatedAt') return [key, Math.max(value, current.updatedAt ?? 0)];
       return [key, Array.isArray(value) ? merge(old, value, stored) : value];
     }),
   );

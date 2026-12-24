@@ -6,7 +6,8 @@ A futuristic reimagining of the iconic arcade classic.
 
 - **Player 1:** <kbd>W</kbd> / <kbd>S</kbd>, against the computer also <kbd>↑</kbd> / <kbd>↓</kbd>.
 - **Player 2:** <kbd>↑</kbd> / <kbd>↓</kbd>.
-- **Pause:** <kbd>Escape</kbd> or <kbd>P</kbd>.
+- **Gamepad:** D-pad or left stick up and down, against the computer. For two players, choose the gamepads in the Arcade lobby.
+- **Pause:** <kbd>Escape</kbd> or <kbd>P</kbd>, or Start on the gamepad.
 
 ## Rules
 

@@ -1,5 +1,5 @@
 // @ts-check
-import { createTouchPad } from '../../games/engine/index.js';
+import { createTouchPad, readLobbyArgs } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { PongGame } from './game.js';
 import './styles.css';
@@ -20,6 +20,7 @@ export async function mount(container, ctx, args) {
   /** @type {import('./game.js').PongAiDifficulty} */
   let selectedDiff = 'skilled';
   let powerUpsEnabled = true;
+  const { gamepads } = readLobbyArgs(args);
 
   function renderMenu() {
     if (game) {
@@ -105,6 +106,7 @@ export async function mount(container, ctx, args) {
       mode: selectedMode,
       aiDifficulty: selectedDiff,
       powerUpsEnabled,
+      gamepads,
       onQuit: () => renderMenu(),
     });
   }

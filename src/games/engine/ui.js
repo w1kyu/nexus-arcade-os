@@ -4,6 +4,7 @@
 import { h } from '../../ui/dom.js';
 import de from './i18n/de.json';
 import en from './i18n/en.json';
+import { activeGamepads } from './input.js';
 import './styles.css';
 
 /** The shared engine texts in the OS language. @param {import('../../kernel/types').AppContext} [ctx] */
@@ -94,6 +95,23 @@ export function createPauseModal({ onResume, onRestart, onQuit, audio, title, la
       onQuit();
     });
   }
+
+  // Start on a gamepad opens this menu, so it closes it too: on release, or the game would see a new press
+  let wasDown = true;
+  let armed = false;
+  const poll = () => {
+    if (!overlay.isConnected) return;
+    const down = activeGamepads(overlay).some((pad) => pad?.buttons[9]?.pressed);
+    if (down && !wasDown) armed = true;
+    if (!down && armed) {
+      overlay.remove();
+      onResume();
+      return;
+    }
+    wasDown = down;
+    requestAnimationFrame(poll);
+  };
+  requestAnimationFrame(poll);
 
   const actions = h('div', { class: 'nx-game-modal-actions' }, btnResume, btnRestart, btnMute, btnQuit || '');
 

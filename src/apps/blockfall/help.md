@@ -7,6 +7,7 @@ Blockfall is a falling-blocks puzzle game powered by the Nexus Arcade OS game en
 - **Move:** Left / Right or A / D. **Soft drop:** Down or S. **Hard drop:** Space.
 - **Rotate:** Up, W or X clockwise, Z or left Ctrl counterclockwise.
 - **Hold:** C or Shift. **Pause:** Escape or P.
+- **Gamepad:** D-pad or left stick to move, up to rotate, down for the soft drop, A for the hard drop, B rotates counterclockwise, LB or RB holds, Start pauses.
 
 ## Rules & Mechanics
 

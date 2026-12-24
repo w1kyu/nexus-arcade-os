@@ -7,6 +7,7 @@ Pixel Runner is an agile neon 2D platformer with responsive momentum physics, ju
 - **Move Left / Right:** Left / Right Arrow or A / D keys
 - **Jump:** Up Arrow, W, or Space. Releasing early cuts jump height!
 - **Respawn / Restart:** R key
+- **Gamepad:** D-pad or left stick to run, A to jump and to respawn, Start for the pause menu.
 
 ## Interactive Mechanics
 

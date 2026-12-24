@@ -9,6 +9,7 @@ Take the wheel in high-speed top-down cyber circuits against three AI drivers. A
 - **Steer:** Left & Right Arrows / A & D keys
 - **Restart Race:** R key
 - **Pause:** Escape
+- **Gamepad:** D-pad or left stick to steer, A or up to accelerate, B or down to brake, Start for the pause menu.
 
 ## Features
 

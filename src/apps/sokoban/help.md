@@ -5,6 +5,7 @@ Block Pusher is a classic Japanese warehouse puzzle game where you push crates o
 ## Rules & Controls
 
 - Move with Arrow Keys or WASD.
+- Gamepad: D-pad or left stick moves one step per press, B is Undo, Start opens the pause menu.
 - Push boxes onto target goal markers (`.`).
 - You can only push one crate at a time; you cannot pull boxes.
 - Avoid pushing boxes into dead corners where they cannot be extracted.

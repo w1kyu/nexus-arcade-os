@@ -1,5 +1,5 @@
 // @ts-check
-import { createGameShell, createTouchPad, gsButton, gsSelect, gsStat } from '../../games/engine/index.js';
+import { createGameShell, createTouchPad, gsButton, gsSelect, gsStat, InputManager } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { SOKOBAN_LEVELS } from './levels.js';
 import {
@@ -18,6 +18,9 @@ import {
 import './styles.css';
 
 const APP_ID = 'nexus.sokoban';
+
+/** Row and column steps */
+const DIRECTIONS = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
 
 export const commands = {
   'sokoban.open': (/** @type {any} */ ctx) => ctx.commands.execute('shell.launchApp', { appId: APP_ID }),
@@ -266,10 +269,10 @@ export async function mount(container, ctx) {
   const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const dirMap = {
-      ArrowUp: [-1, 0],
-      ArrowDown: [1, 0],
-      ArrowLeft: [0, -1],
-      ArrowRight: [0, 1],
+      ArrowUp: DIRECTIONS.up,
+      ArrowDown: DIRECTIONS.down,
+      ArrowLeft: DIRECTIONS.left,
+      ArrowRight: DIRECTIONS.right,
       w: [-1, 0],
       s: [1, 0],
       a: [0, -1],
@@ -289,6 +292,16 @@ export async function mount(container, ctx) {
   };
   root.addEventListener('keydown', onKeyDown);
   shell.onDispose(() => root.removeEventListener('keydown', onKeyDown));
+
+  const pad = new InputManager(root, { enableKeyboard: false, enableTouchControls: false }); // gamepad only
+  shell.onDispose(() => pad.dispose());
+  ctx.timers.loop(() => {
+    pad.update();
+    if (root.querySelector('.nx-game-modal-overlay')) return;
+    if (pad.justPressed('pause')) shell.pause();
+    else if (pad.justPressed('action2')) undo();
+    else for (const [name, [dr, dc]] of Object.entries(DIRECTIONS)) if (pad.justPressed(name)) move(dr, dc);
+  });
 
   // Editor mode toggle
   function toggleEditor() {

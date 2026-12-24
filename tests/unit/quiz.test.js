@@ -62,4 +62,9 @@ describe('Quiz Arena Question Bank & Game Logic', () => {
       false,
     );
   });
+
+  it('refuses a pack whose right answer is no option', () => {
+    const pack = (correct) => ({ title: 'T', questions: [{ text: '?', options: ['1', '2', '3', '4'], correct }] });
+    expect([1, 1.5, 4].map((correct) => validateQuizPack(pack(correct)))).toEqual([true, false, false]);
+  });
 });

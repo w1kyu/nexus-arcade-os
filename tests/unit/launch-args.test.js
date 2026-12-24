@@ -45,7 +45,7 @@ it('Calendar: "New event" and a reminder reach the open window, and a reload doe
   const title = () => /** @type {any} */ (host.querySelector('.nx-cal-inspector input'))?.value;
 
   await run('calendar.newEvent');
-  await vi.waitFor(() => expect(title()).toBe('New Event'));
+  await vi.waitFor(() => expect(title()).toBe('New event'));
   expect(await events.count()).toBe(before + 1);
 
   const wanted = (await events.all()).find((e) => e.title === 'Study group at Library');

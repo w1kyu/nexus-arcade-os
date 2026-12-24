@@ -112,7 +112,7 @@ test.describe('calendar', () => {
     await openCalendar(page);
     await expect(calWin(page).locator('.nx-cal-inspector')).toBeHidden();
     await choose('>New calendar event', /^New calendar event/);
-    await expect(calWin(page).locator('.nx-cal-inspector input').first()).toHaveValue('New Event');
+    await expect(calWin(page).locator('.nx-cal-inspector input').first()).toHaveValue('New event');
 
     await choose('Tasks', /^Tasks/);
     const tasks = page.locator('.nx-windows .nx-window[data-app="nexus.tasks"]');

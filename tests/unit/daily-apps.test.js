@@ -278,7 +278,7 @@ describe('Calendar', () => {
 
       type('by command');
       await system.lifecycle.launch('nexus.calendar', { createNew: true });
-      await vi.waitFor(() => expect(title().value).toBe('New Event'));
+      await vi.waitFor(() => expect(title().value).toBe('New event'));
       expect(await stored('one')).toMatchObject({ title: 'by command' });
 
       type('by window');

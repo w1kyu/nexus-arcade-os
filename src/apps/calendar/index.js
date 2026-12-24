@@ -556,7 +556,7 @@ export async function mount(container, ctx, args = {}) {
   async function createAndSelectEvent(defaults = {}) {
     const ev = await addEvent(ctx, {
       calendarId: calendars.find((c) => c.visible)?.id ?? 'personal',
-      title: ctx.i18n.locale === 'de' ? 'Neuer Termin' : 'New Event',
+      title: ctx.i18n.t('newEvent'),
       startDate: state.cursorDate,
       ...defaults,
     });
@@ -932,7 +932,7 @@ export async function mount(container, ctx, args = {}) {
         onkeydown: (e) => {
           if (e.key === 'Enter' && quickInput.value.trim()) {
             e.preventDefault();
-            const parsed = parseEventQuickAdd(quickInput.value.trim(), cur);
+            const parsed = parseEventQuickAdd(quickInput.value.trim(), cur, t('newEvent'));
             quickInput.value = '';
             void createAndSelectEvent(parsed);
           }
@@ -1011,7 +1011,7 @@ export async function mount(container, ctx, args = {}) {
               void createAndSelectEvent();
               return;
             }
-            const parsed = parseEventQuickAdd(quickInput.value.trim(), cur);
+            const parsed = parseEventQuickAdd(quickInput.value.trim(), cur, t('newEvent'));
             quickInput.value = '';
             void createAndSelectEvent(parsed);
           },

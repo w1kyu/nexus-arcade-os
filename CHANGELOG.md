@@ -590,6 +590,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Backup: after you merge an older backup, the best scores are right. Before, the wrong sums from version 1.1.1 came back and stayed.
 - Desktop: in a small window, an icon that you drop no longer covers an icon that has its own place outside of the window.
 - Budget: text of a new transaction whose accounts are all deleted no longer gives a message at each start, and other unsaved forms open again.
+- Calendar: a quick entry without a title gets its name in your language. Before, it was always “New event”.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

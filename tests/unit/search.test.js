@@ -202,6 +202,18 @@ describe('search service', () => {
     ]);
     expect((await second.search.query('p')).map((r) => r.id)).toEqual(['app:b', 'app:a']);
   });
+
+  it('forgets a pick made while the history is being cleared, in the index as in the store', async () => {
+    const { search, store } = await setupService();
+    await search.index([
+      { id: 'app:a', type: 'app', title: 'Paint' },
+      { id: 'app:b', type: 'app', title: 'Pixel Art' },
+    ]);
+    const before = (await search.query('p')).map((r) => r.id);
+    await Promise.all([search.recordUse(before[1]), search.clearUsage()]);
+    expect(store.get('usage')).toEqual({});
+    expect((await search.query('p')).map((r) => r.id)).toEqual(before);
+  });
 });
 
 describe('search sources', () => {

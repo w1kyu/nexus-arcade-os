@@ -29,6 +29,15 @@ export function createSearch({ backend, log, store }) {
   /** @type {Map<string, (query: string) => Promise<ProviderResult[]>>} */
   const providers = new Map();
 
+  // The usage is written in two places (stored, and in the index): one change at a time, so both end up the same.
+  let usageWork = Promise.resolve();
+  /** @param {() => Promise<void>} change */
+  const changeUsage = (change) => {
+    const done = usageWork.then(change);
+    usageWork = done.catch(() => {});
+    return done;
+  };
+
   /**
    * @param {string} appId
    * @param {(query: string) => Promise<ProviderResult[]>} provider
@@ -115,21 +124,24 @@ export function createSearch({ backend, log, store }) {
     async recordUse(id) {
       try {
         // Onto what is stored: another tab may have saved a pick since this one read the usage.
-        const usage = await store.update('usage', (stored) => ({
-          ...stored,
-          [id]: { count: (stored?.[id]?.count ?? 0) + 1, last: Date.now() },
-        }));
-        await backend.call('setUsage', usage);
+        await changeUsage(async () => {
+          const usage = await store.update('usage', (stored) => ({
+            ...stored,
+            [id]: { count: (stored?.[id]?.count ?? 0) + 1, last: Date.now() },
+          }));
+          await backend.call('setUsage', usage);
+        });
       } catch (error) {
         log.warn('Could not save search usage', error);
       }
     },
 
     /** Forgets what the user picked before (Settings → Privacy). */
-    async clearUsage() {
-      await backend.call('setUsage', {});
-      await store.set('usage', {});
-    },
+    clearUsage: () =>
+      changeUsage(async () => {
+        await store.set('usage', {});
+        await backend.call('setUsage', {});
+      }),
   };
 }
 

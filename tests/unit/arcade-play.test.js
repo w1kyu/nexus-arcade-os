@@ -128,6 +128,14 @@ describe('arcade games: one key press acts once', () => {
     expect(at('game-pause')).toBeNull();
   });
 
+  it('Blockfall rotates with Z on German keyboards too', () => {
+    start(BlockfallGame);
+    const rotate = vi.spyOn(game, '_tryRotate');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyY' }));
+    frame();
+    expect(rotate).toHaveBeenCalledWith(3);
+  });
+
   it('Blockfall drops one piece per press of Space', () => {
     start(BlockfallGame);
     press('Space');

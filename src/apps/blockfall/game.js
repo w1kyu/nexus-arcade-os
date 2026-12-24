@@ -140,7 +140,7 @@ export class BlockfallGame {
     this.input.bindAction('left', ['ArrowLeft', 'KeyA']);
     this.input.bindAction('right', ['ArrowRight', 'KeyD']);
     this.input.bindAction('up', ['ArrowUp', 'KeyW', 'KeyX']); // rotate clockwise
-    this.input.bindAction('action2', ['KeyZ', 'ControlLeft']); // rotate counterclockwise
+    this.input.bindAction('action2', ['KeyZ', 'KeyY', 'ControlLeft']); // rotate counterclockwise; Z has the place of Y on a German keyboard
     this.input.bindAction('hold', ['KeyC', 'ShiftLeft', 'ShiftRight']);
     this.input.bindAction('pause', ['Escape', 'KeyP']);
   }

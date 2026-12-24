@@ -188,6 +188,12 @@ export async function mount(container, ctx) {
   // Event Listeners
   const onKeyDown = (/** @type {KeyboardEvent} */ e) => {
     if (isForeignKey(e, container)) return;
+    // The letter, not the place of the key: on a German keyboard Z is where Y is on others.
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      handleUndo();
+      return;
+    }
     switch (e.code) {
       case 'ArrowLeft':
       case 'KeyA':
@@ -208,12 +214,6 @@ export async function mount(container, ctx) {
       case 'KeyS':
         e.preventDefault();
         handleMove('down');
-        break;
-      case 'KeyZ':
-        if (e.ctrlKey || e.metaKey) {
-          e.preventDefault();
-          handleUndo();
-        }
         break;
     }
   };

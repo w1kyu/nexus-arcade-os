@@ -77,6 +77,10 @@ describe('2048 window', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(document.querySelectorAll('[data-testid="game-over"]')).toHaveLength(dialogs);
     if (restart) return;
+    // Ctrl+Z on a German keyboard, where the key has the place of Y
+    const undo = new KeyboardEvent('keydown', { key: 'z', code: 'KeyY', ctrlKey: true, cancelable: true });
+    window.dispatchEvent(undo);
+    expect(undo.defaultPrevented).toBe(true);
     const score = app.querySelector('.nx-val-score');
     const board = app.querySelector('.nx-2048-board').textContent;
     app.querySelector('button').click(); // Undo

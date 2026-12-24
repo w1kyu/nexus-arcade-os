@@ -91,13 +91,14 @@ test.describe('calendar', () => {
       .click();
     await expect(win.locator('.nx-cal-inspector')).toBeVisible();
     await expect(win.locator('.nx-cal-timegrid-allday .nx-cal-pill').first()).toBeVisible();
-    const lefts = (/** @type {string} */ row) =>
-      win.evaluate(
-        (el, cells) => [...el.querySelectorAll(cells)].map((c) => Math.round(c.getBoundingClientRect().left)),
-        `${row} > *`,
-      );
-    expect(await lefts('.nx-cal-timegrid-allday')).toHaveLength(8);
-    expect(await lefts('.nx-cal-timegrid-allday')).toEqual(await lefts('.nx-cal-timegrid-head'));
+    // Both rows in one step: the window still moves a little while it opens.
+    const [allDay, head] = await win.evaluate((el) =>
+      ['.nx-cal-timegrid-allday', '.nx-cal-timegrid-head'].map((row) =>
+        [...el.querySelectorAll(`${row} > *`)].map((cell) => Math.round(cell.getBoundingClientRect().left)),
+      ),
+    );
+    expect(allDay).toHaveLength(8);
+    expect(allDay).toEqual(head);
   });
 
   test('"New event" and "New task" from the palette reach the open apps', async ({ page }) => {

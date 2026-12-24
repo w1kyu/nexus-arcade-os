@@ -68,6 +68,16 @@ async function expectEventOpen(/** @type {Page} */ page) {
   await expect(calendar(page).locator('.nx-cal-inspector input').first()).toHaveValue('Dentist');
 }
 
+/** Clicks the reminder in the notification center. @param {Page} page */
+async function openFromCenter(page) {
+  await page.keyboard.press('Alt+n');
+  await page
+    .locator('.nx-center')
+    .getByRole('button', { name: /^Dentist/ })
+    .click();
+  await expect(page.locator('.nx-center-backdrop')).toBeHidden();
+}
+
 test('a reminder opens its event from the toast with the keyboard, and from the notification center later', async ({
   page,
 }) => {
@@ -82,12 +92,7 @@ test('a reminder opens its event from the toast with the keyboard, and from the 
   await page.reload();
   await waitForDesktop(page);
   await expect(calendar(page).locator('.nx-cal-inspector')).toBeHidden();
-  await page.keyboard.press('Alt+n');
-  await page
-    .locator('.nx-center')
-    .getByRole('button', { name: /^Dentist/ })
-    .click();
-  await expect(page.locator('.nx-center-backdrop')).toBeHidden();
+  await openFromCenter(page);
   await expectEventOpen(page);
   expect(errors).toEqual([]);
 });
@@ -98,11 +103,9 @@ test.describe('while Calendar still starts', () => {
   test('a reload does not open the event of the reminder again', async ({ page }) => {
     await startNexus(page);
     await remind(page);
-    // Welcome opens at every start without windows. On a phone it would cover Calendar after the reload.
-    await page.locator('.nx-windows [data-app="nexus.welcome"] [data-action="close"]').click();
     const script = /\/assets\/calendar-[^/]+\.js$/;
     await page.route(script, () => {}); // never answers: Calendar keeps loading until the reload
-    await toast(page).click();
+    await openFromCenter(page); // the toast is there for six seconds only
     await waitForStored(page, 'kv', /"appId":"nexus\.calendar","args":\{"focusDate"/);
     await page.unroute(script);
 

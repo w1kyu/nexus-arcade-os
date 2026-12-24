@@ -248,6 +248,13 @@
   }
 }
 
+/* In a bar of tools a select is as wide as its text, or it takes the row for itself. */
+:where(header, [class*='-toolbar'], [class*='-topbar'], [class$='-controls'], [class$='-meta-bar']) .nx-select,
+:where(select, [type='range']).nx-input:where(.small, header *, [class$='-search-bar'] > *) {
+  width: auto;
+  max-width: 100%;
+}
+
 .nx-textarea {
   min-height: 80px;
   padding: var(--space-2) var(--space-3);

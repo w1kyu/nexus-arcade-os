@@ -89,3 +89,14 @@ test('menus, dialogs and the overview blur what is behind them', async ({ page }
   );
   for (const filter of filters) expect(filter).toContain('blur');
 });
+
+test('a list in a toolbar is as wide as its texts, not as the window', async ({ page }) => {
+  await start(page);
+  for (const folder of ['automata', 'turing', 'sorting', 'tasks', 'timetable']) {
+    const win = await open(page, folder);
+    const widths = await win.locator('select').evaluateAll((all) => all.map((s) => s.getBoundingClientRect().width));
+    expect(Math.max(...widths), folder).toBeGreaterThan(0);
+    expect(Math.max(...widths), folder).toBeLessThan(330);
+    await win.locator('[data-action="close"]').click();
+  }
+});

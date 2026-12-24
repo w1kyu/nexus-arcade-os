@@ -708,6 +708,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Calendar: on a phone the views are one row, so more of the week shows.
 - Command palette: a click or tap on an entry right after typing always opens it. Before, new results could replace the entry during the press, and nothing happened.
 - Menus, dialogs, popovers, the command palette and the window overview blur what is behind them again. Before, the texts of the window below shone through.
+- Tool bars: a selection list is as wide as its text. Before, in many apps (Automata Lab, Turing Machine and others) each one took a whole row.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

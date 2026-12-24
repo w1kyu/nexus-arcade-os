@@ -472,7 +472,7 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await text.locator('p').first().click({ clickCount: 3 });
       await button('Quote').click();
       expect(await getHtml()).toBe('<blockquote><p>one</p></blockquote><p>two</p><p>three</p>');
-      await pressMod(page, 'a');
+      await page.keyboard.press('ControlOrMeta+a');
       await button('Quote').click();
       expect(await getHtml()).toBe(`<blockquote>${three}</blockquote>`);
       await button('Quote').click();

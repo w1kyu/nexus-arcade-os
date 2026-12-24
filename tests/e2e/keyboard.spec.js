@@ -300,8 +300,10 @@ test('widgets: the content fits at the default size, and a removed Pomodoro send
   for (const key of ['nexus.journal/journal-widget', 'nexus.budget/budget-widget']) {
     const body = (await add(key)).locator('.nx-widget-body');
     await expect(body.locator('button').last()).toBeVisible();
-    const cut = await body.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]);
-    expect.soft(cut, key).toEqual([0, 0]);
+    const cut = await body.evaluate((el) =>
+      Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight),
+    );
+    expect.soft(cut, key).toBeLessThanOrEqual(1); // both numbers are rounded
   }
 
   const pomodoro = await add('nexus.widgets/pomodoro');

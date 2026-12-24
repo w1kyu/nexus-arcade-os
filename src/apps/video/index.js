@@ -395,6 +395,7 @@ export async function mount(hostElement, ctx, args = {}) {
 
     video.play().catch(() => {});
     renderPlaylist();
+    ctx.window?.stateChanged();
   }
 
   for (const type of ['loadeddata', 'error'])
@@ -650,6 +651,7 @@ export async function mount(hostElement, ctx, args = {}) {
         });
       }
       renderPlaylist();
+      ctx.window?.stateChanged();
       if (currentVideoIndex === -1 && playlist.length > 0) {
         playVideoIndex(0);
       }
@@ -657,24 +659,21 @@ export async function mount(hostElement, ctx, args = {}) {
     input.click();
   }
 
-  // Check initial file opened via handle action (e.g. double click in Files)
+  /** @param {string} path */
+  async function addVideo(path) {
+    const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
+    playlist.push({ id: path, name: path.split('/').pop() || 'Video', url: URL.createObjectURL(blob), path, blob });
+  }
+
+  // The file opened via handle action (e.g. double click in Files), after a reload with those added to it
   const openPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
-  if (openPath) {
-    // Read from VFS
+  const restored = args.restoredState;
+  for (const path of restored?.paths ?? (openPath ? [openPath] : [])) {
     try {
-      const blob = /** @type {Blob} */ (await ctx.fs.readFile(openPath, { as: 'blob' }));
-      const url = URL.createObjectURL(blob);
-      playlist.push({
-        id: openPath,
-        name: openPath.split('/').pop() || 'Video',
-        url,
-        path: openPath,
-        blob,
-      });
-      playVideoIndex(0);
+      await addVideo(path);
     } catch (error) {
       ctx.log.warn('Could not open the file', error);
-      void ctx.dialog.alert(ctx.i18n.t('dialog.openFailed', { name: openPath.split('/').pop() }));
+      void ctx.dialog.alert(ctx.i18n.t('dialog.openFailed', { name: path.split('/').pop() }));
     }
   }
 
@@ -683,33 +682,27 @@ export async function mount(hostElement, ctx, args = {}) {
     try {
       const entries = await ctx.fs.list(`${ctx.fs.home}/Videos`);
       for (const entry of entries) {
-        if (entry.type === 'file' && VIDEO_FILE.test(entry.name)) {
-          const path = entry.path;
-          const blob = await ctx.fs.readFile(path, { as: 'blob' }).catch(() => null);
-          if (!blob) continue; // a damaged file does not hide the others
-          playlist.push({
-            id: path,
-            name: entry.name,
-            url: URL.createObjectURL(blob),
-            path,
-            blob,
-          });
-        }
-      }
-      if (playlist.length > 0) {
-        playVideoIndex(0);
+        // A damaged file does not hide the others.
+        if (entry.type === 'file' && VIDEO_FILE.test(entry.name)) await addVideo(entry.path).catch(() => {});
       }
     } catch {
       /* /Videos empty or not created yet */
     }
   }
 
+  const last = playlist.findIndex((item) => item.path === restored?.path);
+  playVideoIndex(Math.max(0, last));
   renderPlaylist();
 
   hostElement.append(root);
   const own = (active = { toggle: togglePlay, screenshot: captureFrameScreenshot });
 
   return {
+    saveState: () => ({
+      path: playlist[currentVideoIndex]?.path,
+      // Without an opened file, the playlist is the Videos folder of the next start.
+      paths: openPath && playlist.flatMap((item) => item.path ?? []),
+    }),
     unmount() {
       if (active === own) active = null;
       video.pause();

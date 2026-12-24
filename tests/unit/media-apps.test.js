@@ -714,6 +714,22 @@ describe('Video', () => {
     await vi.waitFor(async () => expect(Object.values(await positions())).toEqual([40, 14]));
   });
 
+  it.each([['opened from Files'], ['from the Videos folder']])('a reload keeps the chosen video: %s', async (start) => {
+    const opened = start.includes('Files') ? `${home}/Documents/z.webm` : null;
+    await system.vfs.writeFile(`${home}/Documents/z.webm`, new Blob(['x']), { createParents: true });
+    await system.vfs.writeFile(`${home}/Videos/a.webm`, new Blob(['x']), { createParents: true });
+    await launch('nexus.video', opened);
+    await choose(await find('.nx-video button[title="Open local video file"]'), new File(['x'], 'b.webm'));
+    (await find('.nx-video-playlist-item', 'b.webm')).click();
+
+    const [{ id, args }] = system.lifecycle.list();
+    const restoredState = structuredClone(system.lifecycle.appState(id)) ?? null;
+    await system.lifecycle.close(id, { force: true });
+    await system.lifecycle.launch('nexus.video', { ...args, restoredState });
+    await find('.nx-video-playlist-item.is-active', 'b.webm');
+    await find('.nx-video-playlist-item', opened ? 'z.webm' : 'a.webm');
+  });
+
   it('reads Latin-1 subtitles, shows cues at the same time, and forgets them for the next video', async () => {
     for (const name of ['a.webm', 'b.webm'])
       await system.vfs.writeFile(`${home}/Videos/${name}`, new Blob(['x']), { createParents: true });

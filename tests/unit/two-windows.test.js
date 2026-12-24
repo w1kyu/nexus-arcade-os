@@ -424,6 +424,24 @@ describe('Vault in two windows', () => {
   });
 });
 
+describe('AI Chat in two windows', () => {
+  it('a slider keeps the system prompt that the other window has just saved', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('no server')); // the list of models
+    const [profile] = await system.ai.listProfiles();
+    await system.ai.saveProfile({ ...profile, enabled: true });
+    await system.lifecycle.launch('nexus.chat');
+    const conversations = ctx.storage.collection('conversations');
+    (await find('button', 'Parameters')).click();
+    const slider = await find('.nx-chat-drawer input');
+    const [{ id }] = await conversations.all();
+    void conversations.update(id, ({ parameters }) => ({ parameters: { ...parameters, systemPrompt: 'Be short' } }));
+    slider.value = '1.5';
+    slider.dispatchEvent(new Event('input'));
+    await settle();
+    expect((await conversations.get(id)).parameters).toMatchObject({ temperature: 1.5, systemPrompt: 'Be short' });
+  });
+});
+
 describe('Journal in two windows', () => {
   const text = { date: '2030-01-01', title: 'Left', content: 'left behind', mood: 3 };
 

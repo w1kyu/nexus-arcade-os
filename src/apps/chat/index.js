@@ -521,6 +521,15 @@ export async function mount(container, ctx, args) {
       systemPrompt: '',
     };
 
+    /** Saves one value: another window can have changed the others. @param {Partial<typeof params>} change */
+    const setParameter = async (change) => {
+      const conv = activeConv;
+      const stored = await convCollection.update(conv.id, ({ parameters }) => ({
+        parameters: { ...(parameters ?? params), ...change },
+      }));
+      conv.parameters = stored.parameters;
+    };
+
     const tempCol = h(
       'div',
       { class: 'nx-chat-param-col' },
@@ -532,8 +541,7 @@ export async function mount(container, ctx, args) {
         step: '0.05',
         value: String(params.temperature),
         oninput: async (e) => {
-          params.temperature = parseFloat(/** @type {HTMLInputElement} */ (e.target).value);
-          await convCollection.update(activeConv.id, { parameters: params });
+          await setParameter({ temperature: parseFloat(/** @type {HTMLInputElement} */ (e.target).value) });
           renderMain();
         },
       }),
@@ -550,8 +558,7 @@ export async function mount(container, ctx, args) {
         step: '0.05',
         value: String(params.topP),
         oninput: async (e) => {
-          params.topP = parseFloat(/** @type {HTMLInputElement} */ (e.target).value);
-          await convCollection.update(activeConv.id, { parameters: params });
+          await setParameter({ topP: parseFloat(/** @type {HTMLInputElement} */ (e.target).value) });
           renderMain();
         },
       }),
@@ -565,8 +572,7 @@ export async function mount(container, ctx, args) {
         placeholder: t('parameters.systemPlaceholder'),
         value: params.systemPrompt || '',
         onchange: async (e) => {
-          params.systemPrompt = /** @type {HTMLTextAreaElement} */ (e.target).value;
-          await convCollection.update(activeConv.id, { parameters: params });
+          await setParameter({ systemPrompt: /** @type {HTMLTextAreaElement} */ (e.target).value });
         },
       }),
     );

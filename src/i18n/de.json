@@ -430,6 +430,8 @@
     "rename": "Umbenennen",
     "renameFailed": "Umbenennen fehlgeschlagen",
     "pasteFailed": "Einfügen fehlgeschlagen",
+    "importFailed": "Einige Dateien wurden nicht hinzugefügt",
+    "trashFailed": "Verschieben in den Papierkorb fehlgeschlagen",
     "trash": "In den Papierkorb",
     "newFolder": "Neuer Ordner",
     "newFolderName": "Neuer Ordner",

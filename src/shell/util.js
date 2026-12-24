@@ -1,10 +1,30 @@
 // @ts-check
 // Small helpers shared by shell components.
+import { importEntries } from '../services/vfs/transfer.js';
 
 /** @param {import('../kernel/system.js').System} system @param {string} appId */
 export function appName(system, appId) {
   const m = system.registry.get(appId);
   return m ? system.localize(m.name) : appId;
+}
+
+/**
+ * Imports files from the real OS into `dir` and tells the user which ones did not work.
+ * @param {import('../kernel/system.js').System} system
+ * @param {import('../services/vfs/transfer.js').ImportEntry[]} entries
+ * @param {string} dir
+ */
+export async function importFiles(system, entries, dir) {
+  /** @type {string[]} */
+  const failed = [];
+  const written = await importEntries(system.vfs, entries, dir, {
+    onFailure: (name, error) => failed.push(`${name}: ${error.message}`),
+  });
+  if (failed.length) {
+    const body = [...failed.slice(0, 3), ...(failed.length > 3 ? ['…'] : [])].join('\n');
+    await system.notifications.notify({ title: system.i18n.t('system', 'desktop.importFailed'), body });
+  }
+  return written;
 }
 
 /**

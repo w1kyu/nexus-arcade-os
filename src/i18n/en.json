@@ -430,6 +430,8 @@
     "rename": "Rename",
     "renameFailed": "Couldn't rename",
     "pasteFailed": "Couldn't paste",
+    "importFailed": "Couldn't add some files",
+    "trashFailed": "Couldn't move to the trash",
     "trash": "Move to trash",
     "newFolder": "New folder",
     "newFolderName": "New folder",

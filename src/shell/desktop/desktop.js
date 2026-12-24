@@ -3,12 +3,12 @@
 // Select (click, Ctrl/Shift-click, box select, Ctrl+A), drag to move (multi), open (double-click
 // or Enter), rename (F2), delete to trash (Delete), copy/cut/paste, drop files from the real OS,
 // arrow-key navigation, and a context menu for the desktop and for icons.
-import { entriesFromDataTransfer, importEntries } from '../../services/vfs/transfer.js';
+import { entriesFromDataTransfer } from '../../services/vfs/transfer.js';
 import { capturePointer, h, icon, released } from '../../ui/dom.js';
 import { draggedPaths, fileIconName, PATHS_MIME, SHORTCUT_EXT } from '../../ui/file-icons.js';
 import { attachContextMenu } from '../../ui/menu.js';
 import { appIcon } from '../app-icon.js';
-import { appName } from '../util.js';
+import { appName, importFiles } from '../util.js';
 import './desktop.css';
 
 const CELL_W = 92;
@@ -240,7 +240,7 @@ export function createDesktop(shell) {
       if (done) return;
       done = true;
       const value = input.value.trim().replace(/\n/g, ' ');
-      if (save && value && value !== name) {
+      if (save && value && input.value !== name) {
         try {
           await sys.vfs.rename(path, value);
           positions[value] = positions[name];
@@ -270,7 +270,16 @@ export function createDesktop(shell) {
   }
 
   async function trashSelected() {
-    for (const path of selected) await sys.vfs.trash(path).catch(() => {});
+    for (const path of [...selected]) {
+      try {
+        await sys.vfs.trash(path);
+      } catch (error) {
+        await sys.notifications.notify({
+          title: t('desktop.trashFailed'),
+          body: String(/** @type {Error} */ (error).message),
+        });
+      }
+    }
     selected.clear();
   }
 
@@ -655,7 +664,7 @@ export function createDesktop(shell) {
     const at = cellAt(e.clientX - origin.left, e.clientY - origin.top);
     const written = types.includes(PATHS_MIME)
       ? await dropPaths(e.dataTransfer.getData(PATHS_MIME), e.ctrlKey || e.altKey)
-      : await importEntries(sys.vfs, await entriesFromDataTransfer(e.dataTransfer), dir);
+      : await importFiles(sys, await entriesFromDataTransfer(e.dataTransfer), dir);
     const tops = [...new Set(written.map((p) => p.slice(dir.length + 1).split('/')[0]))];
     const taken = new Set(Object.values(positions).map(key));
     tops.forEach((name, i) => {

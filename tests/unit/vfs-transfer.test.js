@@ -94,6 +94,33 @@ describe('vfs import/export', () => {
     expect(entries.map((e) => e.relativePath)).toEqual(['a.txt']);
   });
 
+  it('imports the rest when some entries fail, and names those', async () => {
+    const vfs = await setup();
+    const dt = {
+      files: [],
+      items: [
+        { isFile: true, name: 'locked.txt', file: (ok, fail) => fail(new Error('not readable')) },
+        { isFile: true, name: 'x'.repeat(300), file: (ok) => ok(file('x', 'x'.repeat(300))) },
+        { isFile: false, name: 'empty', createReader: () => ({ readEntries: (ok) => ok([]) }) },
+        { isFile: true, name: 'good.txt', file: (ok) => ok(file('good', 'good.txt')) },
+      ].map((entry) => ({ kind: 'file', webkitGetAsEntry: () => entry })),
+    };
+    const failed = [];
+    const written = await importEntries(vfs, await entriesFromDataTransfer(dt), '/home/ada/Downloads', {
+      onFailure: (name) => failed.push(name),
+    });
+    expect(failed).toEqual(['locked.txt', 'x'.repeat(300)]);
+    expect(written).toEqual(['/home/ada/Downloads/empty', '/home/ada/Downloads/good.txt']);
+    expect((await vfs.stat('/home/ada/Downloads/empty')).type).toBe('folder');
+  });
+
+  it('two imports at once keep both files with the same name', async () => {
+    const vfs = await setup();
+    const add = (text) => importEntries(vfs, entriesFromFileList([file(text, 'same.txt')]), '/home/ada/Downloads');
+    const paths = (await Promise.all([add('one'), add('two')])).flat();
+    expect(await Promise.all(paths.map((p) => vfs.readText(p)))).toEqual(['one', 'two']);
+  });
+
   it('zips a folder with nested files and empty folders', async () => {
     const vfs = await setup();
     await vfs.writeFile('/home/ada/Projects/site/index.html', '<h1>Hi</h1>', { createParents: true });

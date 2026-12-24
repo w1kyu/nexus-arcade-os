@@ -514,6 +514,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A restored file keeps its file type, and windows show at once the folders that the restore brings back.
 - Search finds names and text with umlauts from macOS (stored as a letter plus an accent). In the trash it searches the original names, no longer the internal ones.
 - A file moved into the trash folder leaves the recent files.
+- Adding files from the computer (Files, desktop, dialogs): one file that cannot be read or stored no longer stops the others, and a message names it. Empty folders are added too, and two uploads at once no longer replace a file with the same name.
+- Desktop: a file that cannot be moved to the trash gives a message. Before, nothing happened.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

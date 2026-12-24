@@ -56,6 +56,38 @@ async function rename(/** @type {string} */ from, /** @type {string} */ to) {
 }
 
 describe('desktop icons', () => {
+  it('says what could not be moved to the trash or added', async () => {
+    sys.vfs.trash = async () => {
+      throw new Error('locked');
+    };
+    icon('a.txt').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+    press(icon('a.txt'), 'Delete');
+    await vi.waitFor(() =>
+      expect(sys.notifications.notify).toHaveBeenCalledWith({ title: 'desktop.trashFailed', body: 'locked' }),
+    );
+
+    sys.i18n.t = (/** @type {string} */ _ns, /** @type {string} */ key) => key;
+    const entry = { isFile: true, name: 'c.txt', file: (/** @type {any} */ _ok, fail) => fail(new Error('gone')) };
+    const drop = new Event('drop', { bubbles: true });
+    Object.assign(drop, {
+      clientX: 0,
+      clientY: 0,
+      dataTransfer: { types: ['Files'], items: [{ kind: 'file', webkitGetAsEntry: () => entry }] },
+    });
+    icon('a.txt').dispatchEvent(drop);
+    await vi.waitFor(() =>
+      expect(sys.notifications.notify).toHaveBeenCalledWith({ title: 'desktop.importFailed', body: 'c.txt: gone' }),
+    );
+  });
+
+  it('keep a name with a space at the end when the rename changes nothing', async () => {
+    await rename('a.txt', 'c');
+    names = names.map((n) => (n === 'c' ? 'c ' : n));
+    await rename('b.txt', 'd'); // draws the icons again
+    await rename('c ', 'c ');
+    expect(names).toEqual(['c ', 'd']);
+  });
+
   it('keep their positions when a rename fails, and take them along when it works', async () => {
     await rename('a.txt', 'b.txt');
     expect(sys.notifications.notify).toHaveBeenCalled();

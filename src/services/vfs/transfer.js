@@ -4,7 +4,11 @@
 import { isTextMime, mimeFromPath } from './mime.js';
 import { basename, join, relative } from './path.js';
 
-/** @typedef {{ file: File, relativePath: string }} ImportEntry  relativePath uses '/' and includes the file name */
+/**
+ * `relativePath` uses '/' and includes the file name. Without a `file` it is an empty folder, or
+ * something the browser could not read (`error`).
+ * @typedef {{ file?: File, relativePath: string, error?: Error }} ImportEntry
+ */
 
 /**
  * Entries from an <input type="file"> (with `webkitdirectory`, files carry their folder path).
@@ -29,17 +33,23 @@ export async function entriesFromDataTransfer(dataTransfer) {
   /** @param {any} entry @param {string} prefix */
   async function visit(entry, prefix) {
     const path = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isFile) {
-      const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
-      out.push({ file, relativePath: path });
-      return;
-    }
-    const reader = entry.createReader();
-    for (;;) {
-      // readEntries returns results in batches until an empty batch.
-      const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
-      if (!batch.length) break;
-      for (const child of batch) await visit(child, path);
+    try {
+      if (entry.isFile) {
+        const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+        out.push({ file, relativePath: path });
+        return;
+      }
+      const reader = entry.createReader();
+      const before = out.length;
+      for (;;) {
+        // readEntries returns results in batches until an empty batch.
+        const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+        if (!batch.length) break;
+        for (const child of batch) await visit(child, path);
+      }
+      if (out.length === before) out.push({ relativePath: path });
+    } catch (error) {
+      out.push({ relativePath: path, error: /** @type {Error} */ (error) });
     }
   }
   for (const root of roots) await visit(root, '');
@@ -60,34 +70,44 @@ async function textOrFile(file) {
 
 /**
  * Writes imported entries into `dest`, keeping their folder structure. Name clashes get
- * " (2)" etc. Text files are stored as text (searchable); everything else as Blob.
+ * " (2)" etc. Text files are stored as text (searchable); everything else as Blob. With `onFailure`
+ * one bad entry does not stop the others; without it the first one throws.
  * @param {import('./vfs.js').Vfs} vfs
  * @param {ImportEntry[]} entries
  * @param {string} dest destination folder
- * @param {{ onProgress?: (done: number, total: number) => void }} [options]
+ * @param {{ onProgress?: (done: number, total: number) => void, onFailure?: (name: string, error: Error) => void }} [options]
  * @returns {Promise<string[]>} paths written
  */
-export async function importEntries(vfs, entries, dest, { onProgress } = {}) {
+export async function importEntries(vfs, entries, dest, { onProgress, onFailure } = {}) {
   /** @type {Map<string, string>} top-level name in the drop → actual name after clash handling */
   const renamedRoots = new Map();
   /** @type {string[]} */
   const written = [];
-  for (const [i, { file, relativePath }] of entries.entries()) {
-    // "\\" is allowed in names on Linux and macOS, but not in the VFS.
-    const parts = relativePath
-      .split('/')
-      .filter(Boolean)
-      .map((p) => p.replaceAll('\\', '_'));
-    const top = /** @type {string} */ (parts[0]);
-    if (!renamedRoots.has(top)) renamedRoots.set(top, basename(await vfs.uniquePath(join(dest, top))));
-    parts[0] = /** @type {string} */ (renamedRoots.get(top));
-    let path = join(dest, ...parts);
-    // Files from different folders can have the same name.
-    if (written.includes(path)) path = await vfs.uniquePath(path);
-    const mime = file.type || mimeFromPath(path);
-    const data = isTextMime(mime) ? await textOrFile(file) : file;
-    await vfs.writeFile(path, data, { mime, createParents: true });
-    written.push(path);
+  for (const [i, { file, relativePath, error }] of entries.entries()) {
+    try {
+      if (error) throw error;
+      // "\\" is allowed in names on Linux and macOS, but not in the VFS.
+      const parts = relativePath
+        .split('/')
+        .filter(Boolean)
+        .map((p) => p.replaceAll('\\', '_'));
+      const top = /** @type {string} */ (parts[0]);
+      if (!renamedRoots.has(top)) renamedRoots.set(top, basename(await vfs.uniquePath(join(dest, top))));
+      parts[0] = /** @type {string} */ (renamedRoots.get(top));
+      const path = join(dest, ...parts);
+      if (file) {
+        const mime = file.type || mimeFromPath(path);
+        const data = isTextMime(mime) ? await textOrFile(file) : file;
+        // Unique: files from different folders, or of another import, can have the same name.
+        written.push((await vfs.writeFile(path, data, { mime, createParents: true, unique: true })).path);
+      } else {
+        await vfs.mkdir(path, { recursive: true });
+        written.push(path);
+      }
+    } catch (e) {
+      if (!onFailure) throw e;
+      onFailure(relativePath, /** @type {Error} */ (e));
+    }
     onProgress?.(i + 1, entries.length);
   }
   return written;

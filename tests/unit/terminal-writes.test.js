@@ -40,6 +40,21 @@ async function records(app, collection) {
 const inDays = (/** @type {number} */ n) => formatLocalDate(addDays(new Date(), n));
 const jobs = (/** @type {string} */ app) => system.scheduler.list(app);
 
+it('an app command knows that it writes to the screen', async () => {
+  await os.fs.writeFile(`${os.fs.home}/a.txt`, 'old');
+  await os.fs.writeFile(`${os.fs.home}/b.txt`, 'new');
+  const type = (/** @type {string} */ line) => {
+    const field = /** @type {any} */ (document.querySelector('.nx-term-field'));
+    field.value = line;
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  };
+  const parts = () => [...document.querySelectorAll('.nx-term-output span')].map((el) => el.textContent);
+  type('diff ~/a.txt ~/b.txt');
+  await vi.waitFor(() => expect(parts()).toEqual(expect.arrayContaining(['-old', '+new'])));
+  type('diff ~/a.txt ~/b.txt > ~/c.txt');
+  await vi.waitFor(async () => expect(await os.fs.readText(`${os.fs.home}/c.txt`)).toBe('-old\n+new\n'));
+});
+
 describe('cal-events', () => {
   it('sets the reminder of a new event', async () => {
     const day = inDays(3);

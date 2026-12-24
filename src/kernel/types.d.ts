@@ -110,6 +110,8 @@ export interface TerminalIo {
   args: string[];
   /** Piped input, or null when there is none. */
   stdin: string | null;
+  /** The output goes to the screen, not into a file or a pipe. */
+  tty?: boolean;
   cwd: string;
   env: Record<string, string>;
   out(text: string): void;

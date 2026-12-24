@@ -76,6 +76,7 @@ export function createSession(host, { cwd } = {}) {
         /** @type {NonNullable<typeof ctx.system>} */ (ctx.system).apps.runTerminal(decl.app, name, {
           args: io.args,
           stdin: io.stdin,
+          tty: io.tty,
           cwd: io.shell.cwd,
           env: { ...io.shell.env },
           out: io.out,

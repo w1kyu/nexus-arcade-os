@@ -1,0 +1,54 @@
+import { expect, it, vi } from 'vitest';
+import { followFile } from '../../src/ui/document.js';
+
+/** A document window whose file changes: `slow` is the text that takes until `finish()` to open. */
+function open(slow) {
+  let disk = 'one';
+  let changed;
+  let finish;
+  const waiting = new Promise((resolve) => (finish = resolve));
+  const shown = [];
+  const removed = vi.fn();
+  const fs = {
+    watch: (_path, fn) => (changed = fn),
+    readFile: async () => new Blob([disk]),
+  };
+  const file = followFile(
+    { fs },
+    {
+      path: () => '/a.txt',
+      isDirty: () => removed.mock.calls.length > 0,
+      askReplace: String,
+      moved() {},
+      removed,
+      reload: (path) =>
+        file
+          .read(path, async (text) => {
+            if (text === slow) await waiting;
+            if (text === 'broken') throw new Error('Not a document');
+            shown.push(text);
+          })
+          .catch(() => false),
+    },
+  );
+  const write = (text) => {
+    disk = text;
+    return changed({ type: 'modified', path: '/a.txt' });
+  };
+  return { shown, removed, write, finish };
+}
+
+it.each([
+  ['two', 'does not replace the newer version of the file'],
+  ['broken', 'does not stop the newer one when it fails'],
+])('a slow reload (%s) %s', async (slow) => {
+  const { shown, removed, write, finish } = open(slow);
+  const first = write(slow);
+  await new Promise((r) => setTimeout(r, 20));
+  const second = write('three');
+  await new Promise((r) => setTimeout(r, 20));
+  finish();
+  await Promise.all([first, second]);
+  expect(shown.at(-1)).toBe('three');
+  expect(removed).not.toHaveBeenCalled();
+});

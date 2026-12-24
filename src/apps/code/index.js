@@ -185,7 +185,7 @@ export async function mount(container, ctx, args = {}) {
         removed: () => markDirty(tab),
         reload: async (path) => {
           const text = await file.read(path).catch(() => null);
-          if (text === null) return markDirty(tab); // no text any more: this one is in no file now
+          if (text === null) return false; // no text any more
           tab.content = text;
           tab.editor.setText(text);
           tab.isDirty = false;

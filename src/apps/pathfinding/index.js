@@ -90,7 +90,7 @@ export async function mount(container, ctx, args) {
   });
 
   engine.subscribe(() => {
-    if (engine.isDone && searchStatus === 'searching') {
+    if (engine.atEnd && searchStatus === 'searching') {
       searchStatus = 'noPath';
       updateStats();
     }
@@ -98,7 +98,7 @@ export async function mount(container, ctx, args) {
 
   const doc = createLabDocument(ctx, {
     suggestedName: () => 'pathfinding.csstate',
-    get: () => ({ grid, start, goal, algorithm: currentAlgoKey }),
+    get: () => ({ grid, start, goal, algorithm: currentAlgoKey, heuristic, diagonal: allowDiagonal }),
     set: (data) => {
       const isCell = (cell) => Array.isArray(cell) && data.grid[cell[0]]?.[cell[1]] !== undefined;
       if (!Array.isArray(data?.grid) || data.grid.length !== rows) return false;
@@ -110,6 +110,10 @@ export async function mount(container, ctx, args) {
       if (Object.hasOwn(PATHFINDING_ALGORITHMS, data.algorithm)) currentAlgoKey = data.algorithm;
       algoSelect.value = currentAlgoKey;
       heuristicSelect.hidden = currentAlgoKey !== 'astar' && currentAlgoKey !== 'greedy';
+      if (['manhattan', 'euclidean', 'chebyshev'].includes(data.heuristic)) heuristic = data.heuristic;
+      heuristicSelect.value = heuristic;
+      allowDiagonal = Boolean(data.diagonal);
+      diagBtn.classList.toggle('primary', allowDiagonal);
       resetAlgorithm();
     },
   });
@@ -129,13 +133,19 @@ export async function mount(container, ctx, args) {
       ),
     ),
   ]);
-  algoSelect.addEventListener('change', () => {
+  /** Another algorithm or option is no change of the map. @param {() => void} change */
+  function setOption(change) {
     const wasDirty = doc.isDirty();
-    currentAlgoKey = algoSelect.value;
-    heuristicSelect.hidden = currentAlgoKey !== 'astar' && currentAlgoKey !== 'greedy';
+    change();
     resetAlgorithm();
-    if (!wasDirty) doc.markSaved(); // another algorithm is no change of the map
-  });
+    if (!wasDirty) doc.markSaved();
+  }
+  algoSelect.addEventListener('change', () =>
+    setOption(() => {
+      currentAlgoKey = algoSelect.value;
+      heuristicSelect.hidden = currentAlgoKey !== 'astar' && currentAlgoKey !== 'greedy';
+    }),
+  );
 
   // Heuristic select
   const heuristicSelect = h(
@@ -147,10 +157,11 @@ export async function mount(container, ctx, args) {
       h('option', { value: 'chebyshev' }, t('heuristics.chebyshev')),
     ],
   );
-  heuristicSelect.addEventListener('change', () => {
-    heuristic = heuristicSelect.value;
-    resetAlgorithm();
-  });
+  heuristicSelect.addEventListener('change', () =>
+    setOption(() => {
+      heuristic = heuristicSelect.value;
+    }),
+  );
 
   // Diagonal toggle
   const diagBtn = h(
@@ -158,11 +169,12 @@ export async function mount(container, ctx, args) {
     { class: `nx-cs-btn${allowDiagonal ? ' primary' : ''}`, title: t('controls.diagonal') },
     h('span', {}, t('controls.diagonal')),
   );
-  diagBtn.addEventListener('click', () => {
-    allowDiagonal = !allowDiagonal;
-    diagBtn.classList.toggle('primary', allowDiagonal);
-    resetAlgorithm();
-  });
+  diagBtn.addEventListener('click', () =>
+    setOption(() => {
+      allowDiagonal = !allowDiagonal;
+      diagBtn.classList.toggle('primary', allowDiagonal);
+    }),
+  );
 
   // Maze Generator Select
   const mazeSelect = h('select', { 'aria-label': t('controls.maze'), class: 'nx-input small' }, [
@@ -381,7 +393,7 @@ export async function mount(container, ctx, args) {
 
     statsGrid.innerHTML = `
       <div class="nx-stats-item"><span>${t('stats.visited')}</span><span>${visitedNodes.size}</span></div>
-      <div class="nx-stats-item"><span>${t('stats.pathLength')}</span><span>${finalPath.length}</span></div>
+      <div class="nx-stats-item"><span>${t('stats.pathLength')}</span><span>${Math.max(0, finalPath.length - 1)}</span></div>
       <div class="nx-stats-item"><span>${t('stats.pathCost')}</span><span>${Math.round(pathCost * 10) / 10}</span></div>
       <div class="nx-stats-item"><span>${t('stats.status')}</span><span>${statusText}</span></div>
     `;
@@ -583,7 +595,7 @@ export const terminal = {
       step = gen.next();
     }
 
-    io.out(`${ctx.i18n.t('cli.result', { length: path.length, cost, visited })}\n`);
+    io.out(`${ctx.i18n.t('cli.result', { length: path.length - 1, cost, visited })}\n`);
     return 0;
   },
 };

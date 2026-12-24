@@ -41,10 +41,10 @@ export function getNeighbors(r, c, rows, cols, diagonal, grid) {
     [0, 1, 1],
   ];
   const dirsDiag = [
-    [-1, -1, 1.414],
-    [-1, 1, 1.414],
-    [1, -1, 1.414],
-    [1, 1, 1.414],
+    [-1, -1, Math.SQRT2],
+    [-1, 1, Math.SQRT2],
+    [1, -1, Math.SQRT2],
+    [1, 1, Math.SQRT2],
   ];
   const allDirs = diagonal ? [...dirs4, ...dirsDiag] : dirs4;
 
@@ -62,6 +62,21 @@ export function getNeighbors(r, c, rows, cols, diagonal, grid) {
 }
 
 /**
+ * Cost of a path: the weight of each entered cell, times √2 for a diagonal step.
+ * @param {Point[]} path
+ * @param {number[][]} grid
+ */
+function costOf(path, grid) {
+  let cost = 0;
+  for (let i = 1; i < path.length; i++) {
+    const [r, c] = path[i];
+    const isDiagonal = r !== path[i - 1][0] && c !== path[i - 1][1];
+    cost += grid[r][c] * (isDiagonal ? Math.SQRT2 : 1);
+  }
+  return cost;
+}
+
+/**
  * Reconstructs path from parent map.
  * @param {Map<string, Point>} parentMap
  * @param {Point} goal
@@ -70,16 +85,12 @@ export function getNeighbors(r, c, rows, cols, diagonal, grid) {
 export function reconstructPath(parentMap, goal, grid) {
   const path = [];
   let curr = goal;
-  let totalCost = 0;
   while (curr) {
     path.unshift(curr);
     const key = `${curr[0]},${curr[1]}`;
     curr = parentMap.get(key) || null;
   }
-  for (let i = 1; i < path.length; i++) {
-    totalCost += grid[path[i][0]][path[i][1]];
-  }
-  return { path, totalCost };
+  return { path, totalCost: costOf(path, grid) };
 }
 
 /**
@@ -103,7 +114,7 @@ export function* bfs(grid, start, goal, opts = {}) {
 
     if (r === goal[0] && c === goal[1]) {
       const { path, totalCost } = reconstructPath(parentMap, goal, grid);
-      yield { type: 'path', path, length: path.length, cost: totalCost, line: 5 };
+      yield { type: 'path', path, length: path.length, cost: totalCost, line: 4 };
       return;
     }
 
@@ -114,7 +125,7 @@ export function* bfs(grid, start, goal, opts = {}) {
         visited.add(key);
         parentMap.set(key, [r, c]);
         queue.push([nb.r, nb.c]);
-        yield { type: 'frontier', r: nb.r, c: nb.c, line: 4 };
+        yield { type: 'frontier', r: nb.r, c: nb.c, line: 5 };
       }
     }
   }
@@ -144,7 +155,7 @@ export function* dfs(grid, start, goal, opts = {}) {
 
     if (r === goal[0] && c === goal[1]) {
       const { path, totalCost } = reconstructPath(parentMap, goal, grid);
-      yield { type: 'path', path, length: path.length, cost: totalCost, line: 5 };
+      yield { type: 'path', path, length: path.length, cost: totalCost, line: 4 };
       return;
     }
 
@@ -154,7 +165,7 @@ export function* dfs(grid, start, goal, opts = {}) {
       if (!visited.has(nbKey)) {
         parentMap.set(nbKey, [r, c]);
         stack.push([nb.r, nb.c]);
-        yield { type: 'frontier', r: nb.r, c: nb.c, line: 4 };
+        yield { type: 'frontier', r: nb.r, c: nb.c, line: 5 };
       }
     }
   }
@@ -184,7 +195,7 @@ export function* dijkstra(grid, start, goal, opts = {}) {
 
     if (r === goal[0] && c === goal[1]) {
       const { path, totalCost } = reconstructPath(parentMap, goal, grid);
-      yield { type: 'path', path, length: path.length, cost: totalCost, line: 5 };
+      yield { type: 'path', path, length: path.length, cost: totalCost, line: 4 };
       return;
     }
 
@@ -196,7 +207,7 @@ export function* dijkstra(grid, start, goal, opts = {}) {
         dist.set(key, alt);
         parentMap.set(key, [r, c]);
         pq.push({ r: nb.r, c: nb.c, d: alt });
-        yield { type: 'frontier', r: nb.r, c: nb.c, line: 4 };
+        yield { type: 'frontier', r: nb.r, c: nb.c, line: 6 };
       }
     }
   }
@@ -230,12 +241,13 @@ export function* astar(grid, start, goal, opts = {}) {
     const curr = pq.shift();
     if (!curr) break;
     const { r, c, g } = curr;
+    if (g > (gScore.get(`${r},${c}`) ?? Infinity)) continue; // a cheaper way was found since
 
     yield { type: 'visit', r, c, line: 3 };
 
     if (r === goal[0] && c === goal[1]) {
       const { path, totalCost } = reconstructPath(parentMap, goal, grid);
-      yield { type: 'path', path, length: path.length, cost: totalCost, line: 5 };
+      yield { type: 'path', path, length: path.length, cost: totalCost, line: 4 };
       return;
     }
 
@@ -248,7 +260,7 @@ export function* astar(grid, start, goal, opts = {}) {
         parentMap.set(key, [r, c]);
         const h = calculateHeuristic([nb.r, nb.c], goal, heuristic);
         pq.push({ r: nb.r, c: nb.c, f: tentativeG + h, g: tentativeG });
-        yield { type: 'frontier', r: nb.r, c: nb.c, line: 4 };
+        yield { type: 'frontier', r: nb.r, c: nb.c, line: 5 };
       }
     }
   }
@@ -278,7 +290,7 @@ export function* greedyBestFirst(grid, start, goal, opts = {}) {
 
     if (r === goal[0] && c === goal[1]) {
       const { path, totalCost } = reconstructPath(parentMap, goal, grid);
-      yield { type: 'path', path, length: path.length, cost: totalCost, line: 5 };
+      yield { type: 'path', path, length: path.length, cost: totalCost, line: 4 };
       return;
     }
 
@@ -290,7 +302,7 @@ export function* greedyBestFirst(grid, start, goal, opts = {}) {
         parentMap.set(key, [r, c]);
         const h = calculateHeuristic([nb.r, nb.c], goal, heuristic);
         pq.push({ r: nb.r, c: nb.c, h });
-        yield { type: 'frontier', r: nb.r, c: nb.c, line: 4 };
+        yield { type: 'frontier', r: nb.r, c: nb.c, line: 5 };
       }
     }
   }
@@ -311,10 +323,8 @@ export function* bidirectionalBfs(grid, start, goal, opts = {}) {
 
   yield { type: 'highlight', line: 1 };
   while (startQueue.length > 0 && goalQueue.length > 0) {
-    // Expand start frontier
-    const currS = startQueue.shift();
-    if (currS) {
-      const [sr, sc] = currS;
+    // Expand start frontier: always a whole level, or the first meeting point can be on a longer path
+    for (const [sr, sc] of startQueue.splice(0)) {
       yield { type: 'visit', r: sr, c: sc, line: 3 };
       const sNeighbors = getNeighbors(sr, sc, rows, cols, diagonal, grid);
       for (const nb of sNeighbors) {
@@ -335,26 +345,20 @@ export function* bidirectionalBfs(grid, start, goal, opts = {}) {
             q = goalVisited.get(`${q[0]},${q[1]}`);
           }
           const fullPath = [...pathStart, ...pathGoal];
-          let totalCost = 0;
-          for (let i = 1; i < fullPath.length; i++) {
-            totalCost += grid[fullPath[i][0]][fullPath[i][1]];
-          }
-          yield { type: 'path', path: fullPath, length: fullPath.length, cost: totalCost, line: 5 };
+          yield { type: 'path', path: fullPath, length: fullPath.length, cost: costOf(fullPath, grid), line: 5 };
           return;
         }
         if (!startVisited.has(key)) {
           startVisited.set(key, [sr, sc]);
           startQueue.push([nb.r, nb.c]);
-          yield { type: 'frontier', r: nb.r, c: nb.c, line: 4 };
+          yield { type: 'frontier', r: nb.r, c: nb.c, line: 3 };
         }
       }
     }
 
     // Expand goal frontier
-    const currG = goalQueue.shift();
-    if (currG) {
-      const [gr, gc] = currG;
-      yield { type: 'visit', r: gr, c: gc, line: 3 };
+    for (const [gr, gc] of goalQueue.splice(0)) {
+      yield { type: 'visit', r: gr, c: gc, line: 4 };
       const gNeighbors = getNeighbors(gr, gc, rows, cols, diagonal, grid);
       for (const nb of gNeighbors) {
         const key = `${nb.r},${nb.c}`;
@@ -374,11 +378,7 @@ export function* bidirectionalBfs(grid, start, goal, opts = {}) {
             q = goalVisited.get(`${q[0]},${q[1]}`);
           }
           const fullPath = [...pathStart, ...pathGoal];
-          let totalCost = 0;
-          for (let i = 1; i < fullPath.length; i++) {
-            totalCost += grid[fullPath[i][0]][fullPath[i][1]];
-          }
-          yield { type: 'path', path: fullPath, length: fullPath.length, cost: totalCost, line: 5 };
+          yield { type: 'path', path: fullPath, length: fullPath.length, cost: costOf(fullPath, grid), line: 5 };
           return;
         }
         if (!goalVisited.has(key)) {

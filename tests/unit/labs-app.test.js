@@ -133,3 +133,34 @@ describe('Color Lab', () => {
     expect(text('.nx-colorlab-badges')).toContain('WCAG AA Normal: FAIL');
   });
 });
+
+describe('Pathfinding Lab', () => {
+  const stats = () => text('.nx-stats-grid');
+  /** A map with a wall around the goal, or without walls. */
+  const work = (/** @type {boolean} */ closed) => {
+    const grid = Array.from({ length: 23 }, () => Array(39).fill(1));
+    if (closed) grid[0][1] = grid[1][0] = null;
+    return { grid, start: [0, 0], goal: closed ? [5, 5] : [2, 2], algorithm: 'bfs' };
+  };
+  const open = async (/** @type {object} */ state) => {
+    await boot();
+    await system.lifecycle.launch('nexus.pathfinding', { restoredState: { work: state } });
+    return /** @type {HTMLButtonElement} */ (host.querySelector('[title="Step forward"]'));
+  };
+
+  it('takes "No path" back with a step back', async () => {
+    const forward = await open(work(true));
+    while (!forward.disabled) forward.click();
+    expect(stats()).toContain('No Path');
+    press('Step back');
+    expect(stats()).not.toContain('No Path');
+  });
+
+  it('keeps the heuristic and diagonal steps, and counts the steps of the path', async () => {
+    const forward = await open({ ...work(false), algorithm: 'astar', heuristic: 'euclidean', diagonal: true });
+    expect(/** @type {HTMLSelectElement} */ (host.querySelector('[aria-label="Heuristic"]')).value).toBe('euclidean');
+    while (!forward.disabled) forward.click();
+    expect(stats()).toMatch(/Path Length2\D/i);
+    expect(stats()).toContain('2.8');
+  });
+});

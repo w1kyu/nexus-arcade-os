@@ -10,7 +10,7 @@ import { createWallpaper } from './desktop/wallpaper.js';
 import { createWidgetHost } from './widgets/host.js';
 import { createDock } from './dock.js';
 import { createLauncher } from './launcher/launcher.js';
-import { createLockScreen, requestLoginOnNextStart } from './lock/lock.js';
+import { createLockScreen, requestLoginOnNextStart, tabProfile } from './lock/lock.js';
 import { createMobileShell } from './mobile/mobile.js';
 import { createAnnouncer } from './announcer.js';
 import { createPalette } from './palette/palette.js';
@@ -105,9 +105,8 @@ export function boot(root) {
           creatingDemo = true;
           try {
             const created = await sys.profiles.create({ name: shell.t('demo.profileName'), demo: true });
-            const kernel = /** @type {any} */ (shell).kernel;
-            if (kernel?.systemKv) await kernel.systemKv.set('lastProfile', created.id);
             await shell.session.save();
+            tabProfile(created.id);
             location.reload();
           } catch (error) {
             creatingDemo = false;

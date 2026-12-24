@@ -13,6 +13,7 @@ import { registerCommand } from '../util.js';
 import './lock.css';
 
 const LOGIN_FLAG = 'nexus:login';
+const TAB_PROFILE = 'nexus:profile';
 const ATTEMPTS_KEY = 'nexus:attempts';
 const MAX_ATTEMPTS = 5;
 const COOLDOWN_MS = 30_000;
@@ -32,6 +33,19 @@ export function loginRequested() {
     return sessionStorage.getItem(LOGIN_FLAG) === '1';
   } catch {
     return false;
+  }
+}
+
+/**
+ * The profile of this tab: a reload must not open the one that another tab used last.
+ * @param {string} [id]  stores it
+ */
+export function tabProfile(id) {
+  try {
+    if (id) sessionStorage.setItem(TAB_PROFILE, id);
+    return sessionStorage.getItem(TAB_PROFILE);
+  } catch {
+    return null;
   }
 }
 

@@ -6,7 +6,7 @@ import { edition, version } from '../env.js';
 import { bootKernel } from '../kernel/system.js';
 import { h } from '../ui/dom.js';
 import { installTooltips } from '../ui/overlay.js';
-import { loginRequested, loginScreen } from './lock/lock.js';
+import { loginRequested, loginScreen, tabProfile } from './lock/lock.js';
 import { createSession } from './session.js';
 import { appName, createStore } from './util.js';
 import './shell.css';
@@ -87,13 +87,16 @@ export async function startShell(
   shell.kernel = kernel;
   onKernel?.(kernel);
   // Login screen when the last profile is locked, or after "Switch profile" / "Log out".
-  const last = await kernel.lastProfile();
+  const tabId = tabProfile();
+  const mine = tabId ? await kernel.profiles.get(tabId) : undefined;
+  const last = mine ?? (await kernel.lastProfile());
   let profile;
   if (loginRequested() || last?.locked) {
     beforeLogin?.();
     profile = await loginScreen({ parent: document.body, kernel });
-  } else profile = await kernel.defaultProfile();
+  } else profile = mine ?? (await kernel.defaultProfile());
   system = await kernel.openProfile(profile);
+  tabProfile(profile.id);
   // What ctx.system needs from the shell.
   Object.assign(system.systemHost, {
     windowTitle: (/** @type {string} */ id) => shell.wm.get(id)?.title,

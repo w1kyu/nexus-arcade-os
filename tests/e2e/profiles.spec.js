@@ -212,6 +212,25 @@ test.describe('profiles', () => {
     await waitForDesktop(third);
   });
 
+  test('a reload keeps the profile of the tab while another tab uses a different one', async ({ page, context }) => {
+    await startNexus(page);
+    const other = await context.newPage();
+    await other.goto('/');
+    await waitForDesktop(other);
+    await openLogin(other);
+    await createProfile(other, 'Bea');
+    const profile = (/** @type {Page} */ tab) => tab.locator('.nx-tb-profile');
+    await page.reload();
+    await waitForDesktop(page);
+    await expect(profile(page)).toHaveAttribute('data-tooltip', 'User');
+    await expect(profile(other)).toHaveAttribute('data-tooltip', 'Bea');
+    // The demo command still leads to the new profile.
+    await page.keyboard.press('Escape');
+    await openProfileSettings(page);
+    await page.locator('.nx-windows').getByRole('button', { name: 'Try Demo Profile' }).last().click();
+    await expect(profile(page)).toHaveAttribute('data-tooltip', 'Demo Explorer');
+  });
+
   test('a new name shows at once in the top bar', async ({ page }) => {
     await startNexus(page);
     const errors = collectErrors(page);
@@ -303,6 +322,7 @@ test.describe('setup and tour with the keyboard', () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await expect.poll(active).toBe('Deutsch');
+    await expect(setup.getByRole('radio', { name: 'Bernstein' })).toBeVisible();
     await setup.getByRole('button', { name: 'Nexus verwenden' }).focus();
     await page.keyboard.press('Enter');
     await expect.poll(active).toMatch(/Tour starten/);

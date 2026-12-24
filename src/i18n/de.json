@@ -522,7 +522,10 @@
     },
     "note": {
       "label": "Schnellnotiz",
-      "placeholder": "Schreib etwas … es wird als Datei gespeichert."
+      "placeholder": "Schreib etwas … es wird als Datei gespeichert.",
+      "unreadable": "Diese Datei ist keine Textdatei. Wähle in den Widget-Einstellungen eine andere.",
+      "conflictCopy": "Die Notiz wurde auch an anderer Stelle geändert. Diese Version steht jetzt in „{name}“.",
+      "saveFailed": "Die Notiz konnte nicht gespeichert werden."
     },
     "pomodoro": {
       "work": "Fokus",

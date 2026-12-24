@@ -522,7 +522,10 @@
     },
     "note": {
       "label": "Quick note",
-      "placeholder": "Write something… it's saved as a file."
+      "placeholder": "Write something… it's saved as a file.",
+      "unreadable": "This file is not a text file. Choose another one in the widget settings.",
+      "conflictCopy": "The note was also changed elsewhere. That version is now in “{name}”.",
+      "saveFailed": "The note could not be saved."
     },
     "pomodoro": {
       "work": "Focus",

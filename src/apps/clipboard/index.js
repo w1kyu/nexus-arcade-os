@@ -648,7 +648,9 @@ export async function mount(root, ctx, args) {
   ctx.clipboard.onChange(() => {
     render();
   });
-  pinnedCol.onChange(() => void render()); // a pin made in another window
+  // Made in another window
+  pinnedCol.onChange(() => void render());
+  snippetsCol.onChange(() => void render());
 
   await render();
 

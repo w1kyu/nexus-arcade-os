@@ -140,7 +140,7 @@ describe('records changed elsewhere', () => {
     expect(document.activeElement).toBe(quick);
   });
 
-  it('Clipboard shows a pin that a second window made', async () => {
+  it('Clipboard shows a pin and a snippet that a second window made', async () => {
     document.execCommand = () => true; // jsdom has no clipboard
     await system.clipboard.writeText('a clip');
     await system.lifecycle.launch('nexus.clipboard');
@@ -150,5 +150,10 @@ describe('records changed elsewhere', () => {
     /** @type {HTMLElement} */ (host.querySelector('[title="Pin"]')).click();
     await vi.waitFor(() => expect(host.querySelector('.nx-cb-card.is-pinned')).toBeTruthy());
     await vi.waitFor(() => expect(first.querySelector('.nx-cb-card.is-pinned')).toBeTruthy());
+
+    const snippets = (/** @type {HTMLElement} */ window) => window.textContent?.match(/Snippets \((\d+)\)/)?.[1];
+    const before = Number(snippets(first));
+    await ctx.storage.collection('snippets').put({ id: 's1', title: 'New', body: 'x', createdAt: 1 });
+    await vi.waitFor(() => expect(Number(snippets(first))).toBe(before + 1));
   });
 });

@@ -378,7 +378,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Color Laboratory: "Extract from Image" opens SVG pictures, shows the picture without distortion and lists
   every color once. A message tells you when copying is not possible.
 - Notes: a password for a note keeps a text of a closed window that already had a password. It opens with its old password. Before, that text was lost.
-- Clipboard: a pin that you add or remove in one window also changes in a second Clipboard window. Before, it changed only after the next copy.
+- Clipboard: a pin or a snippet that you add or remove in one window also changes in a second Clipboard window. Before, it changed only after the next copy.
 - HTTP Client: after a request, a line names the headers that the browser did not send, such as `Cookie` and `Host`. Before, they were missing without a word.
 - Focus: the list of apps to block no longer offers "Browser", which does not exist.
 - Clock: the stopwatch keeps its time and its laps over a reload, and a running one goes on. Before, it started again at zero.

@@ -329,6 +329,24 @@ describe('office apps', () => {
     expect(board().elements.map((el) => el.stroke)).toEqual(['#000000', '#16a34a', '#dc2626']);
   });
 
+  it('Whiteboard does not delete a new shape with the next key, and makes a note as high as its text', async () => {
+    const text = 'word '.repeat(80);
+    const note = { id: 'n', type: 'sticky', x: 0, y: 0, width: 140, height: 140, text };
+    await openFile('nexus.whiteboard', 'a.nboard', JSON.stringify({ title: 'A', elements: [note] }));
+    const [root, view] = [$('.nx-whiteboard'), $('.nx-whiteboard-viewport')];
+    key(root, 'r');
+    drag(view, [
+      [500, 10],
+      [550, 60],
+    ]);
+    key(root, 'Delete');
+    expect(board().elements).toHaveLength(2);
+    key(root, 'v');
+    drag(view, [[70, 300]]); // the lower part of the text
+    key(root, 'Delete');
+    expect(board().elements.map((el) => el.type)).toEqual(['rect']);
+  });
+
   it('Whiteboard moves the view with Space, redoes with Ctrl+Shift+Z and leaves Ctrl+A alone', async () => {
     await openFile('nexus.whiteboard', 'a.nboard', JSON.stringify({ title: 'A', elements: [box('a', 0, 0)] }));
     const [root, view] = [$('.nx-whiteboard'), $('.nx-whiteboard-viewport')];

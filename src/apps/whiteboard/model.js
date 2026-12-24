@@ -172,7 +172,7 @@ export function getElementBounds(el) {
   }
 
   let w = el.width || 100;
-  let h = el.height || 100;
+  let h = el.type === 'sticky' ? getStickyHeight(el) : el.height || 100;
   if (el.type === 'text') {
     const [lines, size] = [(el.text || '').split('\n'), el.fontSize || 18];
     // An estimate, a little wide: letters of East Asia and emoji are as wide as they are high.
@@ -209,6 +209,9 @@ export function getStickyLines(el) {
     return lines.map((l) => l.trimEnd());
   });
 }
+
+/** A sticky note is as high as its text needs. @param {BoardElement} el */
+export const getStickyHeight = (el) => Math.max(el.height || 140, getStickyLines(el).length * 18 + 24);
 
 /**
  * Get bounding box of all elements (or a subset).
@@ -370,7 +373,7 @@ function renderElementToSvg(el) {
     case 'sticky': {
       const color = STICKY_COLORS[el.color || 'yellow'] || STICKY_COLORS.yellow;
       const w = el.width || 140;
-      const h = el.height || 140;
+      const h = getStickyHeight(el);
       const textElements = getStickyLines(el)
         .map((l, i) => `<tspan x="${el.x + 12}" y="${el.y + 26 + i * 18}">${escapeXml(l)}</tspan>`)
         .join('');

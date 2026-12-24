@@ -486,6 +486,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Notes: a rename that fails says so and shows the old title again; before, it failed without a word. Tags in brackets over several lines are read; before, the whole front matter was shown as text. The HTML export contains the pictures of the note.
 - Present shows pictures that lie next to the presentation, also in the HTML export, and tables have lines. Before, such pictures stayed empty.
 - Mind Map shows the note of the selected topic, and marks the topics that have one. A note in a file was kept but never shown.
+- Whiteboard no longer keeps a drawn shape selected, so the next key does not change or delete it. A sticky note grows with its text.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

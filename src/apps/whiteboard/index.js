@@ -11,6 +11,7 @@ import {
   getBoardBounds,
   getArrowHead,
   getElementBounds,
+  getStickyHeight,
   getStickyLines,
   hitTestElement,
   parseBoard,
@@ -645,7 +646,7 @@ export async function mount(container, ctx, args) {
       }
       case 'sticky': {
         const sw = el.width || 140;
-        const sh = el.height || 140;
+        const sh = getStickyHeight(el);
         const scolor = STICKY_COLORS[el.color || 'yellow'] || STICKY_COLORS.yellow;
 
         // Shadow
@@ -901,8 +902,7 @@ export async function mount(container, ctx, args) {
       if (first && !second) drawingElement.points?.push({ ...first, x: first.x + 0.01 });
 
       board.elements.push(drawingElement);
-      // The next colour is for the next stroke, not for this one.
-      if (activeTool !== 'pen' && activeTool !== 'highlighter') selectedIds = [drawingElement.id];
+      selectedIds = []; // the next colour and the next key are for the next shape, not for this one
       drawingElement = null;
       render();
     }

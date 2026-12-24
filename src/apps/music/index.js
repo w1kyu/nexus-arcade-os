@@ -650,7 +650,7 @@ export async function mount(hostElement, ctx, args = {}) {
             durationCell(track),
             h(
               'td',
-              {},
+              { style: 'white-space: nowrap;' },
               h(
                 'button',
                 {

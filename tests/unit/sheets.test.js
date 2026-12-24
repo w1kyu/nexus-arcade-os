@@ -517,6 +517,7 @@ describe('formulas that were wrong or stopped the app', () => {
     ['="+"&"%"&"&"&"="', '+%&='],
     ['=1e5+1.5E-1', 100000.15],
     ['=1.2.3', '#VALUE!'],
+    ['=SUM(A1:B)', '#VALUE!'],
     ['=ROUND(-2.5,0)', -3],
     ['=ROUND(1.005,2)', 1.01],
     ['=ROUND(1250,-2)', 1300],
@@ -538,6 +539,96 @@ describe('formulas that were wrong or stopped the app', () => {
 
   it('a total shows the error of a cell instead of leaving it out', () => {
     expect(values({ '0:0': '1', '0:1': '=1/0', '0:2': '=SUM(A1:A2)' })['0:2']).toBe('#DIV/0!');
+  });
+
+  it.each([
+    ['=COUNTIF(A1:A7,"a*")', 2],
+    ['=COUNTIF(A1:A7,"?pple")', 1],
+    ['=COUNTIF(A1:A7,"<>a*")', 5],
+    ['=COUNTIF(A1:A7,"*")', 5], // texts only
+    ['=COUNTIF(A1:A7,"5~*")', 1],
+    ['=COUNTIF(A1:A7,"(b).c")', 1],
+    ['=SUMIF(A1:A7,"=A*",B1:B7)', 3],
+    ['=AVERAGEIF(A1:A7,"a*",B1:B7)', 1.5],
+    ['=COUNTIF(A1:A7,">5")', 1], // no text is more than 5
+    ['=COUNTIF(A1:A7,"#1")', 1], // a text with # is no error
+    ['=A7&"!"', '#1!'],
+  ])('criteria: %s', (formula, expected) => {
+    const texts = ['Apple', 'avocado', '5*', '(b).c', '12', '3', '#1'];
+    const cells = Object.fromEntries(texts.flatMap((v, r) => [[`0:${r}`, v], [`1:${r}`, String(r + 1)]])); // prettier-ignore
+    expect(values({ ...cells, '9:9': formula })['9:9']).toBe(expected);
+  });
+
+  it('SUMIF and AVERAGEIF show the error of a cell they need', () => {
+    const cells = { '0:0': 'a', '1:0': '=1/0', '0:1': 'b', '1:1': '2' };
+    const sum = (name, key) => values({ ...cells, '9:9': `=${name}(A1:A2,"${key}",B1:B2)` })['9:9'];
+    expect([sum('SUMIF', 'a'), sum('SUMIF', 'b'), sum('AVERAGEIF', 'a')]).toEqual(['#DIV/0!', 2, '#DIV/0!']);
+  });
+
+  describe('sheets that a formula names', () => {
+    const raws = [
+      '=Sheet2!A1+sheet2!A2',
+      "=SUM('Sheet2'!A1:A2)",
+      '="Sheet2!A1"&Sheet2!$A$1',
+      '=COUNTIF(Sheet2!A1:A2,1)',
+    ];
+    const workbook = () => {
+      const model = new SpreadsheetModel();
+      const { id } = model.addSheet('Sheet2');
+      model.setCell(id, 0, 0, '1');
+      model.setCell(id, 0, 1, '2');
+      raws.forEach((raw, r) => model.setCell('sheet1', 0, r, raw));
+      const column = (key) => raws.map((_, r) => model.getCell('sheet1', 0, r)[key]);
+      return { model, id, column };
+    };
+
+    it('renaming a sheet renames it in the formulas', () => {
+      const { model, id, column } = workbook();
+      expect(model.renameSheet(id, 'My data')).toBe(true);
+      expect(column('raw')).toEqual([
+        "='My data'!A1+'My data'!A2",
+        "=SUM('My data'!A1:A2)",
+        '="Sheet2!A1"&\'My data\'!$A$1',
+        "=COUNTIF('My data'!A1:A2,1)",
+      ]);
+      expect(column('value')).toEqual([3, 3, 'Sheet2!A11', 1]);
+      model.setCell(id, 0, 0, '5');
+      expect(column('value')[1]).toBe(7);
+      model.undo();
+      model.undo();
+      expect(column('raw')).toEqual(raws);
+    });
+
+    it('does not take a name that is taken or that a formula cannot hold', () => {
+      const { model, id } = workbook();
+      const taken = model.sheets[0].name;
+      expect([taken, "it's", 'a:b', 'a!b', ' '].map((name) => model.renameSheet(id, name))).toEqual(
+        Array(5).fill(false),
+      );
+      expect(model.renameSheet(id, 'SHEET2')).toBe(true);
+    });
+
+    it('deleting a sheet gives #REF!, never a wrong number', () => {
+      const { model, id, column } = workbook();
+      model.deleteSheet(id);
+      expect(column('value')).toEqual(Array(4).fill('#REF!'));
+    });
+  });
+
+  it('pastes formulas with moved references, after a cut with the same ones', () => {
+    const model = new SpreadsheetModel();
+    for (const [c, r, raw] of [[0, 0, '1'], [0, 1, '2'], [0, 2, '4'], [1, 0, '=A1*$A$2']]) model.setCell('sheet1', c, r, raw); // prettier-ignore
+    model.setCell('sheet1', 1, 0, '=A1*$A$2', { bold: true }, 'currency');
+    const copied = model.copyRange('sheet1', 1, 0, 1, 0);
+    model.pasteRange('sheet1', 1, 2, copied);
+    expect(model.getCell('sheet1', 1, 2)).toMatchObject({ raw: '=A3*$A$2', value: 8, format: 'currency' });
+    model.undo();
+    expect(model.getCell('sheet1', 1, 2)).toBeNull();
+    model.pasteRange('sheet1', 1, 2, { ...copied, cut: true });
+    expect(model.getCell('sheet1', 1, 2).raw).toBe('=A1*$A$2');
+    model.setCell('sheet1', 2, 2, '=SUM(A1:A3)');
+    model.pasteRange('sheet1', 2, 1, model.copyRange('sheet1', 2, 2, 2, 2));
+    expect(model.getCell('sheet1', 2, 1).value).toBe('#REF!');
   });
 
   it('computes a running balance over 10,000 rows', () => {

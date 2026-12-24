@@ -489,6 +489,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Whiteboard no longer keeps a drawn shape selected, so the next key does not change or delete it. A sticky note grows with its text.
 - PDF Tools stores the pictures of unsaved pages once, and no longer in the session, which is written on every window change.
 - Write asks before a save or export as Markdown drops colors, alignment or comments. The entries of the table of contents go to their headings. Find and Replace also find text that is only partly bold, colored or linked.
+- Sheets: copied cells paste their formulas, and the references move with them. After a cut they stay the same. Before,
+  only the values were pasted.
+- Sheets: COUNTIF, SUMIF and AVERAGEIF know the wildcards `*` and `?` (`~*` is the sign itself). `">5"` counts no texts
+  any more, and an error in a cell that SUMIF or AVERAGEIF needs is shown instead of left out.
+- Sheets: a range on a sheet with a space in its name (`'My data'!A1:A9`) uses all its cells. Before, only the first cell
+  counted. Half a range such as `A1:B` is an error, and a text such as `#1` is none.
+- Sheets: a new sheet name also goes into the formulas that use the sheet. A formula on a deleted sheet shows `#REF!`,
+  where SUM showed 0.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

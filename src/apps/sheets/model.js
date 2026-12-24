@@ -1,7 +1,14 @@
 // @ts-check
 import { guardFormula, unguardFormula } from '../../ui/csv.js';
 import { formatLocalDate } from '../../ui/dates.js';
-import { evaluateFormula, extractDependencies, shiftFormula, DependencyGraph, ERRORS } from './engine.js';
+import {
+  evaluateFormula,
+  extractDependencies,
+  renameSheetInFormula,
+  shiftFormula,
+  DependencyGraph,
+  ERRORS,
+} from './engine.js';
 
 /** The decimal sign of this browser: cells show their numbers with it. */
 const DECIMAL = (1.5).toLocaleString().includes(',') ? ',' : '.';
@@ -288,7 +295,7 @@ export class SpreadsheetModel {
         },
         getRangeValues: (targetSheet, startCol, startRow, endCol, endRow) => {
           const s = this.getSheet(targetSheet || sheet.name);
-          if (!s) return [];
+          if (!s) return ERRORS.REF;
           const rows = [];
           for (let r = startRow; r <= endRow; r++) {
             const row = [];
@@ -422,15 +429,22 @@ export class SpreadsheetModel {
   }
 
   /**
-   * Renames a sheet.
+   * Renames a sheet, also in the formulas that name it.
    * @param {string} id
    * @param {string} newName
+   * @returns {boolean} false for a name that is taken, or that a formula cannot hold
    */
   renameSheet(id, newName) {
     const sheet = this.getSheet(id);
-    if (!sheet || !newName.trim()) return false;
+    const name = newName.trim();
+    if (!sheet || !name || /[':!]/.test(name) || ![undefined, sheet].includes(this.getSheet(name))) return false;
     this.pushHistory();
-    sheet.name = newName.trim();
+    for (const { cells } of this.sheets) {
+      for (const cell of Object.values(cells)) {
+        if (String(cell.raw).startsWith('=')) cell.raw = renameSheetInFormula(cell.raw, sheet.name, name);
+      }
+    }
+    sheet.name = name;
     this.rebuildGraphAndCompute();
     return true;
   }
@@ -545,6 +559,48 @@ export class SpreadsheetModel {
     }
     this.growTo(sheet, targetCol, targetRow, rows);
 
+    this.rebuildGraphAndCompute();
+  }
+
+  /**
+   * Copies a block of cells: the text for other apps, and the cells with their formulas for pasteRange.
+   * @param {string} sheetId
+   * @param {number} startCol
+   * @param {number} startRow
+   * @param {number} endCol
+   * @param {number} endRow
+   */
+  copyRange(sheetId, startCol, startRow, endCol, endRow) {
+    const { cells } = this.getSheet(sheetId);
+    const rows = [];
+    for (let r = startRow; r <= endRow; r++) {
+      const row = [];
+      for (let c = startCol; c <= endCol; c++) row.push(structuredClone(cells[`${c}:${r}`]));
+      rows.push(row);
+    }
+    return { text: this.exportTSV(sheetId, startCol, startRow, endCol, endRow), col: startCol, row: startRow, rows };
+  }
+
+  /**
+   * Pastes a block from copyRange. The references of its formulas move with it, but not after a cut.
+   * @param {string} sheetId
+   * @param {number} col
+   * @param {number} row
+   * @param {ReturnType<SpreadsheetModel['copyRange']> & { cut?: boolean }} copied
+   */
+  pasteRange(sheetId, col, row, copied) {
+    const sheet = this.getSheet(sheetId);
+    if (!sheet) return;
+    this.pushHistory();
+    copied.rows.forEach((cells, r) =>
+      cells.forEach((cell, c) => {
+        const key = `${col + c}:${row + r}`;
+        if (!cell) return delete sheet.cells[key];
+        const raw = copied.cut ? cell.raw : shiftFormula(String(cell.raw), col - copied.col, row - copied.row);
+        sheet.cells[key] = { ...structuredClone(cell), raw };
+      }),
+    );
+    this.growTo(sheet, col, row, copied.rows);
     this.rebuildGraphAndCompute();
   }
 

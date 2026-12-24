@@ -62,6 +62,9 @@ export function parseCellAddress(str) {
   return { sheet, col, row, colFixed, rowFixed };
 }
 
+/** A sheet name as it stands before a cell in a formula. @param {string} name */
+const sheetPrefix = (name) => (/[^A-Za-z0-9_]/.test(name) ? `'${name}'!` : `${name}!`);
+
 /**
  * Formats a coordinate into a reference string.
  * @param {number} col
@@ -74,8 +77,7 @@ export function parseCellAddress(str) {
 export function formatCellAddress(col, row, colFixed = false, rowFixed = false, sheet = undefined) {
   const colStr = (colFixed ? '$' : '') + colToLetters(col);
   const rowStr = (rowFixed ? '$' : '') + (row + 1);
-  const prefix = sheet ? (/[^A-Za-z0-9_]/.test(sheet) ? `'${sheet}'!` : `${sheet}!`) : '';
-  return `${prefix}${colStr}${rowStr}`;
+  return `${sheet ? sheetPrefix(sheet) : ''}${colStr}${rowStr}`;
 }
 
 /**
@@ -91,7 +93,7 @@ export function parseRangeAddress(str) {
   // End might have its own sheet or inherit from start
   let endStr = parts[1];
   if (!endStr.includes('!') && start.sheet) {
-    endStr = `${start.sheet}!${endStr}`;
+    endStr = sheetPrefix(start.sheet) + endStr;
   }
   const end = parseCellAddress(endStr);
   if (!end) return null;
@@ -260,10 +262,10 @@ export function tokenizeFormula(formula) {
       }
       const rangeStr = `${fullIdent}:${nextPart}`;
       const parsedRange = parseRangeAddress(rangeStr);
-      if (parsedRange) {
-        tokens.push({ type: TOKEN.RANGE, value: rangeStr, raw: rangeStr, range: parsedRange });
-        continue;
-      }
+      // Half a range such as A1:B is an error: with A1 alone, the total would be wrong.
+      if (parsedRange) tokens.push({ type: TOKEN.RANGE, value: rangeStr, raw: rangeStr, range: parsedRange });
+      else tokens.push({ type: TOKEN.OP, value: rangeStr, raw: rangeStr });
+      continue;
     }
 
     // Check if followed by '(' -> Function call
@@ -555,11 +557,24 @@ export function shiftFormula(formula, deltaCol, deltaRow) {
 }
 
 /**
+ * Writes the new name of a sheet into a formula.
+ * @param {string} formula
+ * @param {string} oldName
+ * @param {string} newName
+ * @returns {string}
+ */
+export function renameSheetInFormula(formula, oldName, newName) {
+  return formula.replace(/"[^"]*"|#REF!|(?:'([^']+)'|([A-Za-z0-9_]+))!/g, (match, quoted, plain) =>
+    (quoted ?? plain)?.toLowerCase() === oldName.toLowerCase() ? sheetPrefix(newName) : match,
+  );
+}
+
+/**
  * Evaluates an AST node with a cell-lookup context.
  * @param {any} node
  * @param {object} ctx
  * @param {(sheet: string, col: number, row: number) => any} ctx.getCellValue
- * @param {(sheet: string, startCol: number, startRow: number, endCol: number, endRow: number) => any[][]} ctx.getRangeValues
+ * @param {(sheet: string, startCol: number, startRow: number, endCol: number, endRow: number) => any[][] | string} ctx.getRangeValues
  * @param {string} currentSheet
  * @returns {any}
  */
@@ -583,7 +598,7 @@ export function evaluateAST(node, ctx, currentSheet) {
 
     case 'Unary': {
       const val = evaluateAST(node.arg, ctx, currentSheet);
-      if (typeof val === 'string' && val.startsWith('#')) return val;
+      if (ERROR_VALUES.has(val)) return val;
       const num = Number(val);
       if (isNaN(num)) return ERRORS.VALUE;
       return node.op === '-' ? -num : +num;
@@ -591,9 +606,9 @@ export function evaluateAST(node, ctx, currentSheet) {
 
     case 'Binary': {
       const left = evaluateAST(node.left, ctx, currentSheet);
-      if (typeof left === 'string' && left.startsWith('#')) return left;
+      if (ERROR_VALUES.has(left)) return left;
       const right = evaluateAST(node.right, ctx, currentSheet);
-      if (typeof right === 'string' && right.startsWith('#')) return right;
+      if (ERROR_VALUES.has(right)) return right;
 
       if (node.op === '&') {
         return String(left ?? '') + String(right ?? '');
@@ -733,7 +748,7 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
   if (upper === 'IF') {
     if (rawArgs.length < 2 || rawArgs.length > 3) return ERRORS.NA;
     const cond = evaluateAST(rawArgs[0], ctx, currentSheet);
-    if (typeof cond === 'string' && cond.startsWith('#')) return cond;
+    if (ERROR_VALUES.has(cond)) return cond;
     if (isTrue(cond)) {
       return evaluateAST(rawArgs[1], ctx, currentSheet);
     } else {
@@ -745,7 +760,7 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
     if (rawArgs.length === 0 || rawArgs.length % 2 !== 0) return ERRORS.NA;
     for (let i = 0; i < rawArgs.length; i += 2) {
       const cond = evaluateAST(rawArgs[i], ctx, currentSheet);
-      if (typeof cond === 'string' && cond.startsWith('#')) return cond;
+      if (ERROR_VALUES.has(cond)) return cond;
       if (isTrue(cond)) {
         return evaluateAST(rawArgs[i + 1], ctx, currentSheet);
       }
@@ -758,7 +773,7 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
 
   // Propagate errors from arguments
   for (const arg of args) {
-    if (typeof arg === 'string' && arg.startsWith('#') && !['IF', 'ISERROR', 'IFERROR'].includes(upper)) {
+    if (ERROR_VALUES.has(arg) && !['IF', 'ISERROR', 'IFERROR'].includes(upper)) {
       return arg;
     }
   }
@@ -916,6 +931,7 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
       let sum = 0;
       for (let i = 0; i < criteriaRange.length; i++) {
         if (matchesCriteria(criteriaRange[i], criteria)) {
+          if (ERROR_VALUES.has(sumRange[i])) return sumRange[i];
           const n = Number(sumRange[i]);
           if (!isNaN(n)) sum += n;
         }
@@ -933,6 +949,7 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
       let count = 0;
       for (let i = 0; i < criteriaRange.length; i++) {
         if (matchesCriteria(criteriaRange[i], criteria)) {
+          if (ERROR_VALUES.has(avgRange[i])) return avgRange[i];
           const n = Number(avgRange[i]);
           if (!isNaN(n) && avgRange[i] !== '') {
             sum += n;
@@ -1100,7 +1117,7 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
 const cellsOf = (range) => [range].flat(2);
 
 /**
- * Matches criteria like ">5", "<=10", "<>test", or exact equality.
+ * Matches criteria like ">5", "<=10", "<>test", "a*" (wildcards * and ?, ~ before a sign itself), or exact equality.
  * @param {any} val
  * @param {any} criteria
  * @returns {boolean}
@@ -1109,12 +1126,22 @@ function matchesCriteria(val, criteria) {
   if (val === '' && criteria !== '' && !String(criteria).startsWith('<>')) return false; // an empty cell is not 0
   if (typeof criteria === 'string') {
     const match = criteria.match(/^([<>=!]+)(.*)$/);
+    const pattern = match ? match[2].trim() : criteria;
+    if (/[*?]/.test(pattern) && [undefined, '=', '<>', '!='].includes(match?.[1])) {
+      const source = pattern.replace(/~([*?~])|[\\^$.*+?()[\]{}|]/g, (sign, literal) =>
+        literal ? `\\${literal}` : sign === '*' ? '.*' : sign === '?' ? '.' : `\\${sign}`,
+      );
+      const isText = typeof val === 'string' && !isNumeric(val) && !ERROR_VALUES.has(val);
+      const matches = isText && new RegExp(`^${source}$`, 'is').test(val);
+      return match && match[1] !== '=' ? !matches : matches;
+    }
     if (match) {
       const op = match[1] === '!=' ? '<>' : match[1];
       const targetStr = match[2].trim();
       const numTarget = Number(targetStr);
       const numVal = Number(val);
       const useNum = !isNaN(numTarget) && !isNaN(numVal);
+      if (isNumeric(targetStr) && !isNumeric(val) && /^[<>]=?$/.test(op)) return false; // a text is not "more than 5"
       return compareValues(useNum ? numVal : val, useNum ? numTarget : targetStr, op);
     }
   }
@@ -1129,7 +1156,7 @@ const lookup = (cells, value) => cells.findIndex((cell) => cell !== '' && compar
  * @param {string} formula
  * @param {object} ctx
  * @param {(sheet: string, col: number, row: number) => any} ctx.getCellValue
- * @param {(sheet: string, startCol: number, startRow: number, endCol: number, endRow: number) => any[][]} ctx.getRangeValues
+ * @param {(sheet: string, startCol: number, startRow: number, endCol: number, endRow: number) => any[][] | string} ctx.getRangeValues
  * @param {string} [currentSheet='']
  * @returns {any}
  */
@@ -1143,7 +1170,7 @@ export function evaluateFormula(formula, ctx, currentSheet = '') {
     const ast = parser.parse();
     return evaluateAST(ast, ctx, currentSheet);
   } catch {
-    return ERRORS.VALUE;
+    return formula.includes(ERRORS.REF) ? ERRORS.REF : ERRORS.VALUE; // such as =SUM(#REF!:A2)
   }
 }
 

@@ -515,6 +515,26 @@ describe('unsaved work', () => {
     await system.lifecycle.launch('nexus.sheets', { intent: { action: 'open', path } });
     expect(mounted.get('nexus.sheets').saveState().doc).toContain('changed');
   });
+
+  it('Sheets copies a formula with Ctrl+C and Ctrl+V, and a text of another app as it is', async () => {
+    const model = new SpreadsheetModel();
+    model.setCell('sheet1', 0, 0, '=B1*2');
+    model.setCell('sheet1', 1, 1, '21');
+    await openFile('nexus.sheets', 'a.nsheet', JSON.stringify(model.toJSON()));
+    const grid = Object.assign(document.querySelector('.nx-sheets-viewport'), { scrollTo: () => {} }); // jsdom has none
+    const press = (key, ctrlKey = false) => grid.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true })); // prettier-ignore
+    const cells = () => JSON.parse(mounted.get('nexus.sheets').saveState().doc).sheets[0].cells;
+    let text = '';
+    vi.spyOn(system.clipboard, 'writeText').mockImplementation(async (value) => void (text = value));
+    vi.spyOn(system.clipboard, 'readText').mockImplementation(async () => text);
+    press('c', true);
+    press('ArrowDown');
+    press('v', true);
+    await vi.waitFor(() => expect(cells()['0:1']).toMatchObject({ raw: '=B2*2', value: 42 }));
+    text = 'from outside';
+    press('v', true);
+    await vi.waitFor(() => expect(cells()['0:1'].raw).toBe('from outside'));
+  });
 });
 
 describe('Paint', () => {

@@ -132,6 +132,8 @@ export async function mount(container, ctx, args = {}) {
   let selectStartCol = 0;
   let selectStartRow = 0;
   let isEditing = false;
+  /** The cells of the last copy or cut in this window. @type {any} */
+  let copied = null;
   let inlineInputEl = null;
 
   // Virtual scrolling state
@@ -963,14 +965,19 @@ export async function mount(container, ctx, args = {}) {
       renderAll();
     } else if (key === 'mod+c' || key === 'mod+x') {
       const { minCol, maxCol, minRow, maxRow } = selection();
-      void ctx.clipboard.writeText(model.exportTSV(sheet.id, minCol, minRow, maxCol, maxRow));
+      copied = { ...model.copyRange(sheet.id, minCol, minRow, maxCol, maxRow), cut: key === 'mod+x' };
+      ctx.clipboard.writeText(copied.text).catch(() => {}); // pasting in this window still works
       if (key === 'mod+x') changeSelection((c, r) => model.setCell(sheet.id, c, r, ''));
       updateFormulaBar();
     } else if (key === 'mod+v') {
       const { minCol, minRow } = selection();
-      void ctx.clipboard.readText().then((text) => {
+      // Without the right to read the clipboard, the cells that were copied here still paste.
+      const read = ctx.clipboard.readText().catch(() => copied?.text);
+      void read.then((text) => {
         if (!text) return;
-        model.importTSV(sheet.id, minCol, minRow, text);
+        // The clipboard holds only the values: the formulas come from the cells that were copied here.
+        if (text.replaceAll('\r\n', '\n') === copied?.text) model.pasteRange(sheet.id, minCol, minRow, copied);
+        else model.importTSV(sheet.id, minCol, minRow, text);
         renderGrid();
         updateFormulaBar();
       });

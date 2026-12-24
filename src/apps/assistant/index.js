@@ -187,8 +187,8 @@ export function mount(container, ctx, args) {
   // Initial render
   if (!ctx.ai.isAvailable()) {
     outputEl.textContent = t('emptyState.message');
-  } else if (args?.action && inputText) {
-    // Automatically trigger action if passed in args
+  } else if (args?.action && inputText && args.restoredState === undefined) {
+    // Automatically trigger action if passed in args, but not again after a reload
     const promptMap = {
       explain: 'Explain the following clearly:',
       summarize: 'Summarize the following into bullet points:',

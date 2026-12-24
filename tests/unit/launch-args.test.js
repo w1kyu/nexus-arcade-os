@@ -259,3 +259,15 @@ it.each([
   const next = await start({}); // with what it made
   expect(await start({ ...args, restoredState: null })).toEqual(next);
 });
+
+it('Assistant: a reload keeps the text, but does not ask the AI again', async () => {
+  await launch('nexus.assistant');
+  const { ai } = apps['nexus.assistant'].ctx;
+  vi.spyOn(ai, 'isAvailable').mockReturnValue(true);
+  const chat = vi.spyOn(ai, 'chat').mockResolvedValue(/** @type {any} */ ({ text: 'answer' }));
+  const id = await launch('nexus.assistant', { text: 'my text', action: 'explain' });
+  await vi.waitFor(() => expect(chat).toHaveBeenCalledOnce());
+  await reload(id);
+  expect(apps['nexus.assistant'].host.querySelector('textarea')?.value).toBe('my text');
+  expect(chat).toHaveBeenCalledOnce();
+});

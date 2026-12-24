@@ -576,6 +576,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Screen Recorder and Camera: the browser asks before a reload, also the one of an update, ends a running recording. Before, the recording was lost.
 - A page reload while an app is still starting no longer repeats what the app was opened for. Before, Calendar opened the event of a reminder again, "New event", "New snippet" and shared text could be added twice, and forms opened again.
 - AI Chat: a window opened with "New chat" no longer makes one more empty chat at each reload.
+- AI Assistant: a reload keeps your text and no longer sends it to the AI again.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -396,6 +396,7 @@ export async function mount(container, ctx, args) {
     const buttons = pieces.map((type) => {
       const btn = h('button', { type: 'button', class: 'nx-chess-promo-piece' }, PIECE_SYMBOLS[color][type]);
       btn.addEventListener('click', () => {
+        pick.dispose();
         close();
         onSelect(type);
       });
@@ -409,10 +410,7 @@ export async function mount(container, ctx, args) {
       enabled: () => overlay.isConnected,
       gamepad: padOfTurn,
       onMove: (x) => buttons[x].focus(),
-      onSelect: (x) => {
-        pick.dispose();
-        buttons[x].click();
-      },
+      onSelect: (x) => buttons[x].click(),
     });
     shell.onDispose(() => pick.dispose());
   }
@@ -635,7 +633,9 @@ export async function mount(container, ctx, args) {
             /** @type {Game} */
             let newG;
             try {
-              newG = new Game(raw.match(/\[\s*FEN\s+"([^"]*)"/i)?.[1]);
+              // Only the tags before the moves count: a comment can quote a position too.
+              const tags = raw.match(/^(?:\s*\[\s*\w+\s+"(?:\\.|[^"\\])*"\s*\])*/)?.[0] ?? '';
+              newG = new Game(tags.match(/\[\s*FEN\s+"([^"]*)"/i)?.[1]);
             } catch {
               shell.toast(t('pgn.invalidFen'));
               return false;

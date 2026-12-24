@@ -104,6 +104,12 @@ describe('a PGN with its own start position', () => {
     expect(exported()).toContain(`${TAGS}\n\n12... Kd7 13. e4 Kd6`);
   });
 
+  it('does not take a position that a comment quotes', () => {
+    button('Local 2P').click();
+    importPgn(`[Event "a \\"b\\""]\n\n1. e4 {[FEN "${FEN}"]} e5`);
+    expect(moves()).toEqual(['e4', 'e5']);
+  });
+
   it('says that the position is wrong, and keeps the game', () => {
     button('Local 2P').click();
     move('e2', 'e4');

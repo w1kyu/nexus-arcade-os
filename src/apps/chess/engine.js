@@ -117,7 +117,12 @@ export class Position {
     if (this.board[4] !== KING || this.board[0] !== ROOK) this.castling &= ~2;
     if (this.board[116] !== (KING | 8) || this.board[119] !== (ROOK | 8)) this.castling &= ~4;
     if (this.board[116] !== (KING | 8) || this.board[112] !== (ROOK | 8)) this.castling &= ~8;
-    this.ep = parts[3] && parts[3] !== '-' && /^[a-h][36]$/.test(parts[3]) ? squareFromName(parts[3]) : -1;
+    // Only a pawn that has just moved two squares can be taken en passant: otherwise the capture would remove
+    // whatever stands there, or put a pawn on an empty square.
+    const ep = /^[a-h][36]$/.test(parts[3] ?? '') ? squareFromName(parts[3]) : -1;
+    const [rank, back, pawn] = this.turn === WHITE ? [5, -16, PAWN | (BLACK << 3)] : [2, 16, PAWN | (WHITE << 3)];
+    const doubleStep = ep >> 4 === rank && !this.board[ep] && !this.board[ep - back] && this.board[ep + back] === pawn;
+    this.ep = doubleStep ? ep : -1;
     this.halfmove = Number.parseInt(parts[4] ?? '0', 10) || 0;
     this.fullmove = Number.parseInt(parts[5] ?? '1', 10) || 1;
     this.undoStack = [];

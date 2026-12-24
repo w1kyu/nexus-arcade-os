@@ -37,6 +37,16 @@ describe('Nexus Chess Engine & Rules', () => {
     expect(squareName(pos.kings[WHITE])).toBe('g1');
   });
 
+  it('takes an en passant square from a FEN only behind a pawn that has just moved', () => {
+    const capture = (fen) => new Position(fen).legalMoves().some((m) => squareName(m.to) === 'e6');
+    expect(capture('4k3/8/8/3Pp3/8/8/8/4K3 w - e6 0 1')).toBe(true);
+    expect(capture('4k3/8/8/3P4/8/8/8/4K3 w - e6 0 1')).toBe(false);
+    expect(capture('8/8/8/3Pk3/8/8/8/4K3 w - e6 0 1')).toBe(false); // took the king
+    const black = (fen) => new Position(fen).fen().split(' ')[3];
+    expect(black('4k3/8/8/8/3pP3/8/8/4K3 b - e3 0 1')).toBe('e3');
+    expect(black('4k3/8/8/8/3pP3/8/8/4K3 w - e3 0 1')).toBe('-');
+  });
+
   it('correctly executes en passant capture', () => {
     const pos = new Position('rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3');
     const epMove = pos.parseMove('exf6');

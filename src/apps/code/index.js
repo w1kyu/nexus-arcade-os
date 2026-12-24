@@ -169,7 +169,7 @@ export async function mount(container, ctx, args = {}) {
         isDirty: false,
       });
       const file = (tab.file = followFile(ctx, {
-        // The draft of an older version has no mark: its first save asks if there is a file.
+        // The draft of an older version has no mark: its first save asks if the file is not its base any more.
         restored: draft && { path: filePath, fileMark: draft.fileMark ?? 'unknown' },
         path: () => (tabs.includes(tab) ? tab.path : null),
         isDirty: () => tab.isDirty,
@@ -201,6 +201,7 @@ export async function mount(container, ctx, args = {}) {
         notify({ title: t('messages.cannotReadBinary'), level: 'warning' });
         return false;
       }
+      if (blob && draft && !draft.fileMark && content === draft.base) await file.readBytes(filePath);
       tab.content = draft ? draft.base : content;
       tab.editor = createCodeEditor({
         text: content,

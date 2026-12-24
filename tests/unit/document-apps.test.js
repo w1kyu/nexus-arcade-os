@@ -487,6 +487,25 @@ describe('unsaved work', () => {
       expect(dialog.confirm).toHaveBeenCalledTimes(2);
     });
 
+    it('asks at the draft of an older version only when the file has changed since', async () => {
+      const draft = { path, base: 'x', text: 'yx', owner: 'gone', id: 'old' }; // 1.1.1 kept no mark
+      for (const [disk, questions] of /** @type {const} */ ([
+        ['x', 0],
+        ['newer', 1],
+      ])) {
+        await system.vfs.writeFile(path, disk);
+        await system.db.put('kv', { scope: 'nexus.code', key: 'draft:old', value: draft });
+        const { id, editor } = await openCode();
+        dialog.confirm = vi.fn(async () => true);
+        await vi.waitFor(() => expect(editor.state.doc.toString()).toBe('yx'));
+        save(editor);
+        await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe('yx'));
+        expect(dialog.confirm).toHaveBeenCalledTimes(questions);
+        await vi.waitFor(() => expect(dirtyTabs()).toBe(0));
+        await system.lifecycle.close(id);
+      }
+    });
+
     it('each tab follows its own file', async () => {
       const { editor } = await openCode();
       const project = `${system.vfs.home}/Projects/site`;

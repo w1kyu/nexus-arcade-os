@@ -647,7 +647,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.clearFormat', 'Clear Formatting'),
-          onclick: () => exec('removeFormat'),
+          onclick: () => clearFormat(),
         },
         icon('trash'),
       ),
@@ -1327,6 +1327,59 @@ export async function mount(container, ctx, args) {
     pageEl.focus({ preventScroll: true });
     blocks[0].scrollIntoView({ block: 'nearest' });
     onContentChange();
+  }
+
+  /** The browsers clear only the text: not the headings, the lists and (Firefox) the styles of a paragraph. */
+  function clearFormat() {
+    exec('removeFormat');
+    const range = /** @type {Selection} */ (window.getSelection()).getRangeAt(0).cloneRange();
+    const selected = (/** @type {string} */ selector) =>
+      [...pageEl.querySelectorAll(selector)].filter((el) => !el.closest('.nx-write-toc') && isSelected(range, el));
+    const headings = selected('h1,h2,h3,h4,h5,h6');
+    const caretItem = range.collapsed ? blockAt('li') : null;
+    /** The content of an item without the lists in it. */
+    const ownNodes = (/** @type {Element} */ item) =>
+      [...item.childNodes].filter((node) => !(node instanceof Element && node.matches('ul,ol')));
+    const items = selected('li').filter((item) =>
+      range.collapsed
+        ? item === caretItem
+        : ownNodes(item).some(
+            (node) => (node instanceof Element || node.textContent?.trim()) && isSelected(range, node),
+          ),
+    );
+    const restore = holdSelection();
+    for (const el of [...selected('p,h1,h2,h3,h4,h5,h6'), ...items]) el.removeAttribute('style');
+    for (const heading of headings) heading.replaceWith(h('p', {}, ...heading.childNodes));
+    for (const item of items) takeOutOfList(item, ownNodes(item));
+    restore();
+    onContentChange();
+  }
+
+  /** Makes a list item a paragraph, between the two halves of its list. @param {Element} item @param {Node[]} nodes */
+  function takeOutOfList(item, nodes) {
+    let part = /** @type {Element} */ (item.parentElement);
+    for (let list = part; list; list = /** @type {any} */ (list.parentElement?.closest('.nx-write-page :is(ul,ol)')))
+      part = list;
+    const range = document.createRange();
+    range.setStartBefore(item);
+    range.setEnd(part, part.childNodes.length);
+    const rest = /** @type {Element} */ (part.cloneNode(false));
+    rest.removeAttribute('id');
+    rest.append(range.extractContents());
+    part.after(rest);
+    dropShells(rest, item);
+    for (const list of [...part.querySelectorAll('ul,ol'), part]) if (!list.childElementCount) list.remove();
+    if (part instanceof HTMLOListElement && rest instanceof HTMLOListElement)
+      rest.start = part.start + part.children.length; // the item itself does not count any more
+    const list = /** @type {Element} */ (item.parentElement);
+    list.before(...item.childNodes);
+    item.remove();
+    if (!list.childElementCount) list.remove();
+    for (const node of nodes) {
+      const box = node instanceof Element && (node.matches('input') ? node : node.querySelector('input'));
+      if (box) box.remove();
+    }
+    wrapText(nodes.filter((node) => node.isConnected));
   }
 
   /** The selected text, for a block that takes it over. */

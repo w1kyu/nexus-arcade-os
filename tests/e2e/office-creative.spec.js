@@ -504,6 +504,39 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       expect(await getHtml()).toContain('<td><blockquote><p>a</p></blockquote></td><td>b</td>');
     });
 
+    test('Clear Formatting also ends headings, lists and the colors of a paragraph', async ({ page }) => {
+      const { put, select, getHtml, button, type } = await openWrite(page);
+      const clear = () => button('Clear Formatting').click();
+      const before = '<h1>one</h1><h2 style="color: red">two <b>b</b></h2><p style="color: red">three</p><h3>four</h3>';
+      await put(before, 'h1');
+      await select('h1', 'p');
+      await clear();
+      expect(await getHtml()).toBe('<p>one</p><p>two b</p><p>three</p><h3>four</h3>');
+      await button('Undo').click();
+      expect(await getHtml()).toBe(before);
+
+      const list = '<ol><li>one</li><li>two<ul><li>in</li><li>last</li></ul></li><li>three</li></ol>';
+      await put(list, 'li:nth-child(2)');
+      await clear();
+      await type('X');
+      const rest = '<ul><li>in</li><li>last</li></ul><ol start="2"><li>three</li></ol>';
+      expect(await getHtml()).toBe(`<ol><li>one</li></ol><p>twoX</p>${rest}`);
+      await put(list, 'ul li');
+      await clear();
+      const end = '<p>in</p><ul><li>last</li></ul><ol start="3"><li>three</li></ol>';
+      expect(await getHtml()).toBe(`<ol><li>one</li><li>two</li></ol>${end}`);
+      await put(list, 'li');
+      await select('li', 'ol > li:last-child');
+      await clear();
+      expect(await getHtml()).toBe('<p>one</p><p>two</p><p>in</p><p>last</p><p>three</p>');
+
+      const box = '<input type="checkbox">';
+      await put(`<ul class="checklist"><li>${box}milk</li><li>${box}<br></li></ul>`, 'li');
+      await select('li', 'li:last-child');
+      await clear();
+      expect(await getHtml()).toBe('<p>milk</p><p><br></p>');
+    });
+
     test('a new table keeps to its limits', async ({ page }) => {
       const { text, button } = await openWrite(page);
       await button('Insert Table').click();

@@ -4,7 +4,7 @@ Track your progress across every Nexus Arcade OS app in one place.
 
 ## Features
 
-- **Level & XP**: Earn XP by unlocking achievements across system workflows, productivity tools, and arcade games.
-- **Achievements Gallery**: Filter all OS-wide, game, and app milestones by status (`All`, `Unlocked`, `Locked`). Secret achievements reveal their clues once discovered.
+- **Level & XP**: Earn XP by unlocking achievements in the system, the apps and the games.
+- **Achievements Gallery**: Filter all achievements: `All`, `Unlocked`, `Locked` or `System`. A secret achievement shows its name once you unlock it.
 - **Activity Breakdown**: View tracked counters per app alongside your workspace file summary.
-- **Nexus Wrapped**: Inspect your yearly milestone card and export a local summary report as text.
+- **Nexus Wrapped**: A card with your level, achievements, apps and files. Export it as a text file.

@@ -1,11 +1,12 @@
 # Snake Evolution
 
-A futuristic reimagining of the arcade classic with interpolated physics, power-ups, and special map mechanics.
+The arcade classic with power-ups and special maps.
 
 ## Features
 
 - **Smooth Motion**: Sub-pixel movement interpolation.
-- **Input Buffering**: Queue rapid turns without missed inputs.
+- **Input Buffering**: The game remembers up to 2 quick turns.
+- **Modes**: Classic, Time Attack (60 seconds), Survival, and Zen, where you cannot die.
 - **Power-Ups**: Speed boost, slow-motion, ghost form, shrink tail, magnet, double points, shield.
 - **6 Maps**: Classic, Four Rooms, Cyber Labyrinth, Quantum Portals, Hazard Patrol, and Torus Drift.
 

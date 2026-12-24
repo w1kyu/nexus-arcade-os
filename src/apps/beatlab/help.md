@@ -5,8 +5,8 @@ Compose drum beats and rhythms with pure Web Audio synthesis.
 ## Features
 
 - **100% Synthesized Drums:** 8 analog-style drum instruments (Kick, Snare, Closed Hi-Hat, Open Hi-Hat, Clap, Tom, Rimshot, Cowbell).
-- **Rock-Solid Timing:** Jitter-free lookahead Web Audio scheduler.
 - **Groove Controls:** Tempo slider (50–200 BPM) and adjustable swing.
-- **Pattern Arrangements:** Create multiple patterns (A, B, C, D) and arrange song chains.
-- **Lossless WAV Export:** Renders entire songs offline directly to 16-bit 44.1kHz WAV files in `/Music`.
+- **Patterns:** Four patterns (A, B, C, D) with 16 steps each. Play repeats the selected pattern.
+- **Tracks:** Mute or solo each drum. The drum kit list loads a kit with a sample beat into the selected pattern.
+- **Lossless WAV Export:** Renders 4 bars of the selected pattern to a 16-bit 44.1 kHz WAV file in the Music folder and downloads it.
 - **Project Files:** Save `.nbeat` project files and open them again from Files.

@@ -12,4 +12,4 @@ A visual simulator for formal single-tape Turing Machines.
   - Palindrome checker
   - Unary addition (`111#11` → `11111`)
   - Busy Beaver champions (2-state and 3-state)
-- **Halt & Loop Protection**: Configurable step limits to prevent non-terminating loops.
+- **Halt & Loop Protection**: A machine stops after 2000 steps, so it cannot run forever.

@@ -1,6 +1,6 @@
 # Grid Defense
 
-Protect your cyber core from waves of creeping malware and viral constructs across 10+ challenging network maps!
+Protect your cyber core from waves of creeping malware and viral constructs on 11 maps. A game has 20 waves.
 
 ## How to Play
 
@@ -8,8 +8,8 @@ Protect your cyber core from waves of creeping malware and viral constructs acro
 2. **Tower Types:**
    - **Pulse Blaster (⚡ 100c):** High fire rate kinetic turret.
    - **Plasma Mortar (💥 175c):** Long range explosive shells with splash radius.
-   - **Frost Emitter (❄️ 125c):** Freezes enemies and reduces creep movement speed.
-   - **Tesla Coil (⚡ 200c):** Chain lightning arching between multiple targets.
+   - **Frost Emitter (❄️ 125c):** Slows enemies down.
+   - **Tesla Coil (⚡ 200c):** Lightning that hits up to 3 targets.
    - **Railgun Sniper (🎯 250c):** Massive armor-piercing damage over long range.
    - **Void Disruptor (🌀 220c):** Energy drain field dealing sustained damage over time.
 3. **Upgrades & Selling:** Click any existing tower to inspect its stats, toggle targeting priority (First, Last, Strongest, Weakest), upgrade up to Level 3, or sell for 70% refund.

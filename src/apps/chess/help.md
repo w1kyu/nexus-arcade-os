@@ -1,12 +1,12 @@
 # Nexus Chess
 
-Nexus Chess is a tactical chess game featuring an alpha-beta search AI with iterative deepening running in a Web Worker, tactical puzzles, PGN import and export, board flipping, and local 2-player modes.
+Play chess against the computer or with two players on one screen, or solve puzzles. Click a piece and then its target square, or drag it.
 
 ## Rules & Features
 
 - **Full Chess Invariants:** Castling (kingside and queenside), en passant captures, pawn promotion (Queen, Rook, Bishop, Knight), and checkmate detection.
-- **Draw Detection:** Automatic detection of threefold repetition, the 50-move rule, stalemate, and insufficient material (K vs K, K+B vs K, K+N vs K).
-- **Engine AI:** 5 adjustable strength levels powered by iterative deepening, piece-square tables, and alpha-beta pruning.
-- **Tactical Puzzles:** Curated tactics puzzles testing decisive moves and mate sequences.
-- **PGN Portability:** Export games to standard Portable Game Notation (PGN) or import games and positions.
-- **Move History:** Step through the move list to review key positions.
+- **Draw Detection:** Automatic detection of threefold repetition, the 50-move rule, stalemate, and insufficient material (for example K vs K, K+B vs K, K+N vs K).
+- **Engine AI:** 5 strength levels. Levels 1 and 2 play some random moves.
+- **Tactical Puzzles:** Find the winning move or the mate. Each puzzle starts with a hint.
+- **PGN Portability:** Copy a game as Portable Game Notation (PGN), or paste one to continue it. A PGN that starts from its own position is not supported.
+- **Move History:** Click a move in the list to see that position. Click the board to go back to the game.

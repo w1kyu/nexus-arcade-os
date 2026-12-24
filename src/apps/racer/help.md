@@ -1,6 +1,6 @@
 # Neon Racer
 
-Take the wheel in high-speed top-down cyber circuits against competitive AI drivers.
+Take the wheel in high-speed top-down cyber circuits against three AI drivers. A race has 3 laps.
 
 ## Controls
 
@@ -8,9 +8,10 @@ Take the wheel in high-speed top-down cyber circuits against competitive AI driv
 - **Brake / Reverse:** Down Arrow / S key
 - **Steer:** Left & Right Arrows / A & D keys
 - **Restart Race:** R key
+- **Pause:** Escape
 
 ## Features
 
-- **Drift Mechanics:** Steer sharply into corners at top speeds to initiate cyber-drift.
-- **Ghost Replay:** Your best lap recording appears as a transparent hologram racer to push your personal lap records even further!
+- **Skid Marks:** Steering at high speed leaves marks on the track.
+- **Ghost Replay:** Your best lap in this race drives along as a transparent car. A new race starts without it.
 - **5 Neon Circuits:** Race across the Neon Oval, Cyber Circuit, Hairpin Horizon, Matrix Speedway, and Quantum Vortex.

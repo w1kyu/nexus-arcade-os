@@ -4,11 +4,11 @@ Boost typing speed, accuracy, and muscle memory.
 
 ## Features
 
-- **Real-Time Analytics:** Real-time calculation of WPM (standardized 5 chars/word), Raw WPM, Accuracy %, and Consistency %.
-- **Touch Typing Finger Guides:** On-screen virtual keyboard with colored key highlights corresponding to correct anatomical finger placement (Left Pinky to Right Pinky).
+- **Real-Time Analytics:** WPM (5 characters count as one word), Raw WPM, Accuracy % and Consistency %.
+- **Touch Typing Finger Guides:** The keyboard on the screen shows the next key and the finger for it. Switch it between QWERTY and QWERTZ.
 - **Practice Modes:**
   - **Common Words:** Top high-frequency words for steady cadence.
-  - **Quotes:** Curated famous engineering and computer science quotes.
+  - **Quotes:** Quotes about programming.
   - **Code Typing:** Real-world code snippets in JavaScript, Python, Java, and C.
   - **German Text:** Practice typing umlauts (`ä`, `ö`, `ü`, `ß`) cleanly.
-- **Error Heatmap:** Inspect the virtual keyboard heatmap to identify which keys cause the most typos.
+- **Error Heatmap:** Turn on Heatmap to see the keys with the most typos.

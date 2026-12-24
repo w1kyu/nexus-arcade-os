@@ -8,7 +8,7 @@ With the keyboard, Tab moves between the cards and Enter or Space flips one.
 
 - **Matches**: Each match awards 100 points multiplied by your active combo streak.
 - **Combo Chains**: Find pairs consecutively without making a mistake to climb x2, x3, x4 multipliers!
-- **Star Ratings**: Complete the grid with low moves and high speed to earn up to 3 stars.
+- **Star Ratings**: Few moves give 2 stars, few moves in a short time give 3.
 
 ## Themes
 

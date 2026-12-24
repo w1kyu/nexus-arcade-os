@@ -2,12 +2,18 @@
 
 A futuristic reimagining of the iconic arcade classic.
 
-## Rules & Controls
+## Controls
+
+- **Player 1:** <kbd>W</kbd> / <kbd>S</kbd>, against the computer also <kbd>↑</kbd> / <kbd>↓</kbd>.
+- **Player 2:** <kbd>↑</kbd> / <kbd>↓</kbd>.
+- **Pause:** <kbd>Escape</kbd> or <kbd>P</kbd>.
+
+## Rules
 
 - **First to 11:** Win 11 points to claim match victory.
 - **Spin & Velocity:** Moving your paddle while making contact transfers vertical momentum and spin, dramatically changing the ball's trajectory.
-- **Power-ups:** Pick up floating capsules in the arena:
+- **Power-ups:** Hit floating capsules in the arena with the ball. You can turn them off in the menu:
   - **M:** Multi-ball (spawns extra ball in play)
-  - **E:** Extended Paddle (+45% paddle length)
+  - **E:** Extended Paddle (+45% paddle length for 10 seconds)
   - **S:** Speed Boost (accelerates ball)
   - **H:** Laser Shield (defends goal for 1 hit)

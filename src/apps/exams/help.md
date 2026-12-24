@@ -4,7 +4,7 @@ Exam countdowns, topic checklists, readiness scores, and automated study plan ge
 
 ## Features
 
-- **Countdown Cards**: Live day countdowns and times for all upcoming university exams.
-- **Readiness Score**: Evaluates your exam readiness (0–100%) by combining checklist completion and remaining preparation time.
-- **Topic Checklist**: Track granular exam topics and toggle completed items directly on the exam card.
-- **Study Plan Generator**: Distribute remaining exam topics across days leading up to the exam into Nexus Tasks.
+- **Countdown Cards**: The days left, date, time and room of each exam.
+- **Readiness Score**: A percentage from the topics you checked off. It drops when the exam is 3 days away or less and more than half of the topics are open.
+- **Topic Checklist**: Enter one topic per line in the exam form and check topics off on the exam card.
+- **Study Plan Generator**: Creates a task with a due date in Tasks for each open topic, spread over the days before the exam.

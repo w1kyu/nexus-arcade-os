@@ -12,5 +12,5 @@ Grid Invaders is a vector arcade fixed-shooter.
 
 - Descending alien swarms that accelerate as their ranks thin.
 - Destructible bunker shields that degrade as they absorb incoming fire.
-- Special weapon capsules: Triple Shot, Rapid Fire, and Shield Boost.
-- Boss Encounters every 5 waves against heavily armored motherships.
+- Special weapon capsules: Triple Shot, Rapid Fire, and Shield, which gives an extra life (up to 4).
+- A boss with many hit points in every 5th wave.

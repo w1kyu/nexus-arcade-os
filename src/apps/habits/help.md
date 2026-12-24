@@ -9,4 +9,5 @@ Daily and weekly habit tracker with streak counters, 52-week activity heatmaps, 
 - **Streak Counters**: Tracks current streak, best all-time streak, and overall completion rate.
 - **Rest Days**: Take an intentional rest day without breaking your active streak.
 - **Activity Heatmap**: Visual GitHub-style 52-week activity calendar for every habit.
-- **Quick Check-Ins**: Mark habits done from the desktop widget, command palette, or terminal (`habit done <name>`).
+- **Quick Check-Ins**: Mark habits done in the app, in the desktop widget or in the terminal (`habit done <name>`).
+- **Reminder**: Set a time in the habit form to get a notification.

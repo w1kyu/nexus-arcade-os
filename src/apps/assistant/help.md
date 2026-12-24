@@ -1,11 +1,12 @@
 # AI Assistant
 
-AI Assistant provides fast, lightweight writing and coding utilities directly accessible from any app in Nexus Arcade OS.
+AI Assistant works on text or code that you type or paste. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> opens it from any app. Notes and the Code Playground can send their text to it. It needs an AI provider, see Settings → AI Workspace.
 
 ## Actions
 
-- **Explain:** Clear, intuitive explanation of selected text, code, or math.
-- **Summarize:** Concise bulleted summary and takeaways.
-- **Translate:** Translate between German and English (or other languages).
-- **Refactor / Optimize:** Improve code structure, readability, and performance.
-- **Fix Grammar:** Grammar and spell checking with explanations.
+- **Explain:** Explains the text or code.
+- **Summarize:** A summary as a bulleted list.
+- **Translate:** Translate between German and English.
+- **Refactor:** Improve the clarity and performance of code.
+- **Fix Grammar:** Correct grammar, spelling and wording.
+- **Ask AI:** A general review of the text.

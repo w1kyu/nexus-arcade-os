@@ -256,3 +256,32 @@ describe('two windows save the same file at the same moment', () => {
     expect(windows.map((w) => w.text)).toEqual([stored, stored]);
   });
 });
+
+it('asks once when the other window saves while the question is prepared', async () => {
+  let node = { text: 'old', modified: 1 };
+  const fs = {
+    watch: () => {},
+    exists: async () => true,
+    stat: vi.fn(async () => ({ modified: node.modified })),
+    readFile: async () => new Blob([node.text]),
+    writeFile: async (_path, text, { ifModified }) => {
+      if (ifModified !== node.modified) throw Object.assign(new Error('Changed'), { code: 'ECHANGED' });
+      node = { text, modified: node.modified + 1 };
+    },
+  };
+  const confirm = vi.fn(async () => true);
+  const file = followFile(
+    { fs, dialog: { confirm } },
+    { path: () => '/a.txt', isDirty: () => true, askReplace: String, moved() {}, removed() {}, reload() {} },
+  );
+  await file.read('/a.txt');
+  fs.stat.mockImplementationOnce(async () => {
+    const { modified } = node;
+    node = { text: 'theirs', modified: 2 }; // after the time, before the content is read
+    return { modified };
+  });
+  expect(await file.mayWrite('/a.txt')).toBe(true);
+  await file.write('/a.txt', 'mine');
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(node.text).toBe('mine');
+});

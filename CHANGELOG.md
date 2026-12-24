@@ -684,7 +684,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Breakout: Load, Clear and closing the window ask before they drop an unsaved level, as Back does.
 - The Timetable widget shows all its content at its default size.
 - Help: every help page says what its app does. Before, some promised functions that are not there, such as line charts in Sheets or blend modes in Paint. The Terminal command of the Sorting Visualizer is now `sorting`: as `sort` it could never run, because the Terminal has its own `sort`.
-- Glide and Space Invaders: the gamepad works.
+- Glide, Space Invaders, Runner, Block Pusher, Blockfall, Drifter, Pong and Racer: the gamepad works. The left stick also turns the snake, and Start closes the pause menu that it opened.
+- Arcade: in Pong, Chess and Ultimate Tic-Tac-Toe from the lobby, each player uses the gamepad chosen there. Before, the lobby offered it, but the games did not read it.
+- Chess, Checkers, Connect Four and Ultimate Tic-Tac-Toe: after an arrow key, Enter plays at the cursor. Before, it could press the button that was clicked last.
+- Runner: a jump pressed just before landing no longer pushes the player into the floor.
+- 2048 and Blockfall: on a German keyboard, Ctrl+Z takes a move back and Z turns the piece. Before, they were on the Y key.
+- Grid Defense and Hexword: the achievements for a defeated boss and for three wins in a row can be reached. Before, nothing gave them.
+- Chess: a PGN with its own start position is read and written, also when Black begins. The puzzle "Corner Box" starts from a legal position.
+- Screen readers read the names of the cells and tools in the level editors, the fields of the memory tests in the Reaction Trainer and the menus of the Arcade lobby.
+- Shortcuts: no two apps share one. New note is now Ctrl+Alt+O, new sheet Ctrl+Alt+G and open PDF Ctrl+Alt+Y; before, Mind Map, Present and Flashcards had the same keys and won. A shortcut that you choose in Settings wins over a default on the same keys.
+- Files and Terminal: a name with an accent or umlaut is found in both ways that Unicode can write it, for example a file name from a Mac.
+- Terminal: `find`, `du` and `grep -r` show the whole path in `/`. Before, the first letter was missing. `sort -uf` keeps "Apfel" and "Äpfel".
+- Terminal: `diff` writes no color codes into a file or a pipe, and its exit status is 1 when the files differ. `sorting` says when it does not know a word. `habit done` and `vault totp` take the entry with exactly that name first.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

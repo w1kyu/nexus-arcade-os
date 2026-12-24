@@ -78,6 +78,10 @@ describe('records changed elsewhere', () => {
     await vi.waitFor(async () =>
       expect(await ctx.storage.kv.get('arcade_favorites')).toEqual(['nexus.pong', 'nexus.snake']),
     );
+    const card = [...host.querySelectorAll('.nx-game-card')].find((c) => c.textContent?.includes('Pong'));
+    const pong = card?.querySelector('.nx-card-favorite');
+    await vi.waitFor(() => expect([pong?.textContent, pong?.classList.contains('favorited')]).toEqual(['★', true]));
+    expect(star.isConnected).toBe(true); // the button in use keeps the focus
     star.click();
     await vi.waitFor(async () => expect(await ctx.storage.kv.get('arcade_favorites')).toEqual(['nexus.pong']));
   });

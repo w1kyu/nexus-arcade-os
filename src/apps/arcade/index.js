@@ -402,6 +402,17 @@ export async function mount(container, ctx) {
     }
   }
 
+  /** The favorite buttons on the cards, by game. @type {Map<string, HTMLElement>} */
+  const stars = new Map();
+
+  /** In place, so that the button in use keeps the focus. */
+  function showStars() {
+    for (const [id, star] of stars) {
+      star.textContent = favorites.has(id) ? '★' : '☆';
+      star.classList.toggle('favorited', favorites.has(id));
+    }
+  }
+
   function renderGameGrid() {
     const filtered = games.filter((g) => {
       if (activeFilter === 'favorites') {
@@ -420,6 +431,7 @@ export async function mount(container, ctx) {
     });
 
     cardNumbers.clear();
+    stars.clear();
     const frag = document.createDocumentFragment();
 
     for (let i = 0; i < filtered.length; i++) {
@@ -430,24 +442,15 @@ export async function mount(container, ctx) {
       const cover = h('div', { class: 'nx-card-cover', style: `background: ${g.bgGradient};` });
       const coverArt = h('div', { class: 'nx-card-cover-art' }, g.iconName);
 
-      const favBtn = h(
-        'button',
-        { class: `nx-card-favorite ${favorites.has(g.id) ? 'favorited' : ''}` },
-        favorites.has(g.id) ? '★' : '☆',
-      );
+      const favBtn = h('button', { class: 'nx-card-favorite' });
+      stars.set(g.id, favBtn);
 
       favBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
         const add = !favorites.has(g.id);
-        if (!add) {
-          favorites.delete(g.id);
-          favBtn.textContent = '☆';
-          favBtn.classList.remove('favorited');
-        } else {
-          favorites.add(g.id);
-          favBtn.textContent = '★';
-          favBtn.classList.add('favorited');
-        }
+        if (add) favorites.add(g.id);
+        else favorites.delete(g.id);
+        showStars();
         if (ctx.storage?.kv) {
           const saved = await ctx.storage.kv.update('arcade_favorites', (stored) => {
             const next = new Set(Array.isArray(stored) ? stored : []); // another window may have changed it
@@ -458,6 +461,7 @@ export async function mount(container, ctx) {
           favorites = new Set(saved);
         }
         if (activeFilter === 'favorites') renderGameGrid();
+        else showStars(); // also what another window changed
       });
 
       cover.append(coverArt, favBtn);
@@ -492,6 +496,7 @@ export async function mount(container, ctx) {
     }
 
     showNumbers();
+    showStars();
     gridEl.replaceChildren(frag);
   }
 

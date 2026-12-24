@@ -1,6 +1,8 @@
 // @ts-check
 // Clipboard: the async Clipboard API with fallbacks, plus a history of what was copied inside
 // Nexus (for the Clipboard app). Copies marked `sensitive` (passwords) never enter history.
+import { isInside } from '../vfs/path.js';
+import { TRASH } from '../vfs/vfs.js';
 
 const HISTORY_LIMIT = 50;
 const MAX_TEXT_IN_HISTORY = 100_000;
@@ -47,6 +49,13 @@ export function createClipboard({
     if (!change?.remote || change.reloaded) return;
     await load();
     bus.emit('clipboard:changed', { ...change, reloaded: true });
+  });
+
+  // Copied and cut files follow a rename or a move, also of a folder above them, but not into the trash.
+  bus.on('vfs:changed', ({ type, path, oldPath }) => {
+    if (type !== 'moved' || isInside(TRASH, path) || !files.paths.some((p) => isInside(oldPath, p))) return;
+    files.paths = files.paths.map((p) => (isInside(oldPath, p) ? path + p.slice(oldPath.length) : p));
+    bus.emit('clipboard:files-changed', { count: files.paths.length, cut: files.cut });
   });
 
   /** @param {ClipEntry} entry */

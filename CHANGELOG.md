@@ -549,6 +549,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - CS Lab: the checked topics of the syllabus belong to the profile and are in the backup. Before, all profiles shared them and a backup left them out.
 - Help: the page about backups says what is not in a backup, what "Merge" keeps and what the Sync Folder copies.
 - Files and desktop: a copy of the folder “v1.2” is called “v1.2 (2)”. Before, its name was “v1 (2).2”.
+- Files and desktop: Paste finds files that you cut or copied also after they, or a folder above them, are renamed or moved. Before, it reported an error.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

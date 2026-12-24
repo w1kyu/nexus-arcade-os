@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   crumbs,
   displayName,
@@ -13,6 +13,7 @@ import {
 } from '../../src/apps/files/model.js';
 import * as ops from '../../src/apps/files/ops.js';
 import { createEventBus } from '../../src/kernel/bus.js';
+import { createClipboard } from '../../src/services/clipboard/clipboard.js';
 import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
 import { importEntries } from '../../src/services/vfs/transfer.js';
 import { createVfs, VFS_STORE_SCHEMA } from '../../src/services/vfs/vfs.js';
@@ -217,6 +218,28 @@ describe('files operations with undo', () => {
     await vfs.deletePermanently(back.paths[0]);
     expect(await back.undo.run()).toHaveLength(1);
     expect(await vfs.exists(back.paths[1])).toBe(false);
+  });
+
+  it('pastes a cut item whose folder was renamed, but does not take it out of the trash', async () => {
+    const db = await createIdbEngine().open('profile', VFS_STORE_SCHEMA);
+    const bus = createEventBus();
+    const vfs = createVfs({ db, bus, user: 'ada' });
+    await vfs.init();
+    const store = { get: async () => undefined, set: async () => {} };
+    const clip = createClipboard({ store, bus, api: undefined, document: undefined });
+    await vfs.writeFile(`${D}/dir/b.txt`, 'B', { createParents: true });
+    clip.setFiles([`${D}/dir/b.txt`], { cut: true });
+    const changed = vi.fn();
+    bus.on('clipboard:files-changed', changed);
+    await ops.rename(vfs, `${D}/dir`, 'new');
+    await ops.rename(vfs, `${D}/new/b.txt`, 'c.txt');
+    expect(clip.files()).toEqual({ paths: [`${D}/new/c.txt`], cut: true });
+    expect(changed).toHaveBeenCalledTimes(2);
+    const { failed } = await ops.transfer(vfs, clip.files().paths, D, 'move');
+    expect(failed).toEqual([]);
+    expect(await vfs.readText(`${D}/c.txt`)).toBe('B');
+    await vfs.move(`${D}/c.txt`, '/.trash/c.txt');
+    expect(clip.files().paths).toEqual([`${D}/c.txt`]);
   });
 
   it('trashes, restores and deletes for good', async () => {

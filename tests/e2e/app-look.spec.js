@@ -100,3 +100,11 @@ test('a list in a toolbar is as wide as its texts, not as the window', async ({ 
     await win.locator('[data-action="close"]').click();
   }
 });
+
+test('Circuits: the tools do not cover the drawing', async ({ page }) => {
+  await start(page);
+  const win = await open(page, 'circuits');
+  const tools = await win.locator('.nx-circuits-tools').boundingBox();
+  const drawing = await win.locator('.nx-circuits-svg').boundingBox();
+  expect(drawing?.y).toBeGreaterThanOrEqual((tools?.y ?? 0) + (tools?.height ?? Infinity) - 1);
+});

@@ -42,13 +42,14 @@ test.describe('calendar', () => {
     await expect(win.locator('.nx-cal-timed-event', { hasText: 'Architecture Review' })).toBeVisible();
 
     // The date fields are next to each other, not one over the other
-    const dates = win.locator('.nx-cal-field-row input[type="date"]');
-    await expect(dates).toHaveCount(2);
-    // The form is drawn again when the new event is stored: measure again when the fields were replaced.
-    await expect(async () => {
-      const [startBox, endBox] = await dates.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
-      expect(startBox.right).toBeLessThan(endBox.left);
-    }).toPass({ timeout: 10_000 });
+    const dates = '.nx-cal-field-row input[type="date"]';
+    await expect(win.locator(dates)).toHaveCount(2);
+    // Found and measured in one step (evaluateAll takes two): the form is drawn again when the new event is stored.
+    const [startBox, endBox] = await win.evaluate(
+      (el, fields) => [...el.querySelectorAll(fields)].map((field) => field.getBoundingClientRect()),
+      dates,
+    );
+    expect(startBox.right).toBeLessThan(endBox.left);
 
     // Save changes in inspector
     await win
@@ -91,7 +92,11 @@ test.describe('calendar', () => {
     await expect(win.locator('.nx-cal-inspector')).toBeVisible();
     await expect(win.locator('.nx-cal-timegrid-allday .nx-cal-pill').first()).toBeVisible();
     const lefts = (/** @type {string} */ row) =>
-      win.locator(`${row} > *`).evaluateAll((cells) => cells.map((c) => Math.round(c.getBoundingClientRect().left)));
+      win.evaluate(
+        (el, cells) => [...el.querySelectorAll(cells)].map((c) => Math.round(c.getBoundingClientRect().left)),
+        `${row} > *`,
+      );
+    expect(await lefts('.nx-cal-timegrid-allday')).toHaveLength(8);
     expect(await lefts('.nx-cal-timegrid-allday')).toEqual(await lefts('.nx-cal-timegrid-head'));
   });
 

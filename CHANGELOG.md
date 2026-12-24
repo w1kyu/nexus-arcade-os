@@ -551,6 +551,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Files and desktop: a copy of the folder “v1.2” is called “v1.2 (2)”. Before, its name was “v1 (2).2”.
 - Files and desktop: Paste finds files that you cut or copied also after they, or a folder above them, are renamed or moved. Before, it reported an error.
 - Files: an added, pasted or renamed file no longer gets a name that looks the same as another one in the folder. Before, this happened with umlauts from macOS (stored as a letter plus an accent).
+- Sheets: one copied cell or value fills the whole selection when you paste it, in one undo step. Before, only the first cell changed.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -631,6 +631,25 @@ describe('formulas that were wrong or stopped the app', () => {
     expect(model.getCell('sheet1', 2, 1).value).toBe('#REF!');
   });
 
+  it('pastes one copied cell into every selected cell, in one undo step', () => {
+    const model = new SpreadsheetModel();
+    for (const [c, r, raw] of [[0, 0, '1'], [0, 1, '2'], [0, 2, '4'], [1, 0, '=A1*10']]) model.setCell('sheet1', c, r, raw); // prettier-ignore
+    const raws = () => [1, 2].map((c) => [0, 1, 2].map((r) => model.getCell('sheet1', c, r)?.raw));
+    const before = raws();
+    const copied = model.copyRange('sheet1', 1, 0, 1, 0);
+    model.pasteRange('sheet1', 1, 1, copied, 2, 2);
+    expect(raws()).toEqual([['=A1*10', '=A2*10', '=A3*10'], [undefined, '=B2*10', '=B3*10']]); // prettier-ignore
+    expect(model.getCell('sheet1', 2, 2).value).toBe(400);
+    model.undo();
+    expect(raws()).toEqual(before);
+
+    model.importTSV('sheet1', 1, 1, '7\r\n', 2, 2); // copied in another app
+    expect(raws()).toEqual([['=A1*10', '7', '7'], [undefined, '7', '7']]); // prettier-ignore
+    model.undo();
+    model.pasteRange('sheet1', 1, 1, { ...copied, cut: true }, 2, 2); // a cut cell moves, it does not multiply
+    expect(raws()).toEqual([['=A1*10', '=A1*10', undefined], Array(3).fill(undefined)]);
+  });
+
   it('computes a running balance over 10,000 rows', () => {
     const cells = Object.fromEntries(
       Array.from({ length: 10_000 }, (_, r) => [

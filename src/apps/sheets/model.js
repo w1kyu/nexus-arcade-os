@@ -65,6 +65,16 @@ function splitRows(text, delimiter) {
   return rows;
 }
 
+/**
+ * Pasted rows for a selection: one cell fills all of it, a larger block keeps its size.
+ * @template T
+ * @param {T[][]} rows
+ * @param {number} width
+ * @param {number} height
+ */
+const fillRows = (rows, width, height) =>
+  rows.length === 1 && rows[0].length === 1 ? Array(height).fill(Array(width).fill(rows[0][0])) : rows;
+
 /** Quotes a field that holds the delimiter, a quote or a line break. */
 const quoteField = (/** @type {string} */ text, /** @type {string} */ delimiter) =>
   text.includes(delimiter) || /["\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -537,19 +547,22 @@ export class SpreadsheetModel {
   }
 
   /**
-   * Imports TSV string starting at targetCol, targetRow.
+   * Imports TSV string starting at targetCol, targetRow. One value fills the selection up to endCol, endRow.
    * @param {string} sheetId
    * @param {number} targetCol
    * @param {number} targetRow
    * @param {string} tsv
+   * @param {number} [endCol]
+   * @param {number} [endRow]
    */
-  importTSV(sheetId, targetCol, targetRow, tsv) {
+  importTSV(sheetId, targetCol, targetRow, tsv, endCol = targetCol, endRow = targetRow) {
     const sheet = this.getSheet(sheetId);
     if (!sheet || !tsv) return;
 
     this.pushHistory();
 
-    const rows = splitRows(tsv.replace(/^\uFEFF/, ''), '\t');
+    const pasted = splitRows(tsv.replace(/^\uFEFF/, ''), '\t');
+    const rows = fillRows(pasted, endCol - targetCol + 1, endRow - targetRow + 1);
     for (let r = 0; r < rows.length; r++) {
       for (let c = 0; c < rows[r].length; c++) {
         const key = `${targetCol + c}:${targetRow + r}`;
@@ -583,24 +596,30 @@ export class SpreadsheetModel {
 
   /**
    * Pastes a block from copyRange. The references of its formulas move with it, but not after a cut.
+   * One copied cell fills the selection up to endCol, endRow; a cut cell moves to one place.
    * @param {string} sheetId
    * @param {number} col
    * @param {number} row
    * @param {ReturnType<SpreadsheetModel['copyRange']> & { cut?: boolean }} copied
+   * @param {number} [endCol]
+   * @param {number} [endRow]
    */
-  pasteRange(sheetId, col, row, copied) {
+  pasteRange(sheetId, col, row, copied, endCol = col, endRow = row) {
     const sheet = this.getSheet(sheetId);
     if (!sheet) return;
     this.pushHistory();
-    copied.rows.forEach((cells, r) =>
+    const rows = copied.cut ? copied.rows : fillRows(copied.rows, endCol - col + 1, endRow - row + 1);
+    const filled = rows !== copied.rows;
+    rows.forEach((cells, r) =>
       cells.forEach((cell, c) => {
         const key = `${col + c}:${row + r}`;
         if (!cell) return delete sheet.cells[key];
-        const raw = copied.cut ? cell.raw : shiftFormula(String(cell.raw), col - copied.col, row - copied.row);
+        const [fromCol, fromRow] = filled ? [copied.col, copied.row] : [copied.col + c, copied.row + r];
+        const raw = copied.cut ? cell.raw : shiftFormula(String(cell.raw), col + c - fromCol, row + r - fromRow);
         sheet.cells[key] = { ...structuredClone(cell), raw };
       }),
     );
-    this.growTo(sheet, col, row, copied.rows);
+    this.growTo(sheet, col, row, rows);
     this.rebuildGraphAndCompute();
   }
 

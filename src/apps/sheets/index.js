@@ -970,14 +970,15 @@ export async function mount(container, ctx, args = {}) {
       if (key === 'mod+x') changeSelection((c, r) => model.setCell(sheet.id, c, r, ''));
       updateFormulaBar();
     } else if (key === 'mod+v') {
-      const { minCol, minRow } = selection();
+      const { minCol, maxCol, minRow, maxRow } = selection();
       // Without the right to read the clipboard, the cells that were copied here still paste.
       const read = ctx.clipboard.readText().catch(() => copied?.text);
       void read.then((text) => {
         if (!text) return;
         // The clipboard holds only the values: the formulas come from the cells that were copied here.
-        if (text.replaceAll('\r\n', '\n') === copied?.text) model.pasteRange(sheet.id, minCol, minRow, copied);
-        else model.importTSV(sheet.id, minCol, minRow, text);
+        if (text.replaceAll('\r\n', '\n') === copied?.text)
+          model.pasteRange(sheet.id, minCol, minRow, copied, maxCol, maxRow);
+        else model.importTSV(sheet.id, minCol, minRow, text, maxCol, maxRow);
         renderGrid();
         updateFormulaBar();
       });

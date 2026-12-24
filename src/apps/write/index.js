@@ -259,17 +259,7 @@ export async function mount(container, ctx, args) {
     h('option', { value: 'h3' }, t('toolbar.h3', 'Heading 3')),
   );
 
-  styleSelect.onchange = () => {
-    const val = styleSelect.value;
-    saveHistoryState();
-    if (val === 'p') {
-      document.execCommand('formatBlock', false, '<p>');
-    } else {
-      document.execCommand('formatBlock', false, `<${val}>`);
-    }
-    pageEl.focus();
-    onContentChange();
-  };
+  styleSelect.onchange = () => exec('formatBlock', `<${styleSelect.value}>`);
 
   const textColorInput = h('input', {
     'aria-label': t('toolbar.textColor'),
@@ -448,6 +438,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.bold', 'Bold'),
+          'data-command': 'bold',
           onclick: () => exec('bold'),
         },
         h('strong', {}, 'B'),
@@ -457,6 +448,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.italic', 'Italic'),
+          'data-command': 'italic',
           onclick: () => exec('italic'),
         },
         h('em', {}, 'I'),
@@ -466,6 +458,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.underline', 'Underline'),
+          'data-command': 'underline',
           onclick: () => exec('underline'),
         },
         h('u', {}, 'U'),
@@ -475,6 +468,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.strike', 'Strikethrough'),
+          'data-command': 'strikeThrough',
           onclick: () => exec('strikeThrough'),
         },
         h('s', {}, 'S'),
@@ -507,6 +501,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.alignLeft', 'Align Left'),
+          'data-command': 'justifyLeft',
           onclick: () => exec('justifyLeft'),
         },
         icon('view-list'),
@@ -516,6 +511,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.alignCenter', 'Align Center'),
+          'data-command': 'justifyCenter',
           onclick: () => exec('justifyCenter'),
         },
         icon('menu'),
@@ -525,6 +521,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.alignRight', 'Align Right'),
+          'data-command': 'justifyRight',
           onclick: () => exec('justifyRight'),
         },
         icon('view-details'),
@@ -534,6 +531,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.alignJustify', 'Justify'),
+          'data-command': 'justifyFull',
           onclick: () => exec('justifyFull'),
         },
         icon('layout-split'),
@@ -548,6 +546,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.bulletList', 'Bullet List'),
+          'data-command': 'insertUnorderedList',
           onclick: () => exec('insertUnorderedList'),
         },
         icon('view-list'),
@@ -557,6 +556,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.numberList', 'Numbered List'),
+          'data-command': 'insertOrderedList',
           onclick: () => exec('insertOrderedList'),
         },
         icon('view-columns'),
@@ -878,10 +878,26 @@ export async function mount(container, ctx, args) {
     }
     doc.content = pageEl.innerHTML;
     updateFooterStats();
+    updateToolbar();
 
     clearTimeout(outlineDebounce);
     outlineDebounce = window.setTimeout(updateOutline, 300);
   }
+
+  /** Shows the format at the caret in the toolbar. */
+  function updateToolbar() {
+    const node = window.getSelection()?.focusNode ?? null;
+    if (!pageEl.contains(node)) return;
+    const block = blockAt('h1,h2,h3,h4,h5,h6,blockquote,pre');
+    // Without a selected entry every choice is a change, so "Normal Text" also ends a quote.
+    styleSelect.value = block ? block.localName : 'p';
+    for (const button of toolbar.querySelectorAll('[data-command]')) {
+      const command = button.getAttribute('data-command') ?? '';
+      button.setAttribute('aria-pressed', String(!!document.queryCommandState?.(command)));
+    }
+  }
+  document.addEventListener('selectionchange', updateToolbar, { signal: ctx.signal });
+
   /** The nearest element around the caret that matches, inside the page. @param {string} selector */
   function blockAt(selector) {
     const node = window.getSelection()?.focusNode;

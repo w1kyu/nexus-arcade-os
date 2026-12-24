@@ -331,6 +331,20 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       expect(await hidden()).toBe(0);
     });
 
+    test('the toolbar shows the format at the caret', async ({ page }) => {
+      const { text, put, button } = await openWrite(page, '<h2>Head</h2><p>a <b>bold</b></p>', 'h2');
+      await expect(button('Heading')).toHaveValue('h2');
+      await button('Heading').selectOption('p');
+      await expect(text.locator('h2')).toHaveCount(0);
+      await expect(button('Bold')).toHaveAttribute('aria-pressed', 'false');
+      await put('<p>a <b>bold</b></p>', 'b');
+      await expect(button('Bold')).toHaveAttribute('aria-pressed', 'true');
+      await put('<blockquote>abc</blockquote>', 'blockquote');
+      await expect(button('Heading')).toHaveValue('');
+      await button('Heading').selectOption('p');
+      await expect(text.locator('blockquote')).toHaveCount(0);
+    });
+
     test('Enter after a heading and after a list starts a paragraph', async ({ page }) => {
       const { put, blocks, type } = await openWrite(page, '<h1>Head</h1>', 'h1');
       await page.keyboard.press('Enter');

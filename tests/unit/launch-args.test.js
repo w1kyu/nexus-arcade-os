@@ -279,3 +279,11 @@ it('Terminal: "Open Terminal here" does not add one more tab at each reload', as
   expect(system.lifecycle.appState(id).tabs).toEqual([{ cwd }]);
   expect(system.lifecycle.appState(await reload(id)).tabs).toEqual([{ cwd }]);
 });
+
+it('Help: a reload shows the page that was open last', async () => {
+  const id = await launch('nexus.help', { intent: { action: 'open', data: { page: 'app/nexus.notes' } } });
+  const { host } = apps['nexus.help'];
+  host.querySelector('[data-page="app/nexus.tasks"]').click();
+  await vi.waitFor(() => expect(system.lifecycle.appState(id).page).toBe('app/nexus.tasks'));
+  expect(system.lifecycle.appState(await reload(id)).page).toBe('app/nexus.tasks');
+});

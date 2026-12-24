@@ -578,6 +578,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - AI Chat: a window opened with "New chat" no longer makes one more empty chat at each reload.
 - AI Assistant: a reload keeps your text and no longer sends it to the AI again.
 - Terminal: a window opened with "Open Terminal here" no longer gets one more tab at each reload.
+- Help: a reload shows the page that you read last. Before, it went back to the page that Help was opened with.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

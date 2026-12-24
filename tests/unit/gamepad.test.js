@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // All games poll the same gamepad: only the one in the active window may use it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GridCursor, InputManager } from '../../src/games/engine/index.js';
+import { createPauseModal, GridCursor, InputManager } from '../../src/games/engine/index.js';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 
 const pad = { index: 0, axes: [0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) };
@@ -54,6 +54,25 @@ it('board games read the gamepad only in the active window', async () => {
   win.classList.add('is-focused');
   await vi.waitFor(() => expect(onMove).toHaveBeenCalled());
   cursor.dispose();
+});
+
+it('the pause menu stays open when its window loses the focus while Start is held', async () => {
+  const { win, game } = openWindow();
+  const onResume = vi.fn();
+  game.append(createPauseModal({ onResume, onRestart: () => {} }));
+  await frames();
+  hold(9);
+  await frames();
+  win.classList.remove('is-focused');
+  await frames();
+  hold(9, false);
+  win.classList.add('is-focused');
+  await frames();
+  expect(onResume).not.toHaveBeenCalled();
+  hold(9);
+  await frames();
+  hold(9, false);
+  await vi.waitFor(() => expect(onResume).toHaveBeenCalledOnce());
 });
 
 it('Arcade does not start a game while another window is active', async () => {

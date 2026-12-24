@@ -101,14 +101,16 @@ export function createPauseModal({ onResume, onRestart, onQuit, audio, title, la
   let armed = false;
   const poll = () => {
     if (!overlay.isConnected) return;
-    const down = activeGamepads(overlay).some((pad) => pad?.buttons[9]?.pressed);
+    const pads = activeGamepads(overlay);
+    if (!pads.length) [wasDown, armed] = [true, false]; // another window is active: that is not a release
+    const down = pads.some((pad) => pad?.buttons[9]?.pressed);
     if (down && !wasDown) armed = true;
     if (!down && armed) {
       overlay.remove();
       onResume();
       return;
     }
-    wasDown = down;
+    if (pads.length) wasDown = down;
     requestAnimationFrame(poll);
   };
   requestAnimationFrame(poll);

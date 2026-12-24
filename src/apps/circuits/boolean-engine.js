@@ -354,10 +354,9 @@ const COVER_STEPS = 20000;
  * shortcut: after COVER_STEPS the best cover so far counts, use a real set cover solver if 10 variables must be exact.
  * @param {string[]} primes
  * @param {number[]} terms
- * @param {number} n
  * @returns {string[]}
  */
-function smallestCover(primes, terms, n) {
+function smallestCover(primes, terms) {
   const cost = (pi) => 1000 + pi.replace(/-/g, '').length;
   const covers = primes.map((pi) => {
     const care = parseInt(pi.replace(/[01]/g, '1').replace(/-/g, '0'), 2);
@@ -408,7 +407,7 @@ export function quineMcCluskey(minterms, variables) {
   const piList = findPrimeImplicants(minterms, n);
 
   // Form DNF expression
-  const termsDnf = smallestCover(piList, minterms, n).map((pi) => {
+  const termsDnf = smallestCover(piList, minterms).map((pi) => {
     let term = '';
     for (let i = 0; i < pi.length; i++) {
       if (pi[i] === '1') term += variables[i];
@@ -426,7 +425,7 @@ export function quineMcCluskey(minterms, variables) {
     if (!minterms.includes(i)) maxterms.push(i);
   }
 
-  const termsCnf = smallestCover(findPrimeImplicants(maxterms, n), maxterms, n)
+  const termsCnf = smallestCover(findPrimeImplicants(maxterms, n), maxterms)
     .map((pi) => {
       const parts = [];
       for (let i = 0; i < pi.length; i++) {

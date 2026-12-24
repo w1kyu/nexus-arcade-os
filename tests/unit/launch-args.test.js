@@ -267,8 +267,15 @@ it('Assistant: a reload keeps the text, but does not ask the AI again', async ()
   const chat = vi.spyOn(ai, 'chat').mockResolvedValue(/** @type {any} */ ({ text: 'answer' }));
   const id = await launch('nexus.assistant', { text: 'my text', action: 'explain' });
   await vi.waitFor(() => expect(chat).toHaveBeenCalledOnce());
-  await reload(id);
-  expect(apps['nexus.assistant'].host.querySelector('textarea')?.value).toBe('my text');
+  const again = await reload(id);
+  const input = () => /** @type {HTMLTextAreaElement} */ (apps['nexus.assistant'].host.querySelector('textarea'));
+  expect(input().value).toBe('my text');
+  const save = vi.spyOn(apps['nexus.assistant'].ctx.window, 'stateChanged');
+  input().value = 'typed';
+  input().dispatchEvent(new Event('input'));
+  expect(save).toHaveBeenCalled();
+  await reload(again);
+  expect(input().value).toBe('typed');
   expect(chat).toHaveBeenCalledOnce();
 });
 

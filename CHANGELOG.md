@@ -617,6 +617,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - AI Assistant: indexing a folder no longer removes the documents of another folder whose name starts the same, such as "Notes 2" next to "Notes".
 - Notes: Ctrl+P prints the note also when only the editor shows. Before, it printed the desktop.
 - Notes: the preview shows a picture again as soon as another app has changed it. Before, it kept the old picture.
+- AI Assistant: a reload also keeps the text that you typed and did not send yet.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

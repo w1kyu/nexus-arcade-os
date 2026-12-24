@@ -18,7 +18,7 @@ export const commands = {
 export function mount(container, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>} */ vars = {}) => ctx.i18n.t(key, vars);
 
-  let inputText = args?.text || args?.intent?.data?.text || '';
+  let inputText = args?.restoredState?.inputText ?? (args?.text || args?.intent?.data?.text || '');
   let outputText = '';
   let isStreaming = false;
   /** @type {AbortController | null} */
@@ -33,6 +33,7 @@ export function mount(container, ctx, args) {
     value: inputText,
     oninput: (e) => {
       inputText = /** @type {HTMLTextAreaElement} */ (e.target).value;
+      ctx.window?.stateChanged();
     },
   });
   const outputEl = h('div', {
@@ -205,6 +206,7 @@ export function mount(container, ctx, args) {
   replace(container, root);
 
   return {
+    saveState: () => ({ inputText }),
     unmount() {
       if (isStreaming) abortController?.abort();
     },

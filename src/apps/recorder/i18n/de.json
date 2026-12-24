@@ -27,6 +27,7 @@
     "bookmark": "Marke gesetzt",
     "bookmarkAt": "Marke bei {time}",
     "saved": "Aufnahme gespeichert",
+    "recovered": "Unterbrochene Aufnahme gerettet",
     "savedTo": "Gespeichert unter {path}"
   }
 }

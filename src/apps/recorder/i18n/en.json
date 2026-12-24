@@ -27,6 +27,7 @@
     "bookmark": "Bookmark Added",
     "bookmarkAt": "Marker at {time}",
     "saved": "Recording Saved",
+    "recovered": "Interrupted Recording Recovered",
     "savedTo": "Saved to {path}"
   }
 }

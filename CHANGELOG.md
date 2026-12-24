@@ -445,6 +445,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   The built-in favorites can no longer be deleted.
 - Music, Photos, Video: playlists, favorites and the positions of videos that you change in another window
   stay. Before, the last window that saved replaced them.
+- Voice Recorder: a reload or a closed browser tab no longer loses a running recording. At the next start of
+  Voice Recorder it is in the list, with its bookmarks; at most the last 2 seconds are missing.
+- Voice Recorder: a recording keeps its bookmarks when you rename or move it in Files. Before, they were lost.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

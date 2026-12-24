@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The media apps with files from the virtual disk.
+import { locks } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 
@@ -95,6 +96,112 @@ describe('Voice Recorder', () => {
     expect(link.download).toBe('Gespräch.wav');
     const blob = /** @type {any} */ (URL.createObjectURL).mock.calls.at(-1)[0];
     expect(await blob.slice(0, 4).text()).toBe('RIFF');
+  });
+});
+
+describe('Voice Recorder: a recording', () => {
+  const dir = () => `${home}/Music/Recordings`;
+  /** Every recorder of the test. The app starts one for the file and one with parts. @type {any[]} */
+  let recorders;
+  beforeEach(() => {
+    recorders = [];
+    vi.stubGlobal('navigator', Object.create(navigator, { locks: { value: locks } })); // jsdom has none
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) },
+    });
+    vi.stubGlobal(
+      'MediaRecorder',
+      class {
+        mimeType = 'audio/webm';
+        constructor() {
+          recorders.push(this);
+        }
+        start(/** @type {number} */ timeslice) {
+          this.timeslice = timeslice;
+        }
+        pause() {}
+        resume() {}
+        stop() {
+          this.ondataavailable?.({ data: new Blob([this.timeslice ? 'rest' : 'whole']) });
+          setTimeout(() => this.onstop?.());
+        }
+      },
+    );
+  });
+  const record = async () => {
+    await launch('nexus.recorder');
+    (await find('.nx-recorder-record')).click();
+    await vi.waitFor(() => expect(recorders).toHaveLength(2));
+  };
+  const files = async () => ((await system.vfs.exists(dir())) ? system.vfs.list(dir()) : []);
+  const kept = async () => Object.keys(await system.kv('nexus.recorder').entries()).filter((k) => /^draft:/.test(k));
+
+  it('is there with its bookmarks after a reload in the middle of it', async () => {
+    await record();
+    const parts = recorders.find((r) => r.timeslice);
+    parts.ondataavailable({ data: new Blob(['one ']) });
+    parts.ondataavailable({ data: new Blob(['two']) });
+    (await find('button', 'Bookmark')).click();
+    await vi.waitFor(async () => expect(await kept()).toHaveLength(3));
+
+    // The reload: the stored drafts belong to a page that is gone.
+    const kv = system.kv('nexus.recorder');
+    const left = await kv.entries();
+    for (const r of recorders) r.stop = () => {};
+    for (const { id } of system.lifecycle.list()) await system.lifecycle.close(id, { force: true });
+    await kv.clear();
+    for (const [key, value] of Object.entries(left)) await kv.set(key, { ...value, owner: 'gone' });
+    mounted.clear();
+    await launch('nexus.recorder');
+    await find('.nx-recorder-item', 'Recording_');
+    const [file] = await files();
+    expect(await system.vfs.readText(file.path)).toBe('one two');
+    (await find('.nx-recorder-item')).click();
+    await find('.nx-recorder-trim-panel button', '00:00.');
+    await vi.waitFor(async () => expect(await kept()).toEqual([]));
+  });
+
+  it('is saved once, without the parts, when it ends normally', async () => {
+    await record();
+    recorders.find((r) => r.timeslice).ondataavailable({ data: new Blob(['one ']) });
+    await vi.waitFor(async () => expect(await kept()).toHaveLength(1));
+    (await find('button[title="Stop"]')).click();
+    await find('.nx-recorder-item', 'Recording_');
+    const list = await files();
+    expect(list).toHaveLength(1);
+    expect(await system.vfs.readText(list[0].path)).toBe('whole');
+    await vi.waitFor(async () => expect(await kept()).toEqual([]));
+  });
+
+  it('stores no part that was still being read when the file was saved', async () => {
+    await record();
+    let read = (/** @type {ArrayBuffer} */ _) => {};
+    const slow = { size: 4, arrayBuffer: () => new Promise((resolve) => (read = resolve)) };
+    const { ondataavailable } = recorders.find((r) => r.timeslice);
+    ondataavailable({ data: new Blob(['one ']) });
+    await vi.waitFor(async () => expect(await kept()).toHaveLength(1));
+    const stored = ondataavailable({ data: slow });
+    (await find('button[title="Stop"]')).click();
+    await vi.waitFor(async () => expect(await kept()).toEqual([]));
+    read(new ArrayBuffer(4));
+    await stored;
+    // Closing writes the drafts that still wait.
+    for (const { id } of system.lifecycle.list()) await system.lifecycle.close(id, { force: true });
+    await system.kv('nexus.recorder').set('last', true);
+    expect(await kept()).toEqual([]);
+  });
+
+  it('keeps its bookmarks when it gets another name', async () => {
+    await record();
+    (await find('button', 'Bookmark')).click();
+    (await find('button[title="Stop"]')).click();
+    await find('.nx-recorder-item', 'Recording_');
+    for (const { id } of system.lifecycle.list()) await system.lifecycle.close(id, { force: true });
+    await system.vfs.rename((await files())[0].path, 'Interview.webm');
+    mounted.clear();
+    await launch('nexus.recorder');
+    (await find('.nx-recorder-item', 'Interview')).click();
+    await find('.nx-recorder-trim-panel button', '00:00.');
   });
 });
 

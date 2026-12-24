@@ -6,6 +6,8 @@ import { formatShortcut } from '../services/commands/keys.js';
 import { focusedElement, h, icon } from './dom.js';
 import './menu.css';
 
+export { formatShortcut }; // for apps that show a shortcut outside a menu
+
 /**
  * @typedef {object} MenuItem
  * @property {string} label

@@ -1,6 +1,7 @@
 // @ts-check
 import { followFile } from '../../ui/document.js';
 import { capturePointer, h, icon } from '../../ui/dom.js';
+import { formatShortcut } from '../../ui/menu.js';
 import { resolvePath } from '../../ui/paths.js';
 import {
   applyAdjustments,
@@ -286,7 +287,12 @@ export async function mount(container, ctx, args = {}) {
   const btnCancelEdit = h('button', { class: 'nx-btn is-ghost', type: 'button', text: ctx.i18n.t('editor.cancel') });
   const btnUndo = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('editor.undo'), onclick: () => undoEdit() },
+    {
+      class: 'nx-btn is-ghost',
+      type: 'button',
+      title: ctx.i18n.t('editor.undo', { keys: formatShortcut('Mod+Z') }),
+      onclick: () => undoEdit(),
+    },
     icon('undo'),
   );
   const btnSaveCopy = h('button', { class: 'nx-btn is-primary', type: 'button', text: ctx.i18n.t('editor.saveCopy') });
@@ -302,7 +308,7 @@ export async function mount(container, ctx, args = {}) {
       const entries = await ctx.fs.list(picturesDir);
       let added = 0;
       for (const entry of entries) {
-        if (entry.type === 'file' && /\.(jpg|jpeg|png|webp|gif|svg|bmp|avif)$/i.test(entry.name)) {
+        if (entry.type === 'file' && /\.(jpg|jpeg|jfif|png|webp|gif|svg|bmp|avif|ico)$/i.test(entry.name)) {
           const path = entry.path;
           if (!photos.some((p) => p.path === path)) {
             const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
@@ -332,7 +338,7 @@ export async function mount(container, ctx, args = {}) {
   async function createPhotoItem(blob, name, path, date = Date.now()) {
     const url = objectUrl(blob);
     let exif = null;
-    if (/\.(jpg|jpeg)$/i.test(name)) {
+    if (/\.(jpg|jpeg|jfif)$/i.test(name)) {
       try {
         const buffer = await blob.arrayBuffer();
         exif = parseExif(buffer);

@@ -17,8 +17,8 @@
     "zoomOut": "Zoom out",
     "resetZoom": "Reset zoom",
     "gridSize": "Grid size",
-    "undoKey": "Undo (Mod+Z)",
-    "redoKey": "Redo (Mod+Y)"
+    "undoKey": "Undo ({keys})",
+    "redoKey": "Redo ({keys})"
   },
   "tools": {
     "pencil": "Pencil (B)",

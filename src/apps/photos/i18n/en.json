@@ -28,7 +28,7 @@
   "saveFailed": "“{name}” could not be saved.",
   "notFound": "“{path}” doesn't exist",
   "editor": {
-    "undo": "Undo (Mod+Z)",
+    "undo": "Undo ({keys})",
     "cancel": "Cancel",
     "saveCopy": "Save Copy",
     "overwrite": "Overwrite",

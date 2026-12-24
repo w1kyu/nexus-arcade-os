@@ -17,8 +17,8 @@
     "zoomOut": "Verkleinern",
     "resetZoom": "Zoom zurücksetzen",
     "gridSize": "Rastergröße",
-    "undoKey": "Rückgängig (Mod+Z)",
-    "redoKey": "Wiederholen (Mod+Y)"
+    "undoKey": "Rückgängig ({keys})",
+    "redoKey": "Wiederholen ({keys})"
   },
   "tools": {
     "pencil": "Stift (B)",

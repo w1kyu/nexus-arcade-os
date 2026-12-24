@@ -302,6 +302,21 @@ it('Photos shows the AVIF pictures of the folder', async () => {
   expect(await find('.nx-photos-thumb-card', 'a.avif')).toBeTruthy();
 });
 
+it('Photos shows the .jfif and .ico pictures of the folder', async () => {
+  await pictures('a.jfif', 'b.ico');
+  await launch('nexus.photos');
+  for (const name of ['a.jfif', 'b.ico']) expect(await find('.nx-photos-thumb-card', name)).toBeTruthy();
+  expect((await system.vfs.stat(`${home}/Pictures/a.jfif`)).mime).toBe('image/jpeg'); // Files shows a preview
+});
+
+it('Photos and Pixel Art name the undo keys of this computer in the tooltip', async () => {
+  await launch('nexus.photos');
+  await launch('nexus.pixelart');
+  const titles = [...document.querySelectorAll('[title*="Undo ("], [title*="Redo ("]')].map((el) => el.title);
+  expect(titles).toHaveLength(3);
+  for (const title of titles) expect(title).toMatch(/^(Undo|Redo) \((Ctrl\+|⌘)[ZY]\)$/);
+});
+
 it('Photos: Undo takes back each edit, a slider drag as one step, and then nothing is unsaved', async () => {
   await pictures('a.png');
   const Wide = class extends /** @type {any} */ (globalThis.Image) {

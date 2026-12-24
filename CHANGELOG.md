@@ -552,6 +552,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Files and desktop: Paste finds files that you cut or copied also after they, or a folder above them, are renamed or moved. Before, it reported an error.
 - Files: an added, pasted or renamed file no longer gets a name that looks the same as another one in the folder. Before, this happened with umlauts from macOS (stored as a letter plus an accent).
 - Sheets: one copied cell or value fills the whole selection when you paste it, in one undo step. Before, only the first cell changed.
+- Photos shows .jfif and .ico pictures also after a reload. Before, they were in the folder but not in the gallery.
+- Photos and Pixel Art: the tooltips of Undo and Redo name the keys of your computer. Before, they said “Mod+Z”.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

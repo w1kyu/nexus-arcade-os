@@ -1,6 +1,7 @@
 // @ts-check
 import { checkDocument, followFile } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
+import { formatShortcut } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
 import { resolvePath } from '../../ui/paths.js';
 import {
@@ -740,9 +741,17 @@ export async function mount(container, ctx, args) {
   exportBtn.addEventListener('click', openExportModal);
 
   // Undo / Redo
-  const undoBtn = h('button', { class: 'nx-btn is-xs', title: t('toolbar.undoKey') }, [icon('rotate-ccw')]);
+  const undoBtn = h(
+    'button',
+    { class: 'nx-btn is-xs', title: t('toolbar.undoKey', { keys: formatShortcut('Mod+Z') }) },
+    [icon('rotate-ccw')],
+  );
   undoBtn.addEventListener('click', undo);
-  const redoBtn = h('button', { class: 'nx-btn is-xs', title: t('toolbar.redoKey') }, [icon('rotate-cw')]);
+  const redoBtn = h(
+    'button',
+    { class: 'nx-btn is-xs', title: t('toolbar.redoKey', { keys: formatShortcut('Mod+Y') }) },
+    [icon('rotate-cw')],
+  );
   redoBtn.addEventListener('click', redo);
 
   // View toggles

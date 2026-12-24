@@ -2,7 +2,7 @@
 // Pomodoro widget: focus and break phases. The running state lives in the widget's config (end
 // time), so it survives a reload; the end of a phase is a scheduler job, so the notification
 // arrives even when the widget isn't on screen.
-import { h, icon, isPressed, replaceKeepFocus } from '../../../ui/dom.js';
+import { h, icon, isPressed, released, replaceKeepFocus } from '../../../ui/dom.js';
 
 /**
  * @typedef {object} PomodoroState
@@ -37,6 +37,15 @@ export function mount(container, ctx, shell) {
 
   /** @param {PomodoroState} s */
   const left = (s) => (s.endAt ? Math.max(0, s.endAt - Date.now()) : (s.remaining ?? minutes(s.phase)));
+
+  let busy = false;
+  /** The buttons wait for the scheduler: a second click meanwhile would leave a second job behind. @param {() => Promise<void>} fn */
+  const once = (fn) =>
+    ctx.guard(async () => {
+      if (busy) return;
+      busy = true;
+      await fn().finally(() => (busy = false));
+    });
 
   async function start() {
     const s = read();
@@ -113,13 +122,13 @@ export function mount(container, ctx, shell) {
             class: 'nx-icon-btn',
             type: 'button',
             'aria-label': t(running ? 'widgets.pomodoro.pause' : 'widgets.pomodoro.start'),
-            onclick: ctx.guard(running ? pause : start),
+            onclick: once(running ? pause : start),
           },
           icon(running ? 'pause' : 'play', { size: 16 }),
         ),
         h(
           'button',
-          { class: 'nx-icon-btn', type: 'button', 'aria-label': t('widgets.pomodoro.skip'), onclick: ctx.guard(skip) },
+          { class: 'nx-icon-btn', type: 'button', 'aria-label': t('widgets.pomodoro.skip'), onclick: once(skip) },
           icon('skip-forward', { size: 16 }),
         ),
         h(
@@ -128,7 +137,7 @@ export function mount(container, ctx, shell) {
             class: 'nx-icon-btn',
             type: 'button',
             'aria-label': t('widgets.pomodoro.reset'),
-            onclick: ctx.guard(reset),
+            onclick: once(reset),
           },
           icon('refresh', { size: 16 }),
         ),
@@ -143,6 +152,10 @@ export function mount(container, ctx, shell) {
     // A redraw between pointerdown and pointerup would swallow the click.
     else if (s.endAt !== null && !isPressed(container)) render();
   }, 1000);
-  ctx.widget.config.onChange((key) => key !== 'state' && render());
+  // Also the state: another tab starts and stops the same Pomodoro.
+  ctx.widget.config.onChange(async () => {
+    await released(container);
+    render();
+  });
   render();
 }

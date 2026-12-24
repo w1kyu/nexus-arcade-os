@@ -5,6 +5,7 @@ import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 import * as budget from '../../src/apps/budget/index.js';
 import * as budgetWidget from '../../src/apps/budget/widget.js';
 import { computeDaysRemaining } from '../../src/apps/exams/model.js';
+import * as focusWidget from '../../src/apps/focus/widget.js';
 import * as habits from '../../src/apps/habits/index.js';
 import { computeHabitStreaks, generateHabitHeatmap } from '../../src/apps/habits/model.js';
 import * as habitsWidget from '../../src/apps/habits/widget.js';
@@ -14,6 +15,8 @@ import * as journalWidget from '../../src/apps/journal/widget.js';
 import { evaluateFormula } from '../../src/apps/sheets/engine.js';
 import { formatValue } from '../../src/apps/sheets/model.js';
 import { systemCommands } from '../../src/apps/terminal/commands/system.js';
+import * as tasksWidget from '../../src/apps/tasks/widget.js';
+import * as timetableWidget from '../../src/apps/timetable/widget.js';
 import { computeNowAndNext, exportTimetableToICS, getBiweeklyWeekType } from '../../src/apps/timetable/model.js';
 
 const TODAY = '2026-08-01';
@@ -172,6 +175,90 @@ describe('apps', () => {
     const root = document.createElement('div');
     await budgetWidget.mount(root, ctx);
     expect(root.textContent).toMatch(/-\D*12[.,]00/);
+  });
+
+  describe('widgets that stay open', () => {
+    /** Mounts a widget whose clock the test moves on. */
+    const show = async (/** @type {any} */ widget, /** @type {any} */ ctx) => {
+      const root = document.createElement('div');
+      /** @type {Function[]} */
+      const ticks = [];
+      await widget.mount(root, { ...ctx, timers: { setInterval: (/** @type {Function} */ fn) => ticks.push(fn) } });
+      const at = (/** @type {string} */ time) => {
+        vi.setSystemTime(new Date(time));
+        ticks.forEach((fn) => fn());
+      };
+      return { root, at };
+    };
+    const NEXT_DAY = '2026-08-01T22:30:00Z'; // 00:30 on 2 August
+
+    it('habits: after midnight a click checks in for the new day and keeps the old one', async () => {
+      const ctx = await open('nexus.habits');
+      const logs = ctx.storage.collection('logs');
+      await ctx.storage.collection('habits').put({ id: 'h', name: 'Read', freq: 'daily', targetValue: 1 });
+      await logs.put({ id: `h:${TODAY}`, habitId: 'h', date: TODAY, value: 1, completed: true, isRestDay: false });
+      const { root, at } = await show(habitsWidget, ctx);
+      await button('✓', root);
+      at(NEXT_DAY);
+      (await button('○', root)).click();
+      await vi.waitFor(async () => expect(await logs.all()).toMatchObject([{ date: TODAY }, { date: '2026-08-02' }]));
+    });
+
+    it('journal, tasks, budget and focus show the new day', async () => {
+      const journalCtx = await open('nexus.journal');
+      await journalCtx.storage.collection('entries').put({ id: TODAY, date: TODAY, title: 'Old day', mood: 4 });
+      const tasksCtx = await open('nexus.tasks');
+      const tasks = tasksCtx.storage.collection('tasks');
+      await vi.waitFor(async () => expect(await tasks.all()).not.toHaveLength(0)); // the example
+      for (const task of await tasks.all()) await tasks.delete(task.id);
+      for (let i = 0; i < 8; i++) {
+        const task = { id: `t${i}`, title: `Task ${i}`, priority: 1, completed: false, dueDate: '2026-08-02' };
+        await tasks.put(task);
+      }
+      const budgetCtx = await open('nexus.budget');
+      const cash = { id: 'a', name: 'Cash', type: 'cash', balance: 0, currency: 'EUR' };
+      await budgetCtx.storage.collection('accounts').put(cash);
+      await run(budget.terminal.budget, budgetCtx, 'add', '12', 'Food');
+      const focusCtx = await open('nexus.focus');
+      await focusCtx.storage
+        .collection('sessions')
+        .put({ id: 's', phase: 'work', durationMinutes: 25, completedAt: Date.now(), date: TODAY });
+
+      const journalW = await show(journalWidget, journalCtx);
+      expect(journalW.root.textContent).toContain('Old day');
+      const tasksW = await show(tasksWidget, tasksCtx);
+      await vi.waitFor(() => expect(tasksW.root.querySelector('.nx-tasks-wcount')?.textContent).toBe('0'));
+      const budgetW = await show(budgetWidget, budgetCtx);
+      expect(budgetW.root.textContent).toMatch(/-\D*12[.,]00/);
+      const focusW = await show(focusWidget, focusCtx);
+      expect(focusW.root.textContent).toContain('25 / 240 min');
+      focusCtx.settings.set('dailyGoalMinutes', 60);
+      await vi.waitFor(() => expect(focusW.root.textContent).toContain('25 / 60 min'));
+
+      for (const w of [journalW, tasksW, focusW]) w.at(NEXT_DAY);
+      await vi.waitFor(() => {
+        expect(journalW.root.textContent).not.toContain('Old day');
+        expect(tasksW.root.querySelector('.nx-tasks-wcount')?.textContent).toBe('8'); // the list shows six of them
+        expect(focusW.root.textContent).toContain('0 / 60 min');
+      });
+      budgetW.at('2026-09-01T10:00:00Z');
+      await vi.waitFor(() => expect(budgetW.root.textContent).toMatch(/-\D*0[.,]00/));
+    });
+
+    it('timetable: the next course becomes the current one', async () => {
+      const ctx = await open('nexus.timetable');
+      const [semesters, courses] = ['semesters', 'courses'].map((name) => ctx.storage.collection(name));
+      await vi.waitFor(async () => expect(await courses.all()).not.toHaveLength(0));
+      for (const c of await courses.all()) await courses.delete(c.id);
+      const semesterId = (await semesters.all()).find((/** @type {any} */ s) => s.active).id;
+      const course = { dayOfWeek: 6, startTime: '08:00', endTime: '09:00', weekType: 'all' };
+      await courses.put({ ...course, id: 'c', semesterId, name: 'Maths' });
+      const { root, at } = await show(timetableWidget, ctx);
+      const badge = () => root.querySelector('.nx-tt-badge')?.textContent;
+      expect(badge()).toBe(ctx.i18n.t('next'));
+      at('2026-08-01T06:30:00Z');
+      await vi.waitFor(() => expect(badge()).toBe(ctx.i18n.t('now')));
+    });
   });
 
   it('notes: the daily note has the local date', async () => {

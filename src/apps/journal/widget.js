@@ -1,6 +1,6 @@
 // @ts-check
 // Journal desktop widget: today's mood and quick journal entry status.
-import { formatLocalDate } from '../../ui/dates.js';
+import { formatLocalDate, onNewDay } from '../../ui/dates.js';
 import { button, h, released, replace } from '../../ui/dom.js';
 import { entryOfDay, MOOD_META, recordMood } from './model.js';
 
@@ -74,5 +74,6 @@ export async function mount(root, ctx) {
   }
 
   entriesCol.onChange(() => void render());
+  onNewDay(ctx, () => void render());
   await render();
 }

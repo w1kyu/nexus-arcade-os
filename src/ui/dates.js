@@ -25,7 +25,7 @@ export function fileTimestamp(d = new Date()) {
 
 /**
  * Calls `fn` when a new day starts while the window is open. A suspended window gets the call after it resumes.
- * @param {import('../kernel/types').AppContext} ctx
+ * @param {Pick<import('../kernel/types').AppContext, 'timers'>} ctx
  * @param {(before: string) => void} fn  gets the day that ended
  */
 export function onNewDay(ctx, fn) {

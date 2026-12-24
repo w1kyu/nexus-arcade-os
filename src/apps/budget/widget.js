@@ -1,6 +1,6 @@
 // @ts-check
 // Budget desktop widget: net worth overview and monthly expense progress.
-import { formatLocalDate } from '../../ui/dates.js';
+import { formatLocalDate, onNewDay } from '../../ui/dates.js';
 import { button, h, released, replace } from '../../ui/dom.js';
 import { computeAccountBalances, computeMonthlySpending, formatCurrency } from './model.js';
 
@@ -84,5 +84,6 @@ export async function mount(root, ctx) {
 
   accountsCol.onChange(() => void render());
   transCol.onChange(() => void render());
+  onNewDay(ctx, () => void render());
   await render();
 }

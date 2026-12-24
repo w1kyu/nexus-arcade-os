@@ -60,8 +60,8 @@ export function mount(container, ctx, shell) {
   render();
   ctx.widget.config.onChange(render);
   ctx.widget.onResize(render);
-  // Dock and recent apps change as the user works.
-  ctx.events.on('app:launched', render);
+  // Dock, recent and installed apps change as the user works.
+  for (const event of ['app:launched', 'app:registered', 'app:unregistered']) ctx.events.on(event, render);
   const offPinned = shell.session.onPinned(render);
   return { unmount: offPinned };
 }

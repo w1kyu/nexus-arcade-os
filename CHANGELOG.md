@@ -521,6 +521,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Files: tags and search show every result. Before, they stopped at 200 without a hint.
 - Files: moving or deleting a folder together with an item inside it (from search results) no longer reports a failure. Tags that cannot be saved and a trash that cannot be emptied give a message.
 - Quick note widget: a change from another tab or app that arrives just before the note saves is kept as a copy, and a message names it. The note follows its file when the file or its folder is renamed or moved, saves the text before it shows another file, says when a save failed and tries again, and does not open files that are no text. It saves after 0.1 seconds instead of 0.5, so a reload loses less
+- Widgets that stay open go on with the time: Habits, Journal, Tasks, Budget, Focus and Calendar show the new day after midnight (a click in Habits changed the day before), and Timetable goes on to the next course
+- Pomodoro widget: a double click on Start no longer sets two reminders, and the widget follows a start or pause in another tab
+- Tasks widget: the number counts all tasks that are due, not only the six in the list; World clock: time zones with half hours show the right difference; App launcher: “All apps” follows apps that are added or removed; Focus widget: a new daily goal shows at once
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

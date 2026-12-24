@@ -572,6 +572,7 @@ export async function mount(container, ctx, args) {
 
   async function exportStandaloneHtml() {
     try {
+      await refreshRenderedSlides(); // the text typed in the last moment
       const htmlContent = generateStandaloneHtml(doc, renderedSlidesHtml);
       const path = await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'presentation'}.html` });
       if (typeof path === 'string') {

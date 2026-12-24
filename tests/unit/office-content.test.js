@@ -386,4 +386,14 @@ describe('office apps', () => {
     expect(view()).toEqual(['Three', 'End of Presentation', 'No notes for this slide.']);
     expect(document.querySelectorAll('.nx-presenter-modal, .nx-present-fullscreen-overlay')).toHaveLength(1);
   });
+
+  it('Present exports what was typed a moment ago', async () => {
+    const path = await openFile('nexus.present', 'talk.md', '# One');
+    vi.spyOn(dialog, 'saveFile').mockResolvedValue(`${dir}/talk.html`);
+    Object.assign($('.nx-present textarea'), { value: '# One\n\nlast words' }).dispatchEvent(new Event('input'));
+    [...document.querySelectorAll('.nx-present button')].find((b) => /Export/.test(b.textContent)).click();
+    await vi.waitFor(async () => expect(await system.vfs.exists(`${dir}/talk.html`)).toBe(true));
+    expect(await system.vfs.readText(`${dir}/talk.html`)).toContain('last words');
+    expect(await system.vfs.readText(path)).toBe('# One');
+  });
 });

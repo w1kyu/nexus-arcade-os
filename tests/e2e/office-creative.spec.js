@@ -103,6 +103,26 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     expect(errors).toEqual([]);
   });
 
+  for (const [name, id] of [
+    ['Nexus Whiteboard', 'whiteboard'],
+    ['Nexus Mind Map', 'mindmap'],
+  ])
+    test(`${name}: the canvas fills the window after it gets larger`, async ({ page }) => {
+      await startNexus(page);
+      await page.keyboard.press('Escape');
+      const win = await openAppFromPalette(page, name, `nexus.${id}`);
+      const missing = () =>
+        win.locator(`.nx-${id}-canvas`).evaluate((el) => {
+          const area = /** @type {HTMLElement} */ (el.parentElement);
+          return [area.clientWidth - el.clientWidth, area.clientHeight - el.clientHeight];
+        });
+      const before = (await win.boundingBox())?.width ?? 0;
+      await expect.poll(missing).toEqual([0, 0]);
+      await win.getByRole('button', { name: 'Maximize' }).click();
+      await expect.poll(async () => (await win.boundingBox())?.width).toBeGreaterThan(before);
+      await expect.poll(missing).toEqual([0, 0]);
+    });
+
   test('Paint: undo, redo and unsaved work after a reload', async ({ page }) => {
     test.setTimeout(60_000);
     await startNexus(page);

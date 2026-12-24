@@ -278,6 +278,18 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       expect(await hidden()).toBe(0);
     });
 
+    test('Enter after a heading and after a list starts a paragraph', async ({ page }) => {
+      const { put, blocks, type } = await openWrite(page, '<h1>Head</h1>', 'h1');
+      await page.keyboard.press('Enter');
+      await type('text');
+      expect(await blocks()).toBe('h1 p');
+      await put('<ul><li>one</li></ul>', 'li');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await type('text');
+      expect(await blocks()).toBe('ul p');
+    });
+
     test('the find button removes the marks and gives the caret back', async ({ page }) => {
       const { text, button, type } = await openWrite(page, '<p>one</p>');
       const marks = () => page.evaluate(() => /** @type {any} */ (CSS).highlights.size);

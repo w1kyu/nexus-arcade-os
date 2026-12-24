@@ -889,6 +889,9 @@ export async function mount(container, ctx, args) {
     return block && block !== pageEl && pageEl.contains(block) ? block : null;
   }
 
+  // Enter after a heading or a list starts a paragraph, not a <div>.
+  pageEl.addEventListener('focus', () => document.execCommand?.('defaultParagraphSeparator', false, 'p'));
+
   /** Enter in a code block and in a checklist. True: done here. */
   function enterAtCaret() {
     const range = window.getSelection()?.getRangeAt(0);

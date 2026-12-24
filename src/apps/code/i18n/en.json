@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Nexus Code",
-    "description": "Edit multi-file projects and preview web pages as you type"
+    "description": "Edit multi-file projects and preview web pages"
   },
   "activity": {
     "explorer": "Explorer",

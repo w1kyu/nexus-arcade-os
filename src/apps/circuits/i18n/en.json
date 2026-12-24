@@ -1,7 +1,7 @@
 {
   "app": {
     "title": "Logic Circuit & Boolean Lab",
-    "description": "Build logic circuits, get their truth tables and simplify them"
+    "description": "Try out logic circuits, get their truth tables and simplify formulas"
   },
   "tabs": {
     "circuits": "Circuit Simulator",

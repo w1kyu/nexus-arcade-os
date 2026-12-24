@@ -88,7 +88,7 @@ export default {
     },
     {
       name: 'hash',
-      description: { en: 'Compute hash of a text or file', de: 'Hash eines Textes oder einer Datei berechnen' },
+      description: { en: 'Compute the hash of a text', de: 'Hash eines Textes berechnen' },
       usage: 'hash <md5|sha256|sha512|crc32> <text>',
     },
     {

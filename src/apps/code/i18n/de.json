@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Nexus Code",
-    "description": "Projekte mit mehreren Dateien bearbeiten und Webseiten live ansehen"
+    "description": "Projekte mit mehreren Dateien bearbeiten und Webseiten in der Vorschau ansehen"
   },
   "activity": {
     "explorer": "Explorer",

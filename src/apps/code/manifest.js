@@ -4,8 +4,8 @@ export default {
   id: 'nexus.code',
   name: { en: 'Nexus Code', de: 'Nexus Code' },
   description: {
-    en: 'Edit multi-file projects and preview web pages as you type',
-    de: 'Projekte mit mehreren Dateien bearbeiten und Webseiten live ansehen',
+    en: 'Edit multi-file projects and preview web pages',
+    de: 'Projekte mit mehreren Dateien bearbeiten und Webseiten in der Vorschau ansehen',
   },
   version: '1.0.0',
   icon: 'code',

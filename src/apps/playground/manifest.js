@@ -24,8 +24,11 @@ export default {
   terminal: [
     {
       name: 'playground',
-      description: { en: 'Open code playground or run a project', de: 'Code-Playground öffnen oder Projekt starten' },
-      usage: 'playground [template|project]',
+      description: {
+        en: 'Open the Code Playground, also with a template',
+        de: 'Code-Playground öffnen, auch mit einer Vorlage',
+      },
+      usage: 'playground [template]',
     },
   ],
   messages: { en: () => import('./i18n/en.json'), de: () => import('./i18n/de.json') },

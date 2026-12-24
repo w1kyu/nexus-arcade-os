@@ -85,6 +85,32 @@ describe('opening files', () => {
     await vi.waitFor(() => expect(attack()).toBe('0.5'));
   });
 
+  it('Files shows search results as results, also when the folder before them loads slowly', async () => {
+    await system.vfs.writeFile(`${system.vfs.home}/Documents/plan.txt`, 'x');
+    await system.lifecycle.launch('nexus.files');
+    const status = () => host.querySelector('[data-testid="files-status"]')?.textContent;
+    await vi.waitFor(() => expect(status()).toMatch(/items/));
+    const { stat, search } = ctx.fs;
+    let answer = () => {};
+    const slow = new Promise((resolve) => (answer = () => resolve(undefined)));
+    const asked = vi.spyOn(ctx.fs, 'stat').mockImplementationOnce((path) => slow.then(() => stat(path)));
+    /** @type {HTMLElement} */ (host.querySelector('[data-testid="files-place"][data-location$="/Documents"]')).click();
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    // The folder answers while the search still runs.
+    vi.spyOn(ctx.fs, 'search').mockImplementationOnce(async (query) => {
+      answer();
+      await asked.mock.results[0].value;
+      return search(query);
+    });
+    const kept = vi.spyOn(ctx.storage.kv, 'set'); // the last step of the click on the folder
+    const input = /** @type {HTMLInputElement} */ (host.querySelector('[data-testid="files-search"]'));
+    input.value = 'plan';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => expect(status()).toMatch(/result/));
+    await vi.waitFor(() => expect(kept).toHaveBeenCalled());
+    await kept.mock.results[0].value;
+  });
+
   it('Music plays the opened file, also in a window that is already open', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
     URL.createObjectURL = () => 'blob:song';

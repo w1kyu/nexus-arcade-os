@@ -244,15 +244,17 @@ export async function mount(container, ctx, args) {
     /** @type {Item[]} */
     let next;
     let readOnly = false;
+    // Not in the state yet: a newer load can start while this one waits.
+    let kind = state.kind;
     try {
       if (loc === 'recent:') {
-        state.kind = 'recent';
+        kind = 'recent';
         next = await fs.recent();
       } else if (loc.startsWith('tag:')) {
-        state.kind = 'tag';
+        kind = 'tag';
         next = await fs.search({ tag: loc.slice(4) });
       } else if (state.query) {
-        state.kind = 'search';
+        kind = 'search';
         next = await fs.search({ name: state.query, under: loc });
       } else {
         const node = await fs.stat(loc);
@@ -262,7 +264,7 @@ export async function mount(container, ctx, args) {
           return;
         }
         readOnly = !!node.readOnly;
-        state.kind = loc === TRASH ? 'trash' : 'folder';
+        kind = loc === TRASH ? 'trash' : 'folder';
         next = loc === TRASH ? await fs.listTrash() : await fs.list(loc);
       }
     } catch (error) {
@@ -271,6 +273,7 @@ export async function mount(container, ctx, args) {
     }
     await released(view);
     if (mine !== loadToken) return latestLoad;
+    state.kind = kind;
     state.readOnly = readOnly || inTrash();
     items = sortItems(visible(next), state.sort, ctx.i18n.locale);
     if (state.view === 'columns' && isFolderLocation() && !state.query) await loadColumns();

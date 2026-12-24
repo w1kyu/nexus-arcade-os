@@ -259,7 +259,9 @@ export async function loginScreen({ parent, kernel }) {
     async function pick() {
       const list = await profiles.list();
       if (!list.length) return create();
-      const last = await kernel.lastProfile();
+      // The profile of this tab: another tab may have used a different one last.
+      const mine = list.find((p) => p.id === tabProfile());
+      const last = mine ?? (await kernel.lastProfile());
       const error = h('p', { class: 'nx-lock-error', role: 'alert' });
       replace(
         panel,

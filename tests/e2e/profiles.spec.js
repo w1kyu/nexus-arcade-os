@@ -231,6 +231,20 @@ test.describe('profiles', () => {
     await expect(profile(page)).toHaveAttribute('data-tooltip', 'Demo Explorer');
   });
 
+  test('the login screen starts at the profile of the tab, not at the one another tab used last', async ({
+    page,
+    context,
+  }) => {
+    await startNexus(page);
+    const other = await context.newPage();
+    await other.goto('/');
+    await waitForDesktop(other);
+    await openLogin(other);
+    await createProfile(other, 'Bea');
+    await openLogin(page);
+    await expect(entry(page, 'User')).toBeFocused();
+  });
+
   test('a new name shows at once in the top bar', async ({ page }) => {
     await startNexus(page);
     const errors = collectErrors(page);

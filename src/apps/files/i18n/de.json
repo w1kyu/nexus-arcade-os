@@ -140,6 +140,10 @@
   "errors": {
     "title": "Das hat nicht geklappt",
     "some": { "one": "{count} Element fehlgeschlagen: {reason}", "other": "{count} Elemente fehlgeschlagen: {reason}" },
+    "notImported": {
+      "one": "Nicht hinzugefügt: {names}. {reason}",
+      "other": "{count} Elemente wurden nicht hinzugefügt: {names}. {reason}"
+    },
     "notFound": "„{path}“ existiert nicht",
     "notFolder": "„{path}“ ist kein Ordner",
     "noApp": "Noch keine App kann „{name}“ öffnen",

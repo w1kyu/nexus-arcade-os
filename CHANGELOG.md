@@ -516,6 +516,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A file moved into the trash folder leaves the recent files.
 - Adding files from the computer (Files, desktop, dialogs): one file that cannot be read or stored no longer stops the others, and a message names it. Empty folders are added too, and two uploads at once no longer replace a file with the same name.
 - Desktop: a file that cannot be moved to the trash gives a message. Before, nothing happened.
+- Files: a window follows its folder when that folder, or one above it, is renamed or moved in another window or tab. Before, it jumped to Home or kept showing the old place. The column view updates every folder it shows.
+- Files: a change in the folder no longer ends a rename that has just started, Escape shows the name again, and F2 with Enter no longer removes a space at the end of a name.
+- Files: tags and search show every result. Before, they stopped at 200 without a hint.
+- Files: moving or deleting a folder together with an item inside it (from search results) no longer reports a failure. Tags that cannot be saved and a trash that cannot be emptied give a message.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

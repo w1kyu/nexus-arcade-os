@@ -252,10 +252,10 @@ export async function mount(container, ctx, args) {
         next = await fs.recent();
       } else if (loc.startsWith('tag:')) {
         kind = 'tag';
-        next = await fs.search({ tag: loc.slice(4) });
+        next = await fs.search({ tag: loc.slice(4), limit: Infinity });
       } else if (state.query) {
         kind = 'search';
-        next = await fs.search({ name: state.query, under: loc });
+        next = await fs.search({ name: state.query, under: loc, limit: Infinity });
       } else {
         const node = await fs.stat(loc);
         if (!node || node.type !== 'folder') {
@@ -278,6 +278,7 @@ export async function mount(container, ctx, args) {
     items = sortItems(visible(next), state.sort, ctx.i18n.locale);
     if (state.view === 'columns' && isFolderLocation() && !state.query) await loadColumns();
     if (mine !== loadToken) return latestLoad;
+    if (renaming) return; // opened while this load was waiting
     const paths = new Set(items.map((i) => i.path));
     selected = keepSelection ? new Set([...selected].filter((p) => paths.has(p))) : new Set();
     state.loading = false;
@@ -338,9 +339,9 @@ export async function mount(container, ctx, args) {
     return item?.type === 'folder' ? item.path : null;
   }
 
+  const reload = debounce(() => void load(), 120);
   function watchLocation() {
     unwatch?.();
-    const reload = debounce(() => void load(), 120);
     if (state.location === 'recent:') unwatch = ctx.events.on('vfs:recent-changed', reload);
     else if (!isFolderLocation() || state.query)
       unwatch = fs.watch(isSpecialPlace(state.location) ? '/' : state.location, reload, { recursive: true });
@@ -690,14 +691,14 @@ export async function mount(container, ctx, args) {
       if (done) return;
       done = true;
       renaming = false;
+      lastRenderKey = ''; // also without a change the input must become a name again
       const value = input.value.trim();
-      if (save && value && value !== item.name) {
+      if (save && value && input.value !== item.name) {
         try {
           const result = await ops.rename(fs, path, value);
           remember(result.undo);
           selected = new Set([result.path]);
           anchor = result.path;
-          if (item.type === 'folder') history.rewrite(path, result.path);
         } catch (error) {
           notifyError(String(/** @type {Error} */ (error).message));
         }
@@ -821,7 +822,11 @@ export async function mount(container, ctx, args) {
       danger: true,
     });
     if (!ok) return;
-    await fs.emptyTrash();
+    try {
+      await fs.emptyTrash();
+    } catch (error) {
+      notifyError(String(/** @type {Error} */ (error).message));
+    }
     await load();
   }
 
@@ -871,17 +876,30 @@ export async function mount(container, ctx, args) {
     const item = selectedItems()[0] ?? null;
     const target = item ?? (isFolderLocation() ? await fs.stat(state.location) : null);
     if (!target) return;
-    if (await openProperties(ctx, target)) {
-      await load();
-      await sidebar.render();
+    try {
+      if (!(await openProperties(ctx, target))) return;
+    } catch (error) {
+      notifyError(String(/** @type {Error} */ (error).message)); // e.g. deleted while the dialog was open
     }
+    await load();
+    await sidebar.render();
   }
 
   /** @param {FileList | File[] | DataTransfer} source @param {string} dest */
   async function importFiles(source, dest) {
+    /** @type {ops.Failure[]} */
+    const failed = [];
     try {
-      const written = await fs.importFiles(source, dest);
+      const written = await fs.importFiles(source, dest, {
+        onFailure: (/** @type {string} */ path, /** @type {Error} */ error) => failed.push({ path, error }),
+      });
       if (written.length) ctx.notify({ title: t('done.imported', { count: written.length }) });
+      if (failed.length) {
+        const names = failed.slice(0, 5).map((f) => f.path);
+        if (failed.length > names.length) names.push('…');
+        const vars = { count: failed.length, names: names.join(', '), reason: failed[0]?.error.message };
+        notifyError(t('errors.notImported', vars));
+      }
     } catch (error) {
       notifyError(String(/** @type {Error} */ (error).message));
     }
@@ -1498,6 +1516,24 @@ export async function mount(container, ctx, args) {
 
   // ─── Live updates ──────────────────────────────────────────────────────
   ctx.events.on('clipboard:files-changed', () => paint());
+  // The watcher sees only what is inside the open folder; the folder itself, or one above it, can go too.
+  ctx.events.on('vfs:changed', (change) => {
+    const { type, path, oldPath = path } = /** @type {{ type: string, path: string, oldPath?: string }} */ (change);
+    const touches = (/** @type {string} */ p) => p === oldPath || p.startsWith(`${oldPath}/`);
+    if (type === 'moved' || type === 'restored') {
+      history.rewrite(oldPath, path);
+      if (touches(state.location)) {
+        const follow = (/** @type {string} */ p) => (touches(p) ? path + p.slice(oldPath.length) : p);
+        state.location = follow(state.location);
+        selected = new Set([...selected].map(follow));
+        anchor = follow(anchor);
+        watchLocation();
+        void load();
+        ctx.window?.stateChanged();
+      }
+    } else if ((type === 'trashed' || type === 'deleted') && touches(state.location)) void load();
+    if (state.view === 'columns' && [path, oldPath].some((p) => columnItems.has(parentOf(p)))) reload();
+  });
   ctx.settings.onChange('showHidden', () => void load());
   ctx.events.on(
     'vfs:changed',

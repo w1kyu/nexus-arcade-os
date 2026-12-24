@@ -220,4 +220,16 @@ describe('files operations with undo', () => {
     await ops.deleteForever(vfs, [`${D}/a.txt`]);
     expect(await vfs.exists(`${D}/a.txt`)).toBe(false);
   });
+
+  it('takes a folder and an item inside it (search results) as one', async () => {
+    const vfs = await setup();
+    const both = [`${D}/dir`, `${D}/dir/b.txt`];
+    const move = await ops.transfer(vfs, both, '/home/ada/Desktop', 'move');
+    expect(move.failed).toEqual([]);
+    await move.undo.run();
+    const trash = await ops.trash(vfs, both);
+    expect(trash.failed).toEqual([]);
+    await trash.undo.run();
+    expect((await ops.deleteForever(vfs, both)).failed).toEqual([]);
+  });
 });

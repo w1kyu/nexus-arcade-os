@@ -46,6 +46,30 @@ async function each(paths, fn) {
 }
 
 /**
+ * Like `each`, but an item goes with a chosen folder around it (search results can hold both). It gets
+ * its own turn only when that folder failed.
+ * @template T
+ * @param {string[]} paths
+ * @param {(path: string) => Promise<T>} fn
+ */
+async function eachTree(paths, fn) {
+  const depth = (/** @type {string} */ path) => path.split('/').length;
+  /** @type {Set<string>} */
+  const gone = new Set();
+  /** @type {T[]} */
+  const done = [];
+  const { failed } = await each(
+    [...paths].sort((a, b) => depth(a) - depth(b)),
+    async (path) => {
+      for (let dir = parent(path); dir !== '/'; dir = parent(dir)) if (gone.has(dir)) return;
+      done.push(await fn(path));
+      gone.add(path);
+    },
+  );
+  return { done, failed };
+}
+
+/**
  * Creates "New folder" / "New file.txt" (with " (2)" when taken).
  * @param {Fs} fs
  * @param {string} dir
@@ -53,9 +77,10 @@ async function each(paths, fn) {
  * @param {'folder' | 'file'} kind
  */
 export async function createNew(fs, dir, name, kind) {
-  const path = await fs.uniquePath(join(dir, name));
-  if (kind === 'folder') await fs.mkdir(path);
-  else await fs.writeFile(path, '');
+  const { path } =
+    kind === 'folder'
+      ? await fs.mkdir(await fs.uniquePath(join(dir, name)))
+      : await fs.writeFile(join(dir, name), '', { unique: true });
   // To the trash, not for good: the item may have been filled since.
   /** @type {Undo} */
   const undo = { kind: 'create', count: 1, run: async () => void (await fs.trash(path)) };
@@ -87,7 +112,7 @@ export async function rename(fs, path, name) {
 export async function transfer(fs, paths, dest, mode) {
   /** @type {Map<string, string>} new path → old path */
   const moved = new Map();
-  const { failed } = await each(paths, async (from) => {
+  const { failed } = await (mode === 'move' ? eachTree : each)(paths, async (from) => {
     if (mode === 'move' && parent(from) === dest) return;
     const to = await fs.uniquePath(join(dest, baseName(from)));
     if (mode === 'move') await fs.move(from, to);
@@ -117,7 +142,7 @@ export async function transfer(fs, paths, dest, mode) {
  * @param {string[]} paths
  */
 export async function trash(fs, paths) {
-  const { done, failed } = await each(paths, (p) => fs.trash(p));
+  const { done, failed } = await eachTree(paths, (p) => fs.trash(p));
   /** @type {Undo | null} */
   const undo = done.length
     ? {
@@ -165,6 +190,6 @@ export async function restore(fs, trashedPaths) {
  * @param {string[]} paths
  */
 export async function deleteForever(fs, paths) {
-  const { failed } = await each(paths, (p) => fs.deletePermanently(p));
+  const { failed } = await eachTree(paths, (p) => fs.deletePermanently(p));
   return { failed };
 }

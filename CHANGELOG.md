@@ -662,6 +662,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Removing a running Pomodoro widget also removes its reminder. The Journal and Budget widgets show all their content at their default size.
 - Screen readers read the name of every icon button: in Photos (close, previous, next, favorite), Chat (remove a file) and Code (the search options).
 - Sheets on a phone: a tap next to the fill handle selects the cell under your finger. Before, nothing happened there.
+- Exams, Bookmarks, Timetable, Habits and Clipboard: a click such as ticking an exam topic, "Mark as Read" or another semester changes only that. Before, it also put back old values of the same entry and undid what another window or tab had saved meanwhile.
+- Tasks: ticking a subtask (also in the widget), moving the tasks of a deleted project, and changing projects, sections and columns keep what another window has changed meanwhile.
+- Journal: two windows no longer open the same unsaved draft, and a save no longer replaces the text that another window has just saved.
+- Clipboard: the history keeps what two tabs copy at the same time. Before, the last one won.
+- Write: Quote keeps the selected paragraphs apart. Before, Chrome and Safari made one paragraph of them. The Quote button, Normal Text and Enter in an empty line end a quote, also one from a Markdown file.
+- Write: Clear Formatting also makes headings and list items normal text and removes the colors of a paragraph. Before, it changed only words.
+- Write: Enter confirms the Link, Image and Table dialogs, and a new document has the caret in the page.
+- Write: an exported HTML page has the borders of the tables, the font, and the paper size and margins for printing.
+- Write: a rule, table or other block in the middle of a nested list no longer leaves an empty bullet.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -102,6 +102,30 @@ describe('Edit', () => {
     expect(again.host.querySelector('.nx-edit-notice.is-changed')).toBeTruthy();
   });
 
+  it('asks before a save replaces a file that was changed somewhere else', async () => {
+    const path = `${system.vfs.home}/Documents/a.txt`;
+    await system.vfs.writeFile(path, 'base');
+    const { host, type } = await open({ path });
+    type('my ');
+    await system.vfs.writeFile(path, 'newer');
+    expect(host.querySelector('.nx-edit-notice.is-changed')).toBeTruthy();
+    const answer = async (/** @type {string} */ label) => {
+      /** @type {HTMLElement} */ (host.querySelector('[aria-label^="Save ("]')).click();
+      const button = await vi.waitFor(() => {
+        const found = [...document.querySelectorAll('.nx-modal button')].find((b) => b.textContent === label);
+        expect(found).toBeTruthy();
+        return /** @type {HTMLElement} */ (found);
+      });
+      button.click();
+      await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
+    };
+    await answer('Cancel');
+    expect(await system.vfs.readText(path)).toBe('newer');
+    expect(host.querySelector('.nx-edit-notice.is-changed')).toBeTruthy();
+    await answer('Replace');
+    await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe('my base'));
+  });
+
   it('gets drafts of an older version back once', async () => {
     await ctx.storage.kv.set('drafts', { t1: { path: null, untitled: 'Untitled', text: 'old draft', eol: 'LF' } });
     const state = { tabs: [{ id: 't1', path: null, untitled: 'Untitled', eol: 'LF' }], active: 't1' };

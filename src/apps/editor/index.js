@@ -367,6 +367,7 @@ export async function mount(container, ctx, args) {
   /** @param {Tab} tab @returns {Promise<boolean>} */
   async function save(tab) {
     if (!tab.path || tab.readOnly || tab.conflict === 'deleted') return saveAs(tab);
+    if (tab.conflict === 'changed' && !(await askReplace(tab))) return false;
     return writeTo(tab, tab.path);
   }
 
@@ -504,6 +505,19 @@ export async function mount(container, ctx, args) {
         },
       ],
       dismissValue: /** @type {const} */ ('cancel'),
+    });
+  }
+
+  /** Asks before a save replaces the version from somewhere else. @param {Tab} tab @returns {Promise<boolean>} */
+  function askReplace(tab) {
+    return openModal({
+      title: t('confirm.replaceTitle', { name: titles().get(tab.id) }),
+      body: t('confirm.replaceBody'),
+      actions: [
+        { label: t('confirm.cancel'), value: false },
+        { label: t('confirm.replace'), value: true, variant: 'danger' },
+      ],
+      dismissValue: false,
     });
   }
 

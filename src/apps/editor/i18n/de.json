@@ -41,7 +41,10 @@
     "save": "Speichern",
     "saveAll": "Alle speichern",
     "discard": "Nicht speichern",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "replaceTitle": "Neue Version von „{name}“ ersetzen?",
+    "replaceBody": "Die Datei wurde an anderer Stelle geändert. Wenn du speicherst, geht diese Version verloren.",
+    "replace": "Ersetzen"
   },
   "errors": {
     "openTitle": "Die Datei konnte nicht geöffnet werden",

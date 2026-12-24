@@ -80,6 +80,21 @@ describe('PDF Tools', () => {
     expect((await system.vfs.readText(`${dir}/out.pdf`)).slice(0, 5)).toBe('%PDF-');
   });
 
+  it('shows a PDF that is dropped from the computer, and saves it', async () => {
+    const { host, ctx } = await open('nexus.pdf', {});
+    const files = [new File(['%PDF-mine'], 'Brief ü.pdf', { type: 'application/pdf' })];
+    const drop = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), {
+      dataTransfer: { types: ['Files'], files, getData: () => '' },
+    });
+    host.querySelector('.nx-pdf')?.dispatchEvent(drop);
+    await vi.waitFor(() => expect(host.querySelector('.nx-pdf-viewer-container').style.display).toBe('flex'));
+    const saveFile = vi.spyOn(ctx.dialog, 'saveFile').mockResolvedValue(`${dir}/out.pdf`);
+    [...host.querySelectorAll('button')].find((b) => /Save/.test(b.textContent)).click();
+    await vi.waitFor(async () => expect(await system.vfs.exists(`${dir}/out.pdf`)).toBe(true));
+    expect(await system.vfs.readText(`${dir}/out.pdf`)).toBe('%PDF-mine');
+    expect(saveFile).toHaveBeenCalledWith({ suggestedName: 'Brief ü.pdf' });
+  });
+
   it('says that a file is not an image', async () => {
     const alert = vi.fn();
     vi.stubGlobal('alert', alert);

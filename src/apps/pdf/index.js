@@ -222,6 +222,10 @@ export async function mount(container, ctx, args) {
     e.preventDefault();
     if (dt.types.includes(PATHS_MIME)) return openPaths(draggedPaths(dt.getData(PATHS_MIME)));
     for (const file of [...dt.files]) {
+      if (/\.pdf$/i.test(file.name)) {
+        showPdf(new Uint8Array(await file.arrayBuffer()), file.name, null);
+        continue;
+      }
       try {
         await importImage(file.name, await blobToDataUrl(file));
       } catch {
@@ -243,25 +247,25 @@ export async function mount(container, ctx, args) {
     if (typeof path === 'string') await loadPdf(path);
   }
 
+  /** @param {any} bytes @param {string} name @param {string | null} path null for a file of the computer */
+  function showPdf(bytes, name, path) {
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    if (doc.pdfBlobUrl) {
+      URL.revokeObjectURL(doc.pdfBlobUrl);
+    }
+    doc.pdfBlobUrl = URL.createObjectURL(blob);
+    doc.pdfBytes = bytes;
+    isFromPages = false;
+    doc.title = name.replace(/\.pdf$/i, '') || 'Document';
+    pdfFrame.src = doc.pdfBlobUrl;
+    currentPath = path;
+    setViewMode('viewer');
+    ctx.window?.stateChanged();
+  }
+
   async function loadPdf(filePath) {
     try {
-      const bytes = await fs.readFile(filePath);
-      const blob = new Blob([bytes], { type: 'application/pdf' });
-      if (doc.pdfBlobUrl) {
-        URL.revokeObjectURL(doc.pdfBlobUrl);
-      }
-      doc.pdfBlobUrl = URL.createObjectURL(blob);
-      doc.pdfBytes = bytes;
-      isFromPages = false;
-      doc.title =
-        filePath
-          .split('/')
-          .pop()
-          ?.replace(/\.pdf$/i, '') || t('viewer.document');
-      pdfFrame.src = doc.pdfBlobUrl;
-      currentPath = filePath;
-      setViewMode('viewer');
-      ctx.window?.stateChanged();
+      showPdf(await fs.readFile(filePath), baseName(filePath), filePath);
     } catch {
       ctx.dialog.alert(t('dialog.errorLoading', 'Could not read PDF file'));
     }

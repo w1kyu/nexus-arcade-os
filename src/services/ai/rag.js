@@ -188,10 +188,11 @@ export function createRagService({ store, getEmbedder, t }) {
         }
       }
 
+      const inFolder = `${folderPath.replace(/\/$/, '')}/`; // not "/Notes 2" for "/Notes"
       // The new chunks replace the previous ones of this folder.
       await store.update('rag_store', (saved) => ({
         chunks: [
-          ...(saved?.chunks ?? []).filter((/** @type {RagChunk} */ c) => !c.docPath.startsWith(folderPath)),
+          ...(saved?.chunks ?? []).filter((/** @type {RagChunk} */ c) => !c.docPath.startsWith(inFolder)),
           ...added,
         ],
         lastIndexedAt: Date.now(),

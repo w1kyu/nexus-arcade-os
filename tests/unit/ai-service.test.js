@@ -279,6 +279,10 @@ describe('RAG Knowledge & Text Chunking', () => {
     await b.indexFolder(fs, '/school');
     await a.indexFolder(fs, '/work');
     expect((await b.search('text')).map((r) => r.chunk.docPath)).toEqual(['/school/n.md', '/work/n.md']);
+    // A folder whose name starts with the same letters is another folder.
+    await a.indexFolder(fs, '/work 2');
+    await a.indexFolder(fs, '/work');
+    expect((await b.getStatus()).documentCount).toBe(3);
   });
 
   it('splits text into chunks with overlap', () => {

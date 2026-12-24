@@ -614,6 +614,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Pixel Art: Undo also brings back the speed of the animation, and a change of the speed is a step of its own.
 - Camera: after the camera is unplugged, the last picture goes away and a message says so. Before, the shutter button saved that picture again and again.
 - Present: a first slide that starts with `---` and a note is shown. Before, it was taken for front matter.
+- AI Assistant: indexing a folder no longer removes the documents of another folder whose name starts the same, such as "Notes 2" next to "Notes".
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

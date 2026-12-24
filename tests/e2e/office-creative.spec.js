@@ -137,6 +137,8 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     // Each channel to within a few steps: where two parts of a stroke meet, the browser may round it down by 1.
     const blue = [37, 99, 235, 255].map((v) => expect.closeTo(v, -1));
     await expect.poll(middle).toEqual([255, 255, 255, 255]);
+    // The window grows while it opens; a position from that moment is a few pixels off.
+    await win.evaluate((el) => Promise.allSettled(el.getAnimations().map((a) => a.finished)));
     const box = await canvas.boundingBox();
     await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2);
     await page.mouse.down();

@@ -375,6 +375,7 @@ export async function mount(hostElement, ctx, args = {}) {
       subtitleCues = [];
       if (loopA !== null) clearLoop();
     }
+    void savePosition();
     currentVideoIndex = index;
     const item = playlist[index];
     video.src = item.url;
@@ -414,9 +415,13 @@ export async function mount(hostElement, ctx, args = {}) {
   }
 
   let savedAt = 0;
-  async function savePositions() {
+  /** Stores the position of the current video only: another window may have stored others. */
+  async function savePosition() {
+    const id = playlist[currentVideoIndex]?.id;
+    const position = resumePositions[id];
+    if (position === undefined) return;
     try {
-      await ctx.storage.kv.set('positions', resumePositions);
+      await ctx.storage.kv.update('positions', (stored) => ({ ...stored, [id]: position }));
     } catch {
       /* storage optional */
     }
@@ -526,7 +531,7 @@ export async function mount(hostElement, ctx, args = {}) {
       // A reload does not unmount the app, so the position is stored while the video plays.
       if (Math.abs(cur - savedAt) >= 5) {
         savedAt = cur;
-        void savePositions();
+        void savePosition();
       }
     }
 
@@ -544,8 +549,8 @@ export async function mount(hostElement, ctx, args = {}) {
 
   video.addEventListener('ended', () => {
     // A finished video starts from the beginning the next time.
-    delete resumePositions[playlist[currentVideoIndex]?.id];
-    void savePositions();
+    if (playlist[currentVideoIndex]) resumePositions[playlist[currentVideoIndex].id] = 0;
+    void savePosition();
     if (currentVideoIndex + 1 < playlist.length) {
       playVideoIndex(currentVideoIndex + 1);
     }
@@ -683,7 +688,7 @@ export async function mount(hostElement, ctx, args = {}) {
     unmount() {
       if (active === own) active = null;
       video.pause();
-      savePositions();
+      savePosition();
       if (hideControlsTimer) clearTimeout(hideControlsTimer);
       for (const entry of playlist) if (entry.blob) URL.revokeObjectURL(entry.url);
     },

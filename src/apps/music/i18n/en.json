@@ -20,6 +20,7 @@
     "duration": "Duration",
     "newPlaylist": "Playlist name:",
     "addPlaylist": "New Playlist",
+    "addToPlaylist": "Add to playlist",
     "playAll": "Play All",
     "deletePlaylist": "Delete",
     "deletePlaylistConfirm": "Delete playlist \"{name}\"?",

@@ -20,6 +20,7 @@
     "duration": "Dauer",
     "newPlaylist": "Name der Wiedergabeliste:",
     "addPlaylist": "Neue Liste",
+    "addToPlaylist": "Zur Wiedergabeliste hinzufügen",
     "playAll": "Alle abspielen",
     "deletePlaylist": "Löschen",
     "deletePlaylistConfirm": "Wiedergabeliste \"{name}\" wirklich löschen?",

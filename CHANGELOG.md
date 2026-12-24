@@ -441,6 +441,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - PDF Tools: Add Images takes several images at once. Before, you had to open the dialog again for each image.
 - Files: a search typed right after you opened a folder shows its results as results. Before, on a slow computer, Files treated them as a folder: the status said "2 items" and Paste was on offer.
 - A short press of Mod+/ keeps the list of shortcuts open, also on a busy computer. Before, the list could close at once.
+- Music: a new playlist takes songs: the plus button of a song puts it into a playlist or takes it out again.
+  The built-in favorites can no longer be deleted.
+- Music, Photos, Video: playlists, favorites and the positions of videos that you change in another window
+  stay. Before, the last window that saved replaced them.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

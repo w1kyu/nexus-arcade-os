@@ -118,11 +118,8 @@ it('Paint: the keys from the tooltips work, and Undo keeps the active layer', as
   expect(active()).toBe(1);
 });
 
-it('Photos: Next follows the order of the gallery, and a PNG copy is a PNG file with its own name', async () => {
-  for (const name of ['c.png', 'a.png', 'b.png']) {
-    await system.vfs.writeFile(`${home}/Pictures/${name}`, new Blob(['x']), { createParents: true });
-  }
-  await system.vfs.writeFile(`${home}/Pictures/Edited_a.png`, 'keep');
+/** Every picture loads. */
+const stubImage = () =>
   vi.stubGlobal(
     'Image',
     class {
@@ -134,6 +131,13 @@ it('Photos: Next follows the order of the gallery, and a PNG copy is a PNG file 
       decode = async () => {};
     },
   );
+
+it('Photos: Next follows the order of the gallery, and a PNG copy is a PNG file with its own name', async () => {
+  for (const name of ['c.png', 'a.png', 'b.png']) {
+    await system.vfs.writeFile(`${home}/Pictures/${name}`, new Blob(['x']), { createParents: true });
+  }
+  await system.vfs.writeFile(`${home}/Pictures/Edited_a.png`, 'keep');
+  stubImage();
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => done(new Blob(['y'], { type })));
   await launch('nexus.photos');
   await find('.nx-photos-thumb-name', 'c.png');
@@ -150,6 +154,20 @@ it('Photos: Next follows the order of the gallery, and a PNG copy is a PNG file 
 
   (await find('.nx-photos-nav-next')).click();
   expect((await find('.nx-photos-viewer-topbar span')).textContent).toBe('b.png');
+});
+
+it('Photos keeps the favorites that another window added', async () => {
+  stubImage();
+  await system.vfs.writeFile(`${home}/Pictures/a.png`, new Blob(['x']), { createParents: true });
+  await launch('nexus.photos');
+  const star = async () => (await find('.nx-photos-thumb-card', 'a.png')).querySelector('.nx-photos-fav').click();
+  await find('.nx-photos-thumb-card', 'a.png');
+  const kv = system.kv('nexus.photos');
+  await kv.set('favorites', ['/other.png']);
+  await star();
+  await vi.waitFor(async () => expect(await kv.get('favorites')).toEqual(['/other.png', `${home}/Pictures/a.png`]));
+  await star();
+  await vi.waitFor(async () => expect(await kv.get('favorites')).toEqual(['/other.png']));
 });
 
 it('Pixel Art: Export saves a file, Undo restores the size, and New can be drawn on', async () => {
@@ -228,6 +246,39 @@ describe('Music', () => {
     expect(rows()).toHaveLength(1);
   });
 
+  it('keeps the playlists of another window, and puts a song into a playlist and out again', async () => {
+    await songs('Eins.mp3');
+    await launch('nexus.music');
+    const kv = system.kv('nexus.music');
+    const saved = () => kv.get('playlists');
+    const row = await find('.nx-music-row', 'Eins');
+    await kv.set('playlists', { favorites: ['/other.mp3'], party: ['/other.mp3'] }); // the other window
+    row.querySelector('button').click();
+    await vi.waitFor(async () => expect((await saved()).favorites).toHaveLength(2));
+    expect((await saved()).party).toEqual(['/other.mp3']);
+
+    const toggle = async () => {
+      (await find('.nx-music-row button[title="Add to playlist"]')).click();
+      (await find('[role=menuitemcheckbox]', 'Party')).click();
+    };
+    await toggle();
+    await vi.waitFor(async () => expect((await saved()).party).toHaveLength(2));
+    await toggle();
+    await vi.waitFor(async () => expect((await saved()).party).toEqual(['/other.mp3']));
+
+    dialog.prompt = async () => 'neu';
+    await kv.set('playlists', { ...(await saved()), third: ['/x.mp3'] });
+    (await find('.nx-music-nav-item', 'New Playlist')).click();
+    await vi.waitFor(async () => expect(await saved()).toMatchObject({ neu: [], third: ['/x.mp3'] }));
+  });
+
+  it('the built-in favorites cannot be deleted', async () => {
+    await launch('nexus.music');
+    (await find('.nx-music-nav-item', 'Favorites')).click();
+    await find('.nx-music button', 'Play All');
+    expect([...document.querySelectorAll('.nx-music button')].some((b) => b.textContent === 'Delete')).toBe(false);
+  });
+
   it('stops with a message when no song of the queue can be played', async () => {
     const { AudioEngine } = await import('../../src/apps/music/player.js');
     const onError = vi.fn();
@@ -303,6 +354,21 @@ describe('Video', () => {
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockReturnValue();
     (await find('.nx-video button[aria-label="Play or pause"]')).click();
     expect(click).toHaveBeenCalled();
+  });
+
+  it('keeps the positions that another window stored', async () => {
+    for (const name of ['a.webm', 'b.webm'])
+      await system.vfs.writeFile(`${home}/Videos/${name}`, new Blob(['x']), { createParents: true });
+    await launch('nexus.video');
+    const kv = system.kv('nexus.video');
+    const positions = () => kv.get('positions');
+    (await find('.nx-video-playlist-item', 'a.webm')).click();
+    await kv.set('positions', { other: 40 });
+    await shown(12);
+    await vi.waitFor(async () => expect(Object.values(await positions())).toEqual([40, 12]));
+    await shown(14); // not stored yet: the next video must not lose it
+    (await find('.nx-video-playlist-item', 'b.webm')).click();
+    await vi.waitFor(async () => expect(Object.values(await positions())).toEqual([40, 14]));
   });
 
   it('reads Latin-1 subtitles, shows cues at the same time, and forgets them for the next video', async () => {

@@ -424,12 +424,7 @@ export async function mount(container, ctx, args = {}) {
                 onclick: (e) => {
                   e.stopPropagation();
                   photo.isFavorite = !photo.isFavorite;
-                  if (photo.isFavorite) {
-                    if (!favoriteIds.includes(photo.id)) favoriteIds.push(photo.id);
-                  } else {
-                    favoriteIds = favoriteIds.filter((id) => id !== photo.id);
-                  }
-                  saveFavorites();
+                  void saveFavorite(photo);
                   renderGallery();
                 },
               },
@@ -445,9 +440,15 @@ export async function mount(container, ctx, args = {}) {
     );
   }
 
-  async function saveFavorites() {
+  /** @param {PhotoItem} photo */
+  async function saveFavorite({ id, isFavorite }) {
+    const change = (/** @type {unknown} */ stored) => {
+      const others = (Array.isArray(stored) ? stored : []).filter((other) => other !== id);
+      return isFavorite ? [...others, id] : others;
+    };
+    favoriteIds = change(favoriteIds);
     try {
-      await ctx.storage.kv.set('favorites', favoriteIds);
+      favoriteIds = await ctx.storage.kv.update('favorites', change); // another window may have changed it
     } catch {
       /* ignore */
     }

@@ -2,6 +2,7 @@
 import { emptyState } from '../../ui/components.js';
 import { h, icon, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
+import { openMenu } from '../../ui/menu.js';
 import { parseAudioMetadata, parseLrcLyrics } from './metadata.js';
 import { EQ_PRESETS, getSharedAudioEngine } from './player.js';
 import './styles.css';
@@ -379,8 +380,7 @@ export async function mount(hostElement, ctx, args = {}) {
               ctx.i18n.t('music.playlistName'),
             );
             if (name && !playlists[name]) {
-              playlists[name] = [];
-              await savePlaylists();
+              await changePlaylists((all) => (all[name] ??= []));
               renderPlaylistsList();
             }
           },
@@ -391,13 +391,53 @@ export async function mount(hostElement, ctx, args = {}) {
     );
   }
 
-  async function savePlaylists() {
+  /** @param {(all: Record<string, string[]>) => void} change  the one change: another window may have made others */
+  async function changePlaylists(change) {
+    const apply = (/** @type {Record<string, string[]> | undefined} */ stored) => {
+      const all = { favorites: [], ...stored };
+      change(all);
+      return all;
+    };
     try {
-      await ctx.storage.kv.set('playlists', playlists);
+      playlists = await ctx.storage.kv.update('playlists', apply);
     } catch {
-      /* ignore storage failure */
+      playlists = apply(playlists); // no storage: the change is kept while the window is open
     }
   }
+
+  /** Puts a song into a playlist, or takes it out. @param {string} playlistId @param {string} trackId */
+  async function toggleInPlaylist(playlistId, trackId) {
+    const add = !playlists[playlistId]?.includes(trackId);
+    await changePlaylists((all) => {
+      if (!all[playlistId]) return; // deleted in another window
+      all[playlistId] = all[playlistId].filter((id) => id !== trackId);
+      if (add) all[playlistId].push(trackId);
+    });
+    renderContent();
+  }
+
+  /** @param {import('./player').Track} track */
+  const playlistButton = (track) =>
+    h(
+      'button',
+      {
+        class: 'nx-btn is-ghost',
+        type: 'button',
+        title: t('music.addToPlaylist'),
+        onclick: (/** @type {MouseEvent} */ e) => {
+          e.stopPropagation();
+          openMenu(
+            Object.keys(playlists).map((id) => ({
+              label: playlistName(id),
+              checked: playlists[id].includes(track.id),
+              run: () => void toggleInPlaylist(id, track.id),
+            })),
+            { anchor: /** @type {Element} */ (e.currentTarget), label: t('music.playlists') },
+          );
+        },
+      },
+      icon('plus', { size: 16 }),
+    );
 
   /** Adds a file of the VFS to the library, if it is not there. @param {string} path */
   async function addTrack(path) {
@@ -619,13 +659,7 @@ export async function mount(hostElement, ctx, args = {}) {
                   title: ctx.i18n.t('music.favorite'),
                   onclick: (e) => {
                     e.stopPropagation();
-                    const favs = playlists.favorites || [];
-                    const found = favs.indexOf(track.id);
-                    if (found >= 0) favs.splice(found, 1);
-                    else favs.push(track.id);
-                    playlists.favorites = favs;
-                    savePlaylists();
-                    renderContent();
+                    void toggleInPlaylist('favorites', track.id);
                   },
                 },
                 icon(playlists.favorites?.includes(track.id) ? 'star' : 'star', {
@@ -633,6 +667,7 @@ export async function mount(hostElement, ctx, args = {}) {
                   style: playlists.favorites?.includes(track.id) ? 'color: #eab308;' : 'opacity: 0.4;',
                 }),
               ),
+              playlistButton(track),
             ),
           );
           return tr;
@@ -747,8 +782,8 @@ export async function mount(hostElement, ctx, args = {}) {
         style: 'margin-left: 8px;',
         onclick: async () => {
           if (await ctx.dialog.confirm(ctx.i18n.t('music.deletePlaylistConfirm', { name: activePlaylistId }))) {
-            delete playlists[activePlaylistId];
-            await savePlaylists();
+            const id = activePlaylistId;
+            await changePlaylists((all) => delete all[id]);
             activeView = 'songs';
             renderSidebar();
             renderContent();
@@ -759,7 +794,8 @@ export async function mount(hostElement, ctx, args = {}) {
       h('span', { text: t('music.deletePlaylist', 'Delete') }),
     );
 
-    const controlsRow = h('div', { style: 'display: flex; align-items: center;' }, playAllBtn, deletePlBtn);
+    const controlsRow = h('div', { style: 'display: flex; align-items: center;' }, playAllBtn);
+    if (activePlaylistId !== 'favorites') controlsRow.append(deletePlBtn); // the star needs it
 
     const table = h(
       'table',
@@ -774,6 +810,7 @@ export async function mount(hostElement, ctx, args = {}) {
           h('th', { text: t('music.title', 'Title') }),
           h('th', { text: t('music.artist', 'Artist') }),
           h('th', { style: 'width: 80px;', text: t('music.duration', 'Duration') }),
+          h('th', { style: 'width: 40px;' }),
         ),
       ),
       h(
@@ -790,6 +827,7 @@ export async function mount(hostElement, ctx, args = {}) {
             h('td', { style: 'font-weight: 600;', text: track.title }),
             h('td', { text: shown(track.artist) }),
             durationCell(track),
+            h('td', {}, playlistButton(track)),
           ),
         ),
       ),

@@ -51,6 +51,8 @@ describe('diff engine', () => {
     expect(patch).toContain('+++ b/test.txt');
     expect(patch).toContain('-two');
     expect(patch).toContain('+three');
+    // Without the tab, `patch` takes "my" for the name.
+    expect(createUnifiedPatch('my notes.txt', 'a', 'b')).toContain('--- a/my notes.txt\t\n+++ b/my notes.txt\t\n');
   });
 
   it('writes the end of the file into the patch as git does', () => {
@@ -59,6 +61,18 @@ describe('diff engine', () => {
     expect(body('a\nb\n', 'a\nc\n')).toBe('@@ -1,2 +1,2 @@\n a\n-b\n+c\n');
     expect(body('a', 'a\n')).toBe('@@ -1,1 +1,1 @@\n-a\n\\ No newline at end of file\n+a\n');
     expect(body('', 'a\n')).toBe('@@ -0,0 +1,1 @@\n+a\n');
+  });
+
+  it('does not count another line end as a change of the line, but says so', () => {
+    const viewer = createDiffViewer({ oldText: 'a\nb\nc\n', newText: 'a\r\nB\r\nc\r\n' });
+    const stats = () => viewer.root.querySelector('.nx-diff-stats')?.textContent;
+    expect(stats()).toBe('+1 -1Line ends differ');
+    viewer.setValues('a\nb\n', 'a\rb\r'); // old Mac files
+    expect(stats()).toBe('+0 -0Line ends differ');
+    viewer.setValues('a\nb', 'a\nb\nc');
+    expect(stats()).toBe('+1 -0');
+    viewer.setValues('a\r\nb', 'a\r\nb\r\n'); // the last line has no end
+    expect(stats()).toBe('+1 -0');
   });
 
   it('renders diff viewer component', () => {

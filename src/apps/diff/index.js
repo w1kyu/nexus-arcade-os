@@ -60,14 +60,21 @@ export async function mount(container, ctx, args = {}) {
 
   // Diff Viewer Body
   const body = h('div', { class: 'nx-diff-body' });
-  const diffViewer = createDiffViewer({ oldText, newText, locale: ctx.i18n.locale });
+  const name = (/** @type {HTMLInputElement} */ input) => input.value.split('/').pop() || undefined;
+  const diffViewer = createDiffViewer({
+    oldText,
+    newText,
+    oldTitle: name(inputA),
+    newTitle: name(inputB),
+    locale: ctx.i18n.locale,
+  });
   body.append(diffViewer.root);
 
   root.append(bar, body);
   container.append(root);
 
   function show() {
-    diffViewer.setValues(oldText, newText);
+    diffViewer.setValues(oldText, newText, name(inputA), name(inputB));
     ctx.window?.stateChanged();
   }
 
@@ -174,12 +181,13 @@ export const terminal = {
       const textA = await fs.readFile(resolvePath(args[0], io.cwd, fs.home), { as: 'text' });
       const textB = await fs.readFile(resolvePath(args[1], io.cwd, fs.home), { as: 'text' });
       const { diffLines } = await import('../../ui/diff.js');
-      const { diff } = diffLines(textA, textB);
+      const { diff, endsDiffer } = diffLines(textA, textB);
       for (const item of diff) {
         if (item.type === 'delete') io.out(`\x1b[31m-${item.aItem}\x1b[0m\n`);
         else if (item.type === 'insert') io.out(`\x1b[32m+${item.bItem}\x1b[0m\n`);
         else io.out(` ${item.aItem}\n`);
       }
+      if (endsDiffer) io.out('\\ Line ends differ\n');
       return 0;
     } catch (err) {
       io.err(`diff: ${String(err.message || err)}\n`);

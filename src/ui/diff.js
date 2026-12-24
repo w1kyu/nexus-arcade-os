@@ -15,6 +15,7 @@ const TEXTS = {
     case: 'Ignore Case',
     patchTitle: 'Export .patch unified diff',
     patch: 'Export Patch',
+    ends: 'Line ends differ',
   },
   de: {
     previous: 'Vorherige Änderung',
@@ -28,6 +29,7 @@ const TEXTS = {
     case: 'Ohne Groß/Klein',
     patchTitle: 'Als .patch-Datei exportieren',
     patch: 'Patch exportieren',
+    ends: 'Zeilenenden sind verschieden',
   },
 };
 
@@ -141,14 +143,14 @@ export function diffWords(a, b) {
 }
 
 /**
- * Line-level diff with options.
+ * Line-level diff with options. A different line end (LF, CRLF, CR) is no change of the line: `endsDiffer` tells it.
  * @param {string} textA
  * @param {string} textB
  * @param {{ ignoreWhitespace?: boolean, ignoreCase?: boolean }} [options]
  */
 export function diffLines(textA, textB, options = {}) {
-  const linesA = textA.split('\n');
-  const linesB = textB.split('\n');
+  const linesA = textA.split(/\r\n?|\n/);
+  const linesB = textB.split(/\r\n?|\n/);
 
   const normalize = (/** @type {string} */ s) => {
     let res = s;
@@ -167,7 +169,13 @@ export function diffLines(textA, textB, options = {}) {
     else if (item.type === 'delete') deleted++;
   }
 
-  return { diff, linesA, linesB, added, deleted };
+  const [endsA, endsB] = [textA, textB].map((text) => text.match(/\r\n?|\n/g) ?? []);
+  const endsDiffer = diff.some(({ type, aIndex = 0, bIndex = 0 }) => {
+    const [a, b] = [endsA[aIndex], endsB[bIndex]];
+    return type === 'equal' && a && b && a !== b; // the last line may have no end
+  });
+
+  return { diff, linesA, linesB, added, deleted, endsDiffer };
 }
 
 /**
@@ -183,7 +191,9 @@ export function createUnifiedPatch(filename, oldText, newText, oldHeader = 'a/',
   const lines = (/** @type {string} */ text) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
   const [linesA, linesB] = [lines(oldText), lines(newText)];
   const range = (/** @type {string[]} */ { length }) => `${length && 1},${length}`;
-  let patch = `--- ${oldHeader}${filename}\n+++ ${newHeader}${filename}\n`;
+  // As git does: without the tab, `patch` ends a name at the first space.
+  const name = (/** @type {string} */ path) => (path.includes(' ') ? `${path}\t` : path);
+  let patch = `--- ${name(oldHeader + filename)}\n+++ ${name(newHeader + filename)}\n`;
   patch += `@@ -${range(linesA)} +${range(linesB)} @@\n`;
   for (const { type, aItem, bItem } of diffArrays(linesA, linesB)) {
     const line = String(aItem ?? bItem);
@@ -230,6 +240,8 @@ export function createDiffViewer(opts = {}) {
   const text = opts.locale === 'de' ? TEXTS.de : TEXTS.en;
   let oldText = opts.oldText || '';
   let newText = opts.newText || '';
+  let oldTitle = opts.oldTitle || 'file.txt';
+  let newTitle = opts.newTitle || 'file.txt';
   let mode = opts.mode || 'split';
   let ignoreWhitespace = false;
   let ignoreCase = false;
@@ -290,8 +302,9 @@ export function createDiffViewer(opts = {}) {
     icon('download', { size: 14 }),
     text.patch,
   );
+  const exportPatch = () => createUnifiedPatch('', oldText, newText, `a/${oldTitle}`, `b/${newTitle}`);
   patchBtn.addEventListener('click', () => {
-    const patch = createUnifiedPatch('file.txt', oldText, newText);
+    const patch = exportPatch();
     const blob = new Blob([patch], { type: 'text/x-diff;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -310,9 +323,10 @@ export function createDiffViewer(opts = {}) {
 
   function render() {
     container.replaceChildren();
-    const { diff, added, deleted } = diffLines(oldText, newText, { ignoreWhitespace, ignoreCase });
+    const { diff, added, deleted, endsDiffer } = diffLines(oldText, newText, { ignoreWhitespace, ignoreCase });
 
     statsEl.innerHTML = `<span class="nx-diff-stat-add">+${added}</span> <span class="nx-diff-stat-del">-${deleted}</span>`;
+    if (endsDiffer) statsEl.append(h('span', {}, text.ends));
 
     changeIndices = [];
     currentChangeIndex = -1;
@@ -516,13 +530,14 @@ export function createDiffViewer(opts = {}) {
 
   return {
     root,
-    setValues(/** @type {string} */ nextOld, /** @type {string} */ nextNew) {
+    /** The titles name the files in the patch. @param {string} nextOld @param {string} nextNew @param {string} [nextOldTitle] @param {string} [nextNewTitle] */
+    setValues(nextOld, nextNew, nextOldTitle = oldTitle, nextNewTitle = newTitle) {
       oldText = nextOld;
       newText = nextNew;
+      oldTitle = nextOldTitle;
+      newTitle = nextNewTitle;
       render();
     },
-    exportPatch() {
-      return createUnifiedPatch('file.txt', oldText, newText);
-    },
+    exportPatch,
   };
 }

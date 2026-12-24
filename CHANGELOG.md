@@ -482,6 +482,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Bookmarks, Exam Planner, Grade Tracker, Timetable, Habits and Budget: a reload keeps the text in an open
   form, and the form opens again. Before, the text was lost.
 - Edit keeps the byte order mark and the line end of every line that you did not change. Before, a save removed the mark and gave all lines the same end, so the file changed in places nobody edited.
+- Diff: two texts that differ only in their line ends (Windows and Unix) no longer show every line as changed; a note says that the line ends differ. The exported patch names the two files. Before, it always said `file.txt`.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

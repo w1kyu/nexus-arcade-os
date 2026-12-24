@@ -574,6 +574,17 @@ describe('Diff Viewer', () => {
     right.dispatchEvent(new Event('change'));
     await vi.waitFor(() => expect(notify).toHaveBeenCalledWith({ title: expect.stringContaining('gone.txt') }));
   });
+
+  it('names the two files in the exported patch', async () => {
+    await system.vfs.writeFile(`${dir}/a.txt`, 'one');
+    await system.vfs.writeFile(`${dir}/b.txt`, 'two');
+    const { host } = await open('nexus.diff', { fileA: `${dir}/a.txt`, fileB: `${dir}/b.txt` });
+    await vi.waitFor(() => expect(host.textContent).toMatch(/one[^]*two/));
+    const patches = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => (patches.push(blob), 'blob:patch'));
+    button(host, 'Export Patch').click();
+    expect(await patches[0].text()).toMatch(/^--- a\/a\.txt\n\+\+\+ b\/b\.txt\n/);
+  });
 });
 
 describe('Paint', () => {

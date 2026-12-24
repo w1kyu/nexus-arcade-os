@@ -251,6 +251,39 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await expect(text.locator('ol').last()).toHaveAttribute('start', '2');
     });
 
+    test('a list keeps the caret and leaves no broken paragraphs', async ({ page }) => {
+      const { text, put, button, type } = await openWrite(page);
+      const html = () => text.evaluate((el) => el.innerHTML.replace(/<br>/g, ''));
+      await type('abc');
+      await button('Bullet List').click();
+      await type('X');
+      await page.keyboard.press('Enter');
+      await type('two');
+      expect(await html()).toBe('<ul><li>abcX</li><li>two</li></ul>');
+      await put('<p>abc</p>');
+      await page.keyboard.press('Enter');
+      await button('Bullet List').click();
+      await type('one');
+      expect(await html()).toBe('<p>abc</p><ul><li>one</li></ul>');
+      await put('<ul><li>one</li><li>two</li></ul>', 'li');
+      await pressMod(page, 'a');
+      await button('Bullet List').click();
+      expect(await html()).toBe('<p>one</p><p>two</p>');
+      await put('<ul><li>one</li></ul>', 'li');
+      await button('Bullet List').click();
+      await button('Heading').selectOption('h1');
+      await expect(text.locator('h1')).toHaveText('one');
+      expect(await text.locator('h1 *').count()).toBe(0); // Safari: a <span> with the size of normal text
+    });
+
+    test('a list button works before the first click into the page', async ({ page }) => {
+      await startNexus(page);
+      await page.keyboard.press('Escape');
+      const win = await openAppFromPalette(page, 'Nexus Write', 'nexus.write');
+      await win.getByTitle('Bullet List', { exact: true }).click();
+      await expect(win.locator('.nx-write-page ul')).toHaveCount(1);
+    });
+
     test('the text stands out from the page', async ({ page }) => {
       const { text } = await openWrite(page);
       const difference = await text.evaluate((el) => {

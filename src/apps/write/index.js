@@ -992,12 +992,87 @@ export async function mount(container, ctx, args) {
     }
   });
 
+  /** The pieces of text on the page. A list command makes new ones, in the same order. */
+  function texts() {
+    const walker = document.createTreeWalker(pageEl, NodeFilter.SHOW_TEXT);
+    const found = [];
+    while (walker.nextNode()) if (walker.currentNode.textContent?.trim()) found.push(walker.currentNode);
+    return found;
+  }
+
   // Helper command runner
-  function exec(command, value = null) {
+  function exec(command, value = '') {
+    const selection = /** @type {Selection} */ (window.getSelection());
+    if (!pageEl.contains(selection.focusNode)) pageEl.focus(); // nobody has clicked into the page yet
     saveHistoryState();
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+    const [anchorText, focusText] = [anchorNode, focusNode].map((node) => texts().indexOf(node));
+    const before = new Set(pageEl.childNodes);
     document.execCommand(command, false, value);
     pageEl.focus();
+    // Safari writes the size of normal text into what it moves: a heading made of it would stay small.
+    const sized = /** @type {NodeListOf<HTMLElement>} */ (pageEl.querySelectorAll('[style*="--text-md"]'));
+    for (const el of sized) {
+      el.style.fontSize = '';
+      if (!el.getAttribute('style')) el.removeAttribute('style');
+      if (el.localName === 'span' && !el.attributes.length) el.replaceWith(...el.childNodes);
+    }
+    const isList = /List$/.test(command);
+    if (isList) tidyLists(before);
+    if (isList || sized.length) {
+      pageEl.normalize();
+      // Chrome puts the caret at the start of the item.
+      const [anchor, focus] = [texts()[anchorText], texts()[focusText]];
+      if (anchor && focus) selection.setBaseAndExtent(anchor, anchorOffset, focus, focusOffset);
+    }
     onContentChange();
+  }
+
+  /**
+   * Chrome and Safari put a list into the paragraph it was made from, which no HTML file can hold: it would come
+   * back with empty lines. All browsers leave loose text when they take a list away: it becomes paragraphs again.
+   * @param {Set<Node>} before the children of the page before the command
+   */
+  function tidyLists(before) {
+    const selection = /** @type {Selection} */ (window.getSelection());
+    const caret = selection.focusNode?.childNodes[selection.focusOffset]; // an empty line: a <br> or an item
+    const wrap = (/** @type {Node[]} */ nodes, /** @type {Element} */ paragraph, /** @type {boolean} */ isLines) => {
+      /** @type {Element | null} */
+      let line = null;
+      for (const node of nodes) {
+        const isBreak = isLines && node.nodeName === 'BR';
+        if (node instanceof Element && node.matches(BLOCK_TAGS)) line = null;
+        else if (isBreak && line) {
+          line = null;
+          node.parentNode?.removeChild(node);
+        } else if (line || node.nodeName === 'BR' || node.textContent?.trim()) {
+          if (!line) {
+            line = /** @type {Element} */ (paragraph.cloneNode(false));
+            node.parentNode?.insertBefore(line, node);
+          }
+          line.append(node);
+          if (isBreak) line = null;
+        }
+      }
+    };
+    for (const paragraph of pageEl.querySelectorAll('p:has(> ul, > ol)')) {
+      const nodes = [...paragraph.childNodes];
+      const style = paragraph.getAttribute('style');
+      if (style)
+        for (const list of paragraph.querySelectorAll(':scope > ul, :scope > ol')) list.setAttribute('style', style);
+      paragraph.replaceWith(...nodes);
+      wrap(nodes, paragraph, false);
+    }
+    wrap(
+      [...pageEl.childNodes].filter((node) => !before.has(node)),
+      h('p'),
+      true,
+    );
+    // Moving the nodes took the caret out of an empty line.
+    if (!caret?.isConnected || caret.textContent) return;
+    if (caret.nodeName === 'BR')
+      selection.collapse(caret.parentNode, Array.prototype.indexOf.call(caret.parentNode?.childNodes, caret));
+    else selection.collapse(caret, 0);
   }
 
   // ─── Outline Implementation ─────────────────────────────────────────────

@@ -242,6 +242,7 @@ it.each([
     shared,
     (app) => app.host.querySelector('.nx-edit-host')?.shadowRoot?.querySelector('.cm-content')?.textContent,
   ],
+  ['nexus.chat', { newChat: true }, count('conversations')],
 ])('%s: a reload while it still starts does not repeat what it was launched for', async (appId, args, look) => {
   /** What there is to see after a start with these arguments. */
   const start = async (launchArgs) => {

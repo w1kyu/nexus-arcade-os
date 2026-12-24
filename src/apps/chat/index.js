@@ -103,8 +103,8 @@ export async function mount(container, ctx, args) {
   async function init() {
     await loadConversations();
 
-    // Check if newChat was requested in args
-    if (args?.newChat || conversations.length === 0) {
+    // "New chat", but not again after a reload
+    if ((args?.newChat && args.restoredState === undefined) || conversations.length === 0) {
       await createNewConversation();
     } else {
       await selectConversation(conversations[0].id);

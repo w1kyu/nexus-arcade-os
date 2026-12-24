@@ -575,6 +575,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - When a part of Nexus cannot be loaded, for example after a new release in a browser without offline storage, a message offers a reload. Before, the app only said that it stopped working.
 - Screen Recorder and Camera: the browser asks before a reload, also the one of an update, ends a running recording. Before, the recording was lost.
 - A page reload while an app is still starting no longer repeats what the app was opened for. Before, Calendar opened the event of a reminder again, "New event", "New snippet" and shared text could be added twice, and forms opened again.
+- AI Chat: a window opened with "New chat" no longer makes one more empty chat at each reload.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -87,17 +87,18 @@ describe('tasks', () => {
   it('done and tracked time keep what a window saves meanwhile', async () => {
     const tasks = await records('nexus.tasks', 'tasks');
     const example = { ...(await tasks.all())[0], recurrence: null, dueDate: inDays(2), dueTime: '10:00' };
-    await tasks.put({ ...example, id: 'aa', title: 'Old', reminderMinutesBefore: 0, schedulerJobId: 'none' });
+    await tasks.put({ ...example, id: 'task-1', title: 'Old', reminderMinutesBefore: 0, schedulerJobId: 'none' });
+    // Not "aa": the example tasks have random hex ids, and `done` takes the start of an id.
     const { cancel } = system.scheduler;
     vi.spyOn(system.scheduler, 'cancel').mockImplementation(async (/** @type {any[]} */ ...args) => {
-      await tasks.update('aa', { title: 'New' });
+      await tasks.update('task-1', { title: 'New' });
       return cancel(...args);
     });
-    const track = () => system.commands.execute('tasks.track', { taskId: 'aa', minutes: 5 });
+    const track = () => system.commands.execute('tasks.track', { taskId: 'task-1', minutes: 5 });
     await Promise.all([track(), track()]);
-    expect(await tasks.get('aa')).toMatchObject({ trackedMinutes: (example.trackedMinutes ?? 0) + 10 });
-    expect((await run('nexus.tasks', 'tasks', 'done', 'aa')).status).toBe(0);
-    expect(await tasks.get('aa')).toMatchObject({ title: 'New', completed: true });
+    expect(await tasks.get('task-1')).toMatchObject({ trackedMinutes: (example.trackedMinutes ?? 0) + 10 });
+    expect((await run('nexus.tasks', 'tasks', 'done', 'task-1')).status).toBe(0);
+    expect(await tasks.get('task-1')).toMatchObject({ title: 'New', completed: true });
   });
 
   it('add uses the @project, and says so when there is none with this name', async () => {

@@ -384,8 +384,8 @@ describe('Recorder, Screen Recorder, Camera and Video', () => {
         pause() {}
         resume() {}
         stop() {
-          /** @type {any} */ (this).ondataavailable({ data: new Blob(['clip']) });
-          void (/** @type {any} */ (this).onstop());
+          /** @type {any} */ (this).ondataavailable?.({ data: new Blob(['clip']) });
+          void (/** @type {any} */ (this).onstop?.());
         }
       },
     );

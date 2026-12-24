@@ -203,6 +203,14 @@ test('Synth: sliders stay in their module and key names are readable', async ({ 
   expect(await contrast(win.locator('.nx-synth-key-white').first())).toBeGreaterThan(4.5);
 });
 
+test('Profile: a small window does not scroll sideways', async ({ page }) => {
+  await start(page);
+  const win = await open(page, 'profile');
+  await shrink(page, win);
+  await noSidewaysScroll(win.locator('.nx-window-body'));
+  await noSidewaysScroll(win.locator('.nx-profile-app'));
+});
+
 test('Checkers and Connect Four: the whole board is in the window, with its right shape', async ({ page }) => {
   await start(page);
   for (const [folder, board, shape] of /** @type {[string, string, number][]} */ ([

@@ -413,8 +413,8 @@ export interface Collection<T extends { id: string }> {
   put(item: T): Promise<T>;
   /** Adds an item, generating an id if it has none. */
   create(data: Omit<T, 'id'> & { id?: string }): Promise<T>;
-  /** Merges a patch into an existing item atomically. */
-  update(id: string, patch: Partial<T>): Promise<T>;
+  /** Merges a patch into an existing item atomically. A function gets the stored item and returns the patch. */
+  update(id: string, patch: Partial<T> | ((current: T) => Partial<T>)): Promise<T>;
   delete(id: string): Promise<void>;
   clear(): Promise<void>;
   /** Also fires for changes made in other tabs (`remote: true`). */

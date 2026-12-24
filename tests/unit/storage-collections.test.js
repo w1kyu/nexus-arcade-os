@@ -33,6 +33,10 @@ describe('collections', () => {
     expect(created).toEqual({ id: 'id1', title: 'Hello', tags: ['a'], updated: 1 });
     expect(await notes.get('id1')).toEqual(created);
     expect(await notes.update('id1', { title: 'Hi', id: 'ignored' })).toMatchObject({ id: 'id1', title: 'Hi' });
+    expect(await notes.update('id1', (n) => ({ tags: [...n.tags, 'b'] }))).toMatchObject({
+      title: 'Hi',
+      tags: ['a', 'b'],
+    });
     await notes.put({ id: 'x', title: 'X', tags: ['a', 'b'], updated: 0 });
     expect(await notes.count()).toBe(2);
     await notes.delete('id1');

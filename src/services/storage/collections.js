@@ -108,12 +108,15 @@ export function createCollection({ db, scope, name, bus, validate, newId = () =>
       announce('put', item.id);
       return item;
     },
-    /** Merges `patch` into an existing item atomically. Returns the updated item. */
-    async update(/** @type {string} */ id, /** @type {Record<string, any>} */ patch) {
+    /** Merges `patch`, or what `patch(current)` returns, into an existing item atomically. Returns the updated item. */
+    async update(
+      /** @type {string} */ id,
+      /** @type {Record<string, any> | ((current: any) => Record<string, any>)} */ patch,
+    ) {
       const updated = await db.transaction(store, 'readwrite', async (tx) => {
         const current = await tx.get(store, id);
         if (current === undefined) throw new Error(`No item "${id}" in ${name}`);
-        const next = { ...current, ...patch, id };
+        const next = { ...current, ...(typeof patch === 'function' ? patch(current) : patch), id };
         check(next);
         await tx.put(store, next);
         return next;

@@ -130,7 +130,7 @@ export async function mount(container, ctx, args) {
 
 ## 4. `ctx` Capabilities Summary
 
-- **`ctx.storage`**: `ctx.storage.kv` (key-value store; `update(key, change)` changes a value without losing what another tab writes) and `ctx.storage.collection(name)` (`get`, `all`, `query`, `count`, `put`, `create`, `update`, `delete`, `clear`, `onChange`).
+- **`ctx.storage`**: `ctx.storage.kv` (key-value store; `update(key, change)` changes a value without losing what another tab writes) and `ctx.storage.collection(name)` (`get`, `all`, `query`, `count`, `put`, `create`, `update(id, patch)` (`patch` may be a function of the stored item), `delete`, `clear`, `onChange`).
 - **`ctx.fs`**: Full profile VFS (`readText`, `readFile`, `writeFile`, `mkdir`, `list`, `stat`, `trash`, `rename`, `move`, `copy`, `watch`, `importFiles`, `download`, `downloadBlob`, `zipFolder`, `recent`).
 - **`ctx.settings`**: `get(key)`, `set(key, val)`, `reset(key?)`, `onChange(key, fn)`, `system(key)`.
 - **`ctx.window`**: `setTitle`, `setBadge`, `setProgress`, `minimize`, `maximize`, `restore`, `close`, `focus`, `resize`, `setFullscreen`, `onResize`, `stateChanged()`, `setMenu(menus)`.

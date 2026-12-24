@@ -180,7 +180,9 @@ export function computeStats(input) {
   const characters = plainText.length;
   const charactersWithoutSpaces = plainText.replace(/\s/g, '').length;
 
-  const words = plainText.length === 0 ? 0 : plainText.split(/\s+/).filter(Boolean).length;
+  // textContent has nothing between two paragraphs: their last and first word would be one.
+  const isPage = typeof input !== 'string';
+  const words = (isPage ? htmlToText(input) : plainText).split(/\s+/).filter(Boolean).length;
 
   let paragraphs = 0;
   if (typeof input === 'string' && typeof DOMParser !== 'undefined') {

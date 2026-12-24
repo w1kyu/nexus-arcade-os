@@ -62,6 +62,11 @@ describe('Nexus Write Model', () => {
       expect(stats.readingTimeMinutes).toBe(1);
     });
 
+    it('counts the last and the first word of two paragraphs as two', () => {
+      const page = new DOMParser().parseFromString('<h1>One</h1><p>two</p><p>three</p>', 'text/html').body;
+      expect(computeStats(page).words).toBe(3);
+    });
+
     it('handles empty document stats', () => {
       const stats = computeStats('<p><br></p>');
       expect(stats.words).toBe(0);

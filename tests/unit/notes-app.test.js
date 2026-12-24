@@ -437,6 +437,24 @@ describe('Notes', () => {
     await vi.waitFor(() => expect(srcs()).toEqual([blob, blob, null, null]));
   });
 
+  it('the preview shows a picture again after it was edited, inside and outside the folder of the notes', async () => {
+    const files = ['Documents/outside.png', 'Documents/Notes/in.png'].map((name) => `${ctx.fs.home}/${name}`);
+    const draw = async (/** @type {string} */ text) => {
+      for (const file of files) await system.vfs.writeFile(file, new Blob([text], { type: 'image/png' }));
+    };
+    const sizes = new Map(); // of the pictures behind the addresses
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      sizes.set(`blob:${sizes.size}`, /** @type {Blob} */ (blob).size);
+      return `blob:${sizes.size - 1}`;
+    });
+    await draw('1');
+    type('\n\n![A](../outside.png) ![B](in.png)');
+    const shown = () => [...host.querySelectorAll('.nx-markdown img')].map((img) => sizes.get(img.getAttribute('src')));
+    await vi.waitFor(() => expect(shown()).toEqual([1, 1]));
+    await draw('22');
+    await vi.waitFor(() => expect(shown()).toEqual([2, 2]));
+  });
+
   it('exports a note with its pictures', async () => {
     await system.vfs.writeFile(`${ctx.fs.home}/Documents/Notes/pic one.png`, new Blob(['png'], { type: 'image/png' }));
     type('\n\n![A](./pic%20one.png) ![B](https://example.com/b.png) ![C](Plan.md)');
@@ -470,6 +488,13 @@ describe('Notes', () => {
     click('Print / Save as PDF');
     await vi.waitFor(() => expect(print).toHaveBeenCalled());
     expect(paper).toBe('first second');
+    click('Split');
+    click('Edit');
+    type(' third');
+    const key = new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true });
+    host.querySelector('.nx-notes-editor-pane')?.dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(true); // or the browser prints the desktop
+    await vi.waitFor(() => expect(paper).toBe('first second third'));
     expect(document.querySelector('.nx-notes-print')).toBeNull();
   });
 });

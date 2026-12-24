@@ -615,6 +615,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Camera: after the camera is unplugged, the last picture goes away and a message says so. Before, the shutter button saved that picture again and again.
 - Present: a first slide that starts with `---` and a note is shown. Before, it was taken for front matter.
 - AI Assistant: indexing a folder no longer removes the documents of another folder whose name starts the same, such as "Notes 2" next to "Notes".
+- Notes: Ctrl+P prints the note also when only the editor shows. Before, it printed the desktop.
+- Notes: the preview shows a picture again as soon as another app has changed it. Before, it kept the old picture.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

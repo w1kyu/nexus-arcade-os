@@ -4,7 +4,7 @@
 // per-note AES-GCM encryption + auto-lock, nested folders, search/filter/sort, and import/export.
 import { formatLocalDate } from '../../ui/dates.js';
 import { readAnyText } from '../../ui/document.js';
-import { button, escapeHtml, h, icon, iconButton, replace, replaceLong } from '../../ui/dom.js';
+import { button, escapeHtml, h, icon, iconButton, released, replace, replaceLong } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { embedImages, findPicture, picturePaths, renderMarkdown, renderMarkdownInto } from '../../ui/markdown.js';
@@ -474,6 +474,11 @@ export async function mount(container, ctx, args = {}) {
     paper.replaceChildren(copy);
     document.body.append(paper);
   };
+  async function printNote() {
+    await renderPreview(true);
+    await Promise.all([...previewPaneEl.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
+    window.print();
+  }
   window.addEventListener('beforeprint', fillPaper, { signal: ctx.signal });
   window.addEventListener('afterprint', () => paper.remove(), { signal: ctx.signal });
   ctx.signal.addEventListener('abort', () => paper.remove());
@@ -1940,11 +1945,7 @@ export async function mount(container, ctx, args = {}) {
           label: t('exportPrint'),
           icon: 'file',
           disabled: !active || active.locked,
-          run: async () => {
-            await renderPreview(true);
-            await Promise.all([...previewPaneEl.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
-            window.print();
-          },
+          run: printNote,
         },
         'separator',
         {
@@ -1988,6 +1989,8 @@ export async function mount(container, ctx, args = {}) {
     },
     scOpts,
   );
+  // In the edit mode there is no preview that the print command of the browser could print.
+  ctx.shortcuts.register('Mod+P', () => void printNote(), scOpts);
   ctx.shortcuts.register('Mod+B', () => cmEditor.format('bold'), scOpts);
   ctx.shortcuts.register('Mod+I', () => cmEditor.format('italic'), scOpts);
   ctx.shortcuts.register('Mod+K', () => cmEditor.format('link'), scOpts);
@@ -2028,6 +2031,20 @@ export async function mount(container, ctx, args = {}) {
     await loadAllNotes(); // saves the unsaved text first
     selectNote(notesMap.has(state.activePath ?? '') ? state.activePath : ([...notesMap.keys()][0] ?? null));
   }
+
+  // A picture that was edited is loaded again.
+  fs.watch(
+    '/',
+    async (/** @type {any} */ { path }) => {
+      const url = imageBlobUrls.get(path);
+      if (!url) return;
+      URL.revokeObjectURL(url);
+      imageBlobUrls.delete(path);
+      await released(previewPaneEl);
+      schedulePreview();
+    },
+    { recursive: true },
+  );
 
   // Watch Notes root for external edits or second open window (conflict-safe)
   fs.watch(

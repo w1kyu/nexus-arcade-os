@@ -297,7 +297,7 @@ test('widgets: the content fits at the default size, and a removed Pomodoro send
     await page.locator(`.nx-widget-card[data-key="${key}"]`).click();
     return page.locator(`.nx-widget[data-key="${key}"]`);
   };
-  for (const key of ['nexus.journal/journal-widget', 'nexus.budget/budget-widget']) {
+  for (const key of ['nexus.journal/journal-widget', 'nexus.budget/budget-widget', 'nexus.timetable/now-next']) {
     const body = (await add(key)).locator('.nx-widget-body');
     await expect(body.locator('button').last()).toBeVisible();
     const cut = await body.evaluate((el) =>

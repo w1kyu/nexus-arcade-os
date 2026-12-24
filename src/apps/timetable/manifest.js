@@ -90,7 +90,7 @@ export default {
       id: 'now-next',
       title: { en: 'Now & Next', de: 'Jetzt & Nächste' },
       icon: 'table',
-      size: [2, 1],
+      size: [2, 2],
       minSize: [2, 1],
       load: () => import('./widget.js'),
     },

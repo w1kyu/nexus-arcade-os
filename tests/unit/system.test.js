@@ -336,6 +336,35 @@ describe('the test app', () => {
     expect(await system.kv('nexus.settings').get('restored')).toMatchObject({ skipped: 0 });
   });
 
+  it('a restore stays a success when only the note about it for Settings cannot be saved', async () => {
+    const idb = createIdbEngine();
+    const open = async (/** @type {Parameters<typeof idb.open>} */ ...args) => {
+      const db = await idb.open(...args);
+      const put = async (/** @type {any[]} */ ...args) => {
+        if (args[1]?.key === 'restored') throw new DOMException('full', 'QuotaExceededError');
+        return /** @type {any} */ (db).put(...args);
+      };
+      return { ...db, put };
+    };
+    const { system } = await boot({ engine: /** @type {any} */ ({ ...idb, open }) });
+    await system.kv('t').set('who', 'backup');
+    const { blob } = await system.backup.export();
+    const { backup } = system.systemApi('nexus.settings');
+    await expect(backup.restore(blob, { mode: 'replace' })).resolves.toMatchObject({ skipped: 0 });
+    void system.kv('t').set('who', 'old');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await system.kv('t').get('who')).toBe('backup');
+  });
+
+  it('“Clear caches” keeps the files of this version and of the one that open tabs may still run', async () => {
+    const names = new Set(['workbox-precache-v2', 'nexus-previous-version', 'old-runtime']);
+    vi.stubGlobal('caches', { keys: async () => [...names], delete: async (name) => names.delete(name) });
+    const { system } = await boot();
+    const { storage } = system.systemApi('nexus.settings');
+    expect(await storage.clearCaches().finally(() => vi.unstubAllGlobals())).toBe(1);
+    expect([...names]).toEqual(['workbox-precache-v2', 'nexus-previous-version']);
+  });
+
   it('does not restore while another tab has the profile open', async () => {
     const { system } = await boot();
     const { blob } = await system.backup.export();

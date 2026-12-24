@@ -124,13 +124,14 @@ export function createAdminApi(deps) {
 
     /**
      * Deletes runtime caches (files cached on first use). The installed app itself (the
-     * Service Worker's precache) is kept so Nexus still works offline.
+     * Service Worker's precache) is kept so Nexus still works offline, and so are the files of the
+     * version before, which other tabs may still run (see src/sw.js).
      * @returns {Promise<number>} caches removed
      */
     async clearCaches() {
       if (!globalThis.caches) return 0;
       const names = await caches.keys();
-      const removable = names.filter((n) => !n.includes('precache'));
+      const removable = names.filter((n) => !n.includes('precache') && n !== 'nexus-previous-version');
       await Promise.all(removable.map((n) => caches.delete(n)));
       return removable.length;
     },
@@ -170,7 +171,10 @@ export function createAdminApi(deps) {
       try {
         const result = await backup.restore(file, options);
         const value = { at: Date.now(), skipped: result.skipped };
-        await db.put('kv', { scope: 'nexus.settings', key: 'restored', value }); // Settings shows it after the reload
+        // Settings shows it after the reload. The data is restored already: without this note it still is.
+        await db
+          .put('kv', { scope: 'nexus.settings', key: 'restored', value })
+          .catch((error) => logger.log('warn', 'backup', 'Could not save the note about the restore', error));
         return result;
       } catch (error) {
         release();

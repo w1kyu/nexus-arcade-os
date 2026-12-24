@@ -599,6 +599,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: a footnote that is only an address, such as `[^1]: https://…`, stays a footnote. Before, a save made a link of it.
 - Write: the last match is no longer colored after Find is closed with its button or with Ctrl+F, and a match in text without a paragraph is colored too.
 - Write: Undo after a link, picture or table was inserted puts the cursor back to its place. Before, it went to the start.
+- Backup: a restore no longer counts as failed when only the small mark after it cannot be written. Before, old text that waited to be saved could then run over the restored data.
+- Settings: "Clear caches" keeps the files of the version before, which open tabs of that version still need.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

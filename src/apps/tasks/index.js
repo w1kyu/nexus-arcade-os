@@ -8,6 +8,7 @@ import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdownInto } from '../../ui/markdown.js';
 import { attachContextMenu } from '../../ui/menu.js';
 import { baseName } from '../../ui/paths.js';
+import { changedFields, updateRecord } from '../../ui/record-form.js';
 import { addDays, completeTask, computeTaskStats, parseQuickAdd } from './model.js';
 import { putTask, syncTaskReminder, writeSharedTasksSnapshot } from './store.js';
 import './styles.css';
@@ -278,6 +279,7 @@ export async function mount(container, ctx, args = {}) {
       tasks = seedTasks;
     }
 
+    for (const task of tasks) known.set(task, structuredClone(task));
     await writeSharedTasksSnapshot(ctx.fs, tasks, projects);
     updateDockBadge();
   }
@@ -288,11 +290,22 @@ export async function mount(container, ctx, args = {}) {
     ctx.window?.setBadge(dueOrOverdue > 0 ? dueOrOverdue : null);
   }
 
+  /** Each task as this window last read or wrote it, to save only what changed here. @type {WeakMap<object, any>} */
+  const known = new WeakMap();
+
   /** Saves `task`, updates snapshot & badge, and emits `tasks:changed`. @param {TaskItem} task */
   async function saveTask(task) {
     task.updatedAt = Date.now();
+    if (known.has(task) && !(await tasksCol.get(task.id))) {
+      await ctx.dialog.alert(t('recordGone')); // deleted in another window: no new record, and no reminder
+      return;
+    }
     await syncTaskReminder(ctx, task);
-    await tasksCol.put(task);
+    // A copy: the panel can change the lists of the task again during the save.
+    const changes = structuredClone(changedFields(known.get(task) ?? {}, task));
+    if (!known.has(task)) await tasksCol.put(changes);
+    else if (!(await updateRecord(ctx, tasksCol, task.id, changes))) return;
+    known.set(task, { ...known.get(task), ...changes });
     const idx = tasks.findIndex((x) => x.id === task.id);
     if (idx === -1) tasks.push(task);
     else tasks[idx] = task;
@@ -1489,8 +1502,10 @@ export async function mount(container, ctx, args = {}) {
     const merge = (mine, stored) =>
       stored.map((s) => {
         const m = mine.find((x) => x.id === s.id);
-        if (!m) return s;
-        return (s.updatedAt ?? 0) < (m.updatedAt ?? 0) ? m : Object.assign(m, s);
+        if (m && (s.updatedAt ?? 0) < (m.updatedAt ?? 0)) return m;
+        const item = Object.assign(m ?? s, s);
+        known.set(item, structuredClone(s));
+        return item;
       });
     projects = merge(projects, await projectsCol.all());
     tasks = merge(tasks, await tasksCol.all());

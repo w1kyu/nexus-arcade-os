@@ -93,5 +93,6 @@
     "completed": "Erledigt: {title}"
   },
   "closeDetails": "Schließen",
-  "removeSubtask": "Unteraufgabe entfernen"
+  "removeSubtask": "Unteraufgabe entfernen",
+  "recordGone": "Nicht gespeichert: Diese Aufgabe wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

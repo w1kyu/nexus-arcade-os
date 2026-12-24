@@ -93,5 +93,6 @@
     "completed": "Completed: {title}"
   },
   "closeDetails": "Close",
-  "removeSubtask": "Remove"
+  "removeSubtask": "Remove",
+  "recordGone": "Not saved: this task was deleted in the meantime. Your text is still here, so you can copy it."
 }

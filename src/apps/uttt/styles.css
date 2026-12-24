@@ -120,6 +120,11 @@
   background: var(--surface-2);
 }
 
+.nx-uttt-cell.cursor {
+  outline: 2px solid var(--gs-accent);
+  outline-offset: -2px;
+}
+
 .nx-uttt-cell:disabled {
   cursor: default;
 }

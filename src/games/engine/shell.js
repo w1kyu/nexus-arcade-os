@@ -494,6 +494,7 @@ export class GridCursor {
       const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (dir) {
         e.preventDefault();
+        this.target.focus({ preventScroll: true }); // or Enter presses the button that was clicked last
         this.move(dir[0], dir[1]);
       } else if ((e.key === 'Enter' || e.key === ' ') && tag !== 'BUTTON') {
         e.preventDefault();

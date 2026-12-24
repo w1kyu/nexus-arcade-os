@@ -572,7 +572,9 @@ export async function mount(container, ctx) {
     // Player 1
     const p1Card = h('div', { class: 'nx-lobby-player-card' });
     p1Card.append(h('h3', {}, `🔴 ${t('lobby.player1')}`));
-    const p1Select = /** @type {HTMLSelectElement} */ (h('select', { class: 'nx-select' }));
+    const p1Select = /** @type {HTMLSelectElement} */ (
+      h('select', { class: 'nx-select', 'aria-label': t('lobby.player1') })
+    );
     p1Select.innerHTML = `
       <option value="keyboard">${t('lobby.keyboard')} (WASD)</option>
       <option value="gamepad-0">${t('lobby.gamepad')} 1</option>
@@ -592,7 +594,9 @@ export async function mount(container, ctx) {
     // Player 2
     const p2Card = h('div', { class: 'nx-lobby-player-card' });
     p2Card.append(h('h3', {}, `🟡 ${t('lobby.player2')}`));
-    const p2Select = /** @type {HTMLSelectElement} */ (h('select', { class: 'nx-select' }));
+    const p2Select = /** @type {HTMLSelectElement} */ (
+      h('select', { class: 'nx-select', 'aria-label': t('lobby.player2') })
+    );
     p2Select.innerHTML = `
       <option value="keyboard" selected>${t('lobby.keyboard')} (${t('lobby.arrows')})</option>
       <option value="gamepad-0">${t('lobby.gamepad')} 1</option>

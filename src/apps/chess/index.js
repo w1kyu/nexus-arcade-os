@@ -1,5 +1,12 @@
 // @ts-check
-import { createGameShell, gsButton, gsSelect, gsToggleGroup, readLobbyArgs } from '../../games/engine/index.js';
+import {
+  GridCursor,
+  createGameShell,
+  gsButton,
+  gsSelect,
+  gsToggleGroup,
+  readLobbyArgs,
+} from '../../games/engine/index.js';
 import { formatLocalDate } from '../../ui/dates.js';
 import { h } from '../../ui/dom.js';
 import {
@@ -191,6 +198,22 @@ export async function mount(container, ctx, args) {
     boardEl.append(btn);
   }
 
+  const padOfTurn = () => (mode === 'local' ? lobby.gamepads[game.pos.turn === WHITE ? 0 : 1] : null);
+  const cursor = new GridCursor(root, {
+    size: () => ({ cols: 8, rows: 8 }),
+    enabled: () => !thinking && !shell.paused && !root.querySelector('.nx-game-modal-overlay'),
+    gamepad: padOfTurn,
+    onMove: renderBoard,
+    onSelect: (x, y) => onSquareClick(getSquareByIndex(y * 8 + x)),
+    onCancel: () => {
+      selectedSq = -1;
+      legalTargets = [];
+      renderBoard();
+    },
+  });
+  cursor.set(4, 6);
+  shell.onDispose(() => cursor.dispose());
+
   function getSquareByIndex(index) {
     const r = Math.floor(index / 8);
     const f = index % 8;
@@ -271,6 +294,7 @@ export async function mount(container, ctx, args) {
       btn.removeAttribute('draggable');
 
       if (sq === selectedSq) btn.classList.add('selected');
+      if (cursor.active && i === cursor.y * 8 + cursor.x) btn.classList.add('cursor');
       if (lastMove && (sq === lastMove.from || sq === lastMove.to)) btn.classList.add('last-move');
       if (sq === inCheckSq) btn.classList.add('in-check');
 
@@ -377,7 +401,18 @@ export async function mount(container, ctx, args) {
     });
 
     const body = [h('div', { class: 'nx-chess-promo-dialog' }, ...buttons)];
-    const { close } = shell.dialog(t('promotion.title'), body, []);
+    const { overlay, close } = shell.dialog(t('promotion.title'), body, []);
+    const pick = new GridCursor(overlay, {
+      size: () => ({ cols: buttons.length, rows: 1 }),
+      enabled: () => overlay.isConnected,
+      gamepad: padOfTurn,
+      onMove: (x) => buttons[x].focus(),
+      onSelect: (x) => {
+        pick.dispose();
+        buttons[x].click();
+      },
+    });
+    shell.onDispose(() => pick.dispose());
   }
 
   function applyMove(move) {

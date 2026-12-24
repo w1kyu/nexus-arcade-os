@@ -3,7 +3,7 @@
 // Regression: each test here failed on a fault that was found by looking at pictures of all apps.
 import { existsSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { startNexus } from '../helpers/nexus.js';
+import { pressMod, startNexus } from '../helpers/nexus.js';
 
 test.skip(({ isMobile }) => isMobile, 'windows');
 
@@ -20,7 +20,7 @@ for (const folder of readdirSync(APPS))
 /** Opens an app by its folder name and returns its window. */
 async function open(/** @type {Page} */ page, /** @type {string} */ folder, lang = 'en') {
   const { id, name } = apps[folder];
-  await page.keyboard.press('ControlOrMeta+k');
+  await pressMod(page, 'k');
   await expect(page.locator('.nx-palette-input')).toBeFocused();
   await page.locator('.nx-palette-input').fill(name[lang]);
   await page.locator('.nx-palette-list').getByRole('option', { name: name[lang] }).first().click();
@@ -120,6 +120,22 @@ test('Chess, Sudoku and Typing fit a small window', async ({ page }) => {
   if (!board || !body) throw new Error('no board');
   expect(board.x).toBeGreaterThanOrEqual(body.x);
   expect(board.x + board.width).toBeLessThanOrEqual(body.x + body.width);
+  // Just wide enough for the move list beside the board, and wide but low.
+  for (const size of [
+    { width: '700px', height: '640px', left: '0px' },
+    { width: '1000px', height: '420px', left: '0px' },
+  ]) {
+    await chess.evaluate((el, css) => Object.assign(el.style, css), size);
+    const parts = await chess
+      .locator('.nx-window-body, .nx-chess-layout, [data-testid="chess-status"], .nx-chess-board, .nx-chess-panel')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+    for (const part of parts.slice(1)) {
+      expect(part.left).toBeGreaterThanOrEqual(parts[0].left);
+      expect(part.right).toBeLessThanOrEqual(parts[0].right);
+      expect(part.top).toBeGreaterThanOrEqual(parts[1].top);
+      expect(part.bottom).toBeLessThanOrEqual(parts[1].bottom);
+    }
+  }
   await chess.locator('[data-action="close"]').click();
 
   const sudoku = await open(page, 'sudoku');

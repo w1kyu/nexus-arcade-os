@@ -12,7 +12,12 @@ it('every style variable that is used is defined', () => {
   const files = readdirSync(src, { recursive: true, encoding: 'utf8' })
     .filter((file) => /\.(css|js)$/.test(file))
     .map((file) => ({ file, text: readFileSync(join(src, file), 'utf8') }));
-  const defined = new Set(files.flatMap(({ text }) => [...text.matchAll(/(--[\w-]+)['"`]?\s*[:,]/g)].map((m) => m[1])));
+  // A name in `var(--name, fallback)` is a use, not a definition.
+  const defined = new Set(
+    files.flatMap(({ text }) =>
+      [...text.replace(/var\(\s*--[\w-]+/g, 'var(').matchAll(/(--[\w-]+)['"`]?\s*[:,]/g)].map((m) => m[1]),
+    ),
+  );
   const unknown = files.flatMap(({ file, text }) =>
     [...text.matchAll(/var\(\s*(--[\w-]+)/g)]
       .filter(([, name]) => !defined.has(name) && !BUILT.test(name))

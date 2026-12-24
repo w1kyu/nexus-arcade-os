@@ -288,6 +288,31 @@ describe('the test app', () => {
     expect(restored.system.achievements.level().xp).toBe(25);
   }, 30_000);
 
+  it('a backup of a profile with another user name brings its home folder with it', async () => {
+    const engine = createIdbEngine();
+    const first = await boot({ engine });
+    await first.system.vfs.writeFile('/home/user/Documents/a.txt', 'A');
+    const { blob } = await first.system.backup.export();
+    await first.system.stop();
+    for (const name of await engine.databases()) await engine.deleteDatabase(name);
+    const second = await boot({ engine, languages: ['de-DE'] });
+    expect(second.system.vfs.home).toBe('/home/benutzer');
+    await second.system.backup.restore(blob, { mode: 'replace' });
+    await second.system.systemDb.put('profiles', { ...second.system.profile, demo: true });
+    await second.system.stop();
+    running.length = 0;
+
+    const { system } = await boot({ engine, languages: ['de-DE'] });
+    expect(system.vfs.home).toBe('/home/user');
+    expect(await system.vfs.readFile('/home/user/Documents/a.txt')).toBe('A');
+    expect(await system.vfs.exists('/home/benutzer')).toBe(false);
+    expect(system.systemApi('nexus.settings').info().profile.username).toBe('user');
+    const again = await system.backup.export();
+    expect(again.manifest.profile.username).toBe('user');
+    // The demo files are only for a new demo profile.
+    expect(await system.kv('system:profile-meta').get('isDemo')).toBeUndefined();
+  });
+
   it('opens data from a newer version read-only, with a notice', async () => {
     const engine = createIdbEngine();
     const first = await boot({ engine });

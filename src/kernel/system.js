@@ -7,7 +7,7 @@
 import { createAchievements, ACHIEVEMENTS_STORE_SCHEMA } from '../services/achievements/achievements.js';
 import { repairBestScores } from '../services/achievements/repair-best-scores.js';
 import { createAi } from '../services/ai/ai.js';
-import { createBackup } from '../services/backup/backup.js';
+import { createBackup, USERNAME_KEY } from '../services/backup/backup.js';
 import { createClipboard } from '../services/clipboard/clipboard.js';
 import { createCommands } from '../services/commands/commands.js';
 import { createShortcuts, isEditable } from '../services/commands/shortcuts.js';
@@ -360,7 +360,9 @@ async function openProfile(options, k, profile) {
   progress('theme');
 
   // 6. Files, notifications, sound and the other services.
-  const vfs = createVfs({ db, bus, user: profile.username });
+  /** The home folder in the data: a restored backup keeps its own, whatever this profile is called. */
+  const username = /** @type {string} */ (await kv(USERNAME_KEY[0]).get(USERNAME_KEY[1], profile.username));
+  const vfs = createVfs({ db, bus, user: username });
   await vfs.init();
   const recent = createRecentFiles({ store: kv('system:recent'), bus });
   await recent.load();
@@ -433,7 +435,8 @@ async function openProfile(options, k, profile) {
   await achievements.load();
   if (/** @type {any} */ (profile).demo) {
     const profileMeta = kv('system:profile-meta');
-    if (!(await profileMeta.get('isDemo'))) {
+    // Restored data has a user name, too: the demo files do not belong in it.
+    if (!(await profileMeta.get('isDemo')) && !(await profileMeta.get(USERNAME_KEY[1]))) {
       const { populateDemoWorkspace } = await import('../services/profiles/demo.js');
       await populateDemoWorkspace(vfs, { kv: profileMeta }).catch((err) =>
         log.warn('Demo workspace setup failed', err),
@@ -764,7 +767,7 @@ async function openProfile(options, k, profile) {
   const backup = createBackup({
     db: rawDb,
     nexusVersion: version,
-    profile: () => /** @type {any} */ (profile),
+    profile: () => /** @type {any} */ ({ ...profile, username }),
     logEntries: () => logger.entries(),
   });
   const backupState = kv('system:backup');
@@ -780,7 +783,18 @@ async function openProfile(options, k, profile) {
     localize,
     isReadOnly: services.isReadOnly,
     theme,
-    info: { version, edition, profile, bootedAt: Date.now() },
+    // `name` follows a rename.
+    info: {
+      version,
+      edition,
+      profile: {
+        get name() {
+          return profile.name;
+        },
+        username,
+      },
+      bootedAt: Date.now(),
+    },
     headless: async (appId) => {
       await i18n.load(appId);
       return headless(/** @type {AppManifest} */ (registry.get(appId)));

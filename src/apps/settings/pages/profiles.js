@@ -43,7 +43,11 @@ export const profiles = {
           h('div', { class: 'nx-set-control' }, name),
         ),
         infoRow(t('profile.color'), t('profile.colorHint'), accent),
-        infoRow(t('profile.user'), me?.demo ? t('profile.demoDesc') : null, h('code', { text: me?.username ?? '' })),
+        infoRow(
+          t('profile.user'),
+          me?.demo ? t('profile.demoDesc') : null,
+          h('code', { text: system.info().profile.username }),
+        ),
       ),
       group(
         t('group.lock'),

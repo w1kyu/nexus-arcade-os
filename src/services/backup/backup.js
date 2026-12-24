@@ -10,8 +10,12 @@
 //
 // Restore modes: 'replace' (wipe the profile's stores, then load — atomic) or 'merge' (add and
 // overwrite records; records that would clash, e.g. a different file at the same path, are
-// skipped and counted). Stores unknown to this version are reported, not created. Migrations
-// run on the next boot (the caller reloads), so old backups load into new versions.
+// skipped and counted). Both are one transaction: a failure changes nothing. Stores unknown to this
+// version are reported, not created. Migrations run on the next boot (the caller reloads), so old
+// backups load into new versions.
+//
+// Paths in the data start with the home folder of the profile that made the backup. 'replace' takes
+// its user name over (see `USERNAME_KEY`), 'merge' moves the paths to the home folder here.
 import { decrypt, encrypt } from '../crypto.js';
 import { decode, encode } from '../storage/serialize.js';
 import { unzip } from './unzip.js';
@@ -27,6 +31,8 @@ const CONTENT = 'vfs-content';
 /** Where the permissions service keeps what the user allowed, in the `kv` store. */
 const PERMISSIONS_KEY = ['system:permissions', 'decisions'];
 const AI_SCOPE = 'system:ai';
+/** The user name of the restored data in the `kv` store; it goes before the one of the profile. */
+export const USERNAME_KEY = ['system:profile-meta', 'username'];
 
 /**
  * A backup without a password holds no AI API keys: the device key would be next to them in the file.
@@ -43,13 +49,39 @@ const withoutApiKeys = (entries) =>
     });
 
 /**
+ * Backed-up data with every path in the home folder `from` moved to `to`, also in object keys.
+ * shortcut: paths in the middle of a text (and encoded ones, as in Code's history keys) stay as they are,
+ * parse those formats here if a merge between two user names has to keep them.
+ * @template T
+ * @param {T} value @param {string} from @param {string} to
+ * @returns {T}
+ */
+function moveHome(value, from, to) {
+  /** @param {any} v @returns {any} */
+  const move = (v) => {
+    if (typeof v === 'string') {
+      const start = v.startsWith('image:') ? 6 : 0; // the wallpaper setting
+      const rest = v.startsWith(from, start) ? v.slice(start + from.length) : null;
+      return rest === '' || rest?.[0] === '/' ? v.slice(0, start) + to + rest : v;
+    }
+    if (Array.isArray(v)) return v.map(move);
+    if (v instanceof Map) return new Map([...v].map(move));
+    if (v instanceof Set) return new Set([...v].map(move));
+    if (v && Object.getPrototypeOf(v) === Object.prototype)
+      return Object.fromEntries(Object.entries(v).map(([key, item]) => [move(key), move(item)]));
+    return v;
+  };
+  return move(value);
+}
+
+/**
  * Merges backed-up VFS nodes into the local tree. Nodes point at their parent by id, and two
  * profiles give the same folder different ids, so the merge matches nodes by path and maps each
  * backup id to the local id: a folder that exists here keeps its local id, its incoming
  * children point at it, and local-only children stay in place. A new node keeps its backup id
  * unless that id is already in use here (a renamed or trashed node), then it gets a fresh one.
  * Content is stored under the node id, so it follows the same map.
- * @param {import('../storage/types.js').Database} db
+ * @param {import('../storage/types.js').StoreOps} db
  * @param {[any, any][]} nodes
  * @param {[any, any][]} contents
  * @param {'keep' | 'overwrite'} conflictStrategy
@@ -94,7 +126,7 @@ async function mergeVfs(db, nodes, contents, conflictStrategy) {
         skipped++;
         continue;
       }
-      await db.put(NODES, { ...node, id: local.id, parent });
+      await db.put(NODES, { ...node, id: local.id, parent, name: local.name });
       contentIds.set(node.id, local.id);
       merged++;
       continue;
@@ -102,6 +134,7 @@ async function mergeVfs(db, nodes, contents, conflictStrategy) {
     const id = localIds.has(node.id) ? crypto.randomUUID() : node.id;
     idMap.set(node.id, id);
     localIds.add(id);
+    localByPath.set(node.path, { ...node, id }); // two homes in one backup can meet in the one here
     await db.put(NODES, { ...node, id, parent });
     contentIds.set(node.id, id);
     merged++;
@@ -265,6 +298,18 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
     return { encrypted, needsPassword: false, manifest, files };
   }
 
+  /**
+   * The records of a store as they go into this profile in a merge.
+   * @param {[any, any][]} entries @param {string} store @param {BackupManifest} manifest
+   */
+  function forMerge(entries, store, manifest) {
+    const from = `/home/${manifest.profile?.username}`;
+    const to = `/home/${profile().username}`;
+    // This profile keeps its own user name. The text of a file is never changed.
+    const own = store === 'kv' ? entries.filter(([key]) => key?.[0] !== USERNAME_KEY[0]) : entries;
+    return from === to || store === CONTENT ? own : moveHome(own, from, to);
+  }
+
   return {
     export: exportBackup,
 
@@ -319,7 +364,7 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
       for (const store of stores) {
         const raw = files[`stores/${encodeURIComponent(store)}.json`];
         if (!raw) continue;
-        const entries = decode(JSON.parse(strFromU8(raw)), { get });
+        const entries = forMerge(decode(JSON.parse(strFromU8(raw)), { get }), store, manifest);
         const inline = db.keyPathOf(store) !== null;
         const keyPath = db.keyPathOf(store);
 
@@ -395,8 +440,10 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
       /** @type {Record<string, number>} */
       const restored = {};
       let skipped = 0;
+      const targets = db.storeNames().filter((s) => !SKIP_STORES.has(s));
       if (mode === 'replace') {
-        const targets = db.storeNames().filter((s) => !SKIP_STORES.has(s));
+        const username = manifest.profile?.username;
+        const hasHome = data.get(NODES)?.some(([, node]) => node?.path === `/home/${username}`);
         await db.transaction(targets, 'readwrite', async (tx) => {
           for (const store of targets) await tx.clear(store);
           for (const [store, entries] of data) {
@@ -404,38 +451,52 @@ export function createBackup({ db, profile, nexusVersion, cryptoOptions, now = (
             for (const [key, value] of entries) await tx.put(store, value, inline ? undefined : key);
             restored[store] = entries.length;
           }
+          const [scope, key] = USERNAME_KEY;
+          if (hasHome) await tx.put('kv', { scope, key, value: username });
         });
       } else {
-        if (data.has(NODES)) {
-          const vfs = await mergeVfs(db, data.get(NODES) ?? [], data.get(CONTENT) ?? [], conflictStrategy);
-          restored[NODES] = vfs.nodes;
-          if (data.has(CONTENT)) restored[CONTENT] = vfs.content;
-          skipped += vfs.skipped;
-        }
-        // The backup may replace a plugin: the new one must not get the permissions of the old one.
-        if (kvEntries && conflictStrategy === 'overwrite') await db.delete('kv', PERMISSIONS_KEY);
-        for (const [store, entries] of data) {
-          if (store === NODES || store === CONTENT) continue;
-          restored[store] = 0;
-          const keyPath = db.keyPathOf(store);
-          const inline = keyPath !== null;
-          for (const [key, value] of entries) {
-            if (conflictStrategy === 'keep') {
-              const lookupKey = inline && typeof keyPath === 'string' ? value?.[keyPath] : key;
-              if (lookupKey !== undefined && (await db.get(store, lookupKey)) !== undefined) {
-                skipped++;
-                continue;
-              }
-            }
-            try {
-              await db.put(store, value, inline ? undefined : key);
-              restored[store]++;
-            } catch (error) {
-              if (/** @type {Error} */ (error)?.name !== 'ConstraintError') throw error;
-              skipped++;
+        for (const [store, entries] of data) data.set(store, forMerge(entries, store, manifest));
+        await db.transaction(targets, 'readwrite', async (tx) => {
+          if (data.has(NODES)) {
+            const vfs = await mergeVfs(tx, data.get(NODES) ?? [], data.get(CONTENT) ?? [], conflictStrategy);
+            restored[NODES] = vfs.nodes;
+            if (data.has(CONTENT)) restored[CONTENT] = vfs.content;
+            skipped += vfs.skipped;
+          }
+          /** Apps with another password here than in the backup. @type {Set<string>} */
+          const locked = new Set();
+          for (const [store, entries] of data) {
+            for (const [, value] of entries) {
+              const theirs = value?.passwordHash;
+              const ours = theirs && (await tx.get(store, value.id))?.passwordHash;
+              if (ours && JSON.stringify(ours) !== JSON.stringify(theirs)) locked.add(store.split('/')[0]);
             }
           }
-        }
+          const hasApiKeys = kvEntries?.some(([key]) => key[0] === AI_SCOPE && key[1] === 'device_key');
+          /** Records that a merge never overwrites: nobody could read the ones here again. */
+          const isOurs = (/** @type {string} */ store, /** @type {any} */ key, /** @type {any} */ value) =>
+            (locked.has(store.split('/')[0]) && (value.passwordHash || value.encryptedPayload)) ||
+            (store === 'kv' && key[0] === AI_SCOPE && !hasApiKeys);
+          // The backup may replace a plugin: the new one must not get the permissions of the old one.
+          if (kvEntries && conflictStrategy === 'overwrite') await tx.delete('kv', PERMISSIONS_KEY);
+          for (const [store, entries] of data) {
+            if (store === NODES || store === CONTENT) continue;
+            restored[store] = 0;
+            const keyPath = db.keyPathOf(store);
+            const inline = keyPath !== null;
+            for (const [key, value] of entries) {
+              if (conflictStrategy === 'keep' || isOurs(store, key, value)) {
+                const lookupKey = inline && typeof keyPath === 'string' ? value?.[keyPath] : key;
+                if (lookupKey !== undefined && (await tx.get(store, lookupKey)) !== undefined) {
+                  skipped++;
+                  continue;
+                }
+              }
+              await tx.put(store, value, inline ? undefined : key);
+              restored[store]++;
+            }
+          }
+        });
       }
       return { restored, skipped, unknownStores: Object.keys(manifest.stores).filter((s) => !known.has(s)) };
     },

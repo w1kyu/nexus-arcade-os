@@ -14,6 +14,7 @@ const notesManifest = {
   id: 'nexus.notes',
   storage: { version: 1, collections: { notes: {} } },
 };
+const vaultManifest = { id: 'nexus.vault', storage: { version: 1, collections: { config: {}, credentials: {} } } };
 const schema = {
   ...META_STORE_SCHEMA,
   ...KV_STORE_SCHEMA,
@@ -22,6 +23,7 @@ const schema = {
   ...VFS_STORE_SCHEMA,
   ...JOBS_STORE_SCHEMA,
   ...appStoreSchema(notesManifest),
+  ...appStoreSchema(vaultManifest),
 };
 
 async function makeProfile(engine, name) {
@@ -39,6 +41,58 @@ async function makeProfile(engine, name) {
 }
 
 describe('backup merge conflict detection & resolution', () => {
+  it('overwrite: what is encrypted with another password here stays readable', async () => {
+    const engine = createIdbEngine();
+    const vault = async (name, password) => {
+      const p = await makeProfile(engine, name);
+      const put = (store, record) => p.db.put(`app:nexus.vault/${store}`, record);
+      await put('config', { id: 'master', passwordHash: { salt: password } });
+      await put('credentials', { id: 'both', title: name, encryptedPayload: { data: password } });
+      await put('credentials', { id: name, title: name, encryptedPayload: { data: password } });
+      return p;
+    };
+    const { blob } = await (await vault('vault-a', 'A')).backup.export();
+    const other = await vault('vault-b', 'B');
+    await other.backup.restore(blob, { mode: 'merge', conflictStrategy: 'overwrite' });
+    expect(await other.db.get('app:nexus.vault/config', 'master')).toMatchObject({ passwordHash: { salt: 'B' } });
+    const records = await other.db.getAll('app:nexus.vault/credentials');
+    expect(records.map((r) => [r.id, r.title])).toEqual([
+      ['both', 'vault-b'],
+      ['vault-a', 'vault-a'],
+      ['vault-b', 'vault-b'],
+    ]);
+    // The same password: a normal overwrite.
+    const same = await makeProfile(engine, 'vault-c');
+    await same.backup.restore(blob, { mode: 'replace' });
+    await same.db.put('app:nexus.vault/credentials', { id: 'both', title: 'old', encryptedPayload: { data: 'A' } });
+    await same.backup.restore(blob, { mode: 'merge', conflictStrategy: 'overwrite' });
+    expect(await same.db.get('app:nexus.vault/credentials', 'both')).toMatchObject({ title: 'vault-a' });
+  });
+
+  it('overwrite: a backup without API keys does not replace the ones here', async () => {
+    const engine = createIdbEngine();
+    const withKey = async (name, apiKey) => {
+      const p = await makeProfile(engine, name);
+      const put = (key, value) => p.db.put('kv', { scope: 'system:ai', key, value });
+      await put('device_key', apiKey);
+      await put('profiles_config', { profiles: [{ id: 'x', apiKey }] });
+      return p;
+    };
+    const source = await withKey('keys-a', 'A');
+    const target = await withKey('keys-b', 'B');
+    const key = async () =>
+      (await target.db.get('kv', ['system:ai', 'profiles_config'])).value.profiles[0].apiKey +
+      (await target.db.get('kv', ['system:ai', 'device_key'])).value;
+    const merge = async (password) => {
+      const { blob } = await source.backup.export({ password });
+      await target.backup.restore(blob, { mode: 'merge', conflictStrategy: 'overwrite', password });
+    };
+    await merge();
+    expect(await key()).toBe('BB');
+    await merge('pw');
+    expect(await key()).toBe('AA');
+  });
+
   it('inspectMerge identifies VFS path conflicts and record conflicts before restore', async () => {
     const engine = createIdbEngine();
     const src = await makeProfile(engine, 'src-db');

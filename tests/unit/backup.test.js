@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createEventBus } from '../../src/kernel/bus.js';
 import { createLogger } from '../../src/kernel/logger.js';
 import { createAi } from '../../src/services/ai/ai.js';
-import { BACKUP_FORMAT, createBackup, InvalidBackupError } from '../../src/services/backup/backup.js';
+import { BACKUP_FORMAT, createBackup, InvalidBackupError, USERNAME_KEY } from '../../src/services/backup/backup.js';
 import { unzip } from '../../src/services/backup/unzip.js';
 import { WrongPasswordError } from '../../src/services/crypto.js';
 import { JOBS_STORE_SCHEMA } from '../../src/services/scheduler/scheduler.js';
@@ -32,16 +32,16 @@ const schema = {
 const FAST = { iterations: 1000 };
 const profile = () => ({ name: 'Ada', username: 'ada', accent: '#3ef0ff' });
 
-async function openProfile(engine, name = 'nexus-profile-p1') {
+async function openProfile(engine, name = 'nexus-profile-p1', username = 'ada') {
   const db = await engine.open(name, schema);
   const bus = createEventBus();
-  const vfs = createVfs({ db, bus, user: 'ada' });
+  const vfs = createVfs({ db, bus, user: username });
   const settings = createSettings({ db, bus, log: createLogger().child('s') });
   settings.register('system', SYSTEM_SETTINGS);
   await settings.load();
   const backup = createBackup({
     db,
-    profile,
+    profile: () => ({ ...profile(), username }),
     nexusVersion: '0.1.0',
     cryptoOptions: FAST,
     now: () => new Date('2026-10-15T12:00:00Z'),
@@ -86,6 +86,12 @@ async function dump(db) {
   return out;
 }
 
+/** What a 'replace' leaves: the data of the backup and the user name its home folder belongs to. */
+const withUsername = (data, value = 'ada') => {
+  const [scope, key] = USERNAME_KEY;
+  return { ...data, kv: [...data.kv, [[scope, key], { scope, key, value }]] };
+};
+
 describe('backup', () => {
   it('is one moment in time: a change during the export is not half in it', async () => {
     const engine = createIdbEngine();
@@ -129,7 +135,7 @@ describe('backup', () => {
     const result = await fresh.backup.restore(blob, { mode: 'replace' });
     expect(result.skipped).toBe(0);
     expect(result.unknownStores).toEqual([]);
-    expect(await dump(fresh.db)).toEqual(before);
+    expect(await dump(fresh.db)).toEqual(withUsername(before));
 
     // The restored data is usable through the services.
     expect(await fresh.vfs.readFile('/home/ada/Documents/notes.md')).toBe('# Grüße\nmilk, eggs');
@@ -153,7 +159,103 @@ describe('backup', () => {
 
     await p.vfs.writeFile('/home/ada/Desktop/after-backup.txt', 'x');
     await p.backup.restore(blob, { mode: 'replace', password: 'correct horse' });
+    expect(await dump(p.db)).toEqual(withUsername(before));
+  });
+
+  it('notices a changed byte in a backup without a password, and changes nothing', async () => {
+    const engine = createIdbEngine();
+    const p = await openProfile(engine);
+    await populate(p);
+    const before = await dump(p.db);
+    const bytes = new Uint8Array(await (await p.backup.export()).blob.arrayBuffer());
+    // The picture is stored as it is: change its first byte.
+    const at = bytes.findIndex((_, i) => [137, 80, 78, 71, 0, 255].every((b, n) => bytes[i + n] === b));
+    expect(at).toBeGreaterThan(0);
+    bytes[at] ^= 1;
+    const broken = new Blob([bytes]);
+    await expect(p.backup.inspect(broken)).rejects.toMatchObject({ name: 'InvalidBackupError', code: 'damaged' });
+    await expect(p.backup.restore(broken, { mode: 'replace' })).rejects.toBeInstanceOf(InvalidBackupError);
     expect(await dump(p.db)).toEqual(before);
+  });
+
+  it('reads more files than the entry count of a zip can hold', () => {
+    const count = 65_600;
+    const zip = zipSync(Object.fromEntries(Array.from({ length: count }, (_, i) => [`blobs/${i}`, strToU8(`${i}`)])));
+    const files = unzip(zip, (data) => inflateSync(data));
+    expect(Object.keys(files)).toHaveLength(count);
+    expect(strFromU8(files['blobs/65599'])).toBe('65599');
+  });
+
+  it('merge: moves the paths of another user name to the home folder here', async () => {
+    const engine = createIdbEngine();
+    const source = await openProfile(engine, 'source');
+    await populate(source);
+    await source.vfs.writeFile('/home/ada/Documents/link.txt', '/home/ada/Documents/notes.md');
+    const put = (key, value) => source.db.put('kv', { scope: 'nexus.edit', key, value });
+    await put('/home/ada/a.txt', { '/home/ada/a.txt': ['/home/ada', '/home/adam/b.txt', 'see /home/ada/a.txt'] });
+    await put('wallpaper', 'image:/home/ada/Pictures/sea.png');
+    await put('odd', new Map([['/home/ada/x', new Date(5)]]));
+    const { blob } = await source.backup.export();
+
+    const target = await openProfile(engine, 'target', 'bob');
+    await target.vfs.init();
+    await target.vfs.writeFile('/home/bob/Documents/link.txt', 'mine');
+    const { vfsConflicts } = await target.backup.inspectMerge(blob);
+    expect(vfsConflicts.map((c) => c.path)).toEqual(['/home/bob/Documents/link.txt']);
+    await target.backup.restore(blob, { mode: 'merge', conflictStrategy: 'overwrite' });
+
+    expect(await target.vfs.readFile('/home/bob/Documents/notes.md')).toBe('# Grüße\nmilk, eggs');
+    // The text of a file stays as it is.
+    expect(await target.vfs.readFile('/home/bob/Documents/link.txt')).toBe('/home/ada/Documents/notes.md');
+    expect(await target.vfs.exists('/home/ada')).toBe(false);
+    expect((await target.vfs.stat('/home/bob')).name).toBe('bob');
+    const [trashed] = await target.vfs.listTrash();
+    expect((await target.vfs.restore(trashed.path)).path).toBe('/home/bob/Pictures/pixel.png');
+    const kv = createKeyValue({ db: target.db, scope: 'nexus.edit', bus: target.bus });
+    expect(await kv.entries()).toEqual({
+      '/home/bob/a.txt': { '/home/bob/a.txt': ['/home/bob', '/home/adam/b.txt', 'see /home/ada/a.txt'] },
+      wallpaper: 'image:/home/bob/Pictures/sea.png',
+      odd: new Map([['/home/bob/x', new Date(5)]]),
+    });
+  });
+
+  it('merge: this profile keeps its own user name', async () => {
+    const engine = createIdbEngine();
+    const source = await openProfile(engine, 'source');
+    await populate(source);
+    const [scope, key] = USERNAME_KEY;
+    await source.db.put('kv', { scope, key, value: 'ada' });
+    const { blob } = await source.backup.export();
+    const target = await openProfile(engine, 'target', 'bob');
+    await target.vfs.init();
+    await target.backup.restore(blob, { mode: 'merge' });
+    expect(await target.db.get('kv', USERNAME_KEY)).toBeUndefined();
+  });
+
+  it.each(/** @type {const} */ (['replace', 'merge']))('%s: a failure half way changes nothing', async (mode) => {
+    const engine = createIdbEngine();
+    const source = await openProfile(engine, 'source');
+    await populate(source);
+    const { blob } = await source.backup.export();
+    const target = await openProfile(engine, 'target');
+    await target.vfs.init();
+    await target.vfs.writeFile('/home/ada/Desktop/mine.txt', 'keep me');
+    const before = await dump(target.db);
+    const full = (ops) => ({
+      ...ops,
+      put: async (store, ...rest) => {
+        if (store === 'settings') throw new DOMException('Disk full', 'QuotaExceededError');
+        return ops.put(store, ...rest);
+      },
+    });
+    const { db } = target;
+    const backup = createBackup({
+      db: { ...full(db), transaction: (stores, m, fn) => db.transaction(stores, m, (tx) => fn(full(tx))) },
+      profile,
+      nexusVersion: '0.1.0',
+    });
+    await expect(backup.restore(blob, { mode })).rejects.toMatchObject({ name: 'QuotaExceededError' });
+    expect(await dump(db)).toEqual(before);
   });
 
   it('merges, skipping records that would clash', async () => {
@@ -284,29 +386,5 @@ describe('backup', () => {
       'nexus-backup.json': strToU8(JSON.stringify({ format: BACKUP_FORMAT, formatVersion: 99, stores: {} })),
     });
     await expect(backup.inspect(new Blob([future]))).rejects.toThrow(/newer Nexus/);
-  });
-
-  it('notices a changed byte in a backup without a password, and changes nothing', async () => {
-    const engine = createIdbEngine();
-    const p = await openProfile(engine);
-    await populate(p);
-    const before = await dump(p.db);
-    const bytes = new Uint8Array(await (await p.backup.export()).blob.arrayBuffer());
-    // The picture is stored as it is: change its first byte.
-    const at = bytes.findIndex((_, i) => [137, 80, 78, 71, 0, 255].every((b, n) => bytes[i + n] === b));
-    expect(at).toBeGreaterThan(0);
-    bytes[at] ^= 1;
-    const broken = new Blob([bytes]);
-    await expect(p.backup.inspect(broken)).rejects.toMatchObject({ name: 'InvalidBackupError', code: 'damaged' });
-    await expect(p.backup.restore(broken, { mode: 'replace' })).rejects.toBeInstanceOf(InvalidBackupError);
-    expect(await dump(p.db)).toEqual(before);
-  });
-
-  it('reads more files than the entry count of a zip can hold', () => {
-    const count = 65_600;
-    const zip = zipSync(Object.fromEntries(Array.from({ length: count }, (_, i) => [`blobs/${i}`, strToU8(`${i}`)])));
-    const files = unzip(zip, (data) => inflateSync(data));
-    expect(Object.keys(files)).toHaveLength(count);
-    expect(strFromU8(files['blobs/65599'])).toBe('65599');
   });
 });

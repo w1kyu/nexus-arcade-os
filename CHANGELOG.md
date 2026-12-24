@@ -542,6 +542,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - CS Lab: the checked topics of the syllabus belong to the profile and are in the backup. Before, all profiles shared them and a backup left them out.
 - Backup restore: a damaged file is recognized and refused. Before, a file with a changed byte was restored with wrong content and without a message.
 - Backup restore: a backup with more than 65,535 files with binary content opens again. Before, it counted as damaged.
+- Backup restore: a profile whose user name differs from the one in the backup shows the restored files. Before, the home folder was empty after "Replace", and "Merge" put the files into a second home folder. "Merge" also makes the wallpaper and attachments point to your home folder.
+- Backup restore: "Merge" adds everything or nothing. Before, an error in the middle, such as a full storage, left half of the data.
+- Backup restore: "Merge" with "Overwrite" keeps your Vault and Journal entries when the backup has another password, and your AI providers when the backup has no API keys. Before, nobody could open them again.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

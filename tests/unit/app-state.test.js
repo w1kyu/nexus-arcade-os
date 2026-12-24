@@ -60,3 +60,20 @@ it('Focus offers only apps that exist, also with an older selection', async () =
     ['Terminal', true],
   ]);
 });
+
+it('Clock keeps the laps, and a running stopwatch goes on over a reload', async () => {
+  const start = Date.now();
+  const now = vi.spyOn(Date, 'now').mockReturnValue(start);
+  const shown = () => host.querySelector('.nx-stopwatch-display')?.textContent;
+  const id = await system.lifecycle.launch('nexus.clock', { tab: 'stopwatch' });
+  click('Start');
+  now.mockReturnValue(start + 60_000);
+  await vi.waitFor(() => expect(shown()).toMatch(/^01:00/));
+  click('Lap');
+  now.mockReturnValue(start + 90_000); // the time that the reload takes counts too
+  await reload('nexus.clock', id);
+  click('Stopwatch');
+  await vi.waitFor(() => expect(shown()).toMatch(/^01:30/));
+  expect(host.querySelector('.nx-stopwatch-laps')?.textContent).toMatch(/^Lap 101:00/);
+  now.mockRestore();
+});

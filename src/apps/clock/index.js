@@ -87,11 +87,12 @@ export async function mount(root, ctx, args = {}) {
   let tick = () => {};
 
   // Stopwatch state
-  let swRunning = false;
-  let swElapsed = 0;
-  let swLastTimestamp = 0;
+  const restored = /** @type {any} */ (args.restoredState ?? {});
+  let swRunning = /** @type {boolean} */ (restored.running ?? false);
+  let swElapsed = /** @type {number} */ (restored.elapsed ?? 0);
+  let swLastTimestamp = /** @type {number} */ (restored.at ?? 0);
   /** @type {Array<{ lapIndex: number, lapTimeMs: number, overallTimeMs: number }>} */
-  const swLaps = [];
+  const swLaps = restored.laps ?? [];
 
   // Multi-timer state
   const timersCol = /** @type {import('../../kernel/types').Collection<Timer>} */ (ctx.storage.collection('timers'));
@@ -130,6 +131,16 @@ export async function mount(root, ctx, args = {}) {
   /** @type {(() => void) | null} */
   let swInterval = null;
   let showStopwatch = () => {};
+  /** Adds the time since the last tick, also the time that a reload took. */
+  function runStopwatch() {
+    swInterval = ctx.timers.setInterval(() => {
+      const now = Date.now();
+      swElapsed += now - swLastTimestamp;
+      swLastTimestamp = now;
+      showStopwatch();
+    }, 50);
+  }
+  if (swRunning) runStopwatch();
 
   function render() {
     tick = () => {};
@@ -338,15 +349,11 @@ export async function mount(root, ctx, args = {}) {
         swRunning = !swRunning;
         if (swRunning) {
           swLastTimestamp = Date.now();
-          swInterval = ctx.timers.setInterval(() => {
-            const now = Date.now();
-            swElapsed += now - swLastTimestamp;
-            swLastTimestamp = now;
-            showStopwatch();
-          }, 50);
+          runStopwatch();
         } else {
           swInterval?.();
         }
+        ctx.window?.stateChanged();
         renderStopwatch(host);
       },
     });
@@ -361,6 +368,7 @@ export async function mount(root, ctx, args = {}) {
           lapTimeMs: lapTime,
           overallTimeMs: swElapsed,
         });
+        ctx.window?.stateChanged();
         renderStopwatch(host);
       },
     });
@@ -373,6 +381,7 @@ export async function mount(root, ctx, args = {}) {
         swInterval?.();
         swElapsed = 0;
         swLaps.length = 0;
+        ctx.window?.stateChanged();
         renderStopwatch(host);
       },
     });
@@ -478,4 +487,8 @@ export async function mount(root, ctx, args = {}) {
   }
 
   render();
+
+  return {
+    saveState: () => ({ running: swRunning, elapsed: swElapsed, at: swLastTimestamp, laps: swLaps }),
+  };
 }

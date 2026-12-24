@@ -721,6 +721,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Clipboard, Turing Machine and Solitaire: the search text does not start under its icon, the head of the machine does not cover the cell, and the signs of the cards are not cut in a small window.
 - Mahjong: blocked tiles are darker and no longer see-through. Before, the signs of two tiles were on top of each other.
 - Light theme: the prices in Grid Defense, the turn in Connect Four, the lists in Camera and Video Player, the note graph and the checked background of Paint and Pixel Art Studio have readable colors.
+- Security: updated packages with known holes, among them the one that cleans Markdown before it is shown.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

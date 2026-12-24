@@ -72,4 +72,16 @@ describe('Turing Machine Engine', () => {
     expect(visible.some((c) => c.symbol === 'B')).toBe(true);
     expect(visible.some((c) => c.isHead)).toBe(true);
   });
+
+  it('runs 3-state Busy Beaver machine (writes 6 ones in 14 steps)', () => {
+    const res = exhaust(runTuringMachine(TURING_PRESETS.busyBeaver3, ''));
+    expect([res.status, res.stepCount]).toEqual(['accepted', 14]);
+    expect([...res.tape.values()].filter((symbol) => symbol !== '_').join('')).toBe('111111');
+  });
+
+  it('accepts a machine that halts with the last allowed step', () => {
+    const run = (limit) => exhaust(runTuringMachine(TURING_PRESETS.busyBeaver2, '', limit));
+    expect([run(6).status, run(6).stepCount]).toEqual(['accepted', 6]);
+    expect([run(5).status, run(5).stepCount]).toEqual(['limit', 5]);
+  });
 });

@@ -203,3 +203,19 @@ describe('Sorting Lab', () => {
     expect(host.querySelectorAll('.nx-race-card')).toHaveLength(4);
   });
 });
+
+describe('Turing Machine', () => {
+  it('counts the steps of the machine', async () => {
+    await boot();
+    await system.lifecycle.launch('nexus.turing');
+    enter('.nx-turing-controls-row select', 'busyBeaver2', 'change');
+    const forward = /** @type {HTMLButtonElement} */ (host.querySelector('[title="Step forward"]'));
+    forward.click();
+    expect(text('.nx-turing-sidebar')).toContain('Steps Executed: 0');
+    while (!forward.disabled) forward.click();
+    expect(text('.nx-turing-sidebar')).toContain('Steps Executed: 6');
+    press('Step back');
+    press('Step back');
+    expect(text('.nx-turing-sidebar')).toContain('Steps Executed: 5');
+  });
+});

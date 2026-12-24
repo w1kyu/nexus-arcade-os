@@ -56,7 +56,7 @@ export function* runTuringMachine(tm, inputString = '', stepLimit = 5000) {
     vars: { state: currentState },
   };
 
-  while (stepCount < stepLimit) {
+  while (stepCount <= stepLimit) {
     if (acceptSet.has(currentState)) {
       yield {
         type: 'halt',
@@ -104,6 +104,7 @@ export function* runTuringMachine(tm, inputString = '', stepLimit = 5000) {
       };
       return status;
     }
+    if (stepCount === stepLimit) break;
 
     // Write symbol to tape
     tape.set(head, transition.write);
@@ -270,12 +271,10 @@ export const TURING_PRESETS = {
     transitions: [
       { state: 'A', read: BLANK, nextState: 'B', write: '1', move: 'R' },
       { state: 'A', read: '1', nextState: 'halt', write: '1', move: 'R' },
-      { state: 'B', read: BLANK, nextState: 'C', write: '0', move: 'R' },
+      { state: 'B', read: BLANK, nextState: 'C', write: BLANK, move: 'R' },
       { state: 'B', read: '1', nextState: 'B', write: '1', move: 'R' },
       { state: 'C', read: BLANK, nextState: 'C', write: '1', move: 'L' },
       { state: 'C', read: '1', nextState: 'A', write: '1', move: 'L' },
-      { state: 'B', read: '0', nextState: 'B', write: '1', move: 'R' },
-      { state: 'C', read: '0', nextState: 'A', write: '1', move: 'L' },
     ],
   },
 };

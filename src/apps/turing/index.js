@@ -34,6 +34,7 @@ export async function mount(container, ctx) {
   let currentState = activeMachine.startState;
   /** @type {Map<number, string>} */
   let currentTape = new Map();
+  let stepCount = 0;
   let haltStatus = 'idle';
   let activeTransitionKey = null;
 
@@ -43,6 +44,7 @@ export async function mount(container, ctx) {
       head: currentHead,
       state: currentState,
       tape: new Map(currentTape),
+      stepCount,
       status: haltStatus,
       transKey: activeTransitionKey,
     }),
@@ -50,6 +52,7 @@ export async function mount(container, ctx) {
       currentHead = snap.head;
       currentState = snap.state;
       currentTape = new Map(snap.tape);
+      stepCount = snap.stepCount;
       haltStatus = snap.status;
       activeTransitionKey = snap.transKey;
       updateSidebar();
@@ -59,6 +62,7 @@ export async function mount(container, ctx) {
       if (step.tape) currentTape = new Map(step.tape);
       if (step.head !== undefined) currentHead = step.head;
       if (step.state) currentState = step.state;
+      stepCount = step.stepCount;
       if (step.status) haltStatus = step.status;
       if (step.prevState && step.readSymbol) {
         activeTransitionKey = `${step.prevState}:${step.readSymbol}`;
@@ -173,6 +177,7 @@ export async function mount(container, ctx) {
     }
     currentHead = 0;
     currentState = activeMachine.startState;
+    stepCount = 0;
     haltStatus = 'idle';
     activeTransitionKey = null;
 
@@ -185,7 +190,7 @@ export async function mount(container, ctx) {
     infoContent.innerHTML = `
       <div>${t('info.state')}: <strong style="color:var(--accent)">${currentState}</strong></div>
       <div>${t('info.head')}: <strong>${currentHead}</strong></div>
-      <div>${t('info.steps')}: <strong>${Math.max(0, engine.currentIndex + 1)}</strong></div>
+      <div>${t('info.steps')}: <strong>${stepCount}</strong></div>
       <div>${t('info.status')}: <strong>${t(`status.${haltStatus}`)}</strong></div>
     `;
 

@@ -44,7 +44,7 @@ function open(slow, slides = false) {
   };
   const move = (to, oldPath = path) => changed({ type: 'moved', path: to, oldPath });
   const remove = () => changed({ type: 'deleted', path });
-  return { shown, removed, write, move, remove, finish, path: () => path };
+  return { shown, removed, write, move, remove, finish, path: () => path, startNew: () => (path = null) };
 }
 
 it.each([
@@ -100,4 +100,16 @@ it('follows a second move after the app has set the old path again', async () =>
   move('/c.txt', '/b.txt');
   await reload;
   expect(path()).toBe('/c.txt');
+});
+
+it('a new document started at the end of a slow reload does not get the place of the old one', async () => {
+  const { shown, write, move, finish, path, startNew } = open('two', true);
+  const reload = write('two');
+  await new Promise((r) => setTimeout(r, 20));
+  finish();
+  await vi.waitFor(() => expect(shown).toContain('two'), { interval: 1 });
+  startNew();
+  move('/b.txt', '/a.txt');
+  await reload;
+  expect(path()).toBe(null);
 });

@@ -508,6 +508,36 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       expect(await getHtml()).toContain('<td><blockquote><p>a</p></blockquote></td><td>b</td>');
     });
 
+    test('a heading on several paragraphs makes one of each', async ({ page }) => {
+      const rest = '<p>three</p>';
+      const { text, put, select, getHtml, button } = await openWrite(page);
+      const selected = () => page.evaluate(() => getSelection()?.toString().replace(/\n+/g, ' '));
+      await put(`<p>one</p><p>two <b>b</b></p>${rest}`);
+      await select('p', 'p:nth-child(2)');
+      await button('Heading').selectOption('h1');
+      expect(await getHtml()).toBe(`<h1>one</h1><h1>two <b>b</b></h1>${rest}`);
+      expect(await selected()).toBe('one two b');
+      await button('Heading').selectOption('h2');
+      expect(await getHtml()).toBe(`<h2>one</h2><h2>two <b>b</b></h2>${rest}`);
+      await button('Undo').click();
+      await button('Undo').click();
+      expect(await getHtml()).toBe(`<p>one</p><p>two <b>b</b></p>${rest}`);
+      await text.press('ControlOrMeta+y');
+      expect(await getHtml()).toBe(`<h1>one</h1><h1>two <b>b</b></h1>${rest}`);
+
+      await put('<h1>one</h1><p><br></p><ul><li>a</li></ul><h2>two</h2>');
+      await text.press('ControlOrMeta+a');
+      await button('Heading').selectOption('p');
+      expect(await getHtml()).toBe('<p>one</p><p><br></p><ul><li>a</li></ul><p>two</p>');
+
+      // A code block becomes several pieces of text.
+      await put('<pre><code>a\nb\n</code></pre><p>two</p>', 'p');
+      await select('pre', 'p');
+      await button('Heading').selectOption('h1');
+      await button('Heading').selectOption('h2');
+      expect(await getHtml()).toMatch(/^<h2>.*<\/h2><h2>two<\/h2>$/);
+    });
+
     test('Clear Formatting also ends headings, lists and the colors of a paragraph', async ({ page }) => {
       const { text, put, select, getHtml, button, type } = await openWrite(page);
       const clear = () => button('Clear Formatting').click();

@@ -264,7 +264,7 @@ export async function mount(container, ctx, args) {
   styleSelect.onchange = () => {
     const isInQuote = blockAt('h1,h2,h3,h4,h5,h6,blockquote,pre')?.matches('blockquote');
     if (isInQuote && styleSelect.value === 'p') setQuote(true);
-    else exec('formatBlock', `<${styleSelect.value}>`);
+    else exec('formatBlock', `<${styleSelect.value}>`, selectedBlocks());
   };
 
   const textColorInput = h('input', {
@@ -956,6 +956,7 @@ export async function mount(container, ctx, args) {
 
   /** @type {Set<Element>} */
   let styledBefore = new Set(); // the elements with a style before a paste
+  let isInCommand = false; // a command runs for each block: one Undo step, but Safari reports every block
 
   pageEl.addEventListener('beforeinput', (e) => {
     // The browser's own undo does not know the changes that Write makes.
@@ -968,7 +969,7 @@ export async function mount(container, ctx, args) {
     if (e.inputType === 'insertParagraph' && enterAtCaret()) return e.preventDefault();
     if (e.inputType === 'insertFromPaste') styledBefore = new Set(pageEl.querySelectorAll('[style]'));
     const isTyping = /^(insertText|insertCompositionText|deleteContent(Back|For)ward)$/.test(e.inputType);
-    if (!isTyping || Date.now() - lastTyped > 1000) saveHistoryState();
+    if (!isInCommand && (!isTyping || Date.now() - lastTyped > 1000)) saveHistoryState();
     if (isTyping) lastTyped = Date.now();
   });
   pageEl.addEventListener('input', (e) => {
@@ -1053,15 +1054,44 @@ export async function mount(container, ctx, args) {
     return found;
   }
 
-  // Helper command runner
-  function exec(command, value = '') {
+  const TEXT_LINES = 'p,div,h1,h2,h3,h4,h5,h6,pre';
+
+  /** The paragraphs, headings and code blocks with a part of the selection. */
+  function selectedBlocks() {
+    const selection = /** @type {Selection} */ (window.getSelection());
+    if (!pageEl.contains(selection.focusNode)) return [];
+    const range = selection.getRangeAt(0);
+    return [...pageEl.querySelectorAll(TEXT_LINES)].filter(
+      (block) => !block.querySelector(BLOCK_TAGS) && isSelected(range, block),
+    );
+  }
+
+  /**
+   * Runs a command of the browser.
+   * @param {string} command
+   * @param {string} [value]
+   * @param {Element[]} [blocks] run it for each one: Chrome and Safari make one heading of all selected paragraphs
+   */
+  function exec(command, value = '', blocks = []) {
     const selection = /** @type {Selection} */ (window.getSelection());
     if (!pageEl.contains(selection.focusNode)) pageEl.focus(); // nobody has clicked into the page yet
     saveHistoryState();
     const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
-    const [anchorText, focusText] = [anchorNode, focusNode].map((node) => texts().indexOf(node));
+    const oldTexts = texts();
+    const [anchorText, focusText] = [anchorNode, focusNode].map((node) => oldTexts.indexOf(node));
     const before = new Set(pageEl.childNodes);
-    document.execCommand(command, false, value);
+    const isEach = blocks.length > 1;
+    if (isEach) {
+      isInCommand = true;
+      const changed = blocks.map((block) => {
+        selection.selectAllChildren(block);
+        document.execCommand(command, false, value);
+        return blockAt(TEXT_LINES) ?? block;
+      });
+      isInCommand = false;
+      const last = changed[changed.length - 1];
+      selection.setBaseAndExtent(changed[0], 0, last, last.childNodes.length);
+    } else document.execCommand(command, false, value);
     pageEl.focus();
     // Safari writes the size of normal text into what it moves: a heading made of it would stay small.
     const sized = /** @type {NodeListOf<HTMLElement>} */ (pageEl.querySelectorAll('[style*="--text-md"]'));
@@ -1072,11 +1102,14 @@ export async function mount(container, ctx, args) {
     }
     const isList = /List$/.test(command);
     if (isList) tidyLists(before);
-    if (isList || sized.length) {
+    if (isList || isEach || sized.length) {
       pageEl.normalize();
       // Chrome puts the caret at the start of the item.
-      const [anchor, focus] = [texts()[anchorText], texts()[focusText]];
-      if (anchor && focus) selection.setBaseAndExtent(anchor, anchorOffset, focus, focusOffset);
+      const newTexts = texts();
+      const [anchor, focus] = [newTexts[anchorText], newTexts[focusText]];
+      // The lines of a code block become several pieces: then all changed blocks stay selected.
+      if (anchor && focus && (!isEach || newTexts.length === oldTexts.length))
+        selection.setBaseAndExtent(anchor, anchorOffset, focus, focusOffset);
     }
     onContentChange();
   }

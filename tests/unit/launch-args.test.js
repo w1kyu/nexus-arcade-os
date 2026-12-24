@@ -287,3 +287,18 @@ it('Help: a reload shows the page that was open last', async () => {
   await vi.waitFor(() => expect(system.lifecycle.appState(id).page).toBe('app/nexus.tasks'));
   expect(system.lifecycle.appState(await reload(id)).page).toBe('app/nexus.tasks');
 });
+
+it('Notes: a reload shows the note that was open last, not the one it was launched with', async () => {
+  await launch('nexus.notes');
+  const { fs } = apps['nexus.notes'].ctx;
+  const path = await run('notes.create', { title: 'First', content: 'text' });
+  const outside = `${fs.home}/Documents/Outside.md`;
+  await fs.writeFile(outside, 'text', { createParents: true });
+  const id = await launch('nexus.notes', { path: outside });
+  await vi.waitFor(() => expect(system.lifecycle.appState(id).activePath).toBe(outside));
+  expect(system.lifecycle.appState(await reload(id)).activePath).toBe(outside);
+  const [open] = system.lifecycle.list().filter((w) => w.appId === 'nexus.notes');
+  await launch('nexus.notes', { path });
+  await vi.waitFor(() => expect(system.lifecycle.appState(open.id).activePath).toBe(path));
+  expect(system.lifecycle.appState(await reload(open.id)).activePath).toBe(path);
+});

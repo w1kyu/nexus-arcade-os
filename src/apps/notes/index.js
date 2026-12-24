@@ -2099,11 +2099,11 @@ export async function mount(container, ctx, args = {}) {
   await restoreDrafts();
   await loadAllNotes();
   const launchPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
-  if (launchPath && (await fs.exists(launchPath))) {
-    if (!notesMap.has(launchPath)) await readNoteEntry(launchPath);
-    selectNote(launchPath);
-  } else if (state.activePath && notesMap.has(state.activePath)) {
-    selectNote(state.activePath);
+  // After a reload the note that was open last. It can be outside the notes folder, like the launch path.
+  const openPath = args.restoredState ? state.activePath : launchPath;
+  if (openPath && (await fs.exists(openPath))) {
+    if (!notesMap.has(openPath)) await readNoteEntry(openPath);
+    selectNote(openPath);
   } else {
     const first = filterNotes([...notesMap.values()], { sortBy: state.sortBy })[0]?.note.path ?? null;
     selectNote(first);

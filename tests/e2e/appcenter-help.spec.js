@@ -1,7 +1,7 @@
 // App Center (uninstall hides an app everywhere and survives a reload; install brings it back)
 // and Help (F1 opens the focused app's page; links, search, table of contents).
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
+import { collectErrors, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -43,7 +43,7 @@ test.describe('app center and help', () => {
     await page.keyboard.press('Escape');
 
     // Still uninstalled after a reload.
-    await page.waitForTimeout(1200);
+    await waitForStored(page, 'kv', /"key":"hidden","value":\["nexus\.terminal"/, /"appId":"nexus\.appcenter"/);
     await page.reload();
     await waitForDesktop(page);
     await pressMod(page, 'Alt+t');

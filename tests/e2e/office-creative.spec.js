@@ -1,6 +1,6 @@
 // @ts-check
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus } from '../helpers/nexus.js';
+import { collectErrors, pressMod, startNexus, waitForStored } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -147,7 +147,9 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     await expect.poll(middle).toEqual([255, 255, 255, 255]);
     await win.getByTitle(/^Redo/).click();
     await expect.poll(middle).toEqual(blue);
-    await page.waitForTimeout(1500); // encoded, then saved with the session
+    // Encoded, then saved with the session: the painting as it is now, not the one before Undo or Redo.
+    const png = await canvas.evaluate((/** @type {HTMLCanvasElement} */ el) => el.toDataURL('image/png'));
+    await waitForStored(page, 'kv', png);
     await page.reload();
     await expect(canvas).toBeVisible();
     await expect.poll(middle).toEqual(blue);

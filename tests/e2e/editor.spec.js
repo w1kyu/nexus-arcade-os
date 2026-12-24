@@ -1,7 +1,7 @@
 // Nexus Edit main flows: write and save a new file, unsaved-changes protection (incl. a reload),
 // highlighting, find, go to line, and opening files from the File Explorer (double-click, drag).
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
+import { collectErrors, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -73,7 +73,7 @@ test.describe('nexus edit', () => {
     await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.type('\nconsole.log(answer);');
     await expect(activeTab(page)).toHaveClass(/is-dirty/);
-    await page.waitForTimeout(1500);
+    await waitForStored(page, 'kv', /console\.log\(answer\);/);
     await page.reload();
     await waitForDesktop(page);
     await expect(content(page)).toContainText('console.log(answer);');

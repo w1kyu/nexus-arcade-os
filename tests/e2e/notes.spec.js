@@ -1,7 +1,7 @@
 // Nexus Notes e2e: create notes, live preview + KaTeX math, wiki-links + backlinks,
 // search/filter, and per-note password encryption.
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
+import { collectErrors, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -100,9 +100,9 @@ test.describe('nexus notes', () => {
       await notesWin(page).getByRole('button', { name: 'New note' }).click();
       await expect(notesWin(page).locator('[data-testid="note-title"]')).toHaveValue('Untitled note');
       await editorContent(page).click();
-      await page.waitForTimeout(1000); // the session remembers the open note
+      await waitForStored(page, 'kv', /"activePath":"[^"]*Untitled note/); // the session remembers the open note
       await page.keyboard.type('last words');
-      await page.waitForTimeout(300); // less than the autosave
+      await waitForStored(page, 'kv', /last words/); // the draft, which comes before the autosave
       let again = page;
       if (leave === 'reload') await page.reload();
       else {

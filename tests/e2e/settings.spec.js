@@ -1,7 +1,7 @@
 // Settings main flows: search and deep links, theme, language, accessibility, shortcuts, PIN
 // lock, licenses, and backup → change → restore.
 import { expect, test } from '@playwright/test';
-import { collectErrors, modKey, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
+import { collectErrors, modKey, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -108,7 +108,7 @@ test.describe('settings', () => {
     );
 
     // The page survives a reload.
-    await page.waitForTimeout(1200);
+    await waitForStored(page, 'kv', /"state":\{"page":"about"/);
     await page.reload();
     await waitForDesktop(page);
     await expect(nav(page, 'about')).toHaveAttribute('aria-current', 'page');
@@ -200,12 +200,13 @@ test.describe('settings', () => {
     await nav(page, 'themeEditor').click();
     await settings(page).getByTestId('theme-generate').click();
     await expect(html).toHaveAttribute('data-theme', 'custom');
+    await waitForStored(page, 'settings', /"key":"customTheme"/);
     await pressMod(page, 'k');
     await page.keyboard.type('Change theme');
     await page.locator('.nx-palette-item, [role="option"]').filter({ hasText: 'Change theme' }).first().click();
     await page.locator('.nx-palette-item, [role="option"]').filter({ hasText: 'Nexus HUD' }).first().click();
     await expect(html).toHaveAttribute('data-theme', before);
-    await page.waitForTimeout(500);
+    await waitForStored(page, 'settings', /^(?!.*"key":"customTheme")/); // a default value has no record
     await page.reload();
     await waitForDesktop(page);
     await expect(html).toHaveAttribute('data-theme', before);

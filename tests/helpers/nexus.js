@@ -62,6 +62,36 @@ export async function waitForDesktop(page) {
 }
 
 /**
+ * Waits until the records of a store of the profile match every pattern. Use it before a reload: saves are
+ * debounced and storage can be slow, so no fixed time is always long enough.
+ * @param {import('@playwright/test').Page} page
+ * @param {'kv' | 'settings'} store `kv` holds the session (windows with their state, workspaces, widgets) and the drafts
+ * @param {...(RegExp | string)} patterns for the JSON of the records
+ */
+export async function waitForStored(page, store, ...patterns) {
+  const records = () =>
+    page.evaluate(async (name) => {
+      /** @type {<T>(request: IDBRequest<T>) => Promise<T>} */
+      const done = (request) =>
+        new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      const profile = (await indexedDB.databases()).find((d) => d.name?.startsWith('nexus-profile-'));
+      const db = await done(indexedDB.open(/** @type {string} */ (profile?.name)));
+      try {
+        return JSON.stringify(await done(db.transaction(name).objectStore(name).getAll()));
+      } finally {
+        db.close();
+      }
+    }, store);
+  await expect(async () => {
+    const json = await records();
+    for (const pattern of patterns) expect(json).toMatch(pattern);
+  }).toPass({ timeout: 15_000, intervals: [100] });
+}
+
+/**
  * Modifier Nexus maps `Mod+...` to in this browser (`Meta` on Apple platforms, `Control` elsewhere).
  * @param {import('@playwright/test').Page} page
  */

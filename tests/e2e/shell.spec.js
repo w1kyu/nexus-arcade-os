@@ -1,7 +1,7 @@
 // Phase 2 "done when": the shell works entirely with the keyboard, with the mouse and with touch,
 // and everything is restored after a reload.
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
+import { collectErrors, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
 
 const windows = (/** @type {import('@playwright/test').Page} */ page) => page.locator('.nx-windows .nx-window');
 const appBar = (/** @type {import('@playwright/test').Page} */ page) =>
@@ -9,9 +9,13 @@ const appBar = (/** @type {import('@playwright/test').Page} */ page) =>
 const welcome = (/** @type {import('@playwright/test').Page} */ page) =>
   page.getByRole('dialog', { name: /Welcome|Willkommen/ });
 
-/** Session saves are debounced; give them time before reloading. */
-async function reloadDesktop(/** @type {import('@playwright/test').Page} */ page) {
-  await page.waitForTimeout(1200);
+/**
+ * Reloads once the session holds what the test wants back.
+ * @param {import('@playwright/test').Page} page
+ * @param {...RegExp} saved
+ */
+async function reloadDesktop(page, ...saved) {
+  await waitForStored(page, 'kv', ...saved);
   await page.reload();
   await waitForDesktop(page);
 }
@@ -62,7 +66,8 @@ test.describe('desktop', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', theme ?? '');
     const newTheme = await page.locator('html').getAttribute('data-theme');
 
-    await reloadDesktop(page);
+    await waitForStored(page, 'settings', new RegExp(`"key":"theme","value":"${newTheme}"`));
+    await reloadDesktop(page, /"current":1\b/, /"state":"snapped".*"state":"snapped"/);
     await expect(windows(page)).toHaveCount(2);
     await expect(page.locator('.nx-workspace.is-current')).toHaveAttribute('data-index', '1');
     await expect(page.locator('.nx-windows .nx-window.is-snapped')).toHaveCount(2);
@@ -78,14 +83,14 @@ test.describe('desktop', () => {
     // Phase 15 W1: the restore used to unminimize every window.
     await pressMod(page, 'm');
     await expect(windows(page).first()).toHaveClass(/is-minimized/);
-    await reloadDesktop(page);
+    await reloadDesktop(page, /"minimized":true/);
     await expect(windows(page)).toHaveCount(1);
     await expect(windows(page).first()).toHaveClass(/is-minimized/);
 
     // ... and moved the view to the workspace of the last restored window.
     await pressMod(page, '4');
     await expect(page.locator('.nx-workspace.is-current')).toHaveAttribute('data-index', '3');
-    await reloadDesktop(page);
+    await reloadDesktop(page, /"current":3\b/);
     await expect(page.locator('.nx-workspace.is-current')).toHaveAttribute('data-index', '3');
     await expect(windows(page).first()).toHaveClass(/is-minimized/);
     expect(errors, errors.join('\n')).toEqual([]);
@@ -126,7 +131,7 @@ test.describe('desktop', () => {
     await page.locator('.nx-widget-card[data-key="nexus.widgets/clock"]').click();
     await expect(page.locator('.nx-widget[data-key="nexus.widgets/clock"] .nx-wclock-time')).toBeVisible();
 
-    await reloadDesktop(page);
+    await reloadDesktop(page, /"state":"snapped"/, /nexus\.widgets\/clock/);
     await expect(windows(page).first()).toHaveClass(/is-snapped/);
     await expect(page.locator('.nx-widget[data-key="nexus.widgets/clock"] .nx-wclock-time')).toBeVisible();
     expect(errors, errors.join('\n')).toEqual([]);
@@ -185,7 +190,7 @@ test.describe('desktop', () => {
     await first.close();
 
     await page.setViewportSize({ width: 900, height: 600 });
-    await reloadDesktop(page);
+    await reloadDesktop(page, /nexus\.widgets\/clock/);
     await expect(page.locator(clock)).toBeInViewport({ ratio: 1 });
     const widget = await page.locator(clock).boundingBox();
     const dock = await page.locator('.nx-dock').boundingBox();
@@ -223,7 +228,7 @@ test.describe('desktop', () => {
     await first.waitForTimeout(500);
     await first.close();
 
-    await reloadDesktop(page);
+    await reloadDesktop(page, /"desktopPositions":\{[^}]*"Moved"/, /"paletteRecent":.*Calculator/);
     await expect.poll(() => left(page)).toBe(place);
     await pressMod(page, 'k');
     await expect(page.locator('.nx-palette-list [role=option]').first()).toContainText('Calculator');
@@ -274,7 +279,7 @@ test.describe('desktop', () => {
     await expect(page.locator('.nx-welcome-actions .nx-btn.is-primary')).toHaveCount(1);
     await expect(welcome(page).locator('.nx-window-title')).toHaveText('Willkommen');
     // Done once: a reload shows the Welcome page, not the setup.
-    await reloadDesktop(page);
+    await reloadDesktop(page, /"setupDone"/);
     await expect(page.locator('.nx-setup')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
@@ -467,7 +472,7 @@ test.describe('mobile', () => {
 
     await page.keyboard.press('Escape');
     const count = await windows(page).count();
-    await reloadDesktop(page);
+    await reloadDesktop(page, new RegExp(`"windows":\\[(.*"layout":){${count}}`));
     await expect(windows(page)).toHaveCount(count);
     expect(errors, errors.join('\n')).toEqual([]);
   });

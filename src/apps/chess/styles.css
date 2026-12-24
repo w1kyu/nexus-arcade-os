@@ -6,7 +6,7 @@
   height: 100%;
   width: 100%;
   overflow: hidden;
-  container-type: inline-size;
+  container: chess / inline-size;
   background: var(--gs-bg, var(--bg));
   color: var(--gs-text, var(--text-1));
   font-family:
@@ -27,7 +27,7 @@
   container-type: size;
 }
 
-@container (max-width: 680px) {
+@container chess (max-width: 680px) {
   .nx-chess-layout {
     flex-direction: column;
     overflow-y: auto;
@@ -47,8 +47,8 @@
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
-  /* The room of the window beside the move list */
-  width: max(200px, min(100cqw - 276px, 100cqh, 520px));
+  /* The room of the window beside the move list and under the status line */
+  width: max(200px, min(100cqw - 276px, 100cqh - 41px, 520px));
   aspect-ratio: 1;
   border: 3px solid var(--border);
   border-radius: 8px;
@@ -158,12 +158,12 @@
   flex: none;
 }
 
-@container (max-width: 680px) {
-  .nx-chess-board,
-  .nx-chess-panel {
-    width: min(100cqw, 520px);
+@container chess (max-width: 680px) {
+  .nx-chess-board {
+    width: min(100cqw, 520px, max(200px, 100cqh - 41px));
   }
   .nx-chess-panel {
+    width: min(100cqw, 520px);
     height: 180px;
   }
 }

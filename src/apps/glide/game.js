@@ -115,9 +115,9 @@ export class GlideGame {
     }
 
     if (this.input.isActionJustPressed('action')) this._flap();
+    this.particles.update(dt);
     if (!this.started) return;
     this.elapsedTime += dt;
-    this.particles.update(dt);
 
     this.glider.update(dt);
     this.ghost.record(this.elapsedTime, this.glider.y, this.glider.angle);

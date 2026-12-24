@@ -634,6 +634,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: a new table has at most 20 rows and 10 columns, as its dialog says. Before, a very large number could freeze the window.
 - Write: text from a white web page stays readable on a dark page in Chrome and Safari. Before, it kept its black color and white background.
 - Video: Play on a damaged video says again that it cannot be opened. Before, the button did nothing after you closed the message.
+- Learning labs: "Step forward" goes on after a step back from the last step. Before, the run counted as finished.
+- CPU Lab: 16-bit floats, stored bits of special values, two's complement overflow and the overflow flag are right, the Fibonacci example computes its numbers, and a wrong program line is named and shown.
+- Automata Lab: minimize and complement keep the language when transitions are missing, the empty word and wrong regular expressions are handled, and the run always belongs to the word in the field.
+- Logic Circuit Lab: minimized expressions are really the shortest, XOR binds before OR, and the table of a latch says when it holds its value. Before, `A + B ^ C` had a wrong truth table.
+- Unit Converter: ounce, stone, knot, gallon, psi and mpg use the exact factors, and wrong Roman numerals (`IIX`) and wrong decimal numbers (`0x10`) are refused.
+- Calculator: a shift right stays inside the word size, and statistics keep small numbers. Before, very small values were shown as 0.
+- Color Lab: a palette contains the color you chose, a hue is never 360°, grays have no random hue, and a contrast just below the limit is no longer rounded up to a pass.
+- Data Structures: deleting from an AVL tree shows its rotations, a value that is already there or missing is no longer reported as inserted or deleted, and the tree stays right after a step back.
+- Pathfinding: diagonal moves cost √2 in the result too, bidirectional search finds the shortest way, and mazes by recursive division always have a way. A saved grid keeps the heuristic and the diagonal setting.
+- Graph Editor: Dijkstra stops with a message at a negative weight (before, it could run forever), negative cycles are named, maximum flow respects a capacity of 0, the bipartite check ignores directions, and the DOT import reads names, weights and comments that it lost before.
+- Sorting: Shell sort sorts every list (before, many stayed unsorted or it never ended), radix sort sorts negative numbers, and an algorithm that cannot sort the input says why. New input during a race starts the race again.
+- Turing Machine: the busy beaver with 3 states writes its 6 ones in 14 steps (before, 3 ones in 5 steps), "Steps executed" no longer counts the start, and a machine that halts exactly at the step limit counts as halted.
+- Typing Trainer: a letter that you delete and type again counts once in the speed, German keyboards show the right finger for Y, Z, Ö and the signs, and signs typed with Option on a Mac are taken.
+- Quiz: a question pack with a broken answer number is refused.
+- Diff: "Previous change" at the first change goes to the last one. Before, it went to the one before the last.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

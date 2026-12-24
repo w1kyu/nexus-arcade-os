@@ -21,7 +21,7 @@ export function changedFields(before, after) {
  * Writes `patch` onto the stored record as it is now. A record that is gone stays gone: the user reads
  * `recordGone` from the messages of the app, and the result is undefined.
  * @template {{ id: string }} T
- * @param {import('../kernel/types').AppContext} ctx
+ * @param {import('../kernel/types').HeadlessContext} ctx
  * @param {import('../kernel/types').Collection<T>} col
  * @param {string} id
  * @param {Partial<T> | ((current: T) => Partial<T>)} patch

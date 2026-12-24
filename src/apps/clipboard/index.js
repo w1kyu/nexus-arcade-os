@@ -1,6 +1,7 @@
 // @ts-check
 // Nexus Clipboard Manager: history of copied text, pinned clips, and snippets with dynamic templates.
 import { h, icon, released, replace } from '../../ui/dom.js';
+import { changedFields, updateRecord } from '../../ui/record-form.js';
 import { expandSnippet, filterEntries, formatClipPreview, formatRelativeTime } from './model.js';
 import './styles.css';
 
@@ -135,6 +136,8 @@ export async function mount(root, ctx, args) {
   let searchQuery = '';
   /** @type {SnippetItem | null} */
   let editingSnippet = null;
+  /** The snippet as it was when its editor opened. @type {Partial<SnippetItem>} */
+  let openedSnippet = {};
   let isEditingNew = false;
   /** The snippet editor holds text that is not saved. */
   let isDirty = false;
@@ -486,6 +489,7 @@ export async function mount(root, ctx, args) {
                   title: t('actions.editSnippet'),
                   onClick: () => {
                     editingSnippet = { ...item };
+                    openedSnippet = { shortcut: '', ...item };
                     isEditingNew = false;
                     renderModal();
                   },
@@ -623,13 +627,12 @@ export async function mount(root, ctx, args) {
                 const body = bodyTextarea.value;
                 const shortcut = shortcutInput.value.trim();
                 if (!editingSnippet) return;
-                await snippetsCol.put({
-                  id: editingSnippet.id,
-                  title,
-                  body,
-                  shortcut,
-                  createdAt: editingSnippet.createdAt || Date.now(),
-                });
+                const { id, createdAt } = editingSnippet;
+                const fields = { title, body, shortcut };
+                const saved = isEditingNew
+                  ? await snippetsCol.put({ id, ...fields, createdAt })
+                  : await updateRecord(ctx, snippetsCol, id, changedFields(openedSnippet, fields));
+                if (!saved) return; // deleted in another window; the text stays here
                 close();
                 render();
               },
@@ -654,9 +657,13 @@ export async function mount(root, ctx, args) {
 
   await render();
 
-  const restored = /** @type {{ snippet: SnippetItem, isNew: boolean } | null | undefined} */ (args?.restoredState);
+  const restored =
+    /** @type {{ snippet: SnippetItem, opened?: Partial<SnippetItem>, isNew: boolean } | null | undefined} */ (
+      args?.restoredState
+    );
   if (restored) {
     editingSnippet = restored.snippet;
+    openedSnippet = restored.opened ?? {};
     isEditingNew = restored.isNew;
     isDirty = true;
     renderModal();
@@ -664,6 +671,6 @@ export async function mount(root, ctx, args) {
 
   return {
     canClose: async () => !isDirty || ctx.dialog.confirm(t('snippet.confirmUnsaved')),
-    saveState: () => (isDirty ? { snippet: editingSnippet, isNew: isEditingNew } : null),
+    saveState: () => (isDirty ? { snippet: editingSnippet, opened: openedSnippet, isNew: isEditingNew } : null),
   };
 }

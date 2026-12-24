@@ -517,7 +517,10 @@ export async function mount(root, ctx, args = {}) {
   onNewDay(ctx, () => void render());
   // Earlier versions stored the time of a reminder but never set it.
   for (const habit of await habitsCol.all()) {
-    if (habit.reminderTime && !habit.schedulerJobId) await habitsCol.put(await withReminder(habit));
+    if (!habit.reminderTime || habit.schedulerJobId) continue;
+    const { schedulerJobId } = await withReminder(habit);
+    // Not saved, for example deleted in another window meanwhile: no reminder.
+    await habitsCol.update(habit.id, { schedulerJobId }).catch(() => ctx.scheduler.cancel(String(schedulerJobId)));
   }
   await render();
 

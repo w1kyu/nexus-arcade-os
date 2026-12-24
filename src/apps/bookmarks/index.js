@@ -5,7 +5,7 @@ import { button, h, icon, released, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { notStored } from '../../ui/import.js';
 import { openModal } from '../../ui/overlay.js';
-import { createRecordForms } from '../../ui/record-form.js';
+import { createRecordForms, updateRecord } from '../../ui/record-form.js';
 import { exportNetscapeBookmarksHtml, getLetterAvatar, linkFor, parseNetscapeBookmarksHtml } from './model.js';
 import './styles.css';
 
@@ -272,7 +272,7 @@ export async function mount(root, ctx, args = {}) {
                 size: 'small',
                 variant: isRead ? 'secondary' : 'primary',
                 onClick: async () => {
-                  await col.put({ ...b, isRead: !isRead, updatedAt: Date.now() });
+                  await updateRecord(ctx, col, b.id, { isRead: !isRead, updatedAt: Date.now() });
                 },
               })
             : null,

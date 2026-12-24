@@ -41,6 +41,7 @@
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
     "confirmDelete": "Textbaustein „{title}“ löschen?"
   },
+  "recordGone": "Nicht gespeichert: Dieses Snippet wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren.",
   "chars": "{count} Zeichen",
   "terminal": {
     "cleared": "Zwischenablage-Verlauf geleert.",

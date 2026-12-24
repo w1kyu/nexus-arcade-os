@@ -4,7 +4,7 @@
 import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, released, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
-import { createRecordForms } from '../../ui/record-form.js';
+import { createRecordForms, updateRecord } from '../../ui/record-form.js';
 import { joinPath } from '../../ui/paths.js';
 import {
   activeCourses,
@@ -428,7 +428,7 @@ export async function mount(container, ctx, args = {}) {
     activeSemesterId = id;
     for (const s of semesters.filter((s) => s.active !== (s.id === id))) {
       s.active = s.id === id;
-      await semestersCol.put(s);
+      await updateRecord(ctx, semestersCol, s.id, { active: s.active });
     }
     await writeTimetableSnapshot(ctx, semesterCourses());
     render();

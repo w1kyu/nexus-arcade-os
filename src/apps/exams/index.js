@@ -4,8 +4,8 @@
 import { formatLocalDate } from '../../ui/dates.js';
 import { button, h, released, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
-import { createRecordForms } from '../../ui/record-form.js';
-import { computeDaysRemaining, computeReadinessScore, generateStudyPlan, mergeTopics } from './model.js';
+import { createRecordForms, updateRecord } from '../../ui/record-form.js';
+import { computeDaysRemaining, computeReadinessScore, generateStudyPlan, mergeTopics, sameTopic } from './model.js';
 import './styles.css';
 
 /** @typedef {import('./model.js').ExamItem} ExamItem */
@@ -226,9 +226,11 @@ export async function mount(container, ctx, args = {}) {
         const check = h('input', { type: 'checkbox', 'aria-label': topic.title });
         check.checked = topic.done;
         check.addEventListener('change', async () => {
-          topic.done = check.checked;
-          ex.updatedAt = Date.now();
-          await examsCol.put(ex);
+          const stored = await updateRecord(ctx, examsCol, ex.id, ({ topics }) => ({
+            topics: topics.map((x) => (sameTopic(topic)(x) ? { ...x, done: check.checked } : x)),
+            updatedAt: Date.now(),
+          }));
+          if (stored) exams = exams.map((e) => (e.id === ex.id ? stored : e));
           render();
         });
 

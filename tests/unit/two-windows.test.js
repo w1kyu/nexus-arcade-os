@@ -225,3 +225,14 @@ describe('Tasks in two windows', () => {
     expect(await tasks.get('t')).toMatchObject({ title: 'Renamed', completed: true });
   });
 });
+
+describe('Journal in two windows', () => {
+  const text = { date: '2030-01-01', title: 'Left', content: 'left behind', mood: 3 };
+
+  it('only one window opens the text that a closed tab left behind', async () => {
+    await system.lifecycle.launch('nexus.journal');
+    await ctx.storage.kv.set('draft:d', { id: 'd', owner: 'a closed window', entry: { id: 'e', base: null, text } });
+    const windows = await Promise.all([secondWindow('nexus.journal'), secondWindow('nexus.journal')]);
+    expect(windows.filter((w) => w.querySelector('textarea')?.value === text.content)).toHaveLength(1);
+  });
+});

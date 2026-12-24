@@ -265,6 +265,24 @@ describe('Journal', () => {
     expect(await stored()).not.toContain('typed before');
   });
 
+  it('a text that another window saves during the encryption here is kept', async () => {
+    await encryptWith('first pass');
+    const old = entry('a', '2026-08-01', 'old text');
+    await entries.put(old);
+    await find('.nx-journal-markdown', 'old text');
+    await press('Edit Entry');
+    await write('mine');
+    await settle(); // the draft is encrypted too
+    const { encrypt } = ctx.crypto;
+    vi.spyOn(ctx.crypto, 'encrypt').mockImplementationOnce(async (/** @type {any[]} */ ...args) => {
+      await entries.put({ ...old, content: 'theirs', updatedAt: 2 });
+      return encrypt(...args);
+    });
+    await press('Save');
+    await vi.waitFor(() => expect(host.querySelector('textarea')).toBeNull());
+    expect(await contents()).toEqual(['', 'theirs']); // mine is encrypted
+  });
+
   it('the dialog for the password closes, and the text stays, when the open draft cannot be encrypted', async () => {
     await find('textarea');
     await write('typed before');

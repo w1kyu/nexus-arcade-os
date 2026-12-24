@@ -369,6 +369,8 @@ export async function mount(root, ctx) {
   /** Opens the text that a closed or reloaded browser tab left behind. The next one waits for the next start. */
   async function restoreDraft() {
     for (const { id: draftId, entry, secret } of (await drafts.list()).left) {
+      if (editor) return;
+      if (!(await drafts.take(draftId))) continue; // another window has just opened it
       try {
         const { id, base, text } = secret
           ? JSON.parse(await ctx.crypto.decryptText(secret, /** @type {string} */ (activePassword)))
@@ -480,6 +482,8 @@ export async function mount(root, ctx) {
         toSave.content = ''; // Clear plaintext on disk
       }
 
+      // Decryption and encryption take time: another window can have saved the entry meanwhile.
+      if (JSON.stringify(await entriesCol.get(id)) !== JSON.stringify(raw)) return await saveEditor();
       await entriesCol.put(toSave);
       if (conflict) ctx.notify({ title: ctx.i18n.t('conflictCopy') });
       selectedEntryId = toSave.id;

@@ -290,6 +290,13 @@ const marked = new Marked({
   gfm: true,
   breaks: true,
   tokenizer: { def: (src) => (/^ {0,3}\[\^/.test(src) ? undefined : false) },
+  walkTokens(token) {
+    // For marked, a task without a text is an item with the text "[ ]".
+    const first = token.type === 'list_item' && !token.task && token.tokens[0];
+    if (!first || !/^\[[ x]\]\s*$/i.test(first.raw)) return;
+    token.task = true;
+    first.tokens = [{ type: 'checkbox', raw: '[ ] ', checked: first.raw[1] !== ' ' }];
+  },
   renderer: {
     list(token) {
       const html = Renderer.prototype.list.call(this, token);
@@ -495,7 +502,7 @@ export function htmlToMarkdown(input) {
       const loose = !!child.querySelector(':scope > p, :scope > hr, :scope > table');
       isLoose ||= loose;
       const body = (isItem ? blocks(child, loose ? '\n\n' : '\n') : block(/** @type {HTMLElement} */ (child)))
-        .replace(/^(\[[ x]\])\s*/, '$1 ')
+        .replace(/^(\[[ x]\])(?!\n(?:-|\d+\.) )\s*/, '$1 ') // but a list below an empty task stays below it
         .replace(/\n(?!\n)/g, `\n${' '.repeat(marker.length)}`);
       // A list directly in a list belongs to the item before it.
       items.push(isItem || !items.length ? (marker + body).trimEnd() : ' '.repeat(marker.length) + body);

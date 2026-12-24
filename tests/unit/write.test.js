@@ -219,6 +219,7 @@ describe('Nexus Write Model', () => {
       ['nested lists', '- a\n  - b\n    - c\n- d\n\n1. x\n   - y\n2. z'],
       ['a list that starts at 3', '3. three\n4. four'],
       ['nested tasks', '- [ ] open\n  - [x] done\n- no task\n  - [ ] sub'],
+      ['tasks without a text', '- [ ] a\n- [ ]\n- [x]\n  - [ ]'],
       ['a list item with paragraphs and code', '- first\n\n  second\n\n  ```js\n  a\n\n    b\n  ```\n\n- next'],
       ['code with a language', '```python\n  indented\n\ndef f():\n    pass\n```'],
       ['code that contains a fence', '````md\n```js\nx\n```\n````'],
@@ -249,6 +250,10 @@ describe('Nexus Write Model', () => {
 
     it('opens a list of tasks as a checklist, and a list with other items as a list', () => {
       expect(markdownToHtml('- [ ] a\n- [x] b')).toMatch(/^<ul class="checklist">/);
+      expect(markdownToHtml('- [ ] a\n- [ ]\n- [x]')).toBe(
+        markdownToHtml('- [ ] a\n- [ ] b\n- [x] b').replace(/ b(?=<)/g, ' '),
+      );
+      expect(markdownToHtml('- [ ] a\n\n- [ ]').match(/<input/g)).toHaveLength(2);
       expect(markdownToHtml('- [ ] a\n- b')).toMatch(/^<ul>/);
       expect(markdownToHtml('1. [ ] a\n   - b')).not.toContain('checklist');
     });

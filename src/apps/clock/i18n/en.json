@@ -31,5 +31,6 @@
     "ideal": "Ideal UTC hours: {hours}"
   },
   "lapTime": "Lap Time",
-  "totalTime": "Total Time"
+  "totalTime": "Total Time",
+  "recordGone": "Not saved: this entry was deleted in the meantime."
 }

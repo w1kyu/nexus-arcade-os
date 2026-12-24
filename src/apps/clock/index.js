@@ -2,6 +2,7 @@
 // Nexus Clock: World clock (analog + digital), multiple named timers,
 // stopwatch with lap recording and export, and time-zone meeting planner.
 import { button, h, released, replace } from '../../ui/dom.js';
+import { updateRecord } from '../../ui/record-form.js';
 import { DEFAULT_CITIES, exportLapsText, formatStopwatchTime, getCityTime, planMeetingOverlap } from './model.js';
 import './styles.css';
 
@@ -117,12 +118,17 @@ export async function mount(root, ctx, args = {}) {
 
   /** Starts, pauses or resets a timer. The system reports its end, also with the window closed. */
   async function setTimer(/** @type {Timer} */ t, /** @type {number} */ remSec, /** @type {boolean} */ running) {
-    if (t.jobId) await ctx.scheduler.cancel(t.jobId);
     const endsAt = running ? Date.now() + remSec * 1000 : undefined;
     const jobId = endsAt
       ? await ctx.scheduler.schedule({ title: t.name, body: ctx.i18n.t('timerDone'), kind: 'alarm', at: endsAt })
       : undefined;
-    await timersCol.put({ ...t, remSec, endsAt, jobId });
+    /** The one to cancel: that of the timer as it is stored now, or the new one when the timer is gone. */
+    let oldJob = jobId;
+    await updateRecord(ctx, timersCol, t.id, (stored) => {
+      oldJob = stored.jobId;
+      return { remSec, endsAt, jobId };
+    });
+    if (oldJob) await ctx.scheduler.cancel(oldJob);
   }
 
   const container = h('div', { class: 'nx-clock' });
@@ -269,8 +275,9 @@ export async function mount(root, ctx, args = {}) {
             icon: 'trash',
             title: ctx.i18n.t('deleteTimer'),
             onClick: async () => {
-              if (t.jobId) await ctx.scheduler.cancel(t.jobId);
+              const jobId = (await timersCol.get(t.id))?.jobId;
               await timersCol.delete(t.id);
+              if (jobId) await ctx.scheduler.cancel(jobId);
             },
           }),
         ),

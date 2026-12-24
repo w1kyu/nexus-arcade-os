@@ -31,5 +31,6 @@
     "ideal": "Ideale Stunden (UTC): {hours}"
   },
   "lapTime": "Rundenzeit",
-  "totalTime": "Gesamtzeit"
+  "totalTime": "Gesamtzeit",
+  "recordGone": "Nicht gespeichert: Dieser Eintrag wurde inzwischen gelöscht."
 }

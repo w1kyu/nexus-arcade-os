@@ -357,6 +357,31 @@ describe('Calendar in two windows', () => {
   });
 });
 
+describe('Clock in two windows', () => {
+  const alarms = async () => (await ctx.scheduler.list()).filter((/** @type {any} */ job) => job.kind === 'alarm');
+
+  it('a timer that is started twice rings once, and a deleted one stays deleted', async () => {
+    await system.lifecycle.launch('nexus.clock', { tab: 'timers' });
+    vi.spyOn(ctx.dialog, 'alert').mockResolvedValue(undefined);
+    const timers = ctx.storage.collection('timers');
+    for (const { id } of await timers.all()) await timers.delete(id);
+    await timers.put({ id: 'x', name: 'Tea', totalSec: 600, remSec: 600 });
+    const other = document.createElement('div');
+    document.body.append(other);
+    await (await import('../../src/apps/clock/index.js')).mount(other, ctx, { tab: 'timers' });
+    const starts = [await find('button', 'Start', other), await find('button', 'Start')];
+    for (const start of starts) start.click();
+    await settle();
+    expect(await alarms()).toMatchObject([{ id: (await timers.get('x')).jobId }]);
+
+    const reset = await find('button', 'Reset');
+    void timers.delete('x');
+    reset.click();
+    await settle();
+    expect(await timers.all()).toEqual([]);
+  });
+});
+
 describe('Journal in two windows', () => {
   const text = { date: '2030-01-01', title: 'Left', content: 'left behind', mood: 3 };
 

@@ -3,6 +3,7 @@
 // command prints must reach the Terminal.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { builtInApps } from '../../src/apps/index.js';
+import { builtins } from '../../src/apps/terminal/commands/index.js';
 import { resolvePath } from '../../src/ui/paths.js';
 import { appI18n } from '../helpers/i18n.js';
 
@@ -49,12 +50,34 @@ it('every command that a manifest declares has a handler', async () => {
   expect(missing).toEqual([]);
 }, 60_000);
 
+it('no terminal command of an app has the name of a built-in one, which would always run instead', () => {
+  const names = builtInApps.flatMap(({ terminal = [] }) => terminal.map((c) => c.name));
+  // `calc` does the same in both.
+  expect(names.filter((name) => name !== 'calc' && name in builtins)).toEqual([]);
+});
+
+it('every command that a help page names for the Terminal exists', async () => {
+  const known = new Set([
+    ...Object.keys(builtins),
+    ...builtInApps.flatMap((a) => (a.terminal ?? []).map((c) => c.name)),
+  ]);
+  const named = [];
+  for (const { id, help } of builtInApps) {
+    const lines = (await help()).default.split('\n').filter((line) => line.includes('Terminal'));
+    // Code that starts with a letter is a command; `-d` is an option and `.nexusrc` a file.
+    for (const [, name] of lines.join('\n').matchAll(/`([a-z][\w-]*)[^`]*`/g)) named.push(`${id} $ ${name}`);
+  }
+  expect(named).toContain('nexus.sorting $ sorting');
+  expect(named.filter((entry) => !known.has(entry.split(' $ ')[1]))).toEqual([]);
+}, 60_000);
+
 describe('terminal commands', () => {
   it.each([
     ['cslab', 'cslab', ['list'], 'nexus.sorting'],
     ['devtools', 'uuid', [], '-'],
     ['colorlab', 'color', ['#ff0000'], '255'],
     ['turing', 'turing', ['binaryIncrement'], ''],
+    ['sorting', 'sorting', ['merge', '5', '2', '9'], 'cli.result'],
   ])('%s prints its result', async (app, name, args, expected) => {
     const { status, out } = await run(app, name, args);
     expect(status).toBe(0);

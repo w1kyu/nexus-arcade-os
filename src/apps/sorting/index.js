@@ -577,7 +577,7 @@ export const commands = {
 };
 
 export const terminal = {
-  sort: async (ctx, io) => {
+  sorting: async (ctx, io) => {
     const args = io.args || [];
     if (args.length === 0) {
       await ctx.commands?.execute?.('shell.launchApp', { appId: 'nexus.sorting' });

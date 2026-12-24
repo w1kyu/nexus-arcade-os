@@ -100,9 +100,25 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
    * @param {string} path
    * @returns {Promise<VfsNode | undefined>}
    */
-  async function nodeAt(tx, path) {
-    for (const form of new Set([path, path.normalize('NFC'), path.normalize('NFD')])) {
-      const [node] = await tx.getAll(NODES, { index: 'path', range: { only: form }, limit: 1 });
+  const nodeAt = (tx, path) => firstAt(tx, [path, path.normalize('NFC'), path.normalize('NFD')]);
+
+  /**
+   * The item that makes a name in this folder unavailable: the same name in either form (see nodeAt). Only the
+   * name varies, never the folder: a folder can have a twin in the other form.
+   * @param {import('../storage/types.js').StoreOps} tx
+   * @param {VfsNode} parent
+   * @param {string} name
+   */
+  const sameName = (tx, parent, name) =>
+    firstAt(
+      tx,
+      [name, name.normalize('NFC'), name.normalize('NFD')].map((form) => join(parent.path, form)),
+    );
+
+  /** @param {import('../storage/types.js').StoreOps} tx @param {string[]} paths @returns {Promise<VfsNode | undefined>} */
+  async function firstAt(tx, paths) {
+    for (const path of new Set(paths)) {
+      const [node] = await tx.getAll(NODES, { index: 'path', range: { only: path }, limit: 1 });
       if (node) return node;
     }
   }
@@ -179,7 +195,7 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
     if (nameError) throw new VfsError('EINVAL', nameError, name);
     if (parent.type !== 'folder') throw new VfsError('ENOTDIR', 'Not a folder', parent.path);
     const path = join(parent.path, name);
-    if (await nodeAt(tx, path)) throw new VfsError('EEXIST', 'Already exists', path);
+    if (await sameName(tx, parent, name)) throw new VfsError('EEXIST', 'Already exists', path);
     const t = now();
     /** @type {VfsNode} */
     const node = {
@@ -208,7 +224,7 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
     /** @type {VfsNode[]} */
     const created = [];
     for (const part of segments(path)) {
-      const next = await nodeAt(tx, join(current.path, part));
+      const next = await sameName(tx, current, part);
       if (next) {
         if (next.type !== 'folder') throw new VfsError('ENOTDIR', 'Not a folder', next.path);
         current = next;
@@ -252,14 +268,14 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
    * @param {boolean} folder
    */
   async function freeName(tx, parent, name, folder) {
-    if (!(await nodeAt(tx, join(parent.path, name)))) return name;
+    if (!(await sameName(tx, parent, name))) return name;
     const dot = name.lastIndexOf('.');
     const stem = !folder && dot > 0 && !name.startsWith('.') ? name.slice(0, dot) : name;
     for (let i = 2; ; i++) {
       const suffix = ` (${i})${name.slice(stem.length)}`;
       // A long name gets shorter, but never by half an emoji.
       const candidate = stem.slice(0, MAX_NAME - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
-      if (!(await nodeAt(tx, join(parent.path, candidate)))) return candidate;
+      if (!(await sameName(tx, parent, candidate))) return candidate;
     }
   }
 
@@ -379,7 +395,7 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
         if (createParents) ({ folder: parent, created: createdFolders } = await ensureFolder(tx, dirname(p), system));
         else parent = await mustExist(tx, dirname(p));
         const name = unique ? await freeName(tx, parent, basename(p), false) : basename(p);
-        const existing = await nodeAt(tx, join(parent.path, name));
+        const existing = await sameName(tx, parent, name);
         let node;
         if (existing) {
           if (existing.type === 'folder') throw new VfsError('EISDIR', 'Is a folder', p);
@@ -459,7 +475,7 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
         if (isProtected(p)) throw new VfsError('EACCES', 'This folder cannot be renamed', p);
         assertWritable(node, system);
         const parent = await mustExist(tx, dirname(p));
-        const other = await nodeAt(tx, join(parent.path, newName));
+        const other = await sameName(tx, parent, newName);
         if (other && other.id !== node.id) {
           throw new VfsError('EEXIST', 'Already exists', join(parent.path, newName));
         }
@@ -490,7 +506,7 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
         if (parent.type !== 'folder') throw new VfsError('ENOTDIR', 'Not a folder', parent.path);
         if (isInside(src, parent.path)) throw new VfsError('EINVAL', 'Cannot move a folder into itself', dest);
         assertWritable(parent, system);
-        const other = await nodeAt(tx, dest);
+        const other = await sameName(tx, parent, basename(dest));
         if (other && other.id !== node.id) throw new VfsError('EEXIST', 'Already exists', dest);
         const nameError = validateName(basename(dest));
         if (nameError) throw new VfsError('EINVAL', nameError, dest);

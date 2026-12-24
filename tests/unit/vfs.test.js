@@ -371,6 +371,33 @@ describe('vfs', () => {
     expect((await vfs.list('/home/ada')).filter((n) => n.name.normalize('NFC') === 'Übung')).toHaveLength(1);
   });
 
+  it('never takes a folder for its twin in the other Unicode form', async () => {
+    const { vfs, db } = await setup();
+    const [nfc, nfd] = ['NFC', 'NFD'].map((form) => 'Müll'.normalize(form));
+    await vfs.writeFile(`/home/ada/${nfc}/a.txt`, 'keep', { createParents: true });
+    await vfs.mkdir('/home/ada/twin');
+    // Older versions could make both.
+    const twin = await vfs.stat('/home/ada/twin');
+    await db.put('vfs-nodes', { ...twin, name: nfd, path: `/home/ada/${nfd}` });
+    const added = await vfs.writeFile(`/home/ada/${nfd}/a.txt`, 'new');
+    expect(added.path).toBe(`/home/ada/${nfd}/a.txt`);
+    expect(await vfs.readText(`/home/ada/${nfc}/a.txt`)).toBe('keep');
+    await vfs.deletePermanently(added.path);
+    await vfs.writeFile('/home/ada/a.txt', 'moved');
+    expect((await vfs.move('/home/ada/a.txt', added.path)).path).toBe(added.path);
+  });
+
+  it('sees that a name is taken in a folder written in the other form', async () => {
+    const { vfs } = await setup();
+    const folder = `/home/ada/${'Übungen'.normalize('NFC')}`;
+    const [nfc, nfd] = ['NFC', 'NFD'].map((form) => 'Lösung.txt'.normalize(form));
+    await vfs.writeFile(`${folder}/${nfd}`, 'from macOS', { createParents: true });
+    const added = await vfs.writeFile(`${folder}/${nfc}`, 'typed', { unique: true });
+    expect(added.name).toBe('Lösung (2).txt'.normalize('NFC'));
+    await expect(vfs.rename(added.path, nfc)).rejects.toMatchObject({ code: 'EEXIST' });
+    await expect(vfs.move(added.path, `${folder}/${nfc}`)).rejects.toMatchObject({ code: 'EEXIST' });
+  });
+
   it('protects the home folder in both Unicode forms', async () => {
     const { vfs } = await setup({ user: 'jürgen' });
     const other = vfs.home.normalize('NFD');

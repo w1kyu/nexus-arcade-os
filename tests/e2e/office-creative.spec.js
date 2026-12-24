@@ -388,6 +388,17 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await expect(text.locator('td')).toHaveText(['Y', 'X']);
     });
 
+    test('a new table keeps to its limits', async ({ page }) => {
+      const { text, button } = await openWrite(page);
+      await button('Insert Table').click();
+      const dialog = page.locator('.nx-modal');
+      await dialog.locator('input').first().fill('-2');
+      await dialog.locator('input').last().fill('60');
+      await dialog.getByRole('button', { name: 'Insert', exact: true }).click();
+      await expect(text.locator('th')).toHaveCount(10);
+      await expect(text.locator('tr')).toHaveCount(1);
+    });
+
     test('the find button removes the marks and gives the caret back', async ({ page }) => {
       const { text, button, type } = await openWrite(page, '<p>one</p>');
       const marks = () => page.evaluate(() => /** @type {any} */ (CSS).highlights.size);

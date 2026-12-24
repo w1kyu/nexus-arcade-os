@@ -631,6 +631,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: Link without selected text inserts the address, and in a link it changes the address. Before, nothing visible happened. `example.com` goes to that website and no longer to a page of the desktop.
 - Write: the toolbar shows the format at the caret. Before, the style list always showed “Normal Text”, so you could not turn a heading or a quote back into normal text.
 - Write: Tab and Shift+Tab go through the cells of a table. Before, Tab left the document.
+- Write: a new table has at most 20 rows and 10 columns, as its dialog says. Before, a very large number could freeze the window.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

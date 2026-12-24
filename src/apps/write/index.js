@@ -1242,8 +1242,10 @@ export async function mount(container, ctx, args) {
     });
 
     if (!ok) return;
-    const rows = parseInt(rowsInput.value, 10) || 3;
-    const cols = parseInt(colsInput.value, 10) || 3;
+    const size = (/** @type {HTMLInputElement} */ { value, max }) =>
+      Math.min(Math.max(parseInt(value, 10) || 3, 1), Number(max));
+    const rows = size(rowsInput);
+    const cols = size(colsInput);
 
     let tableHtml = '<table><thead><tr>';
     for (let c = 0; c < cols; c++) tableHtml += `<th>${t('insert.header', { n: c + 1 })}</th>`;

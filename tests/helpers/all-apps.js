@@ -1,5 +1,6 @@
 // Boots the whole system in jsdom with every built-in app, for tests that launch and close
-// each app. jsdom has no canvas, ResizeObserver or audio, so those get inert stand-ins.
+// each app. jsdom has no canvas, ResizeObserver or audio, so those get inert stand-ins; Web Locks come from Node.
+import { locks } from 'node:worker_threads';
 import { vi } from 'vitest';
 import { builtInApps } from '../../src/apps/index.js';
 import { startSystem } from '../../src/kernel/system.js';
@@ -23,6 +24,7 @@ const InertAudioContext = /** @type {any} */ (
 
 export function stubBrowserGaps() {
   vi.stubGlobal('AudioContext', InertAudioContext);
+  Object.defineProperty(navigator, 'locks', { value: locks, configurable: true });
   HTMLElement.prototype.scrollIntoView ??= () => {};
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => /** @type {any} */ (inert));
   vi.stubGlobal(

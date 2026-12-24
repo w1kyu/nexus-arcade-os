@@ -68,11 +68,12 @@ export async function mount(container, ctx, args) {
     isDirty = dirty;
     statusLabel.textContent = isDirty ? '●' : '';
     statusLabel.title = isDirty ? t('common.unsaved') : t('common.saved');
-    // The session keeps the unsaved work for the next start.
-    if (isDirty) ctx.window?.stateChanged();
+    // The session keeps the unsaved work for the next start, and forgets it after a save.
+    ctx.window?.stateChanged();
   }
 
   const file = followFile(ctx, {
+    restored,
     path: () => currentPath,
     isDirty: () => isDirty,
     askReplace: (name) => t('dialog.confirmChanged', { name }),
@@ -657,7 +658,7 @@ export async function mount(container, ctx, args) {
 
   return {
     canClose: mayDiscard,
-    saveState: () => ({ doc: serializePresentDoc(doc), path: currentPath, dirty: isDirty }),
+    saveState: () => ({ doc: serializePresentDoc(doc), path: currentPath, dirty: isDirty, fileMark: file.mark() }),
     unmount() {
       stopTimer();
       paper.remove();

@@ -30,6 +30,14 @@ export async function readAnyText(blob) {
   return (await readUtf8(blob)) ?? new TextDecoder('windows-1252').decode(await blob.arrayBuffer());
 }
 
+/** Tells two versions of a file apart, short enough for the session. @param {Blob} blob */
+async function markOf(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let hash = 0x811c9dc5; // FNV-1a: Web Crypto is missing on plain http
+  for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01000193);
+  return `${bytes.length}:${hash >>> 0}`;
+}
+
 /**
  * Keeps the window of a document and its file together: the window follows a rename (also of a folder
  * above the file), an unchanged document follows a change by another window, a document whose file was
@@ -42,12 +50,13 @@ export async function readAnyText(blob) {
  * @param {(path: string) => void} doc.moved
  * @param {() => void} doc.removed
  * @param {(path: string) => unknown} doc.reload
+ * @param {{ path?: string | null, fileMark?: string } | null} [doc.restored]  the saved state of the window
  */
 export function followFile(ctx, doc) {
-  // shortcut: a restored unsaved document does not know its last file text and does not ask, keep it in the session if that hurts
-  /** What the file had when this window last read or wrote it. */
-  let known = { path: '', text: /** @type {string | null} */ (null) };
-  const textOf = async (/** @type {string} */ path) => readUtf8(await ctx.fs.readFile(path, { as: 'blob' }));
+  /** What the files had when this window last read or wrote them: path → mark. @type {Map<string, string>} */
+  const known = new Map();
+  if (doc.restored?.path && doc.restored.fileMark) known.set(doc.restored.path, doc.restored.fileMark);
+  const readBlob = (/** @type {string} */ path) => ctx.fs.readFile(path, { as: 'blob' });
 
   ctx.fs.watch(
     '/',
@@ -57,39 +66,45 @@ export function followFile(ctx, doc) {
       if (!path || (path !== from && !path.startsWith(`${from}/`))) return;
       if (change.type === 'moved') {
         const to = change.path + path.slice(from.length);
-        if (known.path === path) known.path = to;
+        const mark = known.get(path);
+        if (mark) known.set(to, mark);
         doc.moved(to);
       } else if (change.type === 'trashed' || change.type === 'deleted') {
         doc.removed();
       } else if (change.type === 'modified' && path === from && !doc.isDirty()) {
-        const text = await textOf(path).catch(() => null);
-        if (text !== null && text !== known.text && path === doc.path() && !doc.isDirty()) await doc.reload(path);
+        const mark = await readBlob(path).then(markOf, () => null);
+        if (mark && mark !== known.get(path) && path === doc.path() && !doc.isDirty()) await doc.reload(path);
       }
     },
     { recursive: true },
   );
 
   return {
+    /** `fileMark` of the saved state: a restored unsaved document still knows which version it is based on. */
+    mark: () => known.get(doc.path() ?? ''),
     /** Reads the text of a file and remembers it. Throws if it is not UTF-8. @param {string} path */
     async read(path) {
-      const text = await textOf(path);
+      const blob = await readBlob(path);
+      const text = await readUtf8(blob);
       if (text === null) throw new Error('Not UTF-8 text');
-      known = { path, text };
+      known.set(path, await markOf(blob));
       return text;
     },
     /** False: another window changed the file and the user wants to keep that. @param {string} path */
     async mayWrite(path) {
-      if (path !== known.path || !(await ctx.fs.exists(path)) || (await textOf(path)) === known.text) return true;
+      const mark = path === doc.path() && known.get(path); // the Save dialog has asked about another file
+      if (!mark || !(await ctx.fs.exists(path)) || (await markOf(await readBlob(path))) === mark) return true;
       return ctx.dialog.confirm(doc.askReplace(path.split('/').pop() ?? ''));
     },
     /** @param {string} path @param {string} text */
     async write(path, text) {
-      const before = known;
-      known = { path, text }; // first: the change is announced during the write
+      const before = known.get(path);
+      known.set(path, await markOf(new Blob([text]))); // first: the change is announced during the write
       try {
         await ctx.fs.writeFile(path, text);
       } catch (error) {
-        known = before;
+        if (before) known.set(path, before);
+        else known.delete(path);
         throw error;
       }
     },

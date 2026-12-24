@@ -75,6 +75,7 @@ export async function mount(container, ctx, args) {
   const MAX_HISTORY = 100;
 
   const file = followFile(ctx, {
+    restored,
     path: () => currentPath,
     isDirty: () => isDirty,
     askReplace: (name) => t('dialog.confirmChanged', { name }),
@@ -131,8 +132,8 @@ export async function mount(container, ctx, args) {
     isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
     statusLabel.title = dirty ? t('common.unsaved') : t('common.saved');
-    // The session keeps the unsaved work for the next start.
-    if (dirty) ctx.window?.stateChanged();
+    // The session keeps the unsaved work for the next start, and forgets it after a save.
+    ctx.window?.stateChanged();
   }
   if (unsaved) updateStatus(restored.dirty !== false);
 
@@ -1070,6 +1071,7 @@ export async function mount(container, ctx, args) {
       mapData: serializeMindmap(mapData),
       path: currentPath,
       dirty: isDirty,
+      fileMark: file.mark(),
     }),
   };
 }

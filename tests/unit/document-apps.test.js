@@ -14,11 +14,13 @@ let system;
 let mounted;
 /** @type {any} */
 let dialog;
+/** @type {any} */
+let win;
 let dir;
+const onMount = (m, result, [, ctx]) => (({ dialog, window: win } = ctx), mounted.set(m.id, result), result);
 beforeEach(async () => {
   stubBrowserGaps();
   mounted = new Map();
-  const onMount = (m, result, [, ctx]) => ((dialog = ctx.dialog), mounted.set(m.id, result), result);
   ({ system } = await bootAllApps({ onMount }));
   dir = `${system.vfs.home}/Documents`;
 });
@@ -237,6 +239,63 @@ describe('unsaved work', () => {
     expect(await system.lifecycle.close(restored)).toBe(false);
     confirm.mockReturnValue(true);
     expect(await system.lifecycle.close(restored)).toBe(true);
+  });
+
+  const files = [
+    ['nexus.write', 'a.ndoc', '{"title": "Old", "content": "<p>x</p>"}'],
+    ['nexus.present', 'a.npresent', '{"title": "Old", "source": "# Old"}'],
+    ['nexus.whiteboard', 'a.nboard', '{"title": "Old", "elements": []}'],
+    ['nexus.mindmap', 'a.nmap', '{"title": "Old", "root": {"id": "root", "text": "Old"}}'],
+  ];
+  const pressSave = () =>
+    document
+      .querySelector('.nx-write [contenteditable], .nx-present textarea, .nx-whiteboard, .nx-mindmap')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
+
+  it.each(files)('%s asks before a restored document replaces a newer file', async (appId, name, data) => {
+    const path = await openFile(appId, name, data);
+    await vi.waitFor(() => expect(JSON.stringify(mounted.get(appId).saveState())).toContain('Old'));
+    change[appId]();
+    const restoredState = structuredClone(mounted.get(appId).saveState());
+    await system.stop();
+    document.body.innerHTML = '';
+    ({ system } = await bootAllApps({ onMount }));
+    await system.vfs.writeFile(path, 'newer');
+    await system.lifecycle.launch(appId, { restoredState });
+    dialog.confirm = vi.fn(async () => false);
+    pressSave();
+    await vi.waitFor(() =>
+      expect(dialog.confirm).toHaveBeenCalledWith(expect.stringContaining(`“${name}” was changed`)),
+    );
+    expect(await system.vfs.readText(path)).toBe('newer');
+
+    await system.vfs.writeFile(path, data); // as this window knows it
+    dialog.confirm.mockClear();
+    win.stateChanged = vi.fn();
+    pressSave();
+    await vi.waitFor(() => expect(mounted.get(appId).saveState().dirty).toBe(false));
+    expect(await system.vfs.readText(path)).toContain('changed');
+    expect(dialog.confirm).not.toHaveBeenCalled();
+    expect(win.stateChanged).toHaveBeenCalled(); // or a reload brings the unsaved copy back
+  });
+
+  it.each(files)('%s still knows its file after another one could not be opened', async (appId, name, data) => {
+    const path = await openFile(appId, name, data);
+    await vi.waitFor(() => expect(JSON.stringify(mounted.get(appId).saveState())).toContain('Old'));
+    await system.vfs.writeFile(`${dir}/damaged-${name}`, '{');
+    dialog.openFile = vi.fn(async () => `${dir}/damaged-${name}`);
+    dialog.alert = vi.fn();
+    const open = () =>
+      [...document.querySelectorAll('button, [role=menuitem]')].find((e) => /^Open/.test(e.textContent));
+    if (!open()) /** @type {HTMLElement} */ (document.querySelector('[title=File]')).click();
+    /** @type {HTMLElement} */ (open()).click();
+    await vi.waitFor(() => expect(dialog.alert).toHaveBeenCalled());
+    change[appId]();
+    await system.vfs.writeFile(path, 'newer');
+    dialog.confirm = vi.fn(async () => false);
+    pressSave();
+    await vi.waitFor(() => expect(dialog.confirm).toHaveBeenCalled());
+    expect(await system.vfs.readText(path)).toBe('newer');
   });
 
   it.each([

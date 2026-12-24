@@ -707,6 +707,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Vault, Journal and Budget: the security audit, the mood analytics and the expense split have a Close button, and Escape closes them.
 - Calendar: on a phone the views are one row, so more of the week shows.
 - Command palette: a click or tap on an entry right after typing always opens it. Before, new results could replace the entry during the press, and nothing happened.
+- Menus, dialogs, popovers, the command palette and the window overview blur what is behind them again. Before, the texts of the window below shone through.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

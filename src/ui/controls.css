@@ -656,7 +656,6 @@
 .nx-glass {
   background: var(--glass);
   backdrop-filter: blur(var(--blur-glass)) saturate(140%);
-  -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(140%);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-2);
 }

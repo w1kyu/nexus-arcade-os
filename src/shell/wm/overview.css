@@ -20,7 +20,6 @@
      when blur is off (Battery saver) or unsupported. */
   background: color-mix(in srgb, var(--bg) 90%, transparent);
   backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   animation: nx-fade-in var(--dur-med) var(--ease-out);
 
   &[hidden] {

@@ -47,9 +47,9 @@ export function mount(container, ctx) {
                   'aria-label': item.title,
                   checked: item.completed,
                   onchange: async () => {
+                    const before = structuredClone(item);
                     const next = completeTask(item);
-                    await putTask(ctx, item);
-                    if (next) await putTask(ctx, next);
+                    if ((await putTask(ctx, item, before)) && next) await putTask(ctx, next);
                   },
                 }),
                 h('span', { text: item.title }),

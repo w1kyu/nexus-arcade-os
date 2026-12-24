@@ -9,7 +9,7 @@ import { renderMarkdownInto } from '../../ui/markdown.js';
 import { attachContextMenu } from '../../ui/menu.js';
 import { baseName } from '../../ui/paths.js';
 import { changedFields, updateRecord } from '../../ui/record-form.js';
-import { addDays, completeTask, computeTaskStats, parseQuickAdd } from './model.js';
+import { addDays, completeTask, computeTaskStats, mergeTask, parseQuickAdd } from './model.js';
 import { putTask, syncTaskReminder, writeSharedTasksSnapshot } from './store.js';
 import './styles.css';
 
@@ -304,7 +304,10 @@ export async function mount(container, ctx, args = {}) {
     // A copy: the panel can change the lists of the task again during the save.
     const changes = structuredClone(changedFields(known.get(task) ?? {}, task));
     if (!known.has(task)) await tasksCol.put(changes);
-    else if (!(await updateRecord(ctx, tasksCol, task.id, changes))) return;
+    else {
+      const before = known.get(task);
+      if (!(await updateRecord(ctx, tasksCol, task.id, (current) => mergeTask(before, changes, current)))) return;
+    }
     known.set(task, { ...known.get(task), ...changes });
     const idx = tasks.findIndex((x) => x.id === task.id);
     if (idx === -1) tasks.push(task);
@@ -1253,8 +1256,9 @@ export async function mount(container, ctx, args = {}) {
             h('input', {
               type: 'checkbox',
               checked: sub.done,
-              onchange: async () => {
-                sub.done = !sub.done;
+              onchange: async (/** @type {any} */ e) => {
+                // Looked up: a change of another window can have replaced the list.
+                item.subtasks = item.subtasks.map((s) => (s.id === sub.id ? { ...s, done: e.target.checked } : s));
                 await saveTask(item);
                 renderDetail();
                 renderBody();
@@ -1391,16 +1395,17 @@ export async function mount(container, ctx, args = {}) {
   async function deleteProject(proj) {
     const own = tasks.filter((x) => x.projectId === proj.id);
     if (!(await ctx.dialog.confirm(t('confirmDeleteProject', { name: proj.name, count: own.length })))) return;
-    for (const item of tasks.filter((x) => x.projectId === proj.id)) {
-      item.projectId = 'inbox';
-      item.sectionId = '';
-      // The Inbox board has only the standard columns; a task in another column would not be shown.
-      if (!STANDARD_COLUMNS.includes(item.status)) item.status = 'todo';
-      item.updatedAt = Date.now();
-      await tasksCol.put(item);
-    }
+    await moveTasks(
+      (x) => x.projectId === proj.id,
+      ({ status }) => ({
+        projectId: 'inbox',
+        sectionId: '',
+        // The Inbox board has only the standard columns; a task in another column would not be shown.
+        status: STANDARD_COLUMNS.includes(status) ? status : 'todo',
+      }),
+    );
     await projectsCol.delete(proj.id);
-    projects = projects.filter((p) => p.id !== proj.id);
+    await readStored();
     await writeSharedTasksSnapshot(ctx.fs, tasks, projects);
     ctx.events.emit('tasks:changed', {});
     showInbox();
@@ -1408,30 +1413,37 @@ export async function mount(container, ctx, args = {}) {
 
   /** The tasks of a deleted section stay in the project. @param {TaskProject} proj @param {{ id: string, name: string }} sec */
   async function deleteSection(proj, sec) {
-    const own = () => tasks.filter((x) => x.projectId === proj.id && x.sectionId === sec.id);
-    if (!(await ctx.dialog.confirm(t('confirmDeleteSection', { name: sec.name, count: own().length })))) return;
-    await moveTasks(own(), { sectionId: '' });
-    proj.sections = proj.sections.filter((s) => s.id !== sec.id);
-    await saveParts(proj);
+    const own = (/** @type {TaskItem} */ x) => x.projectId === proj.id && x.sectionId === sec.id;
+    const count = tasks.filter(own).length;
+    if (!(await ctx.dialog.confirm(t('confirmDeleteSection', { name: sec.name, count })))) return;
+    await moveTasks(own, () => ({ sectionId: '' }));
+    await saveParts(proj, ({ sections }) => ({ sections: sections.filter((s) => s.id !== sec.id) }));
   }
 
   /** The tasks of a deleted column move to "To do". @param {TaskProject} proj @param {{ id: string, title: string }} col */
   async function deleteColumn(proj, col) {
-    const own = () => tasks.filter((x) => x.projectId === proj.id && x.status === col.id);
-    if (!(await ctx.dialog.confirm(t('confirmDeleteColumn', { name: col.title, count: own().length })))) return;
-    await moveTasks(own(), { status: 'todo' });
-    proj.columns = proj.columns.filter((c) => c.id !== col.id);
-    await saveParts(proj);
+    const own = (/** @type {TaskItem} */ x) => x.projectId === proj.id && x.status === col.id;
+    const count = tasks.filter(own).length;
+    if (!(await ctx.dialog.confirm(t('confirmDeleteColumn', { name: col.title, count })))) return;
+    await moveTasks(own, () => ({ status: 'todo' }));
+    await saveParts(proj, ({ columns }) => ({ columns: columns.filter((c) => c.id !== col.id) }));
   }
 
-  /** @param {TaskItem[]} list @param {Partial<TaskItem>} patch */
-  async function moveTasks(list, patch) {
-    for (const item of list) await tasksCol.put(Object.assign(item, patch, { updatedAt: Date.now() }));
+  /**
+   * Changes the stored tasks that `own` finds, also those that another window has just added.
+   * @param {(task: TaskItem) => boolean} own
+   * @param {(task: TaskItem) => Partial<TaskItem>} patch
+   */
+  async function moveTasks(own, patch) {
+    for (const { id } of (await tasksCol.all()).filter(own)) {
+      await updateRecord(ctx, tasksCol, id, (task) => (own(task) ? { ...patch(task), updatedAt: Date.now() } : {}));
+    }
   }
 
-  /** @param {TaskProject} proj */
-  async function saveParts(proj) {
-    await projectsCol.put(proj);
+  /** Changes the sections or columns of a project. @param {TaskProject} proj @param {(current: TaskProject) => Partial<TaskProject>} patch */
+  async function saveParts(proj, patch) {
+    await updateRecord(ctx, projectsCol, proj.id, patch);
+    await readStored();
     await writeSharedTasksSnapshot(ctx.fs, tasks, projects);
     ctx.events.emit('tasks:changed', {});
     renderBody();
@@ -1459,9 +1471,8 @@ export async function mount(container, ctx, args = {}) {
   async function promptNewSection(proj) {
     const name = await /** @type {any} */ (ctx.dialog).prompt(t('sectionPrompt'), '', { title: t('newSection') });
     if (!name?.trim()) return;
-    proj.sections.push({ id: crypto.randomUUID(), name: name.trim() });
-    await projectsCol.put(proj);
-    renderMain();
+    const section = { id: crypto.randomUUID(), name: name.trim() };
+    await saveParts(proj, ({ sections }) => ({ sections: [...sections, section] }));
   }
 
   /** @param {TaskProject} proj */
@@ -1470,9 +1481,8 @@ export async function mount(container, ctx, args = {}) {
     if (!title?.trim()) return;
     const wipStr = await /** @type {any} */ (ctx.dialog).prompt(t('wipPrompt'), '0', { title: t('wipLimit') });
     const wipLimit = Math.max(0, Number(wipStr) || 0);
-    proj.columns.push({ id: crypto.randomUUID(), title: title.trim(), wipLimit });
-    await projectsCol.put(proj);
-    renderBody();
+    const column = { id: crypto.randomUUID(), title: title.trim(), wipLimit };
+    await saveParts(proj, ({ columns }) => ({ columns: [...columns, column] }));
   }
 
   async function promptSaveFilter() {
@@ -1497,7 +1507,7 @@ export async function mount(container, ctx, args = {}) {
   // Another tab or a command can change the same records. Take the change over (in place, the open
   // detail panel holds the object), or the next save here would write the old record back.
   let cancelReload = /** @type {(() => void) | null} */ (null);
-  const reload = async () => {
+  async function readStored() {
     /** @template {{ id: string, updatedAt?: number }} T @param {T[]} mine @param {T[]} stored */
     const merge = (mine, stored) =>
       stored.map((s) => {
@@ -1509,6 +1519,9 @@ export async function mount(container, ctx, args = {}) {
       });
     projects = merge(projects, await projectsCol.all());
     tasks = merge(tasks, await tasksCol.all());
+  }
+  const reload = async () => {
+    await readStored();
     await released(rootEl);
     // Deleted in another tab: a new task would go into a project that no longer exists.
     if (state.nav.startsWith('project:') && !getActiveProject()) state.nav = 'inbox';

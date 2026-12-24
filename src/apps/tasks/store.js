@@ -1,6 +1,7 @@
 // @ts-check
 // Saves tasks for the window, the widget, the terminal and the commands of other apps.
 import { joinPath } from '../../ui/paths.js';
+import { changedFields, updateRecord } from '../../ui/record-form.js';
 
 /** @typedef {import('./model.js').TaskItem} TaskItem */
 /** @typedef {import('./model.js').TaskProject} TaskProject */
@@ -67,14 +68,18 @@ export async function syncTaskReminder(ctx, task) {
  * Saves a task with its reminder and the shared snapshot, also while the Tasks window is closed.
  * @param {import('../../kernel/types').HeadlessContext} ctx
  * @param {TaskItem} item
+ * @param {TaskItem} [before]  the task as it was read; then only what differs is saved
+ * @returns {Promise<boolean>} false: the task was deleted meanwhile
  */
-export async function putTask(ctx, item) {
+export async function putTask(ctx, item, before) {
   const tasksCol = /** @type {import('../../kernel/types').Collection<TaskItem>} */ (ctx.storage.collection('tasks'));
   const projectsCol = /** @type {import('../../kernel/types').Collection<TaskProject>} */ (
     ctx.storage.collection('projects')
   );
   await syncTaskReminder(ctx, item);
-  await tasksCol.put(item);
+  if (!before) await tasksCol.put(item);
+  else if (!(await updateRecord(ctx, tasksCol, item.id, changedFields(before, item)))) return false;
   await writeSharedTasksSnapshot(ctx.fs, await tasksCol.all(), await projectsCol.all());
   ctx.events.emit('tasks:changed', {});
+  return true;
 }

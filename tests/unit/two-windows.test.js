@@ -4,6 +4,7 @@
 import { locks } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { formatLocalDate } from '../../src/ui/dates.js';
 
 let system;
 /** @type {any} */
@@ -128,5 +129,99 @@ describe('a click saves only what it changes', () => {
     await settle();
     expect(await snippets.all()).toEqual([]);
     expect(host.querySelector('.nx-cb-modal-box')).toBeTruthy(); // the text is still there
+  });
+});
+
+describe('Tasks in two windows', () => {
+  const project = { id: 'p', name: 'Thesis', columns: [], sections: [{ id: 's', name: 'Part one' }] };
+  const task = { id: 't', title: 'Write', description: '', priority: 4, status: 'todo', completed: false, order: 1 };
+  const lists = { tags: [], subtasks: [], noteLinks: [], attachments: [] };
+  /** @type {any} */
+  let tasks;
+  /** @type {any} */
+  let projects;
+  /** Opens the project of the stored task. */
+  const open = async (more = {}) => {
+    await system.lifecycle.launch('nexus.tasks');
+    [tasks, projects] = [ctx.storage.collection('tasks'), ctx.storage.collection('projects')];
+    await projects.put(project);
+    await tasks.put({ ...task, ...lists, projectId: 'p', sectionId: 's', ...more });
+    (await find('.nx-tasks-nav-item', 'Thesis')).click();
+    await find('main *', 'Write');
+    vi.spyOn(ctx.dialog, 'confirm').mockResolvedValue(true);
+  };
+
+  it('two subtasks ticked, and one added elsewhere', async () => {
+    const subtasks = ['a', 'b'].map((id) => ({ id, title: `Step ${id}`, done: false }));
+    await open({ subtasks });
+    const other = await secondWindow('nexus.tasks');
+    (await find('.nx-tasks-nav-item', 'Thesis', other)).click();
+    const box = async (title, root) => {
+      if (!root.querySelector('.nx-tasks-subitem')) (await find('.nx-tasks-row', 'Write', root)).click();
+      return (await find('.nx-tasks-subitem', title, root)).querySelector('input');
+    };
+    const [a, b] = [await box('Step a', other), await box('Step b', host)];
+    a.click();
+    b.click();
+    await settle(400);
+    expect((await tasks.get('t')).subtasks.map((s) => s.done)).toEqual([true, true]);
+
+    const again = await box('Step b', host);
+    void tasks.update('t', ({ subtasks }) => ({ subtasks: [...subtasks, { id: 'c', title: 'Step c', done: false }] }));
+    again.click();
+    await settle(400);
+    expect((await tasks.get('t')).subtasks.map((s) => [s.id, s.done])).toEqual([
+      ['a', true],
+      ['b', false],
+      ['c', false],
+    ]);
+  });
+
+  it('a deleted project gives its tasks to the Inbox as they are stored now', async () => {
+    await open();
+    const remove = await find('button', 'Delete project');
+    void tasks.update('t', { title: 'Renamed' });
+    void tasks.put({ ...task, ...lists, id: 'new', title: 'Added', projectId: 'p', sectionId: 's' });
+    remove.click();
+    await settle();
+    expect(await projects.get('p')).toBeUndefined();
+    const moved = { projectId: 'inbox', sectionId: '' };
+    expect(await tasks.get('t')).toMatchObject({ title: 'Renamed', ...moved });
+    expect(await tasks.get('new')).toMatchObject(moved);
+  });
+
+  it('a deleted section leaves the changes of its tasks and the new sections alone', async () => {
+    await open();
+    const remove = await find('button', 'Delete section');
+    void tasks.update('t', { title: 'Renamed' });
+    void projects.update('p', ({ sections }) => ({ sections: [...sections, { id: 's2', name: 'Part two' }] }));
+    remove.click();
+    await settle();
+    expect(await tasks.get('t')).toMatchObject({ title: 'Renamed', sectionId: '' });
+    expect((await projects.get('p')).sections.map((s) => s.id)).toEqual(['s2']);
+  });
+
+  it('a new section goes to those that another window added', async () => {
+    await open();
+    const add = await find('button', 'Add section');
+    vi.spyOn(ctx.dialog, 'prompt').mockResolvedValue('Mine');
+    void projects.update('p', ({ sections }) => ({ sections: [...sections, { id: 's2', name: 'Part two' }] }));
+    add.click();
+    await settle();
+    expect((await projects.get('p')).sections.map((s) => s.name)).toEqual(['Part one', 'Part two', 'Mine']);
+    await find('main *', 'Mine');
+  });
+
+  it('the widget completes a task that another window has just renamed', async () => {
+    await open({ dueDate: formatLocalDate() });
+    const { mount } = await import('../../src/apps/tasks/widget.js');
+    const widget = document.createElement('div');
+    document.body.append(widget);
+    mount(widget, ctx);
+    const box = await find('input', 'Write', widget);
+    void tasks.update('t', { title: 'Renamed' });
+    box.click();
+    await settle();
+    expect(await tasks.get('t')).toMatchObject({ title: 'Renamed', completed: true });
   });
 });

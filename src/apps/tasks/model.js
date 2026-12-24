@@ -372,6 +372,32 @@ export function completeTask(item) {
 }
 
 /**
+ * Puts `changes` of a task onto the stored task: its lists keep what another window added, removed or ticked.
+ * @param {Partial<TaskItem>} before  the task as this window knew it
+ * @param {Partial<TaskItem>} changes
+ * @param {TaskItem} current  the task as it is stored now
+ * @returns {Partial<TaskItem>}
+ */
+export function mergeTask(before, changes, current) {
+  const id = (/** @type {any} */ x) => x.id ?? x; // a subtask has an id; tags and paths are plain text
+  const find = (/** @type {any[]} */ list, /** @type {any} */ item) => list.find((x) => id(x) === id(item));
+  const merge = (/** @type {any[]} */ old, /** @type {any[]} */ mine, /** @type {any[]} */ stored) => [
+    ...stored.flatMap((item) => {
+      const [was, is] = [find(old, item), find(mine, item)];
+      if (!is) return was ? [] : [item];
+      return JSON.stringify(is) === JSON.stringify(was) ? [item] : [is];
+    }),
+    ...mine.filter((item) => !find(old, item) && !find(stored, item)),
+  ];
+  return Object.fromEntries(
+    Object.entries(changes).map(([key, value]) => {
+      const [old = [], stored = []] = [/** @type {any} */ (before)[key], /** @type {any} */ (current)[key]];
+      return [key, Array.isArray(value) ? merge(old, value, stored) : value];
+    }),
+  );
+}
+
+/**
  * Computes task statistics: completed per day (last 7 days), streak, average completion time (hours),
  * overdue rate, and tracked minutes per project.
  * @param {TaskItem[]} tasks

@@ -695,6 +695,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Screen readers read the names of the cells and tools in the level editors, the fields of the memory tests in the Reaction Trainer and the menus of the Arcade lobby.
 - Shortcuts: no two apps share one. New note is now Ctrl+Alt+O, new sheet Ctrl+Alt+G and open PDF Ctrl+Alt+Y; before, Mind Map, Present and Flashcards had the same keys and won. A shortcut that you choose in Settings wins over a default on the same keys.
 - Files and Terminal: a name with an accent or umlaut is found in both ways that Unicode can write it, for example a file name from a Mac.
+- Files: an added `.js` file opens in Firefox, and an added `.sh` file opens on Linux. Before, a message said that no app can open them. Add a file again if you added it before.
 - Terminal: `find`, `du` and `grep -r` show the whole path in `/`. Before, the first letter was missing. `sort -uf` keeps "Apfel" and "Äpfel".
 - Terminal: `diff` writes no color codes into a file or a pipe, and its exit status is 1 when the files differ. `sorting` says when it does not know a word. `habit done` and `vault totp` take the entry with exactly that name first.
 - Documents (Write, Sheets, Whiteboard, Mind Map, Present, Paint, Pixel Art, Beat Lab, Synth, Photos, Code and Edit): when two windows or browser tabs save the same file at the same moment, the second one asks, and only once. Before, the text of the first was lost without a question.

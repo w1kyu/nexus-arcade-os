@@ -1,7 +1,7 @@
 // @ts-check
 // Moving files between the real OS and the VFS: file picker and drag & drop import (folders
 // where the browser supports them), single-file download, and folder export as .zip.
-import { isTextMime, mimeFromPath } from './mime.js';
+import { DEFAULT_MIME, isTextMime, mimeFromPath } from './mime.js';
 import { basename, join, relative } from './path.js';
 
 /**
@@ -97,7 +97,9 @@ export async function importEntries(vfs, entries, dest, { onProgress, onFailure 
       parts[0] = /** @type {string} */ (renamedRoots.get(top));
       const path = join(dest, ...parts);
       if (file) {
-        const mime = file.type || mimeFromPath(path);
+        // Browsers name the same type differently (`application/x-javascript`), and no app knows those names.
+        const known = mimeFromPath(path);
+        const mime = known === DEFAULT_MIME ? file.type || known : known;
         const data = isTextMime(mime) ? await textOrFile(file) : file;
         // Unique: files from different folders, or of another import, can have the same name.
         written.push((await vfs.writeFile(path, data, { mime, createParents: true, unique: true })).path);

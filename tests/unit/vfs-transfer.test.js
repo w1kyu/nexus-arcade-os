@@ -42,6 +42,19 @@ describe('vfs import/export', () => {
     expect(await vfs.search({ content: 'hi', under: '/home/ada/Downloads' })).toHaveLength(1);
   });
 
+  it('takes the type from a known ending, not from the browser', async () => {
+    const vfs = await setup();
+    // As Firefox and the browsers on Linux report them.
+    const entries = entriesFromFileList([
+      file('1', 'a.js', 'application/x-javascript'),
+      file('ls', 'b.sh', 'application/x-shellscript'),
+      file('x', 'c.vcf', 'text/vcard'),
+    ]);
+    const written = await importEntries(vfs, entries, '/home/ada/Downloads');
+    const types = await Promise.all(written.map(async (path) => (await vfs.stat(path)).mime));
+    expect(types).toEqual(['text/javascript', 'application/x-sh', 'text/vcard']);
+  });
+
   it('keeps every file and every byte', async () => {
     const vfs = await setup();
     const latin1 = new Uint8Array([0x47, 0x72, 0xfc, 0xdf, 0x65]); // "Grüße" as Windows-1252

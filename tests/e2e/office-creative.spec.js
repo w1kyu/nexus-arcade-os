@@ -115,6 +115,23 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Sheets: opening draws the grid once', async ({ page }) => {
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => {
+      const drawn = /** @type {any} */ (window.drawn = []);
+      new MutationObserver((changes) => {
+        // Every drawing of the grid makes a new corner.
+        for (const { addedNodes } of changes)
+          for (const node of addedNodes)
+            if (/** @type {Element} */ (node).className === 'nx-sheets-corner') drawn.push(node);
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    const win = await openAppFromPalette(page, 'Nexus Sheets', 'nexus.sheets');
+    await win.locator('.nx-sheets-formula').click(); // waits until the window stands still
+    expect(await page.evaluate(() => /** @type {any} */ (window).drawn.length)).toBe(1);
+  });
+
   test('Sheets: the open editor keeps every letter while the grid scrolls and changes its size', async ({ page }) => {
     const errors = collectErrors(page);
     await startNexus(page);

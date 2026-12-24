@@ -350,16 +350,20 @@ export async function mount(container, ctx, args = {}) {
 
   // Measure initial size
   requestAnimationFrame(() => {
+    renderTabs(); // before the measuring: the tabs take height from the grid
     viewportWidth = viewport.clientWidth || 800;
     viewportHeight = viewport.clientHeight || 600;
-    renderAll();
+    renderGrid();
+    updateFormulaBar();
   });
 
   ctx.window.onResize(onResize);
 
   function onResize() {
-    viewportWidth = viewport.clientWidth || 800;
-    viewportHeight = viewport.clientHeight || 600;
+    const [width, height] = [viewport.clientWidth || 800, viewport.clientHeight || 600];
+    if (width === viewportWidth && height === viewportHeight) return; // the first call comes right after the first drawing
+    viewportWidth = width;
+    viewportHeight = height;
     if (isEditing) scrollToActiveCell(); // the keyboard of a phone takes half of the window
     renderGrid();
   }

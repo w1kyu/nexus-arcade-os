@@ -613,6 +613,7 @@ test('Sheets: a finger selects a range, fills cells with the handle, and still s
   await drag(page, middle, [middle[0] + a1.width, middle[1] + 2 * a1.height]);
   await expect(selected).toHaveCount(6);
 
+  await page.waitForTimeout(500); // right after a drag, Chromium makes no click from a tap
   await page.touchscreen.tap(...middle);
   await expect(selected).toHaveCount(1);
   const formula = win.locator('.nx-sheets-formula');

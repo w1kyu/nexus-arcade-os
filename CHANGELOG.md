@@ -539,14 +539,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Widgets that stay open go on with the time: Habits, Journal, Tasks, Budget, Focus and Calendar show the new day after midnight (a click in Habits changed the day before), and Timetable goes on to the next course
 - Pomodoro widget: a double click on Start no longer sets two reminders, and the widget follows a start or pause in another tab
 - Tasks widget: the number counts all tasks that are due, not only the six in the list; World clock: time zones with half hours show the right difference; App launcher: “All apps” follows apps that are added or removed; Focus widget: a new daily goal shows at once
-- CS Lab: the checked topics of the syllabus belong to the profile and are in the backup. Before, all profiles shared them and a backup left them out.
+- Backup restore: a profile whose user name differs from the one in the backup shows the restored files. Before, the home folder was empty after "Replace", and "Merge" put the files into a second home folder. "Merge" also makes the wallpaper and attachments point to your home folder.
 - Backup restore: a damaged file is recognized and refused. Before, a file with a changed byte was restored with wrong content and without a message.
 - Backup restore: a backup with more than 65,535 files with binary content opens again. Before, it counted as damaged.
-- Backup restore: a profile whose user name differs from the one in the backup shows the restored files. Before, the home folder was empty after "Replace", and "Merge" put the files into a second home folder. "Merge" also makes the wallpaper and attachments point to your home folder.
 - Backup restore: "Merge" adds everything or nothing. Before, an error in the middle, such as a full storage, left half of the data.
 - Backup restore: "Merge" with "Overwrite" keeps your Vault and Journal entries when the backup has another password, and your AI providers when the backup has no API keys. Before, nobody could open them again.
 - Backup restore: open apps and other tabs no longer write old data over the restored data. Nexus asks you to close other tabs of the profile first.
 - Backup restore: the messages are in your language and say that nothing was changed. After a wrong password, the field stays. The word "null" no longer shows in the preview.
+- CS Lab: the checked topics of the syllabus belong to the profile and are in the backup. Before, all profiles shared them and a backup left them out.
+- Help: the page about backups says what is not in a backup, what "Merge" keeps and what the Sync Folder copies.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

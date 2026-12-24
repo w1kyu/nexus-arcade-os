@@ -238,25 +238,20 @@ export class SpreadsheetModel {
   rebuildGraphAndCompute() {
     this.graph = new DependencyGraph();
 
-    // Register all dependencies
+    // Register all dependencies. The plain cells get their value first, the formulas need it.
+    const formulas = [];
     for (const sheet of this.sheets) {
       for (const [key, cell] of Object.entries(sheet.cells)) {
         if (cell.raw && typeof cell.raw === 'string' && cell.raw.startsWith('=')) {
-          const [colStr, rowStr] = key.split(':');
-          const cellKey = `${sheet.name}:${colStr}:${rowStr}`;
-          this.graph.setDependencies(cellKey, this.dependenciesOf(cell.raw, sheet));
-        }
+          this.graph.setDependencies(`${sheet.name}:${key}`, this.dependenciesOf(cell.raw, sheet));
+          formulas.push([sheet, key]);
+        } else this.evaluateCell(sheet, key, false);
       }
     }
 
-    // Evaluate all cells
-    for (const sheet of this.sheets) {
-      for (const key of Object.keys(sheet.cells)) {
-        this.evaluateCell(sheet, key, false);
-      }
-    }
+    for (const [sheet, key] of formulas) this.evaluateCell(sheet, key, false);
     // Formulas that use other formulas, now in the right order.
-    this.evaluateDependents([...this.graph.dependents.keys()]);
+    this.evaluateDependents([...this.graph.dependencies.keys()]);
   }
 
   /**

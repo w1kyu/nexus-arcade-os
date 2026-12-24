@@ -503,6 +503,22 @@ it('undo takes back a change of many cells in one step, and a cell without a cha
 });
 
 describe('formulas that were wrong or stopped the app', () => {
+  it('calculates a formula of plain cells only once when a workbook opens', () => {
+    const model = new SpreadsheetModel();
+    model.setCell(model.activeSheetId, 1, 0, '2');
+    model.setCell(model.activeSheetId, 1, 1, '3');
+    model.setCell(model.activeSheetId, 0, 0, '=B1+B2');
+    const calculated = [];
+    const evaluateCell = model.evaluateCell;
+    model.evaluateCell = function (sheet, key, ...rest) {
+      calculated.push(key);
+      return evaluateCell.call(this, sheet, key, ...rest);
+    };
+    model.loadJSON(JSON.parse(JSON.stringify(model.toJSON())));
+    expect(calculated.sort()).toEqual(['0:0', '1:0', '1:1']);
+    expect(model.getActiveSheet().cells['0:0'].value).toBe(5);
+  });
+
   /** @param {Record<string, string>} raws  "col:row" → content */
   const values = (raws, then = {}) => {
     const model = new SpreadsheetModel();

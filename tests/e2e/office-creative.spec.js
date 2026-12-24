@@ -379,6 +379,15 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       expect(gap).toBeLessThan(1); // the words of an item are one line, not columns
     });
 
+    test('Tab goes through the cells of a table', async ({ page }) => {
+      const { text, type } = await openWrite(page, '<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table>', 'td');
+      await page.keyboard.press('Tab');
+      await type('X');
+      await page.keyboard.press('Shift+Tab');
+      await type('Y');
+      await expect(text.locator('td')).toHaveText(['Y', 'X']);
+    });
+
     test('the find button removes the marks and gives the caret back', async ({ page }) => {
       const { text, button, type } = await openWrite(page, '<p>one</p>');
       const marks = () => page.evaluate(() => /** @type {any} */ (CSS).highlights.size);

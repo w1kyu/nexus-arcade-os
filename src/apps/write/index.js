@@ -969,6 +969,17 @@ export async function mount(container, ctx, args) {
     onContentChange();
   });
 
+  // Tab goes through the cells of a table and leaves it after the last one.
+  pageEl.addEventListener('keydown', (e) => {
+    const cell = e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && blockAt('td,th');
+    if (!cell) return;
+    const cells = [...(cell.closest('table')?.querySelectorAll('td,th') ?? [])];
+    const next = cells[cells.indexOf(cell) + (e.shiftKey ? -1 : 1)];
+    if (!next) return;
+    e.preventDefault();
+    window.getSelection()?.selectAllChildren(next);
+  });
+
   // On the window: a click on a button or in the title takes the focus out of the page.
   const onKey = (/** @type {KeyboardEvent} */ e) => {
     if (!e.ctrlKey && !e.metaKey) return;

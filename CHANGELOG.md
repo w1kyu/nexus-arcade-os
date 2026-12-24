@@ -630,6 +630,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: the caret stays in its place when you make a list. Before, Chrome moved it to the start of the item. A list that you take away becomes paragraphs again, and the list and format buttons also work before the first click into the page.
 - Write: Link without selected text inserts the address, and in a link it changes the address. Before, nothing visible happened. `example.com` goes to that website and no longer to a page of the desktop.
 - Write: the toolbar shows the format at the caret. Before, the style list always showed “Normal Text”, so you could not turn a heading or a quote back into normal text.
+- Write: Tab and Shift+Tab go through the cells of a table. Before, Tab left the document.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

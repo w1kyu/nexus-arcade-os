@@ -135,6 +135,27 @@ test('Chess, Sudoku and Typing fit a small window', async ({ page }) => {
   expect(squeezed).toEqual([]);
 });
 
+test('a small window still reaches the top of centred content', async ({ page }) => {
+  await start(page);
+  for (const [folder, main] of [
+    ['quiz', '.nx-quiz-main'],
+    ['match3', '.nx-match3-main'],
+    ['uttt', '.nx-uttt-main'],
+    ['recorder', '.nx-recorder-main'],
+  ]) {
+    const win = await open(page, folder);
+    await shrink(page, win);
+    const cut = await win.locator(main).evaluate((el) => {
+      el.scrollTo(0, 0);
+      const { top, left } = el.getBoundingClientRect();
+      const boxes = [...el.children].filter((c) => c.checkVisibility()).map((c) => c.getBoundingClientRect());
+      return Math.max(top - Math.min(...boxes.map((b) => b.top)), left - Math.min(...boxes.map((b) => b.left)));
+    });
+    expect(cut, folder).toBeLessThanOrEqual(0);
+    await win.locator('[data-action="close"]').click();
+  }
+});
+
 test('a small window shows all controls of an app without a sideways scroll', async ({ page }) => {
   await start(page);
   for (const [folder, root] of [

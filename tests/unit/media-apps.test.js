@@ -296,14 +296,20 @@ it('Photos: Next follows the order of the gallery, and a PNG copy is a PNG file 
   expect((await find('.nx-photos-viewer-topbar span')).textContent).toBe('b.png');
 });
 
-it('Photos: Undo takes back each edit, a slider drag as one step, and then nothing is unsaved', async () => {
+it('Photos shows the AVIF pictures of the folder', async () => {
   await pictures('a.avif');
+  await launch('nexus.photos');
+  expect(await find('.nx-photos-thumb-card', 'a.avif')).toBeTruthy();
+});
+
+it('Photos: Undo takes back each edit, a slider drag as one step, and then nothing is unsaved', async () => {
+  await pictures('a.png');
   const Wide = class extends /** @type {any} */ (globalThis.Image) {
     naturalWidth = 6;
   };
   vi.stubGlobal('Image', Wide);
   await launch('nexus.photos');
-  (await find('.nx-photos-thumb-card', 'a.avif')).click();
+  (await find('.nx-photos-thumb-card', 'a.png')).click();
   (await find('button[title="Edit Photo"]')).click();
   const canvas = await find('.nx-photos-canvas');
   const undo = await find('.nx-photos-editor button[title^="Undo"]');

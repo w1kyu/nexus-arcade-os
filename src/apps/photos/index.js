@@ -1030,7 +1030,9 @@ export async function mount(container, ctx, args = {}) {
     ctx.fs
       .readFile(openPath, { as: 'blob' })
       .then(async (blob) => {
-        const item = await createPhotoItem(/** @type {Blob} */ (blob), openPath.split('/').pop() || 'Photo', openPath);
+        const { modified } = await ctx.fs.stat(openPath);
+        const name = openPath.split('/').pop() || 'Photo';
+        const item = await createPhotoItem(/** @type {Blob} */ (blob), name, openPath, modified);
         photos.push(item);
         renderGallery();
         if (!closed) openViewer(item);

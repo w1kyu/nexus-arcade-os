@@ -101,6 +101,29 @@ describe('Camera', () => {
     expect(asked[1]).toEqual({ audio: true });
   });
 
+  it('takes no picture of a camera that was unplugged, and says so', { timeout: 20000 }, async () => {
+    stubBrowserGaps();
+    const pending = stubMediaDevices();
+    const clear = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(/** @type {any} */ ({ clearRect: clear }));
+    vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(0);
+    /** @type {any} */
+    let show;
+    const onMount = (m, result, [, ctx]) => ((show = vi.spyOn(ctx.notifications, 'show')), result);
+    ({ system } = await bootAllApps({ onMount }));
+    await system.lifecycle.launch('nexus.camera');
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    const stream = fakeStream();
+    pending[0](stream);
+    await vi.waitFor(() => expect(document.querySelector('.nx-camera select option')?.textContent).toBe('Cam 1'));
+    /** @type {any} */ (stream.tracks[0]).onended();
+    expect(show).toHaveBeenCalledWith({ title: 'Camera', body: expect.stringContaining('No camera can be used') });
+    expect(/** @type {HTMLVideoElement} */ (document.querySelector('.nx-camera video')).srcObject).toBeNull();
+    expect(clear).toHaveBeenCalled();
+    /** @type {HTMLElement} */ (document.querySelector('.nx-camera-shutter')).click();
+    await vi.waitFor(() => expect(pending).toHaveLength(2)); // it asks for the camera again
+  });
+
   it('says in the language of the user why there is no picture', { timeout: 20000 }, async () => {
     stubBrowserGaps();
     const denied = async () => {

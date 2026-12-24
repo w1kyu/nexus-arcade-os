@@ -610,6 +610,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Code: the comparison with the saved file or with a snapshot shows the name of the file in an exported patch, and no longer says "Line ends differ" for each file with Windows line ends.
 - Import: a text file keeps its byte order mark, which Excel needs to read a CSV file right.
 - PDF Tools: two browser tabs that open the same session each keep the pictures of their pages. Before, one tab could delete those of the other, and pictures of a stored session were deleted after a minute.
+- Photos: a picture opened from Files keeps its place in the order by date. Before, it was shown as the newest.
+- Pixel Art: Undo also brings back the speed of the animation, and a change of the speed is a step of its own.
+- Camera: after the camera is unplugged, the last picture goes away and a message says so. Before, the shutter button saved that picture again and again.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

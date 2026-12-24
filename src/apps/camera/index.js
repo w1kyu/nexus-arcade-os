@@ -207,8 +207,15 @@ export async function mount(container, ctx) {
       }
       currentStream = stream;
       const track = stream.getVideoTracks()[0];
-      // The camera was unplugged: what is recorded so far is saved.
-      track.onended = stopVideoRecording;
+      // The camera was unplugged: what is recorded so far is saved, and the last picture goes away.
+      track.onended = () => {
+        if (stream !== currentStream) return;
+        stopVideoRecording();
+        stopStream(stream);
+        currentStream = video.srcObject = null;
+        canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+        say('errors.unavailable');
+      };
       video.srcObject = currentStream;
       await video.play();
       if (ctx.signal.aborted || token !== startToken) return;

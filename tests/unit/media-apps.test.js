@@ -296,6 +296,27 @@ it('Photos: Next follows the order of the gallery, and a PNG copy is a PNG file 
   expect((await find('.nx-photos-viewer-topbar span')).textContent).toBe('b.png');
 });
 
+it('Photos: a picture opened from Files keeps its place among the newest', async () => {
+  await pictures('old.png');
+  await new Promise((r) => setTimeout(r, 5));
+  await pictures('new.png');
+  await launch('nexus.photos', `${home}/Pictures/old.png`);
+  await find('.nx-photos-thumb-name', 'new.png');
+  const names = [...document.querySelectorAll('.nx-photos-thumb-name')].map((el) => el.textContent);
+  expect(names).toEqual(['new.png', 'old.png']);
+});
+
+it('Pixel Art: Undo brings the speed back together with the times of the frames', async () => {
+  await launch('nexus.pixelart');
+  const state = () => JSON.parse(mounted.get('nexus.pixelart').saveState().doc);
+  const speed = await find('.nx-pixelart-timeline select');
+  speed.value = '4';
+  speed.dispatchEvent(new Event('change'));
+  expect([state().fps, state().frames[0].durationMs]).toEqual([4, 250]);
+  (await find('.nx-pixelart button[title*="Undo"]')).click();
+  expect([state().fps, state().frames[0].durationMs, speed.value]).toEqual([8, 125, '8']);
+});
+
 it('Photos shows the AVIF pictures of the folder', async () => {
   await pictures('a.avif');
   await launch('nexus.photos');

@@ -80,7 +80,7 @@ export async function mount(container, ctx, args) {
   const redoStack = [];
 
   const historyState = () =>
-    JSON.stringify({ width: doc.width, height: doc.height, palette: doc.palette, frames: doc.frames });
+    JSON.stringify({ width: doc.width, height: doc.height, fps: doc.fps, palette: doc.palette, frames: doc.frames });
 
   function pushHistory() {
     undoStack.push(historyState());
@@ -96,6 +96,7 @@ export async function mount(container, ctx, args) {
     to.push(historyState());
     Object.assign(doc, JSON.parse(state));
     showDoc();
+    if (isPlaying) restartPlayback();
     markDirty();
   }
   const undo = () => restoreHistory(undoStack, redoStack);
@@ -314,16 +315,13 @@ export async function mount(container, ctx, args) {
     ])
   );
   fpsSelect.addEventListener('change', () => {
+    pushHistory();
     doc.fps = parseInt(fpsSelect.value, 10);
-    markDirty();
     const delay = Math.round(1000 / doc.fps);
     doc.frames.forEach((f) => {
       f.durationMs = delay;
     });
-    if (isPlaying) {
-      stopPlayback();
-      startPlayback();
-    }
+    if (isPlaying) restartPlayback();
   });
   fpsContainer.appendChild(fpsSelect);
 
@@ -440,6 +438,12 @@ export async function mount(container, ctx, args) {
       clearInterval(playTimer);
       playTimer = null;
     }
+  }
+
+  /** Plays on with the new speed. */
+  function restartPlayback() {
+    stopPlayback();
+    startPlayback();
   }
 
   function togglePlayback() {

@@ -417,11 +417,14 @@ export async function mount(container, ctx, args) {
       await fs.writeFile(path, raw);
       tab.saved = text;
       tab.raw = raw;
-      tab.savedEol = eol;
+      // In a file with mixed line ends another one may be the usual one now.
+      tab.savedEol = /[\r\n]/.test(raw) ? detectEol(raw) : eol;
+      if (tab.eol === eol) tab.eol = tab.savedEol;
       tab.conflict = null;
       keepDraft(tab); // text typed while the file was written stays a draft
       renderNotice(tab);
       renderTabs();
+      renderStatus();
       ctx.notify({ title: t('done.saved', { name: fileName(path) }), timeoutMs: 2000 });
       return true;
     } catch (error) {
@@ -686,7 +689,7 @@ export async function mount(container, ctx, args) {
       if (disk === null) tab.conflict = 'deleted';
       else if (tab.saved !== diskText) tab.conflict = 'changed';
       renderNotice(tab);
-    } else if (draft) tab = addTab({ text: draft.text, saved: '', untitled: s.untitled, eol: draft.eol });
+    } else tab = addTab({ text: draft?.text ?? '', saved: '', untitled: s.untitled, eol: (draft ?? s).eol });
     if (s.id === saved?.active) again = tab;
   }
   drafts.flush();

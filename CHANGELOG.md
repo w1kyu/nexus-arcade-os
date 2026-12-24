@@ -605,6 +605,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Lock screen: the wait after wrong PINs is never longer than normal, also when the clock of the computer is set back.
 - Settings: a PIN that cannot be saved because the disk is full shows the reason. Before, it showed `lock.error.22`.
 - CS Lab: the list of learned topics from an older version is shown and kept when it cannot be moved to the profile, for example on a full disk. Before, the next tick deleted it.
+- Edit: in a file with mixed line ends, each line keeps its own end on every save. Before, the second save could change lines that nobody touched.
+- Edit: a reload keeps an empty new tab with its name.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

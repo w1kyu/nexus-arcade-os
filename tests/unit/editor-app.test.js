@@ -154,6 +154,34 @@ describe('Edit', () => {
     await vi.waitFor(async () => expect(await bytes()).toBe('\uFEFFa\r\nb\nc\r\nD!\nx\r\ne\r\n'));
   });
 
+  it('keeps the line end of every line on the second save too, when the first one made another end the usual one', async () => {
+    const path = `${system.vfs.home}/Documents/mixed.txt`;
+    await system.vfs.writeFile(path, 'a\r\nb\r\nc\nd');
+    const { host, views } = await open({ path });
+    const save = async (/** @type {string} */ content) => {
+      /** @type {HTMLElement} */ (host.querySelector('[aria-label^="Save ("]')).click();
+      await vi.waitFor(async () => expect(await system.vfs.readText(path)).toBe(content));
+      await vi.waitFor(() => expect(host.querySelector('.nx-edit-tab.is-dirty')).toBeNull());
+    };
+    views()[0].dispatch({ changes: { from: 0, to: 4 } }); // the lines "a" and "b"
+    views()[0].dispatch({ changes: { from: 0, insert: 'x\n' } });
+    await save('x\r\nc\nd');
+    views()[0].dispatch({ changes: { from: 0, to: 2 } });
+    await save('c\nd');
+    views()[0].dispatch({ changes: { from: 3, insert: '!' } });
+    await save('c\nd!');
+  });
+
+  it('keeps an empty new tab and its line end over a reload', async () => {
+    const one = await open();
+    /** @type {HTMLElement} */ (one.host.querySelector('[data-testid=edit-eol]')).click();
+    const session = one.app.saveState();
+    one.close();
+    const again = await open({ restoredState: session });
+    expect(again.texts()).toEqual(['']);
+    expect(again.app.saveState().tabs).toMatchObject([{ path: null, untitled: 'Untitled', eol: 'CRLF' }]);
+  });
+
   it('opens text that is not UTF-8 read-only', async () => {
     const path = `${system.vfs.home}/Documents/old.txt`;
     await system.vfs.writeFile(path, new Blob([latin1]), { mime: 'text/plain' });

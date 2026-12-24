@@ -195,7 +195,8 @@ export function createPresentDoc(title = 'Untitled Presentation', template = 'pi
 }
 
 const CODE_BLOCK = /^ {0,3}(`{3,}|~{3,})[^\n]*\n(?:[\s\S]*?\n)?? {0,3}\1[`~]*[ \t]*$/gm;
-const FRONT_MATTER = /^---\n[\w-]+:(?:[\s\S]*?\n)?---[ \t]*(?:\n|$)/;
+// A slide that starts with `Note:` is no front matter.
+const FRONT_MATTER = /^---\n(?!notes?:)[\w-]+:(?:[\s\S]*?\n)?---[ \t]*(?:\n|$)/i;
 
 /**
  * Parse markdown into an array of slide objects.

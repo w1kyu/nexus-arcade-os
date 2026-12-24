@@ -124,6 +124,11 @@ Note: Mention high availability and replication.
     expect(slides[0].notes).toBe('say it');
   });
 
+  it('shows a first slide that starts with a note', () => {
+    const slides = parseSlides('---\nNote: say it\n\nHello\n---\n# Two');
+    expect(slides.map((s) => [s.content, s.notes])).toContainEqual(['Hello', 'say it']);
+  });
+
   it('keeps the text after a note in a file with Windows line ends', () => {
     const [slide] = parseSlides('# One\r\n\r\nNote: say it\r\n\r\nText after');
     expect(slide.notes).toBe('say it');

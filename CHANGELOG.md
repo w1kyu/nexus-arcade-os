@@ -613,6 +613,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Photos: a picture opened from Files keeps its place in the order by date. Before, it was shown as the newest.
 - Pixel Art: Undo also brings back the speed of the animation, and a change of the speed is a step of its own.
 - Camera: after the camera is unplugged, the last picture goes away and a message says so. Before, the shutter button saved that picture again and again.
+- Present: a first slide that starts with `---` and a note is shown. Before, it was taken for front matter.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

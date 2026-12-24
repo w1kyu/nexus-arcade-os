@@ -185,6 +185,20 @@ export function computeNowAndNext(courses, now = new Date(), currentWeekType = g
 }
 
 /**
+ * "in 4 days 9 h": how far away a course is.
+ * @param {(key: string, vars?: Record<string, unknown>) => string} t
+ * @param {number | null} minutes
+ * @returns {string}
+ */
+export function timeUntil(t, minutes) {
+  const min = minutes ?? 0;
+  const hours = Math.floor(min / 60);
+  if (!hours) return t('inMinutes', { min });
+  if (hours < 24) return t('inHours', { hours, min: min % 60 });
+  return t('inDays', { count: Math.floor(hours / 24), hours: hours % 24 });
+}
+
+/**
  * Generates an iCalendar (RFC 5545) representation of courses.
  * @param {Course[]} courses
  * @param {Semester} [semester]

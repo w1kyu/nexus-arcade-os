@@ -4,6 +4,11 @@
   "now": "Now",
   "next": "Next",
   "inMinutes": "in {min} min",
+  "inHours": "in {hours} h {min} min",
+  "inDays": {
+    "one": "in {count} day {hours} h",
+    "other": "in {count} days {hours} h"
+  },
   "noCurrentCourse": "No course right now",
   "noUpcomingCourse": "No upcoming courses",
   "semesters": "Semesters",
@@ -87,7 +92,7 @@
     "none": "No courses scheduled right now or upcoming today.",
     "noneToday": "No courses today!",
     "now": "Now: {name} ({startTime}-{endTime}) in {room}",
-    "next": "Next: {name} ({startTime}-{endTime}) in {room} [in {minutes}m]",
+    "next": "Next: {name} ({startTime}-{endTime}) in {room} [{until}]",
     "noRoom": "TBD"
   }
 }

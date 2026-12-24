@@ -15,6 +15,7 @@ import {
   firstCourseDate,
   isCourseActiveThisWeek,
   timeToMinutes,
+  timeUntil,
   weekTypeFor,
 } from './model.js';
 import './styles.css';
@@ -77,7 +78,9 @@ export const terminal = {
         io.out(`${t('cli.now', { ...current, room: current.room || t('cli.noRoom') })}\n`);
       }
       if (next) {
-        io.out(`${t('cli.next', { ...next, room: next.room || t('cli.noRoom'), minutes: minutesToNext })}\n`);
+        io.out(
+          `${t('cli.next', { ...next, room: next.room || t('cli.noRoom'), until: timeUntil(t, minutesToNext) })}\n`,
+        );
       }
       if (!current && !next) {
         io.out(`${ctx.i18n.t('cli.none')}\n`);
@@ -120,7 +123,7 @@ export const commands = {
     const text = current
       ? withRoom(current)
       : next
-        ? `${withRoom(next)} · ${ctx.i18n.t('inMinutes', { min: minutesToNext })}`
+        ? `${withRoom(next)} · ${timeUntil(ctx.i18n.t, minutesToNext)}`
         : ctx.i18n.t('noUpcomingCourse');
     ctx.notify({ title: ctx.i18n.t('nowAndNext'), body: text });
   },
@@ -336,7 +339,7 @@ export async function mount(container, ctx, args = {}) {
         {},
         nowNext.next
           ? h('strong', {
-              text: `${withRoom(nowNext.next)} ${nowNext.minutesToNext ? ` · ${t('inMinutes', { min: nowNext.minutesToNext })}` : ''}`,
+              text: `${withRoom(nowNext.next)} ${nowNext.minutesToNext ? ` · ${timeUntil(t, nowNext.minutesToNext)}` : ''}`,
             })
           : h('span', { style: { opacity: '0.6' }, text: t('noUpcomingCourse') }),
       ),

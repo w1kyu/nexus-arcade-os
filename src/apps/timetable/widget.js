@@ -1,7 +1,7 @@
 // @ts-check
 // Timetable "Now & Next" desktop widget
 import { button, h, released, replace } from '../../ui/dom.js';
-import { activeCourses, computeNowAndNext, weekTypeFor } from './model.js';
+import { activeCourses, computeNowAndNext, timeUntil, weekTypeFor } from './model.js';
 
 /** @typedef {import('./model.js').Course} Course */
 
@@ -23,7 +23,7 @@ export async function mount(root, ctx) {
     const subText = current
       ? `${ctx.i18n.t('now')} · ${current.startTime} - ${current.endTime}`
       : next
-        ? `${ctx.i18n.t('next')} · ${next.startTime} - ${next.endTime}${minutesToNext ? ` (${ctx.i18n.t('inMinutes', { min: minutesToNext })})` : ''}`
+        ? `${ctx.i18n.t('next')} · ${next.startTime} - ${next.endTime}${minutesToNext ? ` (${timeUntil(ctx.i18n.t, minutesToNext)})` : ''}`
         : ctx.i18n.t('currentWeek', { type: currentWeekType });
 
     replace(

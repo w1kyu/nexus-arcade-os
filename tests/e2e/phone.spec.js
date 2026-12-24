@@ -625,13 +625,36 @@ test('Sheets: a finger selects a range, fills cells with the handle, and still s
   /** @type {[number, number]} */
   const nextToHandle = [a1.x + a1.width - 2, a1.y + a1.height + 12];
   await page.touchscreen.tap(...nextToHandle);
-  await expect(fives).toHaveCount(1); // a tap fills nothing
+  await expect(fives).toHaveCount(1); // a tap fills nothing, it selects the cell under the finger
+  await expect.poll(async () => (await box()).y).toBeCloseTo(a1.y + a1.height, 0);
+  await page.touchscreen.tap(...middle);
   await drag(page, nextToHandle, [nextToHandle[0], nextToHandle[1] + 2 * a1.height]);
   await expect(fives).toHaveCount(3);
 
   const viewport = win.locator('.nx-sheets-viewport');
   await drag(page, [middle[0] + a1.width, middle[1] + 9 * a1.height], [middle[0] + a1.width, middle[1] + a1.height]);
   await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(50);
+});
+
+test('Sheets: a tap next to the fill handle selects the cell under the finger', async ({ page }) => {
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.sheets');
+  const active = win.locator('.nx-sheets-cell.is-active');
+  const box = async () => {
+    const { x, y } = /** @type {{ x: number, y: number }} */ (await active.boundingBox());
+    return [Math.round(x), Math.round(y)];
+  };
+  const a1 = /** @type {{ x: number, y: number, width: number, height: number }} */ (await active.boundingBox());
+  const [right, bottom] = [a1.x + a1.width, a1.y + a1.height];
+  for (const [x, y, cell] of /** @type {[number, number, [number, number]][]} */ ([
+    [right + 12, a1.y + a1.height / 2, [right, a1.y]],
+    [right - 12, bottom + a1.height / 2, [a1.x, bottom]],
+  ])) {
+    await page.touchscreen.tap(x, y);
+    await expect.poll(box).toEqual(cell.map(Math.round));
+    await page.touchscreen.tap(a1.x + 20, a1.y + a1.height / 2);
+    await expect.poll(box).toEqual([Math.round(a1.x), Math.round(a1.y)]);
+  }
 });
 
 test('Sheets: a pen fills each cell once', async ({ page }) => {

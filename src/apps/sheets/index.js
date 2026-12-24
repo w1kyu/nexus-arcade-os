@@ -740,6 +740,29 @@ export async function mount(container, ctx, args = {}) {
     }
   }
 
+  /** The column and the row at a point of the screen. @returns {[number, number]} */
+  function cellAt(clientX, clientY) {
+    const rect = viewport.getBoundingClientRect();
+    const x = clientX - rect.left + viewport.scrollLeft;
+    const y = clientY - rect.top + viewport.scrollTop;
+
+    const sheet = model.getActiveSheet();
+    let c = 0;
+    let curX = HEADER_WIDTH;
+    while (c < sheet.colCount && curX + getColWidth(sheet, c) < x) {
+      curX += getColWidth(sheet, c);
+      c++;
+    }
+
+    let r = 0;
+    let curY = HEADER_HEIGHT;
+    while (r < sheet.rowCount && curY + getRowHeight(sheet, r) < y) {
+      curY += getRowHeight(sheet, r);
+      r++;
+    }
+    return [Math.min(c, sheet.colCount - 1), Math.min(r, sheet.rowCount - 1)];
+  }
+
   let pointerDrag = false;
 
   /** Follows the mouse or the finger that pressed, until it is released. */
@@ -789,28 +812,7 @@ export async function mount(container, ctx, args = {}) {
     renderGrid();
 
     const onMove = (ev) => {
-      // Find hovered cell coordinate
-      const rect = viewport.getBoundingClientRect();
-      const x = ev.clientX - rect.left + viewport.scrollLeft;
-      const y = ev.clientY - rect.top + viewport.scrollTop;
-
-      const sheet = model.getActiveSheet();
-      let c = 0;
-      let curX = HEADER_WIDTH;
-      while (c < sheet.colCount && curX + getColWidth(sheet, c) < x) {
-        curX += getColWidth(sheet, c);
-        c++;
-      }
-
-      let r = 0;
-      let curY = HEADER_HEIGHT;
-      while (r < sheet.rowCount && curY + getRowHeight(sheet, r) < y) {
-        curY += getRowHeight(sheet, r);
-        r++;
-      }
-
-      activeCol = Math.min(c, sheet.colCount - 1);
-      activeRow = Math.min(r, sheet.rowCount - 1);
+      [activeCol, activeRow] = cellAt(ev.clientX, ev.clientY);
       updateFormulaBar();
       renderGrid();
     };
@@ -820,25 +822,21 @@ export async function mount(container, ctx, args = {}) {
 
   function onFillHandleMouseDown(e) {
     e.stopPropagation();
-    const sheet = model.getActiveSheet();
+    // The touch area is bigger than the handle. A finger sends mouse events only for a tap: it means the cell there.
+    const box = e.currentTarget.getBoundingClientRect();
+    const beside = e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+    if (e.type === 'mousedown' && beside && !pointerDrag) {
+      return onCellMouseDown(...cellAt(e.clientX, e.clientY), e);
+    }
 
+    const sheet = model.getActiveSheet();
     const { minCol, maxCol, minRow, maxRow } = selection();
 
     // A finger presses next to the small handle: only the way it moves counts.
     const offset = e.clientY - e.currentTarget.parentElement.getBoundingClientRect().bottom + 1;
 
     const onUp = (ev) => {
-      const rect = viewport.getBoundingClientRect();
-      const y = ev.clientY - offset - rect.top + viewport.scrollTop;
-
-      let r = 0;
-      let curY = HEADER_HEIGHT;
-      while (r < sheet.rowCount && curY + getRowHeight(sheet, r) < y) {
-        curY += getRowHeight(sheet, r);
-        r++;
-      }
-
-      const targetRow = Math.min(r, sheet.rowCount - 1);
+      const [, targetRow] = cellAt(ev.clientX, ev.clientY - offset);
       if (targetRow > maxRow) {
         // Dragged down: replicate rows
         const height = maxRow - minRow + 1;

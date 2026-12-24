@@ -72,6 +72,9 @@ export const commands = {
  * @property {string} [jobId]     the scheduler job that reports the end
  */
 
+/** The tabs with their labels. */
+const TABS = { world: 'tabWorld', timers: 'tabTimers', stopwatch: 'tabStopwatch', meeting: 'tabMeeting' };
+
 const timerSeconds = (/** @type {Timer} */ t) =>
   t.endsAt ? Math.max(0, Math.ceil((t.endsAt - Date.now()) / 1000)) : t.remSec;
 
@@ -81,13 +84,13 @@ const timerSeconds = (/** @type {Timer} */ t) =>
  * @param {import('../../kernel/types').LaunchArgs} [args]
  */
 export async function mount(root, ctx, args = {}) {
-  /** @type {'world' | 'timers' | 'stopwatch' | 'meeting'} */
-  let activeTab = args.tab === 'timers' || args.tab === 'stopwatch' ? args.tab : 'world';
+  const restored = /** @type {any} */ (args.restoredState ?? {});
+  const wanted = String(restored.tab ?? args.tab);
+  let activeTab = Object.hasOwn(TABS, wanted) ? wanted : 'world';
   /** Updates the times on screen. The elements stay, so focus, scroll position and clicks are not lost. */
   let tick = () => {};
 
   // Stopwatch state
-  const restored = /** @type {any} */ (args.restoredState ?? {});
   let swRunning = /** @type {boolean} */ (restored.running ?? false);
   let swElapsed = /** @type {number} */ (restored.elapsed ?? 0);
   let swLastTimestamp = /** @type {number} */ (restored.at ?? 0);
@@ -150,42 +153,18 @@ export async function mount(root, ctx, args = {}) {
       h(
         'div',
         { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } },
-        button({
-          label: ctx.i18n.t('tabWorld'),
-          variant: activeTab === 'world' ? 'primary' : 'secondary',
-          size: 'small',
-          onClick: () => {
-            activeTab = 'world';
-            render();
-          },
-        }),
-        button({
-          label: ctx.i18n.t('tabTimers'),
-          variant: activeTab === 'timers' ? 'primary' : 'secondary',
-          size: 'small',
-          onClick: () => {
-            activeTab = 'timers';
-            render();
-          },
-        }),
-        button({
-          label: ctx.i18n.t('tabStopwatch'),
-          variant: activeTab === 'stopwatch' ? 'primary' : 'secondary',
-          size: 'small',
-          onClick: () => {
-            activeTab = 'stopwatch';
-            render();
-          },
-        }),
-        button({
-          label: ctx.i18n.t('tabMeeting'),
-          variant: activeTab === 'meeting' ? 'primary' : 'secondary',
-          size: 'small',
-          onClick: () => {
-            activeTab = 'meeting';
-            render();
-          },
-        }),
+        ...Object.entries(TABS).map(([tab, label]) =>
+          button({
+            label: ctx.i18n.t(label),
+            variant: activeTab === tab ? 'primary' : 'secondary',
+            size: 'small',
+            onClick: () => {
+              activeTab = tab;
+              ctx.window?.stateChanged();
+              render();
+            },
+          }),
+        ),
       ),
     );
 
@@ -489,6 +468,12 @@ export async function mount(root, ctx, args = {}) {
   render();
 
   return {
-    saveState: () => ({ running: swRunning, elapsed: swElapsed, at: swLastTimestamp, laps: swLaps }),
+    saveState: () => ({
+      tab: activeTab,
+      running: swRunning,
+      elapsed: swElapsed,
+      at: swLastTimestamp,
+      laps: swLaps,
+    }),
   };
 }

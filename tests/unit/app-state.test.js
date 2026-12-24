@@ -26,6 +26,21 @@ async function reload(appId, id) {
   await system.lifecycle.launch(appId, { restoredState });
 }
 
+it('Clock and Dev Tools keep the open tab', async () => {
+  const clock = await system.lifecycle.launch('nexus.clock', { tab: 'timers' });
+  click('Meeting Planner');
+  await reload('nexus.clock', clock);
+  expect(host.querySelector('.nx-clock-nav .is-primary')?.textContent).toBe('Meeting Planner');
+
+  const pressed = () => host.querySelector('.nx-devtools-tool[aria-pressed="true"]')?.textContent;
+  const devtools = await system.lifecycle.launch('nexus.devtools');
+  const last = /** @type {HTMLButtonElement} */ ([...host.querySelectorAll('.nx-devtools-tool')].at(-1));
+  last.click();
+  await reload('nexus.devtools', devtools);
+  expect(pressed()).toBe(last.textContent);
+  expect(host.querySelectorAll('.nx-devtools-tool-pane:not([hidden])')).toHaveLength(1);
+});
+
 it('Calendar keeps its view', async () => {
   const id = await system.lifecycle.launch('nexus.calendar');
   click('Year');

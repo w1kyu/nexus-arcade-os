@@ -159,6 +159,7 @@ export async function mount(container, ctx, args = {}) {
   function selectTool(/** @type {string} */ id) {
     if (!toolPanes[id]) return;
     activeTool = id;
+    ctx.window?.stateChanged();
     for (const k of Object.keys(toolButtons)) {
       toolButtons[k].setAttribute('aria-pressed', String(k === id));
       toolPanes[k].hidden = k !== id;
@@ -892,12 +893,14 @@ export async function mount(container, ctx, args = {}) {
   toolPanes.cheatsheet.append(csLayout.root);
 
   // Check args or intent for deep linking
-  if (typeof args.tool === 'string') {
-    selectTool(args.tool);
+  const wanted = /** @type {any} */ (args.restoredState)?.tool ?? args.tool;
+  if (typeof wanted === 'string') {
+    selectTool(wanted);
   }
 
-  return () => {
-    root.remove();
+  return {
+    saveState: () => ({ tool: activeTool }),
+    unmount: () => root.remove(),
   };
 }
 

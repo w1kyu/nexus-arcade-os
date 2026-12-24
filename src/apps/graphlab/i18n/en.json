@@ -47,7 +47,10 @@
     "bipartite": "Graph is bipartite.",
     "notBipartite": "Graph is NOT bipartite.",
     "topological": "Topological: {order}",
-    "maxFlow": "Max Flow: {flow}"
+    "maxFlow": "Max Flow: {flow}",
+    "negativeCycle": "Negative cycle found! There are no shortest paths through it.",
+    "negativeWeight": "Stopped: Dijkstra needs weights of 0 or more. Use Bellman-Ford.",
+    "needsDirected": "A topological order needs a directed graph."
   },
   "cli": {
     "running": "Running {name} on complete graph K5...",

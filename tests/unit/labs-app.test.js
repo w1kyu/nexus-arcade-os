@@ -164,3 +164,30 @@ describe('Pathfinding Lab', () => {
     expect(stats()).toContain('2.8');
   });
 });
+
+describe('Graph Lab', () => {
+  const finish = async (/** @type {string} */ algorithm, /** @type {string} */ preset) => {
+    await boot();
+    await system.lifecycle.launch('nexus.graphlab');
+    enter('[aria-label="Preset"]', preset, 'change');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    enter('[aria-label="Algorithm"]', algorithm, 'change');
+    const forward = /** @type {HTMLButtonElement} */ (host.querySelector('[title="Step forward"]'));
+    for (let i = 0; i < 500 && !forward.disabled; i++) forward.click();
+    return text('.nx-graphlab-info');
+  };
+
+  it('shows the topological order', async () => {
+    expect(await finish('topological', 'dag')).toMatch(/Topological: \S+( → \S+)+/);
+  });
+
+  it('says that a topological order needs a directed graph', async () => {
+    expect(await finish('topological', 'k5')).toContain('needs a directed graph');
+  });
+
+  it('tells a negative cycle from a result', async () => {
+    expect(await finish('bellmanFord', 'negative')).toContain('Negative cycle found');
+    await system.stop();
+    expect(await finish('dijkstra', 'negative')).toContain('Use Bellman-Ford');
+  });
+});

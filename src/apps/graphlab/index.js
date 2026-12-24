@@ -86,14 +86,22 @@ export async function mount(container, ctx, args) {
         nodeColors = step.colors || nodeColors;
       } else if (step.type === 'updateMatrix' || step.type === 'initMatrix') {
         floydMatrix = step.matrix;
+      } else if (step.type === 'negWeight') {
+        algorithmStatus = 'finished';
+        algorithmResult = t('result.negativeWeight');
       } else if (step.type === 'finish') {
         algorithmStatus = 'finished';
-        if (step.hasCycle !== undefined) {
+        if (step.order && !isDirected) {
+          algorithmResult = t('result.needsDirected');
+        } else if (step.order && !step.hasCycle) {
+          const labels = new Map(nodes.map((n) => [n.id, n.label || n.id]));
+          algorithmResult = t('result.topological', { order: step.order.map((id) => labels.get(id)).join(' → ') });
+        } else if (step.hasNegCycle) {
+          algorithmResult = t('result.negativeCycle');
+        } else if (step.hasCycle !== undefined) {
           algorithmResult = step.hasCycle ? t('result.cycle') : t('result.noCycle');
         } else if (step.isBipartite !== undefined) {
           algorithmResult = step.isBipartite ? t('result.bipartite') : t('result.notBipartite');
-        } else if (step.order) {
-          algorithmResult = t('result.topological', { order: step.order.join(' → ') });
         } else if (step.maxFlow !== undefined) {
           algorithmResult = t('result.maxFlow', { flow: step.maxFlow });
         }
@@ -592,7 +600,7 @@ export const terminal = {
     const preset = GRAPH_PRESETS.k5;
     const algo = GRAPH_ALGORITHMS[algoKey];
 
-    io.out(`${ctx.i18n.t('cli.running', { name: algo.name.en })}\n`);
+    io.out(`${ctx.i18n.t('cli.running', { name: algo.name[ctx.i18n.locale === 'de' ? 'de' : 'en'] })}\n`);
     const gen = algo.generator(preset.nodes, preset.edges, preset.directed, preset.nodes[0].id);
 
     let steps = 0;

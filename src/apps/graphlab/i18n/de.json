@@ -47,7 +47,10 @@
     "bipartite": "Der Graph ist bipartit.",
     "notBipartite": "Der Graph ist NICHT bipartit.",
     "topological": "Topologisch: {order}",
-    "maxFlow": "Maximaler Fluss: {flow}"
+    "maxFlow": "Maximaler Fluss: {flow}",
+    "negativeCycle": "Negativer Zyklus gefunden! Durch ihn gibt es keine kürzesten Wege.",
+    "negativeWeight": "Angehalten: Dijkstra braucht Gewichte ab 0. Nimm Bellman-Ford.",
+    "needsDirected": "Eine topologische Ordnung braucht einen gerichteten Graphen."
   },
   "cli": {
     "running": "{name} läuft auf dem vollständigen Graphen K5…",

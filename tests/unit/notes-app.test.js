@@ -16,6 +16,8 @@ let host;
 /** @type {any} */
 let app;
 let path;
+/** @type {Promise<string>} the window */
+let opened;
 beforeEach(async () => {
   stubBrowserGaps();
   Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
@@ -26,7 +28,8 @@ beforeEach(async () => {
   ({ system } = await bootAllApps({ onMount }));
   path = `${system.vfs.home}/Documents/Notes/Plan.md`;
   await system.vfs.writeFile(path, 'first', { createParents: true });
-  await system.lifecycle.launch('nexus.notes', { path });
+  opened = system.lifecycle.launch('nexus.notes', { path });
+  await opened;
   await vi.waitFor(() => expect(app).toBeTruthy());
 }, 20000);
 afterEach(async () => {
@@ -187,10 +190,11 @@ describe('Notes', () => {
 
   it('shows a long list in steps, and a click keeps what is shown', async () => {
     const files = Array.from({ length: 250 }, (_, i) => `${system.vfs.home}/Documents/Notes/n${i}.md`);
+    await system.lifecycle.close(await opened); // an open window draws its list again for each file
     for (const file of files) await system.vfs.writeFile(file, 'text');
-    await openAgain();
+    await system.lifecycle.launch('nexus.notes', { path });
     const cards = () => /** @type {NodeListOf<HTMLElement>} */ (host.querySelectorAll('.nx-notes-card'));
-    expect(cards()).toHaveLength(200);
+    await vi.waitFor(() => expect(cards()).toHaveLength(200));
     host.querySelector('.nx-notes-list').dispatchEvent(new Event('scroll'));
     expect(cards()).toHaveLength(251);
     cards()[240].click();

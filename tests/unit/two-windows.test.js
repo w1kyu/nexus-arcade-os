@@ -451,4 +451,36 @@ describe('Journal in two windows', () => {
     const windows = await Promise.all([secondWindow('nexus.journal'), secondWindow('nexus.journal')]);
     expect(windows.filter((w) => w.querySelector('textarea')?.value === text.content)).toHaveLength(1);
   });
+
+  it('a save keeps a tag that comes between its last look and its write', async () => {
+    await system.lifecycle.launch('nexus.journal');
+    const entries = ctx.storage.collection('entries');
+    await entries.put({ id: 'e', ...text, tags: [], photos: [], createdAt: 1, updatedAt: 1 });
+    // This window reads the entry twice for a save: after the second time another tab writes.
+    let reads = 0;
+    let added = 0;
+    const { collection } = ctx.storage;
+    const get = async (/** @type {string} */ id) => {
+      const entry = await entries.get(id);
+      if (++reads === 2) await entries.update('e', { tags: [`tag ${++added}`] });
+      return entry;
+    };
+    const mine = {
+      ...ctx.storage,
+      collection: (name) => (name === 'entries' ? { ...entries, get } : collection(name)),
+    };
+    const el = document.createElement('div');
+    document.body.append(el);
+    const mod = await import('../../src/apps/journal/index.js');
+    await mod.mount(el, new Proxy(ctx, { get: (o, key) => (key === 'storage' ? mine : o[key]) }), {});
+    (await find('button', 'Edit', el)).click();
+    const area = await find('textarea', '', el);
+    area.value = 'typed';
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    reads = 0;
+    (await find('button', 'Save', el)).click();
+    await settle();
+    expect(added).toBe(1);
+    expect(await entries.get('e')).toMatchObject({ content: 'typed', tags: ['tag 1'] });
+  });
 });

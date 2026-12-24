@@ -216,8 +216,12 @@ export async function mount(root, ctx) {
         const encryptedPayload = await ctx.crypto.encrypt(raw.content, password);
         if ((await entriesCol.get(id))?.content !== raw.content) continue; // changed meanwhile
         if (activePassword) texts.set(encryptedPayload.data, raw.content);
-        await entriesCol.update(id, { content: '', isEncrypted: true, encryptedPayload });
-        return;
+        let isDone = false;
+        await entriesCol.update(id, (stored) => {
+          isDone = stored.content === raw.content;
+          return isDone ? { content: '', isEncrypted: true, encryptedPayload } : {};
+        });
+        if (isDone) return;
       }
     }
     /** @param {{ id: string, owner: string, entry: object }} draft */
@@ -483,8 +487,15 @@ export async function mount(root, ctx) {
       }
 
       // Decryption and encryption take time: another window can have saved the entry meanwhile.
-      if (JSON.stringify(await entriesCol.get(id)) !== JSON.stringify(raw)) return await saveEditor();
-      await entriesCol.put(toSave);
+      const isSame = (/** @type {JournalEntry | undefined} */ now) => JSON.stringify(now) === JSON.stringify(raw);
+      let isCurrent = isSame(await entriesCol.get(id));
+      if (isCurrent && raw && !conflict)
+        await entriesCol.update(id, (now) => {
+          isCurrent = isSame(now);
+          return isCurrent ? toSave : {};
+        });
+      else if (isCurrent) await entriesCol.put(toSave);
+      if (!isCurrent) return await saveEditor();
       if (conflict) ctx.notify({ title: ctx.i18n.t('conflictCopy') });
       selectedEntryId = toSave.id;
       await closeEditor();

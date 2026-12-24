@@ -284,6 +284,7 @@ test.describe('settings', () => {
     const other = await page.context().newPage();
     await other.goto(page.url());
     await waitForDesktop(other);
+    await page.bringToFront(); // WebKit draws a tab in the background so rarely that a click waits too long
     await restore();
     await expect(page.locator('.nx-toast', { hasText: 'open in another tab' })).toBeVisible();
     await other.close();

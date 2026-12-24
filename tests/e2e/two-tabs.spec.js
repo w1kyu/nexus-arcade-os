@@ -36,8 +36,11 @@ async function twoTabs(/** @type {Page} */ page, /** @type {string} */ appId, /*
 const stored = async (/** @type {Page} */ page, store = 'vfs-content') =>
   JSON.stringify(await storedRecords(page, store));
 
-/** Clicks both at the same moment. */
-const clickBoth = (/** @type {Locator[]} */ ...targets) => Promise.all(targets.map((target) => target.click()));
+/** Clicks both at the same moment, each once: the first save may already redraw the button of the other tab. */
+async function clickBoth(/** @type {Locator[]} */ ...targets) {
+  const buttons = await Promise.all(targets.map((target) => target.elementHandle()));
+  await Promise.all(buttons.map((el) => el?.evaluate((node) => /** @type {HTMLElement} */ (node).click())));
+}
 
 for (const [name, appId, command, text, area] of [
   ['Edit', 'nexus.editor', 'open', 'text', '.cm-content'],

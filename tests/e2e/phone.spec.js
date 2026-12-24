@@ -417,6 +417,7 @@ test('Nonogram and the Breakout editor: a finger draws over several cells', asyn
   expect(await color(4)).toBe(empty);
   // A tap directly after a fast drag must still reach the button
   await back.tap();
+  await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'OK' }).tap(); // the level is not saved
   await expect(cells).toHaveCount(0);
 });
 
@@ -585,7 +586,7 @@ test('CS labs: every button is big enough for a finger', async ({ page }) => {
     'turing',
   ]) {
     const win = await openApp(page, `nexus.${id}`);
-    const buttons = win.locator('.nx-cs-btn').filter({ visible: true });
+    const buttons = win.locator('.nx-cs-btn, .nx-cslab-card .nx-btn').filter({ visible: true });
     await expect(buttons.first()).toBeVisible();
     const small = await buttons.evaluateAll((els) =>
       els

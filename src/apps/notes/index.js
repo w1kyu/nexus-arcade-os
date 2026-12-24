@@ -608,6 +608,7 @@ export async function mount(container, ctx, args = {}) {
   async function lockDrafts(/** @type {NoteEntry} */ note, /** @type {string} */ password) {
     for (const draft of (await drafts.list()).all.filter((d) => d.path === note.path)) {
       const { meta, body } = parseFrontMatter(draft.text);
+      if (meta.encrypted) continue; // encrypted before: the body is empty, the text is in `meta.encrypted`
       const encrypted = await ctx.crypto.encrypt(body, password);
       await ctx.storage.kv.set(`draft:${draft.id}`, {
         ...draft,

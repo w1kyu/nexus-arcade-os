@@ -409,6 +409,30 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       expect(await marks()).toBe(0);
       await expect(text).toBeFocused();
     });
+
+    test('text from a white web page stays readable', async ({ page }) => {
+      const { text } = await openWrite(page, '<p>abc</p>');
+      await page.evaluate(() => {
+        const site = document.createElement('div');
+        site.style.cssText =
+          'position:fixed;inset:0;z-index:99999;background:#fff;color:#111;user-select:text;-webkit-user-select:text';
+        site.innerHTML = '<p>Some <b>bold</b> <span style="color:red">red</span> text</p><p>more</p>';
+        document.body.append(site);
+        getSelection()?.selectAllChildren(site);
+      });
+      await pressMod(page, 'c');
+      await text.evaluate((el) => {
+        document.body.lastElementChild?.remove();
+        /** @type {HTMLElement} */ (el).focus();
+        getSelection()?.selectAllChildren(el);
+      });
+      await pressMod(page, 'v');
+      await expect(text).toContainText('more');
+      const colors = await text.evaluate((el) =>
+        ['b', 'span[style*=red]'].map((s) => getComputedStyle(el.querySelector(s) ?? document.body).color),
+      );
+      expect(colors).toEqual([await text.evaluate((el) => getComputedStyle(el).color), 'rgb(255, 0, 0)']);
+    });
   });
 
   for (const [name, id] of [

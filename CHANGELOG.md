@@ -632,6 +632,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: the toolbar shows the format at the caret. Before, the style list always showed “Normal Text”, so you could not turn a heading or a quote back into normal text.
 - Write: Tab and Shift+Tab go through the cells of a table. Before, Tab left the document.
 - Write: a new table has at most 20 rows and 10 columns, as its dialog says. Before, a very large number could freeze the window.
+- Write: text from a white web page stays readable on a dark page in Chrome and Safari. Before, it kept its black color and white background.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

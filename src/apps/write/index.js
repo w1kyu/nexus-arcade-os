@@ -946,6 +946,9 @@ export async function mount(container, ctx, args) {
     return true;
   }
 
+  /** @type {Set<Element>} */
+  let styledBefore = new Set(); // the elements with a style before a paste
+
   pageEl.addEventListener('beforeinput', (e) => {
     // The browser's own undo does not know the changes that Write makes.
     if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
@@ -955,12 +958,14 @@ export async function mount(container, ctx, args) {
       return;
     }
     if (e.inputType === 'insertParagraph' && enterAtCaret()) return e.preventDefault();
+    if (e.inputType === 'insertFromPaste') styledBefore = new Set(pageEl.querySelectorAll('[style]'));
     const isTyping = /^(insertText|insertCompositionText|deleteContent(Back|For)ward)$/.test(e.inputType);
     if (!isTyping || Date.now() - lastTyped > 1000) saveHistoryState();
     if (isTyping) lastTyped = Date.now();
   });
   pageEl.addEventListener('input', (e) => {
     const { inputType } = /** @type {InputEvent} */ (e);
+    if (inputType === 'insertFromPaste') dropPageColors();
     const item = inputType === 'insertParagraph' ? blockAt('ul.checklist > li') : null;
     if (item && !item.querySelector('input')) {
       item.prepend(h('input', { type: 'checkbox' }));
@@ -968,6 +973,19 @@ export async function mount(container, ctx, args) {
     }
     onContentChange();
   });
+
+  /** Chrome and Safari paste the black, white and gray of a web page as styles: black text on dark paper. */
+  function dropPageColors() {
+    const isGray = (/** @type {string} */ color) => {
+      const [r, g, b] = (color.match(/[\d.]+/g) ?? []).map(Number);
+      return /^rgb/.test(color) && Math.max(r, g, b) - Math.min(r, g, b) < 16;
+    };
+    for (const el of /** @type {NodeListOf<HTMLElement>} */ (pageEl.querySelectorAll('[style]'))) {
+      if (styledBefore.has(el)) continue;
+      if (isGray(el.style.color)) el.style.color = '';
+      if (isGray(el.style.backgroundColor)) el.style.backgroundColor = '';
+    }
+  }
 
   // Tab goes through the cells of a table and leaves it after the last one.
   pageEl.addEventListener('keydown', (e) => {

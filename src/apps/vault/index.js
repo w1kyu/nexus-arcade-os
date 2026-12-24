@@ -177,13 +177,12 @@ export async function mount(root, ctx, args = {}) {
 
     credentials.sort((a, b) => a.title.localeCompare(b.title));
 
+    let selectedEntry = credentials.find((e) => e.id === selectedEntryId) ?? null;
     // While a new entry is written, no entry is selected: Save would overwrite it.
-    if (!isEditing && !selectedEntryId && credentials.length > 0) {
-      selectedEntryId = credentials[0].id;
+    if (!isEditing && !selectedEntry) {
+      selectedEntry = credentials[0] ?? null;
+      selectedEntryId = selectedEntry?.id ?? null; // the old one can be deleted in another window
     }
-
-    const selectedEntry =
-      credentials.find((e) => e.id === selectedEntryId) ?? (isEditing ? null : credentials[0]) ?? null;
 
     // Toolbar
     const toolbar = h(

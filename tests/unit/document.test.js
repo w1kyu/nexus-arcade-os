@@ -257,6 +257,23 @@ describe('two windows save the same file at the same moment', () => {
   });
 });
 
+it('a file deleted right before the save is written again without a question', async () => {
+  const confirm = vi.fn();
+  const fs = {
+    watch: () => {},
+    exists: async () => true, // deleted after this answer
+    stat: async () => null,
+    readFile: async () => new Blob(['old']),
+  };
+  const file = followFile(
+    { fs, dialog: { confirm } },
+    { path: () => '/a.txt', isDirty: () => true, askReplace: String, moved() {}, removed() {}, reload() {} },
+  );
+  await file.read('/a.txt');
+  expect(await file.mayWrite('/a.txt')).toBe(true);
+  expect(confirm).not.toHaveBeenCalled();
+});
+
 it('asks once when the other window saves while the question is prepared', async () => {
   let node = { text: 'old', modified: 1 };
   const fs = {

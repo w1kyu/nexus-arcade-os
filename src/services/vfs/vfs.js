@@ -417,7 +417,7 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
           node = {
             ...existing,
             size,
-            modified: Math.max(now(), existing.modified + 1), // no two versions share a time, see `ifModified`
+            modified: Math.max(now(), (existing.modified ?? 0) + 1), // no two versions share a time, see `ifModified`
             ...(mime ? { mime } : {}),
             ...(tags ? { tags: [...new Set(tags)] } : {}),
             ...(meta ? { meta } : {}),

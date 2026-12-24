@@ -165,14 +165,15 @@ export function followFile(ctx, doc) {
     async mayWrite(path) {
       allowed = null;
       const mark = path === doc.path() && known.get(path); // the Save dialog has asked about another file
-      if (!mark || !(await ctx.fs.exists(path))) return true;
-      let modified, changed;
+      if (!mark) return true;
+      let node, changed;
       do {
-        ({ modified } = await ctx.fs.stat(path));
+        node = await ctx.fs.stat(path);
+        if (!node) return true; // deleted: nothing to replace
         changed = (await markOf(await readBlob(path))) !== mark;
-      } while ((await ctx.fs.stat(path)).modified !== modified); // saved in between: `write` would ask again
+      } while ((await ctx.fs.stat(path))?.modified !== node.modified); // saved in between: `write` would ask again
       if (changed && !(await ctx.dialog.confirm(doc.askReplace(path.split('/').pop() ?? '')))) return false;
-      allowed = { path, modified };
+      allowed = { path, modified: node.modified };
       return true;
     },
     /**

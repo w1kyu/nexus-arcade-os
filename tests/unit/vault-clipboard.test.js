@@ -54,6 +54,17 @@ afterEach(async () => {
   document.body.innerHTML = '';
 });
 
+it('after another window has deleted the shown entry, "Edit Entry" opens the one that is shown now', async () => {
+  const entries = ctx.storage.collection('credentials');
+  const [mail] = await entries.all();
+  await entries.put({ ...mail, id: 'other', title: 'Shop' });
+  await find('.nx-vault-item', 'Shop');
+  await entries.delete(mail.id);
+  await vi.waitFor(() => expect(host.querySelectorAll('.nx-vault-item')).toHaveLength(1), 5000);
+  (await find('button', 'Edit Entry')).click();
+  await vi.waitFor(() => expect(host.querySelector('[placeholder*="GitHub"]')?.value).toBe('Shop'));
+});
+
 it('says when the browser refuses the copy', async () => {
   writeText.mockRejectedValue(new Error('refused'));
   (await find('button', 'Copy')).click();

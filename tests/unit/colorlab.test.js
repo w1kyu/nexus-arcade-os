@@ -51,7 +51,9 @@ describe('color-math', () => {
   });
 
   it('calculates WCAG contrast ratio and APCA', () => {
+    /** @type {[number, number, number]} */
     const black = [0, 0, 0];
+    /** @type {[number, number, number]} */
     const white = [255, 255, 255];
     const ratio = contrastRatio(
       /** @type {[number, number, number]} */ (black),
@@ -59,11 +61,11 @@ describe('color-math', () => {
     );
     expect(ratio).toBeCloseTo(21, 0);
 
-    const apca = apcaContrast(
-      /** @type {[number, number, number]} */ (black),
-      /** @type {[number, number, number]} */ (white),
-    );
-    expect(apca).toBeGreaterThan(90);
+    // The test values that APCA-W3 publishes, rounded.
+    const [gray8, grayA] = [0x88, 0xaa].map((v) => /** @type {[number, number, number]} */ ([v, v, v]));
+    const lc = [apcaContrast(gray8, white), apcaContrast(white, gray8), apcaContrast(black, grayA), apcaContrast(grayA, black)]; // prettier-ignore
+    expect(lc).toEqual([63, -69, 58, -56]);
+    expect(apcaContrast(white, white)).toBe(0);
   });
 
   it('generates harmonic palettes', () => {

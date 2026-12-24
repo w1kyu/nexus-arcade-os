@@ -1,4 +1,5 @@
 // @ts-check
+import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import {
   apcaContrast,
@@ -291,6 +292,12 @@ export async function mount(container, ctx, args = {}) {
     icon('download', { size: 14 }),
     t('palette.saveVfs'),
   );
+  const openVfsBtn = h(
+    'button',
+    { class: 'nx-btn is-sm is-ghost' },
+    icon('folder', { size: 14 }),
+    t('palette.openVfs'),
+  );
   const createThemeBtn = h(
     'button',
     { class: 'nx-btn is-sm is-primary' },
@@ -306,6 +313,7 @@ export async function mount(container, ctx, args = {}) {
     exportJsonBtn,
     exportScssBtn,
     saveVfsBtn,
+    openVfsBtn,
     createThemeBtn,
   );
 
@@ -408,14 +416,32 @@ export async function mount(container, ctx, args = {}) {
     }
   });
 
+  openVfsBtn.addEventListener('click', async () => {
+    const path = await ctx.dialog.openFile({ accept: ['.json'], startIn: `${ctx.fs.home}/Documents/Palettes` });
+    if (typeof path !== 'string') return;
+    try {
+      const { palette } = JSON.parse(checkDocument(await ctx.fs.readText(path), 'palette'));
+      const colors = palette.map((/** @type {string} */ text) => {
+        const rgb = parseColor(text);
+        if (!rgb) throw new Error(`Not a color: ${text}`);
+        return { hex: rgbToHex(rgb[0], rgb[1], rgb[2]), locked: false };
+      });
+      if (colors.length === 0) throw new Error('No colors');
+      currentPalette = colors;
+      renderPalette();
+    } catch (error) {
+      ctx.log.warn('Could not open the palette', error);
+      void ctx.dialog.alert(t('dialog.openFailed', { name: path.split('/').pop() }));
+    }
+  });
+
   renderPalette();
 
   // ─── TAB 3: Contrast Checker ───────────────────────────────────────
   const contrastPane = tabPanes.contrast;
   const contrastCard = h('div', { class: 'nx-colorlab-card' });
 
-  let txtHex = '#ffffff';
-  let bgHex = '#1e293b';
+  let [txtHex, bgHex] = args.restoredState?.contrast ?? ['#ffffff', '#1e293b'];
 
   const contrastPickers = h(
     'div',
@@ -450,6 +476,7 @@ export async function mount(container, ctx, args = {}) {
   contrastPane.append(contrastCard);
 
   function updateContrast() {
+    ctx.window?.stateChanged();
     const pTxt = parseColor(txtHex) || [255, 255, 255, 1];
     const pBg = parseColor(bgHex) || [0, 0, 0, 1];
     const ratio = contrastRatio([pTxt[0], pTxt[1], pTxt[2]], [pBg[0], pBg[1], pBg[2]]);
@@ -561,10 +588,7 @@ export async function mount(container, ctx, args = {}) {
   const gradPane = tabPanes.gradient;
   const gradCard = h('div', { class: 'nx-colorlab-card' });
 
-  let gradType = 'linear';
-  let gradAngle = 90;
-  let stop1 = '#4285f4';
-  let stop2 = '#ea4335';
+  let [gradType, gradAngle, stop1, stop2] = args.restoredState?.gradient ?? ['linear', 90, '#4285f4', '#ea4335'];
 
   const gradControls = h('div', { style: 'display: flex; gap: 12px; align-items: center; flex-wrap: wrap;' });
   const gradTypeSelect = h(
@@ -574,14 +598,19 @@ export async function mount(container, ctx, args = {}) {
     h('option', { value: 'radial' }, t('gradient.radial')),
     h('option', { value: 'conic' }, t('gradient.conic')),
   );
+  gradTypeSelect.value = gradType;
   const angleSlider = h('input', {
     'aria-label': t('gradient.angle').replace(/:$/, ''),
     type: 'range',
     min: '0',
     max: '360',
-    value: '90',
+    value: String(gradAngle),
   });
-  const angleLabel = h('span', { style: 'font-family: var(--font-mono); font-size: 12px; min-width: 36px;' }, '90°');
+  const angleLabel = h(
+    'span',
+    { style: 'font-family: var(--font-mono); font-size: 12px; min-width: 36px;' },
+    `${gradAngle}°`,
+  );
 
   const stop1Picker = h('input', { type: 'color', value: stop1 });
   const stop2Picker = h('input', { type: 'color', value: stop2 });
@@ -609,6 +638,8 @@ export async function mount(container, ctx, args = {}) {
   gradPane.append(gradCard);
 
   function updateGradient() {
+    ctx.window?.stateChanged();
+    angleSlider.disabled = gradType === 'radial'; // a circle has no angle
     let cssVal = '';
     if (gradType === 'linear') {
       cssVal = `linear-gradient(${gradAngle}deg, ${stop1}, ${stop2})`;
@@ -712,7 +743,12 @@ export async function mount(container, ctx, args = {}) {
   updateColorUI();
 
   return {
-    saveState: () => ({ rgb: currentRgb, palette: currentPalette }),
+    saveState: () => ({
+      rgb: currentRgb,
+      palette: currentPalette,
+      contrast: [txtHex, bgHex],
+      gradient: [gradType, gradAngle, stop1, stop2],
+    }),
     unmount: () => root.remove(),
   };
 }

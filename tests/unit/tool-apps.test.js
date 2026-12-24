@@ -565,6 +565,13 @@ describe('Color Lab', () => {
     field.dispatchEvent(new Event('change'));
     expect(field.value).toBe('#ffaa00');
     button(host, 'Generate').click();
+    const set = (selector, value, type = 'input') => {
+      const input = host.querySelector(selector);
+      input.value = value;
+      input.dispatchEvent(new Event(type));
+    };
+    set('#nx-contrast-txt', '#ff0000');
+    set('[aria-label="Angle"]', '45');
     vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new Error('denied')) } });
     const notify = vi.spyOn(ctx, 'notify');
     button(host, 'Export CSS').click();
@@ -575,6 +582,29 @@ describe('Color Lab', () => {
     const again = await open('nexus.colorlab', { restoredState });
     expect(again.host.querySelector('[aria-label="HEX"]').value).toBe('#ffaa00');
     expect(again.host.querySelector('.nx-colorlab-palette-cell').textContent).toBe('#FFAA00');
+    expect(again.host.querySelector('#nx-contrast-txt').value).toBe('#ff0000');
+    expect(again.host.querySelector('.nx-colorlab-format[readonly][style]').value).toContain('linear-gradient(45deg');
+  });
+
+  it('opens a saved palette again, and no other file', async () => {
+    const { host, ctx } = await open('nexus.colorlab');
+    const cells = () => [...host.querySelectorAll('.nx-colorlab-palette-cell')].map((cell) => cell.textContent);
+    const folder = `${dir}/Palettes`;
+    button(host, 'Save to VFS').click();
+    await vi.waitFor(async () => expect(await system.vfs.list(folder)).toHaveLength(1));
+    const saved = cells();
+    button(host, 'Generate').click();
+    expect(cells()).not.toEqual(saved);
+    const [{ path }] = await system.vfs.list(folder);
+    ctx.dialog.openFile = async () => path;
+    button(host, 'Open from VFS').click();
+    await vi.waitFor(() => expect(cells()).toEqual(saved));
+
+    ctx.dialog.alert = vi.fn(async () => {});
+    await system.vfs.writeFile(path, '{"palette": ["#123456", "no color"]}');
+    button(host, 'Open from VFS').click();
+    await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledWith(expect.stringContaining('cannot be opened')));
+    expect(cells()).toEqual(saved);
   });
 });
 

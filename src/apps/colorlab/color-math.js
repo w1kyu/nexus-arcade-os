@@ -414,17 +414,21 @@ export function contrastRatio(rgb1, rgb2) {
 }
 
 /**
- * Simplified APCA contrast evaluation.
+ * APCA lightness contrast (Lc), APCA-W3 0.1.9: about 106 for black on white, negative for light text on dark.
  * @param {[number, number, number]} txtRgb
  * @param {[number, number, number]} bgRgb
  */
 export function apcaContrast(txtRgb, bgRgb) {
-  const yTxt = relativeLuminance(txtRgb[0], txtRgb[1], txtRgb[2]);
-  const yBg = relativeLuminance(bgRgb[0], bgRgb[1], bgRgb[2]);
-  // Simple perceptually-scaled APCA estimate
-  const deltaY = Math.pow(yBg, 0.56) - Math.pow(yTxt, 0.56);
-  const score = Math.round(deltaY * 114);
-  return score;
+  const luminance = (/** @type {number[]} */ rgb) => {
+    const [r, g, b] = rgb.map((v) => (v / 255) ** 2.4);
+    const y = 0.2126729 * r + 0.7151522 * g + 0.072175 * b;
+    return y < 0.022 ? y + (0.022 - y) ** 1.414 : y;
+  };
+  const txt = luminance(txtRgb);
+  const bg = luminance(bgRgb);
+  const contrast = 1.14 * (bg > txt ? bg ** 0.56 - txt ** 0.57 : bg ** 0.65 - txt ** 0.62);
+  if (Math.abs(contrast) < 0.1) return 0;
+  return Math.round((contrast - Math.sign(contrast) * 0.027) * 100);
 }
 
 /**

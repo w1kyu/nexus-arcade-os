@@ -30,6 +30,7 @@
     "exportJson": "JSON exportieren",
     "exportScss": "SCSS exportieren",
     "saveVfs": "In VFS speichern",
+    "openVfs": "Aus VFS öffnen",
     "saved": "Palette im VFS gespeichert!",
     "lock": "Sperren",
     "unlock": "Entsperren",

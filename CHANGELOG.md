@@ -503,6 +503,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Files: `.opus`, `.aac`, `.m4v`, `.ogv` and `.mkv` have their file type.
 - Video: imported videos go into the Videos folder and are there again after a reload. Before, they were gone. The
   Picture-in-Picture button is hidden in browsers that do not have it.
+- Color Lab: saved palettes open again (Open from VFS). The colors of the contrast checker and the gradient stay after a
+  reload. The angle is off for a radial gradient, which has none.
+- Color Lab: the APCA score is the real one (APCA-W3 0.1.9), such as 106 for black on white. Before, it was a rough
+  estimate (114).
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

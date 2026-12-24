@@ -1712,6 +1712,12 @@ export async function mount(container, ctx, args) {
     if (path) await saveFile(path);
   }
 
+  /** A new document is ready to type into. */
+  function caretToStart() {
+    pageEl.focus();
+    window.getSelection()?.collapse(pageEl.firstElementChild ?? pageEl, 0);
+  }
+
   function fileMenuEntries() {
     return [
       {
@@ -1727,6 +1733,7 @@ export async function mount(container, ctx, args) {
           undoStack.length = redoStack.length = 0; // they belong to the document before
           updateStatus(false);
           onContentChange(false);
+          caretToStart();
         },
       },
       {
@@ -1948,7 +1955,7 @@ export async function mount(container, ctx, args) {
       list.appendChild(row);
     });
 
-    await modal;
+    if (await modal) caretToStart();
   }
 
   function showStatsModal() {

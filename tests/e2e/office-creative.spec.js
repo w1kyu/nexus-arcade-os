@@ -559,6 +559,22 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await expect(text.locator('table')).toHaveCount(1);
     });
 
+    test('a new document has the caret in the page', async ({ page }) => {
+      const { win, text, type } = await openWrite(page);
+      await win.getByRole('button', { name: 'File' }).click();
+      await page.getByRole('menuitem', { name: 'New Document' }).click();
+      await expect(text).toBeFocused();
+      await type('abc');
+      await expect(text.locator('p')).toHaveText('abc');
+      await win.getByRole('button', { name: 'Templates' }).click();
+      await page.locator('.nx-modal input').nth(1).check();
+      await page.getByRole('button', { name: 'Use Template' }).click();
+      await page.getByRole('button', { name: 'OK', exact: true }).click(); // the unsaved text
+      await expect(text).toBeFocused();
+      await type('X');
+      await expect(text).toHaveText(/^X/);
+    });
+
     test('a new table keeps to its limits', async ({ page }) => {
       const { text, button } = await openWrite(page);
       await button('Insert Table').click();

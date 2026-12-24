@@ -544,7 +544,7 @@
     "indexCleared": "Vektorindex der Notizen geleert",
     "clearIndex": "Index leeren",
     "privacy": "Sicherheit und Datenschutz",
-    "privacyText": "API-Schlüssel werden mit einem Schlüssel auf diesem Gerät verschlüsselt und kommen nie in Protokolle oder Backups. Deine Anfragen gehen direkt vom Browser an die Adresse deines KI-Servers, sonst nirgendwohin.",
+    "privacyText": "API-Schlüssel werden mit einem Schlüssel auf diesem Gerät verschlüsselt und kommen nie in Protokolle. Nur ein Backup mit Passwort enthält sie. Deine Anfragen gehen direkt vom Browser an die Adresse deines KI-Servers, sonst nirgendwohin.",
     "stats": "Nutzung",
     "statsText": "Anfragen: {requests} · Tokens gesendet: {in} · Tokens empfangen: {out} · Wartezeit im Schnitt: {latency} ms",
     "newName": "Neuer Anbieter",

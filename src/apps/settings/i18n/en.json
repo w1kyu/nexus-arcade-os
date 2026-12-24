@@ -544,7 +544,7 @@
     "indexCleared": "Notes vector index cleared",
     "clearIndex": "Clear Index",
     "privacy": "Device Security & Privacy",
-    "privacyText": "API keys are encrypted at rest with an on-device key and never sent to logs or backups. Prompt queries are dispatched directly from your browser to your configured AI server URL only.",
+    "privacyText": "API keys are encrypted at rest with an on-device key and never written to logs. Only a backup with a password contains them. Prompt queries are dispatched directly from your browser to your configured AI server URL only.",
     "stats": "Usage Statistics",
     "statsText": "Total requests: {requests} · Tokens in: {in} · Tokens out: {out} · Avg latency: {latency}ms",
     "newName": "New Provider",

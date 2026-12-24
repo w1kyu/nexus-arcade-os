@@ -49,10 +49,11 @@ describe('vfs import/export', () => {
       file('1', 'a.js', 'application/x-javascript'),
       file('ls', 'b.sh', 'application/x-shellscript'),
       file('x', 'c.vcf', 'text/vcard'),
+      file('{', 'd.rtf', 'application/rtf'),
     ]);
     const written = await importEntries(vfs, entries, '/home/ada/Downloads');
     const types = await Promise.all(written.map(async (path) => (await vfs.stat(path)).mime));
-    expect(types).toEqual(['text/javascript', 'application/x-sh', 'text/vcard']);
+    expect(types).toEqual(['text/javascript', 'application/x-sh', 'text/vcard', 'text/rtf']);
   });
 
   it('keeps every file and every byte', async () => {

@@ -19,7 +19,7 @@ const TYPES = {
   '.yml': 'application/yaml',
   '.ini': 'text/plain',
   '.log': 'text/plain',
-  '.rtf': 'application/rtf',
+  '.rtf': 'text/rtf',
   '.pdf': 'application/pdf',
   // code
   '.js': 'text/javascript',

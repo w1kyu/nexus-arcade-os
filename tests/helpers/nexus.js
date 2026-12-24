@@ -111,3 +111,21 @@ export async function modKey(page) {
 export async function pressMod(page, key) {
   await page.keyboard.press(`${await modKey(page)}+${key}`);
 }
+
+/**
+ * Opens an app with the command palette and returns its window.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ * @param {string} appId
+ */
+export async function openAppFromPalette(page, name, appId) {
+  await pressMod(page, 'k');
+  await expect(page.locator('.nx-palette-input')).toBeFocused();
+  await page.keyboard.type(name);
+  const opt = page.getByRole('option', { name: new RegExp(`^${name}`) }).first();
+  await expect(opt).toBeVisible();
+  await page.keyboard.press('Enter');
+  const win = page.locator(`.nx-windows .nx-window[data-app="${appId}"]`);
+  await expect(win).toBeVisible();
+  return win;
+}

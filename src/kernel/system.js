@@ -295,7 +295,13 @@ async function openProfile(options, k, profile) {
       onClose,
     },
   );
-  const { db: heldDb, hold: holdWrites } = withHold(rawDb);
+  const { db: heldDb, hold: holdWrites, isHeld } = withHold(rawDb);
+  // The reload after a restore must not wait for an app's "Leave the page?": after a "Stay" nothing
+  // could be saved any more. Registered before every app, so that it can stop their listeners.
+  const reloadWithoutQuestion = (/** @type {Event} */ event) => {
+    if (isHeld()) event.stopImmediatePropagation();
+  };
+  win?.addEventListener('beforeunload', reloadWithoutQuestion, true);
   const db = withQuotaReporting(heldDb, ({ store }) => {
     bus.emit('storage:quota-exceeded', { store });
     if (Date.now() - quotaNotifiedAt < 10_000) return;
@@ -925,6 +931,7 @@ async function openProfile(options, k, profile) {
       relay.close();
       clearInterval(trashTimer);
       detachShortcuts();
+      win?.removeEventListener('beforeunload', reloadWithoutQuestion, true);
       win?.removeEventListener('pointerdown', unlockSound, true);
       win?.removeEventListener('keydown', unlockSound, true);
       for (const i of lifecycle.list()) await lifecycle.close(i.id, { force: true });

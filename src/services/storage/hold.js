@@ -4,7 +4,7 @@
 
 /**
  * @param {import('./types.js').Database} raw
- * @returns {{ db: import('./types.js').Database, hold: () => () => void }} `hold` returns the release
+ * @returns {{ db: import('./types.js').Database, hold: () => () => void, isHeld: () => boolean }} `hold` returns the release
  */
 export function withHold(raw) {
   /** @type {Promise<void> | null} */
@@ -25,6 +25,7 @@ export function withHold(raw) {
       clear: wait(raw.clear),
       transaction: (stores, mode, fn) => (mode === 'readwrite' ? write : raw.transaction)(stores, mode, fn),
     },
+    isHeld: () => held !== null,
     hold() {
       let release = () => {};
       held = new Promise((resolve) => {

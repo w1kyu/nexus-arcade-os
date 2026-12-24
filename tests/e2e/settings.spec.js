@@ -1,7 +1,15 @@
 // Settings main flows: search and deep links, theme, language, accessibility, shortcuts, PIN
 // lock, licenses, and backup → change → restore.
 import { expect, test } from '@playwright/test';
-import { collectErrors, modKey, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
+import {
+  collectErrors,
+  modKey,
+  openAppFromPalette,
+  pressMod,
+  startNexus,
+  waitForDesktop,
+  waitForStored,
+} from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -277,12 +285,20 @@ test.describe('settings', () => {
     await other.goto(page.url());
     await waitForDesktop(other);
     await restore();
-    await expect(page.locator('.nx-toast').last()).toContainText('open in another tab');
+    await expect(page.locator('.nx-toast', { hasText: 'open in another tab' })).toBeVisible();
     await other.close();
+    // Unsaved input must not stop the reload: after a restore this page can no longer save anything.
+    const http = await openAppFromPalette(page, 'HTTP Client', 'nexus.httpclient');
+    await http.getByPlaceholder(/^Enter URL/).fill('https://api.example/items');
+    /** @type {string[]} */
+    const dialogs = [];
+    page.on('dialog', (dialog) => (dialogs.push(dialog.type()), dialog.accept()));
+    await openSettings(page);
     await restore();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'matrix');
     await waitForDesktop(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'matrix');
+    expect(dialogs).toEqual([]);
     expect(errors).toEqual([]);
   });
 });

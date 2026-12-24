@@ -43,7 +43,7 @@
   "race": {
     "rank": "Platz",
     "comps": "Vergleiche",
-    "swaps": "Tausche",
+    "swaps": "Tausche/Schreibzugriffe",
     "running": "Läuft...",
     "finished": "Fertig"
   },
@@ -53,5 +53,9 @@
       "other": "{count} Elemente werden mit {name} sortiert…"
     },
     "result": "Ergebnis: [{values}]"
+  },
+  "errors": {
+    "wholeNumbers": "Countingsort und Radixsort brauchen ganze Zahlen.",
+    "range": "Die Zahlen liegen für Countingsort zu weit auseinander (mehr als 1.000.000)."
   }
 }

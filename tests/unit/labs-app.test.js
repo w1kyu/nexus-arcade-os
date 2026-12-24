@@ -191,3 +191,15 @@ describe('Graph Lab', () => {
     expect(await finish('dijkstra', 'negative')).toContain('Use Bellman-Ford');
   });
 });
+
+describe('Sorting Lab', () => {
+  it('starts the race again with a new input', async () => {
+    await boot();
+    await system.lifecycle.launch('nexus.sorting');
+    press('Race Mode');
+    const card = host.querySelector('.nx-race-card');
+    enter('[aria-label="Input"]', 'reversed', 'change');
+    await vi.waitFor(() => expect(host.querySelector('.nx-race-card')).not.toBe(card));
+    expect(host.querySelectorAll('.nx-race-card')).toHaveLength(4);
+  });
+});

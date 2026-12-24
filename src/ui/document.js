@@ -38,6 +38,7 @@ export async function readAnyText(blob) {
  * @param {object} doc
  * @param {() => string | null} doc.path
  * @param {() => boolean} doc.isDirty
+ * @param {(name: string) => string} doc.askReplace  the question before the change of another window is replaced
  * @param {(path: string) => void} doc.moved
  * @param {() => void} doc.removed
  * @param {(path: string) => unknown} doc.reload
@@ -79,7 +80,7 @@ export function followFile(ctx, doc) {
     /** False: another window changed the file and the user wants to keep that. @param {string} path */
     async mayWrite(path) {
       if (path !== known.path || !(await ctx.fs.exists(path)) || (await textOf(path)) === known.text) return true;
-      return ctx.dialog.confirm(ctx.i18n.t('dialog.confirmChanged', { name: path.split('/').pop() }));
+      return ctx.dialog.confirm(doc.askReplace(path.split('/').pop() ?? ''));
     },
     /** @param {string} path @param {string} text */
     async write(path, text) {

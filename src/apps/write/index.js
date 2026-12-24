@@ -75,6 +75,7 @@ export async function mount(container, ctx, args) {
   const file = followFile(ctx, {
     path: () => currentPath,
     isDirty: () => isDirty,
+    askReplace: (name) => t('dialog.confirmChanged', { name }),
     moved: (path) => {
       currentPath = path;
       ctx.window?.stateChanged();

@@ -39,6 +39,10 @@ describe('Calculator Model', () => {
       expect(performBitwiseOp('SHL', 1n, 4n, 8)).toBe(16n);
       expect(performBitwiseOp('SHR', 16n, 2n, 8)).toBe(4n);
     });
+
+    it('shifts zeros in from the left, not bits that the word size hides', () => {
+      expect(performBitwiseOp('SHR', 0x1ffn, 1n, 8)).toBe(0x7fn);
+    });
   });
 
   describe('Graphing & Root Finding', () => {
@@ -87,6 +91,13 @@ describe('Calculator Model', () => {
       expect(stats.min).toBe(2);
       expect(stats.max).toBe(9);
       expect(stats.stdDev).toBeCloseTo(2, 1);
+    });
+
+    it('keeps small values, without the binary rounding noise', () => {
+      const small = computeStatistics([1e-7, 3e-7]);
+      expect([small.sum, small.mean, small.median, small.stdDev]).toEqual([4e-7, 2e-7, 2e-7, 1e-7]);
+      expect(computeStatistics([0.1, 0.2, -0.3]).sum).toBe(0);
+      expect(computeStatistics([0.1, 0.1, 0.1])).toMatchObject({ sum: 0.3, mean: 0.1, stdDev: 0 });
     });
   });
 });

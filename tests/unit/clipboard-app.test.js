@@ -23,7 +23,9 @@ describe('Clipboard app window', () => {
     document.body.replaceChildren(root);
     ctx = {
       i18n: { t: (/** @type {string} */ k) => k },
-      storage: { collection: () => ({ all: async () => [], put: async () => {}, delete: async () => {} }) },
+      storage: {
+        collection: () => ({ all: async () => [], put: async () => {}, delete: async () => {}, onChange: () => {} }),
+      },
       clipboard: {
         history: () => [...history],
         onChange: (/** @type {() => void} */ fn) => (changed = fn),

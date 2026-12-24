@@ -378,6 +378,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Color Laboratory: "Extract from Image" opens SVG pictures, shows the picture without distortion and lists
   every color once. A message tells you when copying is not possible.
 - Notes: a password for a note keeps a text of a closed window that already had a password. It opens with its old password. Before, that text was lost.
+- Clipboard: a pin that you add or remove in one window also changes in a second Clipboard window. Before, it changed only after the next copy.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

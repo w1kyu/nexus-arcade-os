@@ -139,4 +139,16 @@ describe('records changed elsewhere', () => {
     expect(quick.isConnected).toBe(true);
     expect(document.activeElement).toBe(quick);
   });
+
+  it('Clipboard shows a pin that a second window made', async () => {
+    document.execCommand = () => true; // jsdom has no clipboard
+    await system.clipboard.writeText('a clip');
+    await system.lifecycle.launch('nexus.clipboard');
+    const first = host;
+    await system.lifecycle.launch('nexus.clipboard');
+    expect(host).not.toBe(first);
+    /** @type {HTMLElement} */ (host.querySelector('[title="Pin"]')).click();
+    await vi.waitFor(() => expect(host.querySelector('.nx-cb-card.is-pinned')).toBeTruthy());
+    await vi.waitFor(() => expect(first.querySelector('.nx-cb-card.is-pinned')).toBeTruthy());
+  });
 });

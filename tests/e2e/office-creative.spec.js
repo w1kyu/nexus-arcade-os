@@ -132,6 +132,26 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
     expect(await page.evaluate(() => /** @type {any} */ (window).drawn.length)).toBe(1);
   });
 
+  for (const [name, app] of [
+    ['Nexus Whiteboard', 'whiteboard'],
+    ['Nexus Mind Map', 'mindmap'],
+  ]) {
+    test(`${name}: opening draws the canvas once`, async ({ page }) => {
+      await startNexus(page);
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => {
+        /** @type {any} */ (window).drawn = 0;
+        // Every drawing after a change of the size sets the width of the canvas.
+        new MutationObserver((changes) => {
+          for (const { target } of changes) if (target.nodeName === 'CANVAS') /** @type {any} */ (window).drawn++;
+        }).observe(document.body, { attributes: true, attributeFilter: ['width'], subtree: true });
+      });
+      const win = await openAppFromPalette(page, name, `nexus.${app}`);
+      await win.locator('canvas').first().hover(); // waits until the window stands still
+      expect(await page.evaluate(() => /** @type {any} */ (window).drawn)).toBe(1);
+    });
+  }
+
   test('Sheets: the open editor keeps every letter while the grid scrolls and changes its size', async ({ page }) => {
     const errors = collectErrors(page);
     await startNexus(page);

@@ -351,8 +351,7 @@ export async function mount(container, ctx, args) {
 
   // Window-level listeners end with the app (ctx.signal aborts on close).
   window.addEventListener('resize', resizeCanvas, { signal: ctx.signal });
-  ctx.window?.onResize(resizeCanvas);
-  setTimeout(resizeCanvas, 0);
+  ctx.window?.onResize(resizeCanvas); // the first call comes at once: it draws the board
 
   function updateZoomLabel() {
     zoomLabel.textContent = `${Math.round(viewportState.zoom * 100)}%`;

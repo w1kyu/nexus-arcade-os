@@ -696,6 +696,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Files and Terminal: a name with an accent or umlaut is found in both ways that Unicode can write it, for example a file name from a Mac.
 - Terminal: `find`, `du` and `grep -r` show the whole path in `/`. Before, the first letter was missing. `sort -uf` keeps "Apfel" and "Äpfel".
 - Terminal: `diff` writes no color codes into a file or a pipe, and its exit status is 1 when the files differ. `sorting` says when it does not know a word. `habit done` and `vault totp` take the entry with exactly that name first.
+- Glide and Space Invaders: the gamepad works.
+- Documents (Write, Sheets, Whiteboard, Mind Map, Present, Paint, Pixel Art, Beat Lab, Synth, Photos, Code and Edit): when two windows or browser tabs save the same file at the same moment, the second one asks. Before, the text of the first was lost without a question.
+- Notes: when two browser tabs save the same note at the same moment, both texts are kept, one of them as a conflict copy. Before, one could be lost.
+- Vault: an entry that another browser tab adds, changes or deletes shows at once. Two tabs that save different fields of an entry at the same moment keep both. Before, one was lost.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

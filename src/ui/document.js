@@ -61,6 +61,8 @@ export function followFile(ctx, doc) {
   let changes = 0;
   /** The reloads run one after the other: a slow one must not end after a newer one. @type {Promise<unknown>} */
   let reloading = Promise.resolve();
+  /** Where the file went during a reload, which still ends with the old path. */
+  let movedTo = '';
 
   ctx.fs.watch(
     '/',
@@ -73,6 +75,7 @@ export function followFile(ctx, doc) {
         const mark = known.get(path);
         if (mark) known.set(to, mark);
         doc.moved(to);
+        movedTo = to;
       } else if (change.type === 'trashed' || change.type === 'deleted') {
         doc.removed();
       } else if (change.type === 'modified' && path === from && !doc.isDirty()) {
@@ -82,7 +85,12 @@ export function followFile(ctx, doc) {
           if (!path || change !== changes) return; // the newer change reloads
           const mark = await readBlob(path).then(markOf, () => null);
           if (!mark || mark === known.get(path) || path !== doc.path() || doc.isDirty()) return;
+          movedTo = '';
           if ((await doc.reload(path)) === false && change === changes) doc.removed();
+          if (movedTo) {
+            known.set(movedTo, /** @type {string} */ (known.get(path)));
+            doc.moved(movedTo);
+          }
         });
         reloading = reload.catch(() => {});
         await reload;

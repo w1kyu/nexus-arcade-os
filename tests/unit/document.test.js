@@ -22,12 +22,13 @@ function open(slow) {
       askReplace: String,
       moved: (to) => (path = to),
       removed,
-      reload: (path) =>
+      reload: (from) =>
         file
-          .read(path, async (text) => {
+          .read(from, async (text) => {
             if (text === slow) await waiting;
             if (text === 'broken') throw new Error('Not a document');
             shown.push(text);
+            path = from; // as the apps do
           })
           .catch(() => false),
     },
@@ -37,7 +38,7 @@ function open(slow) {
     return changed({ type: 'modified', path: '/a.txt' });
   };
   const move = (to) => changed({ type: 'moved', path: to, oldPath: path });
-  return { shown, removed, write, move, finish };
+  return { shown, removed, write, move, finish, path: () => path };
 }
 
 it.each([
@@ -56,7 +57,7 @@ it.each([
 });
 
 it('shows the newest version also when the file moves during a slow reload', async () => {
-  const { shown, write, move, finish } = open('two');
+  const { shown, write, move, finish, path } = open('two');
   const first = write('two');
   await new Promise((r) => setTimeout(r, 20));
   const second = write('three');
@@ -64,4 +65,5 @@ it('shows the newest version also when the file moves during a slow reload', asy
   finish();
   await Promise.all([first, second]);
   expect(shown.at(-1)).toBe('three');
+  expect(path()).toBe('/b.txt');
 });

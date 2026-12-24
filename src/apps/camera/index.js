@@ -1,6 +1,7 @@
 // @ts-check
 import { fileTimestamp } from '../../ui/dates.js';
 import { h, icon } from '../../ui/dom.js';
+import { recordedEnding } from '../../ui/media.js';
 import { baseName } from '../../ui/paths.js';
 import './styles.css';
 
@@ -447,8 +448,9 @@ export async function mount(container, ctx) {
         stopStream(mic);
         if (picture !== camera) stopStream(picture);
         shutterBtn.classList.remove('is-recording');
-        const blob = new Blob(recordedChunks, { type: 'video/webm' });
-        await saveCapture(blob, `Videos/VideoClip_${fileTimestamp()}.webm`, ctx.i18n.t('messages.video'));
+        const type = recordedChunks[0]?.type || 'video/webm';
+        const path = `Videos/VideoClip_${fileTimestamp()}${recordedEnding(type)}`;
+        await saveCapture(new Blob(recordedChunks, { type }), path, ctx.i18n.t('messages.video'));
       };
       videoRecorder.start();
       isRecording = true;

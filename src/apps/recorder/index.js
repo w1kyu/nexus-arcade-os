@@ -3,7 +3,7 @@ import { fileTimestamp } from '../../ui/dates.js';
 import { h, icon } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
-import { findDuration } from '../../ui/media.js';
+import { findDuration, recordedEnding } from '../../ui/media.js';
 import { baseName } from '../../ui/paths.js';
 import { audioBufferToWav } from '../../ui/wav.js';
 import './styles.css';
@@ -270,9 +270,9 @@ export async function mount(container, ctx) {
       });
       finished = new Promise((resolve) => {
         /** @type {MediaRecorder} */ (mediaRecorder).onstop = async () => {
-          const mimeType = mediaRecorder?.mimeType || 'audio/webm';
-          const audioBlob = new Blob(audioChunks, { type: mimeType });
-          const path = `${recordingsDir}/Recording_${fileTimestamp()}.webm`;
+          const type = audioChunks[0]?.type || 'audio/webm';
+          const audioBlob = new Blob(audioChunks, { type });
+          const path = `${recordingsDir}/Recording_${fileTimestamp()}${recordedEnding(type)}`;
           const save = () => saveRecording(audioBlob, path, current.seconds, marks);
           const saved = saving.then(save, save);
           saving = saved;
@@ -320,7 +320,7 @@ export async function mount(container, ctx) {
         const n = current.parts++;
         const bytes = new Uint8Array(await data.arrayBuffer());
         if (current.saved) return; // it was still being read while the file was saved
-        drafts.set(`${current.recording}:${n}`, () => ({ ...current, n, bytes, type: recorder.mimeType }));
+        drafts.set(`${current.recording}:${n}`, () => ({ ...current, n, bytes, type: data.type }));
       };
       recorder.start(PART_MS);
     } catch (error) {
@@ -347,11 +347,12 @@ export async function mount(container, ctx) {
       const parts = all.filter((part) => part.bytes).sort((a, b) => a.n - b.n);
       let saved = true;
       if (parts[0]?.n === 0) {
+        const type = parts[0].type || 'audio/webm';
         const blob = new Blob(
           parts.map((part) => part.bytes),
-          { type: parts[0].type || 'audio/webm' },
+          { type },
         );
-        const path = `${recordingsDir}/Recording_${fileTimestamp(new Date(parts[0].started))}.webm`;
+        const path = `${recordingsDir}/Recording_${fileTimestamp(new Date(parts[0].started))}${recordedEnding(type)}`;
         saved = await saveRecording(blob, path, 0, marks, ctx.i18n.t('messages.recovered'));
       }
       if (saved) await dropParts(recording, (parts.at(-1)?.n ?? -1) + 1);
@@ -458,7 +459,7 @@ export async function mount(container, ctx) {
       /** Older recordings have their bookmarks here, by path. @type {Record<string, number[]>} */
       const marks = (await ctx.storage.kv.get('bookmarks')) ?? {};
       for (const entry of entries) {
-        if (entry.type === 'file' && /\.(webm|wav|ogg|mp3)$/i.test(entry.name)) {
+        if (entry.type === 'file' && /\.(webm|wav|ogg|m4a|mp3)$/i.test(entry.name)) {
           const path = entry.path;
           if (!recordings.some((r) => r.path === path)) {
             const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));

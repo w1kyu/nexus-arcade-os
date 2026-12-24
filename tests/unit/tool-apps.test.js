@@ -491,6 +491,41 @@ describe('Recorder, Screen Recorder, Camera and Video', () => {
     });
   });
 
+  // Firefox writes Ogg from sound alone, and an older Safari cannot write WebM at all.
+  it.each([
+    ['nexus.recorder', 'audio/ogg; codecs=opus', 'Music/Recordings', '.ogg'],
+    ['nexus.recorder', 'audio/mp4', 'Music/Recordings', '.m4a'],
+    ['nexus.screenrecorder', 'video/mp4', 'Videos', '.mp4'],
+    ['nexus.camera', 'video/mp4;codecs=avc1', 'Videos', '.mp4'],
+  ])('%s names a file with %s by what is in it', async (appId, mimeType, folder, ending) => {
+    class Recorder extends MediaRecorder {
+      static isTypeSupported = (type) => type === mimeType;
+      constructor(stream, options) {
+        super(stream, options);
+        if (options?.mimeType && options.mimeType !== mimeType) throw new DOMException('no', 'NotSupportedError');
+      }
+      stop() {
+        const { ondataavailable } = /** @type {any} */ (this);
+        /** @type {any} */ (this).ondataavailable = () =>
+          ondataavailable?.({ data: new Blob(['clip'], { type: mimeType }) });
+        super.stop();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', Recorder);
+    const { host, ctx } = await open(appId);
+    const seen = messages(ctx);
+    button(host, 'Video')?.click();
+    const record =
+      host.querySelector('.nx-camera-shutter') ?? button(host, 'Start Recording') ?? button(host, 'Record');
+    record.click();
+    await vi.waitFor(() => expect(record.className).toMatch(/is-(active|danger|recording)( |$)/));
+    record.click();
+    await vi.waitFor(() => expect(seen()).toHaveLength(1));
+    const [file] = await system.vfs.list(`${system.vfs.home}/${folder}`);
+    expect(file.name.slice(file.name.lastIndexOf('.'))).toBe(ending);
+    expect(file.mime).toBe(mimeType.split(';')[0]);
+  });
+
   it.each(['nexus.recorder', 'nexus.screenrecorder'])('%s says that the recording is not saved', async (appId) => {
     full();
     const { host, ctx } = await open(appId);

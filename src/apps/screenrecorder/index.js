@@ -1,6 +1,7 @@
 // @ts-check
 import { fileTimestamp } from '../../ui/dates.js';
 import { h, icon } from '../../ui/dom.js';
+import { recordedEnding } from '../../ui/media.js';
 import { baseName } from '../../ui/paths.js';
 import './styles.css';
 
@@ -220,15 +221,16 @@ export async function mount(container, ctx) {
       // The data can arrive after the next recording has started: each one keeps its own.
       /** @type {Blob[]} */
       const recordedChunks = [];
-      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
-      mediaRecorder = new MediaRecorder(combinedStream, { mimeType: mime });
+      const vp9 = 'video/webm;codecs=vp9';
+      // Without it the browser chooses: not every Safari can write WebM.
+      mediaRecorder = new MediaRecorder(combinedStream, MediaRecorder.isTypeSupported(vp9) ? { mimeType: vp9 } : {});
 
       mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) recordedChunks.push(e.data);
       };
 
       mediaRecorder.onstop = () => {
-        const save = () => saveRecording(new Blob(recordedChunks, { type: 'video/webm' }));
+        const save = () => saveRecording(new Blob(recordedChunks, { type: recordedChunks[0]?.type || 'video/webm' }));
         saving = saving.then(save, save);
       };
 
@@ -296,7 +298,8 @@ export async function mount(container, ctx) {
   }
 
   async function saveRecording(blob) {
-    const path = await ctx.fs.uniquePath(`${ctx.fs.home}/Videos/ScreenRecording_${fileTimestamp()}.webm`);
+    const name = `ScreenRecording_${fileTimestamp()}${recordedEnding(blob.type)}`;
+    const path = await ctx.fs.uniquePath(`${ctx.fs.home}/Videos/${name}`);
     const filename = baseName(path);
     try {
       await ctx.fs.writeFile(path, blob, { createParents: true });

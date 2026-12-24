@@ -23,6 +23,7 @@ async function openApp(/** @type {Page} */ page, nameQuery) {
 
 test.describe('nexus ai workspace', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop flows');
+  test.use({ serviceWorkers: 'block' }); // in WebKit it would answer before page.route()
 
   test('chat empty state, settings provider configuration & diagnostics, streaming chat, assistant and terminal ai', async ({
     page,

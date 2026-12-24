@@ -75,13 +75,7 @@
   .nx-screenrecorder {
     padding: 16px;
   }
-  /* The empty video next to the hint takes the whole width. */
-  .nx-screenrecorder-preview-wrap > :first-child {
-    flex: none;
-    max-width: 100%;
+  .nx-screenrecorder-preview-wrap {
     text-align: center;
-  }
-  .nx-screenrecorder-video {
-    min-width: 0;
   }
 }

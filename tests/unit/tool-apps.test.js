@@ -30,6 +30,11 @@ async function open(appId, args = {}) {
   return { id, .../** @type {any} */ (mounted.get(appId)) };
 }
 
+it('Screen Recorder: only the hint takes room before a recording', async () => {
+  const { host } = await open('nexus.screenrecorder');
+  expect(host.querySelector('video')?.style.display).toBe('none');
+});
+
 describe('PDF Tools', () => {
   beforeEach(() => {
     vi.stubGlobal(

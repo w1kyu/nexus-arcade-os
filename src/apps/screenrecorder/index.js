@@ -61,6 +61,7 @@ export async function mount(container, ctx) {
   const previewVideo = /** @type {HTMLVideoElement} */ (
     h('video', {
       class: 'nx-screenrecorder-video',
+      style: 'display: none;', // empty until a recording runs
       autoplay: true,
       playsInline: true,
       muted: true,

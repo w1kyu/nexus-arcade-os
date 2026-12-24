@@ -44,9 +44,11 @@ test.describe('calendar', () => {
     // The date fields are next to each other, not one over the other
     const dates = win.locator('.nx-cal-field-row input[type="date"]');
     await expect(dates).toHaveCount(2);
-    // Both at once in the page: the form is drawn again when the new event is stored.
-    const [startBox, endBox] = await dates.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
-    expect(startBox.right).toBeLessThan(endBox.left);
+    // The form is drawn again when the new event is stored: measure again when the fields were replaced.
+    await expect(async () => {
+      const [startBox, endBox] = await dates.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
+      expect(startBox.right).toBeLessThan(endBox.left);
+    }).toPass({ timeout: 10_000 });
 
     // Save changes in inspector
     await win

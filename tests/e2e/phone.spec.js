@@ -739,3 +739,13 @@ test('Journal: the dialogs fit on a small phone and close', async ({ page }) => 
     await expect(dialog).toHaveCount(0);
   }
 });
+
+test('Calendar: the views are one row on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.calendar');
+  const views = win.locator('.nx-cal-toolbar .nx-btn-group');
+  await fitsAcross(views);
+  const tops = await views.locator('.nx-btn').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+});

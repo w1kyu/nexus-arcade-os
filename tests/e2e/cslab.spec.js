@@ -38,6 +38,7 @@ test.describe('Phase 8 — CS Lab Educational Tools', () => {
 
     // 2. Launch Turing Machine from Hub Card
     const launchTuringBtn = hubWin.locator('.nx-cslab-card button').first();
+    await expect(launchTuringBtn).toHaveCSS('padding', '0px 16px'); // styled before a lab has loaded its styles
     await launchTuringBtn.click();
     const turingWin = page.locator('.nx-windows .nx-window[data-app="nexus.turing"]');
     await expect(turingWin).toBeVisible();

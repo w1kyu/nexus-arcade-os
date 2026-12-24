@@ -655,6 +655,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An app that was still starting at a page reload is in front again after it. Before, it came back behind the other windows.
 - The login screen starts at the profile of this tab. Before, it started at the one that another tab used last.
 - Breakout: Back in the level editor asks before it drops an unsaved level, and a test play returns to the editor with your level. Before, both dropped it without a word.
+- CS Lab: the "Launch Tool" buttons look right from the start. Before, they had no style until a lab was opened.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

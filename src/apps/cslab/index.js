@@ -233,7 +233,8 @@ export async function mount(container, ctx) {
           h(
             'button',
             {
-              class: 'nx-cs-btn primary small',
+              class: 'nx-btn is-primary',
+              type: 'button',
               onclick: () => ctx.commands?.execute?.('shell.launchApp', { appId: tool.id }),
             },
             t('hub.launch'),

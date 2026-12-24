@@ -548,6 +548,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Backup restore: the messages are in your language and say that nothing was changed. After a wrong password, the field stays. The word "null" no longer shows in the preview.
 - CS Lab: the checked topics of the syllabus belong to the profile and are in the backup. Before, all profiles shared them and a backup left them out.
 - Help: the page about backups says what is not in a backup, what "Merge" keeps and what the Sync Folder copies.
+- Files and desktop: a copy of the folder “v1.2” is called “v1.2 (2)”. Before, its name was “v1 (2).2”.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

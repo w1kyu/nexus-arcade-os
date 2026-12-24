@@ -6,7 +6,7 @@
 /**
  * @typedef {object} Fs  the part of ctx.fs used here
  * @property {(path: string) => Promise<any>} stat
- * @property {(path: string) => Promise<string>} uniquePath
+ * @property {(path: string, options?: { folder?: boolean }) => Promise<string>} uniquePath
  * @property {(path: string, options?: object) => Promise<any>} mkdir
  * @property {(path: string, data: any, options?: object) => Promise<any>} writeFile
  * @property {(path: string, name: string) => Promise<any>} rename
@@ -79,7 +79,7 @@ async function eachTree(paths, fn) {
 export async function createNew(fs, dir, name, kind) {
   const { path } =
     kind === 'folder'
-      ? await fs.mkdir(await fs.uniquePath(join(dir, name)))
+      ? await fs.mkdir(await fs.uniquePath(join(dir, name), { folder: true }))
       : await fs.writeFile(join(dir, name), '', { unique: true });
   // To the trash, not for good: the item may have been filled since.
   /** @type {Undo} */
@@ -114,7 +114,8 @@ export async function transfer(fs, paths, dest, mode) {
   const moved = new Map();
   const { failed } = await (mode === 'move' ? eachTree : each)(paths, async (from) => {
     if (mode === 'move' && parent(from) === dest) return;
-    const to = await fs.uniquePath(join(dest, baseName(from)));
+    const folder = (await fs.stat(from))?.type === 'folder';
+    const to = await fs.uniquePath(join(dest, baseName(from)), { folder });
     if (mode === 'move') await fs.move(from, to);
     else await fs.copy(from, to);
     moved.set(to, from);

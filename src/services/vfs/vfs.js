@@ -236,15 +236,16 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
   }
 
   /**
-   * "name.txt" → "name (2).txt", "name (3).txt", … until free.
+   * "name.txt" → "name (2).txt", "name (3).txt", … until free. A folder has no extension: "v1.2" → "v1.2 (2)".
    * @param {import('../storage/types.js').StoreOps} tx
    * @param {VfsNode} parent
    * @param {string} name
+   * @param {boolean} folder
    */
-  async function freeName(tx, parent, name) {
+  async function freeName(tx, parent, name, folder) {
     if (!(await nodeAt(tx, join(parent.path, name)))) return name;
     const dot = name.lastIndexOf('.');
-    const stem = dot > 0 && !name.startsWith('.') ? name.slice(0, dot) : name;
+    const stem = !folder && dot > 0 && !name.startsWith('.') ? name.slice(0, dot) : name;
     for (let i = 2; ; i++) {
       const suffix = ` (${i})${name.slice(stem.length)}`;
       // A long name gets shorter, but never by half an emoji.
@@ -307,12 +308,13 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
     /**
      * The path itself if free, else the first free "name (2).ext", "name (3).ext", …
      * @param {string} path
+     * @param {{ folder?: boolean }} [options] `folder`: the path is for a folder, which has no extension
      */
-    async uniquePath(path) {
+    async uniquePath(path, { folder = false } = {}) {
       const p = abs(path);
       return read(async (tx) => {
         const parent = await nodeAt(tx, dirname(p));
-        return parent ? join(parent.path, await freeName(tx, parent, basename(p))) : p;
+        return parent ? join(parent.path, await freeName(tx, parent, basename(p), folder)) : p;
       });
     },
 
@@ -367,7 +369,7 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
         let parent;
         if (createParents) ({ folder: parent, created: createdFolders } = await ensureFolder(tx, dirname(p), system));
         else parent = await mustExist(tx, dirname(p));
-        const name = unique ? await freeName(tx, parent, basename(p)) : basename(p);
+        const name = unique ? await freeName(tx, parent, basename(p), false) : basename(p);
         const existing = await nodeAt(tx, join(parent.path, name));
         let node;
         if (existing) {
@@ -571,7 +573,7 @@ export function createVfs({ db, bus, user, now = Date.now, newId = () => crypto.
         if (!node.trash) throw new VfsError('EINVAL', 'Not in the trash', p);
         const original = node.trash.originalPath;
         const { folder: parent, created } = await ensureFolder(tx, dirname(original), false);
-        const name = await freeName(tx, parent, basename(original));
+        const name = await freeName(tx, parent, basename(original), node.type === 'folder');
         const { trash: _trash, ...rest } = node;
         return { node: await relocate(tx, /** @type {VfsNode} */ (rest), parent, name, { mime: node.mime }), created };
       });

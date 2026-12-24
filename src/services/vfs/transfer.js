@@ -92,7 +92,8 @@ export async function importEntries(vfs, entries, dest, { onProgress, onFailure 
         .filter(Boolean)
         .map((p) => p.replaceAll('\\', '_'));
       const top = /** @type {string} */ (parts[0]);
-      if (!renamedRoots.has(top)) renamedRoots.set(top, basename(await vfs.uniquePath(join(dest, top))));
+      const folder = parts.length > 1 || !file;
+      if (!renamedRoots.has(top)) renamedRoots.set(top, basename(await vfs.uniquePath(join(dest, top), { folder })));
       parts[0] = /** @type {string} */ (renamedRoots.get(top));
       const path = join(dest, ...parts);
       if (file) {

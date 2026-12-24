@@ -14,6 +14,7 @@ import {
 import * as ops from '../../src/apps/files/ops.js';
 import { createEventBus } from '../../src/kernel/bus.js';
 import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
+import { importEntries } from '../../src/services/vfs/transfer.js';
 import { createVfs, VFS_STORE_SCHEMA } from '../../src/services/vfs/vfs.js';
 
 const item = (name, type = 'file', extra = {}) => ({
@@ -173,6 +174,19 @@ describe('files operations with undo', () => {
     expect((await ops.transfer(vfs, [`${D}/a.txt`], D, 'move')).undo).toBeNull();
     const bad = await ops.transfer(vfs, [`${D}/dir`], `${D}/dir`, 'move');
     expect(bad.failed).toHaveLength(1);
+  });
+
+  it('puts the number after the whole name of a folder: "v1.2" has no extension', async () => {
+    const vfs = await setup();
+    const path = `${D}/v1.2`;
+    await ops.createNew(vfs, D, 'v1.2', 'folder');
+    expect((await ops.createNew(vfs, D, 'v1.2', 'folder')).path).toBe(`${path} (2)`);
+    expect((await ops.transfer(vfs, [path], D, 'copy')).paths).toEqual([`${path} (3)`]);
+    const [file] = await importEntries(vfs, [{ relativePath: 'v1.2/x.txt', file: new File(['x'], 'x.txt') }], D);
+    expect(file).toBe(`${path} (4)/x.txt`);
+    const trashed = await vfs.trash(path);
+    await vfs.mkdir(path);
+    expect((await vfs.restore(trashed.path)).path).toBe(`${path} (5)`);
   });
 
   it('undoes the other items when one cannot be undone', async () => {

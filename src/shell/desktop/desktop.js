@@ -285,7 +285,7 @@ export function createDesktop(shell) {
 
   /** @param {string} base e.g. "New folder" @param {'folder' | 'file'} kind @param {{ col: number, row: number }} [at] */
   async function createNew(base, kind, at) {
-    const path = await sys.vfs.uniquePath(`${dir}/${base}`);
+    const path = await sys.vfs.uniquePath(`${dir}/${base}`, { folder: kind === 'folder' });
     const name = /** @type {string} */ (path.split('/').pop());
     if (at) positions[name] = at;
     if (kind === 'folder') await sys.vfs.mkdir(path);
@@ -296,11 +296,15 @@ export function createDesktop(shell) {
     rename(path);
   }
 
+  /** A free path on the desktop for an item that is copied or moved here. @param {string} from */
+  const targetFor = async (from) =>
+    sys.vfs.uniquePath(`${dir}/${from.split('/').pop()}`, { folder: (await sys.vfs.stat(from))?.type === 'folder' });
+
   async function paste() {
     const { paths, cut } = clip.files();
     for (const from of paths) {
       if (cut && from.slice(0, from.lastIndexOf('/')) === dir) continue; // it is here already
-      const target = await sys.vfs.uniquePath(`${dir}/${from.split('/').pop()}`);
+      const target = await targetFor(from);
       try {
         if (cut) await sys.vfs.move(from, target);
         else await sys.vfs.copy(from, target);
@@ -684,7 +688,7 @@ export function createDesktop(shell) {
     for (const from of draggedPaths(json)) {
       if (from.slice(0, from.lastIndexOf('/')) === dir) continue;
       try {
-        const target = await sys.vfs.uniquePath(`${dir}/${from.split('/').pop()}`);
+        const target = await targetFor(from);
         if (copy) await sys.vfs.copy(from, target);
         else await sys.vfs.move(from, target);
         written.push(target);

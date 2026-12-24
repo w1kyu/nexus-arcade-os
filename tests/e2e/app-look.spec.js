@@ -189,6 +189,12 @@ test('a small window shows all controls of an app without a sideways scroll', as
   expect(note.x + note.width).toBeLessThanOrEqual(body.x + body.width);
 });
 
+test('Mahjong: a blocked tile hides the signs of the tiles below it', async ({ page }) => {
+  await start(page);
+  const win = await open(page, 'mahjong');
+  await expect(win.locator('.nx-mahjong-tile.dimmed').first()).toHaveCSS('opacity', '1');
+});
+
 test('Synth: sliders stay in their module and key names are readable', async ({ page }) => {
   await start(page, 'nexus-hud');
   const win = await open(page, 'synth');

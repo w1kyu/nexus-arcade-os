@@ -509,6 +509,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   estimate (114).
 - Photos: the editor has Undo (button and Ctrl/Cmd+Z) for the last 10 steps: turn, flip, look, slider, arrow, text and
   pixelate. Imported AVIF pictures stay in the gallery after a reload.
+- Emptying the trash no longer stops halfway when another tab deletes an item at the same time.
+- A copy keeps the case of its extension (`A (2).JPG`), and a file with a very long name can be copied and restored next to another one.
+- A restored file keeps its file type, and windows show at once the folders that the restore brings back.
+- Search finds names and text with umlauts from macOS (stored as a letter plus an accent). In the trash it searches the original names, no longer the internal ones.
+- A file moved into the trash folder leaves the recent files.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

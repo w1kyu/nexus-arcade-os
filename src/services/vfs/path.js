@@ -108,6 +108,9 @@ function toAbsolute(path) {
   return normalize(path);
 }
 
+/** Longest file or folder name. */
+export const MAX_NAME = 255;
+
 /**
  * Validates a single file or folder name (not a path).
  * @param {string} name
@@ -117,6 +120,6 @@ export function validateName(name) {
   if (typeof name !== 'string' || name.trim() === '') return 'Name must not be empty';
   if (name === '.' || name === '..') return 'Name must not be "." or ".."';
   if (/[/\\\0]/.test(name)) return 'Name must not contain "/", "\\" or NUL';
-  if (name.length > 255) return 'Name must be at most 255 characters';
+  if (name.length > MAX_NAME) return `Name must be at most ${MAX_NAME} characters`;
   return null;
 }

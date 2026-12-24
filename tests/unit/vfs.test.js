@@ -286,4 +286,67 @@ describe('vfs', () => {
       '/home/ada/Projects/p/x/y.txt',
     ]);
   });
+
+  it('announces the folders that a restore brings back', async () => {
+    const { bus, vfs } = await setup();
+    await vfs.writeFile('/home/ada/x/y/a.txt', 'a', { createParents: true });
+    const { path } = await vfs.trash('/home/ada/x/y/a.txt');
+    await vfs.deletePermanently('/home/ada/x');
+    const seen = [];
+    bus.on('vfs:changed', (c) => seen.push([c.type, c.path]));
+    await vfs.restore(path);
+    expect(seen).toEqual([
+      ['created', '/home/ada/x'],
+      ['created', '/home/ada/x/y'],
+      ['restored', '/home/ada/x/y/a.txt'],
+    ]);
+  });
+
+  it('empties the trash when another tab deletes from it at the same time', async () => {
+    const { vfs } = await setup();
+    for (const name of ['a', 'b', 'c']) await vfs.writeFile(`/home/ada/${name}`, name);
+    for (const name of ['a', 'b', 'c']) await vfs.trash(`/home/ada/${name}`);
+    const items = await vfs.listTrash();
+    vfs.listTrash = async () => items; // read before the other tab deleted one
+    await vfs.deletePermanently(items[0].path);
+    await vfs.emptyTrash();
+    expect(await vfs.list('/.trash')).toEqual([]);
+  });
+
+  it('keeps the case of an extension and shortens a long name for a copy', async () => {
+    const { vfs } = await setup();
+    await vfs.writeFile('/home/ada/A.JPG', 'a');
+    expect(await vfs.uniquePath('/home/ada/A.JPG')).toBe('/home/ada/A (2).JPG');
+
+    const long = `/home/ada/${'a'.repeat(246)}😀bb.txt`; // the cut falls into the emoji
+    await vfs.writeFile(long, 'a');
+    const copy = await vfs.copy(long, await vfs.uniquePath(long));
+    expect(copy.name).toBe(`${'a'.repeat(246)} (2).txt`);
+  });
+
+  it('keeps the file type through the trash', async () => {
+    const { vfs } = await setup();
+    await vfs.writeFile('/home/ada/.env', 'A=1', { mime: 'text/x-env' });
+    const { path } = await vfs.trash('/home/ada/.env');
+    expect((await vfs.restore(path)).mime).toBe('text/x-env');
+  });
+
+  it('finds umlauts in both Unicode forms, and trashed items by their own name', async () => {
+    const { vfs } = await setup();
+    await vfs.writeFile('/home/ada/Übung.txt'.normalize('NFD'), 'schön'.normalize('NFD'));
+    expect(await vfs.search({ name: 'übung'.normalize('NFC') })).toHaveLength(1);
+    expect(await vfs.search({ content: 'schön'.normalize('NFC') })).toHaveLength(1);
+
+    await vfs.writeFile('/home/ada/plan.md', '');
+    const { id } = await vfs.trash('/home/ada/plan.md');
+    expect(await vfs.search({ name: id, under: '/.trash' })).toEqual([]);
+    expect(await vfs.search({ name: 'plan', under: '/.trash' })).toHaveLength(1);
+  });
+
+  it('keeps both of two metadata changes at once', async () => {
+    const { vfs } = await setup();
+    await vfs.writeFile('/home/ada/a.txt', '');
+    await Promise.all([vfs.setMeta('/home/ada/a.txt', { a: 1 }), vfs.setMeta('/home/ada/a.txt', { b: 1 })]);
+    expect((await vfs.stat('/home/ada/a.txt')).meta).toEqual({ a: 1, b: 1 });
+  });
 });

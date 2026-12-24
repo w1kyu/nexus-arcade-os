@@ -33,6 +33,14 @@ describe('recent files', () => {
     expect(recent.list()).toEqual([]);
   });
 
+  it('forgets a file that was moved into the trash', () => {
+    const bus = createEventBus();
+    const recent = createRecentFiles({ store: memoryStore(), bus });
+    recent.add('/home/u/a.txt');
+    bus.emit('vfs:changed', { type: 'moved', path: '/.trash/a.txt', oldPath: '/home/u/a.txt', nodeType: 'file' });
+    expect(recent.list()).toEqual([]);
+  });
+
   it('leaves a change of another tab to that tab', () => {
     const bus = createEventBus();
     const store = memoryStore();

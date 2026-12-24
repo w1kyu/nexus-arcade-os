@@ -273,9 +273,39 @@ export class TreeModel {
     return y;
   }
 
+  /** Rotates an AVL node that is out of balance; gives the new root of its subtree. @param {TreeNode} node */
+  *rebalance(node) {
+    const balance = this.getBalance(node);
+    if (!this.isAvl || Math.abs(balance) < 2) return node;
+    const step = (/** @type {string} */ rotation, /** @type {string} */ message) => ({
+      type: 'rotate',
+      rotation,
+      nodeVal: node.val,
+      message,
+      vars: { node: node.val },
+    });
+    if (balance > 1) {
+      if (this.getBalance(node.left) >= 0) {
+        yield step('Right (LL)', 'steps.rotateLL');
+      } else {
+        yield step('Left-Right (LR)', 'steps.rotateLR');
+        node.left = this.rotateLeft(node.left);
+      }
+      return this.rotateRight(node);
+    }
+    if (this.getBalance(node.right) <= 0) {
+      yield step('Left (RR)', 'steps.rotateRR');
+    } else {
+      yield step('Right-Left (RL)', 'steps.rotateRL');
+      node.right = this.rotateRight(node.right);
+    }
+    return this.rotateLeft(node);
+  }
+
   *insert(val) {
     yield { type: 'highlight', line: 1, message: 'steps.insertTree', vars: { val, type: this.isAvl ? 'AVL' : 'BST' } };
     const self = this;
+    let exists = false;
 
     function* insertNode(node, v) {
       if (!node) {
@@ -289,67 +319,17 @@ export class TreeModel {
       } else if (v > node.val) {
         node.right = yield* insertNode(node.right, v);
       } else {
+        exists = true;
         yield { type: 'error', message: 'steps.exists', vars: { val: v } };
         return node;
       }
 
       self.updateHeight(node);
-      const balance = self.getBalance(node);
-
-      if (self.isAvl) {
-        // LL Case
-        if (balance > 1 && v < node.left.val) {
-          yield {
-            type: 'rotate',
-            rotation: 'Right (LL)',
-            nodeVal: node.val,
-            message: 'steps.rotateLL',
-            vars: { node: node.val },
-          };
-          return self.rotateRight(node);
-        }
-        // RR Case
-        if (balance < -1 && v > node.right.val) {
-          yield {
-            type: 'rotate',
-            rotation: 'Left (RR)',
-            nodeVal: node.val,
-            message: 'steps.rotateRR',
-            vars: { node: node.val },
-          };
-          return self.rotateLeft(node);
-        }
-        // LR Case
-        if (balance > 1 && v > node.left.val) {
-          yield {
-            type: 'rotate',
-            rotation: 'Left-Right (LR)',
-            nodeVal: node.val,
-            message: 'steps.rotateLR',
-            vars: { node: node.val },
-          };
-          node.left = self.rotateLeft(node.left);
-          return self.rotateRight(node);
-        }
-        // RL Case
-        if (balance < -1 && v < node.right.val) {
-          yield {
-            type: 'rotate',
-            rotation: 'Right-Left (RL)',
-            nodeVal: node.val,
-            message: 'steps.rotateRL',
-            vars: { node: node.val },
-          };
-          node.right = self.rotateRight(node.right);
-          return self.rotateLeft(node);
-        }
-      }
-
-      return node;
+      return yield* self.rebalance(node);
     }
 
     this.root = yield* insertNode(this.root, val);
-    yield { type: 'finish', message: 'steps.inserted', vars: { val } };
+    if (!exists) yield { type: 'finish', message: 'steps.inserted', vars: { val } };
   }
 
   *search(val) {
@@ -371,9 +351,11 @@ export class TreeModel {
   *delete(val) {
     yield { type: 'highlight', line: 1, message: 'steps.deleteTree', vars: { val } };
     const self = this;
+    let missing = false;
 
     function* deleteNode(node, v) {
       if (!node) {
+        missing = true;
         yield { type: 'notFound', message: 'steps.notFoundToDelete', vars: { val: v } };
         return null;
       }
@@ -399,26 +381,11 @@ export class TreeModel {
       }
 
       self.updateHeight(node);
-      const balance = self.getBalance(node);
-
-      if (self.isAvl) {
-        if (balance > 1 && self.getBalance(node.left) >= 0) return self.rotateRight(node);
-        if (balance > 1 && self.getBalance(node.left) < 0) {
-          node.left = self.rotateLeft(node.left);
-          return self.rotateRight(node);
-        }
-        if (balance < -1 && self.getBalance(node.right) <= 0) return self.rotateLeft(node);
-        if (balance < -1 && self.getBalance(node.right) > 0) {
-          node.right = self.rotateRight(node.right);
-          return self.rotateLeft(node);
-        }
-      }
-
-      return node;
+      return yield* self.rebalance(node);
     }
 
     this.root = yield* deleteNode(this.root, val);
-    yield { type: 'finish', message: 'steps.deletedTree', vars: { val } };
+    if (!missing) yield { type: 'finish', message: 'steps.deletedTree', vars: { val } };
   }
 }
 

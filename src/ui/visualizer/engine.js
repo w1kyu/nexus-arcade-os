@@ -57,6 +57,8 @@ export class VisualizerEngine {
     this.counters = { comparisons: 0, swaps: 0, visited: 0, operations: 0 };
     this.initialCounters = { ...this.counters };
     this.initialState = null;
+    /** What the paused generator works on, kept while an older step shows. @type {any} */
+    this.liveState = undefined;
 
     /** @type {Array<() => void>} */
     this.listeners = [];
@@ -116,7 +118,9 @@ export class VisualizerEngine {
       const step = this.history[this.currentIndex];
       this.counters = { ...this.countersHistory[this.currentIndex] };
       if (this.opts.restoreSnapshot && this.statesHistory[this.currentIndex] !== undefined) {
-        this.opts.restoreSnapshot(structuredClone(this.statesHistory[this.currentIndex]));
+        // The generator goes on with its own objects, so the newest step needs them back, not a copy.
+        const newest = this.currentIndex === this.history.length - 1;
+        this.opts.restoreSnapshot(newest ? this.liveState : structuredClone(this.statesHistory[this.currentIndex]));
       }
       this.opts.onStep?.(step, this.counters);
       this._notify();
@@ -170,6 +174,7 @@ export class VisualizerEngine {
   stepBackward() {
     this.pause();
     if (this.currentIndex > 0) {
+      if (this.currentIndex === this.history.length - 1) this.liveState = this.opts.getSnapshot?.();
       this.currentIndex--;
       const step = this.history[this.currentIndex];
       this.counters = { ...this.countersHistory[this.currentIndex] };

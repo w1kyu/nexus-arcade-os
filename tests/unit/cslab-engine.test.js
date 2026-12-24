@@ -37,6 +37,27 @@ describe('Shared Visualizer Engine', () => {
     expect(engine.currentIndex).toBe(1);
   });
 
+  it('shows the work of a generator that keeps its own objects, also after a step back', () => {
+    const model = { root: { children: /** @type {string[]} */ ([]) } };
+    const engine = new VisualizerEngine({
+      getSnapshot: () => ({ ...model }),
+      restoreSnapshot: (snap) => Object.assign(model, snap),
+    });
+    engine.init(function* () {
+      const node = model.root;
+      yield {};
+      yield {};
+      node.children.push('new');
+      yield {};
+    });
+    engine.stepForward();
+    engine.stepForward();
+    engine.stepBackward();
+    engine.stepForward();
+    engine.stepForward();
+    expect(model.root.children).toEqual(['new']);
+  });
+
   it('steps forward and backward through a generator with counters and snapshots', () => {
     let state = [3, 1, 2];
 

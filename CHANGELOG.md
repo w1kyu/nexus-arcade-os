@@ -671,6 +671,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: Enter confirms the Link, Image and Table dialogs, and a new document has the caret in the page.
 - Write: an exported HTML page has the borders of the tables, the font, and the paper size and margins for printing.
 - Write: a rule, table or other block in the middle of a nested list no longer leaves an empty bullet.
+- Write: a heading on several selected paragraphs makes a heading of each one. Before, Chrome and Safari made one heading of all of them.
+- Write: Insert Link keeps addresses such as `mailto:4711@example.com` and `geo:50.1,8.2`. Before, it put `mailto:` or `https://` in front of them.
+- Write: a checklist in a Markdown file keeps its empty items as boxes. Before, one empty item made the whole checklist a plain list with the text "[ ]".
+- Write: Undo takes a table of contents back also on a very large page.
+- Calendar: showing or hiding a calendar, moving an event, changing its length, saving its form and deleting its calendar change only that. Before, each also put back old values and undid what another window or tab had saved meanwhile, and a deleted event could come back.
+- Clock: a timer that is used in two windows rings once, and a deleted one stays deleted.
+- Vault: when two windows set the first master password, the first one counts and the other window asks for it. Before, the second one replaced it, and the entries saved with the first one could not be read.
+- Tasks, Chat, Terminal and Code: `tasks done`, the time log, the sliders of a chat, the history and aliases of the terminal and the snapshots of a file keep what another window or tab has saved meanwhile.
+- Breakout: Load, Clear and closing the window ask before they drop an unsaved level, as Back does.
+- The Timetable widget shows all its content at its default size.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

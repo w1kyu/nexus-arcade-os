@@ -419,6 +419,32 @@ describe('Recorder, Screen Recorder, Camera and Video', () => {
     expect(seen()).toEqual(['Recording Saved', 'Recording Saved']);
   });
 
+  it('Recorder saves a recording whose data comes after the next one has started', async () => {
+    /** @type {(() => void)[]} */
+    const late = [];
+    const stop = MediaRecorder.prototype.stop;
+    MediaRecorder.prototype.stop = function () {
+      late.push(() => stop.call(this));
+    };
+    const { host, ctx } = await open('nexus.recorder');
+    const seen = messages(ctx);
+    const record = button(host, 'Record');
+    const press = async (recording) => {
+      record.click();
+      await vi.waitFor(() => expect(record.classList.contains('is-active')).toBe(recording));
+    };
+    await press(true);
+    await press(false);
+    await press(true);
+    late.splice(0).forEach((stopNow) => stopNow()); // the recorder of the file and the one of the parts
+    await vi.waitFor(() => expect(seen()).toHaveLength(1));
+    await press(false);
+    late.splice(0).forEach((stopNow) => stopNow());
+    await vi.waitFor(() => expect(seen()).toHaveLength(2));
+    const saved = await system.vfs.list(`${system.vfs.home}/Music/Recordings`);
+    expect(saved.map((f) => f.size)).toEqual([4, 4]); // "clip", and not also the data of the other one
+  });
+
   it.each(['nexus.recorder', 'nexus.screenrecorder'])('%s says that the recording is not saved', async (appId) => {
     full();
     const { host, ctx } = await open(appId);

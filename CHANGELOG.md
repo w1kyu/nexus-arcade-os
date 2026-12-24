@@ -341,6 +341,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Synth and Beat Lab: Save writes the file you opened or saved before, not a new file each time. Unsaved work is still there after a reload, and the app asks before it closes.
 - Voice Recorder: Trim saves the part you choose as a new WAV file. Bookmarks are saved, and a click on one goes to that time. "Download WAV" gives a real WAV file.
 - Voice Recorder: Download and Trim use the selected recording also after you make a new one. The recorder writes the length into the file. The clock is right when the tab is in the background; also in Screen Recorder.
+- Voice Recorder: a recording that you start directly after another one no longer mixes its sound and bookmarks with the first one.
 - Camera: asks for the microphone only when you record a video. The preview no longer plays your own sound; also in Screen Recorder.
 - Camera: a recorded video has the filter you see, "Neon Edges" works, the list shows the camera in use, and a second click during the countdown takes no second photo.
 - Camera: messages about a blocked or missing camera are in your language, and the shutter button tries to start the camera again. A QR code is shown once, and the app says when the browser cannot scan codes.

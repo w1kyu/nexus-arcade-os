@@ -54,8 +54,6 @@ export async function mount(container, ctx) {
   let mediaStream = null;
   /** @type {MediaRecorder | null} */
   let mediaRecorder = null;
-  /** @type {Blob[]} */
-  let audioChunks = [];
   const drafts = createDrafts(ctx);
   /** Records the same stream in parts, which are stored until the whole file is saved. @type {MediaRecorder | null} */
   let partRecorder = null;
@@ -252,8 +250,11 @@ export async function mount(container, ctx) {
       source.connect(analyser);
 
       mediaRecorder = new MediaRecorder(mediaStream);
-      audioChunks = [];
-      bookmarks = [];
+      // The data can arrive after the next recording has started: each one keeps its own.
+      /** @type {Blob[]} */
+      const audioChunks = [];
+      /** @type {number[]} */
+      const marks = (bookmarks = []);
 
       mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) audioChunks.push(e.data);
@@ -265,7 +266,7 @@ export async function mount(container, ctx) {
           const mimeType = mediaRecorder?.mimeType || 'audio/webm';
           const audioBlob = new Blob(audioChunks, { type: mimeType });
           const path = `${recordingsDir}/Recording_${fileTimestamp()}.webm`;
-          current.saved = await saveRecording(audioBlob, path, elapsedSec, bookmarks);
+          current.saved = await saveRecording(audioBlob, path, elapsedSec, marks);
           // If it could not be saved, the next start tries again with the parts.
           if (current.saved) await dropParts(current.recording, current.parts);
           resolve();

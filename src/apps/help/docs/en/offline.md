@@ -6,8 +6,8 @@ browser. The status icon in the top bar shows when you're offline.
 ## Installing Nexus
 
 In Chrome and Edge, use **Install** in the address bar (or the browser menu). On iPhone and iPad,
-choose **Share → Add to Home Screen** in Safari. Installed, Nexus opens in its own window and
-all keyboard shortcuts work.
+choose **Share → Add to Home Screen** in Safari. Installed, Nexus opens in its own window
+without the browser's tabs and address bar.
 
 ## Updates
 
@@ -22,5 +22,6 @@ a [backup](help:general/backups).
 
 ## What needs the internet
 
-Only features you set up yourself, such as an AI server or web requests from the HTTP client.
+Only features you set up yourself, such as an AI server or web requests from the HTTP client
+and the Terminal (`curl`).
 They tell you clearly when they can't connect.

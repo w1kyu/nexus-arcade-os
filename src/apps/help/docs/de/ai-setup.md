@@ -22,21 +22,21 @@ Nexus Arcade OS verbindet sich direkt mit lokalen oder Remote-KI-Servern, die Si
      $env:OLLAMA_ORIGINS="*"
      ollama serve
      ```
-4. **In Nexus konfigurieren:** Öffnen Sie **Einstellungen → KI-Arbeitsbereich**, wählen Sie **Local Ollama** (`http://localhost:11434`) und klicken Sie auf **Testen**.
+4. **In Nexus konfigurieren:** Öffnen Sie **Einstellungen → KI-Arbeitsbereich**, wählen Sie bei **Local Ollama** (`http://localhost:11434`) **Bearbeiten**, setzen Sie das Häkchen bei **Eingeschaltet** und speichern Sie. Machen Sie es zum aktiven Anbieter und klicken Sie auf **Testen**.
 
 ## Lemonade & OpenAI-kompatible Server
 
 Sie können beliebige OpenAI-kompatible Server wie **Lemonade**, **LM Studio**, **LocalAI**, **llama.cpp** oder **OpenRouter** nutzen:
 
 1. Starten Sie Ihren Server mit aktiviertem CORS.
-2. Geben Sie in **Einstellungen → KI-Arbeitsbereich** die Basis-URL ein (z. B. `http://localhost:1234/v1`).
-3. Klicken Sie auf **Testen**, um verfügbare Modelle abzurufen.
+2. Bearbeiten Sie in **Einstellungen → KI-Arbeitsbereich** einen Anbieter oder fügen Sie einen hinzu: Geben Sie die Basis-URL (z. B. `http://localhost:1234/v1`) und das Modell ein, setzen Sie das Häkchen bei **Eingeschaltet** und speichern Sie.
+3. Klicken Sie auf **Testen**, um die Verbindung zu prüfen.
 
 ## Anthropic Claude API
 
 1. Erstellen Sie einen API-Schlüssel auf [console.anthropic.com](https://console.anthropic.com).
-2. Wählen Sie in den **Einstellungen → KI-Arbeitsbereich** **Anthropic Claude**.
-3. Geben Sie Ihren API-Schlüssel ein. Schlüssel werden lokal auf dem Gerät verschlüsselt gespeichert.
+2. Wählen Sie in **Einstellungen → KI-Arbeitsbereich** bei **Anthropic Claude** **Bearbeiten**.
+3. Geben Sie Ihren API-Schlüssel ein, setzen Sie das Häkchen bei **Eingeschaltet** und speichern Sie. Schlüssel werden lokal auf dem Gerät verschlüsselt gespeichert.
 
 ## Hinweis zu HTTPS und Mixed-Content
 

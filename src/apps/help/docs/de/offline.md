@@ -7,7 +7,7 @@ gespeichert. Das Statussymbol in der oberen Leiste zeigt, wenn du offline bist.
 
 In Chrome und Edge über **Installieren** in der Adressleiste (oder im Browsermenü). Auf iPhone
 und iPad in Safari über **Teilen → Zum Home-Bildschirm**. Installiert öffnet sich Nexus in
-einem eigenen Fenster, und alle Tastenkürzel funktionieren.
+einem eigenen Fenster ohne Tabs und Adressleiste des Browsers.
 
 ## Updates
 
@@ -22,5 +22,6 @@ denen der Website getrennt: Übertrage sie mit einem [Backup](help:general/backu
 
 ## Was das Internet braucht
 
-Nur Funktionen, die du selbst einrichtest, etwa ein KI-Server oder Anfragen aus dem HTTP-Client.
+Nur Funktionen, die du selbst einrichtest, etwa ein KI-Server oder Anfragen aus dem HTTP-Client und
+dem Terminal (`curl`).
 Sie sagen klar, wenn sie keine Verbindung bekommen.

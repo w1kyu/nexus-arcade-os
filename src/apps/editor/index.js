@@ -694,10 +694,10 @@ export async function mount(container, ctx, args) {
   if (saved) void ctx.storage.kv.delete('drafts');
   if (again) select(again);
   const launchPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
-  if (launchPath) await openPath(launchPath);
+  if (launchPath && !saved) await openPath(launchPath); // after a reload it is one of the saved tabs
   if (args.intent?.action === 'share' && args.restoredState === undefined) onIntent(args.intent); // not again after a reload
   if (!tabs.length) {
-    if (args.newFile || !saved) newTab();
+    if (!saved) newTab();
     else showEmpty();
   }
 

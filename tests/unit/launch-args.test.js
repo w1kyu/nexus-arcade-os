@@ -302,3 +302,26 @@ it('Notes: a reload shows the note that was open last, not the one it was launch
   await vi.waitFor(() => expect(system.lifecycle.appState(open.id).activePath).toBe(path));
   expect(system.lifecycle.appState(await reload(open.id)).activePath).toBe(path);
 });
+
+it('Edit: a reload does not open the file or the new tab again that it was launched with', async () => {
+  await launch('nexus.notes');
+  const { fs } = apps['nexus.notes'].ctx;
+  const [one, two] = ['one', 'two'].map((name) => `${fs.home}/Documents/${name}.txt`);
+  for (const path of [one, two]) await fs.writeFile(path, 'text', { createParents: true });
+  let id = await launch('nexus.editor', { path: one });
+  await launch('nexus.editor', { path: two });
+  const state = () => {
+    const { tabs, active } = system.lifecycle.appState(id);
+    return [tabs.map((tab) => tab.path), tabs.find((tab) => tab.id === active)?.path];
+  };
+  await vi.waitFor(() => expect(state()).toEqual([[one, two], two]));
+  id = await reload(id);
+  expect(state()).toEqual([[one, two], two]);
+  await system.lifecycle.close(id, { force: true });
+
+  id = await launch('nexus.editor', { newFile: true });
+  apps['nexus.editor'].host.querySelector('.nx-edit-tab-close').click();
+  await vi.waitFor(() => expect(state()).toEqual([[], undefined]));
+  id = await reload(id);
+  expect(state()).toEqual([[], undefined]);
+});

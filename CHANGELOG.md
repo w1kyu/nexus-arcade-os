@@ -580,6 +580,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Terminal: a window opened with "Open Terminal here" no longer gets one more tab at each reload.
 - Help: a reload shows the page that you read last. Before, it went back to the page that Help was opened with.
 - Notes: a reload shows the note that was open last. Before, it went back to the note that Notes was opened with.
+- Edit: a reload keeps the tabs as they were. Before, it went back to the file or the new tab that Edit was opened with, also when you had closed it.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

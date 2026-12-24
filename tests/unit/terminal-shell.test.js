@@ -226,6 +226,23 @@ describe('shell interpreter', () => {
     expect(await vfs.list('/.trash')).toEqual([]);
   });
 
+  it('shows full names for what it finds below "/"', async () => {
+    const { run } = await setup();
+    await run('cd /');
+    const deep = 'home/ada/Documents/sub/deep.md';
+    expect((await run('grep -r Milk')).out).toBe(`${deep}:Milk shake\n`);
+    expect((await run('grep -r Milk /')).out).toBe(`/${deep}:Milk shake\n`);
+    expect((await run('find -name deep.md')).out).toBe(`./${deep}\n`);
+    expect((await run('find / -name deep.md')).out).toBe(`/${deep}\n`);
+    expect((await run('du -a')).out).toContain(`\t./${deep}\n`);
+    expect((await run('du -a /')).out).toContain(`\t/${deep}\n`);
+  });
+
+  it('sort -f ignores only the case, so -u keeps "Äpfel" next to "Apfel"', async () => {
+    const { run } = await setup();
+    expect((await run("echo -e 'Äpfel\\nApfel\\napfel' | sort -uf")).out).toBe('Apfel\nÄpfel\n');
+  });
+
   it('keeps the old target of mv and cp when the operation fails', async () => {
     const { run, vfs } = await setup();
     await vfs.writeFile('/home/ada/keep.txt', 'keep');

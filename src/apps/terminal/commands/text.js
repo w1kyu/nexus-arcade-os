@@ -1,7 +1,7 @@
 // @ts-check
 // Text commands: echo, grep, wc, sort, uniq.
 import { ShellError } from '../shell/shell.js';
-import { ansi, lines, padStart, parseArgs, unlines, UsageError } from './util.js';
+import { ansi, lines, padStart, parseArgs, shownPath, unlines, UsageError } from './util.js';
 
 /** @typedef {import('../shell/shell.js').CommandIo} Io */
 /** @typedef {import('../shell/shell.js').CommandDef} CommandDef */
@@ -93,12 +93,8 @@ export const textCommands = {
           for (const n of root.type === 'folder' ? await io.shell.fs.walk(root.path) : [root]) {
             if (io.signal.aborted) return 130;
             if (n.type !== 'file' || !/^text\/|json|xml|yaml|javascript|typescript|x-sh|sql/.test(n.mime)) continue;
-            const shown =
-              p === '.'
-                ? n.path.slice(io.shell.cwd.length + 1) || n.name
-                : `${p.replace(/\/$/, '')}${n.path.slice(root.path.length)}`;
             sources.push({
-              name: shown || n.name,
+              name: shownPath(p, root.path, n.path).slice(p === '.' ? 2 : 0), // no "./", as without a path
               text: /** @type {string} */ (await io.shell.fs.readFile(n.path, { as: 'text' })),
             });
           }
@@ -170,7 +166,7 @@ export const textCommands = {
       });
       let list = (await readAll(io, rest)).flatMap(({ text }) => lines(text));
       const collator = new Intl.Collator(io.shell.locale, {
-        sensitivity: opts.ignoreCase ? 'base' : 'variant',
+        sensitivity: opts.ignoreCase ? 'accent' : 'variant',
         numeric: false,
       });
       list.sort(

@@ -120,6 +120,13 @@ export function shortSize(bytes) {
   return u === 0 ? `${v}` : `${v < 10 ? v.toFixed(1) : Math.round(v)}${units[u]}`;
 }
 
+/**
+ * How a path inside a folder is shown when the user typed `typed` for that folder ("." → "./sub/a.txt").
+ * @param {string} typed @param {string} root absolute path of the folder @param {string} path absolute path
+ */
+export const shownPath = (typed, root, path) =>
+  path === root ? typed : `${typed.replace(/\/$/, '')}/${path.slice(root === '/' ? 1 : root.length + 1)}`;
+
 /** Text lines without the final newline's empty entry. @param {string} text */
 export function lines(text) {
   const all = text.split('\n');

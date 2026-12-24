@@ -3,7 +3,7 @@
 import { baseName, joinPath, parentOf } from '../../../ui/paths.js';
 import { globToRegExp } from '../shell/expand.js';
 import { ShellError } from '../shell/shell.js';
-import { ansi, columns, lines, padStart, parseArgs, shortSize, unlines, UsageError } from './util.js';
+import { ansi, columns, lines, padStart, parseArgs, shortSize, shownPath, unlines, UsageError } from './util.js';
 
 /** @typedef {import('../shell/shell.js').CommandIo} Io */
 /** @typedef {import('../shell/shell.js').CommandDef} CommandDef */
@@ -269,13 +269,7 @@ export const fileCommands = {
           if (opts.type === 'd' && n.type !== 'folder') continue;
           if (nameRe && !nameRe.test(n.name)) continue;
           if (inameRe && !inameRe.test(n.name)) continue;
-          const shown =
-            n.path === node.path
-              ? root
-              : root === '/'
-                ? n.path
-                : `${root.replace(/\/$/, '')}${n.path.slice(node.path.length)}`;
-          io.out(`${shown}\n`);
+          io.out(`${shownPath(root, node.path, n.path)}\n`);
         }
       }
     },
@@ -329,8 +323,7 @@ export const fileCommands = {
             if (p === root.path || p === '/') break;
           }
         }
-        const shown = (/** @type {string} */ p) =>
-          p === root.path ? target : `${target.replace(/\/$/, '')}${p.slice(root.path.length)}`;
+        const shown = (/** @type {string} */ p) => shownPath(target, root.path, p);
         if (root.type === 'file') {
           io.out(`${size(root.size)}\t${target}\n`);
           continue;

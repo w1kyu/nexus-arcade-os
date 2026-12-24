@@ -143,6 +143,7 @@ export async function mount(container, ctx, args) {
   }
 
   function updateSlideCounter() {
+    editorHeader.lastChild.textContent = t('editor.count', { count: parsedSlides.length });
     slideCounterText.textContent = t('nav.slideOf', {
       current: currentSlideIndex + 1,
       total: parsedSlides.length,
@@ -190,10 +191,7 @@ export async function mount(container, ctx, args) {
     doc.source = textarea.value;
     updateStatus(true);
     if (debounceTimer) clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-      refreshRenderedSlides();
-      editorHeader.lastChild.textContent = t('editor.count', { count: parsedSlides.length });
-    }, 250);
+    debounceTimer = setTimeout(refreshRenderedSlides, 250);
   });
 
   editorPanel.append(editorHeader, textarea);
@@ -412,6 +410,7 @@ export async function mount(container, ctx, args) {
     if (!(await mayDiscard())) return;
     doc = createPresentDoc(t('app.untitled', 'Untitled Presentation'));
     currentPath = null;
+    currentSlideIndex = 0;
     textarea.value = doc.source;
     themeSelect.value = doc.theme;
     ratioSelect.value = doc.aspectRatio;

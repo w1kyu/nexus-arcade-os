@@ -396,4 +396,15 @@ describe('office apps', () => {
     expect(await system.vfs.readText(`${dir}/talk.html`)).toContain('last words');
     expect(await system.vfs.readText(path)).toBe('# One');
   });
+
+  it('Present counts the slides of the opened file, and starts a new one at slide 1', async () => {
+    await openFile('nexus.present', 'talk.md', '# One\n\n---\n\n# Two');
+    expect($('.nx-present-editor-header').lastChild.textContent).toBe('2 slides');
+    const press = (name) =>
+      [...document.querySelectorAll('.nx-present button')].find((b) => b.textContent.trim() === name).click();
+    press('Next');
+    press('New');
+    await vi.waitFor(() => expect($('.nx-present-slide-counter').textContent).toBe('Slide 1 of 5'));
+    expect($('.nx-present-editor-header').lastChild.textContent).toBe('5 slides');
+  });
 });

@@ -432,6 +432,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Whiteboard and Mind Map: the drawing area fills the window after you make the window larger. Before, it kept its first size, with an empty strip that took no clicks.
 - Present: the presenter view shows the current and the next slide, fits its window, and follows the arrow keys, Page Up/Down and Space. Before, the slides were empty, the right side was cut off, and the keys did nothing (Space reset the timer).
 - Present: Export HTML contains the last words you typed. Before, text typed just before the export was missing in the file.
+- Present: the number of slides above the text is right after you open a file, and a new presentation starts at slide 1. Before, it showed “5 slides” for every file, and New stayed at the slide number of the old presentation.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

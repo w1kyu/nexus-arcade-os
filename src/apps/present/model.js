@@ -194,9 +194,12 @@ export function createPresentDoc(title = 'Untitled Presentation', template = 'pi
   };
 }
 
+const CODE_BLOCK = /^ {0,3}(`{3,}|~{3,})[^\n]*\n(?:[\s\S]*?\n)?? {0,3}\1[`~]*[ \t]*$/gm;
+const FRONT_MATTER = /^---\n[\w-]+:(?:[\s\S]*?\n)?---[ \t]*(?:\n|$)/;
+
 /**
  * Parse markdown into an array of slide objects.
- * Splits on `^---$` or `\n---\n`.
+ * Splits on `^---$` or `\n---\n`. A code block is content: `---`, `Note:` and `#` mean nothing in it.
  * @param {string} source
  * @returns {ParsedSlide[]}
  */
@@ -213,8 +216,16 @@ export function parseSlides(source) {
     ];
   }
 
+  /** @type {string[]} */
+  const blocks = [];
+  const text = source
+    .replace(/\r\n?/g, '\n')
+    .replace(FRONT_MATTER, '')
+    .replace(CODE_BLOCK, (block) => `\0${blocks.push(block) - 1}\0`);
+  const withBlocks = (/** @type {string} */ s) => s.replace(/\0(\d+)\0/g, (_, i) => blocks[i] ?? '');
+
   // Split on `---` horizontal rules alone on a line
-  const rawSlides = source.split(/(?:^|\n)---\s*(?:\n|$)/);
+  const rawSlides = text.split(/(?:^|\n)---\s*(?:\n|$)/);
 
   return rawSlides.map((raw, idx) => {
     let clean = raw.trim();
@@ -244,9 +255,9 @@ export function parseSlides(source) {
     return {
       index: idx,
       title,
-      content: clean,
-      notes: notes.trim(),
-      raw,
+      content: withBlocks(clean),
+      notes: withBlocks(notes.trim()),
+      raw: withBlocks(raw),
     };
   });
 }

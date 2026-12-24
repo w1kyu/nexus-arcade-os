@@ -428,6 +428,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Whiteboard: long text is complete in an exported picture, and you can click it anywhere to select it. Before, only the first 100 pixels counted.
 - Whiteboard: long text on a sticky note goes on in the next line. Before, it was pressed into one line that nobody could read.
 - Whiteboard: in an SVG the highlighter lets the text below it through, and the head of an arrow has the color of its line.
+- Present: a slide with a code block stays one slide, also with `---`, `#` or `Note:` in the code; the front matter of a Markdown file is no slide, and text after a note stays on the slide in a Windows file. Before, the code was cut into two slides and lines of it went to the speaker notes.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

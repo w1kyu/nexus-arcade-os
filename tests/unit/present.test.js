@@ -111,4 +111,18 @@ Note: Mention high availability and replication.
       expect(html).toContain('1 / 2');
     });
   });
+
+  it('leaves code blocks whole, and does not show front matter as a slide', () => {
+    const code = '```yaml\n# not a title\na: 1\n---\nNote: b\n<!-- note: c -->\n```';
+    const slides = parseSlides(`---\ntitle: Deck\n---\n# One\n\n${code}\n\nNote: say it\n---\n~~~\n---\n~~~\n\n## Two`);
+    expect(slides.map((s) => s.title)).toEqual(['One', 'Two']);
+    expect(slides[0].content).toBe(`# One\n\n${code}`);
+    expect(slides[0].notes).toBe('say it');
+  });
+
+  it('keeps the text after a note in a file with Windows line ends', () => {
+    const [slide] = parseSlides('# One\r\n\r\nNote: say it\r\n\r\nText after');
+    expect(slide.notes).toBe('say it');
+    expect(slide.content).toContain('Text after');
+  });
 });

@@ -138,8 +138,11 @@ function unlockForm({ profile, t, verify, onSuccess }) {
   );
   /** @returns {boolean} true while no attempt is allowed */
   const coolingDown = () => {
-    const left = Math.min(attempts(profile.id).until - Date.now(), COOLDOWN_MS);
+    const { until } = attempts(profile.id);
+    const left = Math.min(until - Date.now(), COOLDOWN_MS);
     if (!(left > 0)) return false;
+    // The clock was set back: without this, each wait would start the next one.
+    if (left < until - Date.now()) attempts(profile.id, { count: 0, until: Date.now() + left });
     error.textContent = t('lock.tooMany', { seconds: Math.ceil(left / 1000) });
     input.value = '';
     input.readOnly = true; // a disabled field would drop the focus

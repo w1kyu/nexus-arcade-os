@@ -157,8 +157,8 @@ function submitOnEnter(e) {
 
 /** @param {import('./types.js').PageContext['t']} t @param {unknown} error */
 function lockError(t, error) {
-  const { code, message } = /** @type {Error & { code?: string }} */ (error);
-  return code ? t(`lock.error.${code}`) : message;
+  const { code, message } = /** @type {Error & { code?: string | number }} */ (error);
+  return typeof code === 'string' ? t(`lock.error.${code}`) : message;
 }
 
 /** @param {import('./types.js').PageContext} pc @param {boolean} hasLock */

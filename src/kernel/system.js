@@ -135,8 +135,18 @@ export async function bootKernel(options) {
       ? (e) => console[e.level === 'debug' ? 'log' : e.level](`[${e.source}] ${e.message}`, e.data ?? '')
       : undefined,
     // Each profile has its own log: it holds file names and reminder titles.
-    persist: { save: (entries) => logKey && systemDb?.put('log', entries, logKey) },
+    persist: { save: (entries) => saveLog(entries) },
   });
+  /** Another tab may have deleted the profile: its log must not come back. @param {unknown[]} entries */
+  const saveLog = async (entries) => {
+    const id = logKey;
+    if (!id) return;
+    await systemDb?.transaction(['profiles', 'log'], 'readwrite', async (tx) => {
+      const saved = tx.put('log', entries, id); // first: a page that closes may not get to the next step
+      if (!(await tx.get('profiles', id))) await tx.delete('log', id);
+      await saved;
+    });
+  };
   const log = logger.child('kernel');
   if (options.onLog) logger.subscribe(options.onLog);
   const bus = createEventBus({ onError: (error, { type }) => log.error(`A listener for "${type}" failed`, error) });

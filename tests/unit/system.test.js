@@ -119,6 +119,18 @@ describe('system boot', () => {
     await waitFor(async () => expect(await two.systemDb.get('log', one.profile.id)).toBeUndefined());
   });
 
+  it('a tab that still has a deleted profile open does not bring its log back', async () => {
+    const engine = createIdbEngine();
+    const { system: one } = await boot({ engine });
+    const other = await one.profiles.create({ name: 'Other' });
+    await one.systemDb.put('system-kv', other.id, 'lastProfile');
+    const { system: two } = await boot({ engine });
+    await two.profiles.remove(one.profile.id);
+    one.logger.log('info', 'test', 'secret of one');
+    await one.logger.flush();
+    expect(await two.systemDb.get('log', one.profile.id)).toBeUndefined();
+  });
+
   it('the log that all profiles shared before goes to a profile that is alone, and to no other', async () => {
     const engine = createIdbEngine();
     const { system: one } = await boot({ engine });

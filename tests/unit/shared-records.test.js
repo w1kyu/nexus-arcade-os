@@ -122,6 +122,22 @@ describe('records changed elsewhere', () => {
     await vi.waitFor(async () => expect(await store.get('syllabus')).toEqual(['from-the-other-window']));
   });
 
+  it('Settings says why a PIN could not be saved, also when the disk is full', async () => {
+    await system.lifecycle.launch('nexus.settings', { page: 'profiles' });
+    const press = (/** @type {string} */ label) =>
+      vi.waitFor(() => {
+        const button = [...document.querySelectorAll('button')].find((b) => b.textContent === label);
+        if (!button) throw new Error(`no button ${label}`);
+        button.click();
+      });
+    await press('Set a PIN or password');
+    const secrets = document.querySelectorAll('.nx-modal input[type=password]');
+    for (const input of secrets) /** @type {HTMLInputElement} */ (input).value = '1234';
+    vi.spyOn(ctx.system.profiles, 'setLock').mockRejectedValue(new DOMException('No space', 'QuotaExceededError'));
+    await press('Save');
+    await vi.waitFor(() => expect(document.querySelector('.nx-modal [role=alert]')?.textContent).toBe('No space'));
+  });
+
   it('Flashcards counts the cards studied in another window for the daily limit', async () => {
     await system.lifecycle.launch('nexus.flashcards');
     const press = (label) =>

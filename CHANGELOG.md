@@ -601,6 +601,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Write: Undo after a link, picture or table was inserted puts the cursor back to its place. Before, it went to the start.
 - Backup: a restore no longer counts as failed when only the small mark after it cannot be written. Before, old text that waited to be saved could then run over the restored data.
 - Settings: "Clear caches" keeps the files of the version before, which open tabs of that version still need.
+- Profiles: the log of a deleted profile does not come back when another browser tab still has the profile open.
+- Lock screen: the wait after wrong PINs is never longer than normal, also when the clock of the computer is set back.
+- Settings: a PIN that cannot be saved because the disk is full shows the reason. Before, it showed `lock.error.22`.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

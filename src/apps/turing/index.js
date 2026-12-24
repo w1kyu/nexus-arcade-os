@@ -244,11 +244,10 @@ export async function mount(container, ctx) {
         h('span', { class: 'nx-tape-cell-idx' }, String(cell.index)),
       );
       tapeTrack.append(cellEl);
-
-      if (cell.isHead) {
-        cellEl.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-      }
     }
+    // Scrolls the tape only: scrollIntoView() would also scroll the app on a phone.
+    const head = /** @type {HTMLElement} */ (tapeTrack.querySelector('.nx-tape-cell.head'));
+    tapeTrack.scrollLeft = head.offsetLeft + (head.offsetWidth - tapeTrack.clientWidth) / 2;
   }
 
   resetMachineState();

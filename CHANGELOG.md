@@ -8,6 +8,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Security: the login screen checks a profile again when you choose it. Before, a profile that got a PIN in another tab meanwhile opened without it.
+- Security: wrong PINs count per profile on this device. Before, "Switch profile" or a reload gave five new attempts.
+- Security: a reload of the login screen stays there. Before, it opened the last profile without a lock.
+- Each profile has its own system log and its own CS Lab syllabus. Before, all profiles shared them, and the log names files.
+- Two tabs at the very first start make one profile, and so does a double click or double Enter on Create or Try Demo Profile. Before, there were two.
+- A reload keeps the profile of the tab. Before, it opened the profile that another tab had used last.
+- A profile that another tab deletes no longer leads to an empty page on the login screen, and a desktop that has it open says that nothing can be saved any more.
+- A profile name or picture changed in one tab while another tab changes the PIN is no longer lost, and a deleted profile no longer comes back.
+- With a full disk, Nexus opens your files so that you can delete some. Before, it showed an empty new desktop.
+- When Nexus cannot start, a message says why and offers a reload. Before, the page stayed empty.
+- Login screen: every button can be reached on small screens, at 200 % zoom, with many profiles and with long names.
+- Settings → Profiles & Lock: Enter confirms the PIN and password dialogs, their errors are in your language, and each Delete button names its profile to screen readers.
+- The top bar and other views show a new profile name or picture at once. Before, only after a reload.
+- Setup and tour keep the keyboard focus on their buttons, setup names the accent colors, and the tour shows Cmd instead of Ctrl on a Mac.
+- Profile cards contain the dock and the widgets, and applying a card works. Before, it failed with an error. A card from an older version has no layout and keeps yours.
 - A click on a reminder opens what it is about: Calendar shows the event on its date, Tasks shows the task, and other apps open. It works on the message on the desktop, in the notification center (also after a reload) and on a system notification, and with the keyboard. Before, the click did nothing. A plugin's reminder can only run what the plugin itself may run.
 - Calendar: the command palette finds events by title, place and description, and opens them on their date. Before, it did not find them.
 - Calendar: in the day and week view, the all-day row stays in line with the days when the event form is open. Before, a long title pushed holidays and events under the wrong day.

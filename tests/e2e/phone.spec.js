@@ -658,8 +658,6 @@ test('Sheets: a pen fills each cell once', async ({ page }) => {
   await pen('mouseMoved', handle + a1.height);
   await pen('mouseReleased', handle + 2 * a1.height);
   await expect(fives).toHaveCount(3);
-  const undo = win.getByRole('button', { name: /^Undo/ });
-  await undo.click();
-  await undo.click();
-  await expect(fives).toHaveCount(1); // one step for each filled cell
+  await win.getByRole('button', { name: /^Undo/ }).click();
+  await expect(fives).toHaveCount(1); // a fill is one step, so a second fill would leave more
 });

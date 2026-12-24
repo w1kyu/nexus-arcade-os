@@ -122,10 +122,7 @@ export async function mount(container, ctx) {
     h('option', { value: 'cyberpunk', text: ctx.i18n.t('filters.cyberpunk') }),
   );
 
-  topbar.append(
-    deviceSelect,
-    h('div', { style: 'display: flex; gap: 8px; flex: none;' }, timerSelect, burstBtn, filterSelect),
-  );
+  topbar.append(deviceSelect, h('div', { style: 'display: flex; gap: 8px;' }, timerSelect, burstBtn, filterSelect));
 
   // Bottom Toolbar
   const toolbar = h('div', { class: 'nx-camera-toolbar' });

@@ -211,8 +211,7 @@ export async function mount(hostElement, ctx, args = {}) {
   );
   const btnRepeat = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', 'aria-label': t('controls.repeat'), title: t('controls.repeat') },
-    icon('refresh', { size: 16 }),
+    { class: 'nx-btn is-ghost nx-music-repeat', type: 'button' }, // updatePlayerBar() names and fills it
   );
 
   const btnSkipBack = h(
@@ -1019,7 +1018,13 @@ export async function mount(hostElement, ctx, args = {}) {
 
     btnPlay.replaceChildren(icon(engine.isPlaying ? 'pause' : 'play', { size: 20 }));
     btnShuffle.style.opacity = engine.isShuffled ? '1' : '0.4';
-    btnRepeat.replaceChildren(icon('refresh', { size: 16 }));
+    const repeat = t(`controls.repeat.${engine.repeatMode}`);
+    btnRepeat.title = repeat;
+    btnRepeat.setAttribute('aria-label', repeat);
+    btnRepeat.replaceChildren(
+      icon('refresh', { size: 16 }),
+      engine.repeatMode === 'one' ? h('span', { class: 'nx-music-repeat-one', text: '1' }) : '',
+    );
     btnRepeat.style.opacity = engine.repeatMode !== 'off' ? '1' : '0.4';
   }
 

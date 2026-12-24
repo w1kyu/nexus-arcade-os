@@ -47,7 +47,11 @@
     "previous": "Vorheriger Titel",
     "playPause": "Abspielen oder pausieren",
     "next": "Nächster Titel",
-    "repeat": "Wiederholen",
+    "repeat": {
+      "all": "Wiederholen: alle Titel",
+      "one": "Wiederholen: dieser Titel",
+      "off": "Wiederholen: aus"
+    },
     "seek": "Position im Titel",
     "speed": "Wiedergabegeschwindigkeit",
     "sleepTimer": "Schlaf-Timer",

@@ -47,7 +47,11 @@
     "previous": "Previous track",
     "playPause": "Play or pause",
     "next": "Next track",
-    "repeat": "Repeat",
+    "repeat": {
+      "all": "Repeat: all tracks",
+      "one": "Repeat: this track",
+      "off": "Repeat: off"
+    },
     "seek": "Position in the track",
     "speed": "Playback speed",
     "sleepTimer": "Sleep timer",

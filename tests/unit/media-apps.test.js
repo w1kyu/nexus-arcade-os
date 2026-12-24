@@ -505,6 +505,21 @@ describe('Music', () => {
     expect([...document.querySelectorAll('.nx-music button')].some((b) => b.textContent === 'Delete')).toBe(false);
   });
 
+  it('tells repeat all, repeat one and repeat off apart', async () => {
+    await launch('nexus.music');
+    const button = await find('.nx-music button[aria-label^="Repeat"]');
+    const looks = [0, 1, 2].map(() => {
+      const look = [button.getAttribute('aria-label'), button.title, button.textContent, button.style.opacity];
+      button.click();
+      return look;
+    });
+    expect(looks).toEqual([
+      ['Repeat: all tracks', 'Repeat: all tracks', '', '1'],
+      ['Repeat: this track', 'Repeat: this track', '1', '1'],
+      ['Repeat: off', 'Repeat: off', '', '0.4'],
+    ]);
+  });
+
   it('stops with a message when no song of the queue can be played', async () => {
     const { AudioEngine } = await import('../../src/apps/music/player.js');
     const onError = vi.fn();

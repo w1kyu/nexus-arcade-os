@@ -283,6 +283,19 @@
   transform: scale(1.06);
 }
 
+/* The 1 of “repeat this track”: in the corner, so that the button keeps its size. */
+.nx-music-repeat {
+  position: relative;
+
+  & .nx-music-repeat-one {
+    position: absolute;
+    top: 0;
+    right: var(--space-1);
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+}
+
 .nx-music-timeline {
   display: flex;
   align-items: center;

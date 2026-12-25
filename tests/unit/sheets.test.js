@@ -166,6 +166,9 @@ describe('Nexus Sheets Formula Engine', () => {
       expect(evaluateFormula('=COUNTA(A1:C3)', ctx)).toBe(9);
       expect(evaluateFormula('=COUNTIF(A3:C3, "apple")', ctx)).toBe(2);
       expect(evaluateFormula('=COUNTIF(A1:C2, ">15")', ctx)).toBe(3);
+      const flags = { ...ctx, getRangeValues: () => [[true, false, true]] };
+      expect(evaluateFormula('=COUNTIF(A1:C1, "TRUE")', flags)).toBe(2);
+      expect(evaluateFormula('=COUNTIF(A1:C1, TRUE)', flags)).toBe(2);
       expect(evaluateFormula('=SUMIF(A1:C1, ">10")', ctx)).toBe(50);
       expect(evaluateFormula('=AVERAGEIF(A1:C1, ">10")', ctx)).toBe(25);
 

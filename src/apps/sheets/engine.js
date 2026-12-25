@@ -1145,7 +1145,8 @@ function matchesCriteria(val, criteria) {
       return compareValues(useNum ? numVal : val, useNum ? numTarget : targetStr, op);
     }
   }
-  return compareValues(val, criteria, '=');
+  // A criterion is text: "TRUE" also finds the result of `=A1>5`.
+  return compareValues(typeof val === 'boolean' && typeof criteria === 'string' ? String(val) : val, criteria, '=');
 }
 
 /** The place of a value in a column, or -1. @param {any[]} cells @param {any} value */

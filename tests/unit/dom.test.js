@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-import { h, replace, replaceLong } from '../../src/ui/dom.js';
+import { h, isForeignKey, replace, replaceLong } from '../../src/ui/dom.js';
 
 it('h() attaches a listener in any case and gives a textarea its value', () => {
   const click = vi.fn();
@@ -38,6 +38,17 @@ it('replaceLong() adds rows only near the end of the list, and none after the li
   list.replaceChildren('empty');
   scroll(0);
   expect(list.textContent).toBe('empty');
+});
+
+it('isForeignKey() knows the keys of another window and of a text field outside all windows', () => {
+  const app = h('div', {}, h('input'));
+  const button = h('button');
+  const other = h('div', { class: 'nx-window' }, h('p'));
+  const dialog = h('div', {}, h('input', { type: 'password' }));
+  document.body.append(h('div', { class: 'nx-window' }, button, app), other, dialog);
+  const foreign = (/** @type {Element} */ target) => isForeignKey(/** @type {any} */ ({ target }), app);
+  expect([app.firstElementChild, button, document.body].map(foreign)).toEqual([false, false, false]);
+  expect([other.firstElementChild, dialog.firstElementChild].map(foreign)).toEqual([true, true]);
 });
 
 it('replace() skips empty children', () => {

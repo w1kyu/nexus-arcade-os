@@ -786,7 +786,7 @@ export async function mount(container, ctx, args) {
         width: 140,
         height: 140,
         color: activeStickyColor,
-        text: 'New Note',
+        text: t('element.newNote'),
       };
       board.elements.push(newSticky);
       selectedIds = [newSticky.id];
@@ -801,7 +801,7 @@ export async function mount(container, ctx, args) {
         y: Math.round(y),
         color: activeStrokeColor,
         fontSize: 18,
-        text: 'Type text here',
+        text: t('element.newText'),
       };
       board.elements.push(newText);
       selectedIds = [newText.id];

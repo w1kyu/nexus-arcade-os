@@ -3,6 +3,10 @@
     "title": "Nexus Whiteboard",
     "untitled": "Unbenanntes Whiteboard"
   },
+  "element": {
+    "newNote": "Neue Notiz",
+    "newText": "Text hier eingeben"
+  },
   "file": {
     "menu": "Datei",
     "new": "Neues Whiteboard",

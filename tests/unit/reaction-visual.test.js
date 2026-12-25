@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import en from '../../src/apps/reaction/i18n/en.json';
-import { runClassicTest, runVisualMemory } from '../../src/apps/reaction/tests.js';
+import { runClassicTest, runNumberMemory, runSequenceMemory, runVisualMemory } from '../../src/apps/reaction/tests.js';
 
 /** The English texts, as ctx.i18n.t gives them */
 const t = (key, values = {}) =>
@@ -72,4 +72,18 @@ it('the Classic test takes Space and Enter; a key on a button only presses that 
   expect(color()).toBe('red');
   stop();
   box.remove();
+});
+
+it('the fields of the memory tests have a name', () => {
+  const box = document.createElement('div');
+  const run = (test) => test(box, { play: () => {} }, () => {}, t, { setTimeout });
+  const names = () => [...box.querySelectorAll('button, input')].map((el) => el.getAttribute('aria-label'));
+  for (const test of [runSequenceMemory, runVisualMemory]) {
+    run(test);
+    expect(names()).toHaveLength(9);
+    expect([names()[0], names()[5]]).toEqual(['Row 1, column 1', 'Row 2, column 3']);
+  }
+  run(runNumberMemory);
+  vi.advanceTimersByTime(5000);
+  expect(names()[0]).toBe('What was the number?');
 });

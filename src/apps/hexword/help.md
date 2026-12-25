@@ -1,6 +1,6 @@
 # Hexword
 
-Hexword is a 5-letter word puzzle available in English and German.
+Hexword is a 5-letter word puzzle in English or German, depending on the language of Nexus.
 
 ## Rules
 
@@ -16,4 +16,4 @@ Hexword is a 5-letter word puzzle available in English and German.
 - **Daily Word:** A new word every day based on the calendar date.
 - **Free Play:** Random words for unlimited practice.
 - **Hard Mode:** Any revealed green or yellow clues must be used in subsequent guesses.
-- **Emoji Grid:** Share your guessing journey to the clipboard with one click.
+- **Emoji Grid:** Share Grid copies your result as colored squares.

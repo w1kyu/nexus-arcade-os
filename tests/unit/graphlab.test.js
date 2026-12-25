@@ -180,4 +180,55 @@ describe('Graph Algorithms & Formats', () => {
       expect(meta.pseudocode.de.length).toBeGreaterThan(0);
     }
   });
+
+  const chain = (/** @type {string} */ ids) => [...ids].map((id) => ({ id, label: id }));
+  /** 'AB3 BC-1' */
+  const weighted = (/** @type {string} */ list) =>
+    list.split(' ').map((e, i) => ({ id: `e${i}`, from: e[0], to: e[1], weight: Number(e.slice(2)) }));
+
+  it('dijkstra stops at a negative weight, also in a negative cycle', () => {
+    const steps = [];
+    for (const step of dijkstra(chain('ABC'), weighted('AB1 BC-3 CB1'), true, 'A')) {
+      if (steps.push(step) > 100) break;
+    }
+    expect(steps.at(-1).type).toBe('negWeight');
+  });
+
+  it('floyd-warshall reports a negative cycle', () => {
+    const run = (/** @type {string} */ list) => runGen(floydWarshall(chain('ABC'), weighted(list), true));
+    expect(run('AB1 BC-3 CB1').hasNegCycle).toBe(true);
+    expect(run('AB1 BC-3 CB4').hasNegCycle).toBe(false);
+  });
+
+  it('ignores the direction of the edges in the bipartite check', () => {
+    const run = (/** @type {string} */ list) =>
+      runGen(GRAPH_ALGORITHMS.bipartite.generator(chain('ABC'), weighted(list), true)).isBipartite;
+    expect([run('BA1 CB1'), run('BA1 CA1 CB1')]).toEqual([true, false]);
+  });
+
+  it('sends nothing through an edge with capacity 0', () => {
+    expect(runGen(GRAPH_ALGORITHMS.maxFlow.generator(chain('AB'), weighted('AB0'), true, 'A')).maxFlow).toBe(0);
+  });
+
+  it('marks only lines that the pseudocode has', () => {
+    const line = (key, type) => {
+      const { generator, pseudocode } = GRAPH_ALGORITHMS[key];
+      const step = [...generator(k5.nodes, k5.edges, false, '1')].find((s) => s.type === type);
+      return pseudocode.en[step.line - 1];
+    };
+    expect(line('cycle', 'cycleFound')).toContain('cycle!');
+    expect(line('bipartite', 'conflict')).toContain('not bipartite');
+    expect(line('dijkstra', 'relax')).toContain('relax');
+    expect(line('kruskal', 'addMstEdge')).toContain('union');
+    expect(line('prim', 'addMstEdge')).toContain('mstEdges.add');
+  });
+
+  it('reads DOT with tight edges, short numbers and marks inside of quotes', () => {
+    const parsed = parseDot('graph { a--b[weight=.5]; b -- c [weight=1e-7] // a -- c\n "x]" [label="1 // [2] /* 3"] }');
+    expect(parsed.edges.map(({ from, to, weight }) => [from, to, weight])).toEqual([
+      ['a', 'b', 0.5],
+      ['b', 'c', 1e-7],
+    ]);
+    expect(parsed.nodes.map((n) => n.label)).toEqual(['a', 'b', 'c', '1 // [2] /* 3']);
+  });
 });

@@ -3,38 +3,68 @@
 // cheat sheet, and catastrophic backtracking protection.
 
 export const COMMON_PATTERNS = [
-  { id: 'email', name: 'Email Address', pattern: '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$', flags: 'gm' },
+  {
+    id: 'email',
+    name: { en: 'Email Address', de: 'E-Mail-Adresse' },
+    pattern: '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$',
+    flags: 'gm',
+  },
   {
     id: 'url',
-    name: 'HTTP/HTTPS URL',
+    name: { en: 'HTTP/HTTPS URL', de: 'HTTP-/HTTPS-URL' },
     pattern:
       'https?:\\/\\/(?:www\\.)?[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-zA-Z0-9()]{1,6}\\b(?:[-a-zA-Z0-9()@:%_\\+.~#?&\\/=]*)',
     flags: 'gi',
   },
   {
     id: 'ipv4',
-    name: 'IPv4 Address',
+    name: { en: 'IPv4 Address', de: 'IPv4-Adresse' },
     pattern:
       '\\b(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\b',
     flags: 'g',
   },
-  { id: 'ipv6', name: 'IPv6 Address', pattern: '(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}', flags: 'gi' },
+  {
+    id: 'ipv6',
+    name: { en: 'IPv6 Address', de: 'IPv6-Adresse' },
+    pattern: '(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}',
+    flags: 'gi',
+  },
   {
     id: 'date-iso',
-    name: 'ISO 8601 Date (YYYY-MM-DD)',
+    name: { en: 'ISO 8601 Date (YYYY-MM-DD)', de: 'ISO-8601-Datum (JJJJ-MM-TT)' },
     pattern: '^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])$',
     flags: 'm',
   },
-  { id: 'german-zip', name: 'German Postal Code (PLZ)', pattern: '\\b[0-9]{5}\\b', flags: 'g' },
-  { id: 'iban', name: 'IBAN Format', pattern: '[A-Z]{2}\\d{2}[A-Z0-9]{4}\\d{7}([A-Z0-9]?){0,16}', flags: 'gi' },
-  { id: 'hex-color', name: 'Hex Color (#RGB / #RRGGBB)', pattern: '#(?:[0-9a-fA-F]{3}){1,2}\\b', flags: 'g' },
+  {
+    id: 'german-zip',
+    name: { en: 'German Postal Code (PLZ)', de: 'Postleitzahl (PLZ)' },
+    pattern: '\\b[0-9]{5}\\b',
+    flags: 'g',
+  },
+  {
+    id: 'iban',
+    name: { en: 'IBAN Format', de: 'IBAN' },
+    pattern: '[A-Z]{2}\\d{2}[A-Z0-9]{4}\\d{7}([A-Z0-9]?){0,16}',
+    flags: 'gi',
+  },
+  {
+    id: 'hex-color',
+    name: { en: 'Hex Color (#RGB / #RRGGBB)', de: 'Hex-Farbe (#RGB / #RRGGBB)' },
+    pattern: '#(?:[0-9a-fA-F]{3}){1,2}\\b',
+    flags: 'g',
+  },
   {
     id: 'uuid',
-    name: 'UUID v4',
+    name: { en: 'UUID v4', de: 'UUID v4' },
     pattern: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}',
     flags: 'gi',
   },
-  { id: 'phone-intl', name: 'International Phone Number', pattern: '\\+?[1-9]\\d{1,14}', flags: 'g' },
+  {
+    id: 'phone-intl',
+    name: { en: 'International Phone Number', de: 'Internationale Telefonnummer' },
+    pattern: '\\+?[1-9]\\d{1,14}',
+    flags: 'g',
+  },
 ];
 
 export const REGEX_CHEATSHEET = [

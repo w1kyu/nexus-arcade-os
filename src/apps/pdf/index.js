@@ -1,9 +1,13 @@
 // @ts-check
+import { emptyState } from '../../ui/components.js';
 import { h, icon } from '../../ui/dom.js';
+import { createDrafts } from '../../ui/drafts.js';
 import { draggedPaths, PATHS_MIME } from '../../ui/file-icons.js';
 import { baseName, resolvePath } from '../../ui/paths.js';
 import { addPage, createPdfDoc, generatePdfBinary, movePage, removePage, rotatePage } from './model.js';
 import './styles.css';
+
+const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * Commands exported by nexus.pdf.
@@ -39,10 +43,27 @@ export async function mount(container, ctx, args) {
   /** `doc.pdfBytes` was made from the pages, not read from a file. */
   let isFromPages = false;
 
+  const drafts = createDrafts(ctx);
+  /** The pages whose image is stored. @type {Set<string>} */
+  const stored = new Set();
+  /**
+   * The session is written with every change of a window, also of other apps: it has only the list of the
+   * unsaved pages, and each image is stored once.
+   * @param {import('./model.js').ScannedPage[]} pages
+   */
+  function storeImages(pages) {
+    for (const { id, dataUrl } of pages) if (!stored.has(id)) drafts.set(id, () => ({ dataUrl, date: Date.now() }));
+    const gone = [...stored].filter((id) => !pages.some((page) => page.id === id));
+    stored.clear();
+    for (const { id } of pages) stored.add(id);
+    return Promise.all(gone.map((id) => drafts.drop(id)));
+  }
+
   /** A PDF made from the old pages is out of date; the session keeps the unsaved pages. */
   function pagesChanged() {
     doc.pdfBytes = null;
     isDirty = doc.pages.length > 0;
+    void storeImages(doc.pages);
     ctx.window?.stateChanged();
   }
 
@@ -57,10 +78,9 @@ export async function mount(container, ctx, args) {
 
   // Viewer elements
   const viewerContainer = h('div', { class: 'nx-pdf-viewer-container', style: 'display: none;' });
-  const pdfFrame = /** @type {HTMLIFrameElement} */ (
-    h('iframe', { class: 'nx-pdf-frame', title: 'PDF Document Viewer' })
-  );
-  viewerContainer.appendChild(pdfFrame);
+  const pdfFrame = /** @type {HTMLIFrameElement} */ (h('iframe', { class: 'nx-pdf-frame', title: t('viewer.frame') }));
+  const noPdf = emptyState({ icon: 'file-text', title: t('viewer.noDocument'), text: t('viewer.openPrompt') });
+  viewerContainer.append(noPdf, pdfFrame);
 
   // Combiner elements
   const combinerContainer = h('div', { class: 'nx-pdf-combiner-view' });
@@ -163,6 +183,8 @@ export async function mount(container, ctx, args) {
   }
 
   function setViewMode(mode) {
+    noPdf.hidden = !!doc.pdfBlobUrl;
+    pdfFrame.hidden = !doc.pdfBlobUrl;
     if (mode === 'viewer') {
       viewerContainer.style.display = 'flex';
       combinerContainer.style.display = 'none';
@@ -179,8 +201,8 @@ export async function mount(container, ctx, args) {
 
   // ─── Actions ─────────────────────────────────────────────────────────────
   async function promptAddImages() {
-    const path = await ctx.dialog.openFile({ accept: ['.png', '.jpg', '.jpeg', '.webp'] });
-    if (typeof path === 'string') await importImageFile(path);
+    const paths = await ctx.dialog.openFile({ accept: ['.png', '.jpg', '.jpeg', '.webp'], multiple: true });
+    for (const path of /** @type {string[]} */ (paths ?? [])) await importImageFile(path);
   }
 
   async function importImageFile(filePath) {
@@ -224,6 +246,10 @@ export async function mount(container, ctx, args) {
     e.preventDefault();
     if (dt.types.includes(PATHS_MIME)) return openPaths(draggedPaths(dt.getData(PATHS_MIME)));
     for (const file of [...dt.files]) {
+      if (/\.pdf$/i.test(file.name)) {
+        showPdf(new Uint8Array(await file.arrayBuffer()), file.name, null);
+        continue;
+      }
       try {
         await importImage(file.name, await blobToDataUrl(file));
       } catch {
@@ -245,25 +271,25 @@ export async function mount(container, ctx, args) {
     if (typeof path === 'string') await loadPdf(path);
   }
 
+  /** @param {any} bytes @param {string} name @param {string | null} path null for a file of the computer */
+  function showPdf(bytes, name, path) {
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    if (doc.pdfBlobUrl) {
+      URL.revokeObjectURL(doc.pdfBlobUrl);
+    }
+    doc.pdfBlobUrl = URL.createObjectURL(blob);
+    doc.pdfBytes = bytes;
+    isFromPages = false;
+    doc.title = name.replace(/\.pdf$/i, '') || t('viewer.document');
+    pdfFrame.src = doc.pdfBlobUrl;
+    currentPath = path;
+    setViewMode('viewer');
+    ctx.window?.stateChanged();
+  }
+
   async function loadPdf(filePath) {
     try {
-      const bytes = await fs.readFile(filePath);
-      const blob = new Blob([bytes], { type: 'application/pdf' });
-      if (doc.pdfBlobUrl) {
-        URL.revokeObjectURL(doc.pdfBlobUrl);
-      }
-      doc.pdfBlobUrl = URL.createObjectURL(blob);
-      doc.pdfBytes = bytes;
-      isFromPages = false;
-      doc.title =
-        filePath
-          .split('/')
-          .pop()
-          ?.replace(/\.pdf$/i, '') || 'Document';
-      pdfFrame.src = doc.pdfBlobUrl;
-      currentPath = filePath;
-      setViewMode('viewer');
-      ctx.window?.stateChanged();
+      showPdf(await fs.readFile(filePath), baseName(filePath), filePath);
     } catch {
       ctx.dialog.alert(t('dialog.errorLoading', 'Could not read PDF file'));
     }
@@ -271,7 +297,7 @@ export async function mount(container, ctx, args) {
 
   async function compileAndPreviewPdf() {
     if (doc.pages.length === 0) {
-      ctx.dialog.alert('Please add at least one page image before generating a PDF.');
+      ctx.dialog.alert(t('dialog.noPages'));
       return;
     }
     try {
@@ -287,22 +313,28 @@ export async function mount(container, ctx, args) {
       setViewMode('viewer');
       ctx.notify({ title: t('dialog.generatedSuccess', 'PDF document generated successfully') });
     } catch (err) {
-      ctx.dialog.alert(`PDF generation failed: ${err.message}`);
+      ctx.dialog.alert(t('dialog.generateFailed', { error: err.message }));
     }
   }
 
-  async function savePdfToVfs() {
-    // Next to the pages, Save means the pages, also when another PDF is open in the viewer.
+  /** Makes the PDF of the pages when it is needed; false when there is nothing to save or print. */
+  async function ensurePdf() {
+    // Next to the pages, Save and Print mean the pages, also when another PDF is open in the viewer.
     const showsPages = combinerContainer.style.display !== 'none' && doc.pages.length > 0;
     if (!doc.pdfBytes || (showsPages && !isFromPages)) {
       if (doc.pages.length > 0) {
         await compileAndPreviewPdf();
-        if (!isFromPages || !doc.pdfBytes) return;
+        if (!isFromPages || !doc.pdfBytes) return false;
       } else {
-        ctx.dialog.alert('No PDF generated yet.');
-        return;
+        ctx.dialog.alert(t('dialog.noPdf'));
+        return false;
       }
     }
+    return true;
+  }
+
+  async function savePdfToVfs() {
+    if (!(await ensurePdf())) return;
     const bytes = doc.pdfBytes;
     const path = await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'document'}.pdf` });
     if (typeof path === 'string') {
@@ -314,9 +346,10 @@ export async function mount(container, ctx, args) {
       }
       if (isFromPages && doc.pdfBytes === bytes) {
         isDirty = false;
+        void storeImages([]);
         ctx.window?.stateChanged();
       }
-      ctx.notify({ title: 'PDF saved successfully' });
+      ctx.notify({ title: t('dialog.saved') });
     }
   }
 
@@ -326,11 +359,11 @@ export async function mount(container, ctx, args) {
   // View switch buttons
   const combinerModeBtn = h('button', { class: 'nx-btn is-xs', 'aria-pressed': 'true' }, [
     icon('copy'),
-    h('span', {}, 'Combiner'),
+    h('span', {}, t('viewer.combiner')),
   ]);
   combinerModeBtn.addEventListener('click', () => setViewMode('combiner'));
 
-  const viewerModeBtn = h('button', { class: 'nx-btn is-xs' }, [icon('eye'), h('span', {}, 'Viewer')]);
+  const viewerModeBtn = h('button', { class: 'nx-btn is-xs' }, [icon('eye'), h('span', {}, t('viewer.viewer'))]);
   viewerModeBtn.addEventListener('click', () => setViewMode('viewer'));
 
   // Main actions
@@ -362,12 +395,12 @@ export async function mount(container, ctx, args) {
     icon('printer'),
     h('span', {}, t('toolbar.print', 'Print')),
   ]);
-  printBtn.addEventListener('click', () => {
-    if (pdfFrame.contentWindow) {
-      pdfFrame.contentWindow.print();
-    } else {
-      window.print();
-    }
+  printBtn.addEventListener('click', async () => {
+    const before = pdfFrame.src;
+    if (!(await ensurePdf())) return;
+    setViewMode('viewer'); // a hidden frame prints nothing
+    if (pdfFrame.src !== before) await new Promise((done) => pdfFrame.addEventListener('load', done, { once: true }));
+    pdfFrame.contentWindow?.print();
   });
 
   const clearBtn = h('button', { class: 'nx-btn is-xs' }, [
@@ -389,7 +422,7 @@ export async function mount(container, ctx, args) {
     h('select', { 'aria-label': t('toolbar.pageSize'), class: 'nx-select is-xs' }, [
       h('option', { value: 'a4' }, 'A4'),
       h('option', { value: 'letter' }, 'US Letter'),
-      h('option', { value: 'auto' }, 'Fit Image'),
+      h('option', { value: 'auto' }, t('toolbar.fitImage')),
     ])
   );
   sizeSelect.value = doc.pageSize;
@@ -436,10 +469,21 @@ export async function mount(container, ctx, args) {
   renderCombinerGrid();
 
   if (restored?.pages) {
-    Object.assign(doc, { pages: restored.pages, pageSize: restored.pageSize, orientation: restored.orientation });
+    const { all, left } = await drafts.list();
+    const own = async (/** @type {string} */ id) => left.some((d) => d.id === id) && (await drafts.take(id));
+    const found = await Promise.all(
+      restored.pages.map(async (/** @type {any} */ page) => ({
+        dataUrl: all.find((d) => d.id === page.id)?.dataUrl, // up to 1.1.1 it was in the page
+        ...page,
+        // Another browser tab with the same session has the image too: this window needs its own.
+        id: (await own(page.id)) ? page.id : crypto.randomUUID(),
+      })),
+    );
+    const pages = found.filter((page) => page.dataUrl);
+    Object.assign(doc, { pages, pageSize: restored.pageSize, orientation: restored.orientation });
     sizeSelect.value = doc.pageSize;
     orientSelect.value = doc.orientation;
-    isDirty = true;
+    pagesChanged();
     renderCombinerGrid();
   }
   if (restored) {
@@ -449,14 +493,30 @@ export async function mount(container, ctx, args) {
     void openPaths(args.paths ?? (path ? [path] : []));
   }
 
+  // Images that no window has any more. Later, when every window of the last session has taken its own.
+  // shortcut: a stored session may still need a younger one, the app cannot see that: read the session if a month is too short
+  ctx.timers.setTimeout(async () => {
+    const { left } = await drafts.list();
+    for (const { id, date = 0 } of left) if (Date.now() - date > KEEP_MS) void drafts.drop(id);
+  }, 60_000);
+
   return {
-    canClose: mayDiscard,
-    // Paths of images are not kept: the pages hold the images.
+    canClose: async () => {
+      const ok = await mayDiscard();
+      if (ok) await storeImages([]);
+      return ok;
+    },
+    // Paths of images are not kept: the drafts hold the images.
     saveState: () => ({
       path: currentPath,
-      ...(isDirty && { pages: doc.pages, pageSize: doc.pageSize, orientation: doc.orientation }),
+      ...(isDirty && {
+        pages: doc.pages.map(({ dataUrl: _stored, ...page }) => page),
+        pageSize: doc.pageSize,
+        orientation: doc.orientation,
+      }),
     }),
     unmount() {
+      drafts.close();
       if (doc.pdfBlobUrl) {
         URL.revokeObjectURL(doc.pdfBlobUrl);
       }

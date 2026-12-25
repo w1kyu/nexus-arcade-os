@@ -15,6 +15,7 @@ import {
   GERMAN_TEXTS,
   KEY_FINGER_MAP,
   QWERTY_LAYOUT,
+  QWERTZ_FINGER_MAP,
   QWERTZ_LAYOUT,
   QUOTES,
 } from './content.js';
@@ -181,7 +182,7 @@ export async function mount(container, ctx) {
       lastTick = Date.now();
       if (!isPaused && !isCompleted && startTime > 0) {
         elapsedSeconds++;
-        const currentWpm = calculateWpm(correctKeystrokes, elapsedSeconds);
+        const currentWpm = calculateWpm(correctChars(), elapsedSeconds);
         wpmSamples.push(currentWpm);
         updateHUD();
       }
@@ -195,8 +196,11 @@ export async function mount(container, ctx) {
     }
   }
 
+  /** The letters that are right now: one typed again after Backspace counts once. */
+  const correctChars = () => charStates.filter((state) => state === 'correct').length;
+
   function updateHUD() {
-    wpmVal.textContent = String(calculateWpm(correctKeystrokes, elapsedSeconds));
+    wpmVal.textContent = String(calculateWpm(correctChars(), elapsedSeconds));
     rawVal.textContent = String(calculateRawWpm(totalKeystrokes, elapsedSeconds));
     accVal.textContent = `${calculateAccuracy(correctKeystrokes, totalKeystrokes)}%`;
     consVal.textContent = `${calculateConsistency(wpmSamples)}%`;
@@ -222,7 +226,7 @@ export async function mount(container, ctx) {
     const nextChar = targetText[currentIndex] || '';
 
     // Find finger color for next character
-    const fingerName = KEY_FINGER_MAP[nextChar];
+    const fingerName = (currentLayout === 'qwertz' ? QWERTZ_FINGER_MAP : KEY_FINGER_MAP)[nextChar];
     const fingerColor = fingerName ? FINGER_COLORS[fingerName] : '#00f0ff';
 
     for (const row of layout) {
@@ -280,7 +284,8 @@ export async function mount(container, ctx) {
 
     // Only process printable single character inputs; code has line breaks
     const typed = e.key === 'Enter' ? '\n' : e.key;
-    if (typed.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) {
+    // A Mac types { or [ of a German keyboard with Alt.
+    if (typed.length !== 1 || e.ctrlKey || e.metaKey || (e.altKey && /[a-z0-9 ]/i.test(typed))) {
       return;
     }
 
@@ -320,7 +325,7 @@ export async function mount(container, ctx) {
     updateHUD();
     audio.play('victory');
 
-    const finalWpm = calculateWpm(correctKeystrokes, elapsedSeconds);
+    const finalWpm = calculateWpm(correctChars(), elapsedSeconds);
     const finalAccuracy = calculateAccuracy(correctKeystrokes, totalKeystrokes);
     const finalConsistency = calculateConsistency(wpmSamples);
 
@@ -397,7 +402,7 @@ export const commands = {
 /** @type {import('../../kernel/types').AppModule['terminal']} */
 export const terminal = {
   typing: async (ctx, io) => {
-    io.out('Launching Typing Trainer...\n');
+    io.out(`${ctx.i18n.t('terminal.launching')}\n`);
     await ctx.commands.execute('typing.open');
     return 0;
   },

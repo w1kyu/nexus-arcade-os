@@ -1,7 +1,7 @@
 // Nexus Notes e2e: create notes, live preview + KaTeX math, wiki-links + backlinks,
 // search/filter, and per-note password encryption.
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
+import { collectErrors, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -72,6 +72,26 @@ test.describe('nexus notes', () => {
     expect(errors).toEqual([]);
   });
 
+  test('the Templates, Import and Export menus open', async ({ page }) => {
+    const errors = collectErrors(page);
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    await openNotes(page);
+    const menu = page.locator('.nx-menu');
+    for (const [button, item] of [
+      ['Import', 'Import Markdown folder'],
+      ['Export', 'Print / Save as PDF'],
+    ]) {
+      await notesWin(page).getByRole('button', { name: button, exact: true }).click();
+      await expect(menu.getByRole('menuitem', { name: item })).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+    await notesWin(page).getByRole('button', { name: 'Templates', exact: true }).click();
+    await menu.getByRole('menuitem', { name: 'Meeting notes' }).click();
+    await expect(notesWin(page).locator('[data-testid="note-title"]')).toHaveValue(/^Meeting \d{4}/);
+    expect(errors).toEqual([]);
+  });
+
   for (const leave of ['close', 'reload']) {
     test(`text typed right before a ${leave} of the browser tab is saved`, async ({ page, context }) => {
       await startNexus(page);
@@ -80,9 +100,9 @@ test.describe('nexus notes', () => {
       await notesWin(page).getByRole('button', { name: 'New note' }).click();
       await expect(notesWin(page).locator('[data-testid="note-title"]')).toHaveValue('Untitled note');
       await editorContent(page).click();
-      await page.waitForTimeout(1000); // the session remembers the open note
+      await waitForStored(page, 'kv', /"activePath":"[^"]*Untitled note/); // the session remembers the open note
       await page.keyboard.type('last words');
-      await page.waitForTimeout(300); // less than the autosave
+      await waitForStored(page, 'kv', /last words/); // the draft, which comes before the autosave
       let again = page;
       if (leave === 'reload') await page.reload();
       else {

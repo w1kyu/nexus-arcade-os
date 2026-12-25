@@ -14,5 +14,9 @@
   "fromUnit": "Ausgangseinheit",
   "fromValue": "Wert zum Umrechnen",
   "toUnit": "Zieleinheit",
-  "toValue": "Umgerechneter Wert"
+  "toValue": "Umgerechneter Wert",
+  "cli": {
+    "badNumber": "Ungültige Zahl: „{text}“",
+    "noConversion": "„{from}“ lässt sich nicht in „{to}“ umrechnen."
+  }
 }

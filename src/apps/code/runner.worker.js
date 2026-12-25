@@ -4,10 +4,6 @@
 
 self.onmessage = async (e) => {
   const { id, code } = e.data || {};
-  if (!code) {
-    self.postMessage({ id, type: 'error', error: 'No code provided' });
-    return;
-  }
 
   const logs = [];
   const capture =

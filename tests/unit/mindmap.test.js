@@ -118,6 +118,17 @@ describe('Nexus Mind Map Model', () => {
     });
   });
 
+  it('shows every level in the Radial layout', () => {
+    const root = importFromMarkdown('# A\n- b\n  - c\n    - d\n      - e');
+    const names = (/** @type {any} */ node) => [node.text, ...node.children.flatMap(names)];
+    expect(names(computeLayout(root, 'radial'))).toEqual(['A', 'b', 'c', 'd', 'e']);
+  });
+
+  it('makes a topic wide enough for its text', () => {
+    const text = 'A long topic that a person wrote as a complete sentence, with all its details';
+    expect(computeLayout(importFromMarkdown(`# A\n- ${text}`)).children[0].width).toBeGreaterThan(text.length * 7);
+  });
+
   describe('Markdown Import & Export', () => {
     it('exports mindmap tree to Markdown bullet outline', () => {
       const map = createMindmap('Project Alpha');
@@ -127,6 +138,47 @@ describe('Nexus Mind Map Model', () => {
       expect(md).toContain('- Idea 1');
       expect(md).toContain('- Idea 2');
       expect(md).toContain('- Idea 3');
+    });
+
+    it('keeps all text of a Markdown file, also after many round trips', () => {
+      const md = [
+        'Intro',
+        '# Trip',
+        'First line',
+        'second line',
+        '',
+        '## Packing',
+        '\t- shirts',
+        '\t\t- blue',
+        '',
+        '  a paragraph',
+        '- [ ] shoes',
+        '```js',
+        '- no topic',
+        '',
+        '# no heading',
+        '```',
+        '> said',
+        '>> twice',
+        '## Route',
+        '1. Rome',
+        '   - food',
+      ].join('\r\n');
+      const root = importFromMarkdown(md);
+      const outline = (/** @type {any} */ node) => [node.text, ...node.children.map(outline)];
+      expect(outline(root)).toEqual([
+        'Trip',
+        ['Packing', ['shirts', ['blue']], ['[ ] shoes']],
+        ['Route', ['Rome', ['food']]],
+      ]);
+      expect(root.note).toBe('Intro\nFirst line\nsecond line');
+      const [shirts, shoes] = root.children[0].children;
+      expect(shirts.children[0].note).toBe('a paragraph');
+      expect(shoes.note).toBe('```js\n- no topic\n\n# no heading\n```\nsaid\n> twice');
+
+      const once = exportToMarkdown(root);
+      expect(exportToMarkdown(importFromMarkdown(once))).toBe(once);
+      expect(exportToMarkdown(importFromMarkdown(once))).toContain('\n    > # no heading\n');
     });
 
     it('imports Markdown outline into a mindmap hierarchy', () => {
@@ -152,6 +204,15 @@ describe('Nexus Mind Map Model', () => {
   });
 
   describe('SVG Export', () => {
+    it('connects an org chart from the lower edge of a topic to the upper edge of the next', () => {
+      const map = createMindmap('Boss', 'org');
+      const layout = computeLayout(map.root, 'org');
+      const [child] = layout.children;
+      const svg = exportMindmapToSvg(layout, 'org');
+      expect(svg).toContain(`M ${layout.x + layout.width / 2} ${layout.y + layout.height} C`);
+      expect(svg).toContain(`${child.x + child.width / 2} ${child.y}"`);
+    });
+
     it('generates valid SVG graphic with connection paths and node rects', () => {
       const map = createMindmap('Brainstorming');
       const layout = computeLayout(map.root, 'right');

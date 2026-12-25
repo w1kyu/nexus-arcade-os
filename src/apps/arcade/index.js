@@ -1,6 +1,6 @@
 // @ts-check
-import { GameScoreService, activeGamepads } from '../../games/engine/index.js';
-import { escapeHtml, h } from '../../ui/dom.js';
+import { activeGamepads } from '../../games/engine/index.js';
+import { h } from '../../ui/dom.js';
 import './styles.css';
 
 /**
@@ -391,11 +391,29 @@ export async function mount(container, ctx) {
     barFill.style.width = `${Math.min(100, Math.round((xpCurrent / xpNeeded) * 100))}%`;
   }
 
-  let renderSeq = 0;
+  /** @type {Map<string, [best: HTMLElement, played: HTMLElement]>} the numbers on the cards, by game */
+  const cardNumbers = new Map();
 
-  async function renderGameGrid() {
-    const seq = ++renderSeq;
+  function showNumbers() {
+    const all = ctx.achievements?.allStats?.() ?? {};
+    for (const [id, [best, played]] of cardNumbers) {
+      best.textContent = String(all[id]?.bestScore ?? '–');
+      played.textContent = String(all[id]?.gamesPlayed ?? 0);
+    }
+  }
 
+  /** The favorite buttons on the cards, by game. @type {Map<string, HTMLElement>} */
+  const stars = new Map();
+
+  /** In place, so that the button in use keeps the focus. */
+  function showStars() {
+    for (const [id, star] of stars) {
+      star.textContent = favorites.has(id) ? '★' : '☆';
+      star.classList.toggle('favorited', favorites.has(id));
+    }
+  }
+
+  function renderGameGrid() {
     const filtered = games.filter((g) => {
       if (activeFilter === 'favorites') {
         if (!favorites.has(g.id)) return false;
@@ -412,47 +430,38 @@ export async function mount(container, ctx) {
       return true;
     });
 
-    const statsList = await Promise.all(
-      filtered.map(async (g) => {
-        const scoresService = new GameScoreService(g.id, ctx);
-        const lb = await scoresService.getLeaderboard('classic');
-        return { bestScore: lb.length > 0 ? lb[0].score : 0, played: lb.length };
-      }),
-    );
-    if (seq !== renderSeq) return;
-
+    cardNumbers.clear();
+    stars.clear();
     const frag = document.createDocumentFragment();
 
     for (let i = 0; i < filtered.length; i++) {
       const g = filtered[i];
-      const { bestScore, played } = statsList[i];
       const card = h('div', { class: `nx-game-card ${i === selectedCardIndex ? 'gamepad-selected' : ''}` });
 
       // Cover Art
       const cover = h('div', { class: 'nx-card-cover', style: `background: ${g.bgGradient};` });
       const coverArt = h('div', { class: 'nx-card-cover-art' }, g.iconName);
 
-      const favBtn = h(
-        'button',
-        { class: `nx-card-favorite ${favorites.has(g.id) ? 'favorited' : ''}` },
-        favorites.has(g.id) ? '★' : '☆',
-      );
+      const favBtn = h('button', { class: 'nx-card-favorite' });
+      stars.set(g.id, favBtn);
 
       favBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
-        if (favorites.has(g.id)) {
-          favorites.delete(g.id);
-          favBtn.textContent = '☆';
-          favBtn.classList.remove('favorited');
-        } else {
-          favorites.add(g.id);
-          favBtn.textContent = '★';
-          favBtn.classList.add('favorited');
-        }
+        const add = !favorites.has(g.id);
+        if (add) favorites.add(g.id);
+        else favorites.delete(g.id);
+        showStars();
         if (ctx.storage?.kv) {
-          await ctx.storage.kv.set('arcade_favorites', [...favorites]);
+          const saved = await ctx.storage.kv.update('arcade_favorites', (stored) => {
+            const next = new Set(Array.isArray(stored) ? stored : []); // another window may have changed it
+            if (add) next.add(g.id);
+            else next.delete(g.id);
+            return [...next];
+          });
+          favorites = new Set(saved);
         }
         if (activeFilter === 'favorites') renderGameGrid();
+        else showStars(); // also what another window changed
       });
 
       cover.append(coverArt, favBtn);
@@ -461,17 +470,21 @@ export async function mount(container, ctx) {
       const body = h('div', { class: 'nx-card-body' });
       const headerRow = h('div', { class: 'nx-card-header-row' });
       const name = h('div', { class: 'nx-card-name' }, g.name);
-      const genre = h('div', { class: 'nx-card-genre' }, g.genre);
+      const genre = h('div', { class: 'nx-card-genre' }, t(`toolbar.${g.genre}`));
       headerRow.append(name, genre);
 
       const desc = h('div', { class: 'nx-card-desc' }, g.desc);
 
       // Stats
-      const statsRow = h('div', { class: 'nx-card-stats' });
-      statsRow.innerHTML = `
-        <span>${t('stats.highScore')}: <strong>${escapeHtml(String(bestScore))}</strong></span>
-        <span>${t('stats.played')}: <strong>${played}</strong></span>
-      `;
+      const best = h('strong');
+      const played = h('strong');
+      cardNumbers.set(g.id, [best, played]);
+      const statsRow = h(
+        'div',
+        { class: 'nx-card-stats' },
+        h('span', {}, `${t('stats.highScore')}: `, best),
+        h('span', {}, `${t('stats.played')}: `, played),
+      );
 
       // Play button
       const playBtn = h('button', { class: 'nx-btn nx-card-play' }, t('actions.play'));
@@ -482,6 +495,8 @@ export async function mount(container, ctx) {
       frag.append(card);
     }
 
+    showNumbers();
+    showStars();
     gridEl.replaceChildren(frag);
   }
 
@@ -535,7 +550,11 @@ export async function mount(container, ctx) {
     const gameBtns = [];
     for (const g of MULTIPLAYER_GAMES) {
       const gBtn = /** @type {HTMLButtonElement} */ (
-        h('button', { class: 'nx-btn is-sm', 'aria-pressed': String(g.id === selectedGame) }, `${g.icon} ${g.name}`)
+        h(
+          'button',
+          { class: 'nx-btn is-sm', 'aria-pressed': String(g.id === selectedGame) },
+          `${g.icon} ${games.find((x) => x.id === g.id)?.name ?? g.name}`,
+        )
       );
       gBtn.addEventListener('click', () => {
         selectedGame = g.id;
@@ -553,7 +572,9 @@ export async function mount(container, ctx) {
     // Player 1
     const p1Card = h('div', { class: 'nx-lobby-player-card' });
     p1Card.append(h('h3', {}, `🔴 ${t('lobby.player1')}`));
-    const p1Select = /** @type {HTMLSelectElement} */ (h('select', { class: 'nx-select' }));
+    const p1Select = /** @type {HTMLSelectElement} */ (
+      h('select', { class: 'nx-select', 'aria-label': t('lobby.player1') })
+    );
     p1Select.innerHTML = `
       <option value="keyboard">${t('lobby.keyboard')} (WASD)</option>
       <option value="gamepad-0">${t('lobby.gamepad')} 1</option>
@@ -573,7 +594,9 @@ export async function mount(container, ctx) {
     // Player 2
     const p2Card = h('div', { class: 'nx-lobby-player-card' });
     p2Card.append(h('h3', {}, `🟡 ${t('lobby.player2')}`));
-    const p2Select = /** @type {HTMLSelectElement} */ (h('select', { class: 'nx-select' }));
+    const p2Select = /** @type {HTMLSelectElement} */ (
+      h('select', { class: 'nx-select', 'aria-label': t('lobby.player2') })
+    );
     p2Select.innerHTML = `
       <option value="keyboard" selected>${t('lobby.keyboard')} (${t('lobby.arrows')})</option>
       <option value="gamepad-0">${t('lobby.gamepad')} 1</option>
@@ -628,10 +651,10 @@ export async function mount(container, ctx) {
   }
 
   async function renderAchievementsGallery() {
-    achievementsGrid.replaceChildren();
     const locale = ctx.i18n.locale === 'de' ? 'de' : 'en';
     const all = (await ctx.achievements?.listAll?.().catch(() => [])) ?? [];
     const list = all.sort((a, b) => Number(!!b.unlockedAt) - Number(!!a.unlockedAt)).slice(0, 12);
+    achievementsGrid.replaceChildren();
 
     if (!list.length) {
       achievementsGrid.append(
@@ -714,8 +737,14 @@ export async function mount(container, ctx) {
     });
   }
 
+  ctx.events.on('xp:changed', () => {
+    void updateProfile();
+    showNumbers();
+  });
+  for (const type of ['achievement:unlocked', 'achievement:progress'])
+    ctx.events.on(type, () => void renderAchievementsGallery());
   await updateProfile();
-  await renderGameGrid();
+  renderGameGrid();
   await renderAchievementsGallery();
   gamepadPollId = requestAnimationFrame(pollGamepad);
 
@@ -730,7 +759,7 @@ export const commands = {
 
 export const terminal = {
   arcade: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.out('Launching Arcade Hub...\n');
+    io.out(`${ctx.i18n.t('terminal.launching')}\n`);
     if (ctx.commands) {
       await ctx.commands.execute('arcade.open');
     }

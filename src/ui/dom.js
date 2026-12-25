@@ -11,12 +11,16 @@ export const escapeHtml = (s) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
 /**
- * True for a key typed in another window (an editor). It belongs to that window; for listeners on `window`.
+ * True for a key pressed in another window (an editor) or in a dialog of the shell (a question, the command
+ * palette, the lock screen). It belongs there; for listeners on `window`.
  * @param {KeyboardEvent} event
  * @param {Element} container of the app that listens
  */
-export const isForeignKey = (event, container) =>
-  event.target instanceof Element && event.target.closest('.nx-window')?.contains(container) === false;
+export const isForeignKey = (event, container) => {
+  if (!(event.target instanceof Element)) return false;
+  const win = event.target.closest('.nx-window');
+  return win ? !win.contains(container) : !!event.target.closest('[role="dialog"], input, textarea, [contenteditable]');
+};
 
 /**
  * Creates an element. Props: `class`, `text`, `html` (trusted markup only), `on*` listeners (any case),
@@ -39,6 +43,8 @@ export function h(tag, props = {}, ...children) {
     else if (key === 'dataset') Object.assign(el.dataset, value);
     // A textarea has no value attribute: its text would stay empty.
     else if (key === 'value' && tag === 'textarea') /** @type {any} */ (el).value = value;
+    // As an attribute it only counts in a page's HTML: a camera preview would play its own sound.
+    else if (key === 'muted') /** @type {any} */ (el).muted = value;
     else if (key.startsWith('on') && typeof value === 'function')
       el.addEventListener(key.slice(2).toLowerCase(), value);
     else el.setAttribute(key, value === true ? '' : String(value));
@@ -127,9 +133,12 @@ export function focusedElement() {
   return /** @type {HTMLElement | null} */ (el);
 }
 
-/** Removes all children and appends new ones. @param {Element} el @param {...(Node | string)} children */
+/**
+ * Removes all children and appends new ones; skips empty ones as `h` does.
+ * @param {Element} el @param {...(Node | string | null | undefined | false)} children
+ */
 export function replace(el, ...children) {
-  el.replaceChildren(...children);
+  el.replaceChildren(.../** @type {Node[]} */ (children.filter((c) => c !== null && c !== undefined && c !== false)));
   return el;
 }
 

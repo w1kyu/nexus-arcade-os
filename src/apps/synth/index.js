@@ -1,10 +1,10 @@
 // @ts-check
-import { checkDocument } from '../../ui/document.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import { h, icon, isForeignKey } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import { Arpeggiator } from './arpeggiator.js';
 import { SynthEngine } from './engine.js';
-import { SYNTH_PRESETS } from './presets.js';
+import { checkPreset, SYNTH_PRESETS } from './presets.js';
 import './styles.css';
 
 /**
@@ -67,6 +67,28 @@ export async function mount(container, ctx, args = {}) {
   // Apply default preset (Cyberpunk Lead)
   Object.assign(engine.patch, JSON.parse(JSON.stringify(SYNTH_PRESETS.cyberpunkLead)));
 
+  // The mix of the effects belongs to the sound, but the built-in presets leave it as it is.
+  const fx = { delayMix: 0.25, reverbMix: 0.2 };
+  /** The preset file that Save writes. @type {string | null} */
+  let currentPath = null;
+  let isDirty = false;
+  const markDirty = () => {
+    isDirty = true;
+    ctx.window?.stateChanged();
+  };
+  const file = followFile(ctx, {
+    restored: args.restoredState,
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    askReplace: (name) => ctx.i18n.t('confirmChanged', { name }),
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: markDirty,
+    reload: (path) => openPreset(path),
+  });
+
   const activeMidiNotes = new Set();
   /** @type {Record<number, HTMLElement>} */
   const keyElements = {};
@@ -88,14 +110,20 @@ export async function mount(container, ctx, args = {}) {
     const key = presetSelect.value;
     if (SYNTH_PRESETS[key]) {
       engine.patch = JSON.parse(JSON.stringify(SYNTH_PRESETS[key]));
+      currentPath = null;
       syncDashboard();
+      markDirty();
     }
   });
 
-  const arpToggleBtn = h('button', { class: 'nx-btn' }, arpeggiator.enabled ? 'Arp: ON' : 'Arp: OFF');
+  const arpToggleBtn = h(
+    'button',
+    { class: 'nx-btn' },
+    arpeggiator.enabled ? ctx.i18n.t('arp.on') : ctx.i18n.t('arp.off'),
+  );
   arpToggleBtn.onclick = () => {
     arpeggiator.enabled = !arpeggiator.enabled;
-    arpToggleBtn.textContent = arpeggiator.enabled ? 'Arp: ON' : 'Arp: OFF';
+    arpToggleBtn.textContent = arpeggiator.enabled ? ctx.i18n.t('arp.on') : ctx.i18n.t('arp.off');
     arpToggleBtn.classList.toggle('nx-btn-primary', arpeggiator.enabled);
     if (!arpeggiator.enabled) arpeggiator.stop();
   };
@@ -103,18 +131,19 @@ export async function mount(container, ctx, args = {}) {
   const arpModeSelect = h(
     'select',
     { 'aria-label': ctx.i18n.t('controls.arp'), class: 'nx-select' },
-    h('option', { value: 'up' }, 'Arp: Up'),
-    h('option', { value: 'down' }, 'Arp: Down'),
-    h('option', { value: 'upDown' }, 'Arp: Up/Down'),
-    h('option', { value: 'random' }, 'Arp: Random'),
+    h('option', { value: 'up' }, ctx.i18n.t('arp.up')),
+    h('option', { value: 'down' }, ctx.i18n.t('arp.down')),
+    h('option', { value: 'upDown' }, ctx.i18n.t('arp.upDown')),
+    h('option', { value: 'random' }, ctx.i18n.t('arp.random')),
   );
   arpModeSelect.addEventListener('change', () => {
     arpeggiator.mode = /** @type {'up' | 'down' | 'upDown' | 'random'} */ (arpModeSelect.value);
   });
 
-  const btnPanic = h('button', { class: 'nx-btn' }, icon('activity'), 'Silence');
+  const btnPanic = h('button', { class: 'nx-btn' }, icon('activity'), ctx.i18n.t('controls.silence'));
   const silence = () => {
     engine.allNotesOff();
+    arpeggiator.heldNotes = [];
     arpeggiator.stop();
     for (const el of Object.values(keyElements)) {
       el.classList.remove('is-active');
@@ -123,36 +152,78 @@ export async function mount(container, ctx, args = {}) {
   };
   btnPanic.onclick = silence;
 
-  const btnSavePreset = h('button', { class: 'nx-btn' }, icon('save'), 'Save');
+  const btnSavePreset = h('button', { class: 'nx-btn' }, icon('save'), ctx.i18n.t('controls.save'));
   btnSavePreset.onclick = async () => {
-    const filename = `Preset_${Date.now()}.nsynth`;
-    const path = `${ctx.fs.home}/Music/${filename}`;
+    const path = currentPath ?? `${ctx.fs.home}/Music/Preset_${Date.now()}.nsynth`;
+    const filename = path.split('/').pop();
     try {
-      await ctx.fs.writeFile(path, JSON.stringify(engine.patch, null, 2), { createParents: true });
-      ctx.notifications.show({ title: 'Preset Saved', body: `Saved to ${path}` });
+      if (!(await file.mayWrite(path))) return;
+      const saved = JSON.stringify(soundData(), null, 2);
+      await file.write(path, saved, { createParents: true });
+      currentPath = path;
+      isDirty = JSON.stringify(soundData(), null, 2) !== saved;
+      ctx.window?.stateChanged();
+      ctx.notifications.show({ title: ctx.i18n.t('messages.saved'), body: ctx.i18n.t('messages.savedTo', { path }) });
     } catch (error) {
       ctx.log.warn('Could not save the preset', error);
       void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: filename }));
     }
   };
 
-  const btnLoadPreset = h('button', { class: 'nx-btn' }, icon('folder'), 'Load');
+  const btnLoadPreset = h('button', { class: 'nx-btn' }, icon('folder'), ctx.i18n.t('controls.load'));
   btnLoadPreset.onclick = async () => {
     const path = await ctx.dialog.openFile({ accept: ['.nsynth'], startIn: `${ctx.fs.home}/Music` });
-    if (path) await openPreset(path);
+    if (path) await loadPreset(path);
   };
 
-  /** @param {string} path */
+  const soundData = () => ({ ...engine.patch, ...fx });
+
+  /** @param {any} data */
+  function showSound({ delayMix, reverbMix, ...patch }) {
+    Object.assign(engine.patch, patch);
+    setDelayMix(delayMix ?? fx.delayMix);
+    setReverbMix(reverbMix ?? fx.reverbMix);
+    syncDashboard();
+  }
+
+  /** @param {number} v */
+  function setDelayMix(v) {
+    fx.delayMix = v;
+    engine.effects?.setDelay(0.3, 0.4, v);
+  }
+
+  /** @param {number} v */
+  function setReverbMix(v) {
+    fx.reverbMix = v;
+    engine.effects?.setReverb(v);
+  }
+
+  /** @param {string} path @returns {Promise<boolean>} false if it cannot be opened */
   async function openPreset(path) {
-    const name = path.split('/').pop();
     try {
-      Object.assign(engine.patch, JSON.parse(checkDocument(await ctx.fs.readText(path), 'osc1')));
-      syncDashboard();
-      ctx.notifications.show({ title: 'Preset Loaded', body: `Loaded ${name}` });
+      await file.read(path, (text) => {
+        if (!checkDocument(text, 'osc1').trim()) return;
+        const sound = JSON.parse(text);
+        checkPreset(sound);
+        showSound(sound);
+      });
+      currentPath = path;
+      isDirty = false;
+      return true;
     } catch (error) {
       ctx.log.warn('Could not open the preset', error);
-      void ctx.dialog.alert(ctx.i18n.t('openFailed', { name }));
+      void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: path.split('/').pop() }));
+      return false;
     }
+  }
+
+  /** Opens a preset the user chose. @param {string} path */
+  async function loadPreset(path) {
+    if (!(await openPreset(path))) return;
+    ctx.notifications.show({
+      title: ctx.i18n.t('messages.loaded'),
+      body: ctx.i18n.t('messages.loadedName', { name: path.split('/').pop() }),
+    });
   }
 
   topbar.append(
@@ -179,7 +250,7 @@ export async function mount(container, ctx, args = {}) {
 
   // Module creation helpers
   function createSlider(label, min, max, step, getValue, setValue) {
-    const valDisplay = h('span', { style: 'color:#94a3b8;font-size:10px;' }, String(getValue()));
+    const valDisplay = h('span', { style: 'color:var(--text-2);font-size:10px;' }, String(getValue()));
     const slider = h('input', {
       'aria-label': label,
       type: 'range',
@@ -187,12 +258,13 @@ export async function mount(container, ctx, args = {}) {
       max: String(max),
       step: String(step),
       value: String(getValue()),
-      style: 'flex:1;',
+      style: 'flex:1;min-width:0;',
     });
     slider.addEventListener('input', () => {
       const num = parseFloat(slider.value);
       setValue(num);
       valDisplay.textContent = String(num);
+      markDirty();
     });
     return {
       element: h('div', { class: 'nx-synth-param-row' }, h('span', {}, label), slider, valDisplay),
@@ -207,10 +279,17 @@ export async function mount(container, ctx, args = {}) {
     const select = h(
       'select',
       { 'aria-label': label, class: 'nx-select', style: 'padding:2px 6px;font-size:11px;' },
-      options.map((opt) => h('option', { value: opt, selected: opt === getValue() ? 'selected' : undefined }, opt)),
+      options.map((opt) =>
+        h(
+          'option',
+          { value: opt, selected: opt === getValue() ? 'selected' : undefined },
+          ctx.i18n.t(`options.${opt}`),
+        ),
+      ),
     );
     select.addEventListener('change', () => {
       setValue(select.value);
+      markDirty();
     });
     return {
       element: h('div', { class: 'nx-synth-param-row' }, h('span', {}, label), select),
@@ -223,15 +302,19 @@ export async function mount(container, ctx, args = {}) {
   const registeredUpdaters = [];
 
   // 1. Osc 1
-  const osc1Mod = h('div', { class: 'nx-synth-module' }, h('div', { class: 'nx-synth-module-title' }, 'Oscillator 1'));
+  const osc1Mod = h(
+    'div',
+    { class: 'nx-synth-module' },
+    h('div', { class: 'nx-synth-module-title' }, ctx.i18n.t('params.osc1')),
+  );
   const osc1Type = createSelect(
-    'Wave',
+    ctx.i18n.t('params.wave'),
     ['sawtooth', 'square', 'sine', 'triangle', 'noise'],
     () => engine.patch.osc1.type,
     (v) => (engine.patch.osc1.type = v),
   );
   const osc1Oct = createSlider(
-    'Octave',
+    ctx.i18n.t('params.octave'),
     -2,
     2,
     1,
@@ -239,7 +322,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.osc1.octave = v),
   );
   const osc1Semi = createSlider(
-    'Semi',
+    ctx.i18n.t('params.semi'),
     -12,
     12,
     1,
@@ -247,7 +330,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.osc1.semi = v),
   );
   const osc1Fine = createSlider(
-    'Fine',
+    ctx.i18n.t('params.fine'),
     -50,
     50,
     1,
@@ -255,7 +338,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.osc1.fine = v),
   );
   const osc1Gain = createSlider(
-    'Gain',
+    ctx.i18n.t('params.gain'),
     0,
     1,
     0.05,
@@ -266,15 +349,19 @@ export async function mount(container, ctx, args = {}) {
   registeredUpdaters.push(osc1Type.update, osc1Oct.update, osc1Semi.update, osc1Fine.update, osc1Gain.update);
 
   // 2. Osc 2
-  const osc2Mod = h('div', { class: 'nx-synth-module' }, h('div', { class: 'nx-synth-module-title' }, 'Oscillator 2'));
+  const osc2Mod = h(
+    'div',
+    { class: 'nx-synth-module' },
+    h('div', { class: 'nx-synth-module-title' }, ctx.i18n.t('params.osc2')),
+  );
   const osc2Type = createSelect(
-    'Wave',
+    ctx.i18n.t('params.wave'),
     ['sawtooth', 'square', 'sine', 'triangle', 'noise'],
     () => engine.patch.osc2.type,
     (v) => (engine.patch.osc2.type = v),
   );
   const osc2Oct = createSlider(
-    'Octave',
+    ctx.i18n.t('params.octave'),
     -2,
     2,
     1,
@@ -282,7 +369,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.osc2.octave = v),
   );
   const osc2Semi = createSlider(
-    'Semi',
+    ctx.i18n.t('params.semi'),
     -12,
     12,
     1,
@@ -290,7 +377,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.osc2.semi = v),
   );
   const osc2Fine = createSlider(
-    'Fine',
+    ctx.i18n.t('params.fine'),
     -50,
     50,
     1,
@@ -298,7 +385,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.osc2.fine = v),
   );
   const osc2Gain = createSlider(
-    'Gain',
+    ctx.i18n.t('params.gain'),
     0,
     1,
     0.05,
@@ -309,9 +396,13 @@ export async function mount(container, ctx, args = {}) {
   registeredUpdaters.push(osc2Type.update, osc2Oct.update, osc2Semi.update, osc2Fine.update, osc2Gain.update);
 
   // 3. Filter
-  const filterMod = h('div', { class: 'nx-synth-module' }, h('div', { class: 'nx-synth-module-title' }, 'Filter'));
+  const filterMod = h(
+    'div',
+    { class: 'nx-synth-module' },
+    h('div', { class: 'nx-synth-module-title' }, ctx.i18n.t('params.filter')),
+  );
   const filtCutoff = createSlider(
-    'Cutoff',
+    ctx.i18n.t('params.cutoff'),
     100,
     12000,
     50,
@@ -319,7 +410,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.filter.cutoff = v),
   );
   const filtRes = createSlider(
-    'Resonance',
+    ctx.i18n.t('params.resonance'),
     0.5,
     15,
     0.5,
@@ -327,7 +418,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.filter.resonance = v),
   );
   const filtEnvAmt = createSlider(
-    'Env Amt',
+    ctx.i18n.t('params.envAmount'),
     0,
     1,
     0.05,
@@ -341,10 +432,10 @@ export async function mount(container, ctx, args = {}) {
   const ampEnvMod = h(
     'div',
     { class: 'nx-synth-module' },
-    h('div', { class: 'nx-synth-module-title' }, 'Amp Envelope'),
+    h('div', { class: 'nx-synth-module-title' }, ctx.i18n.t('params.ampEnv')),
   );
   const ampA = createSlider(
-    'Attack',
+    ctx.i18n.t('params.attack'),
     0.005,
     1.5,
     0.01,
@@ -352,7 +443,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.ampEnv.attack = v),
   );
   const ampD = createSlider(
-    'Decay',
+    ctx.i18n.t('params.decay'),
     0.01,
     2.0,
     0.02,
@@ -360,7 +451,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.ampEnv.decay = v),
   );
   const ampS = createSlider(
-    'Sustain',
+    ctx.i18n.t('params.sustain'),
     0,
     1,
     0.05,
@@ -368,7 +459,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.ampEnv.sustain = v),
   );
   const ampR = createSlider(
-    'Release',
+    ctx.i18n.t('params.release'),
     0.02,
     2.5,
     0.05,
@@ -382,10 +473,10 @@ export async function mount(container, ctx, args = {}) {
   const fEnvMod = h(
     'div',
     { class: 'nx-synth-module' },
-    h('div', { class: 'nx-synth-module-title' }, 'Filter Envelope'),
+    h('div', { class: 'nx-synth-module-title' }, ctx.i18n.t('params.filterEnv')),
   );
   const fA = createSlider(
-    'Attack',
+    ctx.i18n.t('params.attack'),
     0.005,
     1.5,
     0.01,
@@ -393,7 +484,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.filterEnv.attack = v),
   );
   const fD = createSlider(
-    'Decay',
+    ctx.i18n.t('params.decay'),
     0.01,
     2.0,
     0.02,
@@ -401,7 +492,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.filterEnv.decay = v),
   );
   const fS = createSlider(
-    'Sustain',
+    ctx.i18n.t('params.sustain'),
     0,
     1,
     0.05,
@@ -409,7 +500,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.filterEnv.sustain = v),
   );
   const fR = createSlider(
-    'Release',
+    ctx.i18n.t('params.release'),
     0.02,
     2.5,
     0.05,
@@ -420,9 +511,13 @@ export async function mount(container, ctx, args = {}) {
   registeredUpdaters.push(fA.update, fD.update, fS.update, fR.update);
 
   // 6. LFO & Effects
-  const fxMod = h('div', { class: 'nx-synth-module' }, h('div', { class: 'nx-synth-module-title' }, 'LFO & FX'));
+  const fxMod = h(
+    'div',
+    { class: 'nx-synth-module' },
+    h('div', { class: 'nx-synth-module-title' }, ctx.i18n.t('params.fx')),
+  );
   const lfoRate = createSlider(
-    'LFO Rate',
+    ctx.i18n.t('params.lfoRate'),
     0.2,
     15,
     0.2,
@@ -430,7 +525,7 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.lfo.rate = v),
   );
   const lfoDepth = createSlider(
-    'LFO Depth',
+    ctx.i18n.t('params.lfoDepth'),
     0,
     1,
     0.05,
@@ -438,27 +533,13 @@ export async function mount(container, ctx, args = {}) {
     (v) => (engine.patch.lfo.depth = v),
   );
   const lfoTarget = createSelect(
-    'LFO Dest',
+    ctx.i18n.t('params.lfoTarget'),
     ['filter', 'pitch'],
     () => engine.patch.lfo.target,
     (v) => (engine.patch.lfo.target = v),
   );
-  const delayMix = createSlider(
-    'Delay Mix',
-    0,
-    0.8,
-    0.05,
-    () => engine.effects?.delayWet?.gain?.value ?? 0.25,
-    (v) => engine.effects?.setDelay(0.3, 0.4, v),
-  );
-  const reverbMix = createSlider(
-    'Reverb Mix',
-    0,
-    0.8,
-    0.05,
-    () => engine.effects?.reverbWet?.gain?.value ?? 0.2,
-    (v) => engine.effects?.setReverb(v),
-  );
+  const delayMix = createSlider(ctx.i18n.t('params.delayMix'), 0, 0.8, 0.05, () => fx.delayMix, setDelayMix);
+  const reverbMix = createSlider(ctx.i18n.t('params.reverbMix'), 0, 0.8, 0.05, () => fx.reverbMix, setReverbMix);
   fxMod.append(lfoRate.element, lfoDepth.element, lfoTarget.element, delayMix.element, reverbMix.element);
   registeredUpdaters.push(lfoRate.update, lfoDepth.update, lfoTarget.update, delayMix.update, reverbMix.update);
 
@@ -489,11 +570,9 @@ export async function mount(container, ctx, args = {}) {
   }
 
   function stopNote(midi) {
-    if (arpeggiator.enabled) {
-      arpeggiator.removeNote(midi);
-    } else {
-      engine.noteOff(midi);
-    }
+    // Both, because the arpeggiator may have been switched while the key was down.
+    arpeggiator.removeNote(midi);
+    engine.noteOff(midi);
     activeMidiNotes.delete(midi);
     if (keyElements[midi]) keyElements[midi].classList.remove('is-active');
   }
@@ -520,10 +599,12 @@ export async function mount(container, ctx, args = {}) {
         e.preventDefault();
         playNote(midi);
       });
-      keyEl.addEventListener('touchend', (e) => {
-        e.preventDefault();
-        stopNote(midi);
-      });
+      for (const end of ['touchend', 'touchcancel']) {
+        keyEl.addEventListener(end, (e) => {
+          e.preventDefault();
+          stopNote(midi);
+        });
+      }
 
       keyboard.append(keyEl);
       whiteKeyIndex++;
@@ -550,11 +631,13 @@ export async function mount(container, ctx, args = {}) {
         e.stopPropagation();
         playNote(midi);
       });
-      keyEl.addEventListener('touchend', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        stopNote(midi);
-      });
+      for (const end of ['touchend', 'touchcancel']) {
+        keyEl.addEventListener(end, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          stopNote(midi);
+        });
+      }
 
       keyboard.append(keyEl);
     }
@@ -613,10 +696,12 @@ export async function mount(container, ctx, args = {}) {
   // QWERTY keyboard listener
   /** @param {KeyboardEvent} e */
   const onKeyDown = (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-    if (e.repeat || isForeignKey(e, container)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || isForeignKey(e, container)) return;
     const midi = KEY_MAP[e.code];
-    if (midi && !activeMidiNotes.has(midi)) {
+    if (!midi) return;
+    // After a click on a list the letters would also pick another entry of it.
+    e.preventDefault();
+    if (!e.repeat && !activeMidiNotes.has(midi)) {
       playNote(midi);
     }
   };
@@ -631,6 +716,8 @@ export async function mount(container, ctx, args = {}) {
 
   window.addEventListener('keydown', onKeyDown, { signal: ctx.signal });
   window.addEventListener('keyup', onKeyUp, { signal: ctx.signal });
+  // The keyup of a held key goes to the other window or tab: without this the note sounds for ever.
+  window.addEventListener('blur', silence, { signal: ctx.signal });
 
   // Web MIDI API support
   /** @type {any} */
@@ -660,10 +747,18 @@ export async function mount(container, ctx, args = {}) {
 
   container.append(root);
   const path = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
-  if (path) await openPreset(path);
+  if (args.restoredState?.sound) {
+    showSound(args.restoredState.sound);
+    currentPath = args.restoredState.path ?? null;
+    isDirty = args.restoredState.dirty === true;
+    // Without unsaved work the file counts. If it is gone, the work is only here.
+    if (currentPath && !isDirty && !(await openPreset(currentPath))) markDirty();
+  } else if (path) await loadPreset(path);
   active = silence;
 
   return {
+    canClose: async () => !isDirty || ctx.dialog.confirm(ctx.i18n.t('confirmUnsaved')),
+    saveState: () => ({ sound: soundData(), path: currentPath, dirty: isDirty, fileMark: file.mark() }),
     unmount() {
       if (active === silence) active = null;
       if (animId) cancelAnimationFrame(animId);

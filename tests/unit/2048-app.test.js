@@ -21,7 +21,7 @@ afterEach(async () => {
 });
 
 describe('2048 window', () => {
-  it('keeps a numeric score that grows by the merged tiles', { timeout: 20000 }, async () => {
+  it('keeps a numeric score that grows by the merged tiles', async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
     // The first merge unlocks an achievement; its writes must finish before afterEach closes the database.
@@ -56,7 +56,7 @@ describe('2048 window', () => {
   it.each([
     ['says that the game is over, and an Undo does not save the score again', false, 1],
     ['does not say that a new game is over', true, 0],
-  ])('%s', { timeout: 20000 }, async (_name, restart, dialogs) => {
+  ])('%s', async (_name, restart, dialogs) => {
     stubBrowserGaps();
     const submit = vi.spyOn(GameScoreService.prototype, 'submitScore');
     ({ system } = await bootAllApps());
@@ -77,6 +77,10 @@ describe('2048 window', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(document.querySelectorAll('[data-testid="game-over"]')).toHaveLength(dialogs);
     if (restart) return;
+    // Ctrl+Z on a German keyboard, where the key has the place of Y
+    const undo = new KeyboardEvent('keydown', { key: 'z', code: 'KeyY', ctrlKey: true, cancelable: true });
+    window.dispatchEvent(undo);
+    expect(undo.defaultPrevented).toBe(true);
     const score = app.querySelector('.nx-val-score');
     const board = app.querySelector('.nx-2048-board').textContent;
     app.querySelector('button').click(); // Undo

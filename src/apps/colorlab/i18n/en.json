@@ -19,7 +19,9 @@
     "eyedropper": "Pick screen color",
     "red": "Red",
     "green": "Green",
-    "blue": "Blue"
+    "blue": "Blue",
+    "copy": "Copy",
+    "copyFailed": "Could not copy to the clipboard"
   },
   "palette": {
     "generate": "Generate",
@@ -28,10 +30,17 @@
     "exportJson": "Export JSON",
     "exportScss": "Export SCSS",
     "saveVfs": "Save to VFS",
+    "openVfs": "Open from VFS",
     "saved": "Palette saved to VFS!",
     "lock": "Lock",
     "unlock": "Unlock",
-    "createTheme": "Create OS Theme"
+    "createTheme": "Create OS Theme",
+    "complementary": "Complementary",
+    "analogous": "Analogous",
+    "triadic": "Triadic",
+    "tetradic": "Tetradic",
+    "monochromatic": "Monochromatic",
+    "shades": "Shades & Tints"
   },
   "contrast": {
     "textColor": "Text Color",
@@ -41,7 +50,13 @@
     "largeText": "Large Text",
     "apcaScore": "APCA Score",
     "sampleNormal": "The quick brown fox jumps over the lazy dog.",
-    "sampleLarge": "Large Heading Text (18pt+ / 14pt bold)"
+    "sampleLarge": "Large Heading Text (18pt+ / 14pt bold)",
+    "pass": "PASS",
+    "fail": "FAIL",
+    "aaNormal": "WCAG AA Normal",
+    "aaaNormal": "WCAG AAA Normal",
+    "aaLarge": "WCAG AA Large",
+    "aaaLarge": "WCAG AAA Large"
   },
   "blindness": {
     "normal": "Normal Vision",
@@ -67,5 +82,8 @@
   "dialog": {
     "saveFailed": "“{name}” could not be saved.",
     "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed."
+  },
+  "terminal": {
+    "badColor": "color: cannot parse color \"{text}\""
   }
 }

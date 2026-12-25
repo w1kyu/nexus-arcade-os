@@ -8,6 +8,7 @@
 import './content.css';
 import { escapeHtml } from './dom.js';
 import { highlight } from './highlight.js';
+import { resolvePath } from './paths.js';
 
 /**
  * @typedef {object} RenderMarkdownOptions
@@ -27,6 +28,11 @@ let katexDep = null;
 function loadBase() {
   baseDeps ??= Promise.all([import('marked'), import('dompurify')]).then(([{ Marked }, { default: DOMPurify }]) => {
     const purify = DOMPurify(window);
+    // Images of the app itself (resolveImage); links to blob: stay forbidden.
+    purify.addHook('uponSanitizeAttribute', (node, data) => {
+      if (node.tagName === 'IMG' && data.attrName === 'src' && /^blob:/i.test(data.attrValue))
+        data.forceKeepAttr = true;
+    });
     purify.addHook('afterSanitizeAttributes', (node) => {
       if (node.tagName === 'A') {
         const href = node.getAttribute('href') ?? '';
@@ -143,6 +149,8 @@ async function renderMathPlaceholders(text) {
           displayMode: display,
           throwOnError: false,
         })
+        // The LaTeX source is in data-tex. The sanitizer would leave it as text in the formula, and Firefox shows that.
+        .replace(/<annotation[^]*?<\/annotation>/g, '')
         .replace(/\s+style="[^"]*"/gi, '');
       return display
         ? `<div class="nx-math-block" data-tex="${escapeHtml(tex)}">${mathml}</div>`
@@ -267,6 +275,75 @@ export async function renderMarkdown(markdown, options = {}) {
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|help|wiki):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
   });
 }
+
+/**
+ * The VFS paths that a picture address in a Markdown file can mean; none for an address on the web.
+ * @param {string} src
+ * @param {string} dir  the folder of the Markdown file
+ * @param {string} home
+ */
+export function picturePaths(src, dir, home) {
+  if (!src || /^([a-z][a-z\d+.-]*:|\/\/)/i.test(src)) return [];
+  const names = [src];
+  try {
+    names.push(decodeURIComponent(src)); // other apps write a space as %20
+  } catch {
+    // A "%" that is part of the name.
+  }
+  return names.map((name) => resolvePath(name, dir, home));
+}
+
+/**
+ * Finds the picture that an address in a Markdown file means.
+ * @param {string} src
+ * @param {any} fs  ctx.fs
+ * @param {string} dir  the folder of the Markdown file
+ * @returns {Promise<{ path: string, mime: string, modified: number } | undefined>}
+ */
+export async function findPicture(src, fs, dir) {
+  for (const path of picturePaths(src, dir, fs.home)) {
+    const stat = await fs.stat(path).catch(() => null);
+    if (stat?.mime?.startsWith('image/')) return stat;
+  }
+}
+
+/**
+ * Puts the pictures of a Markdown file into its rendered HTML, so that they also show in an exported page.
+ * @param {string} html  from renderMarkdown()
+ * @param {any} fs  ctx.fs
+ * @param {string} dir  the folder of the Markdown file
+ * @param {Map<string, { modified: number, url: string }>} [cache]  for a caller that renders again and again
+ */
+export async function embedImages(html, fs, dir, cache = new Map()) {
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  const images = [...page.querySelectorAll('img[data-blocked-src]')];
+  await Promise.all(
+    images.map(async (img) => {
+      const picture = await findPicture(img.getAttribute('data-blocked-src') ?? '', fs, dir);
+      if (!picture) return;
+      const { path, mime, modified } = picture;
+      let known = cache.get(path);
+      if (known?.modified !== modified) {
+        const blob = await fs.readFile(path, { as: 'blob' }).catch(() => null);
+        if (!blob) return;
+        known = { modified, url: await dataUrl(blob.slice(0, blob.size, mime)) };
+        cache.set(path, known);
+      }
+      img.setAttribute('src', known.url);
+      img.removeAttribute('data-blocked-src');
+    }),
+  );
+  return images.length ? page.body.innerHTML : html;
+}
+
+/** @param {Blob} blob @returns {Promise<string>} */
+const dataUrl = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 
 /**
  * Sanitizes HTML from a file for a rich-text editor: keeps inline styles and image addresses (the

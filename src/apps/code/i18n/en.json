@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Nexus Code",
-    "description": "Edit multi-file projects and preview web pages as you type"
+    "description": "Edit multi-file projects and preview web pages"
   },
   "activity": {
     "explorer": "Explorer",
@@ -22,7 +22,8 @@
     "newFolderPrompt": "Folder name:",
     "rename": "Rename",
     "delete": "Delete",
-    "confirmDelete": "Are you sure you want to delete \"{name}\"?"
+    "confirmDelete": "Are you sure you want to delete \"{name}\"?",
+    "loading": "Loading files..."
   },
   "search": {
     "title": "SEARCH",
@@ -40,7 +41,12 @@
     "snapshotAt": "Snapshot at {time}",
     "diffTitle": "Diff: {file}",
     "revert": "Revert to this snapshot",
-    "reverted": "Reverted files to snapshot"
+    "reverted": "Reverted files to snapshot",
+    "loading": "Loading history...",
+    "files": {
+      "one": "{count} file recorded",
+      "other": "{count} files recorded"
+    }
   },
   "preview": {
     "title": "Web preview",
@@ -48,7 +54,10 @@
     "refresh": "Refresh",
     "popout": "Open in new tab",
     "noIndex": "No index.html found in project folder.",
-    "createTemplate": "Create sample web project"
+    "createTemplate": "Create sample web project",
+    "frame": "Nexus Code Live Preview",
+    "console": "Preview Console",
+    "clear": "Clear"
   },
   "runner": {
     "title": "Run JavaScript (Node-lite)",
@@ -56,7 +65,9 @@
     "clear": "Clear Console",
     "running": "Executing in worker...",
     "finished": "Completed in {ms}ms",
-    "noJsActive": "Active file is not JavaScript (.js)"
+    "noJsActive": "Active file is not JavaScript (.js)",
+    "error": "Error",
+    "result": "Return"
   },
   "tabs": {
     "close": "Close",
@@ -85,9 +96,11 @@
     "cannotReadBinary": "Binary files cannot be opened in text editor",
     "fileDeleted": "Deleted {name}",
     "notFound": "“{path}” doesn't exist",
-    "changedSince": "“{name}” has changed since you typed this unsaved text. Saving replaces the newer file."
+    "changedSince": "“{name}” has changed since you typed this unsaved text. Save asks before it replaces the newer file.",
+    "opened": "Opened {path} in Nexus Code"
   },
   "dialog": {
+    "confirmChanged": "“{name}” was changed in another window. Replace that version with yours?",
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "saveFailed": "“{name}” could not be saved.",
     "exists": "“{name}” already exists."

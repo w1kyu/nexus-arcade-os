@@ -23,5 +23,31 @@
   },
   "regions": {
     "transitions": "Transition table"
+  },
+  "cli": {
+    "running": "Running Turing Machine \"{name}\" with input \"{input}\"...",
+    "result": "Result: {message}"
+  },
+  "steps": {
+    "initial": "Initial state: {state}, Head at index 0",
+    "accepted": "Halted in accepting state '{state}' after {count} steps.",
+    "rejected": "Halted in rejecting state '{state}' after {count} steps.",
+    "noTransition": "No transition from ({state}, '{read}'). Halted.",
+    "step": "Step {count}: ({from}, '{read}') → ({to}, '{write}', {move})",
+    "limit": "Step limit ({limit}) reached. Stopped."
+  },
+  "status": {
+    "idle": "Idle",
+    "accepted": "Accepted",
+    "rejected": "Rejected",
+    "halted": "Halted",
+    "limit": "Step limit reached"
+  },
+  "table": {
+    "state": "State",
+    "read": "Read",
+    "next": "Next",
+    "write": "Write",
+    "move": "Move"
   }
 }

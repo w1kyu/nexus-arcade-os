@@ -53,21 +53,21 @@ Payloads are plain objects. Fields marked `?` are optional.
 
 ## Notifications, scheduler, achievements
 
-| Event                             | Payload                                          | When                                                           |
-| --------------------------------- | ------------------------------------------------ | -------------------------------------------------------------- |
-| `notification:shown`              | `NotificationRecord`                             | A toast should appear (not sent while muted / Do-not-disturb). |
-| `notification:updated`            | `NotificationRecord`                             | Title, body or progress changed.                               |
-| `notification:closed`             | `{ id }`                                         | The toast should disappear.                                    |
-| `notification:action`             | `{ id, actionId }`                               | The user clicked a toast button.                               |
-| `notification:clicked`            | `NotificationRecord`                             | The user clicked a toast, an entry or a system notification.   |
-| `notifications:history-changed` ↔ | `{}`                                             | History was added to, marked read or cleared.                  |
-| `notifications:dnd-changed`       | `{ active }`                                     | Focus mode toggled Do-not-disturb.                             |
-| `notifications:mute-changed`      | `{ app, muted }`                                 | Per-app mute changed.                                          |
-| `scheduler:fired`                 | `{ job }`                                        | A job came due while Nexus was open.                           |
-| `scheduler:missed`                | `{ jobs }`                                       | Jobs came due while Nexus was closed (reported once at start). |
-| `scheduler:changed` ↔             | `{ app }`                                        | Jobs were added or removed.                                    |
-| `achievement:unlocked`            | `{ app, id }`                                    | An achievement was unlocked.                                   |
-| `achievement:progress`            | `{ app, id, progress, goal }`                    | Progress towards a goal changed.                               |
-| `xp:changed`                      | `{ level, xp, current, needed, amount, reason }` | XP was awarded.                                                |
-| `xp:level-up`                     | `{ level }`                                      | A new level was reached.                                       |
-| `ai:availability-changed`         | `{ available }`                                  | An AI provider became (un)available (phase 12).                |
+| Event                             | Payload                                                     | When                                                                                               |
+| --------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `notification:shown`              | `NotificationRecord`                                        | A toast should appear (not sent while muted / Do-not-disturb).                                     |
+| `notification:updated`            | `NotificationRecord`                                        | Title, body or progress changed.                                                                   |
+| `notification:closed`             | `{ id }`                                                    | The toast should disappear.                                                                        |
+| `notification:action`             | `{ id, actionId }`                                          | The user clicked a toast button.                                                                   |
+| `notification:clicked`            | `NotificationRecord`                                        | The user clicked a toast, an entry or a system notification.                                       |
+| `notifications:history-changed` ↔ | `{}`                                                        | History was added to, marked read or cleared.                                                      |
+| `notifications:dnd-changed`       | `{ active }`                                                | Focus mode toggled Do-not-disturb.                                                                 |
+| `notifications:mute-changed`      | `{ app, muted }`                                            | Per-app mute changed.                                                                              |
+| `scheduler:fired`                 | `{ job }`                                                   | A job came due while Nexus was open.                                                               |
+| `scheduler:missed`                | `{ jobs }`                                                  | Jobs came due while Nexus was closed (reported once at start).                                     |
+| `scheduler:changed` ↔             | `{ app }`                                                   | Jobs were added or removed.                                                                        |
+| `achievement:unlocked` ↔          | `{ app, id }`                                               | An achievement was unlocked.                                                                       |
+| `achievement:progress` ↔          | `{ app, id, progress, goal }`                               | Progress towards a goal changed.                                                                   |
+| `xp:changed`                      | `{ level, xp, current, needed, amount?, reason?, remote? }` | XP was awarded, or another tab changed XP or statistics (`remote`, without `amount` and `reason`). |
+| `xp:level-up`                     | `{ level }`                                                 | A new level was reached.                                                                           |
+| `ai:availability-changed`         | `{ available }`                                             | An AI provider became (un)available (phase 12).                                                    |

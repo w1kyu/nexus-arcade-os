@@ -332,8 +332,8 @@ export async function mount(container, ctx) {
       res = await scores.submitScore(score, currentDiffKey, { details: { time } });
     } else {
       // A lost game counts and earns XP, but it is no score
-      void ctx.achievements?.award(xpForScore(score));
       void ctx.achievements?.stat('gamesPlayed', 1);
+      void ctx.achievements?.award(xpForScore(score));
     }
     if (game !== board) return; // a new game has started since
     const modal = createGameOverModal({
@@ -453,7 +453,7 @@ export const commands = {
 
 export const terminal = {
   minesweeper: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.out('Launching Minesweeper...\n');
+    io.out(`${ctx.i18n.t('terminal.launching')}\n`);
     if (ctx.commands) {
       await ctx.commands.execute('minesweeper.open');
     }

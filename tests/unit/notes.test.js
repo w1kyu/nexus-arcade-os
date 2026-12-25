@@ -141,4 +141,21 @@ describe('Nexus Notes model', () => {
     expect(byFolder).toHaveLength(1);
     expect(byFolder[0].note.title).toBe('Math');
   });
+
+  it('keeps front matter it does not know, odd tags, and text between two rules', () => {
+    const extra = ['title: My page', 'aliases:', '  - One', '  - "Two: 2"', 'cssclass: wide'];
+    const raw = `---\ntags: ["a, b", 'it''s', "C:\\\\x"]\n${extra.join('\n')}\n---\ntext`;
+    const { meta, body } = parseFrontMatter(raw);
+    expect(meta.tags).toEqual(['a, b', "it's", 'C:\\x']);
+    expect(body).toBe('text');
+    const again = serializeFrontMatter(meta, body);
+    expect(again).toContain(extra.join('\n'));
+    expect(parseFrontMatter(again)).toEqual({ meta, body });
+
+    const list = parseFrontMatter('---\r\ntags: [\r\n  one,\r\n  "b, c"\r\n]\r\nkey: 1\r\n---\r\ntext');
+    expect([list.meta.tags, list.body]).toEqual([['one', 'b, c'], 'text']);
+
+    const rules = '---\nJust a paragraph.\n---\nmore';
+    expect(parseFrontMatter(rules).body).toBe(rules);
+  });
 });

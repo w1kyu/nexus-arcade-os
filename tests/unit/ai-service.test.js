@@ -2,8 +2,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createEventBus } from '../../src/kernel/bus.js';
 import { createAi } from '../../src/services/ai/ai.js';
-import { chunkText, cosineSimilarity } from '../../src/services/ai/rag.js';
+import { chunkText, cosineSimilarity, createRagService } from '../../src/services/ai/rag.js';
 import { decryptApiKey, encryptApiKey } from '../../src/services/ai/security.js';
+import { appI18n } from '../helpers/i18n.js';
 import { formatToolConfirmation, TOOL_DECLARATIONS } from '../../src/services/ai/tools.js';
 
 function createMockStore() {
@@ -16,9 +17,15 @@ function createMockStore() {
     async set(/** @type {string} */ key, /** @type {any} */ value) {
       map.set(key, value);
     },
+    async update(/** @type {string} */ key, /** @type {(old: any) => any} */ change) {
+      map.set(key, change(map.get(key)));
+      return map.get(key);
+    },
     has: (/** @type {string} */ key) => map.has(key),
   };
 }
+
+const { t } = await appI18n('system');
 
 describe('AI Security: device-key encryption at rest', () => {
   it('encrypts and decrypts API keys round-trip', async () => {
@@ -40,7 +47,7 @@ describe('AI Service: Provider Management', () => {
   it('initializes with default presets and isAvailable is false initially', async () => {
     const bus = createEventBus();
     const store = createMockStore();
-    const ai = createAi({ bus, store });
+    const ai = createAi({ bus, store, t });
     await ai.load();
 
     expect(ai.isAvailable()).toBe(false);
@@ -54,7 +61,7 @@ describe('AI Service: Provider Management', () => {
   it('saving an enabled profile updates isAvailable and notifies listeners', async () => {
     const bus = createEventBus();
     const store = createMockStore();
-    const ai = createAi({ bus, store });
+    const ai = createAi({ bus, store, t });
     await ai.load();
 
     let availabilityNotified = false;
@@ -131,7 +138,7 @@ describe('AI Service: Provider Management', () => {
   it('masks API keys when listing profiles', async () => {
     const bus = createEventBus();
     const store = createMockStore();
-    const ai = createAi({ bus, store });
+    const ai = createAi({ bus, store, t });
     await ai.load();
 
     await ai.saveProfile({
@@ -156,7 +163,7 @@ describe('AI Diagnostics', () => {
   it('correctly diagnoses unauthorized (401/403) errors', async () => {
     const bus = createEventBus();
     const store = createMockStore();
-    const ai = createAi({ bus, store });
+    const ai = createAi({ bus, store, t });
     await ai.load();
 
     const mockProfile = {
@@ -189,7 +196,7 @@ describe('AI Diagnostics', () => {
   it('correctly diagnoses not found (404) errors', async () => {
     const bus = createEventBus();
     const store = createMockStore();
-    const ai = createAi({ bus, store });
+    const ai = createAi({ bus, store, t });
     await ai.load();
 
     const mockProfile = {
@@ -221,7 +228,7 @@ describe('AI Diagnostics', () => {
   it('reports ok with model list and latency on success', async () => {
     const bus = createEventBus();
     const store = createMockStore();
-    const ai = createAi({ bus, store });
+    const ai = createAi({ bus, store, t });
     await ai.load();
 
     const mockProfile = {
@@ -255,6 +262,29 @@ describe('AI Diagnostics', () => {
 });
 
 describe('RAG Knowledge & Text Chunking', () => {
+  it('two tabs share one index: a cleared document does not come back', async () => {
+    const store = createMockStore();
+    const embedder = { embed: async (/** @type {string[]} */ texts) => texts.map(() => [1, 0]) };
+    const tab = () => createRagService({ store, getEmbedder: () => embedder, t });
+    const fs = {
+      exists: async () => true,
+      walk: async (/** @type {string} */ path) => [{ type: 'file', name: 'n.md', path: `${path}/n.md` }],
+      readFile: async (/** @type {string} */ path) => `text of ${path}`,
+    };
+    const [a, b] = [tab(), tab()];
+    await a.indexFolder(fs, '/private');
+    expect((await b.getStatus()).documentCount).toBe(1);
+    await a.clearIndex();
+    expect(await b.search('text')).toEqual([]);
+    await b.indexFolder(fs, '/school');
+    await a.indexFolder(fs, '/work');
+    expect((await b.search('text')).map((r) => r.chunk.docPath)).toEqual(['/school/n.md', '/work/n.md']);
+    // A folder whose name starts with the same letters is another folder.
+    await a.indexFolder(fs, '/work 2');
+    await a.indexFolder(fs, '/work');
+    expect((await b.getStatus()).documentCount).toBe(3);
+  });
+
   it('splits text into chunks with overlap', () => {
     const sample =
       'First paragraph about AI systems.\n\nSecond paragraph discussing neural networks and embeddings in Nexus Arcade OS.\n\nThird paragraph about vector similarity search.';
@@ -278,7 +308,7 @@ describe('RAG Knowledge & Text Chunking', () => {
 });
 
 describe('OS Tools & Execution', () => {
-  it('exposes declared tools with schemas and confirmation metadata', () => {
+  it('exposes declared tools with schemas and confirmation metadata', async () => {
     expect(TOOL_DECLARATIONS.length).toBeGreaterThanOrEqual(8);
     const createNote = TOOL_DECLARATIONS.find((t) => t.name === 'create_note');
     expect(createNote).toBeDefined();
@@ -288,9 +318,15 @@ describe('OS Tools & Execution', () => {
     expect(searchNotes).toBeDefined();
     expect(searchNotes?.isReadOnly).toBe(true);
 
-    const summary = formatToolConfirmation('create_note', { title: 'Test Note', content: 'Hello' });
+    const summary = formatToolConfirmation('create_note', { title: 'Test Note', content: 'Hello' }, t);
     expect(summary.title).toBe('Create Note');
     expect(summary.summary).toContain('Test Note');
     expect(summary.isReadOnly).toBe(false);
+    const german = formatToolConfirmation(
+      'create_task',
+      { title: 'Lesen', priority: 'high' },
+      (await appI18n('system', 'de')).t,
+    );
+    expect(german).toMatchObject({ title: 'Aufgabe erstellen', details: 'Priorität: hoch · Fällig: heute' });
   });
 });

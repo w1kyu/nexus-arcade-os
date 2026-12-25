@@ -13,17 +13,18 @@
 /**
  * Tests connection to a provider adapter and diagnoses failure reasons.
  * @param {any} adapter
- * @param {object} [profile]
+ * @param {object} profile
  * @param {string} [profile.baseUrl]
  * @param {string} [profile.type]
  * @param {string} [profile.defaultModel]
+ * @param {(key: string, vars?: Record<string, unknown>) => string} t system messages
  * @returns {Promise<DiagnosticResult>}
  */
-export async function testProviderConnection(adapter, profile = {}) {
+export async function testProviderConnection(adapter, profile, t) {
   if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && navigator.onLine === false) {
     return {
       status: 'offline',
-      message: 'Browser is offline. Connect to the internet or local network.',
+      message: t('ai.test.offline'),
     };
   }
 
@@ -35,17 +36,17 @@ export async function testProviderConnection(adapter, profile = {}) {
     const latencyMs = Date.now() - startTime;
     const modelNames = models.map((/** @type {any} */ m) => m.name || m.id);
 
-    let details = `Found ${modelNames.length} model(s). Latency: ${latencyMs}ms.`;
+    let details = t('ai.test.found', { count: modelNames.length, ms: latencyMs });
     if (profile.defaultModel) {
       const hasDefault = modelNames.includes(profile.defaultModel);
       if (!hasDefault && modelNames.length > 0) {
-        details += ` Warning: Default model "${profile.defaultModel}" not found in server list.`;
+        details += ` ${t('ai.test.noDefault', { model: profile.defaultModel })}`;
       }
     }
 
     return {
       status: 'ok',
-      message: `Connection successful (${latencyMs}ms)`,
+      message: t('ai.test.ok', { ms: latencyMs }),
       latencyMs,
       models: modelNames,
       details,
@@ -59,7 +60,7 @@ export async function testProviderConnection(adapter, profile = {}) {
     if (msg.includes('401') || msg.includes('403') || msg.toLowerCase().includes('unauthorized')) {
       return {
         status: 'unauthorized',
-        message: 'Unauthorized (HTTP 401/403). Check your API key.',
+        message: t('ai.test.unauthorized'),
         latencyMs,
         details: msg,
       };
@@ -69,7 +70,7 @@ export async function testProviderConnection(adapter, profile = {}) {
     if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
       return {
         status: 'not_found',
-        message: 'Endpoint not found (HTTP 404). Check the Base URL.',
+        message: t('ai.test.notFound'),
         latencyMs,
         details: msg,
       };
@@ -88,33 +89,32 @@ export async function testProviderConnection(adapter, profile = {}) {
       if (isHttps && isRemoteHttp) {
         return {
           status: 'cors_blocked',
-          message: 'Mixed-Content Blocked: Browsers prevent HTTPS sites from calling HTTP servers on other machines.',
+          message: t('ai.test.mixed'),
           latencyMs,
-          details: 'Use HTTPS or localhost, or install Nexus locally to connect to remote HTTP endpoints.',
+          details: t('ai.test.mixedHelp'),
         };
       }
 
       if (profile.type === 'ollama') {
         return {
           status: 'cors_blocked',
-          message: 'Connection failed or blocked by CORS.',
+          message: t('ai.test.cors'),
           latencyMs,
-          details:
-            'Ensure Ollama is running and allows browser requests. Set OLLAMA_ORIGINS="*" before starting: `OLLAMA_ORIGINS="*" ollama serve`.',
+          details: t('ai.test.corsHelp'),
         };
       }
 
       return {
         status: 'unreachable',
-        message: 'Could not connect to server.',
+        message: t('ai.test.unreachable'),
         latencyMs,
-        details: `Ensure the server at ${baseUrl} is running and reachable, and that CORS allows requests from ${typeof window !== 'undefined' ? window.location.origin : 'this origin'}.`,
+        details: t('ai.test.unreachableHelp', { url: baseUrl, origin: globalThis.location?.origin ?? '' }),
       };
     }
 
     return {
       status: 'error',
-      message: 'Connection failed',
+      message: t('ai.test.failed'),
       latencyMs,
       details: msg,
     };

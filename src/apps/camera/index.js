@@ -1,6 +1,7 @@
 // @ts-check
 import { fileTimestamp } from '../../ui/dates.js';
 import { h, icon } from '../../ui/dom.js';
+import { recordedEnding } from '../../ui/media.js';
 import { baseName } from '../../ui/paths.js';
 import './styles.css';
 
@@ -67,7 +68,6 @@ export async function mount(container, ctx) {
   const deviceSelect = h('select', {
     'aria-label': ctx.i18n.t('controls.device'),
     class: 'nx-select',
-    style: 'background: rgba(15,23,42,0.8); color: white;',
   });
   deviceSelect.onchange = () => {
     const devId = /** @type {HTMLSelectElement} */ (deviceSelect).value;
@@ -79,12 +79,11 @@ export async function mount(container, ctx) {
     {
       'aria-label': ctx.i18n.t('controls.timer'),
       class: 'nx-select',
-      style: 'background: rgba(15,23,42,0.8); color: white;',
     },
-    h('option', { value: '0', text: 'Timer: Off' }),
-    h('option', { value: '3', text: 'Timer: 3s' }),
-    h('option', { value: '5', text: 'Timer: 5s' }),
-    h('option', { value: '10', text: 'Timer: 10s' }),
+    h('option', { value: '0', text: ctx.i18n.t('timer.off') }),
+    h('option', { value: '3', text: ctx.i18n.t('timer.s3') }),
+    h('option', { value: '5', text: ctx.i18n.t('timer.s5') }),
+    h('option', { value: '10', text: ctx.i18n.t('timer.s10') }),
   );
 
   const burstBtn = h(
@@ -92,14 +91,14 @@ export async function mount(container, ctx) {
     {
       class: 'nx-btn is-ghost',
       type: 'button',
-      title: 'Burst mode (3 shots)',
+      title: ctx.i18n.t('controls.burstTitle'),
       onclick: () => {
         isBurst = !isBurst;
         burstBtn.style.color = isBurst ? '#38bdf8' : '';
       },
     },
     icon('cards', { size: 18 }),
-    h('span', { text: 'Burst' }),
+    h('span', { text: ctx.i18n.t('controls.burst') }),
   );
 
   const filterSelect = h(
@@ -107,19 +106,18 @@ export async function mount(container, ctx) {
     {
       'aria-label': ctx.i18n.t('controls.filter'),
       class: 'nx-select',
-      style: 'background: rgba(15,23,42,0.8); color: white;',
       onchange: (e) => {
         activeFilter = /** @type {any} */ (/** @type {HTMLSelectElement} */ (e.target).value);
       },
     },
-    h('option', { value: 'normal', text: 'Filter: Normal' }),
-    h('option', { value: 'grayscale', text: 'Grayscale' }),
-    h('option', { value: 'sepia', text: 'Sepia' }),
-    h('option', { value: 'neon', text: 'Neon Edges' }),
-    h('option', { value: 'pixelate', text: 'Pixelate' }),
-    h('option', { value: 'mirror', text: 'Mirror' }),
-    h('option', { value: 'thermal', text: 'Thermal Heat' }),
-    h('option', { value: 'cyberpunk', text: 'Cyberpunk' }),
+    h('option', { value: 'normal', text: ctx.i18n.t('filters.normal') }),
+    h('option', { value: 'grayscale', text: ctx.i18n.t('filters.grayscale') }),
+    h('option', { value: 'sepia', text: ctx.i18n.t('filters.sepia') }),
+    h('option', { value: 'neon', text: ctx.i18n.t('filters.neon') }),
+    h('option', { value: 'pixelate', text: ctx.i18n.t('filters.pixelate') }),
+    h('option', { value: 'mirror', text: ctx.i18n.t('filters.mirror') }),
+    h('option', { value: 'thermal', text: ctx.i18n.t('filters.thermal') }),
+    h('option', { value: 'cyberpunk', text: ctx.i18n.t('filters.cyberpunk') }),
   );
 
   topbar.append(deviceSelect, h('div', { style: 'display: flex; gap: 8px;' }, timerSelect, burstBtn, filterSelect));
@@ -131,28 +129,28 @@ export async function mount(container, ctx) {
     class: 'nx-btn is-ghost',
     type: 'button',
     style: 'color: #818cf8;',
-    text: 'Photo',
+    text: ctx.i18n.t('modes.photo'),
     onclick: () => setMode('photo'),
   });
 
   const modeVideoBtn = h('button', {
     class: 'nx-btn is-ghost',
     type: 'button',
-    text: 'Video',
+    text: ctx.i18n.t('modes.video'),
     onclick: () => setMode('video'),
   });
 
   const modeQrBtn = h('button', {
     class: 'nx-btn is-ghost',
     type: 'button',
-    text: 'Scan QR',
+    text: ctx.i18n.t('modes.qr'),
     onclick: () => setMode('qr'),
   });
 
   const shutterBtn = h('button', {
     class: 'nx-camera-shutter',
     type: 'button',
-    title: 'Capture',
+    title: ctx.i18n.t('controls.capture'),
     onclick: () => handleShutterClick(),
   });
 
@@ -165,12 +163,18 @@ export async function mount(container, ctx) {
     modeVideoBtn.style.color = mode === 'video' ? '#818cf8' : '';
     modeQrBtn.style.color = mode === 'qr' ? '#818cf8' : '';
 
+    lastCode = '';
+    if (mode === 'qr' && !('BarcodeDetector' in window)) say('errors.noScanner');
+
     if (mode === 'video') {
       shutterBtn.classList.add('is-recording-mode');
     } else {
       shutterBtn.classList.remove('is-recording-mode');
     }
   }
+
+  /** Shows a message of the app. @param {string} key */
+  const say = (key) => ctx.notifications.show({ title: ctx.i18n.t('app.title'), body: ctx.i18n.t(key) });
 
   // Camera stream initialization
   /** Counts startCamera calls: only the newest request may keep its stream. */
@@ -183,13 +187,13 @@ export async function mount(container, ctx) {
 
   async function startCamera(deviceId = '') {
     const token = ++startToken;
+    stopVideoRecording();
     stopStream(currentStream);
     currentStream = null;
 
     try {
       const constraints = {
         video: deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' },
-        audio: true,
       };
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       // The permission prompt can outlive the window, and a newer request can overtake this
@@ -199,6 +203,16 @@ export async function mount(container, ctx) {
         return;
       }
       currentStream = stream;
+      const track = stream.getVideoTracks()[0];
+      // The camera was unplugged: what is recorded so far is saved, and the last picture goes away.
+      track.onended = () => {
+        if (stream !== currentStream) return;
+        stopVideoRecording();
+        stopStream(stream);
+        currentStream = video.srcObject = null;
+        canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+        say('errors.unavailable');
+      };
       video.srcObject = currentStream;
       await video.play();
       if (ctx.signal.aborted || token !== startToken) return;
@@ -207,11 +221,14 @@ export async function mount(container, ctx) {
       const devices = await navigator.mediaDevices.enumerateDevices();
       const videoDevices = devices.filter((d) => d.kind === 'videoinput');
       deviceSelect.replaceChildren(
-        ...videoDevices.map((d, i) => h('option', { value: d.deviceId, text: d.label || `Camera ${i + 1}` })),
+        ...videoDevices.map((d, i) =>
+          h('option', { value: d.deviceId, text: d.label || ctx.i18n.t('controls.deviceName', { n: i + 1 }) }),
+        ),
       );
+      deviceSelect.value = track.getSettings().deviceId ?? '';
     } catch (err) {
-      console.warn('Camera stream error:', err);
-      ctx.notifications.show({ title: 'Camera Error', body: 'Could not access camera device.' });
+      ctx.log.warn('Could not start the camera', err);
+      say(/** @type {any} */ (err)?.name === 'NotAllowedError' ? 'errors.denied' : 'errors.unavailable');
     }
   }
 
@@ -251,6 +268,19 @@ export async function mount(container, ctx) {
           data[i + 2] = Math.min(255, r * 0.272 + g * 0.534 + b * 0.131);
         }
         cctx.putImageData(imgData, 0, 0);
+      } else if (activeFilter === 'neon') {
+        // Bright lines where a pixel differs from its right and lower neighbours.
+        const data = cctx.getImageData(0, 0, w, h).data;
+        const edges = cctx.createImageData(w, h);
+        for (let i = 0; i < data.length; i += 4) {
+          const green = data[i + 1];
+          const edge = Math.abs(green - (data[i + 5] ?? green)) + Math.abs(green - (data[i + 4 * w + 1] ?? green));
+          edges.data[i] = edge;
+          edges.data[i + 1] = edge * 5;
+          edges.data[i + 2] = edge * 6;
+          edges.data[i + 3] = 255;
+        }
+        cctx.putImageData(edges, 0, 0);
       } else if (activeFilter === 'pixelate') {
         const size = 16;
         const subW = Math.max(1, Math.round(w / size));
@@ -316,9 +346,10 @@ export async function mount(container, ctx) {
   // Shutter action
   async function handleShutterClick() {
     if (mode === 'video') {
-      toggleVideoRecording();
+      await toggleVideoRecording();
       return;
     }
+    if (countdownSec > 0) return;
 
     const timerVal = parseInt(/** @type {HTMLSelectElement} */ (timerSelect).value, 10);
     if (timerVal > 0) {
@@ -347,7 +378,7 @@ export async function mount(container, ctx) {
     const free = await ctx.fs.uniquePath(`${ctx.fs.home}/${path}`);
     try {
       await ctx.fs.writeFile(free, blob, { createParents: true });
-      ctx.notifications.show({ title, body: `Saved to ${free}` });
+      ctx.notifications.show({ title, body: ctx.i18n.t('messages.savedTo', { path: free }) });
     } catch (err) {
       ctx.log.warn('Could not save the capture', err);
       ctx.notifications.show({ title: ctx.i18n.t('dialog.saveFailed', { name: baseName(free) }) });
@@ -355,9 +386,10 @@ export async function mount(container, ctx) {
   }
 
   async function capturePhoto() {
-    // Without a camera picture there is nothing to save.
-    if (!video.videoWidth) {
-      ctx.notifications.show({ title: 'Camera Error', body: 'Could not access camera device.' });
+    // Without a camera picture there is nothing to save: try to start the camera again.
+    if (!currentStream || !video.videoWidth) {
+      await startCamera();
+      if (currentStream && !video.videoWidth) say('errors.unavailable');
       return;
     }
     const numShots = isBurst ? 3 : 1;
@@ -371,7 +403,8 @@ export async function mount(container, ctx) {
 
       snapCanvas.toBlob(
         (blob) => {
-          if (blob) void saveCapture(blob, `Pictures/Photo_${fileTimestamp()}_${s + 1}.jpg`, 'Photo Captured');
+          if (blob)
+            void saveCapture(blob, `Pictures/Photo_${fileTimestamp()}_${s + 1}.jpg`, ctx.i18n.t('messages.photo'));
         },
         'image/jpeg',
         0.95,
@@ -384,28 +417,54 @@ export async function mount(container, ctx) {
   }
 
   // Video recording
-  function toggleVideoRecording() {
-    if (!currentStream) return;
-    if (isRecording && videoRecorder) {
-      videoRecorder.stop();
+  function stopVideoRecording() {
+    if (isRecording) videoRecorder?.stop();
+  }
+
+  /** True while the microphone prompt is open, so a second click does not start twice. */
+  let askingMic = false;
+
+  async function toggleVideoRecording() {
+    if (askingMic) return;
+    if (isRecording) {
+      stopVideoRecording();
     } else {
+      const camera = currentStream;
+      if (!camera) return startCamera();
+      askingMic = true;
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+      askingMic = false;
+      if (ctx.signal.aborted || camera !== currentStream) return stopStream(mic);
+      if (!mic) say('errors.noSound');
+
+      // The preview canvas has the filter, but it stands still in a hidden tab: only used with a filter.
+      const picture = activeFilter === 'normal' ? camera : canvas.captureStream(30);
       recordedChunks = [];
-      videoRecorder = new MediaRecorder(currentStream);
+      videoRecorder = new MediaRecorder(
+        new MediaStream([...picture.getVideoTracks(), ...(mic?.getAudioTracks() ?? [])]),
+      );
       videoRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) recordedChunks.push(e.data);
       };
-      // Also runs when the stream ends by itself, for example after a change of the camera.
       videoRecorder.onstop = async () => {
         isRecording = false;
+        filterSelect.disabled = false;
+        stopStream(mic);
+        if (picture !== camera) stopStream(picture);
         shutterBtn.classList.remove('is-recording');
-        const blob = new Blob(recordedChunks, { type: 'video/webm' });
-        await saveCapture(blob, `Videos/VideoClip_${fileTimestamp()}.webm`, 'Video Clip Saved');
+        const type = recordedChunks[0]?.type || 'video/webm';
+        const path = `Videos/VideoClip_${fileTimestamp()}${recordedEnding(type)}`;
+        await saveCapture(new Blob(recordedChunks, { type }), path, ctx.i18n.t('messages.video'));
       };
       videoRecorder.start();
       isRecording = true;
+      filterSelect.disabled = true;
       shutterBtn.classList.add('is-recording');
     }
   }
+
+  /** The code shown last, so that a code in view is shown once. */
+  let lastCode = '';
 
   // QR / Barcode detection loop
   async function checkQrCode() {
@@ -415,7 +474,9 @@ export async function mount(container, ctx) {
         const barcodes = await detector.detect(canvas);
         if (barcodes.length > 0) {
           const raw = barcodes[0].rawValue;
-          ctx.notifications.show({ title: 'QR Code Detected', body: raw });
+          if (raw === lastCode) return;
+          lastCode = raw;
+          ctx.notifications.show({ title: ctx.i18n.t('messages.qr'), body: raw });
         }
       } catch {
         /* ignore */
@@ -428,6 +489,9 @@ export async function mount(container, ctx) {
   startCamera();
   renderFrame();
 
+  // Also for the reload of an update: the browser asks before the video is lost.
+  addEventListener('beforeunload', (event) => isRecording && event.preventDefault(), { signal: ctx.signal });
+
   container.append(root);
   captureActive = capturePhoto;
 
@@ -435,6 +499,7 @@ export async function mount(container, ctx) {
     unmount() {
       if (captureActive === capturePhoto) captureActive = null;
       startToken++;
+      stopVideoRecording();
       stopStream(currentStream);
       currentStream = null;
       if (animId) cancelAnimationFrame(animId);

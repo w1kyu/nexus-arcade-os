@@ -26,9 +26,6 @@ const MAX_SNAPSHOTS = 25;
  */
 export async function takeSnapshot(storage, projectPath, files) {
   const key = `code_history_${encodeURIComponent(projectPath)}`;
-  /** @type {ProjectSnapshot[]} */
-  const history = (await storage.kv.get(key)) || [];
-
   const snapshot = {
     id: `snap_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     timestamp: Date.now(),
@@ -36,12 +33,9 @@ export async function takeSnapshot(storage, projectPath, files) {
     files: files.map((f) => ({ path: f.path, content: f.content })),
   };
 
-  history.unshift(snapshot);
-  if (history.length > MAX_SNAPSHOTS) {
-    history.length = MAX_SNAPSHOTS;
-  }
-
-  await storage.kv.set(key, history);
+  await storage.kv.update(key, (/** @type {ProjectSnapshot[] | undefined} */ history) =>
+    [snapshot, ...(history ?? [])].slice(0, MAX_SNAPSHOTS),
+  );
   return snapshot;
 }
 

@@ -13,6 +13,7 @@
   "tagsPlaceholder": "Kommagetrennte Tags (z.B. Uni, Sport, Gedanken)",
   "photos": "Fotos",
   "addPhoto": "Foto anhängen",
+  "noContent": "Kein Text",
   "wordCount": "{count} Wörter",
   "onThisDay": "An diesem Tag",
   "noOnThisDay": "Keine Einträge aus früheren Jahren an diesem Tag.",
@@ -37,6 +38,7 @@
   "passwordsDoNotMatch": "Passwörter stimmen nicht überein.",
   "save": "Speichern",
   "cancel": "Abbrechen",
+  "close": "Schließen",
   "delete": "Löschen",
   "confirmDelete": "Möchtest du diesen Tagebucheintrag wirklich löschen?",
   "noEntriesYet": "Noch keine Tagebucheinträge vorhanden. Beginne mit deinem ersten Eintrag!",
@@ -50,5 +52,17 @@
   "encryptFailed": "Einige Einträge sind noch nicht verschlüsselt",
   "encryptFailedBody": "Es ist nichts verloren. Das Tagebuch versucht es beim nächsten Entsperren erneut.",
   "encrypting": "Deine Einträge werden verschlüsselt …",
-  "unlocking": "Deine Einträge werden entschlüsselt …"
+  "unlocking": "Deine Einträge werden entschlüsselt …",
+  "cli": {
+    "noneToday": "Heute ({date}) gibt es noch keinen Eintrag. Nutze 'journal mood <1-5>' oder öffne das Tagebuch.",
+    "title": "Titel: {title}",
+    "encrypted": "[Verschlüsselt]",
+    "entries": "--- Tagebucheinträge ({count}) ---",
+    "mood": "Stimmung für heute gespeichert: {emoji} {mood}",
+    "nonePast": "Keine Einträge aus früheren Jahren an diesem Tag.",
+    "onThisDay": "--- An diesem Tag ({count} Einträge) ---"
+  },
+  "untitled": "Ohne Titel",
+  "moodTimeline": "Stimmung der letzten 30 Tage",
+  "noEntry": "Kein Eintrag"
 }

@@ -6,6 +6,7 @@ import {
   getBoardBounds,
   getElementAnchors,
   getElementBounds,
+  getStickyLines,
   hitTestElement,
   parseBoard,
   serializeBoard,
@@ -71,6 +72,15 @@ describe('Nexus Whiteboard Model', () => {
       expect(bounds.height).toBe(80);
     });
 
+    it('computes bounds for text from what is written', () => {
+      const text = (/** @type {string} */ value) =>
+        getElementBounds({ id: 't', type: 'text', x: 10, y: 20, fontSize: 20, text: value });
+      expect(text('A sentence that is much longer than a small box').width).toBeGreaterThan(400);
+      expect(text('Hi').width).toBeLessThan(40);
+      expect(text('1\n2\n3\n4\n5\n6').maxY).toBeGreaterThan(20 + 6 * 20);
+      expect(text('漢字漢字').width).toBe(80);
+    });
+
     it('computes bounds for pen strokes', () => {
       const stroke = {
         id: 'p1',
@@ -111,6 +121,14 @@ describe('Nexus Whiteboard Model', () => {
       expect(anchors.left).toEqual({ x: 100, y: 150 });
       expect(anchors.right).toEqual({ x: 300, y: 150 });
     });
+  });
+
+  it('breaks the lines of a sticky note between words', () => {
+    const lines = (/** @type {string} */ text, width = 94) =>
+      getStickyLines({ id: 's', type: 'sticky', x: 0, y: 0, width, text });
+    expect(lines('buy milk and bread\n\n• eggs')).toEqual(['buy milk', 'and bread', '', '• eggs']);
+    expect(lines('abcdefghijklmnop')).toEqual(['abcdefghij', 'klmnop']);
+    expect(lines('')).toEqual(['']);
   });
 
   describe('Hit Testing', () => {
@@ -183,5 +201,18 @@ describe('Nexus Whiteboard Model', () => {
       const stickies = kanban.elements.filter((e) => e.type === 'sticky');
       expect(stickies.length).toBeGreaterThan(0);
     });
+  });
+
+  it('exports the highlighter and arrows to SVG as the board shows them', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 9, y: 9 },
+    ];
+    const svg = exportToSvg([
+      { id: 'h', type: 'highlighter', x: 0, y: 0, stroke: '#16a34a', points },
+      { id: 'a', type: 'arrow', x: 0, y: 0, x2: 100, y2: 0, stroke: '#dc2626' },
+    ]);
+    expect(svg).toMatch(/<path [^>]*opacity="0.35"/);
+    expect(svg).toMatch(/<polygon points="100,0 [^"]*" fill="#dc2626"/);
   });
 });

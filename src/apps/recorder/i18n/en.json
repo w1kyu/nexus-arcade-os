@@ -4,9 +4,30 @@
     "description": "Record audio, mark moments and trim your recordings"
   },
   "recorder": {
-    "recordings": "Saved Recordings"
+    "recordings": "Saved Recordings",
+    "record": "Record",
+    "pause": "Pause",
+    "stop": "Stop",
+    "addBookmark": "Add Bookmark",
+    "bookmark": "Bookmark",
+    "trim": "Trim Selection",
+    "download": "Download WAV",
+    "empty": "No recordings yet. Press Record to start.",
+    "trimStart": "Trim start time (seconds):",
+    "trimEnd": "Trim end time (seconds, max {max}):"
   },
   "dialog": {
+    "openFailed": "“{name}” cannot be opened. The file is damaged or has another format.",
+    "trimInvalid": "The end must be after the start.",
     "saveFailed": "“{name}” could not be saved."
+  },
+  "messages": {
+    "micError": "Microphone Error",
+    "noMic": "Could not access microphone.",
+    "bookmark": "Bookmark Added",
+    "bookmarkAt": "Marker at {time}",
+    "saved": "Recording Saved",
+    "recovered": "Interrupted Recording Recovered",
+    "savedTo": "Saved to {path}"
   }
 }

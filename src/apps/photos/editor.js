@@ -118,6 +118,49 @@ export function resizeCanvas(canvas, targetW, targetH) {
 }
 
 /**
+ * Does what the CSS filters `brightness() contrast() saturate()` do.
+ * @param {Uint8ClampedArray} data  RGBA, changed in place
+ * @param {number} b @param {number} c @param {number} s  1 = no change
+ */
+function adjustColors(data, b, c, s) {
+  const level = new Uint8ClampedArray(256).map((_, v) => (Math.min(255, v * b) - 127.5) * c + 127.5);
+  for (let i = 0; i < data.length; i += 4) {
+    const [red, green, blue] = [level[data[i]], level[data[i + 1]], level[data[i + 2]]];
+    const grey = (0.213 * red + 0.715 * green + 0.072 * blue) * (1 - s);
+    data[i] = grey + red * s;
+    data[i + 1] = grey + green * s;
+    data[i + 2] = grey + blue * s;
+  }
+}
+
+/**
+ * Close to the CSS filter `blur()`, also at the edges: a smaller picture needs only a small blur.
+ * @param {HTMLCanvasElement} canvas @param {number} sigma  in pixels, at least 1
+ */
+function blurCanvas(canvas, sigma) {
+  const scale = Math.max(1, sigma / 1.12);
+  let small = resizeCanvas(canvas, canvas.width / scale, canvas.height / scale);
+  for (const [x, y] of [
+    [1, 0],
+    [0, 1],
+    [1, 0],
+    [0, 1],
+  ]) {
+    const next = document.createElement('canvas');
+    next.width = small.width;
+    next.height = small.height;
+    const ctx = /** @type {CanvasRenderingContext2D} */ (next.getContext('2d'));
+    ctx.globalCompositeOperation = 'lighter';
+    for (const side of [-1, 0, 1]) {
+      ctx.globalAlpha = side ? 0.25 : 0.5;
+      ctx.drawImage(small, side * x, side * y);
+    }
+    small = next;
+  }
+  return resizeCanvas(small, canvas.width, canvas.height);
+}
+
+/**
  * Applies color adjustments and vignette to canvas.
  * @param {HTMLCanvasElement} sourceCanvas
  * @param {Adjustments} adj
@@ -136,9 +179,24 @@ export function applyAdjustments(sourceCanvas, adj) {
   const s = 1 + adj.saturation / 100;
   const blurPx = Math.max(0, adj.blur);
 
-  ctx.filter = `brightness(${b}) contrast(${c}) saturate(${s}) blur(${blurPx}px)`;
-  ctx.drawImage(sourceCanvas, 0, 0);
-  ctx.filter = 'none';
+  if ('filter' in ctx) {
+    ctx.filter = `brightness(${b}) contrast(${c}) saturate(${s}) blur(${blurPx}px)`;
+    ctx.drawImage(sourceCanvas, 0, 0);
+    ctx.filter = 'none';
+  } else {
+    // Safari has no filters on a canvas.
+    ctx.drawImage(sourceCanvas, 0, 0);
+    if (b !== 1 || c !== 1 || s !== 1) {
+      const image = ctx.getImageData(0, 0, dest.width, dest.height);
+      adjustColors(image.data, b, c, s);
+      ctx.putImageData(image, 0, 0);
+    }
+    if (blurPx) {
+      const blurred = blurCanvas(dest, blurPx);
+      ctx.clearRect(0, 0, dest.width, dest.height);
+      ctx.drawImage(blurred, 0, 0);
+    }
+  }
 
   // Warmth (color temperature: red vs blue shift)
   if (adj.warmth !== 0) {
@@ -211,7 +269,7 @@ export function drawArrow(canvas, fromX, fromY, toX, toY, color = '#f43f5e', wid
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const headlen = 16;
+  const headlen = 4 * width;
   const dx = toX - fromX;
   const dy = toY - fromY;
   const angle = Math.atan2(dy, dx);
@@ -268,10 +326,11 @@ export function drawTextAnnotation(canvas, text, x, y, color = '#facc15', fontSi
  * @returns {Promise<Blob>}
  */
 export async function exportPhoto(canvas, mimeType = 'image/jpeg', quality = 0.92, stripExifData = false) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     canvas.toBlob(
       async (blob) => {
-        if (!blob) return;
+        // A browser that cannot write the format gives PNG.
+        if (blob?.type !== mimeType) return reject(new Error(`The browser cannot write ${mimeType}`));
         if (stripExifData && mimeType === 'image/jpeg') {
           const buffer = await blob.arrayBuffer();
           const cleanBuf = stripExif(buffer);

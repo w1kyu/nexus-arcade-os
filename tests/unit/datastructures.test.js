@@ -182,4 +182,21 @@ describe('Data Structures Models', () => {
     exhaust(arr.delete('abc'));
     expect(arr.size).toBe(1);
   });
+
+  const lastStep = (/** @type {Generator<any>} */ run) => [...run].at(-1).message;
+
+  it('does not say "inserted" or "deleted" when the tree stays as it is', () => {
+    const tree = new TreeModel(false);
+    expect(lastStep(tree.insert(5))).toBe('steps.inserted');
+    expect(lastStep(tree.insert(5))).toBe('steps.exists');
+    expect(lastStep(tree.delete(9))).toBe('steps.notFoundToDelete');
+    expect(lastStep(tree.delete(5))).toBe('steps.deletedTree');
+  });
+
+  it('shows the rotation after a delete', () => {
+    const tree = new TreeModel(true);
+    for (const val of [20, 10, 30, 25]) Array.from(tree.insert(val));
+    expect([...tree.delete(10)].map((step) => step.message)).toContain('steps.rotateRL');
+    expect(tree.root?.val).toBe(25);
+  });
 });

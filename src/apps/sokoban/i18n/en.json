@@ -27,6 +27,7 @@
     "target": "Goal",
     "box": "Box",
     "player": "Player",
+    "cell": "Row {row}, column {column}: {content}",
     "solvable": "Solvable solution found!",
     "unsolvable": "No solution found or exceeds search limit",
     "incomplete": "A level needs a player, a box, and a goal for every box"

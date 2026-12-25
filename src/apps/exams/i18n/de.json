@@ -36,5 +36,22 @@
   "noExamsYet": "Noch keine Prüfungen eingetragen. Füge deine erste Prüfung hinzu!",
   "namePlaceholder": "z. B. Theoretische Informatik",
   "roomPlaceholder": "z. B. H1",
-  "topicsPlaceholder": "Ein Thema pro Zeile"
+  "topicsPlaceholder": "Ein Thema pro Zeile",
+  "cli": {
+    "title": "--- Prüfungs-Countdown ({count} anstehend) ---",
+    "notFound": "Keine Prüfung passt zu „{query}“",
+    "plan": "--- Lernplan für {name} ---",
+    "today": "HEUTE!",
+    "inDays": {
+      "one": "in {count} Tag",
+      "other": "in {count} Tagen"
+    },
+    "daysAgo": {
+      "one": "vor {count} Tag",
+      "other": "vor {count} Tagen"
+    },
+    "noRoom": "offen",
+    "line": "• {name} ({type}): {when}, {time} Uhr, Raum: {room} [Vorbereitung: {score} % – {status}]"
+  },
+  "recordGone": "Nicht gespeichert: Diese Prüfung wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

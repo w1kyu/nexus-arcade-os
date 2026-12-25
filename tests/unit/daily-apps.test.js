@@ -14,7 +14,7 @@ let ctx;
 beforeEach(async () => {
   stubBrowserGaps();
   ({ system } = await bootAllApps({ onMount: (_m, result, args) => (([host, ctx] = args), result) }));
-}, 20000);
+});
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 200)); // apps reload 150 ms after a change
   vi.unstubAllGlobals();
@@ -278,7 +278,7 @@ describe('Calendar', () => {
 
       type('by command');
       await system.lifecycle.launch('nexus.calendar', { createNew: true });
-      await vi.waitFor(() => expect(title().value).toBe('New Event'));
+      await vi.waitFor(() => expect(title().value).toBe('New event'));
       expect(await stored('one')).toMatchObject({ title: 'by command' });
 
       type('by window');
@@ -332,6 +332,7 @@ describe('Calendar', () => {
       await vi.waitFor(() => expect(day('2026-05-06')).toBeTruthy());
       day('2026-05-06').click();
       type('lecture');
+      const schedule = vi.spyOn(ctx.scheduler, 'schedule');
       const pointer = (kind, clientY) => new MouseEvent(kind, { bubbles: true, button: 0, clientY });
       const moved = day('2026-05-07');
       moved.dispatchEvent(pointer('pointerdown', 0));
@@ -345,7 +346,8 @@ describe('Calendar', () => {
         }),
       );
       // Both changes set the reminders: once each, with the new title.
-      await new Promise((r) => setTimeout(r, 300));
+      await vi.waitFor(() => expect(schedule).toHaveBeenCalledTimes(6));
+      await Promise.all(schedule.mock.results.map((call) => call.value));
       const jobs = (await ctx.scheduler.list()).filter((job) => job.args.args.selectEventId === 'series');
       expect(jobs.map((job) => job.title)).toEqual(['lecture', 'lecture', 'lecture']);
     });
@@ -648,7 +650,7 @@ describe('Tasks', () => {
     expect(button('Delete column', column('todo'))).toBeUndefined();
     button('Delete column', column('review')).click();
     await vi.waitFor(() => expect(column('todo').textContent).toContain('Book the hall'));
-    expect((await project()).columns.map((c) => c.id)).toEqual(['todo', 'doing', 'done']);
+    await vi.waitFor(async () => expect((await project()).columns.map((c) => c.id)).toEqual(['todo', 'doing', 'done']));
     expect(await ctx.storage.collection('tasks').get('own')).toMatchObject({ sectionId: '', status: 'todo' });
   });
 

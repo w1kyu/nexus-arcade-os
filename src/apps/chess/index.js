@@ -1,5 +1,12 @@
 // @ts-check
-import { createGameShell, gsButton, gsSelect, gsToggleGroup, readLobbyArgs } from '../../games/engine/index.js';
+import {
+  GridCursor,
+  createGameShell,
+  gsButton,
+  gsSelect,
+  gsToggleGroup,
+  readLobbyArgs,
+} from '../../games/engine/index.js';
 import { formatLocalDate } from '../../ui/dates.js';
 import { h } from '../../ui/dom.js';
 import {
@@ -131,6 +138,7 @@ export async function mount(container, ctx, args) {
       mode = /** @type {any} */ (v);
       diffSelect.hidden = mode !== 'ai';
       puzzleSelect.hidden = mode !== 'puzzle';
+      btnImport.hidden = mode === 'puzzle'; // a game cannot replace a puzzle
       newGame();
     },
     'chess-mode',
@@ -191,6 +199,22 @@ export async function mount(container, ctx, args) {
     boardEl.append(btn);
   }
 
+  const padOfTurn = () => (mode === 'local' ? lobby.gamepads[game.pos.turn === WHITE ? 0 : 1] : null);
+  const cursor = new GridCursor(root, {
+    size: () => ({ cols: 8, rows: 8 }),
+    enabled: () => !thinking && !shell.paused && !root.querySelector('.nx-game-modal-overlay'),
+    gamepad: padOfTurn,
+    onMove: renderBoard,
+    onSelect: (x, y) => onSquareClick(getSquareByIndex(y * 8 + x)),
+    onCancel: () => {
+      selectedSq = -1;
+      legalTargets = [];
+      renderBoard();
+    },
+  });
+  cursor.set(4, 6);
+  shell.onDispose(() => cursor.dispose());
+
   function getSquareByIndex(index) {
     const r = Math.floor(index / 8);
     const f = index % 8;
@@ -247,6 +271,7 @@ export async function mount(container, ctx, args) {
     renderBoard();
     updateStatus();
     updateHistory();
+    askAi(); // the computer began this game: it plays its first move again
   }
 
   function currentPosition() {
@@ -271,6 +296,7 @@ export async function mount(container, ctx, args) {
       btn.removeAttribute('draggable');
 
       if (sq === selectedSq) btn.classList.add('selected');
+      if (cursor.active && i === cursor.y * 8 + cursor.x) btn.classList.add('cursor');
       if (lastMove && (sq === lastMove.from || sq === lastMove.to)) btn.classList.add('last-move');
       if (sq === inCheckSq) btn.classList.add('in-check');
 
@@ -370,6 +396,7 @@ export async function mount(container, ctx, args) {
     const buttons = pieces.map((type) => {
       const btn = h('button', { type: 'button', class: 'nx-chess-promo-piece' }, PIECE_SYMBOLS[color][type]);
       btn.addEventListener('click', () => {
+        pick.dispose();
         close();
         onSelect(type);
       });
@@ -377,7 +404,15 @@ export async function mount(container, ctx, args) {
     });
 
     const body = [h('div', { class: 'nx-chess-promo-dialog' }, ...buttons)];
-    const { close } = shell.dialog(t('promotion.title'), body, []);
+    const { overlay, close } = shell.dialog(t('promotion.title'), body, []);
+    const pick = new GridCursor(overlay, {
+      size: () => ({ cols: buttons.length, rows: 1 }),
+      enabled: () => overlay.isConnected,
+      gamepad: padOfTurn,
+      onMove: (x) => buttons[x].focus(),
+      onSelect: (x) => buttons[x].click(),
+    });
+    shell.onDispose(() => pick.dispose());
   }
 
   function applyMove(move) {
@@ -523,49 +558,34 @@ export async function mount(container, ctx, args) {
 
   function updateHistory() {
     historyList.innerHTML = '';
-    const moves = game.moves;
-    for (let i = 0; i < moves.length; i += 2) {
-      const moveNum = Math.floor(i / 2) + 1;
-      const row = h('div', { class: 'nx-chess-move-row' });
-      row.append(h('span', { class: 'nx-chess-move-num' }, `${moveNum}.`));
-
-      const btnW = h(
-        'button',
-        {
-          type: 'button',
-          class: 'nx-chess-move',
-          'aria-pressed': String(viewPly === i + 1),
-          onclick: () => {
-            viewPly = i + 1;
-            renderBoard();
-            updateStatus();
-            updateHistory();
-          },
-        },
-        moves[i].san,
-      );
-      row.append(btnW);
-
-      if (i + 1 < moves.length) {
-        const btnB = h(
+    /** @type {HTMLElement | undefined} */
+    let row;
+    game.moves.forEach(({ san }, i) => {
+      const ply = game.startPly + i;
+      if (!row || ply % 2 === 0) {
+        row = h('div', { class: 'nx-chess-move-row' });
+        row.append(h('span', { class: 'nx-chess-move-num' }, `${Math.floor(ply / 2) + 1}.`));
+        if (ply % 2) row.append('…'); // Black begins
+        historyList.append(row);
+      }
+      row.append(
+        h(
           'button',
           {
             type: 'button',
             class: 'nx-chess-move',
-            'aria-pressed': String(viewPly === i + 2),
+            'aria-pressed': String(viewPly === i + 1),
             onclick: () => {
-              viewPly = i + 2;
+              viewPly = i + 1;
               renderBoard();
               updateStatus();
               updateHistory();
             },
           },
-          moves[i + 1].san,
-        );
-        row.append(btnB);
-      }
-      historyList.append(row);
-    }
+          san,
+        ),
+      );
+    });
     historyList.scrollTop = historyList.scrollHeight;
   }
 
@@ -574,10 +594,11 @@ export async function mount(container, ctx, args) {
     if (game.startFen !== START_FEN) pgn += `[SetUp "1"]\n[FEN "${game.startFen}"]\n`;
     pgn += '\n';
 
-    for (let i = 0; i < game.moves.length; i++) {
-      if (i % 2 === 0) pgn += `${Math.floor(i / 2) + 1}. `;
-      pgn += `${game.moves[i].san} `;
-    }
+    game.moves.forEach(({ san }, i) => {
+      const ply = game.startPly + i;
+      if (ply % 2 === 0 || i === 0) pgn += `${Math.floor(ply / 2) + 1}${ply % 2 ? '...' : '.'} `;
+      pgn += `${san} `;
+    });
 
     const textarea = h('textarea', { readonly: true }, pgn.trim());
     shell.dialog(
@@ -609,14 +630,23 @@ export async function mount(container, ctx, args) {
           onClick: () => {
             const raw = textarea.value.trim();
             if (!raw) return;
+            /** @type {Game} */
+            let newG;
+            try {
+              // Only the tags before the moves count: a comment can quote a position too.
+              const tags = raw.match(/^(?:\s*\[\s*\w+\s+"(?:\\.|[^"\\])*"\s*\])*/)?.[0] ?? '';
+              newG = new Game(tags.match(/\[\s*FEN\s+"([^"]*)"/i)?.[1]);
+            } catch {
+              shell.toast(t('pgn.invalidFen'));
+              return false;
+            }
             try {
               const clean = raw
                 .replace(/\[.*?\]/gs, '')
                 .replace(/\{.*?\}/gs, '')
-                .replace(/\d+\./g, '')
+                .replace(/\d+\.+|\$\d+/g, '')
                 .trim();
               const tokens = clean.split(/\s+/).filter(Boolean);
-              const newG = new Game();
               for (const tk of tokens) {
                 if (tk === '*' || tk === '1-0' || tk === '0-1' || tk === '1/2-1/2') break;
                 if (!newG.playText(tk)) throw new Error(t('pgn.invalid'));

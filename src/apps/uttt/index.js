@@ -1,5 +1,13 @@
 // @ts-check
-import { createGameShell, gsButton, gsSelect, gsToggleGroup, readLobbyArgs } from '../../games/engine/index.js';
+import {
+  GridCursor,
+  createGameShell,
+  gsButton,
+  gsPauseButton,
+  gsSelect,
+  gsToggleGroup,
+  readLobbyArgs,
+} from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { EMPTY, PLAYER_O, PLAYER_X, TIE, chooseAIMove, createUTTTState, makeMove, undoMove } from './logic.js';
 import './styles.css';
@@ -79,7 +87,7 @@ export async function mount(container, ctx, args) {
         { moves: true },
       ),
     ),
-    gsButton('⏸', () => shell.pause(), { 'aria-label': shell.labels().pause }),
+    gsPauseButton(shell),
   );
 
   // Macro Grid of 9 Sub-Boards
@@ -266,8 +274,29 @@ export async function mount(container, ctx, args) {
     onRestart: newGame,
   });
 
+  const cellAt = (/** @type {number} */ x, /** @type {number} */ y) => ({
+    b: Math.floor(y / 3) * 3 + Math.floor(x / 3),
+    c: (y % 3) * 3 + (x % 3),
+  });
+  const cursor = new GridCursor(root, {
+    size: () => ({ cols: 9, rows: 9 }),
+    enabled: () =>
+      state.winner === EMPTY && !thinking && !shell.paused && !root.querySelector('.nx-game-modal-overlay'),
+    gamepad: () => (mode === 'local' ? lobby.gamepads[state.turn === PLAYER_X ? 0 : 1] : null),
+    onMove: (x, y) => {
+      const { b, c } = cellAt(x, y);
+      for (const btn of cellButtons.flat()) btn.classList.toggle('cursor', btn === cellButtons[b][c]);
+    },
+    onSelect: (x, y) => {
+      const { b, c } = cellAt(x, y);
+      onCellClick(b, c);
+    },
+  });
+  cursor.set(4, 4);
+
   shell.onDispose(() => {
     clearTimeout(aiTimer);
+    cursor.dispose();
   });
 
   newGame();

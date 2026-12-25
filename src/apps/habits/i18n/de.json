@@ -38,5 +38,18 @@
   "openApp": "Gewohnheiten öffnen",
   "noActivity": "Keine Aktivität",
   "unitPlaceholder": "z. B. min, Gläser, Seiten",
-  "reminderBody": "Zeit für deine Gewohnheit"
+  "reminderBody": "Zeit für deine Gewohnheit",
+  "cli": {
+    "title": "--- Gewohnheiten ({count}) ---",
+    "done": "[ERLEDIGT]",
+    "rest": "[PAUSE]",
+    "todo": "[OFFEN]",
+    "line": "• {status} {name} — Serie: {streak} d ({rate} %)",
+    "notFound": "Keine Gewohnheit passt zu „{query}“",
+    "checked": {
+      "one": "„{name}“ ist erledigt! Aktuelle Serie: {count} Tag 🔥",
+      "other": "„{name}“ ist erledigt! Aktuelle Serie: {count} Tage 🔥"
+    }
+  },
+  "recordGone": "Nicht gespeichert: Diese Gewohnheit wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

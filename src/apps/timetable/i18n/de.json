@@ -4,6 +4,11 @@
   "now": "Jetzt",
   "next": "Als Nächstes",
   "inMinutes": "in {min} Min.",
+  "inHours": "in {hours} Std. {min} Min.",
+  "inDays": {
+    "one": "in {count} Tag {hours} Std.",
+    "other": "in {count} Tagen {hours} Std."
+  },
   "noCurrentCourse": "Gerade keine Vorlesung",
   "noUpcomingCourse": "Keine anstehenden Termine",
   "semesters": "Semester",
@@ -82,5 +87,13 @@
     "rose": "Rosa",
     "blue": "Blau",
     "orange": "Orange"
-  }
+  },
+  "cli": {
+    "none": "Jetzt läuft kein Kurs, und heute kommt keiner mehr.",
+    "noneToday": "Heute keine Kurse!",
+    "now": "Jetzt: {name} ({startTime}-{endTime}), Raum: {room}",
+    "next": "Danach: {name} ({startTime}-{endTime}), Raum: {room} [{until}]",
+    "noRoom": "offen"
+  },
+  "recordGone": "Nicht gespeichert: Dieser Eintrag wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

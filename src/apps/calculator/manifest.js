@@ -4,8 +4,8 @@ export default {
   id: 'nexus.calculator',
   name: { en: 'Calculator', de: 'Rechner' },
   description: {
-    en: 'Calculate, plot graphs and work with bits, matrices and statistics',
-    de: 'Rechnen, Graphen zeichnen und mit Bits, Matrizen und Statistik arbeiten',
+    en: 'Calculate, plot graphs and work with bits, equations and statistics',
+    de: 'Rechnen, Graphen zeichnen und mit Bits, Gleichungen und Statistik arbeiten',
   },
   version: '1.0.0',
   icon: 'cpu',

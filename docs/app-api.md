@@ -113,7 +113,9 @@ export async function mount(container, ctx, args) {
     onLaunch(args) {
       /* For singleInstance: true apps launched again with other arguments while open */
     },
-    saveState: () => ({ openId }), // Restored as args.restoredState on reload
+    // Restored as args.restoredState on reload. It is null when the page reloaded before a state was saved or the app
+    // restarts after a crash, and undefined on a new launch: act on arguments such as "new note" only then.
+    saveState: () => ({ openId }),
     unmount() {
       container.replaceChildren();
     },
@@ -130,7 +132,7 @@ export async function mount(container, ctx, args) {
 
 ## 4. `ctx` Capabilities Summary
 
-- **`ctx.storage`**: `ctx.storage.kv` (key-value store) and `ctx.storage.collection(name)` (`get`, `all`, `query`, `count`, `put`, `create`, `update`, `delete`, `clear`, `onChange`).
+- **`ctx.storage`**: `ctx.storage.kv` (key-value store; `update(key, change)` changes a value without losing what another tab writes) and `ctx.storage.collection(name)` (`get`, `all`, `query`, `count`, `put`, `create`, `update(id, patch)` (`patch` may be a function of the stored item), `delete`, `clear`, `onChange`).
 - **`ctx.fs`**: Full profile VFS (`readText`, `readFile`, `writeFile`, `mkdir`, `list`, `stat`, `trash`, `rename`, `move`, `copy`, `watch`, `importFiles`, `download`, `downloadBlob`, `zipFolder`, `recent`).
 - **`ctx.settings`**: `get(key)`, `set(key, val)`, `reset(key?)`, `onChange(key, fn)`, `system(key)`.
 - **`ctx.window`**: `setTitle`, `setBadge`, `setProgress`, `minimize`, `maximize`, `restore`, `close`, `focus`, `resize`, `setFullscreen`, `onResize`, `stateChanged()`, `setMenu(menus)`.
@@ -138,7 +140,7 @@ export async function mount(container, ctx, args) {
 - **`ctx.dialog`**: `alert`, `confirm`, `prompt`, `openFile`, `saveFile`, `openFolder`, `pickColor`.
 - **`ctx.intents`**: `open`, `share`, `openersFor`, `getDefault`, `setDefault`, `clearDefault`.
 - **`ctx.events`**: `on`, `once`, `off`, `emit` (wildcards supported; OS reserved prefixes listed in [docs/events.md](events.md) throw if emitted by apps).
-- **`ctx.achievements`**: `unlock`, `progress`, `stat`, `award`.
+- **`ctx.achievements`**: `unlock`, `progress`, `stat` (adds to a counter), `best` (keeps the highest value), `award`.
 - **`ctx.scheduler`**: Persistent reminders and recurring jobs surviving reloads (`schedule`, `cancel`, `list`). A click on the reminder runs the `command` of the job with its `args`; without a `command` it opens the app.
 - **`ctx.crypto`**: OWASP 600k PBKDF2-SHA256 + AES-256-GCM encryption/hashing helpers.
 - **`ctx.ai`**: Provider-agnostic streaming chat, embeddings, and capability checks (`isAvailable()`).

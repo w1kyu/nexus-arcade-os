@@ -44,5 +44,18 @@
     "victory": "Sieg! Alle Wellen abgewehrt!",
     "defeat": "Raster überrannt! Kern zerstört.",
     "selectTower": "Wähle einen Turm auf dem Raster oder unten einen neuen zum Bauen."
+  },
+  "maps": {
+    "circuit": "Schaltkreuz",
+    "highway": "Neon-Autobahn",
+    "binary_fork": "Binäre Gabelung",
+    "spiral": "Quantenspirale",
+    "zigzag": "Cyber-Zickzack",
+    "double_trouble": "Doppelter Ärger",
+    "labyrinth": "Das Labyrinth",
+    "perimeter": "Grenzpatrouille",
+    "convergence": "Knotenpunkt",
+    "death_valley": "Tal des Todes",
+    "omega": "Omega-Nexus"
   }
 }

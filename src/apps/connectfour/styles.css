@@ -1,5 +1,9 @@
 /* Connect Four */
 
+.nx-gs-main:has(> .nx-c4-board) {
+  container-type: size;
+}
+
 .nx-c4-board {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -9,8 +13,7 @@
   background: linear-gradient(160deg, var(--info), var(--surface-sunken));
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   box-shadow: 0 0 28px color-mix(in srgb, var(--accent) 15%, transparent);
-  width: min(100%, calc((100vh - 220px) * 7 / 6), 560px);
-  max-height: 100%;
+  width: max(200px, min(100cqw, 100cqh * 7 / 6, 560px)); /* the room in the window, not on the screen */
   aspect-ratio: 7 / 6;
   box-sizing: border-box;
 }
@@ -99,11 +102,11 @@
 }
 
 .nx-c4 .nx-gs-status[data-turn='1'] {
-  color: #5cf6ff;
+  color: var(--info);
 }
 
 .nx-c4 .nx-gs-status[data-turn='2'] {
-  color: #ffa53d;
+  color: var(--warning);
 }
 
 @media (prefers-reduced-motion: reduce) {

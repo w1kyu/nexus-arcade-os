@@ -55,7 +55,7 @@ export default {
     { id: 'devtools.jwt', title: { en: 'JWT Debugger', de: 'JWT-Debugger' }, icon: 'shield' },
     {
       id: 'devtools.uuid',
-      title: { en: 'UUID / ULID / NanoID Generator', de: 'UUID / ULID / NanoID Generator' },
+      title: { en: 'UUID / ULID / NanoID Generator', de: 'UUID- / ULID- / NanoID-Generator' },
       icon: 'cpu',
     },
     { id: 'devtools.timestamp', title: { en: 'Timestamp Converter', de: 'Zeitstempel-Konverter' }, icon: 'clock' },
@@ -88,7 +88,7 @@ export default {
     },
     {
       name: 'hash',
-      description: { en: 'Compute hash of a text or file', de: 'Hash eines Textes oder einer Datei berechnen' },
+      description: { en: 'Compute the hash of a text', de: 'Hash eines Textes berechnen' },
       usage: 'hash <md5|sha256|sha512|crc32> <text>',
     },
     {

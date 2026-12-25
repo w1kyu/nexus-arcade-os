@@ -3,17 +3,19 @@
 // command prints must reach the Terminal.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { builtInApps } from '../../src/apps/index.js';
+import { builtins } from '../../src/apps/terminal/commands/index.js';
 import { resolvePath } from '../../src/ui/paths.js';
+import { appI18n } from '../helpers/i18n.js';
 
 const load = (/** @type {string} */ app) => import(`../../src/apps/${app}/index.js`);
 
 /** Runs a terminal command of an app with the IO object that the Terminal passes. */
-async function run(app, name, args = [], files = {}) {
+async function run(app, name, args = [], files = {}, locale, tty = false) {
   let out = '';
   let err = '';
   const execute = vi.fn();
   const ctx = {
-    i18n: { t: (key) => key },
+    i18n: locale ? await appI18n(app, locale) : { locale: 'en', t: (key) => key },
     commands: { execute },
     fs: {
       home: '/home/ada',
@@ -29,6 +31,7 @@ async function run(app, name, args = [], files = {}) {
     stdin: '',
     cwd: '/home/ada/Documents',
     env: {},
+    tty,
     out: (text) => (out += text),
     err: (text) => (err += text),
     signal: new AbortController().signal,
@@ -48,12 +51,34 @@ it('every command that a manifest declares has a handler', async () => {
   expect(missing).toEqual([]);
 }, 60_000);
 
+it('no terminal command of an app has the name of a built-in one, which would always run instead', () => {
+  const names = builtInApps.flatMap(({ terminal = [] }) => terminal.map((c) => c.name));
+  // `calc` does the same in both.
+  expect(names.filter((name) => name !== 'calc' && name in builtins)).toEqual([]);
+});
+
+it('every command that a help page names for the Terminal exists', async () => {
+  const known = new Set([
+    ...Object.keys(builtins),
+    ...builtInApps.flatMap((a) => (a.terminal ?? []).map((c) => c.name)),
+  ]);
+  const named = [];
+  for (const { id, help } of builtInApps) {
+    const lines = (await help()).default.split('\n').filter((line) => line.includes('Terminal'));
+    // Code that starts with a letter is a command; `-d` is an option and `.nexusrc` a file.
+    for (const [, name] of lines.join('\n').matchAll(/`([a-z][\w-]*)[^`]*`/g)) named.push(`${id} $ ${name}`);
+  }
+  expect(named).toContain('nexus.sorting $ sorting');
+  expect(named.filter((entry) => !known.has(entry.split(' $ ')[1]))).toEqual([]);
+}, 60_000);
+
 describe('terminal commands', () => {
   it.each([
     ['cslab', 'cslab', ['list'], 'nexus.sorting'],
     ['devtools', 'uuid', [], '-'],
     ['colorlab', 'color', ['#ff0000'], '255'],
     ['turing', 'turing', ['binaryIncrement'], ''],
+    ['sorting', 'sorting', ['merge', '5', '2', '9'], 'cli.result'],
   ])('%s prints its result', async (app, name, args, expected) => {
     const { status, out } = await run(app, name, args);
     expect(status).toBe(0);
@@ -61,12 +86,19 @@ describe('terminal commands', () => {
     expect(out).toContain(expected);
   });
 
+  it('the output follows the language', async () => {
+    const { out } = await run('turing', 'turing', ['binaryIncrement', '1011'], {}, 'de');
+    expect(out).toContain('Turingmaschine „Binäre Inkrementierung“ läuft');
+    expect(out).toContain('Ergebnis: Angehalten im akzeptierenden Zustand');
+  });
+
   it('diff compares files of the current folder', async () => {
     const files = { '/home/ada/Documents/a.txt': 'same\nold', '/home/ada/Documents/b.txt': 'same\nnew' };
     const { status, out } = await run('diff', 'diff', ['a.txt', 'b.txt'], files);
-    expect(status).toBe(0);
-    expect(out).toContain('-old');
-    expect(out).toContain('+new');
+    expect(status).toBe(1); // different, so that `diff a b && echo same` is right
+    expect(out).toBe(' same\n-old\n+new\n'); // no colour codes in a file or a pipe
+    expect((await run('diff', 'diff', ['a.txt', 'a.txt'], files)).status).toBe(0);
+    expect((await run('diff', 'diff', ['a.txt', 'b.txt'], files, undefined, true)).out).toContain('\x1b[31m-old');
   });
 
   it.each([
@@ -83,7 +115,7 @@ describe('terminal commands', () => {
     ...['pong', 'reaction', 'snake', 'sudoku', '2048'],
   ])('%s starts the game', async (app) => {
     const { status, out, execute } = await run(app, app === '2048' ? 'play2048' : app);
-    expect([status, out]).toEqual([0, expect.stringMatching(/^Launching .+\n$/)]);
+    expect([status, out]).toEqual([0, 'terminal.launching\n']);
     expect(execute).toHaveBeenCalledWith(`${app}.open`);
   });
 
@@ -103,7 +135,7 @@ describe('terminal commands', () => {
     const names = /** @type {RegExpMatchArray} */ (list)[1].split('|');
     const titles = new Set();
     for (const typed of names) {
-      const { status, out } = await run(app, name, [...before, typed]);
+      const { status, out } = await run(app, name, [...before, typed], {}, 'en');
       expect([typed, status]).toEqual([typed, 0]);
       titles.add(out.split('\n')[0]);
     }
@@ -117,6 +149,8 @@ describe('terminal commands', () => {
     ['converter', 'convert', ['1,5', 'km', 'to', 'm']],
     ['converter', 'convert', ['10x', 'km', 'to', 'm']],
     ['devtools', 'uuid', ['-v9']],
+    ['sorting', 'sorting', ['quikc', '3', '1']],
+    ['sorting', 'sorting', ['merge', '3', 'x', '1']],
     ['cslab', 'cslab', ['open', 'nothing']],
   ])('%s: %s refuses %j', async (app, name, args) => {
     const { status, out } = await run(app, name, args);
@@ -173,7 +207,7 @@ describe('curl', () => {
     [['-X', 'GET', '-d', 'a=1', url], 'terminal.noBody'],
     [['-d', '@data.json', url], 'terminal.noFile'],
     [[url, url], 'terminal.oneUrl'],
-    [['-X', 'POST'], 'no URL'],
+    [['-X', 'POST'], 'terminal.noUrl'],
     [['example.com'], 'error.url'],
     [['/index.html'], 'error.url'],
   ])('refuses %j and sends nothing', async (args, message) => {

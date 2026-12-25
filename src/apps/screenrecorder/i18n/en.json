@@ -3,7 +3,25 @@
     "title": "Screen Recorder",
     "description": "Record your screen, a tab or a window, with or without your microphone"
   },
+  "errors": {
+    "noMic": "The recording has no sound from the microphone, because the microphone cannot be used.",
+    "failed": "The recording could not start. Allow screen recording for the browser in the settings of your computer."
+  },
   "dialog": {
     "saveFailed": "“{name}” could not be saved."
+  },
+  "recorder": {
+    "ready": "Ready to record screen, window or browser tab",
+    "mic": "Include Microphone",
+    "start": "Start Recording",
+    "stop": "Stop Recording",
+    "pause": "Pause",
+    "resume": "Resume"
+  },
+  "messages": {
+    "unsupported": "Not Supported",
+    "unsupportedText": "Screen recording (getDisplayMedia) is not supported by your current browser.",
+    "saved": "Screen Recording Saved",
+    "savedTo": "Saved {name} to /Videos"
   }
 }

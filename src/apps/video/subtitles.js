@@ -32,6 +32,16 @@ export function parseTimestamp(ts) {
   return parseFloat(cleaned) || 0;
 }
 
+/** The words of a cue without its markup: `<i>`, `<v Anna>`, `{\\an8}`, `&amp;`. @param {string} text */
+const plainText = (text) =>
+  text
+    .replace(/<\/?[a-z\d][^<>]*>|\{\\[^}]*\}/gi, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .trim();
+
 /**
  * Parses SRT subtitle text into cues.
  * @param {string} text
@@ -47,13 +57,9 @@ export function parseSrt(text, offsetSec = 0) {
 
   for (const block of blocks) {
     const lines = block.trim().split('\n');
-    if (lines.length < 2) continue;
-
-    let timeLineIdx = 0;
-    // Check if line 0 is numeric index
-    if (/^\d+$/.test(lines[0].trim()) && lines.length >= 2) {
-      timeLineIdx = 1;
-    }
+    // A number (SRT) or a name (VTT) can stand above the time.
+    const timeLineIdx = lines[0].includes('-->') ? 0 : 1;
+    if (lines.length <= timeLineIdx) continue;
 
     const timeLine = lines[timeLineIdx];
     const match = timeLine.match(
@@ -63,10 +69,7 @@ export function parseSrt(text, offsetSec = 0) {
 
     const start = Math.max(0, parseTimestamp(match[1]) + offsetSec);
     const end = Math.max(0, parseTimestamp(match[2]) + offsetSec);
-    const cueText = lines
-      .slice(timeLineIdx + 1)
-      .join('\n')
-      .trim();
+    const cueText = plainText(lines.slice(timeLineIdx + 1).join('\n'));
 
     if (cueText) {
       cues.push({ start, end, text: cueText });

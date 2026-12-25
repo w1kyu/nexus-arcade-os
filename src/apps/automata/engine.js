@@ -28,6 +28,61 @@ export const EPSILON = 'ε';
  * @property {AutomatonTransition[]} transitions
  */
 
+/** @param {string} symbol */
+const isEpsilon = (symbol) => !symbol || symbol === EPSILON || symbol === 'eps';
+
+/** The symbols of the transitions, without epsilon. @param {AutomatonTransition[]} transitions */
+const symbolsOf = (transitions) =>
+  Array.from(new Set(transitions.map((t) => t.symbol).filter((s) => !isEpsilon(s)))).sort();
+
+/** @param {Automaton} aut */
+export const hasEpsilon = (aut) => aut.transitions.some((t) => isEpsilon(t.symbol));
+
+/** Whether each state has at most one next state per symbol, and no epsilon transitions. @param {Automaton} aut */
+export function isDeterministic(aut) {
+  const targets = new Map();
+  for (const { from, symbol, to } of aut.transitions) {
+    const key = JSON.stringify([from, symbol]);
+    if (isEpsilon(symbol) || (targets.get(key) ?? to) !== to) return false;
+    targets.set(key, to);
+  }
+  return true;
+}
+
+/** The ids of the states that some word can reach. @param {Automaton} aut */
+function reachableStates(aut) {
+  const reachable = new Set(aut.states.filter((s) => s.isStart).map((s) => s.id));
+  // A Set also visits what is added while it is read.
+  for (const id of reachable) for (const tr of aut.transitions) if (tr.from === id) reachable.add(tr.to);
+  return reachable;
+}
+
+/**
+ * The same language as a DFA with exactly one transition per state and symbol.
+ * @param {Automaton} aut
+ * @returns {Automaton}
+ */
+function completeDfa(aut) {
+  const dfa = isDeterministic(aut) ? aut : convertNfaToDfa(aut);
+  if (!dfa.states.some((s) => s.isStart)) throw new Error('steps.noStart');
+  const alphabet = symbolsOf(dfa.transitions);
+  let trap = 'trap';
+  while (dfa.states.some((s) => s.id === trap)) trap += "'";
+  const missing = [...dfa.states.map((s) => s.id), trap].flatMap((from) =>
+    alphabet
+      .filter((symbol) => !dfa.transitions.some((t) => t.from === from && t.symbol === symbol))
+      .map((symbol) => ({ id: `${from}-${symbol}-${trap}`, from, to: trap, symbol })),
+  );
+  if (missing.length === alphabet.length) return { ...dfa, isDfa: true, alphabet }; // only the trap itself
+  const y = Math.max(...dfa.states.map((s) => s.y ?? 100)) + 100;
+  return {
+    isDfa: true,
+    alphabet,
+    states: [...dfa.states, { id: trap, label: '∅', isStart: false, isAccepting: false, x: 140, y }],
+    transitions: [...dfa.transitions, ...missing],
+  };
+}
+
 /**
  * Computes epsilon-closure of a set of states.
  * @param {Set<string>} stateIds
@@ -41,7 +96,7 @@ export function getEpsilonClosure(stateIds, transitions) {
   while (stack.length > 0) {
     const curr = stack.pop();
     for (const tr of transitions) {
-      if (tr.from === curr && (tr.symbol === EPSILON || tr.symbol === 'eps' || tr.symbol === '')) {
+      if (tr.from === curr && isEpsilon(tr.symbol)) {
         if (!closure.has(tr.to)) {
           closure.add(tr.to);
           stack.push(tr.to);
@@ -76,19 +131,23 @@ export function transitionStep(currentStates, symbol, transitions) {
  * @param {string} word
  */
 export function* simulateWord(aut, word) {
+  if (word === EPSILON) word = ''; // the usual way to write the empty word
   const startState = aut.states.find((s) => s.isStart);
   if (!startState) {
-    yield { type: 'error', message: 'No start state defined' };
+    yield { type: 'error', message: 'steps.noStart' };
     return false;
   }
 
+  const labels = new Map(aut.states.map((s) => [s.id, s.label || s.id]));
+  const names = () => Array.from(activeStates, (id) => labels.get(id) ?? id).join(', ');
   let activeStates = getEpsilonClosure(new Set([startState.id]), aut.transitions);
   yield {
     type: 'step',
     charIndex: -1,
     char: null,
     activeStates: Array.from(activeStates),
-    message: `Initial states: {${Array.from(activeStates).join(', ')}}`,
+    message: 'steps.initial',
+    vars: { states: names() },
   };
 
   for (let i = 0; i < word.length; i++) {
@@ -99,10 +158,11 @@ export function* simulateWord(aut, word) {
       charIndex: i,
       char: ch,
       activeStates: Array.from(activeStates),
-      message: `Read '${ch}' → {${Array.from(activeStates).join(', ')}}`,
+      message: 'steps.read',
+      vars: { char: ch, states: names() },
     };
     if (activeStates.size === 0) {
-      yield { type: 'rejected', message: `Word rejected: stuck at character '${ch}'` };
+      yield { type: 'rejected', message: 'steps.stuck', vars: { char: ch } };
       return false;
     }
   }
@@ -114,7 +174,8 @@ export function* simulateWord(aut, word) {
     type: accepted ? 'accepted' : 'rejected',
     activeStates: Array.from(activeStates),
     accepted,
-    message: accepted ? `Word '${word}' Accepted!` : `Word '${word}' Rejected! (no final state reached)`,
+    message: accepted ? 'steps.accepted' : 'steps.rejected',
+    vars: { word: word || EPSILON },
   };
   return accepted;
 }
@@ -143,26 +204,10 @@ export function batchTestWords(aut, words) {
  * @param {Automaton} aut
  */
 export function validateAutomaton(aut) {
-  const alphabet = Array.from(
-    new Set(aut.transitions.map((t) => t.symbol).filter((s) => s && s !== EPSILON && s !== 'eps')),
-  ).sort();
+  const alphabet = symbolsOf(aut.transitions);
 
   const startState = aut.states.find((s) => s.isStart);
-  const reachable = new Set();
-  if (startState) {
-    const q = [startState.id];
-    reachable.add(startState.id);
-    while (q.length > 0) {
-      const u = q.shift();
-      for (const tr of aut.transitions) {
-        if (tr.from === u && !reachable.has(tr.to)) {
-          reachable.add(tr.to);
-          q.push(tr.to);
-        }
-      }
-    }
-  }
-
+  const reachable = reachableStates(aut);
   const unreachable = aut.states.filter((s) => !reachable.has(s.id)).map((s) => s.label || s.id);
 
   // Check DFA completeness
@@ -176,7 +221,7 @@ export function validateAutomaton(aut) {
       }
     }
     // Check for epsilon transitions
-    if (aut.transitions.some((t) => t.from === s.id && (t.symbol === EPSILON || t.symbol === 'eps'))) {
+    if (aut.transitions.some((t) => t.from === s.id && isEpsilon(t.symbol))) {
       isCompleteDfa = false;
     }
   }
@@ -197,12 +242,11 @@ export function validateAutomaton(aut) {
  */
 export function convertNfaToDfa(nfa) {
   const startState = nfa.states.find((s) => s.isStart);
-  if (!startState) throw new Error('NFA has no start state');
+  if (!startState) throw new Error('steps.noStart');
 
-  const alphabet = Array.from(
-    new Set(nfa.transitions.map((t) => t.symbol).filter((s) => s && s !== EPSILON && s !== 'eps')),
-  ).sort();
-
+  const alphabet = symbolsOf(nfa.transitions);
+  const labels = new Map(nfa.states.map((s) => [s.id, s.label || s.id]));
+  const labelOf = (/** @type {string[]} */ subset) => `{${subset.map((id) => labels.get(id) ?? id).join(',')}}`;
   const acceptingSet = new Set(nfa.states.filter((s) => s.isAccepting).map((s) => s.id));
   const q0Closure = Array.from(getEpsilonClosure(new Set([startState.id]), nfa.transitions)).sort();
 
@@ -215,7 +259,7 @@ export function convertNfaToDfa(nfa) {
   const q0Key = stateKey(q0Closure);
   dfaStateMap.set(q0Key, {
     id: `q_0`,
-    label: `{${q0Closure.join(',')}}`,
+    label: labelOf(q0Closure),
     isStart: true,
     isAccepting: q0Closure.some((s) => acceptingSet.has(s)),
   });
@@ -237,7 +281,7 @@ export function convertNfaToDfa(nfa) {
       if (!dfaStateMap.has(nextKey)) {
         dfaStateMap.set(nextKey, {
           id: `q_${stateIdCounter++}`,
-          label: `{${nextSubset.join(',')}}`,
+          label: labelOf(nextSubset),
           isStart: false,
           isAccepting: nextSubset.some((s) => acceptingSet.has(s)),
         });
@@ -275,16 +319,17 @@ export function convertNfaToDfa(nfa) {
  * @returns {Automaton}
  */
 export function minimizeDfa(dfa) {
-  const states = dfa.states;
+  const total = completeDfa(dfa);
+  const reachable = reachableStates(total);
+  const states = total.states.filter((s) => reachable.has(s.id));
+  const transitions = total.transitions.filter((tr) => reachable.has(tr.from));
   const n = states.length;
-  if (n <= 1) return dfa;
-
-  const alphabet = Array.from(new Set(dfa.transitions.map((t) => t.symbol).filter((s) => s && s !== EPSILON))).sort();
+  const alphabet = symbolsOf(transitions);
 
   // Step 1: transition table delta[stateId][char]
   const delta = new Map();
   for (const s of states) delta.set(s.id, new Map());
-  for (const tr of dfa.transitions) {
+  for (const tr of transitions) {
     delta.get(tr.from)?.set(tr.symbol, tr.to);
   }
 
@@ -313,16 +358,12 @@ export function minimizeDfa(dfa) {
           for (const ch of alphabet) {
             const nextI = delta.get(states[i].id)?.get(ch);
             const nextJ = delta.get(states[j].id)?.get(ch);
-            if (nextI && nextJ) {
-              const idxI = states.findIndex((s) => s.id === nextI);
-              const idxJ = states.findIndex((s) => s.id === nextJ);
-              const maxIdx = Math.max(idxI, idxJ);
-              const minIdx = Math.min(idxI, idxJ);
-              if (maxIdx !== minIdx && marked[maxIdx][minIdx]) {
-                marked[i][j] = true;
-                changed = true;
-                break;
-              }
+            const idxI = states.findIndex((s) => s.id === nextI);
+            const idxJ = states.findIndex((s) => s.id === nextJ);
+            if (marked[Math.max(idxI, idxJ)][Math.min(idxI, idxJ)]) {
+              marked[i][j] = true;
+              changed = true;
+              break;
             }
           }
         }
@@ -377,7 +418,7 @@ export function minimizeDfa(dfa) {
   }
 
   const seenTransitions = new Set();
-  for (const tr of dfa.transitions) {
+  for (const tr of transitions) {
     const fromNew = oldToNewState.get(tr.from);
     const toNew = oldToNewState.get(tr.to);
     const key = `${fromNew}->${toNew}:${tr.symbol}`;
@@ -400,6 +441,9 @@ export function minimizeDfa(dfa) {
   };
 }
 
+/** The message key of the error for a regular expression that cannot be read. */
+const BAD_REGEX = 'prompts.badRegex';
+
 /**
  * Converts regular expression to epsilon-NFA using Thompson's Construction.
  * Supports: letters/digits, '|' (union), '.' (concatenation implicit or explicit), '*' (Kleene), '+' (plus), '?' (optional), '()'
@@ -419,7 +463,7 @@ export function regexToNfa(regex) {
     formatted.push(c1);
     if (i + 1 < regex.length) {
       const c2 = regex[i + 1];
-      if (c1 !== '(' && c1 !== '|' && c2 !== ')' && c2 !== '|' && c2 !== '*' && c2 !== '+' && c2 !== '?') {
+      if (!'(|.'.includes(c1) && !')|.*+?'.includes(c2)) {
         formatted.push('.');
       }
     }
@@ -437,7 +481,7 @@ export function regexToNfa(regex) {
       while (opStack.length > 0 && opStack[opStack.length - 1] !== '(') {
         postfix.push(opStack.pop());
       }
-      opStack.pop(); // pop '('
+      if (opStack.pop() !== '(') throw new Error(BAD_REGEX);
     } else if (prec[token]) {
       while (
         opStack.length > 0 &&
@@ -451,17 +495,23 @@ export function regexToNfa(regex) {
       postfix.push(token);
     }
   }
+  if (opStack.includes('(')) throw new Error(BAD_REGEX);
   while (opStack.length > 0) postfix.push(opStack.pop());
 
   // Build Thompson fragments
   const stack = [];
+  const popFragment = () => {
+    const frag = stack.pop();
+    if (!frag) throw new Error(BAD_REGEX);
+    return frag;
+  };
   /** @type {AutomatonTransition[]} */
   const allTransitions = [];
   let trId = 1;
 
   for (const token of postfix) {
     if (token === '*') {
-      const frag = stack.pop();
+      const frag = popFragment();
       const s = newState();
       const a = newState();
       allTransitions.push({ id: `t${trId++}`, from: s, to: frag.start, symbol: EPSILON });
@@ -470,7 +520,7 @@ export function regexToNfa(regex) {
       allTransitions.push({ id: `t${trId++}`, from: frag.accept, to: a, symbol: EPSILON });
       stack.push({ start: s, accept: a });
     } else if (token === '+') {
-      const frag = stack.pop();
+      const frag = popFragment();
       const s = newState();
       const a = newState();
       allTransitions.push({ id: `t${trId++}`, from: s, to: frag.start, symbol: EPSILON });
@@ -478,7 +528,7 @@ export function regexToNfa(regex) {
       allTransitions.push({ id: `t${trId++}`, from: frag.accept, to: a, symbol: EPSILON });
       stack.push({ start: s, accept: a });
     } else if (token === '?') {
-      const frag = stack.pop();
+      const frag = popFragment();
       const s = newState();
       const a = newState();
       allTransitions.push({ id: `t${trId++}`, from: s, to: frag.start, symbol: EPSILON });
@@ -486,8 +536,8 @@ export function regexToNfa(regex) {
       allTransitions.push({ id: `t${trId++}`, from: frag.accept, to: a, symbol: EPSILON });
       stack.push({ start: s, accept: a });
     } else if (token === '|') {
-      const f2 = stack.pop();
-      const f1 = stack.pop();
+      const f2 = popFragment();
+      const f1 = popFragment();
       const s = newState();
       const a = newState();
       allTransitions.push({ id: `t${trId++}`, from: s, to: f1.start, symbol: EPSILON });
@@ -496,8 +546,8 @@ export function regexToNfa(regex) {
       allTransitions.push({ id: `t${trId++}`, from: f2.accept, to: a, symbol: EPSILON });
       stack.push({ start: s, accept: a });
     } else if (token === '.') {
-      const f2 = stack.pop();
-      const f1 = stack.pop();
+      const f2 = popFragment();
+      const f1 = popFragment();
       allTransitions.push({ id: `t${trId++}`, from: f1.accept, to: f2.start, symbol: EPSILON });
       stack.push({ start: f1.start, accept: f2.accept });
     } else {
@@ -509,7 +559,8 @@ export function regexToNfa(regex) {
     }
   }
 
-  const finalFrag = stack.pop() || { start: newState(), accept: newState() };
+  const finalFrag = popFragment();
+  if (stack.length > 0) throw new Error(BAD_REGEX);
   const allStateIds = new Set();
   for (const tr of allTransitions) {
     allStateIds.add(tr.from);
@@ -538,18 +589,13 @@ export function regexToNfa(regex) {
 }
 
 /**
- * Computes complement automaton (Sigma* \ L).
- * Requires DFA.
- * @param {Automaton} dfa
+ * Computes complement automaton (Sigma* \ L). An NFA becomes a DFA first, and missing transitions
+ * lead to a trap state: only then do swapped final states accept exactly the other words.
+ * @param {Automaton} aut
  */
-export function complementDfa(dfa) {
-  return {
-    ...dfa,
-    states: dfa.states.map((s) => ({
-      ...s,
-      isAccepting: !s.isAccepting,
-    })),
-  };
+export function complementDfa(aut) {
+  const dfa = completeDfa(aut);
+  return { ...dfa, states: dfa.states.map((s) => ({ ...s, isAccepting: !s.isAccepting })) };
 }
 
 /**

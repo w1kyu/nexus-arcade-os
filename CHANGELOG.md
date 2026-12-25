@@ -8,6 +8,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Security: the login screen checks a profile again when you choose it. Before, a profile that got a PIN in another tab meanwhile opened without it.
+- Security: wrong PINs count per profile on this device. Before, "Switch profile" or a reload gave five new attempts.
+- Security: a reload of the login screen stays there. Before, it opened the last profile without a lock.
+- Each profile has its own system log and its own CS Lab syllabus. Before, all profiles shared them, and the log names files.
+- Two tabs at the very first start make one profile, and so does a double click or double Enter on Create or Try Demo Profile. Before, there were two.
+- A reload keeps the profile of the tab. Before, it opened the profile that another tab had used last.
+- A profile that another tab deletes no longer leads to an empty page on the login screen, and a desktop that has it open says that nothing can be saved any more.
+- A profile name or picture changed in one tab while another tab changes the PIN is no longer lost, and a deleted profile no longer comes back.
+- With a full disk, Nexus opens your files so that you can delete some. Before, it showed an empty new desktop.
+- When Nexus cannot start, a message says why and offers a reload. Before, the page stayed empty.
+- Login screen: every button can be reached on small screens, at 200 % zoom, with many profiles and with long names.
+- Settings → Profiles & Lock: Enter confirms the PIN and password dialogs, their errors are in your language, and each Delete button names its profile to screen readers.
+- The top bar and other views show a new profile name or picture at once. Before, only after a reload.
+- Setup and tour keep the keyboard focus on their buttons, setup names the accent colors, and the tour shows Cmd instead of Ctrl on a Mac.
+- Profile cards contain the dock and the widgets, and applying a card works. Before, it failed with an error. A card from an older version has no layout and keeps yours.
 - A click on a reminder opens what it is about: Calendar shows the event on its date, Tasks shows the task, and other apps open. It works on the message on the desktop, in the notification center (also after a reload) and on a system notification, and with the keyboard. Before, the click did nothing. A plugin's reminder can only run what the plugin itself may run.
 - Calendar: the command palette finds events by title, place and description, and opens them on their date. Before, it did not find them.
 - Calendar: in the day and week view, the all-day row stays in line with the days when the event form is open. Before, a long title pushed holidays and events under the wrong day.
@@ -37,7 +52,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Top bar: removing or adding a workspace updates the workspace buttons at once, also when another workspace is open.
 - Write, Whiteboard, Mind Map, Present, Pixel Art, Sheets and Code ask before unsaved changes are lost (close, New, Open), and bring unsaved work back after a reload. Sheets can save its workbook (.nsheet).
 - Paint opens images and paintings from Files, saves images as real image files (they were written as text and could not be opened again; such files can be read again), asks before unsaved changes are lost and brings them back after a reload.
-- Whiteboard, Mind Map, Pixel Art, 2048, the arcade games, Sudoku, Minesweeper, Synth and Reaction Trainer no longer react to keys typed in another window: typing in Write or Edit lost characters and changed the other document.
+- Whiteboard, Mind Map, Pixel Art, 2048, the arcade games, Sudoku, Minesweeper, Synth and Reaction Trainer no longer react to keys typed in another window, a dialog or the command palette: typing in Write or Edit lost characters and changed the other document.
 - Write, Whiteboard, Mind Map and Paint use the normal Save dialog: they ask before replacing a file, and a failed save is reported instead of lost. Present and Pixel Art report a failed save too.
 - Notes: a note no longer comes back after it was moved to the trash or renamed, a note that Files or another window moves to the trash leaves the open window too, an encrypted note is saved before it locks, a failed save is shown, and two windows no longer overwrite each other. The Trash view of Notes shows the deleted notes again.
 - Tasks and Calendar take over changes made in another tab or by a terminal command, instead of writing their old copy back with the next save. Text you type in the quick-add or search box stays there meanwhile.
@@ -61,6 +76,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Beat Lab, Synth and Music tell you when a project, an export, a preset or an imported song could not be saved. An imported song no longer replaces another one with the same file name.
 - Text that is shared with Tasks, Notes or Edit arrives also when the app was closed. Before, the app only opened. Edit now also keeps shared text and a file dropped from your computer after a reload; before, they were gone if you had not typed in them.
 - Photos shows the picture that you opened, and an imported picture no longer replaces another one with the same file name. A picture that cannot be saved is reported. Before, it was gone after a reload without a word.
+- Photos: Save Copy and Overwrite use the picture in the editor. Before, a running slideshow could move on, and the edited picture replaced another photo. Overwrite asks first if another app or window changed the file.
 - Flashcards imports Anki decks (.apkg) again. Before, every import failed, because the security rules of the page block the WebAssembly that it used. A deck in the new Anki format is refused with a hint instead of one card "Please update".
 - Undo in Write, Whiteboard, Mind Map and Pixel Art stops at the document that is open. Before, Undo after New, Open or a template brought the previous document back, and the next save wrote it into the file you had opened.
 - Journal shows your entries again. Before, its window stayed empty or did not change once there was an entry.
@@ -87,6 +103,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The CS labs (Pathfinding, Automata, Circuits, Graph Editor, CPU Lab) ask before a changed grid, machine, circuit, graph or program is replaced or closed, and bring it back after a reload. They, Sorting and the Turing Machine save and open with the normal file dialogs. A failed save or export is reported. Step back and Reset show the exact earlier state; before, Pathfinding lost its walls and the Turing Machine its tape.
 - Editing an exam no longer deletes its topics, and editing a calendar event no longer deletes its description. The text fields of Calendar, Exams, Journal, Vault, Chat, Assistant, Calculator and Code Playground were always empty at the start, and Save stored the empty text.
 - Code Playground asks before changed code is replaced or closed and brings it back after a reload. A saved project loads its CSS and JavaScript, Import reads it completely, Cancel in the name dialog saves nothing, an existing project is not replaced without a question, and a failed save is reported. `playground <template>` opens the template.
+- Code Playground also asks before it saves over its own project if another app or window changed the files.
 - Recorder, Screen Recorder, Camera and Video say when a recording, photo or screenshot cannot be saved or a file cannot be opened. Two recordings or photos in the same second are two files, with the local time in the name. Camera no longer saves an empty photo when there is no camera picture. Recorder and Video show the length of recorded files and can seek in them.
 - Color Lab: “Use as OS Accent” sets the accent color, wrong text in a color field goes back to the color, and a failed save says so. Diff Viewer opens the files it is started with and typed paths, says when a file cannot be read, and keeps both texts over a reload. Hexword: Enter submits the word when a letter key has the focus, and the keyboard works on after a guess. Developer Tools: binary text with umlauts is decoded correctly.
 - Paint: Redo keeps every step, New starts without the steps of the old painting, and a click with the bucket or the text tool no longer draws a line afterwards. Present: the presenter view shows the slides again, and an arrow key moves the slide show by one slide. HTTP Client sends the parameters and the Basic login, the snippets show the same request, and New Request empties the form.
@@ -99,7 +116,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Snippets: new, changed, deleted and imported snippets are stored. Before, nothing was saved, and the three samples came back after every reload. `snippet <name>` in the terminal finds a snippet, New Code Snippet makes one, and several windows show the same list.
 - Typing Trainer: `typing` in the terminal and Open Typing Trainer in the command palette work. The speed counts up to the last key and no longer counts a pause, Escape also ends the pause, and Enter types the line breaks in code.
 - Clock: a timer counts down, stays after a reload and reports its end. Before, the timers stood still, the New Timer button added one with fixed values and `meeting` in the Terminal ignored the cities.
-- Converter: a new category shows the converted value, the OCT field works, a digit that a base does not have gives no wrong number, very small results are not rounded away, and `convert 100 C to F` in the Terminal uses the right units (before, centimeters to feet).
+- Converter: a new category shows the converted value, the OCT field works, a digit that a base does not have gives no wrong number, very small results are not rounded away, 273 K is -0.15 °C without extra digits, and `convert 100 C to F` in the Terminal uses the right units (before, centimeters to feet).
 - Budget: CSV import reads quoted fields, amounts such as 1.234,56 and dates such as 05.11.26, takes back its own export and says how many transactions came in; New Transaction and Split Expenses work from the command palette and the widget; Split Expenses has a field for what each person paid; `budget add 12,50 Eating out` in the Terminal keeps the cents and the whole category. German texts are complete.
 - Flashcards: the study command also works in an open window, a CSV file keeps line breaks and LaTeX, and a cloze answer may hold a colon. Before, an edit removed the tags, deleted samples came back and two quick key presses rated a card twice.
 - Exam Planner: an edit keeps each tick with its topic, New exam in the command palette also works in an open window, and deleted sample exams stay deleted. Before, a new line in the topic list moved the ticks to other topics. The sample topics are English in English.
@@ -302,6 +319,420 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - After a change of the language, the names of the top bar buttons change too. The music buttons in the notification center have names for screen readers.
 - Launcher: an app that you remove from the dock leaves the "Pinned" list at once.
 - Menus and popovers stay inside the window: the calendar in the top bar was cut off at the right edge. In the notification center, the time of a notification without text no longer sticks to its title.
+- On phones, a new window gets the keyboard. Before, a screen reader or a connected keyboard stayed on the app bar.
+- Sheets: a finger selects a range (drag from the selected cell) and fills cells (drag the handle at its corner, which is bigger on phones). Everywhere else a finger scrolls as before.
+- Data Structures, Automata, Graph Lab, Circuits, Pathfinding, Sorting, Turing Machine and CS Lab: the buttons are big enough for a finger on phones. On a small phone the app scrolls, so the drawing keeps its room, and the tools of Circuits no longer cover the circuit.
+- Profile, Arcade, Budget and Color Lab no longer scroll sideways on phones.
+- On phones, nothing is cut any more in the text of Screen Recorder, the keyboard of Typing Trainer, the tool rows of Camera, Files, Photos, Code and Playground, the units of the converter, the text of the System Monitor, the controls and keys of Synth, the list of Voice Recorder, the menu of Reaction Trainer, the board of Chess, the help line of 2048 and the all-day events of Calendar.
+- German: many buttons, hints, messages and built-in names that were still English are now German: the steps and prompts of the study labs, the AI, office, media and developer apps, Terminal errors, and the level names of the games.
+- Pixel Art: the Export window shows its options again (it was empty). Photos no longer shows "null" in the details of a photo, Music names the playlist it is about to delete, Code finishes when you run an empty JavaScript file, and the event form of Calendar no longer shows the word "null".
+- Notes: the Templates, Import and Export buttons open their menus again (nothing happened before). The theme editor in Settings shows its status line again instead of "[object HTMLParagraphElement]".
+- XP, achievements and statistics earned in two browser tabs at the same time all count, and an achievement gives its XP once. Before, one tab overwrote what the other had earned.
+- The statistic "bestScore" in Profile is the best score. Before, every new record was added to the old one, so the number was far too high. Numbers that are already stored are corrected at the next start. Reaction Trainer counts only its memory tests here, as the other tests measure a time.
+- Arcade Hub shows the best score and the number of games played of every game. Before, both were always 0. The numbers, the level and the achievements also change while the Hub stays open, and the Hub and Profile show at once what you earn in another browser tab.
+- Arcade Hub favorites, the topics you tick in CS Lab and the daily card count of Flashcards are kept when the app is open in two windows or browser tabs. Before, the second one overwrote the first with its old copy.
+- Search keeps what every browser tab learned from the results you pick, and "forget" in one tab also counts for the others.
+- Sheets: a formula with `;` between the values, such as `=SUM(A1;B1)`, works. Before, it stopped the whole browser tab, and so did every sign that a formula does not know.
+- Sheets: `IF`, `AND`, comparisons, `COUNTIF`, `SUMIF`, `VLOOKUP`, `XLOOKUP` and `MATCH` read typed numbers as numbers, and empty cells in a range do not move the rows. Before, `=A1>A2` was false for 10 and 9, and a search for a number found nothing.
+- Sheets: a formula shows the new result when a cell it uses is emptied, after a CSV import and after a sort. Before, it could keep the old result.
+- Sheets: a CSV file with `;` between the fields and a decimal comma, as German programs write it, now opens in the right columns with real numbers.
+- Sheets: a CSV file with more than 1000 rows or 52 columns shows all of them, and empty rows stay.
+- Sheets: a CSV export and a copy keep the full number. Before, 0.123456789 became 0.1235.
+- Sheets: sorting puts empty cells last, and a sorted formula still uses the cells of its own row.
+- Sheets: typing on a selected cell starts the edit, a double click opens a cell at the first try, and Tab and Enter go to the next cell.
+- Sheets: text in the formula bar is kept when you click another cell, and Escape in a cell drops the edit instead of saving it.
+- Sheets: Ctrl+Z and Ctrl+Y work. Clear, fill, bold, align and number format change all selected cells and are one undo step.
+- Sheets: fill down makes the right formulas when several rows are selected, and the small fill square can be caught with the mouse.
+- Sheets: the arrow keys keep the active cell in view, the column and row names stay visible when you scroll, and the table follows the size of the window.
+- Sheets: a CSV file that is not UTF-8 opens with the right umlauts, and a file that is no table gives a message.
+- Sheets: `=A1&"-"&B1` and other formulas with a sign in quotes work, and so does a number such as 1e5. `=1.2.3` is an error now.
+- Sheets: a running balance over thousands of rows no longer stops the calculation.
+- Sheets: a big sheet opens faster, and Sheets, Whiteboard and Mind Map draw only once when they open.
+- Sheets: a circle of formulas shows #REF! in all its cells at once, and a total shows the error of a cell instead of leaving the cell out.
+- Sheets: ROUND rounds a half away from zero, so that 1.005 gives 1.01 and -2.5 gives -3. DAY, MONTH and YEAR read dates such as 31.12.2026.
+- Synth: the Gain sliders of the oscillators work. A noise sound stops completely after the key is released.
+- Synth: the computer keyboard still plays after you use a slider or a list. A note no longer sounds for ever when you switch the arpeggiator or go to another window while a key is down.
+- Synth: a preset file keeps Delay Mix and Reverb Mix.
+- Beat Lab: swing no longer makes the beat slower. It now sounds the same as the exported WAV file.
+- Synth and Beat Lab: Save writes the file you opened or saved before, not a new file each time. Unsaved work is still there after a reload, and the app asks before it closes.
+- Voice Recorder: Trim saves the part you choose as a new WAV file. Bookmarks are saved, and a click on one goes to that time. "Download WAV" gives a real WAV file.
+- Voice Recorder: Download and Trim use the selected recording also after you make a new one. The recorder writes the length into the file. The clock is right when the tab is in the background; also in Screen Recorder.
+- Voice Recorder: a recording that you start directly after another one no longer mixes its sound and bookmarks with the first one.
+- Voice Recorder: the list shows the right length, also when you start the next recording at once. Before, it could show the length of the next one, or none.
+- Camera: asks for the microphone only when you record a video. The preview no longer plays your own sound; also in Screen Recorder.
+- Camera: a recorded video has the filter you see, "Neon Edges" works, the list shows the camera in use, and a second click during the countdown takes no second photo.
+- Camera: messages about a blocked or missing camera are in your language, and the shutter button tries to start the camera again. A QR code is shown once, and the app says when the browser cannot scan codes.
+- Screen Recorder: says when the microphone cannot be used or the recording cannot start.
+- Screen Recorder: a recording that you start directly after another one no longer mixes its data with the first one.
+- Voice Recorder, Screen Recorder: two recordings that are saved at the same moment are two files. Before, the second one could replace the first.
+- Paint: Ctrl+Z, Ctrl+Y and the tool keys from the tooltips work. Undo keeps the active layer.
+- Paint: a stroke that leaves the picture no longer draws a line along its edge. You can scroll to every
+  corner of an enlarged picture.
+- Paint: blur works in both directions, transparent parts become white in a JPEG file, "Save As" keeps
+  umlauts in the file name, and a failed export shows a message.
+- Photos: "Save Copy" and "Overwrite" keep the file format (PNG and WebP files got JPEG data), a second copy
+  no longer replaces the first, and a failed save shows a message. Closing with unsaved edits asks first.
+- Photos: Next, Previous and the slideshow follow the order and the filter of the gallery. Names sort from
+  A to Z, dates are the dates of the files, and an imported photo stays a favorite after a restart.
+- Photos: an arrow or a text no longer applies the brightness twice, and its size fits large photos.
+  Drawing may end beside the picture.
+- Photos: a damaged picture shows a message, and camera data is also found behind XMP data.
+- Pixel Art: "Export" opened an empty window, so no picture could be exported. It works again, and the file
+  gets the name of the sprite file.
+- Pixel Art: Undo also restores the grid size and the palette. After "New" you can draw at once, also when a
+  later frame was open. A smaller palette no longer makes pixels disappear.
+- Pixel Art: a pencil stroke that leaves the picture no longer draws a line along its edge, and shortcuts such
+  as Ctrl+C no longer change the tool.
+- Music: your songs are in the list again after a reload. An imported song is there once, stays a favourite,
+  and every song shows its length. The example song without sound is gone.
+- Music: a damaged song shows a message and the next one plays. If no song can be played, Music stops. Before,
+  it tried again without end.
+- Music: shuffle plays every song once, the equalizer also works when you set it before the first song, and
+  the lyrics view changes with the song.
+- Music: reads Opus files, Ogg files with a cover, German lyrics, lyrics without times and `.lrc` files next to
+  the song. It shows the artist of the song instead of the album artist.
+- Video: a damaged video shows a message instead of a black window. Play asks for a video when there is none.
+- Video: subtitles with old German encoding, names and formatting marks are shown correctly, also two at the
+  same time. A file without subtitles gives a message. Subtitles and the A-B loop end with the video, the
+  chosen speed stays. The small preview above the time line shows the right moment.
+- Camera: a camera that gives no picture gets a message when you press the shutter button.
+- Color Laboratory: your color and palette are still there after a reload, and a HEX value without # is read.
+- Color Laboratory: "Extract from Image" opens SVG pictures, shows the picture without distortion and lists
+  every color once. A message tells you when copying is not possible.
+- Notes: a password for a note keeps a text of a closed window that already had a password. It opens with its old password. Before, that text was lost.
+- Clipboard: a pin or a snippet that you add or remove in one window also changes in a second Clipboard window. Before, it changed only after the next copy.
+- HTTP Client: after a request, a line names the headers that the browser did not send, such as `Cookie` and `Host`. Before, they were missing without a word.
+- Focus: the list of apps to block no longer offers "Browser", which does not exist.
+- Clock: the stopwatch keeps its time and its laps over a reload, and a running one goes on. Before, it started again at zero.
+- Timetable: the .ics export breaks long lines as the standard asks for, as Calendar does.
+- Timetable: a course that is hours or days away shows "in 4 days 9 h". Before, it said "in 6,329 min".
+- Write: a Markdown file keeps nested lists, list numbers, code languages, table alignment, link titles, line breaks in table cells and characters with a backslash when you save it. Before, a save flattened or lost them.
+- Write: a Markdown file keeps its front matter. Before, the lines between the first two `---` became a heading, also in the file.
+- Write: Undo and Redo also work for typed, pasted and deleted text and for ticked boxes. Before, Ctrl+Z did nothing after typing, and after a format command it also threw away all text typed since then.
+- Write: the boxes of a task list in a Markdown file can be ticked. Before, they were locked.
+- Write: Replace puts in exactly the text you typed and goes on to the next place. Before, `$&` or `$1` became other text, a space at the start or end was ignored, Replace started from the top each time, and after an edit it could change the wrong place.
+- Write: Ctrl+S, Ctrl+F and Ctrl+Z also work when a button or the title has the focus. Before, they worked only with the caret in the page.
+- Write: umlauts and emoji in an exported or newly saved HTML file are correct in a browser. Before, the file did not name its charset.
+- Write, Whiteboard, Mind Map: Open… shows the file dialog. Before, you had to type the path of the file.
+- Write, Whiteboard, Mind Map, Present: a window follows its file. A rename of the file or its folder keeps the connection, a change from another window appears, and Save asks before it replaces such a change. Before, the older window silently replaced the newer text, and a renamed file came back under its old name.
+- Write, Whiteboard, Mind Map, Present: unsaved work that comes back after a reload asks before it replaces a file that was changed meanwhile. Before, the first save overwrote the newer file without a question. A reload after a save shows the saved file, not the older unsaved copy, and a file that could not be opened no longer makes the window forget its own file.
+- Paint: a window follows its file. A rename of the file or its folder keeps the connection, a change from another window appears, and Save asks before it replaces such a change, also after a reload. Before, two windows with the same file overwrote each other without a question, and the next save after a rename brought the old file back.
+- Sheets, Pixel Art: a window follows its file like Write and Paint: renames, changes from another window, and a question before Save replaces such a change. Before, two windows with the same file overwrote each other without a question.
+- Beat Lab, Synth: a window follows its file like Write and Paint: renames, changes from another window, and a question before Save replaces such a change, also after a reload. A sound that you change during a save stays unsaved. Before, two windows with the same file overwrote each other without a question.
+- Breakout: the level editor asks before a level replaces a saved one that it does not show. Before, Save from an empty editor or a second window overwrote your level.
+- Sorting, Pathfinding, Automata, Data Structures, Turing Machine, Circuits, Graph Editor and CPU Lab: a picture export gets a free name. Before, it replaced a picture with the same name in Pictures.
+- Code: each tab follows its file like Write and Paint: renames, also of a folder above it, changes from another window, and a question before Save replaces such a change, also after a reload. The text of a deleted file counts as unsaved. Before, Save overwrote the other version, and after a rename it wrote a second file with the old name.
+- Code: after an update, the first Save of text that an earlier version kept unsaved asks about a change by another window only when there was one.
+- Edit: Save asks before it replaces a file that was changed somewhere else. Before, it overwrote the other version while the notice about it was visible.
+- Notes: an AI answer or a pasted image goes into the note it was made for, also when you opened or renamed a note meanwhile. Before, it went into the note that was open when it was ready, and Fix Grammar replaced the whole text of that note. Fix Grammar also no longer drops text that you typed while it worked.
+- Write: saving a text file from Windows keeps its lines. Before, each line got an empty line after it.
+- Write: the lists for page size, orientation, margins and font show the values of the document after New, Open and a template. Before, they kept the values of the document before.
+- Write: a click in the outline goes to the right heading. Before, headings with the same text all went to the first one, and an id such as `1-intro` did nothing.
+- Write, Whiteboard, Mind Map: the suggested file name keeps umlauts and other letters. Before, “Grüße” became `gr__e`.
+- Write: Print gives only the document, in black, with its page size, orientation and margins. Before, the paper showed the desktop with its windows and the dock, and light themes printed light text.
+- Notes: the front matter of an imported note (title, aliases and other fields), tags with a comma, and text between two rules stay in the note. Before, the first save deleted them.
+- Notes: undo stays in the note that is open. Before, undo after a change of note put the text of the other note into it and saved that.
+- Notes: a note with Windows line ends is not saved when it is only opened.
+- Notes: when Files or another window renames, moves or deletes a note or its folder, the open note follows. Before, the note showed twice and the next save brought the old one back.
+- Notes: the sidebar no longer shows the word "null" when no note has a tag.
+- Notes: the menus Templates, Import and Export open again. Before, a click on them did nothing.
+- Notes: pictures in a note show in the preview. Before, only an empty place showed.
+- Notes: import takes .markdown and .MD files, old Windows text with umlauts, and the images of a folder. Before, such notes did not show, umlauts were lost and images were missing.
+- Notes: Print gives only the note, in black. Before, the paper showed the desktop with its windows and the dock.
+- Edit: a line end that you change and change back is no longer an unsaved change, and after a reload Edit does not say that the file changed.
+- Edit: an open file follows when you rename or delete the folder it is in. Before, Save failed because the old folder was gone.
+- Edit: old Windows text dropped from the computer keeps its umlauts, and a picture dropped there gives a message. Before, both opened as damaged text.
+- Diff: large files and long lines are compared in a moment. Before, the page stood still for many seconds, or ran out of memory.
+- Diff: a changed word with umlauts is marked as one word, not in pieces.
+- Diff: an exported patch can be applied with `git apply` and `patch`. Before, it had one line too many at the end of the file.
+- Diff: the split view shows the lines of a changed block side by side. Before, only one line of the block had its partner next to it.
+- Diff: old Windows text files (no UTF-8) show their umlauts. Before, two different umlauts counted as equal.
+- Mind Map: a Markdown file keeps its text when you open and save it. Before, headings, paragraphs and code were lost, lists with tabs became flat, and notes changed with each save.
+- Mind Map: Undo also takes back a title and a layout, Ctrl+Shift+Z brings a step back, and after Undo you can add topics again. The layout list shows the layout of the map that you open.
+- Mind Map: the SVG of an org chart connects the topics as the screen does.
+- Mind Map: the radial layout shows all levels. Before, the third level and deeper were missing, also in the exported picture.
+- Mind Map: a long topic stays inside its box. Before, white text ran out of the box over the light page.
+- Whiteboard: a moved element is an unsaved change that Undo takes back. Before, the move was lost when you closed the window, without a question. Undo no longer changes the title or the view.
+- Whiteboard: a new color or width for the pen no longer changes the stroke that you drew before.
+- Whiteboard: hold Space and drag to move the view, as the help says. Ctrl+Shift+Z brings a step back, and Ctrl+A, Ctrl+P and others no longer change the tool.
+- Whiteboard: a click on a zoom button no longer draws below it. In Whiteboard and Mind Map a drag also ends when you let go outside the window.
+- Whiteboard: a click with the pen makes a dot. Before, it made an invisible element that nothing could remove.
+- Whiteboard: long text is complete in an exported picture, and you can click it anywhere to select it. Before, only the first 100 pixels counted.
+- Whiteboard: long text on a sticky note goes on in the next line. Before, it was pressed into one line that nobody could read.
+- Whiteboard: in an SVG the highlighter lets the text below it through, and the head of an arrow has the color of its line.
+- Present: a slide with a code block stays one slide, also with `---`, `#` or `Note:` in the code; the front matter of a Markdown file is no slide, and text after a note stays on the slide in a Windows file. Before, the code was cut into two slides and lines of it went to the speaker notes.
+- Whiteboard and Mind Map: the drawing area fills the window after you make the window larger. Before, it kept its first size, with an empty strip that took no clicks.
+- Present: the presenter view shows the current and the next slide, fits its window, and follows the arrow keys, Page Up/Down and Space. Before, the slides were empty, the right side was cut off, and the keys did nothing (Space reset the timer).
+- Present: Export HTML contains the last words you typed. Before, text typed just before the export was missing in the file.
+- Present: the number of slides above the text is right after you open a file, and a new presentation starts at slide 1. Before, it showed “5 slides” for every file, and New stayed at the slide number of the old presentation.
+- Present: Ctrl+P prints, and you can use the theme list and the buttons with the keyboard. Before, Ctrl+P opened the presenter view, Ctrl+F started the slide show, and the arrow keys and Space changed the slide instead.
+- Present: the preview shows the slide in its true shape (16:9 or 4:3). Before, a small window made it narrow, so that lines broke in other places than in the slide show.
+- PDF Tools: photos keep their shape on an A4 or Letter page. Before, each photo was stretched to fill the page.
+- PDF Tools: a PDF you drop from your computer opens in the viewer. Before, the app said that the file was damaged.
+- PDF Tools: Print next to the pages prints the pages, and says when there is nothing to print. Before, it printed an empty sheet.
+- PDF Tools: Add Images takes several images at once. Before, you had to open the dialog again for each image.
+- Files: a search typed right after you opened a folder shows its results as results. Before, on a slow computer, Files treated them as a folder: the status said "2 items" and Paste was on offer.
+- A short press of Mod+/ keeps the list of shortcuts open, also on a busy computer. Before, the list could close at once.
+- Music: a new playlist takes songs: the plus button of a song puts it into a playlist or takes it out again.
+  The built-in favorites can no longer be deleted.
+- Music, Photos, Video: playlists, favorites and the positions of videos that you change in another window
+  stay. Before, the last window that saved replaced them.
+- Voice Recorder: a reload or a closed browser tab no longer loses a running recording. At the next start of
+  Voice Recorder it is in the list, with its bookmarks; at most the last 2 seconds are missing.
+- Voice Recorder: a recording keeps its bookmarks when you rename or move it in Files. Before, they were lost.
+- A reminder that you cancel in one tab no longer comes back when another tab fires reminders at that moment.
+- Clearing the document index of the AI Assistant now counts in all tabs. Before, another tab still searched
+  the old index and could write it back.
+- A plugin that you uninstall in one tab also goes away in the other tabs, and they no longer write it back.
+- Beat Lab asks before a preset replaces a pattern of yours that is not saved.
+- Exam Planner, Timetable and Grade Tracker follow changes from another window. Before, the next tick or save
+  wrote the old exam, semester, course or module back.
+- Snippets shows the open snippet as another window saved it, when you have no unsaved text. Before, the next
+  save wrote the old text back.
+- Bookmarks, Exam Planner, Grade Tracker, Timetable, Habits, Budget, Snippets, Vault and Flashcards: Save in
+  an open form writes only the fields that you changed. Before, it also wrote old values over changes from another window.
+- The same apps and Tasks: an entry that you delete in another window stays deleted. When you save its open form, a
+  message says so, and your text stays there to copy. Before, the entry came back.
+- Flashcards: a rating or its undo keeps the text that another window saved, and a deleted card stays deleted.
+- Tasks: a change in the details of a task writes only the field that you changed. Before, a change that another
+  window made at the same moment was lost.
+- Bookmarks, Exam Planner, Grade Tracker, Timetable, Habits and Budget: a reload keeps the text in an open
+  form, and the form opens again. Before, the text was lost.
+- Edit keeps the byte order mark and the line end of every line that you did not change. Before, a save removed the mark and gave all lines the same end, so the file changed in places nobody edited.
+- Diff: two texts that differ only in their line ends (Windows and Unix) no longer show every line as changed; a note says that the line ends differ. The exported patch names the two files. Before, it always said `file.txt`.
+- Notes: a rename that fails says so and shows the old title again; before, it failed without a word. Tags in brackets over several lines are read; before, the whole front matter was shown as text. The HTML export contains the pictures of the note.
+- Present shows pictures that lie next to the presentation, also in the HTML export, and tables have lines. Before, such pictures stayed empty.
+- Mind Map shows the note of the selected topic, and marks the topics that have one. A note in a file was kept but never shown.
+- Whiteboard no longer keeps a drawn shape selected, so the next key does not change or delete it. A sticky note grows with its text.
+- PDF Tools stores the pictures of unsaved pages once, and no longer in the session, which is written on every window change.
+- Write asks before a save or export as Markdown drops colors, alignment or comments. The entries of the table of contents go to their headings. Find and Replace also find text that is only partly bold, colored or linked.
+- Sheets: copied cells paste their formulas, and the references move with them. After a cut they stay the same. Before,
+  only the values were pasted.
+- Sheets: COUNTIF, SUMIF and AVERAGEIF know the wildcards `*` and `?` (`~*` is the sign itself). `">5"` counts no texts
+  any more, and an error in a cell that SUMIF or AVERAGEIF needs is shown instead of left out.
+- Sheets: a range on a sheet with a space in its name (`'My data'!A1:A9`) uses all its cells. Before, only the first cell
+  counted. Half a range such as `A1:B` is an error, and a text such as `#1` is none.
+- Sheets: a new sheet name also goes into the formulas that use the sheet. A formula on a deleted sheet shows `#REF!`,
+  where SUM showed 0.
+- Music: the tags and covers of old MP3 files (ID3v2.2) are read, also tags with an extended header or with protected
+  0xFF bytes. Before, such songs showed only their file name.
+- Music: volume and equalizer stay after a reload. A volume set before the first song no longer counts twice.
+- Files: `.opus`, `.aac`, `.m4v`, `.ogv` and `.mkv` have their file type.
+- Video: imported videos go into the Videos folder and are there again after a reload. Before, they were gone. The
+  Picture-in-Picture button is hidden in browsers that do not have it.
+- Color Lab: saved palettes open again (Open from VFS). The colors of the contrast checker and the gradient stay after a
+  reload. The angle is off for a radial gradient, which has none.
+- Color Lab: the APCA score is the real one (APCA-W3 0.1.9), such as 106 for black on white. Before, it was a rough
+  estimate (114).
+- Photos: the editor has Undo (button and Ctrl/Cmd+Z) for the last 10 steps: turn, flip, look, slider, arrow, text and
+  pixelate. Imported AVIF pictures stay in the gallery after a reload.
+- Emptying the trash no longer stops halfway when another tab deletes an item at the same time.
+- A copy keeps the case of its extension (`A (2).JPG`), and a file with a very long name can be copied and restored next to another one.
+- A restored file keeps its file type, and windows show at once the folders that the restore brings back.
+- Search finds names and text with umlauts from macOS (stored as a letter plus an accent). In the trash it searches the original names, no longer the internal ones.
+- A file moved into the trash folder leaves the recent files.
+- Adding files from the computer (Files, desktop, dialogs): one file that cannot be read or stored no longer stops the others, and a message names it. Empty folders are added too, and two uploads at once no longer replace a file with the same name.
+- Desktop: a file that cannot be moved to the trash gives a message. Before, nothing happened.
+- Files: a window follows its folder when that folder, or one above it, is renamed or moved in another window or tab. Before, it jumped to Home or kept showing the old place. The column view updates every folder it shows.
+- Files: a change in the folder no longer ends a rename that has just started, Escape shows the name again, and F2 with Enter no longer removes a space at the end of a name.
+- Files: tags and search show every result. Before, they stopped at 200 without a hint.
+- Files: moving or deleting a folder together with an item inside it (from search results) no longer reports a failure. Tags that cannot be saved and a trash that cannot be emptied give a message.
+- Quick note widget: a change from another tab or app that arrives just before the note saves is kept as a copy, and a message names it. The note follows its file when the file or its folder is renamed or moved, saves the text before it shows another file, says when a save failed and tries again, and does not open files that are no text. It saves after 0.1 seconds instead of 0.5, so a reload loses less
+- Widgets that stay open go on with the time: Habits, Journal, Tasks, Budget, Focus and Calendar show the new day after midnight (a click in Habits changed the day before), and Timetable goes on to the next course
+- Pomodoro widget: a double click on Start no longer sets two reminders, and the widget follows a start or pause in another tab
+- Tasks widget: the number counts all tasks that are due, not only the six in the list; World clock: time zones with half hours show the right difference; App launcher: “All apps” follows apps that are added or removed; Focus widget: a new daily goal shows at once
+- Backup restore: a profile whose user name differs from the one in the backup shows the restored files. Before, the home folder was empty after "Replace", and "Merge" put the files into a second home folder. "Merge" also makes the wallpaper and attachments point to your home folder.
+- Backup restore: a damaged file is recognized and refused. Before, a file with a changed byte was restored with wrong content and without a message.
+- Backup restore: a backup with more than 65,535 files with binary content opens again. Before, it counted as damaged.
+- Backup restore: "Merge" adds everything or nothing. Before, an error in the middle, such as a full storage, left half of the data.
+- Backup restore: "Merge" with "Overwrite" keeps your Vault and Journal entries when the backup has another password, and your AI providers when the backup has no API keys. Before, nobody could open them again.
+- Backup restore: open apps and other tabs no longer write old data over the restored data. Nexus asks you to close other tabs of the profile first.
+- Backup restore: the messages are in your language and say that nothing was changed. After a wrong password, the field stays. The word "null" no longer shows in the preview.
+- CS Lab: the checked topics of the syllabus belong to the profile and are in the backup. Before, all profiles shared them and a backup left them out.
+- Help: the page about backups says what is not in a backup, what "Merge" keeps and what the Sync Folder copies.
+- Files and desktop: a copy of the folder “v1.2” is called “v1.2 (2)”. Before, its name was “v1 (2).2”.
+- Files and desktop: Paste finds files that you cut or copied also after they, or a folder above them, are renamed or moved. Before, it reported an error.
+- Files: an added, pasted or renamed file no longer gets a name that looks the same as another one in the folder. Before, this happened with umlauts from macOS (stored as a letter plus an accent).
+- Sheets: one copied cell or value fills the whole selection when you paste it, in one undo step. Before, only the first cell changed.
+- Photos shows .jfif and .ico pictures also after a reload. Before, they were in the folder but not in the gallery.
+- Photos and Pixel Art: the tooltips of Undo and Redo name the keys of your computer. Before, they said “Mod+Z”.
+- Video: the screenshot button is off while there is no picture to save. Before, a click did nothing.
+- Music: the repeat button shows and says if it repeats all tracks, this track or nothing. Before, all tracks and this track looked the same.
+- Notes: the preview shows every picture that the export finds, also one with a path like `../pic.png` or outside the notes folder. Before, its place stayed empty.
+- Desktop: the keyboard focus stays on the desktop when you remove the last widget or icon. Before, it was lost.
+- Top bar: the open volume popover follows a volume or mute change from somewhere else, for example another tab.
+- Sheets: in Firefox and Safari you can type into the cell you clicked. Before, the keys did nothing.
+- Sheets: Ctrl+V pastes without a question from the browser in Firefox and Safari.
+- After a copy in a browser that refuses the clipboard, the keyboard still works in the app. Before, the next keys did nothing.
+- Write: the find field keeps the keyboard while you type. Before, the first match took it, and the next letters replaced text in the document.
+- Write: Insert Table, Link and Image put it at the caret. Before, nothing was inserted.
+- Voice Recorder, Camera and Screen Recorder name a file by what is in it: `.ogg` in Firefox, `.m4a` and `.mp4` in Safari. Before, every file was called `.webm`, and Screen Recorder could not start in an older Safari.
+- Photos: brightness, contrast, saturation, blur and the presets change the picture in Safari, too. Before, they did nothing there.
+- Notes, Flashcards, Present: Firefox showed each formula twice, once as a formula and once as its LaTeX source.
+- Offline: every app works from the first visit on, also after a hard reload. Before, an app that you had not opened yet stopped working offline until the next normal reload. The pictures in App Center are there offline, too.
+- Update: a file (except pictures) that arrives with wrong content, for example an error page, is refused, and you keep the version you have. Before, Nexus could stay broken after such an update.
+- Update: Reload in the message starts the new version in the tab where you click it. Other tabs keep working and offer the reload themselves. Before, they reloaded at once without a question, and unsaved input could be lost.
+- Update: Reload also works in the first visit and after a hard reload. Before, the message closed and nothing happened.
+- Settings → Updates says when an update could not be loaded. Before, "Checking…" stayed for ever, or a new version was "ready" that was not.
+- When a part of Nexus cannot be loaded, for example after a new release in a browser without offline storage, a message offers a reload. Before, the app only said that it stopped working.
+- Screen Recorder and Camera: the browser asks before a reload, also the one of an update, ends a running recording. Before, the recording was lost.
+- A page reload while an app is still starting no longer repeats what the app was opened for. Before, Calendar opened the event of a reminder again, "New event", "New snippet" and shared text could be added twice, and forms opened again.
+- AI Chat: a window opened with "New chat" no longer makes one more empty chat at each reload.
+- AI Assistant: a reload keeps your text and no longer sends it to the AI again.
+- Terminal: a window opened with "Open Terminal here" no longer gets one more tab at each reload.
+- Help: a reload shows the page that you read last. Before, it went back to the page that Help was opened with.
+- Notes: a reload shows the note that was open last. Before, it went back to the note that Notes was opened with.
+- Edit: a reload keeps the tabs as they were. Before, it went back to the file or the new tab that Edit was opened with, also when you had closed it.
+- Photos: a picture opened from Files that you closed stays closed after a reload.
+- Music: the shuffle button says if it is on or off, also to screen readers. Before, only its brightness showed it.
+- Paint: a change that another window saves while Paint makes the image file no longer replaces your picture; Save asks. Before, the window showed the other picture, and the file got yours without a question.
+- Write, Whiteboard, Mind Map, Present, Paint, Pixel Art, Sheets, Beat Lab, Synth: when another window or app replaces the open file with one that cannot be opened, your document stays as unsaved work, and Save asks before it replaces that file. Before, some apps closed without a question and the last good copy was lost, others replaced the new file without a question.
+- Arcade Hub: a click on a star also shows the favorites that you changed in another window. Before, their stars stayed wrong until the next start.
+- Search: what you pick in two browser tabs at nearly the same time counts in both. Before, the last tab overwrote the pick of the other one.
+- Backup: after you merge an older backup, the best scores are right. Before, the wrong sums from version 1.1.1 came back and stayed.
+- Desktop: in a small window, an icon that you drop no longer covers an icon that has its own place outside of the window.
+- Budget: text of a new transaction whose accounts are all deleted no longer gives a message at each start, and other unsaved forms open again.
+- Calendar: a quick entry without a title gets its name in your language. Before, it was always “New event”.
+- Turing Machine: the status says “Halted” when the machine stops without a rule. Before, it showed `status.halted`.
+- Sheets: a cell keeps every letter you type when it is only partly in view or scrolled away, and when the window or the keyboard of a phone changes the size of the table. Before, only the first letter stayed.
+- Sheets: a .tsv file is always split at the tabs. Before, one with many commas in its first line came into the wrong columns.
+- Sheets: a workbook file with two sheets of the same name opens, also when their formulas use each other.
+- Write: Replace no longer leaves an empty link behind when it replaces the text of a link. Before, the saved Markdown had a link that nobody could see.
+- Write asks before a save drops link definitions that no link uses, such as `[//]: # (remark)`, from a Markdown file. Before, they were gone without a word.
+- Write: a footnote that is only an address, such as `[^1]: https://…`, stays a footnote. Before, a save made a link of it.
+- Write: the last match is no longer colored after Find is closed with its button or with Ctrl+F, and a match in text without a paragraph is colored too.
+- Write: Undo after a link, picture or table was inserted puts the cursor back to its place. Before, it went to the start.
+- Backup: a restore no longer counts as failed when only the small mark after it cannot be written. Before, old text that waited to be saved could then run over the restored data.
+- Settings: "Clear caches" keeps the files of the version before, which open tabs of that version still need.
+- Profiles: the log of a deleted profile does not come back when another browser tab still has the profile open.
+- Lock screen: the wait after wrong PINs is never longer than normal, also when the clock of the computer is set back.
+- Settings: a PIN that cannot be saved because the disk is full shows the reason. Before, it showed `lock.error.22`.
+- CS Lab: the list of learned topics from an older version is shown and kept when it cannot be moved to the profile, for example on a full disk. Before, the next tick deleted it.
+- Edit: in a file with mixed line ends, each line keeps its own end on every save. Before, the second save could change lines that nobody touched.
+- Edit: a reload keeps an empty new tab with its name.
+- Code: the comparison with the saved file or with a snapshot shows the name of the file in an exported patch, and no longer says "Line ends differ" for each file with Windows line ends.
+- Import: a text file keeps its byte order mark, which Excel needs to read a CSV file right.
+- PDF Tools: two browser tabs that open the same session each keep the pictures of their pages. Before, one tab could delete those of the other, and pictures of a stored session were deleted after a minute.
+- Photos: a picture opened from Files keeps its place in the order by date. Before, it was shown as the newest.
+- Pixel Art: Undo also brings back the speed of the animation, and a change of the speed is a step of its own.
+- Camera: after the camera is unplugged, the last picture goes away and a message says so. Before, the shutter button saved that picture again and again.
+- Present: a first slide that starts with `---` and a note is shown. Before, it was taken for front matter.
+- AI Assistant: indexing a folder no longer removes the documents of another folder whose name starts the same, such as "Notes 2" next to "Notes".
+- Notes: Ctrl+P prints the note also when only the editor shows. Before, it printed the desktop.
+- Notes: the preview shows a picture again as soon as another app has changed it. Before, it kept the old picture.
+- AI Assistant: a reload also keeps the text that you typed and did not send yet.
+- Updates: when a new version could not be installed, an open tab still offers the next one. Before, it stayed silent until a reload.
+- Offline: after a hard reload while an update waits, apps that were not opened yet work without a connection too.
+- Write: the text of a document is readable in the dark themes. Before, it was almost black on a dark page.
+- Write: the word count is right for more than one paragraph. Before, the last word of a paragraph and the first word of the next one counted as one.
+- Write: you can scroll to the left edge of a landscape or enlarged page. Before, a part of it was cut off. Print ignores the zoom of the screen.
+- Write: the find field removes its marks and gives the caret back to the text, also when you close it with Ctrl+F or its button.
+- Write: Code Block, Checklist, Table, Horizontal Rule and Table of Contents make real blocks at the caret, and what you type goes into them. Before, Chrome and Safari put a code block into the line as colored text, and Code Block and Checklist deleted the selected text. Now they take it over.
+- Write: Enter after a heading or a list starts a normal paragraph. Before, that text had no space around it.
+- Write: Enter in a checklist adds an item with a box, and Enter in an empty item ends the list. Before, the new item had no box. Bold words no longer split an item into columns.
+- Write: the caret stays in its place when you make a list. Before, Chrome moved it to the start of the item. A list that you take away becomes paragraphs again, and the list and format buttons also work before the first click into the page.
+- Write: Link without selected text inserts the address, and in a link it changes the address. Before, nothing visible happened. `example.com` goes to that website and no longer to a page of the desktop.
+- Write: the toolbar shows the format at the caret. Before, the style list always showed “Normal Text”, so you could not turn a heading or a quote back into normal text.
+- Write: Tab and Shift+Tab go through the cells of a table. Before, Tab left the document.
+- Write: a new table has at most 20 rows and 10 columns, as its dialog says. Before, a very large number could freeze the window.
+- Write: text from a white web page stays readable on a dark page in Chrome and Safari. Before, it kept its black color and white background.
+- Video: Play on a damaged video says again that it cannot be opened. Before, the button did nothing after you closed the message.
+- Learning labs: "Step forward" goes on after a step back from the last step. Before, the run counted as finished.
+- CPU Lab: 16-bit floats, stored bits of special values, two's complement overflow and the overflow flag are right, the Fibonacci example computes its numbers, and a wrong program line is named and shown.
+- Automata Lab: minimize and complement keep the language when transitions are missing, the empty word and wrong regular expressions are handled, and the run always belongs to the word in the field.
+- Logic Circuit Lab: minimized expressions are really the shortest, XOR binds before OR, and the table of a latch says when it holds its value. Before, `A + B ^ C` had a wrong truth table.
+- Unit Converter: ounce, stone, knot, gallon, psi and mpg use the exact factors, and wrong Roman numerals (`IIX`) and wrong decimal numbers (`0x10`) are refused.
+- Calculator: a shift right stays inside the word size, and statistics keep small numbers. Before, very small values were shown as 0.
+- Color Lab: a palette contains the color you chose, a hue is never 360°, grays have no random hue, and a contrast just below the limit is no longer rounded up to a pass.
+- Data Structures: deleting from an AVL tree shows its rotations, a value that is already there or missing is no longer reported as inserted or deleted, and the tree stays right after a step back.
+- Pathfinding: diagonal moves cost √2 in the result too, bidirectional search finds the shortest way, and mazes by recursive division always have a way. A saved grid keeps the heuristic and the diagonal setting.
+- Graph Editor: Dijkstra stops with a message at a negative weight (before, it could run forever), negative cycles are named, maximum flow respects a capacity of 0, the bipartite check ignores directions, and the DOT import reads names, weights and comments that it lost before.
+- Sorting: Shell sort sorts every list (before, many stayed unsorted or it never ended), radix sort sorts negative numbers, and an algorithm that cannot sort the input says why. New input during a race starts the race again.
+- Turing Machine: the busy beaver with 3 states writes its 6 ones in 14 steps (before, 3 ones in 5 steps), "Steps executed" no longer counts the start, and a machine that halts exactly at the step limit counts as halted.
+- Typing Trainer: a letter that you delete and type again counts once in the speed, German keyboards show the right finger for Y, Z, Ö and the signs, and signs typed with Option on a Mac are taken.
+- Quiz: a question pack with a broken answer number is refused.
+- Diff: "Previous change" at the first change goes to the last one. Before, it went to the one before the last.
+- Synth: a preset file with missing or wrong values no longer changes a part of the sound. Synth says that it cannot open the file.
+- When a file that is open changes twice in quick succession, the window shows the newest version. Before, a slow first version could replace it.
+- Video keeps the chosen video and the playlist over a reload. Before, it went back to the file it was opened with.
+- An app that was still starting at a page reload is in front again after it. Before, it came back behind the other windows.
+- The login screen starts at the profile of this tab. Before, it started at the one that another tab used last.
+- Breakout: Back in the level editor asks before it drops an unsaved level, and a test play returns to the editor with your level. Before, both dropped it without a word.
+- CS Lab: the "Launch Tool" buttons look right from the start. Before, they had no style until a lab was opened.
+- Screen Recorder: the hint is in the middle of the preview. Before, an empty video pushed it to the left.
+- "Restart" after an app crash opens the file again, but does not repeat an action such as "new task". Before, the item was created a second time.
+- Clock and Dev Tools show the same tab after a reload. Before, they went back to the first one.
+- Removing a running Pomodoro widget also removes its reminder. The Journal and Budget widgets show all their content at their default size.
+- Screen readers read the name of every icon button: in Photos (close, previous, next, favorite), Chat (remove a file) and Code (the search options).
+- Sheets on a phone: a tap next to the fill handle selects the cell under your finger. Before, nothing happened there.
+- Exams, Bookmarks, Timetable, Habits and Clipboard: a click such as ticking an exam topic, "Mark as Read" or another semester changes only that. Before, it also put back old values of the same entry and undid what another window or tab had saved meanwhile.
+- Tasks: ticking a subtask (also in the widget), moving the tasks of a deleted project, and changing projects, sections and columns keep what another window has changed meanwhile.
+- Journal: two windows no longer open the same unsaved draft, and a save no longer replaces the text that another window has just saved.
+- Clipboard: the history keeps what two tabs copy at the same time. Before, the last one won.
+- Write: Quote keeps the selected paragraphs apart. Before, Chrome and Safari made one paragraph of them. The Quote button, Normal Text and Enter in an empty line end a quote, also one from a Markdown file.
+- Write: Clear Formatting also makes headings and list items normal text and removes the colors of a paragraph. Before, it changed only words.
+- Write: Enter confirms the Link, Image and Table dialogs, and a new document has the caret in the page.
+- Write: an exported HTML page has the borders of the tables, the font, and the paper size and margins for printing.
+- Write: a rule, table or other block in the middle of a nested list no longer leaves an empty bullet.
+- Write: a heading on several selected paragraphs makes a heading of each one. Before, Chrome and Safari made one heading of all of them.
+- Write: Insert Link keeps addresses such as `mailto:4711@example.com` and `geo:50.1,8.2`. Before, it put `mailto:` or `https://` in front of them.
+- Write: a checklist in a Markdown file keeps its empty items as boxes. Before, one empty item made the whole checklist a plain list with the text "[ ]".
+- Write: Undo takes a table of contents back also on a very large page.
+- Calendar: showing or hiding a calendar, moving an event, changing its length, saving its form and deleting its calendar change only that. Before, each also put back old values and undid what another window or tab had saved meanwhile, and a deleted event could come back.
+- Clock: a timer that is used in two windows rings once, and a deleted one stays deleted.
+- Vault: when two windows set the first master password, the first one counts and the other window asks for it. Before, the second one replaced it, and the entries saved with the first one could not be read.
+- Tasks, Chat, Terminal and Code: `tasks done`, the time log, the sliders of a chat, the history and aliases of the terminal and the snapshots of a file keep what another window or tab has saved meanwhile.
+- Breakout: Load, Clear and closing the window ask before they drop an unsaved level, as Back does.
+- The Timetable widget shows all its content at its default size.
+- Help: every help page says what its app does. Before, some promised functions that are not there, such as line charts in Sheets or blend modes in Paint. The Terminal command of the Sorting Visualizer is now `sorting`: as `sort` it could never run, because the Terminal has its own `sort`.
+- Glide, Space Invaders, Runner, Block Pusher, Blockfall, Drifter, Pong and Racer: the gamepad works. The left stick also turns the snake, and Start closes the pause menu that it opened.
+- Arcade: in Pong, Chess and Ultimate Tic-Tac-Toe from the lobby, each player uses the gamepad chosen there. Before, the lobby offered it, but the games did not read it.
+- Chess, Checkers, Connect Four and Ultimate Tic-Tac-Toe: after an arrow key, Enter plays at the cursor. Before, it could press the button that was clicked last.
+- Runner: a jump pressed just before landing no longer pushes the player into the floor.
+- 2048 and Blockfall: on a German keyboard, Ctrl+Z takes a move back and Z turns the piece. Before, they were on the Y key.
+- Grid Defense and Hexword: the achievements for a defeated boss and for three wins in a row can be reached. Before, nothing gave them.
+- Chess: a PGN with its own start position is read and written, also when Black begins. The puzzle "Corner Box" starts from a legal position.
+- Screen readers read the names of the cells and tools in the level editors, the fields of the memory tests in the Reaction Trainer and the menus of the Arcade lobby.
+- Shortcuts: no two apps share one. New note is now Ctrl+Alt+O, new sheet Ctrl+Alt+G and open PDF Ctrl+Alt+Y; before, Mind Map, Present and Flashcards had the same keys and won. A shortcut that you choose in Settings wins over a default on the same keys.
+- Files and Terminal: a name with an accent or umlaut is found in both ways that Unicode can write it, for example a file name from a Mac.
+- Files: an added `.js` file opens in Firefox, and an added `.sh` file opens on Linux. Before, a message said that no app can open them. Add a file again if you added it before.
+- Terminal: `find`, `du` and `grep -r` show the whole path in `/`. Before, the first letter was missing. `sort -uf` keeps "Apfel" and "Äpfel".
+- Terminal: `diff` writes no color codes into a file or a pipe, and its exit status is 1 when the files differ. `sorting` says when it does not know a word. `habit done` and `vault totp` take the entry with exactly that name first.
+- Documents (Write, Sheets, Whiteboard, Mind Map, Present, Paint, Pixel Art, Beat Lab, Synth, Photos, Code and Edit): when two windows or browser tabs save the same file at the same moment, the second one asks, and only once. Before, the text of the first was lost without a question.
+- Notes: when two browser tabs save the same note at the same moment, both texts are kept, one of them as a conflict copy. Before, one could be lost.
+- Tasks: a task that two browser tabs change at the same moment shows both changes in both. Before, one tab could keep the old title or notes on screen.
+- Vault: an entry that another browser tab adds, changes or deletes shows at once. Two tabs that save different fields of an entry at the same moment keep both. Before, one was lost.
+- Vault: a message says when an entry could not be copied, and when the browser does not let Nexus empty the clipboard after 30 seconds. Before, it always promised both.
+- Vault, Journal, Budget, Habits, Bookmarks and Pixel Art: buttons, long user names and dialogs fit on a small phone. Before, Security Audit and Lock Vault were out of reach, and the dialogs were cut at the right.
+- Vault, Journal and Budget: the security audit, the mood analytics and the expense split have a Close button, and Escape closes them.
+- Calendar: on a phone the views are one row, so more of the week shows.
+- Command palette: a click or tap on an entry right after typing always opens it. Before, new results could replace the entry during the press, and nothing happened.
+- Menus, dialogs, popovers, the command palette and the window overview blur what is behind them again. Before, the texts of the window below shone through.
+- Tool bars: a selection list is as wide as its text. Before, in many apps (Automata Lab, Turing Machine and others) each one took a whole row.
+- Calculator, Clock, Budget, Journal, Password Vault and others use the colors of your theme everywhere. Before, some boxes stayed dark in a light theme, with unreadable text.
+- Circuits: the tools are a bar above the drawing. Before, they covered a part of it.
+- Small windows: Chess, Checkers, Connect Four, Sudoku, Typing Trainer, Photos, Focus, Color Laboratory, Unit Converter, Grade Tracker, Clipboard, Screen Recorder and System Monitor show all their controls. Before, boards and buttons were cut, because the layout asked for the size of the screen.
+- Small windows: in Quiz Arena, Match-3 Puzzle, Ultimate Tic-Tac-Toe, Voice Recorder and the board games you can scroll to the top of the content, and the record button stays in view. Before, the upper part was out of reach.
+- Neon Glide: the game waits for your first key or tap and says so. Before, the glider fell at once, before you could look.
+- Synth: the sliders stay in their boxes, and the piano keys are white and black with readable names in each theme.
+- Profile: a small window shows the level and the tabs completely. Before, it scrolled sideways.
+- Mind Map: the map is in the middle when you open it and stays there when the window changes its size. Before, it was at the edge or outside.
+- German: Mind Map, the tool bar of Notes and an empty Journal entry have no English words any more, and the year in Profile has no dot ("2.026").
+- Clipboard, Turing Machine and Solitaire: the search text does not start under its icon, the head of the machine does not cover the cell, and the signs of the cards are not cut in a small window.
+- Mahjong: blocked tiles are darker and no longer see-through. Before, the signs of two tiles were on top of each other.
+- Light theme: the prices in Grid Defense, the turn in Connect Four, the lists in Camera and Video Player, the note graph and the checked background of Paint and Pixel Art Studio have readable colors.
+- Security: updated packages with known holes, among them the one that cleans Markdown before it is shown.
+- Circuits, Graph Lab and Automata: the drawing is in the middle of its area, and it becomes smaller when the window is too small for it. Before, it was in the top left corner or cut.
+- Pathfinding: the start, the goal and the whole grid are visible in a small window. A click finds the correct cell there too.
+- Turing Machine and Beat Lab: the last column of the rule table and the name of the pattern are not cut.
+- Diff: on a phone, the buttons of the two inputs do not lie on each other.
+- Neon Pong, Blockfall and Void Drifter: the menu has a solid background. Before, the game was visible through it and the touch buttons were hard to see.
+- Clock and Calculator: in a maximised window, the cards and the keys keep a normal size.
+- German: the keys are "Strg", "Umschalt" and "Leertaste" in all lists of shortcuts, and the games say "gegen KI".
+- Exams, Tasks and Grades: dates and grades follow your language. Before, Exams and Tasks showed "2026-12-25", and Grades showed "1.65" in German.
+- Flashcards: the list of cards does not show the signs of the formatting ("**").
+- Music, Video Player, Voice Recorder, PDF Tools and the chart of Sheets: when there is nothing to show, they say what to do.
+- Games: the pause sign is larger.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

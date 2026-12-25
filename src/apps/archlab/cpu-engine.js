@@ -65,9 +65,34 @@ export class Nexus8Cpu {
   }
 }
 
+/** The operands of each instruction: R = register, V = register or number, M = number, address or label. */
+const OPERANDS = {
+  ...{ HLT: '', MOV: 'RV', LDR: 'RM', STR: 'RM', ADD: 'RV', SUB: 'RV', CMP: 'RV', PUSH: 'R', POP: 'R', OUT: 'R' },
+  ...{ JMP: 'M', JZ: 'M', JNZ: 'M', JC: 'M', JNC: 'M' },
+};
+
 /**
- * Simple 2-pass mini-assembler for Nexus-8.
+ * Whether the assembler understands a line. A number must fit in a byte, signed or unsigned.
+ * @param {string} op
+ * @param {string[]} args
+ * @param {Map<string, number>} labels
+ */
+function isValidLine(op, args, labels) {
+  if (!Object.hasOwn(OPERANDS, op) || args.length !== OPERANDS[op].length) return false;
+  return args.every((arg, i) => {
+    const kind = OPERANDS[op][i];
+    if (kind !== 'M' && Object.hasOwn(REG_MAP, arg.toUpperCase())) return true;
+    if (kind === 'R') return false;
+    const text = (op === 'LDR' || op === 'STR' ? arg.replace(/^\[(.*)\]$/, '$1') : arg).toUpperCase();
+    if (labels.has(text)) return true;
+    return /^(0X[0-9A-F]+|-?\d+)$/.test(text) && Number(text) >= -128 && Number(text) <= 255;
+  });
+}
+
+/**
+ * Simple 2-pass mini-assembler for Nexus-8. With an error, the program is empty.
  * @param {string} sourceCode
+ * @returns {{ binary: Uint8Array, labels: Map<string, number>, lineMap: Map<number, number>, error: { line: number, text: string } | null }}
  */
 export function assembleNexus8(sourceCode) {
   const lines = sourceCode.split('\n');
@@ -98,7 +123,7 @@ export function assembleNexus8(sourceCode) {
       .split(/[,\s]+/)
       .map((p) => p.trim())
       .filter(Boolean);
-    const op = parts[0].toUpperCase();
+    const op = (parts[0] ?? '').toUpperCase();
     const args = parts.slice(1);
 
     parsedLines.push({ lineIdx, addr, op, args });
@@ -135,6 +160,11 @@ export function assembleNexus8(sourceCode) {
         size = 1;
     }
     addr += size;
+  }
+
+  const bad = parsedLines.find(({ op, args, addr: at }) => !isValidLine(op, args, labels) || at + args.length > 255);
+  if (bad) {
+    return { binary, labels, lineMap, error: { line: bad.lineIdx + 1, text: lines[bad.lineIdx].trim() } };
   }
 
   // Pass 2: Emit machine code
@@ -259,7 +289,7 @@ export function assembleNexus8(sourceCode) {
     }
   }
 
-  return { binary, labels, lineMap };
+  return { binary, labels, lineMap, error: null };
 }
 
 /**
@@ -395,7 +425,7 @@ export function* runCpu(cpu, maxCycles = 1000) {
         const curr = cpu.getRegister(r);
         const sum = curr + val;
         cpu.setRegister(r, sum);
-        cpu.updateFlags(sum, sum > 0xff, (curr < 0x80 && val < 0x80 && sum & 0x80) || false);
+        cpu.updateFlags(sum, sum > 0xff, ~(curr ^ val) & (curr ^ sum) & 0x80);
         break;
       }
       case 0x06: {
@@ -406,7 +436,7 @@ export function* runCpu(cpu, maxCycles = 1000) {
         const val = cpu.getRegister(src);
         const sum = curr + val;
         cpu.setRegister(dst, sum);
-        cpu.updateFlags(sum, sum > 0xff);
+        cpu.updateFlags(sum, sum > 0xff, ~(curr ^ val) & (curr ^ sum) & 0x80);
         break;
       }
       case 0x07: {
@@ -416,7 +446,7 @@ export function* runCpu(cpu, maxCycles = 1000) {
         const curr = cpu.getRegister(r);
         const diff = curr - val;
         cpu.setRegister(r, diff);
-        cpu.updateFlags(diff, curr < val);
+        cpu.updateFlags(diff, curr < val, (curr ^ val) & (curr ^ diff) & 0x80);
         break;
       }
       case 0x08: {
@@ -427,23 +457,26 @@ export function* runCpu(cpu, maxCycles = 1000) {
         const val = cpu.getRegister(src);
         const diff = curr - val;
         cpu.setRegister(dst, diff);
-        cpu.updateFlags(diff, curr < val);
+        cpu.updateFlags(diff, curr < val, (curr ^ val) & (curr ^ diff) & 0x80);
         break;
       }
       case 0x09: {
         // CMP R, IMM
         const r = cpu.memory[pc + 1];
         const val = cpu.memory[pc + 2];
-        const diff = cpu.getRegister(r) - val;
-        cpu.updateFlags(diff, cpu.getRegister(r) < val);
+        const curr = cpu.getRegister(r);
+        const diff = curr - val;
+        cpu.updateFlags(diff, curr < val, (curr ^ val) & (curr ^ diff) & 0x80);
         break;
       }
       case 0x0a: {
         // CMP R, R
         const dst = cpu.memory[pc + 1];
         const src = cpu.memory[pc + 2];
-        const diff = cpu.getRegister(dst) - cpu.getRegister(src);
-        cpu.updateFlags(diff, cpu.getRegister(dst) < cpu.getRegister(src));
+        const curr = cpu.getRegister(dst);
+        const val = cpu.getRegister(src);
+        const diff = curr - val;
+        cpu.updateFlags(diff, curr < val, (curr ^ val) & (curr ^ diff) & 0x80);
         break;
       }
       case 0x0b: // JMP addr
@@ -521,7 +554,7 @@ export const CPU_PRESETS = {
   },
   fibonacci: {
     name: { en: 'Fibonacci Sequence', de: 'Fibonacci-Folge' },
-    code: `; Fibonacci up to 55\nMOV A, 0\nMOV B, 1\nloop:\n  OUT A\n  MOV C, A\n  ADD C, B\n  MOV A, B\n  MOV B, C\n  CMP A, 55\n  JNC loop\n  OUT A\nHLT\n`,
+    code: `; Fibonacci up to 55\nMOV A, 0\nMOV B, 1\nloop:\n  OUT A\n  MOV C, A\n  ADD C, B\n  MOV A, B\n  MOV B, C\n  CMP A, 55\n  JC loop\n  OUT A\nHLT\n`,
   },
   memoryStore: {
     name: { en: 'Memory Store & Load', de: 'Speicher schreiben & lesen' },

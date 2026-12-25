@@ -5,7 +5,7 @@
   height: 100%;
   background: var(--bg);
   color: var(--text-1);
-  font-family: var(--nx-font-family, system-ui, sans-serif);
+  font-family: var(--font-sans);
   user-select: none;
   overflow: hidden;
 }
@@ -95,8 +95,7 @@
 }
 
 .nx-mahjong-tile.dimmed {
-  opacity: 0.55;
-  filter: grayscale(40%);
+  filter: grayscale(40%) brightness(0.65); /* not see-through: the tiles below have signs too */
 }
 
 @keyframes nx-pulse {

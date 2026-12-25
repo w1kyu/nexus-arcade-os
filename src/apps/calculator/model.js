@@ -100,7 +100,7 @@ export function performBitwiseOp(op, a, b = 0n, wordSize = 64) {
   else if (op === 'OR') res = a | b;
   else if (op === 'XOR') res = a ^ b;
   else if (op === 'SHL') res = a << (b & 63n);
-  else if (op === 'SHR') res = a >> (b & 63n);
+  else if (op === 'SHR') res = maskToWordSize(a, wordSize) >> (b & 63n);
   return maskToWordSize(res, wordSize);
 }
 
@@ -220,17 +220,22 @@ export function computeStatistics(nums) {
   const min = sorted[0];
   const max = sorted[count - 1];
 
-  const variance = nums.reduce((acc, n) => acc + (n - mean) ** 2, 0) / count;
-  const stdDev = Math.sqrt(variance);
+  // Drops the binary rounding noise. A result has only as many correct decimals as the numbers it comes from:
+  // 0.1 + 0.2 - 0.3 is 0, and 1e-7 stays 1e-7.
+  const largest = Math.max(Math.abs(min), Math.abs(max));
+  const clean = (/** @type {number} */ v, /** @type {number} */ size) =>
+    Number(v.toFixed(Math.min(100, Math.max(0, 14 - Math.floor(Math.log10(size)))))) + 0; // no -0
+  const rawVariance = nums.reduce((acc, n) => acc + (n - mean) ** 2, 0) / count;
+  const stdDev = clean(Math.sqrt(rawVariance), largest);
 
   return {
     count,
-    sum: Number(sum.toFixed(6)),
-    mean: Number(mean.toFixed(6)),
-    median: Number(median.toFixed(6)),
+    sum: clean(sum, largest * count),
+    mean: clean(mean, largest),
+    median: clean(median, largest),
     min,
     max,
-    variance: Number(variance.toFixed(6)),
-    stdDev: Number(stdDev.toFixed(6)),
+    variance: stdDev && clean(rawVariance, largest * stdDev),
+    stdDev,
   };
 }

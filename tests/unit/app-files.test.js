@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
+import { SYNTH_PRESETS } from '../../src/apps/synth/presets.js';
 import { getSharedAudioEngine } from '../../src/apps/music/player.js';
 
 describe('file dialogs', () => {
@@ -39,7 +40,7 @@ describe('opening files', () => {
   beforeEach(async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps({ onMount: (_m, result, args) => (([host, ctx] = args), result) }));
-  }, 20000);
+  });
   afterEach(async () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -73,9 +74,33 @@ describe('opening files', () => {
     expect(row.querySelector('.is-active-mute')).not.toBeNull();
   });
 
+  it('Beat Lab asks before a preset replaces your pattern', async () => {
+    const kick = Array(16).fill(1);
+    await open('nexus.beatlab', 'a.nbeat', JSON.stringify({ bpm: 77, swing: 20, patterns: { A: { kick } } }));
+    const select = /** @type {HTMLSelectElement} */ (host.querySelector('select[aria-label="Drum kit"]'));
+    const choose = async (/** @type {string} */ value) => {
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      await new Promise((r) => setTimeout(r));
+    };
+    const step = /** @type {HTMLElement} */ (host.querySelector('.nx-beatlab-track [data-step="3"]'));
+    step.click();
+    ctx.dialog.confirm = vi.fn(async () => false);
+    await choose('909-techno');
+    expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain('77 BPM');
+    expect(select.value).toBe('synthwave-arcade');
+    ctx.dialog.confirm = vi.fn(async () => true);
+    await choose('909-techno');
+    expect(host.textContent).not.toContain('77 BPM');
+    await choose('808-trap'); // only a preset is replaced: no question
+    expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1);
+  });
+
   it('Synth shows the opened preset, and Load asks which one', async () => {
     const attack = () => /** @type {HTMLInputElement} */ (host.querySelector('[aria-label="Attack"]')).value;
-    const preset = (value) => JSON.stringify({ osc1: { type: 'square' }, ampEnv: { attack: value } });
+    const { retroBrass } = SYNTH_PRESETS;
+    const preset = (value) => JSON.stringify({ ...retroBrass, ampEnv: { ...retroBrass.ampEnv, attack: value } });
     await open('nexus.synth', 'a.nsynth', preset(1.5));
     expect(attack()).toBe('1.5');
     const path = `${system.vfs.home}/Music/b.nsynth`;
@@ -83,6 +108,44 @@ describe('opening files', () => {
     ctx.dialog.openFile = vi.fn(async () => path);
     [...host.querySelectorAll('button')].find((b) => b.textContent === 'Load')?.click();
     await vi.waitFor(() => expect(attack()).toBe('0.5'));
+  });
+
+  it('Synth keeps its sound when a preset is broken', async () => {
+    const values = () =>
+      [...host.querySelectorAll('input[type="range"], .nx-synth-dashboard select')].map((e) => e.value);
+    await system.lifecycle.launch('nexus.synth');
+    const before = values();
+    ctx.dialog.alert = vi.fn();
+    const broken = { ...SYNTH_PRESETS.subBass, ampEnv: { attack: 1 }, delayMix: 0.9 };
+    await open('nexus.synth', 'broken.nsynth', JSON.stringify(broken));
+    expect(ctx.dialog.alert).toHaveBeenCalled();
+    expect(values()).toEqual(before);
+  });
+
+  it('Files shows search results as results, also when the folder before them loads slowly', async () => {
+    await system.vfs.writeFile(`${system.vfs.home}/Documents/plan.txt`, 'x');
+    await system.lifecycle.launch('nexus.files');
+    const status = () => host.querySelector('[data-testid="files-status"]')?.textContent;
+    await vi.waitFor(() => expect(status()).toMatch(/items/));
+    const { stat, search } = ctx.fs;
+    let answer = () => {};
+    const slow = new Promise((resolve) => (answer = () => resolve(undefined)));
+    const asked = vi.spyOn(ctx.fs, 'stat').mockImplementationOnce((path) => slow.then(() => stat(path)));
+    /** @type {HTMLElement} */ (host.querySelector('[data-testid="files-place"][data-location$="/Documents"]')).click();
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    // The folder answers while the search still runs.
+    vi.spyOn(ctx.fs, 'search').mockImplementationOnce(async (query) => {
+      answer();
+      await asked.mock.results[0].value;
+      return search(query);
+    });
+    const kept = vi.spyOn(ctx.storage.kv, 'set'); // the last step of the click on the folder
+    const input = /** @type {HTMLInputElement} */ (host.querySelector('[data-testid="files-search"]'));
+    input.value = 'plan';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => expect(status()).toMatch(/result/));
+    await vi.waitFor(() => expect(kept).toHaveBeenCalled());
+    await kept.mock.results[0].value;
   });
 
   it('Music plays the opened file, also in a window that is already open', async () => {

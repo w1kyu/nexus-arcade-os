@@ -4,7 +4,7 @@ An interactive laboratory for learning and analyzing comparison and non-comparis
 
 ## Features
 
-- **10 Algorithms**: Bubble, Selection, Insertion, Shell, Merge, Quick (Lomuto & Hoare with 5 pivot choices), Heap, Counting, Radix (LSD), and Bucket Sort.
+- **10 Algorithms**: Bubble, Selection, Insertion, Shell, Merge, Quick, Heap, Counting, Radix (LSD), and Bucket Sort.
 - **Multiple Views**: Vertical bars, scatter dots, and 360° color wheel.
 - **Step-by-Step Engine**: Play, pause, step forward/backward, and adjust execution speed.
 - **Complexity Panel**: Time and space complexities, stability, and in-place properties.
@@ -12,3 +12,4 @@ An interactive laboratory for learning and analyzing comparison and non-comparis
 - **Sound Synthesizer**: Audio pitch proportional to element value during comparisons.
 - **Race Mode**: Race 2 to 4 algorithms side-by-side on identical input data.
 - **VFS & Export**: Save and load visualizer states, export views as PNG or SVG.
+- **Terminal**: `sorting merge 5 2 9` sorts the numbers with Merge Sort.

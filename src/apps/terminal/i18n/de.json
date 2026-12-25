@@ -43,7 +43,17 @@
     "sleepUsage": "Aufruf: sleep SEKUNDEN",
     "noCommand": "{name}: nicht gefunden",
     "notFound": "{name}: Befehl nicht gefunden. „help“ zeigt alle Befehle.",
-    "syntax": "Syntaxfehler: {reason}"
+    "syntax": "Syntaxfehler: {reason}",
+    "noAi": "KI ist nicht eingerichtet. Richte einen KI-Anbieter unter Einstellungen → KI-Arbeitsbereich ein.",
+    "noEvent": "{ref}: nicht im Verlauf gefunden",
+    "parseBrace": "„}“ fehlt nach „${“",
+    "parseName": "Ungültiger Variablenname „${{name}}“",
+    "parseEscape": "Nach „\\“ fehlt ein Zeichen",
+    "parseSingle": "Schließendes einfaches Anführungszeichen fehlt",
+    "parseDouble": "Schließendes doppeltes Anführungszeichen fehlt",
+    "parseFile": "Dateiname fehlt nach „{op}“",
+    "parseCommand": "Befehl fehlt",
+    "parseUnexpected": "„{token}“ ist hier nicht erlaubt"
   },
   "out": {
     "treeSummary": "{folders} Ordner, {files} Dateien",
@@ -55,9 +65,18 @@
     "dfUse": "Belegt%",
     "dfFiles": "{files} Dateien und {folders} Ordner in Nexus, {trash} im Papierkorb",
     "total": "gesamt",
-    "days": { "one": "{count} Tag", "other": "{count} Tage" },
-    "hours": { "one": "{count} Stunde", "other": "{count} Stunden" },
-    "minutes": { "one": "{count} Minute", "other": "{count} Minuten" },
+    "days": {
+      "one": "{count} Tag",
+      "other": "{count} Tage"
+    },
+    "hours": {
+      "one": "{count} Stunde",
+      "other": "{count} Stunden"
+    },
+    "minutes": {
+      "one": "{count} Minute",
+      "other": "{count} Minuten"
+    },
     "helpTitle": "Eingebaute Befehle",
     "helpApps": "Befehle von Apps",
     "helpFooter": "man BEFEHL für Details · Tab vervollständigt · ↑/↓ Verlauf · Strg+R Suche · Strg+C abbrechen · Strg+L leeren",
@@ -73,7 +92,12 @@
     "suspended": "pausiert",
     "running": "läuft",
     "builtin": "eingebauter Befehl",
-    "filesCount": { "one": "{count} Datei", "other": "{count} Dateien" }
+    "filesCount": {
+      "one": "{count} Datei",
+      "other": "{count} Dateien"
+    },
+    "aiHelp": "Nexus-KI-Befehl – frag die KI oder lass dir Terminal-Befehle erklären",
+    "aiThinking": "Denkt nach…"
   },
   "fetch": {
     "os": "System",
@@ -88,7 +112,10 @@
     "storage": "Speicher"
   },
   "man": {
-    "pwd": { "summary": "aktuellen Ordner ausgeben", "usage": "pwd" },
+    "pwd": {
+      "summary": "aktuellen Ordner ausgeben",
+      "usage": "pwd"
+    },
     "cd": {
       "summary": "Ordner wechseln",
       "usage": "cd [ORDNER]",
@@ -119,7 +146,10 @@
       "usage": "tail [-n N] [DATEI…]",
       "details": "Zeigt 10 Zeilen, außer -n sagt etwas anderes (auch: tail -5)."
     },
-    "touch": { "summary": "leere Dateien anlegen oder ihr Datum aktualisieren", "usage": "touch DATEI…" },
+    "touch": {
+      "summary": "leere Dateien anlegen oder ihr Datum aktualisieren",
+      "usage": "touch DATEI…"
+    },
     "mkdir": {
       "summary": "Ordner anlegen",
       "usage": "mkdir [-p] ORDNER…",
@@ -155,7 +185,10 @@
       "usage": "du [-hsa] [PFAD…]",
       "details": "Größen in KB (-h für lesbare Größen). -s nur die Summe   -a auch Dateien"
     },
-    "df": { "summary": "belegter und freier Browserspeicher", "usage": "df [-h]" },
+    "df": {
+      "summary": "belegter und freier Browserspeicher",
+      "usage": "df [-h]"
+    },
     "echo": {
       "summary": "Text ausgeben",
       "usage": "echo [-ne] [TEXT…]",
@@ -166,7 +199,10 @@
       "usage": "grep [-inrvclwFE] MUSTER [DATEI…]",
       "details": "MUSTER ist ein regulärer Ausdruck.\n-i Groß/klein egal   -n Zeilennummern   -r Ordner durchsuchen   -v nicht passende Zeilen\n-c zählen   -l nur Dateinamen   -w ganze Wörter   -F einfacher Text statt Muster"
     },
-    "wc": { "summary": "Zeilen, Wörter und Bytes zählen", "usage": "wc [-lwcm] [DATEI…]" },
+    "wc": {
+      "summary": "Zeilen, Wörter und Bytes zählen",
+      "usage": "wc [-lwcm] [DATEI…]"
+    },
     "sort": {
       "summary": "Zeilen sortieren",
       "usage": "sort [-rnuf] [DATEI…]",
@@ -177,30 +213,57 @@
       "usage": "uniq [-cidu] [DATEI…]",
       "details": "-c zählen   -i Groß/klein egal   -d nur wiederholte   -u nur einmalige. Meist nach sort."
     },
-    "help": { "summary": "alle Befehle auflisten", "usage": "help [BEFEHL]" },
-    "man": { "summary": "Handbuch eines Befehls anzeigen", "usage": "man BEFEHL" },
-    "clear": { "summary": "Bildschirm leeren (auch Strg+L)", "usage": "clear" },
-    "whoami": { "summary": "deinen Benutzernamen ausgeben", "usage": "whoami" },
-    "uptime": { "summary": "wie lange Nexus schon läuft", "usage": "uptime" },
+    "help": {
+      "summary": "alle Befehle auflisten",
+      "usage": "help [BEFEHL]"
+    },
+    "man": {
+      "summary": "Handbuch eines Befehls anzeigen",
+      "usage": "man BEFEHL"
+    },
+    "clear": {
+      "summary": "Bildschirm leeren (auch Strg+L)",
+      "usage": "clear"
+    },
+    "whoami": {
+      "summary": "deinen Benutzernamen ausgeben",
+      "usage": "whoami"
+    },
+    "uptime": {
+      "summary": "wie lange Nexus schon läuft",
+      "usage": "uptime"
+    },
     "date": {
       "summary": "Datum und Uhrzeit ausgeben",
       "usage": "date [-uIR]",
       "details": "-u in UTC   -I ISO-Datum   -R RFC-Format"
     },
-    "cal": { "summary": "Kalender anzeigen", "usage": "cal [MONAT [JAHR]]" },
-    "env": { "summary": "Umgebungsvariablen ausgeben", "usage": "env" },
+    "cal": {
+      "summary": "Kalender anzeigen",
+      "usage": "cal [MONAT [JAHR]]"
+    },
+    "env": {
+      "summary": "Umgebungsvariablen ausgeben",
+      "usage": "env"
+    },
     "export": {
       "summary": "Umgebungsvariablen setzen",
       "usage": "export NAME=WERT…",
       "details": "NAME=WERT allein in einer Zeile geht auch. Verwende sie als $NAME."
     },
-    "unset": { "summary": "Umgebungsvariablen entfernen", "usage": "unset NAME…" },
+    "unset": {
+      "summary": "Umgebungsvariablen entfernen",
+      "usage": "unset NAME…"
+    },
     "alias": {
       "summary": "Aliase festlegen oder auflisten",
       "usage": "alias [NAME[=BEFEHL]…]",
       "details": "alias ll='ls -la' lässt „ll“ den Befehl „ls -la“ ausführen. Aliase gelten für alle Tabs und bleiben gespeichert."
     },
-    "unalias": { "summary": "Aliase entfernen", "usage": "unalias NAME…" },
+    "unalias": {
+      "summary": "Aliase entfernen",
+      "usage": "unalias NAME…"
+    },
     "history": {
       "summary": "Befehlsverlauf anzeigen",
       "usage": "history [-c] [N]",
@@ -216,7 +279,10 @@
       "usage": "apps [-al]",
       "details": "-a auch ausgeblendete Apps   -l mit Kategorie und Version"
     },
-    "ps": { "summary": "offene Fenster auflisten", "usage": "ps" },
+    "ps": {
+      "summary": "offene Fenster auflisten",
+      "usage": "ps"
+    },
     "kill": {
       "summary": "Fenster ohne Nachfrage schließen",
       "usage": "kill FENSTER…",
@@ -232,17 +298,38 @@
       "usage": "wallpaper [BILD|live:ID|gradient:ID]",
       "details": "Eine Bilddatei aus deinen Dateien oder die ID eines eingebauten Hintergrunds. Ohne Argument wird der aktuelle angezeigt."
     },
-    "notify": { "summary": "eine Benachrichtigung zeigen", "usage": "notify TEXT" },
+    "notify": {
+      "summary": "eine Benachrichtigung zeigen",
+      "usage": "notify TEXT"
+    },
     "calc": {
       "summary": "einen Ausdruck berechnen",
       "usage": "calc AUSDRUCK",
       "details": "+ - * / % ^, Klammern, pi, e und Funktionen wie sqrt, sin, log, round. Ausdrücke mit * oder ( ) in Anführungszeichen setzen: calc '2 * (3 + 4)'"
     },
-    "nexusfetch": { "summary": "Systeminfos mit dem Nexus-Logo", "usage": "nexusfetch" },
-    "sleep": { "summary": "einige Sekunden warten (Strg+C bricht ab)", "usage": "sleep SEKUNDEN" },
-    "which": { "summary": "zeigen, woher ein Befehl kommt", "usage": "which BEFEHL…" },
-    "true": { "summary": "nichts tun, erfolgreich", "usage": "true" },
-    "false": { "summary": "nichts tun, erfolglos", "usage": "false" },
-    "exit": { "summary": "diesen Tab schließen", "usage": "exit" }
+    "nexusfetch": {
+      "summary": "Systeminfos mit dem Nexus-Logo",
+      "usage": "nexusfetch"
+    },
+    "sleep": {
+      "summary": "einige Sekunden warten (Strg+C bricht ab)",
+      "usage": "sleep SEKUNDEN"
+    },
+    "which": {
+      "summary": "zeigen, woher ein Befehl kommt",
+      "usage": "which BEFEHL…"
+    },
+    "true": {
+      "summary": "nichts tun, erfolgreich",
+      "usage": "true"
+    },
+    "false": {
+      "summary": "nichts tun, erfolglos",
+      "usage": "false"
+    },
+    "exit": {
+      "summary": "diesen Tab schließen",
+      "usage": "exit"
+    }
   }
 }

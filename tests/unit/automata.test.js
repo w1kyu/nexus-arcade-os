@@ -119,4 +119,56 @@ describe('Automata Engine', () => {
     expect(val.hasAccepting).toBe(true);
     expect(val.unreachable.length).toBe(0);
   });
+
+  /** Every word over the alphabet up to a length. */
+  const words = (/** @type {string[]} */ alphabet, /** @type {number} */ length) => {
+    const all = [''];
+    for (const word of all) if (word.length < length) all.push(...alphabet.map((a) => word + a));
+    return all;
+  };
+  /** @param {string} edges e.g. "0a1" = from state 0 with a to state 1 @param {number[]} accepting */
+  const build = (count, edges, accepting) => ({
+    isDfa: true, // a stored flag that edits do not keep up to date
+    alphabet: ['a', 'b'],
+    states: Array.from({ length: count }, (_, i) => ({
+      id: `q${i}`,
+      label: `q${i}`,
+      isStart: i === 0,
+      isAccepting: accepting.includes(i),
+    })),
+    transitions: edges.split(' ').map((e, i) => ({ id: `t${i}`, from: `q${e[0]}`, to: `q${e[2]}`, symbol: e[1] })),
+  });
+  const partial = build(3, '0a1 1b2 2b2', [2]); // ab+ without transitions to a trap state
+  const nfa = build(3, '0a0 0b0 0a1 1ε2 2b2', [2]);
+  const unreachable = build(4, '0a1 0b0 1a0 1b1 2a3 2b2 3a3 3b0', [1, 3]);
+
+  it('keeps the language when it minimizes, and swaps it for the complement', () => {
+    for (const aut of [partial, nfa, unreachable, endsAb, div3]) {
+      const [min, complement] = [minimizeDfa(aut), complementDfa(aut)];
+      for (const word of words(aut.alphabet, 6)) {
+        expect([word, runSim(min, word)]).toEqual([word, runSim(aut, word)]);
+        expect([word, runSim(complement, word)]).toEqual([word, !runSim(aut, word)]);
+      }
+      expect(validateAutomaton(min).isCompleteDfa).toBe(true);
+    }
+    expect(minimizeDfa(unreachable).states).toHaveLength(2);
+    expect(minimizeDfa(partial).states).toHaveLength(4); // with the trap state
+  });
+
+  it('reads a regular expression like RegExp does, or says that it cannot', () => {
+    for (const regex of ['a.b', '(a|b).(a|b)*', 'a?b+', 'ab|ba', '((a))']) {
+      const js = new RegExp(`^(?:${regex.replaceAll('.', '')})$`);
+      for (const word of words(['a', 'b'], 5)) {
+        expect([regex, word, runSim(regexToNfa(regex), word)]).toEqual([regex, word, js.test(word)]);
+      }
+    }
+    for (const regex of ['(a', 'a)', 'a||b', '*a', 'a|', '()', 'a..b', '']) {
+      expect(() => regexToNfa(regex), regex).toThrow('prompts.badRegex');
+    }
+  });
+
+  it('takes ε as the empty word', () => {
+    expect(runSim(div3, 'ε')).toBe(true);
+    expect(runSim(endsAb, 'ε')).toBe(false);
+  });
 });

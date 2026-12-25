@@ -19,6 +19,9 @@
  * @property {UnitDef[]} units
  */
 
+/** Liters per 100 km × miles per US gallon: 100 × 3.785411784 / 1.609344. */
+const MPG_L100KM = 378.5411784 / 1.609344;
+
 export const CATEGORIES = /** @type {CategoryDef[]} */ ([
   {
     id: 'length',
@@ -99,9 +102,9 @@ export const CATEGORIES = /** @type {CategoryDef[]} */ ([
       { id: 'g', name: { en: 'Gram (g)', de: 'Gramm (g)' }, toBase: 1 },
       { id: 'kg', name: { en: 'Kilogram (kg)', de: 'Kilogramm (kg)' }, toBase: 1000 },
       { id: 't', name: { en: 'Metric Ton (t)', de: 'Tonne (t)' }, toBase: 1e6 },
-      { id: 'oz', name: { en: 'Ounce (oz)', de: 'Unze (oz)' }, toBase: 28.34952 },
+      { id: 'oz', name: { en: 'Ounce (oz)', de: 'Unze (oz)' }, toBase: 28.349523125 },
       { id: 'lb', name: { en: 'Pound (lb)', de: 'Pfund (lb)' }, toBase: 453.59237 },
-      { id: 'st', name: { en: 'Stone (st)', de: 'Stone (st)' }, toBase: 6350.293 },
+      { id: 'st', name: { en: 'Stone (st)', de: 'Stone (st)' }, toBase: 6350.29318 },
     ],
   },
   {
@@ -112,7 +115,7 @@ export const CATEGORIES = /** @type {CategoryDef[]} */ ([
       { id: 'm/s', name: { en: 'Meters per second (m/s)', de: 'Meter pro Sekunde (m/s)' }, toBase: 1 },
       { id: 'km/h', name: { en: 'Kilometers per hour (km/h)', de: 'Kilometer pro Stunde (km/h)' }, toBase: 1 / 3.6 },
       { id: 'mph', name: { en: 'Miles per hour (mph)', de: 'Meilen pro Stunde (mph)' }, toBase: 0.44704 },
-      { id: 'knot', name: { en: 'Knot (kn)', de: 'Knoten (kn)' }, toBase: 0.514444 },
+      { id: 'knot', name: { en: 'Knot (kn)', de: 'Knoten (kn)' }, toBase: 1852 / 3600 },
     ],
   },
   {
@@ -135,8 +138,8 @@ export const CATEGORIES = /** @type {CategoryDef[]} */ ([
       { id: 'ml', name: { en: 'Milliliter (ml)', de: 'Milliliter (ml)' }, toBase: 0.001 },
       { id: 'l', name: { en: 'Liter (l)', de: 'Liter (l)' }, toBase: 1 },
       { id: 'm3', name: { en: 'Cubic meter (m³)', de: 'Kubikmeter (m³)' }, toBase: 1000 },
-      { id: 'gal_us', name: { en: 'Gallon (US)', de: 'Gallone (US)' }, toBase: 3.78541 },
-      { id: 'floz_us', name: { en: 'Fluid Ounce (US)', de: 'Flüssigunze (US)' }, toBase: 0.0295735 },
+      { id: 'gal_us', name: { en: 'Gallon (US)', de: 'Gallone (US)' }, toBase: 3.785411784 },
+      { id: 'floz_us', name: { en: 'Fluid Ounce (US)', de: 'Flüssigunze (US)' }, toBase: 0.0295735295625 },
     ],
   },
   {
@@ -161,7 +164,7 @@ export const CATEGORIES = /** @type {CategoryDef[]} */ ([
       { id: 'pa', name: { en: 'Pascal (Pa)', de: 'Pascal (Pa)' }, toBase: 1 },
       { id: 'kpa', name: { en: 'Kilopascal (kPa)', de: 'Kilopascal (kPa)' }, toBase: 1000 },
       { id: 'bar', name: { en: 'Bar', de: 'Bar' }, toBase: 100000 },
-      { id: 'psi', name: { en: 'Pound per sq inch (psi)', de: 'Psi (psi)' }, toBase: 6894.757 },
+      { id: 'psi', name: { en: 'Pound per sq inch (psi)', de: 'Psi (psi)' }, toBase: 6894.757293168 },
       { id: 'atm', name: { en: 'Atmosphere (atm)', de: 'Atmosphäre (atm)' }, toBase: 101325 },
     ],
   },
@@ -238,14 +241,14 @@ export const CATEGORIES = /** @type {CategoryDef[]} */ ([
       {
         id: 'mpg_us',
         name: { en: 'Miles per Gallon US (mpg)', de: 'Miles per Gallon US (mpg)' },
-        customToBase: (v) => (v === 0 ? 0 : 235.215 / v),
-        customFromBase: (v) => (v === 0 ? 0 : 235.215 / v),
+        customToBase: (v) => MPG_L100KM / v,
+        customFromBase: (v) => MPG_L100KM / v,
       },
       {
         id: 'kml',
         name: { en: 'Kilometers per Liter (km/l)', de: 'Kilometer pro Liter (km/l)' },
-        customToBase: (v) => (v === 0 ? 0 : 100 / v),
-        customFromBase: (v) => (v === 0 ? 0 : 100 / v),
+        customToBase: (v) => 100 / v,
+        customFromBase: (v) => 100 / v,
       },
     ],
   },
@@ -297,7 +300,9 @@ export function convertUnit(val, fromUnitId, toUnitId, categoryId) {
     result = baseVal / toDef.toBase;
   }
 
-  return Number(result.toPrecision(12));
+  // Whole numbers stay exact (1 PiB = 1125899906842624 B); others lose the binary rounding noise.
+  // Kelvin minus 273.15 leaves more noise than a factor does.
+  return Number.isSafeInteger(result) ? result : Number(result.toPrecision(categoryId === 'temperature' ? 12 : 14));
 }
 
 /**
@@ -381,7 +386,7 @@ export function romanToArabic(roman) {
       total += cur;
     }
   }
-  return total;
+  return arabicToRoman(total) === upper ? total : null; // not IIII, IC or VX
 }
 
 /**
@@ -395,7 +400,7 @@ export function convertBase(val, fromBase, toBase) {
   try {
     const prefix = { 2: '0b', 8: '0o', 16: '0x' }[fromBase] ?? '';
     const [, minus, digits] = /^(-?)(.*)$/.exec(val.trim().toLowerCase()) ?? [];
-    if (!digits) return '';
+    if (!digits || (fromBase === 10 && !/^\d+$/.test(digits))) return '';
     // BigInt throws on a digit the base does not have, and keeps 64-bit numbers exact.
     const value = BigInt(prefix && !digits.startsWith(prefix) ? prefix + digits : digits);
     return (minus ? -value : value).toString(toBase).toUpperCase();

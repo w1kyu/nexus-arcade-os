@@ -39,5 +39,8 @@
     "magnet": "Magnet",
     "double": "Double Points",
     "shield": "Shield"
+  },
+  "terminal": {
+    "launching": "Launching Snake Evolution..."
   }
 }

@@ -1,6 +1,6 @@
 // @ts-check
 // Desktop widget for Nexus Tasks: "Today's tasks" with live completion checkboxes.
-import { formatLocalDate } from '../../ui/dates.js';
+import { formatLocalDate, onNewDay } from '../../ui/dates.js';
 import { h, icon, released, replace } from '../../ui/dom.js';
 import { completeTask } from './model.js';
 import { putTask } from './store.js';
@@ -20,10 +20,10 @@ export function mount(container, ctx) {
     const today = formatLocalDate(new Date());
     const all = await tasksCol.all();
     if (await released(container)) return render();
-    const list = all
+    const due = all
       .filter((item) => !item.completed && (!item.dueDate || item.dueDate <= today))
-      .sort((a, b) => a.priority - b.priority || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
-      .slice(0, 6);
+      .sort((a, b) => a.priority - b.priority || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
+    const list = due.slice(0, 6);
 
     replace(
       container,
@@ -32,7 +32,7 @@ export function mount(container, ctx) {
         { class: 'nx-tasks-whead' },
         icon('checklist', { size: 16 }),
         h('strong', { text: t('today') }),
-        h('span', { class: 'nx-tasks-wcount', text: String(list.length) }),
+        h('span', { class: 'nx-tasks-wcount', text: String(due.length) }),
       ),
       list.length
         ? h(
@@ -47,9 +47,9 @@ export function mount(container, ctx) {
                   'aria-label': item.title,
                   checked: item.completed,
                   onchange: async () => {
+                    const before = structuredClone(item);
                     const next = completeTask(item);
-                    await putTask(ctx, item);
-                    if (next) await putTask(ctx, next);
+                    if ((await putTask(ctx, item, before)) && next) await putTask(ctx, next);
                   },
                 }),
                 h('span', { text: item.title }),
@@ -62,5 +62,6 @@ export function mount(container, ctx) {
 
   tasksCol.onChange(() => void render());
   ctx.events.on('tasks:changed', () => void render());
+  onNewDay(ctx, () => void render());
   void render();
 }

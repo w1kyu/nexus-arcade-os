@@ -60,5 +60,14 @@
   "statsJournal": "Letzte Sitzungsnotizen",
   "phaseDoneTitle": "Fokus-Phase abgeschlossen",
   "phaseDoneBody": "Gewechselt zu {phase}.",
-  "openFocus": "Fokus öffnen"
+  "openFocus": "Fokus öffnen",
+  "cli": {
+    "started": "Fokus-Timer gestartet.",
+    "today": "Heute: {minutes} / {goal} min ({percent} %)",
+    "sessions": "Sitzungen insgesamt: {count} ({minutes} min)",
+    "streak": {
+      "one": "Längste Serie: {count} Tag",
+      "other": "Längste Serie: {count} Tage"
+    }
+  }
 }

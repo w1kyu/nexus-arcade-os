@@ -42,13 +42,14 @@ test.describe('calendar', () => {
     await expect(win.locator('.nx-cal-timed-event', { hasText: 'Architecture Review' })).toBeVisible();
 
     // The date fields are next to each other, not one over the other
-    const dates = win.locator('.nx-cal-field-row input[type="date"]');
-    await expect(dates).toHaveCount(2);
-    // The form is drawn again when the new event is stored: measure again when the fields were replaced.
-    await expect(async () => {
-      const [startBox, endBox] = await dates.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
-      expect(startBox.right).toBeLessThan(endBox.left);
-    }).toPass({ timeout: 10_000 });
+    const dates = '.nx-cal-field-row input[type="date"]';
+    await expect(win.locator(dates)).toHaveCount(2);
+    // Found and measured in one step (evaluateAll takes two): the form is drawn again when the new event is stored.
+    const [startBox, endBox] = await win.evaluate(
+      (el, fields) => [...el.querySelectorAll(fields)].map((field) => field.getBoundingClientRect()),
+      dates,
+    );
+    expect(startBox.right).toBeLessThan(endBox.left);
 
     // Save changes in inspector
     await win
@@ -90,9 +91,14 @@ test.describe('calendar', () => {
       .click();
     await expect(win.locator('.nx-cal-inspector')).toBeVisible();
     await expect(win.locator('.nx-cal-timegrid-allday .nx-cal-pill').first()).toBeVisible();
-    const lefts = (/** @type {string} */ row) =>
-      win.locator(`${row} > *`).evaluateAll((cells) => cells.map((c) => Math.round(c.getBoundingClientRect().left)));
-    expect(await lefts('.nx-cal-timegrid-allday')).toEqual(await lefts('.nx-cal-timegrid-head'));
+    // Both rows in one step: the window still moves a little while it opens.
+    const [allDay, head] = await win.evaluate((el) =>
+      ['.nx-cal-timegrid-allday', '.nx-cal-timegrid-head'].map((row) =>
+        [...el.querySelectorAll(`${row} > *`)].map((cell) => Math.round(cell.getBoundingClientRect().left)),
+      ),
+    );
+    expect(allDay).toHaveLength(8);
+    expect(allDay).toEqual(head);
   });
 
   test('"New event" and "New task" from the palette reach the open apps', async ({ page }) => {
@@ -107,7 +113,7 @@ test.describe('calendar', () => {
     await openCalendar(page);
     await expect(calWin(page).locator('.nx-cal-inspector')).toBeHidden();
     await choose('>New calendar event', /^New calendar event/);
-    await expect(calWin(page).locator('.nx-cal-inspector input').first()).toHaveValue('New Event');
+    await expect(calWin(page).locator('.nx-cal-inspector input').first()).toHaveValue('New event');
 
     await choose('Tasks', /^Tasks/);
     const tasks = page.locator('.nx-windows .nx-window[data-app="nexus.tasks"]');

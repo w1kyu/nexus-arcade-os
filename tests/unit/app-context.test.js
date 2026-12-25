@@ -40,7 +40,7 @@ function sources(dir) {
 }
 
 describe('strict app context', () => {
-  it('throws on a member that does not exist and names it', { timeout: 20000 }, async () => {
+  it('throws on a member that does not exist and names it', async () => {
     const ctx = await realContext();
     expect(() => ctx.vfs).toThrow(/ctx\.vfs does not exist/);
     expect(() => ctx.params).toThrow(/ctx\.params does not exist/);
@@ -53,15 +53,21 @@ describe('strict app context', () => {
     expect(ctx.fs.then).toBeUndefined();
   });
 
-  it('Camera saves a photo into Pictures', { timeout: 20000 }, async () => {
+  it('Camera saves a photo into Pictures', async () => {
     const ctx = await realContext();
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) =>
       done(new Blob(['jpeg'], { type: 'image/jpeg' })),
     );
-    // jsdom has no camera: without a picture Camera saves nothing.
+    // jsdom has no camera: without a stream and a picture Camera saves nothing.
+    const track = { stop() {}, getSettings: () => ({}) };
+    const stream = { getTracks: () => [track], getVideoTracks: () => [track] };
+    const mediaDevices = { getUserMedia: async () => stream, enumerateDevices: async () => [] };
+    vi.stubGlobal('navigator', { ...navigator, mediaDevices });
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(640);
     const id = await system.lifecycle.launch('nexus.camera');
     const shutter = /** @type {HTMLButtonElement} */ (document.querySelector('.nx-camera-shutter'));
+    await vi.waitFor(() => expect(document.querySelector('.nx-camera video')).toHaveProperty('srcObject', stream));
     shutter.click();
     await vi.waitFor(async () => {
       const names = (await ctx.fs.list(`${ctx.fs.home}/Pictures`)).map((e) => e.name);
@@ -70,7 +76,7 @@ describe('strict app context', () => {
     await system.lifecycle.close(id, { force: true });
   });
 
-  it('every ctx.<namespace>.<member> in app code exists', { timeout: 20000 }, async () => {
+  it('every ctx.<namespace>.<member> in app code exists', async () => {
     const ctx = await realContext();
     const missing = [];
     const files = [...sources('src/apps'), ...sources('src/games')];

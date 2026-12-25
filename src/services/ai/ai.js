@@ -67,10 +67,10 @@ const DEFAULT_PRESETS = [
 /**
  * @param {object} options
  * @param {import('../../kernel/bus.js').EventBus} options.bus
- * @param {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void> }} [options.store]
+ * @param {import('./rag.js').RagStore} [options.store]
  * @param {any} [options.network] Network log service for System Monitor
  * @param {any} [options.log]
- * @param {(key: string) => string} [options.t] system messages
+ * @param {(key: string, vars?: Record<string, unknown>) => string} [options.t] system messages
  */
 export function createAi({ bus, store, network, log, t = (key) => key }) {
   /** @type {ProviderProfile[]} */
@@ -182,7 +182,8 @@ export function createAi({ bus, store, network, log, t = (key) => key }) {
   }
 
   const rag = createRagService({
-    store: store || { get: async () => null, set: async () => {} },
+    t,
+    store: store || { get: async () => null, set: async () => {}, update: async (_key, change) => change(null) },
     getEmbedder: () => {
       const active = getActiveRawProfile();
       if (!active || !active.enabled) return null;
@@ -318,13 +319,13 @@ export function createAi({ bus, store, network, log, t = (key) => key }) {
       if (!profile) {
         return {
           status: /** @type {const} */ ('error'),
-          message: 'No provider profile specified.',
+          message: t('ai.noProfile'),
         };
       }
 
       const adapter = await createAdapterForProfile(profile);
       const { testProviderConnection } = await import('./diagnostics.js');
-      return testProviderConnection(adapter, profile);
+      return testProviderConnection(adapter, profile, t);
     },
 
     /**
@@ -347,12 +348,12 @@ export function createAi({ bus, store, network, log, t = (key) => key }) {
     async chat(messages, options = {}) {
       const active = await this.getActiveProfile();
       if (!active || !active.enabled) {
-        throw new Error('No active AI provider configured. Please configure an AI server in Settings.');
+        throw new Error(t('ai.noProvider'));
       }
 
       const model = options.model || active.defaultModel;
       if (!model) {
-        throw new Error('No model selected. Please select a model in chat or set a default model in Settings.');
+        throw new Error(t('ai.noModel'));
       }
 
       const adapter = await createAdapterForProfile(active);
@@ -407,7 +408,7 @@ export function createAi({ bus, store, network, log, t = (key) => key }) {
     async embed(texts, options = {}) {
       const active = await this.getActiveProfile();
       if (!active || !active.enabled) {
-        throw new Error('No active AI provider configured.');
+        throw new Error(t('ai.noProvider'));
       }
       const adapter = await createAdapterForProfile(active);
       return adapter.embed(texts, options);
@@ -427,7 +428,8 @@ export function createAi({ bus, store, network, log, t = (key) => key }) {
     tools: {
       declarations: TOOL_DECLARATIONS,
       getOpenAiDeclarations: getOpenAiToolDefinitions,
-      formatConfirmation: formatToolConfirmation,
+      formatConfirmation: (/** @type {string} */ name, /** @type {any} */ args) =>
+        formatToolConfirmation(name, args, t),
       execute: executeToolCall,
     },
   };

@@ -5,8 +5,61 @@
   },
   "controls": {
     "preset": "Klang-Voreinstellung",
-    "arp": "Arpeggiator"
+    "arp": "Arpeggiator",
+    "silence": "Stille",
+    "save": "Speichern",
+    "load": "Laden"
   },
+  "confirmChanged": "„{name}“ wurde in einem anderen Fenster geändert. Diese Version ersetzen?",
+  "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
   "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format.",
-  "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+  "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
+  "arp": {
+    "on": "Arp: an",
+    "off": "Arp: aus",
+    "up": "Arp: aufwärts",
+    "down": "Arp: abwärts",
+    "upDown": "Arp: auf und ab",
+    "random": "Arp: zufällig"
+  },
+  "messages": {
+    "saved": "Klang gespeichert",
+    "savedTo": "Gespeichert unter {path}",
+    "loaded": "Klang geladen",
+    "loadedName": "{name} ist geladen"
+  },
+  "params": {
+    "osc1": "Oszillator 1",
+    "osc2": "Oszillator 2",
+    "wave": "Welle",
+    "octave": "Oktave",
+    "semi": "Halbton",
+    "fine": "Fein",
+    "gain": "Pegel",
+    "filter": "Filter",
+    "cutoff": "Cutoff",
+    "resonance": "Resonanz",
+    "envAmount": "Hüllk.",
+    "ampEnv": "Hüllkurve Lautstärke",
+    "filterEnv": "Hüllkurve Filter",
+    "attack": "Attack",
+    "decay": "Decay",
+    "sustain": "Sustain",
+    "release": "Release",
+    "lfoDepth": "LFO Stärke",
+    "lfoTarget": "LFO Ziel",
+    "lfoRate": "LFO Tempo",
+    "delayMix": "Delay",
+    "reverbMix": "Hall",
+    "fx": "LFO und Effekte"
+  },
+  "options": {
+    "sawtooth": "Sägezahn",
+    "square": "Rechteck",
+    "sine": "Sinus",
+    "triangle": "Dreieck",
+    "noise": "Rauschen",
+    "filter": "Filter",
+    "pitch": "Tonhöhe"
+  }
 }

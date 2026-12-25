@@ -108,7 +108,7 @@ export function showBootScreen(parent, text) {
 }
 
 /**
- * Storage does not answer: say so instead of showing an empty desktop. Closes itself when it answers.
+ * Storage does not answer (or Nexus cannot start): say so instead of showing an empty desktop. Closes itself when it answers.
  * @param {HTMLElement} parent
  * @param {{ stalledTitle: string, stalledBody: string, stalledEmpty: string, reload: string }} text
  * @param {Promise<unknown>} answered
@@ -117,7 +117,7 @@ export function showBootScreen(parent, text) {
 export function showStorageStalled(parent, text, answered) {
   return new Promise((resolve) => {
     const reload = h('button', { type: 'button', class: 'nx-crash-primary', text: text.reload });
-    const empty = h('button', { type: 'button', text: text.stalledEmpty });
+    const empty = text.stalledEmpty ? h('button', { type: 'button', text: text.stalledEmpty }) : null;
     const el = h(
       'section',
       { class: 'nx-boot nx-boot-stalled', role: 'alertdialog', 'aria-label': text.stalledTitle },
@@ -128,7 +128,7 @@ export function showStorageStalled(parent, text, answered) {
     const close = () => el.remove();
     answered.then(close, close);
     reload.addEventListener('click', () => location.reload());
-    empty.addEventListener('click', () => {
+    empty?.addEventListener('click', () => {
       close();
       resolve();
     });

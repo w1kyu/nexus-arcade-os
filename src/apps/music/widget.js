@@ -13,7 +13,7 @@ export function mount(container, ctx) {
   const root = h('div', { class: 'nx-music-widget' });
 
   const art = h('div', { class: 'nx-music-widget-art' }, icon('music', { size: 24 }));
-  const title = h('div', { class: 'nx-music-widget-title', text: 'No track playing' });
+  const title = h('div', { class: 'nx-music-widget-title', text: ctx.i18n.t('player.none') });
   const artist = h('div', { class: 'nx-music-widget-artist', text: 'Nexus Music' });
   const label = (/** @type {string} */ key) => ({ 'aria-label': ctx.i18n.t(key), title: ctx.i18n.t(key) });
   const playBtn = h(
@@ -63,7 +63,7 @@ export function mount(container, ctx) {
     const track = engine.currentTrack;
     if (track) {
       title.textContent = track.title;
-      artist.textContent = track.artist;
+      artist.textContent = track.artist === 'Unknown Artist' ? ctx.i18n.t('music.unknownArtist') : track.artist;
       if (track.coverUrl) {
         art.replaceChildren(
           h('img', { src: track.coverUrl, style: 'width: 100%; height: 100%; border-radius: 6px; object-fit: cover;' }),
@@ -73,7 +73,7 @@ export function mount(container, ctx) {
       }
     } else {
       title.textContent = 'Nexus Music';
-      artist.textContent = 'Library ready';
+      artist.textContent = ctx.i18n.t('player.ready');
       art.replaceChildren(icon('music', { size: 24 }));
     }
 

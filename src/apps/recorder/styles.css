@@ -6,16 +6,18 @@
   color: var(--text-1);
   overflow: hidden;
   user-select: none;
+  container-type: inline-size;
 }
 
 .nx-recorder-main {
   flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
   padding: 30px;
   gap: 20px;
+  overflow: auto;
   position: relative;
 }
 
@@ -23,6 +25,7 @@
   width: 100%;
   max-width: 680px;
   height: 160px;
+  min-height: 60px; /* in a small window the waveform gives way to the record button */
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -158,4 +161,25 @@
   background: color-mix(in srgb, var(--bg) 60%, transparent);
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--text-1) 8%, transparent);
+}
+
+@container (max-width: 600px) {
+  .nx-recorder-main {
+    padding: 12px;
+    gap: 12px;
+  }
+  .nx-recorder-waveform-canvas {
+    min-height: 32px;
+  }
+  .nx-recorder-sidebar {
+    width: auto;
+    border-left: 0;
+  }
+  /* The list is under the recorder here: one line, so that the record button stays in view. */
+  .nx-recorder-list > .nx-empty {
+    padding: 0;
+    & > .nx-empty-icon {
+      display: none;
+    }
+  }
 }

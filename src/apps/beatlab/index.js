@@ -1,12 +1,12 @@
 // @ts-check
-import { checkDocument } from '../../ui/document.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import { BEAT_PRESETS } from './presets.js';
 import { BeatScheduler } from './scheduler.js';
 import './styles.css';
 import { DRUM_NAMES } from './synth-drums.js';
-import { audioBufferToWav } from './wav-export.js';
+import { audioBufferToWav } from '../../ui/wav.js';
 
 /** Starts or stops the beat of the newest window. @type {(() => unknown) | null} */
 let active = null;
@@ -46,6 +46,31 @@ export async function mount(container, ctx, args = {}) {
   scheduler.swing = defaultPreset.swing;
   scheduler.patterns.A = JSON.parse(JSON.stringify(defaultPreset.pattern));
 
+  const restored = args.restoredState;
+  /** The project file that Save writes. @type {string | null} */
+  let currentPath = null;
+  let isDirty = false;
+  const markDirty = () => {
+    isDirty = true;
+    ctx.window?.stateChanged();
+  };
+  const file = followFile(ctx, {
+    restored,
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    askReplace: (name) => ctx.i18n.t('confirmChanged', { name }),
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: markDirty,
+    reload: async (path) => {
+      const opened = await openProject(path);
+      renderMatrix();
+      return opened;
+    },
+  });
+
   const root = h('div', { class: 'nx-beatlab' });
 
   // Topbar
@@ -59,7 +84,7 @@ export async function mount(container, ctx, args = {}) {
       onclick: () => togglePlay(),
     },
     icon('play', { size: 18 }),
-    h('span', { text: 'Play' }),
+    h('span', { text: ctx.i18n.t('controls.play') }),
   );
 
   const bpmLabel = h('span', {
@@ -77,6 +102,7 @@ export async function mount(container, ctx, args = {}) {
     oninput: (e) => {
       scheduler.bpm = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10);
       bpmLabel.textContent = `${scheduler.bpm} BPM`;
+      markDirty();
     },
   });
 
@@ -95,6 +121,7 @@ export async function mount(container, ctx, args = {}) {
     oninput: (e) => {
       scheduler.swing = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10);
       swingLabel.textContent = `${scheduler.swing}% Swing`;
+      markDirty();
     },
   });
 
@@ -104,7 +131,6 @@ export async function mount(container, ctx, args = {}) {
     {
       'aria-label': ctx.i18n.t('controls.pattern'),
       class: 'nx-select',
-      style: 'width: 100px;',
       onchange: (e) => {
         scheduler.currentPatternKey = /** @type {HTMLSelectElement} */ (e.target).value;
         renderMatrix();
@@ -117,15 +143,25 @@ export async function mount(container, ctx, args = {}) {
   );
 
   // Preset selector
+  let chosenPreset = 'synthwave-arcade';
   const presetSelect = h(
     'select',
     {
       'aria-label': ctx.i18n.t('controls.kit'),
       class: 'nx-select',
-      style: 'width: 130px;',
-      onchange: (e) => {
-        const pKey = /** @type {HTMLSelectElement} */ (e.target).value;
+      onchange: async () => {
+        const pKey = presetSelect.value;
         const p = BEAT_PRESETS[pKey];
+        // Another preset or an empty pattern is no work of the user.
+        const current = scheduler.patterns[scheduler.currentPatternKey];
+        const isOwn =
+          Object.values(current).some((steps) => steps.some(Boolean)) &&
+          !Object.values(BEAT_PRESETS).some((preset) => JSON.stringify(preset.pattern) === JSON.stringify(current));
+        if (isDirty && isOwn && !(await ctx.dialog.confirm(ctx.i18n.t('confirmUnsaved')))) {
+          presetSelect.value = chosenPreset;
+          return;
+        }
+        chosenPreset = pKey;
         if (p) {
           scheduler.bpm = p.bpm;
           scheduler.swing = p.swing;
@@ -135,6 +171,7 @@ export async function mount(container, ctx, args = {}) {
           swingSlider.value = String(p.swing);
           swingLabel.textContent = `${p.swing}% Swing`;
           renderMatrix();
+          markDirty();
         }
       },
     },
@@ -152,7 +189,7 @@ export async function mount(container, ctx, args = {}) {
       onclick: () => exportSongAsWav(),
     },
     icon('download', { size: 16 }),
-    h('span', { text: 'Export WAV' }),
+    h('span', { text: ctx.i18n.t('controls.exportWav') }),
   );
 
   const btnSaveProject = h(
@@ -163,7 +200,7 @@ export async function mount(container, ctx, args = {}) {
       onclick: () => saveProject(),
     },
     icon('hard-drive', { size: 16 }),
-    h('span', { text: 'Save' }),
+    h('span', { text: ctx.i18n.t('controls.save') }),
   );
 
   topbar.append(
@@ -200,11 +237,11 @@ export async function mount(container, ctx, args = {}) {
     }
     if (scheduler.isPlaying) {
       scheduler.stop();
-      btnPlay.replaceChildren(icon('play', { size: 18 }), h('span', { text: 'Play' }));
+      btnPlay.replaceChildren(icon('play', { size: 18 }), h('span', { text: ctx.i18n.t('controls.play') }));
       clearStepHighlights();
     } else {
       scheduler.start();
-      btnPlay.replaceChildren(icon('stop', { size: 18 }), h('span', { text: 'Stop' }));
+      btnPlay.replaceChildren(icon('stop', { size: 18 }), h('span', { text: ctx.i18n.t('controls.stop') }));
     }
   }
 
@@ -233,10 +270,11 @@ export async function mount(container, ctx, args = {}) {
           class: `nx-beatlab-ms${cfg.mute ? ' is-active-mute' : ''}`,
           type: 'button',
           text: 'M',
-          title: 'Mute',
+          title: ctx.i18n.t('controls.mute'),
           onclick: () => {
             cfg.mute = !cfg.mute;
             btnMute.classList.toggle('is-active-mute', cfg.mute);
+            markDirty();
           },
         });
 
@@ -244,10 +282,11 @@ export async function mount(container, ctx, args = {}) {
           class: `nx-beatlab-ms${cfg.solo ? ' is-active-solo' : ''}`,
           type: 'button',
           text: 'S',
-          title: 'Solo',
+          title: ctx.i18n.t('controls.solo'),
           onclick: () => {
             cfg.solo = !cfg.solo;
             btnSolo.classList.toggle('is-active-solo', cfg.solo);
+            markDirty();
           },
         });
 
@@ -267,11 +306,12 @@ export async function mount(container, ctx, args = {}) {
             const stepBtn = h('div', {
               class: `nx-beatlab-step${isBeatStart ? ' is-beat-start' : ''}${vel > 0 ? ' is-active' : ''}`,
               dataset: { step: String(sIdx) },
-              title: `Step ${sIdx + 1} (${track})`,
+              title: ctx.i18n.t('controls.step', { n: sIdx + 1, track }),
               onclick: () => {
                 const newVel = steps[sIdx] > 0 ? 0 : 0.85;
                 steps[sIdx] = newVel;
                 stepBtn.classList.toggle('is-active', newVel > 0);
+                markDirty();
               },
             });
             return stepBtn;
@@ -287,7 +327,7 @@ export async function mount(container, ctx, args = {}) {
   async function exportSongAsWav() {
     const filename = `Beat_${Date.now()}.wav`;
     try {
-      ctx.notifications.show({ title: 'Exporting WAV', body: 'Rendering audio offline…' });
+      ctx.notifications.show({ title: ctx.i18n.t('messages.exporting'), body: ctx.i18n.t('messages.rendering') });
       const renderedBuffer = await scheduler.renderOffline(4);
       const wavBlob = audioBufferToWav(renderedBuffer);
 
@@ -300,7 +340,10 @@ export async function mount(container, ctx, args = {}) {
       a.download = filename;
       a.click();
 
-      ctx.notifications.show({ title: 'Beat Exported', body: `Saved to ${targetPath} and downloaded.` });
+      ctx.notifications.show({
+        title: ctx.i18n.t('messages.exported'),
+        body: ctx.i18n.t('messages.exportedTo', { path: targetPath }),
+      });
     } catch (err) {
       ctx.log.warn('Could not export the song', err);
       void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: filename }));
@@ -308,56 +351,79 @@ export async function mount(container, ctx, args = {}) {
   }
 
   // Save project .nbeat
+  const projectData = () => ({
+    bpm: scheduler.bpm,
+    swing: scheduler.swing,
+    patterns: scheduler.patterns,
+    songChain: scheduler.songChain,
+    trackConfig: scheduler.trackConfig,
+  });
+
   async function saveProject() {
-    const data = {
-      bpm: scheduler.bpm,
-      swing: scheduler.swing,
-      patterns: scheduler.patterns,
-      songChain: scheduler.songChain,
-      trackConfig: scheduler.trackConfig,
-    };
-    const jsonStr = JSON.stringify(data, null, 2);
-    const filename = `Project_${Date.now()}.nbeat`;
-    const path = `${ctx.fs.home}/Music/${filename}`;
+    const path = currentPath ?? `${ctx.fs.home}/Music/Project_${Date.now()}.nbeat`;
+    const filename = path.split('/').pop();
     try {
-      await ctx.fs.writeFile(path, jsonStr, { createParents: true, mime: 'application/json' });
-      ctx.notifications.show({ title: 'Project Saved', body: `Saved to ${path}` });
+      if (!(await file.mayWrite(path))) return;
+      const jsonStr = JSON.stringify(projectData(), null, 2);
+      await file.write(path, jsonStr, { createParents: true, mime: 'application/json' });
+      currentPath = path;
+      isDirty = JSON.stringify(projectData(), null, 2) !== jsonStr;
+      ctx.window?.stateChanged();
+      ctx.notifications.show({ title: ctx.i18n.t('messages.saved'), body: ctx.i18n.t('messages.savedTo', { path }) });
     } catch (err) {
       ctx.log.warn('Could not save the project', err);
       void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: filename }));
     }
   }
 
-  /** @param {string} path */
+  /** @param {any} data */
+  function showProject(data) {
+    for (const track of DRUM_NAMES) {
+      for (const [key, pattern] of Object.entries(scheduler.patterns)) {
+        const steps = data.patterns[key]?.[track];
+        pattern[track] = Array.isArray(steps) ? steps : Array(16).fill(0);
+      }
+      Object.assign(scheduler.trackConfig[track], data.trackConfig?.[track]);
+    }
+    scheduler.songChain = data.songChain ?? scheduler.songChain;
+    // Through the sliders, because they keep the values in range.
+    bpmSlider.value = String(data.bpm);
+    swingSlider.value = String(data.swing);
+    for (const slider of [bpmSlider, swingSlider]) slider.dispatchEvent(new Event('input'));
+  }
+
+  /** @param {string} path @returns {Promise<boolean>} false if it cannot be opened */
   async function openProject(path) {
     try {
-      const data = JSON.parse(checkDocument(await ctx.fs.readText(path), 'patterns'));
-      for (const track of DRUM_NAMES) {
-        for (const [key, pattern] of Object.entries(scheduler.patterns)) {
-          const steps = data.patterns[key]?.[track];
-          pattern[track] = Array.isArray(steps) ? steps : Array(16).fill(0);
-        }
-        Object.assign(scheduler.trackConfig[track], data.trackConfig?.[track]);
-      }
-      scheduler.songChain = data.songChain ?? scheduler.songChain;
-      // Through the sliders, because they keep the values in range.
-      bpmSlider.value = String(data.bpm);
-      swingSlider.value = String(data.swing);
-      for (const slider of [bpmSlider, swingSlider]) slider.dispatchEvent(new Event('input'));
+      await file.read(path, (text) => {
+        if (checkDocument(text, 'patterns').trim()) showProject(JSON.parse(text));
+      });
+      currentPath = path;
+      isDirty = false;
+      return true;
     } catch (error) {
       ctx.log.warn('Could not open the project', error);
       void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: path.split('/').pop() }));
+      return false;
     }
   }
 
   const path = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
-  if (path) await openProject(path);
+  if (restored?.project) {
+    showProject(restored.project);
+    currentPath = restored.path ?? null;
+    isDirty = restored.dirty === true;
+    // Without unsaved work the file counts. If it is gone, the work is only here.
+    if (currentPath && !isDirty && !(await openProject(currentPath))) markDirty();
+  } else if (path) await openProject(path);
   renderMatrix();
 
   container.append(root);
   active = togglePlay;
 
   return {
+    canClose: async () => !isDirty || ctx.dialog.confirm(ctx.i18n.t('confirmUnsaved')),
+    saveState: () => ({ project: projectData(), path: currentPath, dirty: isDirty, fileMark: file.mark() }),
     unmount() {
       if (active === togglePlay) active = null;
       scheduler.stop();

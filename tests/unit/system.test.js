@@ -45,8 +45,7 @@ async function boot({
   return { system, root, engine };
 }
 
-/** The whole system runs in jsdom; give async steps time under parallel test load. */
-const waitFor = (fn) => vi.waitFor(fn, { timeout: 5000 });
+const { waitFor } = vi;
 const click = (root, action) => root.querySelector(`[data-action="${action}"]`).click();
 const text = (root, testid) => root.querySelector(`[data-testid="${testid}"]`)?.textContent;
 
@@ -96,6 +95,73 @@ describe('system boot', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('two tabs at the first start share one new profile', async () => {
+    const engine = createIdbEngine();
+    const [one, two] = await Promise.all([boot({ engine }), boot({ engine })]);
+    expect(two.system.profile.id).toBe(one.system.profile.id);
+    expect(await one.system.profiles.list()).toHaveLength(1);
+  });
+
+  it('keeps the log of each profile apart, and deletes it with the profile', async () => {
+    const engine = createIdbEngine();
+    const { system: one } = await boot({ engine });
+    one.logger.log('info', 'test', 'secret of one');
+    const other = await one.profiles.create({ name: 'Other' });
+    await one.systemDb.put('system-kv', other.id, 'lastProfile');
+    await one.logger.flush();
+    const { system: two } = await boot({ engine });
+    expect(two.profile.id).toBe(other.id);
+    expect(two.logger.entries().map((e) => e.message)).not.toContain('secret of one');
+    expect(JSON.stringify(await two.systemDb.get('log', one.profile.id))).toContain('secret of one');
+    await two.profiles.remove(one.profile.id);
+    await waitFor(async () => expect(await two.systemDb.get('log', one.profile.id)).toBeUndefined());
+  });
+
+  it('a tab that still has a deleted profile open does not bring its log back', async () => {
+    const engine = createIdbEngine();
+    const { system: one } = await boot({ engine });
+    const other = await one.profiles.create({ name: 'Other' });
+    await one.systemDb.put('system-kv', other.id, 'lastProfile');
+    const { system: two } = await boot({ engine });
+    await two.profiles.remove(one.profile.id);
+    one.logger.log('info', 'test', 'secret of one');
+    await one.logger.flush();
+    expect(await two.systemDb.get('log', one.profile.id)).toBeUndefined();
+  });
+
+  it('the log that all profiles shared before goes to a profile that is alone, and to no other', async () => {
+    const engine = createIdbEngine();
+    const { system: one } = await boot({ engine });
+    await one.systemDb.put('log', [{ level: 'info', source: 'test', message: 'old entry', t: 1 }], 'entries');
+    const { system: alone } = await boot({ engine });
+    expect(alone.logger.entries().map((e) => e.message)).toContain('old entry');
+    const other = await one.profiles.create({ name: 'Other' });
+    await one.systemDb.put('system-kv', other.id, 'lastProfile');
+    const { system: shared } = await boot({ engine });
+    expect(shared.profile.id).toBe(other.id);
+    expect(shared.logger.entries().map((e) => e.message)).not.toContain('old entry');
+  });
+
+  it('a profile card carries the dock and the widgets, and an empty list keeps the layout', async () => {
+    const engine = createIdbEngine();
+    const { system } = await boot({ engine });
+    const { profileCard } = system.systemApi('nexus.settings');
+    const widget = { id: 'w', key: 'nexus.dev.test/w', x: 0, y: 0, w: 2, h: 2, workspace: 0, config: {} };
+    const session = system.kv('system:shell');
+    await session.set('session', { version: 1, pinned: ['nexus.dev.test'], widgets: [widget], recentApps: ['a'] });
+    const card = await profileCard.exportCard();
+    expect(card).toMatchObject({ dock: ['nexus.dev.test'], widgets: [widget] });
+
+    await session.set('session', { version: 1, pinned: [], recentApps: ['a'] });
+    expect(await profileCard.importCard({ ...card, dock: [...card.dock, 'not.installed'] })).toMatchObject({
+      layoutChanged: true,
+    });
+    const applied = { version: 1, pinned: ['nexus.dev.test'], widgets: [widget], recentApps: ['a'] };
+    expect(await session.get('session')).toEqual(applied);
+    expect(await profileCard.importCard({ ...card, dock: [], widgets: [] })).toMatchObject({ layoutChanged: false });
+    expect(await session.get('session')).toEqual(applied);
   });
 
   it('two tabs do not undo the changes of each other', async () => {
@@ -148,7 +214,8 @@ describe('the test app', () => {
     await waitFor(() => expect(text(root, 'devtest-count')).toBe('1 item'));
     const path = '/home/user/Documents/kernel-test-1.nexustest';
     expect(await system.vfs.readFile(path)).toBe('Item 1');
-    expect(system.achievements.level().xp).toBe(25);
+    // The app shows the item before it unlocks the achievement.
+    await waitFor(() => expect(system.achievements.level().xp).toBe(25));
 
     // Found by search: its file (indexed by name), its provider result, and the app itself.
     await waitFor(async () => {
@@ -208,6 +275,7 @@ describe('the test app', () => {
     await waitFor(() => expect(text(first.root, 'devtest-count')).toBe('No items yet'));
     click(first.root, 'add');
     await waitFor(() => expect(text(first.root, 'devtest-count')).toBe('1 item'));
+    await waitFor(() => expect(first.system.achievements.level().xp).toBe(25));
     const { blob } = await first.system.backup.export({ password: 'pw' });
     const profileId = first.system.profile.id;
     await first.system.stop();
@@ -231,6 +299,94 @@ describe('the test app', () => {
     await waitFor(() => expect(text(restored.root, 'devtest-count')).toBe('1 item'));
     expect(restored.system.achievements.level().xp).toBe(25);
   }, 30_000);
+
+  it('a backup of a profile with another user name brings its home folder with it', async () => {
+    const engine = createIdbEngine();
+    const first = await boot({ engine });
+    await first.system.vfs.writeFile('/home/user/Documents/a.txt', 'A');
+    const { blob } = await first.system.backup.export();
+    await first.system.stop();
+    for (const name of await engine.databases()) await engine.deleteDatabase(name);
+    const second = await boot({ engine, languages: ['de-DE'] });
+    expect(second.system.vfs.home).toBe('/home/benutzer');
+    await second.system.backup.restore(blob, { mode: 'replace' });
+    await second.system.systemDb.put('profiles', { ...second.system.profile, demo: true });
+    await second.system.stop();
+    running.length = 0;
+
+    const { system } = await boot({ engine, languages: ['de-DE'] });
+    expect(system.vfs.home).toBe('/home/user');
+    expect(await system.vfs.readFile('/home/user/Documents/a.txt')).toBe('A');
+    expect(await system.vfs.exists('/home/benutzer')).toBe(false);
+    expect(system.systemApi('nexus.settings').info().profile.username).toBe('user');
+    const again = await system.backup.export();
+    expect(again.manifest.profile.username).toBe('user');
+    // The demo files are only for a new demo profile.
+    expect(await system.kv('system:profile-meta').get('isDemo')).toBeUndefined();
+  });
+
+  it('saves nothing of the old data after a restore that replaces everything', async () => {
+    const { system } = await boot();
+    const { backup } = system.systemApi('nexus.settings');
+    await system.kv('t').set('who', 'backup');
+    const { blob } = await system.backup.export();
+    await system.kv('t').set('who', 'old');
+
+    // A restore that fails lets the writes go on.
+    const failed = expect(backup.restore(new Blob(['x']), { mode: 'replace' })).rejects.toThrow();
+    const during = system.kv('t').set('during', 1);
+    await failed;
+    await during;
+    expect(await system.kv('t').get('during')).toBe(1);
+
+    await backup.restore(blob, { mode: 'replace' });
+    const late = vi.fn();
+    void system.kv('t').set('who', 'old').then(late);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await system.kv('t').get('who')).toBe('backup');
+    expect(late).not.toHaveBeenCalled();
+    expect(await system.kv('nexus.settings').get('restored')).toMatchObject({ skipped: 0 });
+  });
+
+  it('a restore stays a success when only the note about it for Settings cannot be saved', async () => {
+    const idb = createIdbEngine();
+    const open = async (/** @type {Parameters<typeof idb.open>} */ ...args) => {
+      const db = await idb.open(...args);
+      const put = async (/** @type {any[]} */ ...args) => {
+        if (args[1]?.key === 'restored') throw new DOMException('full', 'QuotaExceededError');
+        return /** @type {any} */ (db).put(...args);
+      };
+      return { ...db, put };
+    };
+    const { system } = await boot({ engine: /** @type {any} */ ({ ...idb, open }) });
+    await system.kv('t').set('who', 'backup');
+    const { blob } = await system.backup.export();
+    const { backup } = system.systemApi('nexus.settings');
+    await expect(backup.restore(blob, { mode: 'replace' })).resolves.toMatchObject({ skipped: 0 });
+    void system.kv('t').set('who', 'old');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await system.kv('t').get('who')).toBe('backup');
+  });
+
+  it('“Clear caches” keeps the files of this version and of the one that open tabs may still run', async () => {
+    const names = new Set(['workbox-precache-v2', 'nexus-previous-version', 'old-runtime']);
+    vi.stubGlobal('caches', { keys: async () => [...names], delete: async (name) => names.delete(name) });
+    const { system } = await boot();
+    const { storage } = system.systemApi('nexus.settings');
+    expect(await storage.clearCaches().finally(() => vi.unstubAllGlobals())).toBe(1);
+    expect([...names]).toEqual(['workbox-precache-v2', 'nexus-previous-version']);
+  });
+
+  it('does not restore while another tab has the profile open', async () => {
+    const { system } = await boot();
+    const { blob } = await system.backup.export();
+    await system.kv('t').set('who', 'here');
+    const lock = { name: `nexus-scheduler:${profileDbName(system.profile.id)}` };
+    vi.stubGlobal('navigator', { locks: { query: async () => ({ held: [lock], pending: [lock] }) } });
+    const restore = system.systemApi('nexus.settings').backup.restore(blob, { mode: 'replace' });
+    await expect(restore.finally(() => vi.unstubAllGlobals())).rejects.toMatchObject({ name: 'OtherTabError' });
+    expect(await system.kv('t').get('who')).toBe('here');
+  });
 
   it('opens data from a newer version read-only, with a notice', async () => {
     const engine = createIdbEngine();

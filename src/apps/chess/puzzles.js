@@ -52,7 +52,7 @@ export const CHESS_PUZZLES = [
   {
     id: 'corner-mate',
     title: { en: 'Corner Box', de: 'Eck-Abschnürung' },
-    fen: 'k7/8/1K6/8/8/8/8/R7 w - - 0 1',
+    fen: 'k7/8/1K6/8/8/8/8/1R6 w - - 0 1',
     moves: ['Rh1', 'Kb8', 'Rh8#'],
     hint: { en: 'Transfer your rook to the open h-file', de: 'Ziehe den Turm auf die offene h-Linie' },
   },

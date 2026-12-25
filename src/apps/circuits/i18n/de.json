@@ -1,7 +1,7 @@
 {
   "app": {
     "title": "Logikschaltungen & Boole'sche Algebra",
-    "description": "Logikschaltungen bauen, Wahrheitstabellen erzeugen und Schaltungen vereinfachen"
+    "description": "Logikschaltungen ausprobieren, Wahrheitstabellen erzeugen und Formeln vereinfachen"
   },
   "tabs": {
     "circuits": "Schaltungssimulator",
@@ -38,12 +38,30 @@
   "info": {
     "circuitsTitle": "Schaltungsinformationen",
     "truthTitle": "Wahrheitstabelle",
+    "holds": "– : Der Ausgang behält seinen letzten Wert. Er hängt vom Zustand davor ab.",
     "booleanTitle": "Ausdrucksanalyse",
     "kvTitle": "Karnaugh-Veitch-Diagramm (KV)",
     "minimizedTitle": "Minimierte Formen",
     "classification": "Klassifikation",
     "tautology": "Tautologie (Immer wahr)",
     "contradiction": "Kontradiktion (Immer falsch)",
-    "contingency": "Kontingenz (Erfüllbar)"
+    "contingency": "Kontingenz (Erfüllbar)",
+    "minterms": "Minterme",
+    "primeImplicants": "Primimplikanten",
+    "counterexample": "Gegenbeispiel",
+    "rows": "Zeilen",
+    "columns": "Spalten",
+    "inputs": "Eingänge",
+    "outputs": "Ausgänge",
+    "variables": "Variablen",
+    "componentCount": "Bauteile: {count}",
+    "wireCount": "Leitungen: {count}",
+    "switchCount": "Schalter: {count}",
+    "outputCount": "Ausgänge (LEDs): {count}",
+    "output": "Ausgang",
+    "equivalence": "Ergebnis der Äquivalenzprüfung",
+    "equivalent": "Die Ausdrücke sind ÄQUIVALENT",
+    "notEquivalent": "Die Ausdrücke sind NICHT äquivalent",
+    "invalidExpression": "Ungültiger Ausdruck: {expression}"
   }
 }

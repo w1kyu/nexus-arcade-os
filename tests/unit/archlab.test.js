@@ -8,7 +8,7 @@ import {
   getStepByStepMultiplication,
   simulateIntegerAddition,
 } from '../../src/apps/archlab/number-engine.js';
-import { Nexus8Cpu, assembleNexus8, runCpu } from '../../src/apps/archlab/cpu-engine.js';
+import { CPU_PRESETS, Nexus8Cpu, assembleNexus8, runCpu } from '../../src/apps/archlab/cpu-engine.js';
 
 describe('Number Representation Engine', () => {
   it('formats positive and negative integers in 8-bit and 4-bit', () => {
@@ -117,6 +117,28 @@ describe('Number Representation Engine', () => {
     expect(encodeIEEE754(0, 'single').type).toBe('+0');
   });
 
+  it('shows the bits, the type and the exponent that each precision really stores', () => {
+    const stored = (/** @type {number} */ val, /** @type {'half' | 'single' | 'double'} */ precision) => {
+      const r = encodeIEEE754(val, precision);
+      return [`${r.signBit} ${r.expBits} ${r.mantissaBits}`, r.type, r.expVal];
+    };
+    expect(stored(-1.5, 'half')).toEqual(['1 01111 1000000000', 'Normal', 0]);
+    expect(stored(2049, 'half')).toEqual(['0 11010 0000000000', 'Normal', 11]); // a tie goes to the even 2048
+    expect(stored(2051, 'half')).toEqual(['0 11010 0000000010', 'Normal', 11]);
+    expect(stored(65504, 'half')).toEqual(['0 11110 1111111111', 'Normal', 15]);
+    expect(stored(65520, 'half')).toEqual(['0 11111 0000000000', '+Infinity', undefined]);
+    expect(stored(2 ** -24, 'half')).toEqual(['0 00000 0000000001', 'Subnormal', -14]);
+    expect(stored(-1e40, 'single')).toEqual([`1 ${'1'.repeat(8)} ${'0'.repeat(23)}`, '-Infinity', undefined]);
+    expect(stored(1e-50, 'single')).toEqual([`0 ${'0'.repeat(8)} ${'0'.repeat(23)}`, '+0', undefined]);
+    expect(stored(5e-324, 'double')).toEqual([`0 ${'0'.repeat(11)} ${'1'.padStart(52, '0')}`, 'Subnormal', -1022]);
+  });
+
+  it('does not cut a number that does not fit', () => {
+    const rep = formatInteger(200, 8); // fits as unsigned only
+    expect([rep.twosComplement.binary, rep.hex, rep.unsigned.value]).toEqual(['Overflow', '0xC8', '200']);
+    expect(formatInteger(300, 8).hex).toBeNull();
+  });
+
   it('explains why 0.1 + 0.2 !== 0.3', () => {
     const prob = explainFloatProblem();
     expect(prob.equal).toBe(false);
@@ -173,5 +195,45 @@ describe('Nexus-8 CPU Engine & Mini-Assembler', () => {
 
     expect(cpu.output).toEqual([77]);
     expect(cpu.memory[0x50]).toBe(77);
+  });
+
+  /** @param {string} code */
+  function run(code) {
+    const cpu = new Nexus8Cpu();
+    cpu.memory.set(assembleNexus8(code).binary);
+    const steps = runCpu(cpu);
+    while (!steps.next().done);
+    return cpu;
+  }
+
+  it('sets the overflow flag for signed results that do not fit', () => {
+    const signed = (/** @type {number} */ x) => (x << 24) >> 24;
+    for (const a of [0, 1, 100, 127, 128, 200, 255]) {
+      for (const b of [0, 1, 100, 127, 128, 200, 255]) {
+        for (const [op, exact] of /** @type {const} */ ([
+          ['ADD', signed(a) + signed(b)],
+          ['SUB', signed(a) - signed(b)],
+          ['CMP', signed(a) - signed(b)],
+        ])) {
+          const v = exact < -128 || exact > 127 ? 1 : 0;
+          expect([op, a, b, run(`MOV A, ${a}\n${op} A, ${b}`).flags.V]).toEqual([op, a, b, v]);
+          expect([op, a, b, run(`MOV A, ${a}\nMOV B, ${b}\n${op} A, B`).flags.V]).toEqual([op, a, b, v]);
+        }
+      }
+    }
+  });
+
+  it('runs the examples as their names say', () => {
+    expect(run(CPU_PRESETS.counter.code).output).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(run(CPU_PRESETS.fibonacci.code).output).toEqual([0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55]);
+    expect(run(CPU_PRESETS.memoryStore.code).output).toEqual([42]);
+  });
+
+  it('names the first line it cannot assemble, instead of running something else', () => {
+    for (const line of ['MOV D, 5', 'FOO', 'ADD A', 'MOV A, 300', 'JMP nowhere', 'MOV A, [0x80]', ',']) {
+      expect(assembleNexus8(`; test\n${line}\nHLT`).error).toEqual({ line: 2, text: line });
+    }
+    expect(assembleNexus8('HLT\n'.repeat(257)).error?.line).toBe(257);
+    expect(assembleNexus8('start: MOV A, -1\nLDR B, [0x80]\nJMP start').error).toBeNull();
   });
 });

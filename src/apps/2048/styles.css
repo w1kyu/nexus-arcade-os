@@ -173,3 +173,12 @@
   color: var(--text-3);
   margin-top: 14px;
 }
+
+@media (max-width: 600px) {
+  .nx-2048-app {
+    overflow-y: auto;
+  }
+  .nx-2048-app > * {
+    flex: none;
+  }
+}

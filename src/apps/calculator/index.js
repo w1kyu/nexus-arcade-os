@@ -28,7 +28,7 @@ export const terminal = {
     }
     const val = evaluate(expr);
     if (val === null) {
-      io.err(`Could not evaluate: "${expr}"\n`);
+      io.err(`${ctx.i18n.t('cli.failed', { expr })}\n`);
       return 1;
     }
     io.out(`${formatResult(val, (n) => String(n))}\n`);
@@ -438,7 +438,7 @@ export async function mount(root, ctx, args = {}) {
       ),
       basesGrid,
       h('span', {
-        style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+        style: { fontSize: '11px', color: 'var(--text-3)' },
         text: ctx.i18n.t('bitHint', { max: progWordSize - 1 }),
       }),
       bitGrid,
@@ -593,7 +593,7 @@ export async function mount(root, ctx, args = {}) {
         {
           style: {
             padding: '16px',
-            background: 'var(--nx-bg-surface, #1a1d26)',
+            background: 'var(--surface-1)',
             borderRadius: '8px',
             display: 'flex',
             flexDirection: 'column',
@@ -610,7 +610,7 @@ export async function mount(root, ctx, args = {}) {
         {
           style: {
             padding: '16px',
-            background: 'var(--nx-bg-surface, #1a1d26)',
+            background: 'var(--surface-1)',
             borderRadius: '8px',
             display: 'flex',
             flexDirection: 'column',
@@ -638,7 +638,7 @@ export async function mount(root, ctx, args = {}) {
         gridTemplateColumns: 'repeat(3, 1fr)',
         gap: '12px',
         padding: '14px',
-        background: 'var(--nx-bg-surface, #1a1d26)',
+        background: 'var(--surface-1)',
         borderRadius: '8px',
       },
     });
@@ -656,7 +656,7 @@ export async function mount(root, ctx, args = {}) {
           'div',
           {},
           h('div', {
-            style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '11px', color: 'var(--text-3)' },
             text: ctx.i18n.t('statsCount'),
           }),
           h('div', { style: { fontSize: '18px', fontWeight: '700' }, text: String(s.count) }),
@@ -667,7 +667,7 @@ export async function mount(root, ctx, args = {}) {
           'div',
           {},
           h('div', {
-            style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '11px', color: 'var(--text-3)' },
             text: ctx.i18n.t('statsMean'),
           }),
           h('div', { style: { fontSize: '18px', fontWeight: '700', color: '#ff8a3d' }, text: String(s.mean) }),
@@ -678,7 +678,7 @@ export async function mount(root, ctx, args = {}) {
           'div',
           {},
           h('div', {
-            style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '11px', color: 'var(--text-3)' },
             text: ctx.i18n.t('statsMedian'),
           }),
           h('div', { style: { fontSize: '18px', fontWeight: '700' }, text: String(s.median) }),
@@ -689,7 +689,7 @@ export async function mount(root, ctx, args = {}) {
           'div',
           {},
           h('div', {
-            style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '11px', color: 'var(--text-3)' },
             text: ctx.i18n.t('statsStdDev'),
           }),
           h('div', { style: { fontSize: '18px', fontWeight: '700' }, text: String(s.stdDev) }),
@@ -700,7 +700,7 @@ export async function mount(root, ctx, args = {}) {
           'div',
           {},
           h('div', {
-            style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '11px', color: 'var(--text-3)' },
             text: ctx.i18n.t('statsSum'),
           }),
           h('div', { style: { fontSize: '18px', fontWeight: '700' }, text: String(s.sum) }),

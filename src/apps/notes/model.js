@@ -10,6 +10,7 @@
  * @property {string} created      ISO timestamp
  * @property {string} updated      ISO timestamp
  * @property {import('../../services/crypto.js').EncryptedPayload | null} [encrypted]
+ * @property {string[]} [extra]   front-matter lines Notes does not know (title, aliases …), kept as they are
  */
 
 /**
@@ -26,10 +27,15 @@
  * @property {NoteMeta} meta
  * @property {string} body         decrypted or plain body ('' while locked)
  * @property {boolean} locked      true when `meta.encrypted` is present and not yet unlocked in memory
- * @property {number} modified     VFS modified timestamp
+ * @property {Promise<unknown>} [saving]  its last save
+ * @property {number} [modified]   VFS modified timestamp of the version that this window knows; none: any may be replaced
  */
 
-const FM_REGEX = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
+const FM_REGEX = /^---\r?\n(?:([\s\S]*?)\r?\n)?---(?:\r?\n|$)/;
+/** A line that YAML allows here; two rules around a paragraph are text, not front matter. */
+const YAML_LINE = /^(?:\s.*|#.*|-\s.*|[^\s:][^:]*:(?:\s.*)?)?$/;
+const KNOWN_KEYS = new Set(['tags', 'favorite', 'pinned', 'created', 'updated', 'encrypted']);
+const TAG = /\s*(?:"(?:\\.|[^"\\])*"|'(?:''|[^'])*'|[^,]+)/g;
 
 /**
  * Parses YAML front-matter from a Markdown note.
@@ -52,12 +58,15 @@ export function parseFrontMatter(raw, fallbackTime = Date.now()) {
   };
   const text = String(raw ?? '');
   const match = FM_REGEX.exec(text);
-  if (!match) {
+  // A list in brackets may go over several lines.
+  const yaml = match?.[1]?.replace(/^tags\s*:\s*\[[^\]]*\]/m, (list) => list.replace(/\s*\n\s*/g, ' '));
+  const lines = yaml?.split(/\r?\n/) ?? [];
+  if (!match || !lines.every((line) => YAML_LINE.test(line))) {
     return { meta, body: text };
   }
-  const yaml = match[1];
   const body = text.slice(match[0].length);
-  const lines = yaml.split(/\r?\n/);
+  /** @type {string[]} */
+  const extra = [];
   let inTagsList = false;
 
   for (const line of lines) {
@@ -71,25 +80,19 @@ export function parseFrontMatter(raw, fallbackTime = Date.now()) {
       inTagsList = false;
     }
     const kv = /^([a-zA-Z0-9_-]+)\s*:\s*(.*)$/.exec(line);
-    if (!kv) continue;
+    if (!kv) {
+      if (line.trim()) extra.push(line);
+      continue;
+    }
     const [, key, rawVal] = kv;
     const val = rawVal.trim();
     if (key === 'tags') {
       if (!val) {
         inTagsList = true;
       } else if (val.startsWith('[') && val.endsWith(']')) {
-        const inner = val.slice(1, -1).trim();
-        meta.tags = inner
-          ? inner
-              .split(',')
-              .map((s) => cleanScalar(s))
-              .filter(Boolean)
-          : [];
+        meta.tags = splitTags(val.slice(1, -1));
       } else {
-        meta.tags = val
-          .split(',')
-          .map((s) => cleanScalar(s))
-          .filter(Boolean);
+        meta.tags = splitTags(val);
       }
     } else if (key === 'favorite') {
       meta.favorite = val === 'true' || val === 'yes';
@@ -108,18 +111,28 @@ export function parseFrontMatter(raw, fallbackTime = Date.now()) {
       } catch {
         // Ignore malformed encrypted field.
       }
+    } else if (!KNOWN_KEYS.has(key)) {
+      extra.push(line);
     }
   }
+  if (extra.length) meta.extra = extra;
   return { meta, body };
 }
 
 /** @param {string} s */
+const splitTags = (s) => (s.match(TAG) ?? []).map(cleanScalar).filter(Boolean);
+
+/** @param {string} s */
 function cleanScalar(s) {
   const t = s.trim();
-  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
-    return t.slice(1, -1).replace(/\\"/g, '"');
+  if (/^".*"$/.test(t)) {
+    try {
+      return String(JSON.parse(t));
+    } catch {
+      return t.slice(1, -1);
+    }
   }
-  return t;
+  return /^'.*'$/.test(t) ? t.slice(1, -1).replace(/''/g, "'") : t;
 }
 
 /** @param {string} s */
@@ -147,6 +160,7 @@ export function serializeFrontMatter(meta, body) {
     ...(meta.pinned ? ['pinned: true'] : []),
     `created: ${created}`,
     `updated: ${updated}`,
+    ...(meta.extra ?? []),
     ...(meta.encrypted ? [`encrypted: ${JSON.stringify(meta.encrypted)}`] : []),
     '---',
     '',
@@ -392,7 +406,8 @@ export const NOTE_TEMPLATES = /** @type {const} */ ([
   {
     id: 'meeting',
     tags: ['meeting'],
-    title: (dateStr) => `Meeting ${dateStr}`,
+    /** @param {string} dateStr @param {'en' | 'de'} locale */
+    title: (dateStr, locale) => `${locale === 'de' ? 'Besprechung' : 'Meeting'} ${dateStr}`,
     body: (dateStr, locale) =>
       locale === 'de'
         ? `# Besprechung — ${dateStr}\n\n**Teilnehmer:** \n**Ziel:** \n\n## Agenda\n1. \n\n## Entscheidungen & Notizen\n- \n\n## Aufgaben\n- [ ] \n`
@@ -401,7 +416,8 @@ export const NOTE_TEMPLATES = /** @type {const} */ ([
   {
     id: 'lecture',
     tags: ['uni', 'lecture'],
-    title: (dateStr) => `Lecture ${dateStr}`,
+    /** @param {string} dateStr @param {'en' | 'de'} locale */
+    title: (dateStr, locale) => `${locale === 'de' ? 'Vorlesung' : 'Lecture'} ${dateStr}`,
     body: (dateStr, locale) =>
       locale === 'de'
         ? `# Vorlesung — ${dateStr}\n\n**Kurs:** \n**Thema:** \n\n## Kernkonzepte\n- \n\n## Formeln & Beispiele\n$$f(x) = x^2$$\n\n## Offene Fragen\n- [ ] \n`

@@ -10,7 +10,7 @@ import { createWallpaper } from './desktop/wallpaper.js';
 import { createWidgetHost } from './widgets/host.js';
 import { createDock } from './dock.js';
 import { createLauncher } from './launcher/launcher.js';
-import { createLockScreen } from './lock/lock.js';
+import { createLockScreen, requestLoginOnNextStart, tabProfile } from './lock/lock.js';
 import { createMobileShell } from './mobile/mobile.js';
 import { createAnnouncer } from './announcer.js';
 import { createPalette } from './palette/palette.js';
@@ -20,6 +20,7 @@ import { createTour } from './tour/tour.js';
 import { createWhatsNew } from './whats-new.js';
 import { installEasterEggs } from './easter-eggs.js';
 import { registerCommand } from './util.js';
+import { isApplePlatform } from '../services/commands/keys.js';
 import { createTipsService } from '../services/tips/tips.js';
 import { startShell } from './shell.js';
 import { pickStrings } from './strings.js';
@@ -93,17 +94,24 @@ export function boot(root) {
       shell.ui.tour = createTour(shell);
       shell.ui.whatsNew = createWhatsNew(shell);
       installEasterEggs(shell);
+      let creatingDemo = false;
       registerCommand(sys, {
         id: 'shell.demoProfile',
         title: 'demo.command',
         icon: 'sparkles',
         category: 'shell',
         run: async () => {
-          const created = await sys.profiles.create({ name: shell.t('demo.profileName'), demo: true });
-          const kernel = /** @type {any} */ (shell).kernel;
-          if (kernel?.systemKv) await kernel.systemKv.set('lastProfile', created.id);
-          await shell.session.save();
-          location.reload();
+          if (creatingDemo) return; // a double click must not make two
+          creatingDemo = true;
+          try {
+            const created = await sys.profiles.create({ name: shell.t('demo.profileName'), demo: true });
+            await shell.session.save();
+            tabProfile(created.id);
+            location.reload();
+          } catch (error) {
+            creatingDemo = false;
+            throw error;
+          }
         },
       });
       rememberFastBoot(!!sys.settings.get('system', 'fastBoot'));
@@ -119,7 +127,7 @@ export function boot(root) {
         settings: sys.settings,
         notifications: sys.notifications,
         executeCommand: (id, args) => sys.commands.execute(id, args),
-        text: (k, vars) => shell.t(k, vars),
+        text: (k) => shell.t(k, { mod: isApplePlatform() ? 'Cmd' : shell.t('tour.ctrl') }),
         profileCreatedAt: sys.profile.createdAt,
       });
       setTimeout(() => void tips.maybeShowTip().catch(() => {}), 2500);
@@ -133,6 +141,9 @@ export function boot(root) {
       document.documentElement.dataset.kernel = 'failed';
       bootScreen.hide();
       console.error('Nexus could not start', error);
+      requestLoginOnNextStart(); // perhaps only this profile is damaged
+      const text = { ...t, stalledTitle: t.failedTitle, stalledBody: `${t.failedBody} (${error?.message ?? error})` };
+      void showStorageStalled(document.body, { ...text, stalledEmpty: '' }, new Promise(() => {}));
       throw error;
     });
 

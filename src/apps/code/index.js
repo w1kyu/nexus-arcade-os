@@ -1,7 +1,7 @@
 // @ts-check
 // Nexus Code: multi-file workspace and code editor.
 import { createDiffViewer } from '../../ui/diff.js';
-import { readUtf8 } from '../../ui/document.js';
+import { followFile, readUtf8 } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { resolvePath } from '../../ui/paths.js';
@@ -17,6 +17,7 @@ import { buildTree, bundleWebProject, flattenFilePaths, searchFiles } from './vf
  * @property {string} name
  * @property {string} content
  * @property {boolean} isDirty
+ * @property {ReturnType<typeof followFile>} file
  * @property {any} [editor]
  */
 
@@ -74,7 +75,7 @@ export const terminal = {
       return 1;
     }
     await ctx.commands.execute('shell.launchApp', { appId: 'nexus.code', args: { path: targetPath } });
-    io.out(`Opened ${targetPath} in Nexus Code\n`);
+    io.out(`${ctx.i18n.t('messages.opened', { path: targetPath })}\n`);
     return 0;
   },
 };
@@ -148,7 +149,7 @@ export async function mount(container, ctx, args = {}) {
   // ─── Tabs & Editor Management ──────────────────────────────────────
   /**
    * @param {string} filePath
-   * @param {{ base: string, text: string }} [draft] unsaved text from before a reload
+   * @param {{ base: string, text: string, fileMark?: string }} [draft] unsaved text from before a reload
    * @returns {Promise<boolean>} true if the file has a new tab
    */
   async function openFile(filePath, draft) {
@@ -159,31 +160,58 @@ export async function mount(container, ctx, args = {}) {
     }
 
     try {
+      const name = filePath.split('/').pop() || filePath;
+      const tab = /** @type {OpenTab} */ ({
+        id: crypto.randomUUID(),
+        path: filePath,
+        name,
+        content: '',
+        isDirty: false,
+      });
+      const file = (tab.file = followFile(ctx, {
+        // The draft of an older version has no mark: its first save asks if the file is not its base any more.
+        restored: draft && { path: filePath, fileMark: draft.fileMark ?? 'unknown' },
+        path: () => (tabs.includes(tab) ? tab.path : null),
+        isDirty: () => tab.isDirty,
+        askReplace: (name) => t('dialog.confirmChanged', { name }),
+        moved: (path) => {
+          tab.path = path;
+          tab.name = path.split('/').pop() || path;
+          tab.editor.setName(tab.name);
+          keepDraft(tab);
+          renderTabs();
+          updateStatusBar();
+        },
+        removed: () => markDirty(tab),
+        reload: async (path) => {
+          const text = await file.read(path).catch(() => null);
+          if (text === null) return false; // no text any more
+          tab.content = text;
+          tab.editor.setText(text);
+          tab.isDirty = false;
+          keepDraft(tab);
+          renderTabs();
+        },
+      }));
       const deleted = draft && !(await fs.exists(filePath));
-      const content = deleted ? '' : await readUtf8(await fs.readFile(filePath, { as: 'blob' }));
+      // A draft keeps the mark of the version it is based on.
+      const blob = deleted ? null : await (draft ? fs.readFile(filePath, { as: 'blob' }) : file.readBytes(filePath));
+      const content = blob ? await readUtf8(blob) : '';
       if (content === null) {
         notify({ title: t('messages.cannotReadBinary'), level: 'warning' });
         return false;
       }
-      const name = filePath.split('/').pop() || filePath;
-      /** @type {OpenTab} */
-      const tab = {
-        id: crypto.randomUUID(),
-        path: filePath,
-        name,
-        content,
-        isDirty: false,
-      };
-
+      if (blob && draft && !draft.fileMark && content === draft.base) {
+        const same = (/** @type {string} */ text) =>
+          text === content ? text : Promise.reject(new Error('Changed since'));
+        await file.read(filePath, same).catch(() => {}); // no mark: the first save asks
+      }
+      tab.content = draft ? draft.base : content;
       tab.editor = createCodeEditor({
         text: content,
         name,
         onUpdate: (u) => {
-          if (u.docChanged) {
-            tab.isDirty = true;
-            keepDraft(tab);
-            renderTabs();
-          }
+          if (u.docChanged) markDirty(tab);
           cursorInfo = { line: u.line, col: u.column };
           updateStatusBar();
         },
@@ -207,7 +235,19 @@ export async function mount(container, ctx, args = {}) {
   /** @param {OpenTab} tab */
   function keepDraft(tab) {
     if (!tab.isDirty) return void drafts.drop(tab.id);
-    drafts.set(tab.id, () => ({ path: tab.path, base: tab.content, text: tab.editor.text }));
+    drafts.set(tab.id, () => ({
+      path: tab.path,
+      base: tab.content,
+      text: tab.editor.text,
+      fileMark: tab.file.mark(),
+    }));
+  }
+
+  /** @param {OpenTab} tab */
+  function markDirty(tab) {
+    tab.isDirty = true;
+    keepDraft(tab);
+    renderTabs();
   }
 
   /** @param {OpenTab} tab */
@@ -229,6 +269,7 @@ export async function mount(container, ctx, args = {}) {
     const idx = tabs.indexOf(tab);
     if (idx === -1) return;
     void drafts.drop(tab.id);
+    tab.file.stop();
     tab.editor?.destroy?.();
     tabs.splice(idx, 1);
     if (activeTab === tab) {
@@ -285,16 +326,23 @@ export async function mount(container, ctx, args = {}) {
     tabsBar.append(splitBtn);
   }
 
+  /** An older text next to the text in the editor. @param {OpenTab} tab @param {string} oldText @param {'split' | 'inline'} mode */
+  function compare(tab, oldText, mode) {
+    return createDiffViewer({
+      oldText: oldText.replace(/\r\n?/g, '\n'), // as in the editor
+      newText: tab.editor.text,
+      oldTitle: tab.name,
+      newTitle: tab.name,
+      mode,
+      locale: ctx.i18n.locale,
+    }).root;
+  }
+
   function toggleSplit() {
     isSplit = !isSplit;
     splitPane.hidden = !isSplit;
     if (isSplit && activeTab) {
-      const splitViewer = createDiffViewer({
-        oldText: activeTab.content,
-        newText: activeTab.editor.text,
-        mode: 'inline',
-      });
-      splitPane.replaceChildren(splitViewer.root);
+      splitPane.replaceChildren(compare(activeTab, activeTab.content, 'inline'));
     } else {
       splitPane.replaceChildren();
     }
@@ -303,9 +351,11 @@ export async function mount(container, ctx, args = {}) {
   async function saveActiveFile() {
     const tab = activeTab;
     if (!tab) return;
-    const currentText = tab.editor.text;
+    let currentText;
     try {
-      await fs.writeFile(tab.path, currentText, { createParents: true });
+      if (!(await tab.file.mayWrite(tab.path))) return;
+      currentText = tab.editor.text;
+      await tab.file.write(tab.path, currentText, { createParents: true });
     } catch {
       await ctx.dialog.alert(t('dialog.saveFailed', { name: tab.name }));
       return;
@@ -396,7 +446,7 @@ export async function mount(container, ctx, args = {}) {
       ),
     );
 
-    sidebarContent.replaceChildren(h('div', { style: 'padding: 12px; color: var(--text-2);' }, 'Loading files...'));
+    sidebarContent.replaceChildren(h('div', { style: 'padding: 12px; color: var(--text-2);' }, t('explorer.loading')));
     const tree = await buildTree(fs, projectPath);
 
     sidebarContent.replaceChildren();
@@ -471,11 +521,14 @@ export async function mount(container, ctx, args = {}) {
           onclick: async (/** @type {MouseEvent} */ e) => {
             e.stopPropagation();
             if (await ctx.dialog.confirm(t('explorer.confirmDelete', { name: node.name }))) {
+              // Unsaved text stays open: saving it brings the file back.
+              const gone = tabs.filter((tab) => !tab.isDirty && `${tab.path}/`.startsWith(`${node.path}/`));
               await fs.trash(node.path).catch((/** @type {Error} */ err) => ctx.dialog.alert(String(err.message)));
               if (!(await fs.exists(node.path))) {
-                // Unsaved text stays open: saving it brings the file back.
-                const gone = tabs.filter((tab) => !tab.isDirty && `${tab.path}/`.startsWith(`${node.path}/`));
-                for (const tab of gone) await closeTab(tab);
+                for (const tab of gone) {
+                  tab.isDirty = false; // counts as unsaved since the file is gone
+                  await closeTab(tab);
+                }
               }
               renderExplorerView();
             }
@@ -545,9 +598,21 @@ export async function mount(container, ctx, args = {}) {
       autofocus: true,
     });
     const optionsRow = h('div', { class: 'nx-code-search-options' });
-    const matchCaseBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, 'Aa');
-    const matchWordBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, '\\b');
-    const regexBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, '.*');
+    const matchCaseBtn = h(
+      'button',
+      { class: 'nx-btn is-sm is-ghost', 'aria-label': t('search.matchCase'), title: t('search.matchCase') },
+      'Aa',
+    );
+    const matchWordBtn = h(
+      'button',
+      { class: 'nx-btn is-sm is-ghost', 'aria-label': t('search.matchWholeWord'), title: t('search.matchWholeWord') },
+      '\\b',
+    );
+    const regexBtn = h(
+      'button',
+      { class: 'nx-btn is-sm is-ghost', 'aria-label': t('search.useRegex'), title: t('search.useRegex') },
+      '.*',
+    );
     optionsRow.append(matchCaseBtn, matchWordBtn, regexBtn);
 
     let matchCase = false;
@@ -631,7 +696,7 @@ export async function mount(container, ctx, args = {}) {
   // ─── 3. Local History View ─────────────────────────────────────────
   async function renderHistoryView() {
     sidebarTitle.textContent = t('history.title');
-    sidebarContent.replaceChildren(h('div', { style: 'padding: 12px; color: var(--text-2);' }, 'Loading history...'));
+    sidebarContent.replaceChildren(h('div', { style: 'padding: 12px; color: var(--text-2);' }, t('history.loading')));
 
     const snapshots = await loadSnapshots(ctx.storage, projectPath);
     sidebarContent.replaceChildren();
@@ -655,17 +720,12 @@ export async function mount(container, ctx, args = {}) {
             if (!activeTab) return;
             const snapFile = snap.files.find((f) => f.path === activeTab?.path);
             if (snapFile) {
-              const diffViewer = createDiffViewer({
-                oldText: snapFile.content,
-                newText: activeTab.editor.text,
-                mode: 'split',
-              });
-              primaryPane.replaceChildren(diffViewer.root);
+              primaryPane.replaceChildren(compare(activeTab, snapFile.content, 'split'));
             }
           },
         },
         h('div', { class: 'nx-code-search-item-header' }, t('history.snapshotAt', { time: dateStr })),
-        h('div', { style: 'font-size: 11px; color: var(--text-2);' }, `${snap.files.length} file(s) recorded`),
+        h('div', { style: 'font-size: 11px; color: var(--text-2);' }, t('history.files', { count: snap.files.length })),
       );
       sidebarContent.append(snapItem);
     }
@@ -704,7 +764,7 @@ export async function mount(container, ctx, args = {}) {
       const iframe = h('iframe', {
         class: 'nx-code-preview-iframe',
         sandbox: 'allow-scripts',
-        title: 'Nexus Code Live Preview',
+        title: t('preview.frame'),
       });
 
       // Console
@@ -712,8 +772,12 @@ export async function mount(container, ctx, args = {}) {
       const consoleHeader = h(
         'div',
         { class: 'nx-code-console-header' },
-        h('span', {}, 'Preview Console'),
-        h('button', { class: 'nx-btn is-sm is-ghost', onclick: () => consoleLogs.replaceChildren() }, 'Clear'),
+        h('span', {}, t('preview.console')),
+        h(
+          'button',
+          { class: 'nx-btn is-sm is-ghost', onclick: () => consoleLogs.replaceChildren() },
+          t('preview.clear'),
+        ),
       );
       const consoleLogs = h('div', { class: 'nx-code-console-logs' });
       consolePane.append(consoleHeader, consoleLogs);
@@ -741,7 +805,7 @@ export async function mount(container, ctx, args = {}) {
         h(
           'div',
           { style: 'padding: 24px; color: var(--danger);' },
-          String(err.message || err),
+          err.code === 'NO_INDEX' ? t('preview.noIndex') : String(err.message || err),
           h('div', { style: 'margin-top: 12px;' }, [
             h(
               'button',
@@ -808,9 +872,11 @@ export async function mount(container, ctx, args = {}) {
           );
         }
         if (data.error) {
-          consoleLogs.append(h('div', { class: 'nx-code-log-entry error' }, `Error: ${data.error.message}`));
+          consoleLogs.append(
+            h('div', { class: 'nx-code-log-entry error' }, `${t('runner.error')}: ${data.error.message}`),
+          );
         } else if (data.result !== null) {
-          consoleLogs.append(h('div', { style: 'color: var(--success);' }, `Return => ${data.result}`));
+          consoleLogs.append(h('div', { style: 'color: var(--success);' }, `${t('runner.result')} => ${data.result}`));
         }
         consoleLogs.append(
           h('div', { style: 'color: var(--text-3); margin-top: 8px;' }, t('runner.finished', { ms: data.duration })),
@@ -925,6 +991,8 @@ export async function mount(container, ctx, args = {}) {
   updateStatusBar();
 
   for (const draft of (await drafts.list()).left) {
+    if (tabs.some((tab) => tab.path === draft.path)) continue; // another window or the next start opens it
+    if (!(await drafts.take(draft.id))) continue; // another window opens it
     if (!(await openFile(draft.path, draft))) continue; // stays for the next start
     drafts.flush();
     void drafts.drop(draft.id);

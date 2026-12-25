@@ -431,3 +431,11 @@
     border-bottom: 1px solid var(--border);
   }
 }
+
+@media (max-width: 600px) {
+  .nx-code-status-bar {
+    height: auto;
+    min-height: 24px;
+    flex-wrap: wrap;
+  }
+}

@@ -70,6 +70,17 @@ export function createScheduler({
     return { ...job, nextAt: next };
   }
 
+  /**
+   * Moves a job to its next time. False when it was cancelled since it was read, here or in another tab.
+   * @param {Job} job @param {number} t @param {Partial<Job>} [more]
+   */
+  const moveOn = (job, t, more) =>
+    db.transaction(STORE, 'readwrite', async (tx) => {
+      if (!(await tx.get(STORE, job.id))) return false;
+      await tx.put(STORE, { ...advance(job, t), ...more });
+      return true;
+    });
+
   /** @param {Job} job */
   async function fire(job) {
     log.info(`Job fired: ${job.title}`, { id: job.id, app: job.app });
@@ -95,8 +106,7 @@ export function createScheduler({
     /** @type {Job[]} */
     const due = await db.getAll(STORE, { index: 'nextAt', range: { upper: t } });
     for (const job of due) {
-      await db.put(STORE, { ...advance(job, t), lastFiredAt: t });
-      await fire(job);
+      if (await moveOn(job, t, { lastFiredAt: t })) await fire(job);
     }
     await removeFinished();
   }
@@ -128,9 +138,11 @@ export function createScheduler({
   async function catchUp() {
     const t = now();
     /** @type {Job[]} */
-    const missed = await db.getAll(STORE, { index: 'nextAt', range: { upper: t - GRACE_MS } });
+    const missed = [];
+    for (const job of await db.getAll(STORE, { index: 'nextAt', range: { upper: t - GRACE_MS } })) {
+      if (await moveOn(job, t)) missed.push(job);
+    }
     if (!missed.length) return [];
-    for (const job of missed) await db.put(STORE, advance(job, t));
     await removeFinished();
     bus.emit('scheduler:missed', { jobs: missed });
     log.info(`${missed.length} job(s) were missed while Nexus was closed`);

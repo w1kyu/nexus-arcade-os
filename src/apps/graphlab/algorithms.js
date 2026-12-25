@@ -138,7 +138,8 @@ export function* dijkstra(nodes, edges, directed, startId) {
     const neighbors = adj.get(u) || [];
     for (const nb of neighbors) {
       if (nb.weight < 0) {
-        yield { type: 'error', message: 'Negative edge weight detected' };
+        yield { type: 'negWeight', line: 4, activeEdge: nb.edgeId };
+        return; // the distances would be wrong, and with a negative cycle the run would never end
       }
       yield { type: 'inspect', line: 4, activeEdge: nb.edgeId };
       const alt = d + nb.weight;
@@ -146,11 +147,11 @@ export function* dijkstra(nodes, edges, directed, startId) {
         dist[nb.to] = alt;
         prev[nb.to] = u;
         pq.push({ id: nb.to, d: alt });
-        yield { type: 'relax', line: 4, activeNode: nb.to, activeEdge: nb.edgeId, dist: { ...dist } };
+        yield { type: 'relax', line: 5, activeNode: nb.to, activeEdge: nb.edgeId, dist: { ...dist } };
       }
     }
   }
-  yield { type: 'finish', line: 5, dist, prev };
+  yield { type: 'finish', line: 6, dist, prev };
 }
 
 /**
@@ -232,7 +233,7 @@ export function* floydWarshall(nodes, edges, directed) {
             matrix[i][j] = matrix[i][k] + matrix[k][j];
             yield {
               type: 'updateMatrix',
-              line: 3,
+              line: 4,
               k,
               i,
               j,
@@ -245,7 +246,7 @@ export function* floydWarshall(nodes, edges, directed) {
     }
   }
 
-  yield { type: 'finish', line: 5, matrix };
+  yield { type: 'finish', line: 5, matrix, hasNegCycle: matrix.some((row, i) => row[i] < 0) };
 }
 
 /**
@@ -281,7 +282,7 @@ export function* prim(nodes, edges, directed, startId) {
 
     yield {
       type: 'addMstEdge',
-      line: 3,
+      line: 4,
       activeEdge: minEdge,
       activeNode: nextNode,
       mstEdges: [...mstEdges],
@@ -322,10 +323,10 @@ export function* kruskal(nodes, edges) {
 
   yield { type: 'highlight', line: 1 };
   for (const e of sortedEdges) {
-    yield { type: 'inspect', line: 2, activeEdge: e.id };
+    yield { type: 'inspect', line: 3, activeEdge: e.id };
     if (union(e.from, e.to)) {
       mstEdges.push(e.id);
-      yield { type: 'addMstEdge', line: 3, activeEdge: e.id, mstEdges: [...mstEdges] };
+      yield { type: 'addMstEdge', line: 4, activeEdge: e.id, mstEdges: [...mstEdges] };
     }
   }
 
@@ -432,8 +433,8 @@ export function* tarjanScc(nodes, edges, directed = true) {
 /**
  * Bipartite Check (2-coloring) generator
  */
-export function* bipartiteCheck(nodes, edges, directed = false) {
-  const adj = buildAdjacencyList(nodes, edges, directed);
+export function* bipartiteCheck(nodes, edges) {
+  const adj = buildAdjacencyList(nodes, edges, false); // the direction does not matter for two colors
   const colors = new Map();
   let isBipartite = true;
 
@@ -442,7 +443,7 @@ export function* bipartiteCheck(nodes, edges, directed = false) {
     if (!colors.has(n.id)) {
       colors.set(n.id, 0);
       const queue = [n.id];
-      yield { type: 'color', line: 2, activeNode: n.id, color: 0, colors: Object.fromEntries(colors) };
+      yield { type: 'color', line: 1, activeNode: n.id, color: 0, colors: Object.fromEntries(colors) };
 
       while (queue.length > 0) {
         const u = queue.shift();
@@ -457,7 +458,7 @@ export function* bipartiteCheck(nodes, edges, directed = false) {
             queue.push(nb.to);
             yield {
               type: 'color',
-              line: 3,
+              line: 2,
               activeNode: nb.to,
               color: nextColor,
               colors: Object.fromEntries(colors),
@@ -466,7 +467,7 @@ export function* bipartiteCheck(nodes, edges, directed = false) {
             isBipartite = false;
             yield {
               type: 'conflict',
-              line: 4,
+              line: 3,
               activeEdge: nb.edgeId,
               message: 'Color conflict found! Not bipartite.',
             };
@@ -498,7 +499,7 @@ export function* cycleDetection(nodes, edges, directed = false) {
     function* dfsCycle(u) {
       visited.add(u);
       recStack.add(u);
-      yield { type: 'visit', line: 2, activeNode: u };
+      yield { type: 'visit', line: 1, activeNode: u };
 
       const neighbors = adj.get(u) || [];
       for (const nb of neighbors) {
@@ -508,7 +509,7 @@ export function* cycleDetection(nodes, edges, directed = false) {
         } else if (recStack.has(nb.to)) {
           hasCycle = true;
           cycleEdges.push(nb.edgeId);
-          yield { type: 'cycleFound', line: 4, activeEdge: nb.edgeId };
+          yield { type: 'cycleFound', line: 2, activeEdge: nb.edgeId };
           return;
         }
       }
@@ -525,7 +526,7 @@ export function* cycleDetection(nodes, edges, directed = false) {
     const visited = new Set();
     function* dfsCycleUndirected(u, parent) {
       visited.add(u);
-      yield { type: 'visit', line: 2, activeNode: u };
+      yield { type: 'visit', line: 1, activeNode: u };
 
       const neighbors = adj.get(u) || [];
       for (const nb of neighbors) {
@@ -535,7 +536,7 @@ export function* cycleDetection(nodes, edges, directed = false) {
         } else if (nb.to !== parent) {
           hasCycle = true;
           cycleEdges.push(nb.edgeId);
-          yield { type: 'cycleFound', line: 4, activeEdge: nb.edgeId };
+          yield { type: 'cycleFound', line: 2, activeEdge: nb.edgeId };
           return;
         }
       }
@@ -566,8 +567,9 @@ export function* maxFlow(nodes, edges, directed = true, sourceId, sinkId) {
   const cap = new Map();
   const add = (from, to, amount) => cap.set(`${from},${to}`, (cap.get(`${from},${to}`) || 0) + amount);
   for (const e of edges) {
-    add(e.from, e.to, e.weight || 1);
-    add(e.to, e.from, directed ? 0 : e.weight || 1);
+    const capacity = Math.max(0, e.weight ?? 1);
+    add(e.from, e.to, capacity);
+    add(e.to, e.from, directed ? 0 : capacity);
   }
 
   let totalFlow = 0;
@@ -614,7 +616,7 @@ export function* maxFlow(nodes, edges, directed = true, sourceId, sinkId) {
     path.unshift(s);
 
     totalFlow += pathCap;
-    yield { type: 'augment', line: 3, path, bottleneck: pathCap, flow: totalFlow };
+    yield { type: 'augment', line: 4, path, bottleneck: pathCap, flow: totalFlow };
   }
 
   yield { type: 'finish', line: 5, maxFlow: totalFlow };

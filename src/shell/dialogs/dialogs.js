@@ -1,12 +1,12 @@
 // @ts-check
 // System dialogs behind ctx.dialog: alert, confirm, prompt, file open/save (a mini file
 // browser on the VFS), color picker and app picker ("Open with…").
-import { entriesFromFileList, importEntries } from '../../services/vfs/transfer.js';
+import { entriesFromFileList } from '../../services/vfs/transfer.js';
 import { h, icon, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import { appIcon } from '../app-icon.js';
 import { fileIconName } from '../../ui/file-icons.js';
-import { appName } from '../util.js';
+import { appName, importFiles } from '../util.js';
 import './dialogs.css';
 
 /** @param {import('../shell.js').ShellContext} shell */
@@ -228,8 +228,8 @@ export function createDialogs(shell) {
     });
     upload.addEventListener('change', async () => {
       if (!upload.files?.length) return;
-      const written = await importEntries(sys.vfs, entriesFromFileList(upload.files), dir);
-      if (mode === 'open') finish(multiple ? written : written[0]);
+      const written = await importFiles(sys, entriesFromFileList(upload.files), dir);
+      if (mode === 'open' && written.length) finish(multiple ? written : written[0]);
       else await render();
     });
 

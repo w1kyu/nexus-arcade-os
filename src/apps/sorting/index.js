@@ -9,7 +9,7 @@ import {
 } from '../../ui/visualizer/engine.js';
 import { iconSvg } from '../../ui/icons/icons.js';
 import { createLabDocument } from '../../ui/visualizer/lab-document.js';
-import { SORTING_ALGORITHMS, generateInputArray } from './algorithms.js';
+import { SORTING_ALGORITHMS, generateInputArray, inputProblem } from './algorithms.js';
 import { SortingAudioSynthesizer } from './audio.js';
 import './styles.css';
 
@@ -225,7 +225,7 @@ export async function mount(container, ctx) {
     const maxVal = Math.max(...array, 1);
     const barWidth = w / n;
     for (let i = 0; i < n; i++) {
-      const barH = (array[i] / maxVal) * (h - 20);
+      const barH = Math.max(2, (array[i] / maxVal) * (h - 20));
       const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
       rect.setAttribute('x', String(i * barWidth));
       rect.setAttribute('y', String(h - barH - 10));
@@ -309,6 +309,7 @@ export async function mount(container, ctx) {
   function resetInput() {
     array = generateInputArray(inputType, arraySize, customInputStr);
     updateAlgorithm();
+    if (isRaceMode) setupRace();
   }
 
   function updateAlgorithm(resetArray = true) {
@@ -322,7 +323,9 @@ export async function mount(container, ctx) {
     swappingIndices.clear();
     sortedIndices.clear();
 
-    engine.init(meta.generator, array);
+    const problem = inputProblem(selectedAlgorithmKey, array);
+    if (problem) ctx.notify({ title: t(problem) });
+    engine.init(problem ? function* () {} : meta.generator, array);
     updateComplexity();
     pseudoPanel.setLocale(ctx.i18n.locale);
     draw();
@@ -574,32 +577,32 @@ export const commands = {
 };
 
 export const terminal = {
-  sort: async (ctx, io) => {
+  sorting: async (ctx, io) => {
     const args = io.args || [];
     if (args.length === 0) {
       await ctx.commands?.execute?.('shell.launchApp', { appId: 'nexus.sorting' });
       return 0;
     }
 
-    let algoKey = 'bubble';
-    let nums;
-
-    if (SORTING_ALGORITHMS[args[0].toLowerCase()]) {
-      algoKey = args[0].toLowerCase();
-      nums = args
-        .slice(1)
-        .map(Number)
-        .filter((n) => !isNaN(n));
-    } else {
-      nums = args.map(Number).filter((n) => !isNaN(n));
+    const named = Object.hasOwn(SORTING_ALGORITHMS, args[0].toLowerCase());
+    const algoKey = named ? args[0].toLowerCase() : 'bubble';
+    let nums = args.slice(named ? 1 : 0).map(Number);
+    if (!nums.every(Number.isFinite)) {
+      io.err(`Usage: sorting [${Object.keys(SORTING_ALGORITHMS).join('|')}] [numbers...]\n`);
+      return 1;
     }
 
     if (nums.length === 0) {
       nums = [5, 2, 9, 1, 5, 6];
     }
 
+    const problem = inputProblem(algoKey, nums);
+    if (problem) {
+      io.err(`${ctx.i18n.t(problem)}\n`);
+      return 1;
+    }
     const algo = SORTING_ALGORITHMS[algoKey];
-    io.out(`Sorting ${nums.length} elements with ${algo.name.en}...\n`);
+    io.out(`${ctx.i18n.t('cli.sorting', { count: nums.length, name: algo.name[ctx.i18n.locale] })}\n`);
     const copy = [...nums];
     const gen = algo.generator(copy);
     let comps = 0;
@@ -612,8 +615,8 @@ export const terminal = {
       step = gen.next();
     }
 
-    io.out(`Result: [${copy.join(', ')}]\n`);
-    io.out(`Comparisons: ${comps}, Swaps: ${swaps}\n`);
+    io.out(`${ctx.i18n.t('cli.result', { values: copy.join(', ') })}\n`);
+    io.out(`${ctx.i18n.t('race.comps')}: ${comps}, ${ctx.i18n.t('race.swaps')}: ${swaps}\n`);
     return 0;
   },
 };

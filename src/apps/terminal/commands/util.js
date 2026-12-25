@@ -1,7 +1,9 @@
 // @ts-check
 // Helpers shared by the built-in commands: option parsing, ANSI colours, columns.
 
-export class UsageError extends Error {
+import { KeyedError } from '../shell/parse.js';
+
+export class UsageError extends KeyedError {
   name = 'UsageError';
 }
 
@@ -28,10 +30,10 @@ export function parseArgs(args, { flags = {}, values = {}, numberAs } = {}) {
       const [name, inline] = /** @type {[string, string | undefined]} */ (arg.slice(2).split(/=(.*)/s, 2));
       if (values[name]) {
         const value = inline ?? args[++i];
-        if (value === undefined) throw new UsageError(`option --${name} needs a value`);
+        if (value === undefined) throw new UsageError(`--${name} needs a value`, 'needsValue', { option: `--${name}` });
         opts[/** @type {string} */ (values[name])] = value;
       } else if (flags[name]) opts[/** @type {string} */ (flags[name])] = true;
-      else throw new UsageError(`unknown option --${name}`);
+      else throw new UsageError(`unknown option --${name}`, 'unknownOption', { option: `--${name}` });
       continue;
     }
     if (arg.startsWith('-') && arg.length > 1) {
@@ -43,11 +45,11 @@ export function parseArgs(args, { flags = {}, values = {}, numberAs } = {}) {
         const c = /** @type {string} */ (arg[j]);
         if (values[c]) {
           const value = arg.slice(j + 1) || args[++i];
-          if (value === undefined) throw new UsageError(`option -${c} needs a value`);
+          if (value === undefined) throw new UsageError(`-${c} needs a value`, 'needsValue', { option: `-${c}` });
           opts[/** @type {string} */ (values[c])] = value;
           break;
         }
-        if (!flags[c]) throw new UsageError(`unknown option -${c}`);
+        if (!flags[c]) throw new UsageError(`unknown option -${c}`, 'unknownOption', { option: `-${c}` });
         opts[/** @type {string} */ (flags[c])] = true;
       }
       continue;
@@ -117,6 +119,13 @@ export function shortSize(bytes) {
   }
   return u === 0 ? `${v}` : `${v < 10 ? v.toFixed(1) : Math.round(v)}${units[u]}`;
 }
+
+/**
+ * How a path inside a folder is shown when the user typed `typed` for that folder ("." → "./sub/a.txt").
+ * @param {string} typed @param {string} root absolute path of the folder @param {string} path absolute path
+ */
+export const shownPath = (typed, root, path) =>
+  path === root ? typed : `${typed.replace(/\/$/, '')}/${path.slice(root === '/' ? 1 : root.length + 1)}`;
 
 /** Text lines without the final newline's empty entry. @param {string} text */
 export function lines(text) {

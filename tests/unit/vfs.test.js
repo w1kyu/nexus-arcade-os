@@ -3,11 +3,11 @@ import { createEventBus } from '../../src/kernel/bus.js';
 import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
 import { createVfs, DEFAULT_FOLDERS, VFS_STORE_SCHEMA } from '../../src/services/vfs/vfs.js';
 
-async function setup() {
+async function setup({ user = 'ada' } = {}) {
   const db = await createIdbEngine().open('profile', VFS_STORE_SCHEMA);
   const bus = createEventBus();
   let t = 1000;
-  const vfs = createVfs({ db, bus, user: 'ada', now: () => ++t });
+  const vfs = createVfs({ db, bus, user, now: () => ++t });
   await vfs.init();
   return { db, bus, vfs };
 }
@@ -285,5 +285,152 @@ describe('vfs', () => {
       '/home/ada/Projects/p/x',
       '/home/ada/Projects/p/x/y.txt',
     ]);
+  });
+
+  it('announces the folders that a restore brings back', async () => {
+    const { bus, vfs } = await setup();
+    await vfs.writeFile('/home/ada/x/y/a.txt', 'a', { createParents: true });
+    const { path } = await vfs.trash('/home/ada/x/y/a.txt');
+    await vfs.deletePermanently('/home/ada/x');
+    const seen = [];
+    bus.on('vfs:changed', (c) => seen.push([c.type, c.path]));
+    await vfs.restore(path);
+    expect(seen).toEqual([
+      ['created', '/home/ada/x'],
+      ['created', '/home/ada/x/y'],
+      ['restored', '/home/ada/x/y/a.txt'],
+    ]);
+  });
+
+  it('empties the trash when another tab deletes from it at the same time', async () => {
+    const { vfs } = await setup();
+    for (const name of ['a', 'b', 'c']) await vfs.writeFile(`/home/ada/${name}`, name);
+    for (const name of ['a', 'b', 'c']) await vfs.trash(`/home/ada/${name}`);
+    const items = await vfs.listTrash();
+    vfs.listTrash = async () => items; // read before the other tab deleted one
+    await vfs.deletePermanently(items[0].path);
+    await vfs.emptyTrash();
+    expect(await vfs.list('/.trash')).toEqual([]);
+  });
+
+  it('keeps the case of an extension and shortens a long name for a copy', async () => {
+    const { vfs } = await setup();
+    await vfs.writeFile('/home/ada/A.JPG', 'a');
+    expect(await vfs.uniquePath('/home/ada/A.JPG')).toBe('/home/ada/A (2).JPG');
+
+    const long = `/home/ada/${'a'.repeat(246)}😀bb.txt`; // the cut falls into the emoji
+    await vfs.writeFile(long, 'a');
+    const copy = await vfs.copy(long, await vfs.uniquePath(long));
+    expect(copy.name).toBe(`${'a'.repeat(246)} (2).txt`);
+  });
+
+  it('keeps the file type through the trash', async () => {
+    const { vfs } = await setup();
+    await vfs.writeFile('/home/ada/.env', 'A=1', { mime: 'text/x-env' });
+    const { path } = await vfs.trash('/home/ada/.env');
+    expect((await vfs.restore(path)).mime).toBe('text/x-env');
+  });
+
+  it('finds umlauts in both Unicode forms, and trashed items by their own name', async () => {
+    const { vfs } = await setup();
+    await vfs.writeFile('/home/ada/Übung.txt'.normalize('NFD'), 'schön'.normalize('NFD'));
+    expect(await vfs.search({ name: 'übung'.normalize('NFC') })).toHaveLength(1);
+    expect(await vfs.search({ content: 'schön'.normalize('NFC') })).toHaveLength(1);
+
+    await vfs.writeFile('/home/ada/plan.md', '');
+    const { id } = await vfs.trash('/home/ada/plan.md');
+    expect(await vfs.search({ name: id, under: '/.trash' })).toEqual([]);
+    expect(await vfs.search({ name: 'plan', under: '/.trash' })).toHaveLength(1);
+  });
+
+  it('takes both Unicode forms of a name as the same name', async () => {
+    const { vfs } = await setup();
+    const [nfc, nfd] = ['NFC', 'NFD'].map((form) => 'Übung.txt'.normalize(form));
+    await vfs.writeFile(`/home/ada/${nfc}`, 'typed');
+    const added = await vfs.writeFile(`/home/ada/${nfd}`, 'from macOS', { unique: true });
+    expect(added.name.normalize('NFC')).toBe('Übung (2).txt'.normalize('NFC'));
+    await expect(vfs.rename(added.path, nfd)).rejects.toMatchObject({ code: 'EEXIST' });
+    expect((await vfs.rename(`/home/ada/${nfc}`, nfd)).name).toBe(nfd); // its own name in the other form
+  });
+
+  it('finds an item by both Unicode forms, so no second one gets the same name', async () => {
+    const { vfs } = await setup();
+    const [nfc, nfd] = ['NFC', 'NFD'].map((form) => '/home/ada/Übung'.normalize(form));
+    await vfs.mkdir(nfd); // from macOS
+    await expect(vfs.mkdir(nfc)).rejects.toMatchObject({ code: 'EEXIST' });
+    await vfs.mkdir(nfc, { recursive: true });
+    const saved = await vfs.writeFile(`${nfc}/a.txt`, 'old');
+    expect(saved.path).toBe(`${nfd}/a.txt`);
+    await vfs.writeFile(`${nfc}/a.txt`, 'new');
+    expect(await vfs.readText(`${nfd}/a.txt`)).toBe('new');
+    await expect(vfs.move(nfd, `${nfc}/inside`)).rejects.toMatchObject({ code: 'EINVAL' });
+    await expect(vfs.copy(nfd, `${nfc}/inside`)).rejects.toMatchObject({ code: 'EINVAL' });
+    await vfs.writeFile('/home/ada/b.txt', '');
+    await expect(vfs.move('/home/ada/b.txt', nfc)).rejects.toMatchObject({ code: 'EEXIST' });
+    expect((await vfs.move(nfd, nfc)).path).toBe(nfc); // its own name in the other form
+    expect((await vfs.list('/home/ada')).filter((n) => n.name.normalize('NFC') === 'Übung')).toHaveLength(1);
+  });
+
+  it('never takes a folder for its twin in the other Unicode form', async () => {
+    const { vfs, db } = await setup();
+    const [nfc, nfd] = ['NFC', 'NFD'].map((form) => 'Müll'.normalize(form));
+    await vfs.writeFile(`/home/ada/${nfc}/a.txt`, 'keep', { createParents: true });
+    await vfs.mkdir('/home/ada/twin');
+    // Older versions could make both.
+    const twin = await vfs.stat('/home/ada/twin');
+    await db.put('vfs-nodes', { ...twin, name: nfd, path: `/home/ada/${nfd}` });
+    expect(await vfs.stat(`/home/ada/${nfd}/a.txt`)).toBeNull();
+    await expect(vfs.trash(`/home/ada/${nfd}/a.txt`)).rejects.toMatchObject({ code: 'ENOENT' });
+    const added = await vfs.writeFile(`/home/ada/${nfd}/a.txt`, 'new');
+    expect(added.path).toBe(`/home/ada/${nfd}/a.txt`);
+    expect(await vfs.readText(`/home/ada/${nfc}/a.txt`)).toBe('keep');
+    await vfs.deletePermanently(added.path);
+    await vfs.writeFile('/home/ada/a.txt', 'moved');
+    expect((await vfs.move('/home/ada/a.txt', added.path)).path).toBe(added.path);
+  });
+
+  it('sees that a name is taken in a folder written in the other form', async () => {
+    const { vfs } = await setup();
+    const folder = `/home/ada/${'Übungen'.normalize('NFC')}`;
+    const [nfc, nfd] = ['NFC', 'NFD'].map((form) => 'Lösung.txt'.normalize(form));
+    await vfs.writeFile(`${folder}/${nfd}`, 'from macOS', { createParents: true });
+    expect((await vfs.stat(`${folder.normalize('NFD')}/${nfc}`))?.name).toBe(nfd); // neither form of the whole path
+    const added = await vfs.writeFile(`${folder}/${nfc}`, 'typed', { unique: true });
+    expect(added.name).toBe('Lösung (2).txt'.normalize('NFC'));
+    await expect(vfs.rename(added.path, nfc)).rejects.toMatchObject({ code: 'EEXIST' });
+    await expect(vfs.move(added.path, `${folder}/${nfc}`)).rejects.toMatchObject({ code: 'EEXIST' });
+  });
+
+  it('protects the home folder in both Unicode forms', async () => {
+    const { vfs } = await setup({ user: 'jürgen' });
+    const other = vfs.home.normalize('NFD');
+    for (const change of [
+      vfs.rename(other, 'x'),
+      vfs.move(other, '/x'),
+      vfs.trash(other),
+      vfs.deletePermanently(other),
+    ])
+      await expect(change).rejects.toMatchObject({ code: 'EACCES' });
+  });
+
+  it('replaces only the version that the caller has seen, also when two save in the same millisecond', async () => {
+    const db = await createIdbEngine().open('profile', VFS_STORE_SCHEMA);
+    const vfs = createVfs({ db, bus: createEventBus(), user: 'ada', now: () => 1000 });
+    await vfs.init();
+    const file = '/home/ada/a.txt';
+    const { modified: ifModified } = await vfs.writeFile(file, 'one');
+    const saves = ['two', 'three'].map((text) => vfs.writeFile(file, text, { ifModified }));
+    await expect(saves[0]).resolves.toBeTruthy();
+    await expect(saves[1]).rejects.toMatchObject({ code: 'ECHANGED' });
+    expect(await vfs.readText(file)).toBe('two');
+    await vfs.trash(file);
+    await expect(vfs.writeFile(file, 'four', { ifModified })).rejects.toMatchObject({ code: 'ECHANGED' });
+  });
+
+  it('keeps both of two metadata changes at once', async () => {
+    const { vfs } = await setup();
+    await vfs.writeFile('/home/ada/a.txt', '');
+    await Promise.all([vfs.setMeta('/home/ada/a.txt', { a: 1 }), vfs.setMeta('/home/ada/a.txt', { b: 1 })]);
+    expect((await vfs.stat('/home/ada/a.txt')).meta).toEqual({ a: 1, b: 1 });
   });
 });

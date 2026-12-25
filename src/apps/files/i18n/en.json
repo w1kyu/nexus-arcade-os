@@ -161,6 +161,10 @@
       "one": "{count} item failed: {reason}",
       "other": "{count} items failed: {reason}"
     },
+    "notImported": {
+      "one": "Not added: {names}. {reason}",
+      "other": "{count} items were not added: {names}. {reason}"
+    },
     "notFound": "“{path}” doesn't exist",
     "notFolder": "“{path}” is not a folder",
     "noApp": "No app can open “{name}” yet",

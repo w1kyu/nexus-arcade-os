@@ -3,12 +3,12 @@
 // closing asks before anything is lost. Nothing runs at import time.
 import { h, icon, iconButton } from '../../ui/dom.js';
 import { draggedPaths, PATHS_MIME } from '../../ui/file-icons.js';
-import { readUtf8 } from '../../ui/document.js';
+import { readAnyText } from '../../ui/document.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { renderMarkdown } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
 import { createEditor } from './editor.js';
-import { detectEol, fileName, FONT_SIZES, tabTitles, untitledName, withEol, zoom } from './model.js';
+import { detectEol, fileName, FONT_SIZES, tabTitles, toEditor, toFile, untitledName, zoom } from './model.js';
 import './styles.css';
 
 const MAX_BYTES = 8_000_000;
@@ -26,7 +26,10 @@ export const commands = {
  * @property {string} untitled        name while there is no path
  * @property {import('./editor.js').Editor} editor
  * @property {string} saved           text at the last save/load ("\n" line ends)
+ * @property {string} raw             the file at the last save/load: its byte order mark and line ends
+ * @property {number} [modified]     the version of the file at the last save/load; none: any may be replaced
  * @property {import('./model.js').Eol} eol
+ * @property {import('./model.js').Eol} savedEol  line end at the last save/load
  * @property {boolean} readOnly
  * @property {'changed' | 'deleted' | null} conflict
  * @property {boolean} saving
@@ -120,13 +123,15 @@ export async function mount(container, ctx, args) {
   container.replaceChildren(root);
 
   // ─── Tabs ──────────────────────────────────────────────────────────────
-  const isDirty = (/** @type {Tab} */ tab) => tab.editor.text !== tab.saved || (!tab.path && tab.editor.text !== '');
+  const isDirty = (/** @type {Tab} */ tab) =>
+    tab.editor.text !== tab.saved || (tab.path ? tab.eol !== tab.savedEol : tab.editor.text !== '');
   const titles = () => tabTitles(tabs.map((x) => ({ id: x.id, path: x.path, untitled: x.untitled })));
 
   /**
-   * @param {{ path?: string | null, text?: string, saved?: string, eol?: import('./model.js').Eol, readOnly?: boolean, untitled?: string }} init
+   * @param {{ path?: string | null, text?: string, saved?: string, raw?: string, modified?: number, eol?: import('./model.js').Eol, savedEol?: import('./model.js').Eol, readOnly?: boolean, untitled?: string }} init
    */
-  function addTab({ path = null, text = '', saved: savedText = text, eol = 'LF', readOnly = false, untitled }) {
+  function addTab(init) {
+    const { path = null, text = '', saved: savedText = text, eol = 'LF', readOnly = false, untitled } = init;
     const name = path
       ? fileName(path)
       : (untitled ??
@@ -142,7 +147,10 @@ export async function mount(container, ctx, args) {
       path,
       untitled: path ? '' : name,
       saved: savedText,
+      raw: init.raw ?? '',
+      modified: init.modified,
       eol,
+      savedEol: init.savedEol ?? eol,
       readOnly,
       conflict: null,
       saving: false,
@@ -292,7 +300,11 @@ export async function mount(container, ctx, args) {
             h('button', { class: 'nx-btn', type: 'button', onclick: () => void reload(tab) }, t('notice.reload')),
             h(
               'button',
-              { class: 'nx-btn', type: 'button', onclick: () => ((tab.conflict = null), renderNotice(tab)) },
+              {
+                class: 'nx-btn',
+                type: 'button',
+                onclick: () => ((tab.conflict = null), (tab.modified = undefined), renderNotice(tab)),
+              },
               t('notice.keep'),
             ),
           ]
@@ -309,9 +321,18 @@ export async function mount(container, ctx, args) {
   }
 
   // ─── Files ─────────────────────────────────────────────────────────────
+  /** UTF-8 text with its byte order mark, null for anything else. @param {Blob} blob */
+  async function readWithMark(blob) {
+    try {
+      return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await blob.arrayBuffer());
+    } catch {
+      return null;
+    }
+  }
+
   /** Text that is not UTF-8 is shown, but read-only: saving it would destroy the file. @param {string} path */
   async function readRaw(path) {
-    const utf8 = await readUtf8(await fs.readFile(path, { as: 'blob' }));
+    const utf8 = await readWithMark(await fs.readFile(path, { as: 'blob' }));
     return { raw: utf8 ?? /** @type {string} */ (await fs.readText(path)), lossy: utf8 === null };
   }
 
@@ -333,14 +354,23 @@ export async function mount(container, ctx, args) {
         throw new Error(t('errors.binary', { name: node.name }));
       const { raw, lossy } = await readRaw(path);
       const eol = detectEol(raw);
-      const text = raw.replace(/\r\n?/g, '\n');
+      const text = toEditor(raw);
       // An empty untitled tab that was never touched is replaced by the opened file.
       const blank = tabs.length === 1 && !tabs[0]?.path && !tabs[0]?.editor.text ? tabs[0] : null;
-      addTab({ path, text, eol, readOnly: !!node.readOnly || lossy });
+      addTab({ path, text, raw, modified: node.modified, eol, readOnly: !!node.readOnly || lossy });
       if (blank) void closeTab(blank, { force: true });
     } catch (error) {
       ctx.notify({ title: t('errors.openTitle'), body: String(/** @type {Error} */ (error).message) });
     }
+  }
+
+  /** Text from the computer opens as a new, unsaved tab. @param {File} file */
+  async function openFile(file) {
+    if (file.size > MAX_BYTES) throw new Error(t('errors.tooLarge', { name: file.name }));
+    const raw = (await readWithMark(file)) ?? (await readAnyText(file));
+    const text = toEditor(raw);
+    if (text.includes('\0')) throw new Error(t('errors.binary', { name: file.name }));
+    addTab({ text, saved: '', raw, eol: detectEol(raw), untitled: file.name });
   }
 
   async function openDialog() {
@@ -355,7 +385,19 @@ export async function mount(container, ctx, args) {
   /** @param {Tab} tab @returns {Promise<boolean>} */
   async function save(tab) {
     if (!tab.path || tab.readOnly || tab.conflict === 'deleted') return saveAs(tab);
-    return writeTo(tab, tab.path);
+    if (tab.conflict === 'changed') {
+      const node = await fs.stat(tab.path); // the version that the user allows to replace
+      if (!(await askReplace(tab))) return false;
+      tab.modified = node?.modified;
+    }
+    const saved = await writeTo(tab, tab.path, tab.modified);
+    if (saved !== null) return saved;
+    // Not the version that this tab knows: renamed or tagged, or another window was faster.
+    const node = await fs.stat(tab.path);
+    if (node && (await readRaw(tab.path)).raw === tab.raw) tab.modified = node.modified;
+    else tab.conflict = node ? 'changed' : 'deleted';
+    renderNotice(tab);
+    return save(tab);
   }
 
   /** @param {Tab} tab @returns {Promise<boolean>} */
@@ -363,11 +405,11 @@ export async function mount(container, ctx, args) {
     const titlesMap = titles();
     const path = await /** @type {any} */ (ctx.dialog).saveFile({
       title: t('toolbar.saveAs'),
-      suggestedName: tab.path ? fileName(tab.path) : `${titlesMap.get(tab.id)}.txt`,
+      suggestedName: tab.path || /\.\w+$/.test(tab.untitled) ? titlesMap.get(tab.id) : `${titlesMap.get(tab.id)}.txt`,
       startIn: tab.path && !tab.readOnly ? tab.path.slice(0, tab.path.lastIndexOf('/')) : `${ctx.fs.home}/Documents`,
     });
     if (!path) return false;
-    const ok = await writeTo(tab, path);
+    const ok = !!(await writeTo(tab, path));
     if (ok && path !== tab.path) {
       tab.path = path;
       tab.untitled = '';
@@ -382,20 +424,31 @@ export async function mount(container, ctx, args) {
     return ok;
   }
 
-  /** @param {Tab} tab @param {string} path */
-  async function writeTo(tab, path) {
-    const text = tab.editor.text;
+  /**
+   * @param {Tab} tab @param {string} path @param {number} [ifModified]  the version that it may replace
+   * @returns {Promise<boolean | null>} null: the file has another version
+   */
+  async function writeTo(tab, path, ifModified) {
+    const { eol } = tab;
+    const { text } = tab.editor;
+    const raw = toFile(text, eol, tab.raw);
     tab.saving = true;
     try {
-      await fs.writeFile(path, withEol(text, tab.eol));
+      tab.modified = (await fs.writeFile(path, raw, { ifModified })).modified;
       tab.saved = text;
+      tab.raw = raw;
+      // In a file with mixed line ends another one may be the usual one now.
+      tab.savedEol = /[\r\n]/.test(raw) ? detectEol(raw) : eol;
+      if (tab.eol === eol) tab.eol = tab.savedEol;
       tab.conflict = null;
       keepDraft(tab); // text typed while the file was written stays a draft
       renderNotice(tab);
       renderTabs();
+      renderStatus();
       ctx.notify({ title: t('done.saved', { name: fileName(path) }), timeoutMs: 2000 });
       return true;
     } catch (error) {
+      if (/** @type {any} */ (error).code === 'ECHANGED') return null;
       ctx.notify({ title: t('errors.saveTitle'), body: String(/** @type {Error} */ (error).message) });
       return false;
     } finally {
@@ -406,14 +459,17 @@ export async function mount(container, ctx, args) {
   /** @param {Tab} tab */
   async function reload(tab) {
     if (!tab.path) return;
+    const node = await fs.stat(tab.path);
     const { raw, lossy } = await readRaw(tab.path);
     if (lossy) {
       tab.readOnly = true;
       tab.editor.setReadOnly(true);
     }
-    const text = raw.replace(/\r\n?/g, '\n');
+    const text = toEditor(raw);
     tab.saved = text;
-    tab.eol = detectEol(raw);
+    tab.raw = raw;
+    tab.modified = node?.modified;
+    tab.eol = tab.savedEol = detectEol(raw);
     tab.editor.setText(text);
     tab.conflict = null;
     renderNotice(tab);
@@ -426,19 +482,17 @@ export async function mount(container, ctx, args) {
     tab.unwatch?.();
     tab.unwatch = null;
     if (!tab.path) return;
-    const dir = tab.path.slice(0, tab.path.lastIndexOf('/')) || '/';
-    tab.unwatch = fs.watch(dir, (/** @type {any} */ change) => {
-      if (tab.saving) return;
-      if (change.type === 'moved' && change.oldPath === tab.path) {
-        tab.path = change.path;
-        watch(tab);
-        void tab.editor.setLanguage(fileName(change.path)).then(() => renderStatus());
+    const onChange = (/** @type {any} */ change) => {
+      const from = change.oldPath ?? change.path;
+      // A folder above the file announces only itself.
+      if (tab.saving || !tab.path || (tab.path !== from && !tab.path.startsWith(`${from}/`))) return;
+      if (change.type === 'moved') {
+        tab.path = change.path + tab.path.slice(from.length);
+        keepDraft(tab); // it holds the path
+        void tab.editor.setLanguage(fileName(tab.path)).then(() => renderStatus());
         renderTabs();
         ctx.window?.stateChanged();
-      } else if (
-        (change.type === 'trashed' || change.type === 'deleted') &&
-        (change.oldPath ?? change.path) === tab.path
-      ) {
+      } else if (change.type === 'trashed' || change.type === 'deleted') {
         tab.conflict = 'deleted';
         renderNotice(tab);
       } else if (change.type === 'modified' && change.path === tab.path) {
@@ -447,7 +501,8 @@ export async function mount(container, ctx, args) {
           renderNotice(tab);
         } else void reload(tab);
       }
-    });
+    };
+    tab.unwatch = fs.watch('/', onChange, { recursive: true });
   }
 
   // ─── Drafts: unsaved text survives a reload ────────────────────────────
@@ -494,6 +549,19 @@ export async function mount(container, ctx, args) {
     });
   }
 
+  /** Asks before a save replaces the version from somewhere else. @param {Tab} tab @returns {Promise<boolean>} */
+  function askReplace(tab) {
+    return openModal({
+      title: t('confirm.replaceTitle', { name: titles().get(tab.id) }),
+      body: t('confirm.replaceBody'),
+      actions: [
+        { label: t('confirm.cancel'), value: false },
+        { label: t('confirm.replace'), value: true, variant: 'danger' },
+      ],
+      dismissValue: false,
+    });
+  }
+
   // ─── Commands ──────────────────────────────────────────────────────────
   function toggleWrap() {
     state.wrap = !state.wrap;
@@ -518,8 +586,6 @@ export async function mount(container, ctx, args) {
     if (!active) return;
     const order = /** @type {const} */ (['LF', 'CRLF', 'CR']);
     active.eol = order[(order.indexOf(active.eol) + 1) % order.length] ?? 'LF';
-    // A different line ending is a change that needs saving.
-    active.saved = `${active.saved}\u0000`;
     renderTabs();
     renderStatus();
     keepDraft(active);
@@ -597,11 +663,7 @@ export async function mount(container, ctx, args) {
         return;
       }
       for (const file of dt.files)
-        void file
-          .text()
-          .then((text) =>
-            addTab({ text: text.replace(/\r\n?/g, '\n'), saved: '', eol: detectEol(text), untitled: file.name }),
-          );
+        void openFile(file).catch((error) => ctx.notify({ title: t('errors.openTitle'), body: error.message }));
     },
     { capture: true },
   );
@@ -621,7 +683,10 @@ export async function mount(container, ctx, args) {
   });
 
   // ─── Start: restore tabs and drafts, then open what we were launched with ─────
-  const { all, left } = await drafts.list();
+  const { all, left: found } = await drafts.list();
+  /** Those that no other window takes over. @type {any[]} */
+  const left = [];
+  for (const d of found) if (await drafts.take(d.id)) left.push(d);
   // Up to 1.1.1 all drafts were in one record.
   const old = /** @type {any} */ ((await ctx.storage.kv.get('drafts')) ?? {});
   /** @type {any[]} */
@@ -631,24 +696,28 @@ export async function mount(container, ctx, args) {
   // The tabs of all browser tabs share one saved session, so a draft may be missing there: open it too.
   for (const s of [...known, ...left.filter((d) => !known.some((x) => x.id === d.id))]) {
     const draft = all.find((d) => d.id === s.id) ?? old[s.id];
+    if (found.includes(draft) && !left.includes(draft)) continue; // another window took it over
     /** @type {Tab | undefined} */
     let tab;
     if (s.path) {
       const node = await fs.stat(s.path).catch(() => null);
       const disk = node?.type === 'file' ? await readRaw(s.path) : null;
       if (disk === null && !draft) continue;
-      const diskText = (disk?.raw ?? '').replace(/\r\n?/g, '\n');
+      const diskText = toEditor(disk?.raw ?? '');
       tab = addTab({
         path: s.path,
         text: draft?.text ?? diskText,
         saved: disk === null ? '\u0000' : (draft?.base ?? diskText),
-        eol: draft?.eol ?? s.eol ?? 'LF',
+        raw: disk?.raw,
+        modified: node?.modified,
+        eol: draft?.eol ?? detectEol(disk?.raw ?? ''),
+        savedEol: detectEol(disk?.raw ?? ''),
         readOnly: !!node?.readOnly || !!disk?.lossy,
       });
       if (disk === null) tab.conflict = 'deleted';
       else if (tab.saved !== diskText) tab.conflict = 'changed';
       renderNotice(tab);
-    } else if (draft) tab = addTab({ text: draft.text, saved: '', untitled: s.untitled, eol: draft.eol });
+    } else tab = addTab({ text: draft?.text ?? '', saved: '', untitled: s.untitled, eol: (draft ?? s).eol });
     if (s.id === saved?.active) again = tab;
   }
   drafts.flush();
@@ -656,10 +725,10 @@ export async function mount(container, ctx, args) {
   if (saved) void ctx.storage.kv.delete('drafts');
   if (again) select(again);
   const launchPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
-  if (launchPath) await openPath(launchPath);
-  if (args.intent?.action === 'share' && !args.restoredState) onIntent(args.intent); // not again after a reload
+  if (launchPath && !saved) await openPath(launchPath); // after a reload it is one of the saved tabs
+  if (args.intent?.action === 'share' && args.restoredState === undefined) onIntent(args.intent); // not again after a reload
   if (!tabs.length) {
-    if (args.newFile || !saved) newTab();
+    if (!saved) newTab();
     else showEmpty();
   }
 

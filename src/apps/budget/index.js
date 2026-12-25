@@ -6,6 +6,7 @@ import { button, h, icon, released, replace, replaceLong } from '../../ui/dom.js
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { notStored } from '../../ui/import.js';
 import { openModal } from '../../ui/overlay.js';
+import { createRecordForms } from '../../ui/record-form.js';
 import {
   computeAccountBalances,
   computeBudgetProgress,
@@ -23,6 +24,13 @@ import './styles.css';
 /** @typedef {import('./model.js').CategoryBudget} CategoryBudget */
 
 /**
+ * An expense without a category is stored with one of two fixed names; the user sees them in their language.
+ * @param {{ i18n: { t: (key: string) => string } }} ctx @param {string} name
+ */
+const categoryName = (ctx, name) =>
+  name === 'Uncategorized' ? ctx.i18n.t('uncategorized') : name === 'Other' ? ctx.i18n.t('categoryOther') : name;
+
+/**
  * Terminal command handler: `budget [balance | summary | add <amount> <category>]`.
  * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, io: import('../../kernel/types').TerminalIo) => Promise<number>>}
  */
@@ -38,10 +46,12 @@ export const terminal = {
 
     if (sub === 'balance') {
       const { balances, netWorth } = computeAccountBalances(accounts, transactions);
-      io.out(`--- Financial Overview ---\n`);
-      io.out(`Net Worth: ${formatCurrency(netWorth)}\n\n`);
+      io.out(`${ctx.i18n.t('cli.overview')}\n`);
+      io.out(`${ctx.i18n.t('cli.netWorth', { amount: formatCurrency(netWorth) })}\n\n`);
       for (const a of accounts) {
-        io.out(`• ${a.name} (${a.type}): ${formatCurrency(balances[a.id] || 0, a.currency)}\n`);
+        io.out(
+          `• ${a.name} (${ctx.i18n.t(`type${a.type[0].toUpperCase()}${a.type.slice(1)}`)}): ${formatCurrency(balances[a.id] || 0, a.currency)}\n`,
+        );
       }
       return 0;
     }
@@ -49,13 +59,13 @@ export const terminal = {
     if (sub === 'summary') {
       const curMonth = formatLocalDate().slice(0, 7);
       const { totalIncome, totalExpenses, netBalance, byCategory } = computeMonthlySpending(transactions, curMonth);
-      io.out(`--- Summary for ${curMonth} ---\n`);
-      io.out(`Income:   +${formatCurrency(totalIncome)}\n`);
-      io.out(`Expenses: -${formatCurrency(totalExpenses)}\n`);
-      io.out(`Balance:   ${formatCurrency(netBalance)}\n\n`);
-      io.out(`By Category:\n`);
+      io.out(`${ctx.i18n.t('cli.summary', { month: curMonth })}\n`);
+      io.out(`${ctx.i18n.t('cli.income', { amount: formatCurrency(totalIncome) })}\n`);
+      io.out(`${ctx.i18n.t('cli.expenses', { amount: formatCurrency(totalExpenses) })}\n`);
+      io.out(`${ctx.i18n.t('cli.balance', { amount: formatCurrency(netBalance) })}\n\n`);
+      io.out(`${ctx.i18n.t('cli.byCategory')}\n`);
       for (const [cat, spent] of Object.entries(byCategory)) {
-        io.out(`  - ${cat}: ${formatCurrency(spent)}\n`);
+        io.out(`  - ${categoryName(ctx, cat)}: ${formatCurrency(spent)}\n`);
       }
       return 0;
     }
@@ -69,7 +79,7 @@ export const terminal = {
       }
       const primaryAcc = accounts[0];
       if (!primaryAcc) {
-        io.err('No account created yet. Open Budget app to create an account first.\n');
+        io.err(`${ctx.i18n.t('cli.noAccount')}\n`);
         return 1;
       }
       const today = formatLocalDate();
@@ -82,7 +92,8 @@ export const terminal = {
         date: today,
         createdAt: Date.now(),
       });
-      io.out(`Recorded expense of ${formatCurrency(amount)} in ${category}.\n`);
+      const spent = { amount: formatCurrency(amount), category: categoryName(ctx, category) };
+      io.out(`${ctx.i18n.t('cli.added', spent)}\n`);
       return 0;
     }
 
@@ -128,6 +139,23 @@ export async function mount(root, ctx, args = {}) {
   const budgetsCol = /** @type {import('../../kernel/types').Collection<CategoryBudget>} */ (
     ctx.storage.collection('budgets')
   );
+
+  const forms = createRecordForms(ctx, {
+    account: { col: accountsCol, open: showAccountModal },
+    transaction: {
+      col: transCol,
+      // Without an account the form cannot open: the draft is dropped like a stored one.
+      stored: async ({ id }) => (await transCol.get(id)) || !(await accountsCol.count()),
+      open: async (_record, draft) => showTransactionModal(await accountsCol.all(), draft),
+    },
+    budget: {
+      col: budgetsCol,
+      open: showBudgetModal,
+      stored: async ({ values: [category, limit] }) =>
+        (await budgetsCol.get(String(category).trim()))?.monthlyLimit === Number(limit),
+    },
+    split: { open: (_record, draft) => showSplitModal(draft) },
+  });
 
   /** @type {string | null} */
   let selectedAccountId = null; // null = all
@@ -229,7 +257,7 @@ export async function mount(root, ctx, args = {}) {
             { style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
             h('span', { style: { fontWeight: '500' }, text: acc.name }),
             h('span', {
-              style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+              style: { fontSize: '11px', color: 'var(--text-3)' },
               text: typeName(acc.type),
             }),
           ),
@@ -268,7 +296,7 @@ export async function mount(root, ctx, args = {}) {
             fontSize: '12px',
             fontWeight: '600',
             textTransform: 'uppercase',
-            color: 'var(--nx-text-muted, #7d8590)',
+            color: 'var(--text-3)',
           },
           text: ctx.i18n.t('accounts'),
         }),
@@ -292,7 +320,7 @@ export async function mount(root, ctx, args = {}) {
         style: {
           display: 'flex',
           gap: '8px',
-          borderBottom: '1px solid var(--nx-border, #2d3342)',
+          borderBottom: '1px solid var(--border)',
           paddingBottom: '8px',
         },
       },
@@ -355,7 +383,7 @@ export async function mount(root, ctx, args = {}) {
       host.appendChild(
         h(
           'div',
-          { style: { textAlign: 'center', padding: '40px', color: 'var(--nx-text-muted, #7d8590)' } },
+          { style: { textAlign: 'center', padding: '40px', color: 'var(--text-3)' } },
           h('p', { text: ctx.i18n.t('noTransactionsYet') }),
         ),
       );
@@ -373,7 +401,7 @@ export async function mount(root, ctx, args = {}) {
         'tr',
         {},
         h('td', { text: t.date }),
-        h('td', { text: t.category }),
+        h('td', { text: categoryName(ctx, t.category) }),
         h('td', { text: t.note || acc?.name || '' }),
         h('td', { class: amountClass, text: `${sign}${formatCurrency(t.amount)}` }),
         h(
@@ -440,11 +468,7 @@ export async function mount(root, ctx, args = {}) {
 
     if (budgetProgress.length === 0) {
       host.appendChild(
-        h(
-          'div',
-          { style: { padding: '30px', textAlign: 'center', color: 'var(--nx-text-muted, #7d8590)' } },
-          ctx.i18n.t('newBudget'),
-        ),
+        h('div', { style: { padding: '30px', textAlign: 'center', color: 'var(--text-3)' } }, ctx.i18n.t('newBudget')),
       );
       return;
     }
@@ -464,7 +488,7 @@ export async function mount(root, ctx, args = {}) {
               style: {
                 fontSize: '12px',
                 fontWeight: '600',
-                color: bp.isOver ? '#f87171' : 'var(--nx-text-primary, #e6edf3)',
+                color: bp.isOver ? '#f87171' : 'var(--text-1)',
               },
             },
             `${bp.percent}%`,
@@ -492,7 +516,7 @@ export async function mount(root, ctx, args = {}) {
               display: 'flex',
               justifyContent: 'space-between',
               fontSize: '11px',
-              color: 'var(--nx-text-muted, #7d8590)',
+              color: 'var(--text-3)',
             },
           },
           h('span', {
@@ -518,7 +542,7 @@ export async function mount(root, ctx, args = {}) {
           gridTemplateColumns: 'repeat(3, 1fr)',
           gap: '12px',
           padding: '14px',
-          background: 'var(--nx-bg-surface, #1a1d26)',
+          background: 'var(--surface-1)',
           borderRadius: '8px',
         },
       },
@@ -526,7 +550,7 @@ export async function mount(root, ctx, args = {}) {
         'div',
         {},
         h('div', {
-          style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+          style: { fontSize: '11px', color: 'var(--text-3)' },
           text: ctx.i18n.t('typeIncome'),
         }),
         h('div', {
@@ -538,7 +562,7 @@ export async function mount(root, ctx, args = {}) {
         'div',
         {},
         h('div', {
-          style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+          style: { fontSize: '11px', color: 'var(--text-3)' },
           text: ctx.i18n.t('typeExpense'),
         }),
         h('div', {
@@ -549,7 +573,7 @@ export async function mount(root, ctx, args = {}) {
       h(
         'div',
         {},
-        h('div', { style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' }, text: ctx.i18n.t('balance') }),
+        h('div', { style: { fontSize: '11px', color: 'var(--text-3)' }, text: ctx.i18n.t('balance') }),
         h('div', {
           style: { fontSize: '18px', fontWeight: '700', color: netBalance >= 0 ? '#4ade80' : '#f87171' },
           text: formatCurrency(netBalance),
@@ -565,7 +589,7 @@ export async function mount(root, ctx, args = {}) {
         h(
           'div',
           { style: { display: 'flex', justifyContent: 'space-between', fontSize: '12px' } },
-          h('span', { text: cat }),
+          h('span', { text: categoryName(ctx, cat) }),
           h('span', { style: { fontWeight: '600' }, text: `${formatCurrency(amount)} (${pct}%)` }),
         ),
         h(
@@ -574,7 +598,7 @@ export async function mount(root, ctx, args = {}) {
             style: {
               width: '100%',
               height: '6px',
-              background: 'var(--nx-bg-subtle, #212631)',
+              background: 'var(--surface-2)',
               borderRadius: '3px',
               overflow: 'hidden',
             },
@@ -592,7 +616,7 @@ export async function mount(root, ctx, args = {}) {
           flexDirection: 'column',
           gap: '12px',
           padding: '14px',
-          background: 'var(--nx-bg-surface, #1a1d26)',
+          background: 'var(--surface-1)',
           borderRadius: '8px',
         },
       },
@@ -607,8 +631,9 @@ export async function mount(root, ctx, args = {}) {
   /**
    * Modal for creating/editing an Account.
    * @param {Account} [account]
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  function showAccountModal(account) {
+  function showAccountModal(account, draft) {
     let name = account?.name ?? '';
     let type = account?.type ?? 'bank';
     let balance = account?.initialBalance ?? 0;
@@ -643,12 +668,14 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '300px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('accountName'), nameIn),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('accountType'), typeSel),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('initialBalance'), balIn),
     );
 
+    const read = () => ({ name: name.trim(), type, initialBalance: balance });
+    const edit = forms.track('account', { form, record: account, read, draft });
     void openModal({
       title: ctx.i18n.t(account ? 'editAccount' : 'newAccount'),
       body: form,
@@ -661,19 +688,11 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (!name.trim()) return false;
-            await accountsCol.put({
-              id: crypto.randomUUID(),
-              currency: 'EUR',
-              ...account,
-              name: name.trim(),
-              type,
-              initialBalance: balance,
-            });
-            return true;
+            return Boolean(await edit.save({ currency: 'EUR' }));
           },
         },
       ],
-    });
+    }).then(edit.done);
   }
 
   /** @param {string} label @param {() => Promise<boolean>} accept */
@@ -704,8 +723,9 @@ export async function mount(root, ctx, args = {}) {
   /**
    * Modal for creating a Transaction.
    * @param {Account[]} accounts
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  function showTransactionModal(accounts) {
+  function showTransactionModal(accounts, draft) {
     if (accounts.length === 0) {
       void ctx.dialog.alert(ctx.i18n.t('noAccountsYet'));
       return;
@@ -759,7 +779,7 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '320px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('accountType'), typeSel),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('selectAccount'), accSel),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('amount'), amtIn),
@@ -768,6 +788,15 @@ export async function mount(root, ctx, args = {}) {
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('note'), noteIn),
     );
 
+    const read = () => ({
+      accountId: accId,
+      type,
+      amount,
+      category: category.trim() || ctx.i18n.t('categoryOther'),
+      date,
+      note: note.trim() || undefined,
+    });
+    const edit = forms.track('transaction', { form, read, draft });
     void openModal({
       title: ctx.i18n.t('newTransaction'),
       body: form,
@@ -779,28 +808,19 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (amount <= 0 || !date) return false;
-            await transCol.put({
-              id: crypto.randomUUID(),
-              accountId: accId,
-              type: /** @type {any} */ (type),
-              amount,
-              category: category.trim() || ctx.i18n.t('categoryOther'),
-              date,
-              note: note.trim() || undefined,
-              createdAt: Date.now(),
-            });
-            return true;
+            return Boolean(await edit.save({ createdAt: Date.now() }));
           },
         },
       ],
-    });
+    }).then(edit.done);
   }
 
   /**
    * Modal to set or edit a Category Budget.
    * @param {{ category: string, limit: number }} [budget]
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  function showBudgetModal(budget) {
+  function showBudgetModal(budget, draft) {
     let cat = budget?.category ?? '';
     let limit = budget?.limit ?? 100;
 
@@ -821,11 +841,13 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '280px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('category'), catIn),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('monthlyLimit'), limIn),
     );
 
+    const record = budget && { ...budget, id: budget.category };
+    const edit = forms.track('budget', { form, record, read: () => ({ monthlyLimit: limit }), draft });
     void openModal({
       title: ctx.i18n.t(budget ? 'editBudget' : 'newBudget'),
       body: form,
@@ -846,32 +868,35 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (!cat.trim() || !(limit >= 0)) return false;
-            const renamed = budget && budget.category !== cat.trim();
-            if (renamed && (await budgetsCol.get(cat.trim()))) return false; // that category has its own budget
-            await budgetsCol.put({
-              id: cat.trim(),
-              category: cat.trim(),
-              monthlyLimit: limit,
-            });
-            if (renamed) await budgetsCol.delete(budget.category);
+            const name = { id: cat.trim(), category: cat.trim() };
+            if (!budget) return Boolean(await budgetsCol.put({ ...name, monthlyLimit: limit }));
+            const renamed = budget.category !== name.id;
+            if (renamed && (await budgetsCol.get(name.id))) return false; // that category has its own budget
+            const saved = await edit.save();
+            if (!saved) return false;
+            if (renamed) {
+              await budgetsCol.put({ ...saved, ...name });
+              await budgetsCol.delete(budget.category);
+            }
             return true;
           },
         },
       ],
-    });
+    }).then(edit.done);
   }
 
   /**
    * Expense Split Calculator Modal ("Who owes whom").
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  function showSplitModal() {
+  function showSplitModal(draft) {
     /** @type {Record<string, string>} What each person paid, as typed. */
     const paid = { Alice: '60' };
 
     const partIn = h('input', { type: 'text', class: 'nx-input', value: 'Alice, Bob, Carol' });
     const paidBox = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px' } });
     const resultBox = h('div', {
-      style: { padding: '10px', background: 'var(--nx-bg-surface, #1a1d26)', borderRadius: '6px', fontSize: '13px' },
+      style: { padding: '10px', background: 'var(--surface-1)', borderRadius: '6px', fontSize: '13px' },
     });
 
     const participants = () => [...new Set(partIn.value.split(',').map((p) => p.trim()))].filter(Boolean);
@@ -920,17 +945,19 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '12px', minWidth: '340px' } },
-      h('p', { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' }, text: ctx.i18n.t('splitDesc') }),
+      { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
+      h('p', { style: { fontSize: '12px', color: 'var(--text-3)' }, text: ctx.i18n.t('splitDesc') }),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('participants'), partIn),
       paidBox,
       h('label', { style: { fontSize: '12px', fontWeight: '600' } }, ctx.i18n.t('settlements'), resultBox),
     );
 
+    const edit = forms.track('split', { form, draft });
     void openModal({
       title: ctx.i18n.t('splitExpenses'),
       body: form,
-    });
+      actions: [{ label: ctx.i18n.t('close'), value: undefined }],
+    }).then(edit.done);
   }
 
   /**
@@ -982,7 +1009,7 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '340px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('selectAccount'), accSel),
       h('label', { style: { fontSize: '12px' } }, ctx.i18n.t('pasteCsv'), ta),
       h(
@@ -1036,6 +1063,8 @@ export async function mount(root, ctx, args = {}) {
     if (action === 'split') showSplitModal();
     else if (action === 'newTransaction') showTransactionModal(await accountsCol.all());
   }
-  if (args.intent && !args.restoredState) void onIntent(args.intent); // not again after a reload
-  return { onIntent, saveState: () => ({}) };
+  // Not again after a reload.
+  if (args.intent && args.restoredState === undefined) void onIntent(args.intent);
+  else void forms.restore();
+  return { onIntent, saveState: () => ({}), unmount: forms.close };
 }

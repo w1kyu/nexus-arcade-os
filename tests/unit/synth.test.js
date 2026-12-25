@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
-import { midiToFreq } from '../../src/apps/synth/engine.js';
+import { describe, expect, it, vi } from 'vitest';
+import { midiToFreq, SynthEngine } from '../../src/apps/synth/engine.js';
 import { SYNTH_PRESETS } from '../../src/apps/synth/presets.js';
 import { Arpeggiator } from '../../src/apps/synth/arpeggiator.js';
 
@@ -76,5 +76,49 @@ describe('Synthesizer Engine, Presets & Arpeggiator', () => {
     expect(arp.lastPlayedNote).toBe(60);
 
     arp.stop();
+  });
+
+  it('sends each oscillator through its gain, and stops the noise source too', () => {
+    vi.useFakeTimers();
+    const node = (kind) => ({
+      kind,
+      gain: param(),
+      frequency: param(),
+      Q: param(),
+      detune: param(),
+      delayTime: param(),
+      out: [],
+      connect(to) {
+        this.out.push(to);
+      },
+      start: vi.fn(),
+      stop: vi.fn(),
+    });
+    const param = () => ({
+      value: 0,
+      setValueAtTime() {},
+      linearRampToValueAtTime() {},
+      exponentialRampToValueAtTime() {},
+      cancelScheduledValues() {},
+    });
+    const ctx = { sampleRate: 10, currentTime: 0, createBuffer: () => ({ getChannelData: () => [] }) };
+    for (const kind of 'Gain BiquadFilter Oscillator BufferSource WaveShaper Delay Convolver Analyser'.split(' ')) {
+      ctx[`create${kind}`] = () => node(kind);
+    }
+    const engine = new SynthEngine(/** @type {any} */ (ctx), /** @type {any} */ (node('out')));
+    engine.patch.osc1.gain = 0;
+    engine.patch.osc2 = { ...engine.patch.osc2, type: 'noise', gain: 0.3 };
+    engine.noteOn(60);
+    const { osc1, osc2, filter } = /** @type {any} */ (engine.voices.get(60));
+    expect([osc1, osc2].map((osc) => osc.out.map((n) => [n.kind, n.gain.value]))).toEqual([
+      [['Gain', 0]],
+      [['Gain', 0.3]],
+    ]);
+    expect(osc1.out[0].out).toEqual([filter]);
+    engine.noteOff(60);
+    vi.runAllTimers();
+    expect(osc1.stop).toHaveBeenCalled();
+    expect(osc2.stop).toHaveBeenCalled();
+    vi.useRealTimers();
   });
 });

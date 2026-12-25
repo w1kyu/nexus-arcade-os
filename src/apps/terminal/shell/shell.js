@@ -5,7 +5,7 @@
 // command and hand it to the next.
 import { baseName, parentOf, resolvePath } from '../../../ui/paths.js';
 import { expandWord, expandWords } from './expand.js';
-import { parse, ParseError } from './parse.js';
+import { KeyedError, parse, ParseError } from './parse.js';
 
 /**
  * @typedef {object} Fs  the part of ctx.fs the shell needs (commands may use more)
@@ -123,8 +123,8 @@ export class Shell {
     if (!node) throw new ShellError(`cd: ${this.t('err.noEntry', { path })}`);
     if (node.type !== 'folder') throw new ShellError(`cd: ${this.t('err.notFolder', { path })}`);
     this.env.OLDPWD = this.cwd;
-    this.cwd = target;
-    this.env.PWD = target;
+    this.cwd = node.path;
+    this.env.PWD = node.path;
   }
 
   /** @param {string} name */
@@ -145,7 +145,7 @@ export class Shell {
       script = parse(line);
     } catch (error) {
       if (!(error instanceof ParseError)) throw error;
-      err(`nsh: ${this.t('err.syntax', { reason: error.message })}\n`);
+      err(`nsh: ${this.t('err.syntax', { reason: this.t(`err.${error.key}`, error.vars) })}\n`);
       return (this.status = 2);
     }
     for (const chain of script) {
@@ -305,7 +305,10 @@ export class Shell {
       return 127;
     } catch (error) {
       if (io.signal.aborted) return 130;
-      const message = /** @type {Error} */ (error)?.message ?? String(error);
+      const message =
+        error instanceof KeyedError && error.key
+          ? this.t(`err.${error.key}`, error.vars)
+          : /** @type {Error} */ (error?.message ?? String(error));
       io.err(error instanceof ShellError ? `${message}\n` : `${name}: ${message}\n`);
       return 1;
     }

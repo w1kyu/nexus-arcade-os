@@ -9,5 +9,8 @@
   },
   "hud": {
     "wave": "WAVE {wave}"
+  },
+  "terminal": {
+    "launching": "Launching Void Drifter..."
   }
 }

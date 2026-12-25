@@ -120,9 +120,13 @@ export function mount(container, ctx, shell) {
   render();
   // Roll over at midnight.
   ctx.timers.setInterval(() => {
-    if (new Date().toDateString() !== today) {
-      today = new Date().toDateString();
-      render();
-    }
+    const now = new Date();
+    if (now.toDateString() === today) return;
+    const before = new Date(today);
+    // The current month stays the current month; one that the user opened stays open.
+    if (shown.getMonth() === before.getMonth() && shown.getFullYear() === before.getFullYear())
+      shown = new Date(now.getFullYear(), now.getMonth(), 1);
+    today = now.toDateString();
+    render();
   }, 60_000);
 }

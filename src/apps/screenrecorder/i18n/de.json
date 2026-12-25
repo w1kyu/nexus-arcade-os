@@ -3,7 +3,25 @@
     "title": "Bildschirmaufnahme",
     "description": "Bildschirm, Tab oder Fenster aufnehmen, mit oder ohne Mikrofon"
   },
+  "errors": {
+    "noMic": "Die Aufnahme hat keinen Ton vom Mikrofon, weil das Mikrofon nicht benutzt werden kann.",
+    "failed": "Die Aufnahme konnte nicht starten. Erlaube dem Browser die Bildschirmaufnahme in den Einstellungen deines Computers."
+  },
   "dialog": {
     "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+  },
+  "recorder": {
+    "ready": "Bereit: Bildschirm, Fenster oder Browser-Tab aufnehmen",
+    "mic": "Mit Mikrofon",
+    "start": "Aufnahme starten",
+    "stop": "Aufnahme beenden",
+    "pause": "Pause",
+    "resume": "Fortsetzen"
+  },
+  "messages": {
+    "unsupported": "Nicht unterstützt",
+    "unsupportedText": "Dein Browser kann den Bildschirm nicht aufnehmen (getDisplayMedia fehlt).",
+    "saved": "Bildschirmaufnahme gespeichert",
+    "savedTo": "{name} liegt jetzt in /Videos"
   }
 }

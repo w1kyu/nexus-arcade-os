@@ -17,7 +17,7 @@ beforeEach(async () => {
   ({ system } = await bootAllApps({ onMount: (m, result, args) => (contexts.set(m.id, args[1]), result) }));
   await system.lifecycle.launch('nexus.terminal');
   os = contexts.get('nexus.terminal');
-}, 20000);
+});
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 200));
   vi.unstubAllGlobals();
@@ -40,6 +40,21 @@ async function records(app, collection) {
 const inDays = (/** @type {number} */ n) => formatLocalDate(addDays(new Date(), n));
 const jobs = (/** @type {string} */ app) => system.scheduler.list(app);
 
+it('an app command knows that it writes to the screen', async () => {
+  await os.fs.writeFile(`${os.fs.home}/a.txt`, 'old');
+  await os.fs.writeFile(`${os.fs.home}/b.txt`, 'new');
+  const type = (/** @type {string} */ line) => {
+    const field = /** @type {any} */ (document.querySelector('.nx-term-field'));
+    field.value = line;
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  };
+  const parts = () => [...document.querySelectorAll('.nx-term-output span')].map((el) => el.textContent);
+  type('diff ~/a.txt ~/b.txt');
+  await vi.waitFor(() => expect(parts()).toEqual(expect.arrayContaining(['-old', '+new'])));
+  type('diff ~/a.txt ~/b.txt > ~/c.txt');
+  await vi.waitFor(async () => expect(await os.fs.readText(`${os.fs.home}/c.txt`)).toBe('-old\n+new\n'));
+});
+
 describe('cal-events', () => {
   it('sets the reminder of a new event', async () => {
     const day = inDays(3);
@@ -56,13 +71,12 @@ describe('tasks', () => {
   const idOf = (out) => /** @type {RegExpMatchArray} */ (out.match(/\((\w{6})\)/))[1];
 
   it('done makes the next recurring task and moves the reminder', async () => {
-    const day = inDays(2);
+    const [day, next] = [inDays(2), inDays(9)]; // before the first command: midnight can come in between
     const added = await run('nexus.tasks', 'tasks', 'add', 'Water plants', day, '10:00', 'every week');
     expect(await jobs('nexus.tasks')).toMatchObject([
       { title: 'Water plants', nextAt: new Date(`${day}T10:00`).getTime() },
     ]);
     expect((await run('nexus.tasks', 'tasks', 'done', idOf(added.out))).status).toBe(0);
-    const next = inDays(9);
     expect((await mine('Water plants')).sort((a, b) => a.dueDate.localeCompare(b.dueDate))).toMatchObject([
       { dueDate: day, completed: true, status: 'done' },
       { dueDate: next, completed: false, status: 'todo' },
@@ -83,6 +97,23 @@ describe('tasks', () => {
     expect((await run('nexus.tasks', 'tasks', 'done', 'aa-1')).status).toBe(0);
     expect((await run('nexus.tasks', 'tasks', 'done', 'aa-1')).status).toBe(1); // it is done already
     expect(await open()).toBe(before - 1);
+  });
+
+  it('done and tracked time keep what a window saves meanwhile', async () => {
+    const tasks = await records('nexus.tasks', 'tasks');
+    const example = { ...(await tasks.all())[0], recurrence: null, dueDate: inDays(2), dueTime: '10:00' };
+    await tasks.put({ ...example, id: 'task-1', title: 'Old', reminderMinutesBefore: 0, schedulerJobId: 'none' });
+    // Not "aa": the example tasks have random hex ids, and `done` takes the start of an id.
+    const { cancel } = system.scheduler;
+    vi.spyOn(system.scheduler, 'cancel').mockImplementation(async (/** @type {any[]} */ ...args) => {
+      await tasks.update('task-1', { title: 'New' });
+      return cancel(...args);
+    });
+    const track = () => system.commands.execute('tasks.track', { taskId: 'task-1', minutes: 5 });
+    await Promise.all([track(), track()]);
+    expect(await tasks.get('task-1')).toMatchObject({ trackedMinutes: (example.trackedMinutes ?? 0) + 10 });
+    expect((await run('nexus.tasks', 'tasks', 'done', 'task-1')).status).toBe(0);
+    expect(await tasks.get('task-1')).toMatchObject({ title: 'New', completed: true });
   });
 
   it('add uses the @project, and says so when there is none with this name', async () => {
@@ -129,7 +160,8 @@ it('a finished task that is dropped on Done again keeps its completion time', as
 });
 
 it('the Tasks widget makes the next recurring task and keeps the snapshot readable for other apps', async () => {
-  const added = await run('nexus.tasks', 'tasks', 'add', 'Backup', inDays(0), 'every day');
+  const [today, tomorrow] = [inDays(0), inDays(1)]; // before the first command: midnight can come in between
+  const added = await run('nexus.tasks', 'tasks', 'add', 'Backup', today, 'every day');
   expect(added.status).toBe(0);
   const { mount } = await import('../../src/apps/tasks/widget.js');
   const box = document.createElement('div');
@@ -145,13 +177,26 @@ it('the Tasks widget makes the next recurring task and keeps the snapshot readab
   await vi.waitFor(async () => {
     const all = (await (await records('nexus.tasks', 'tasks')).all()).filter((x) => x.title === 'Backup');
     expect(all.map((x) => [x.dueDate, x.completed]).sort()).toEqual([
-      [inDays(0), true],
-      [inDays(1), false],
+      [today, true],
+      [tomorrow, false],
     ]);
   });
   await new Promise((r) => setTimeout(r, 200));
   const snapshot = JSON.parse(await os.fs.readText(`${system.vfs.home}/.config/tasks-snapshot.json`));
   expect(snapshot.tasks.filter((x) => x.title === 'Backup' && !x.completed)).toHaveLength(1);
+});
+
+it('a full name wins over a longer one that comes first', async () => {
+  const habits = await records('nexus.habits', 'habits');
+  const credentials = await records('nexus.vault', 'credentials');
+  for (const [id, name] of Object.entries({ 1: 'Zz work', 2: 'Zz' })) {
+    await habits.put({ id, name, targetValue: 1, frequency: 'daily', createdAt: 1 });
+    await credentials.put({ id, title: name, totpSecret: 'JBSWY3DPEHPK3PXP' });
+  }
+  expect((await run('nexus.habits', 'habit', 'done', 'zz')).status).toBe(0);
+  const logs = await (await records('nexus.habits', 'logs')).all();
+  expect(logs.filter((l) => ['1', '2'].includes(l.habitId)).map((l) => l.habitId)).toEqual(['2']);
+  expect((await run('nexus.vault', 'vault', 'totp', 'zz')).out).not.toContain('work');
 });
 
 it('a word that a command does not know is an error, not a list with success', async () => {

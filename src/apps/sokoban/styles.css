@@ -116,7 +116,7 @@
   cursor: pointer;
 }
 
-.nx-sk-tool.active {
+.nx-sk-tool[aria-pressed='true'] {
   background: var(--accent);
   color: var(--accent-contrast);
   font-weight: 700;

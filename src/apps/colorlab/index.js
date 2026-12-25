@@ -1,4 +1,5 @@
 // @ts-check
+import { checkDocument } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import {
   apcaContrast,
@@ -17,10 +18,20 @@ import {
 import './styles.css';
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
-export async function mount(container, ctx) {
+export async function mount(container, ctx, args = {}) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
   /** @type {[number, number, number]} */
-  let currentRgb = [66, 133, 244]; // Google Blue default
+  let currentRgb = args.restoredState?.rgb ?? [66, 133, 244]; // Google Blue default
+
+  async function copy(/** @type {string} */ text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      ctx.notify({ title: t('converter.copied'), level: 'info' });
+    } catch (error) {
+      ctx.log.warn('Could not copy', error);
+      ctx.notify({ title: t('converter.copyFailed'), level: 'error' });
+    }
+  }
 
   const root = h('div', { class: 'nx-colorlab-app' });
 
@@ -171,10 +182,13 @@ export async function mount(container, ctx) {
     const inp = h('input', { class: 'nx-colorlab-format', spellcheck: 'false', 'aria-label': f, readonly });
     formatInputs[f] = inp;
 
-    const copyBtn = h('button', { class: 'nx-btn is-sm is-ghost', title: 'Copy' }, icon('copy', { size: 14 }));
+    const copyBtn = h(
+      'button',
+      { class: 'nx-btn is-sm is-ghost', title: t('converter.copy') },
+      icon('copy', { size: 14 }),
+    );
     copyBtn.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(inp.value);
-      ctx.notify({ title: t('converter.copied'), level: 'info' });
+      await copy(inp.value);
     });
 
     inp.addEventListener('change', () => {
@@ -191,6 +205,7 @@ export async function mount(container, ctx) {
   convPane.append(convGrid);
 
   function updateColorUI() {
+    ctx.window?.stateChanged();
     const [r, g, b] = currentRgb;
     const hex = rgbToHex(r, g, b);
     const [hVal, sVal, lVal] = rgbToHsl(r, g, b);
@@ -259,12 +274,12 @@ export async function mount(container, ctx) {
   const harmonySelect = h(
     'select',
     { class: 'nx-select' },
-    h('option', { value: 'complementary' }, 'Complementary'),
-    h('option', { value: 'analogous' }, 'Analogous'),
-    h('option', { value: 'triadic' }, 'Triadic'),
-    h('option', { value: 'tetradic' }, 'Tetradic'),
-    h('option', { value: 'monochromatic' }, 'Monochromatic'),
-    h('option', { value: 'shades' }, 'Shades & Tints'),
+    h('option', { value: 'complementary' }, t('palette.complementary')),
+    h('option', { value: 'analogous' }, t('palette.analogous')),
+    h('option', { value: 'triadic' }, t('palette.triadic')),
+    h('option', { value: 'tetradic' }, t('palette.tetradic')),
+    h('option', { value: 'monochromatic' }, t('palette.monochromatic')),
+    h('option', { value: 'shades' }, t('palette.shades')),
   );
 
   const generateBtn = h('button', { class: 'nx-btn is-primary' }, icon('refresh', { size: 14 }), t('palette.generate'));
@@ -276,6 +291,12 @@ export async function mount(container, ctx) {
     { class: 'nx-btn is-sm is-ghost' },
     icon('download', { size: 14 }),
     t('palette.saveVfs'),
+  );
+  const openVfsBtn = h(
+    'button',
+    { class: 'nx-btn is-sm is-ghost' },
+    icon('folder', { size: 14 }),
+    t('palette.openVfs'),
   );
   const createThemeBtn = h(
     'button',
@@ -292,6 +313,7 @@ export async function mount(container, ctx) {
     exportJsonBtn,
     exportScssBtn,
     saveVfsBtn,
+    openVfsBtn,
     createThemeBtn,
   );
 
@@ -300,7 +322,7 @@ export async function mount(container, ctx) {
   palPane.append(palCard);
 
   /** @type {{ hex: string, locked: boolean }[]} */
-  let currentPalette = [
+  let currentPalette = args.restoredState?.palette ?? [
     { hex: '#4285f4', locked: false },
     { hex: '#ea4335', locked: false },
     { hex: '#fbbc05', locked: false },
@@ -309,6 +331,7 @@ export async function mount(container, ctx) {
   ];
 
   function renderPalette() {
+    ctx.window?.stateChanged();
     paletteRow.replaceChildren();
     for (let i = 0; i < currentPalette.length; i++) {
       const item = currentPalette[i];
@@ -356,20 +379,17 @@ export async function mount(container, ctx) {
 
   exportCssBtn.addEventListener('click', async () => {
     const css = `:root {\n${currentPalette.map((p, i) => `  --color-${i + 1}: ${p.hex};`).join('\n')}\n}`;
-    await navigator.clipboard.writeText(css);
-    ctx.notify({ title: t('converter.copied'), level: 'info' });
+    await copy(css);
   });
 
   exportJsonBtn.addEventListener('click', async () => {
     const json = JSON.stringify({ palette: currentPalette.map((p) => p.hex) }, null, 2);
-    await navigator.clipboard.writeText(json);
-    ctx.notify({ title: t('converter.copied'), level: 'info' });
+    await copy(json);
   });
 
   exportScssBtn.addEventListener('click', async () => {
     const scss = currentPalette.map((p, i) => `$color-${i + 1}: ${p.hex};`).join('\n');
-    await navigator.clipboard.writeText(scss);
-    ctx.notify({ title: t('converter.copied'), level: 'info' });
+    await copy(scss);
   });
 
   createThemeBtn.addEventListener('click', () => {
@@ -396,14 +416,32 @@ export async function mount(container, ctx) {
     }
   });
 
+  openVfsBtn.addEventListener('click', async () => {
+    const path = await ctx.dialog.openFile({ accept: ['.json'], startIn: `${ctx.fs.home}/Documents/Palettes` });
+    if (typeof path !== 'string') return;
+    try {
+      const { palette } = JSON.parse(checkDocument(await ctx.fs.readText(path), 'palette'));
+      const colors = palette.map((/** @type {string} */ text) => {
+        const rgb = parseColor(text);
+        if (!rgb) throw new Error(`Not a color: ${text}`);
+        return { hex: rgbToHex(rgb[0], rgb[1], rgb[2]), locked: false };
+      });
+      if (colors.length === 0) throw new Error('No colors');
+      currentPalette = colors;
+      renderPalette();
+    } catch (error) {
+      ctx.log.warn('Could not open the palette', error);
+      void ctx.dialog.alert(t('dialog.openFailed', { name: path.split('/').pop() }));
+    }
+  });
+
   renderPalette();
 
   // ─── TAB 3: Contrast Checker ───────────────────────────────────────
   const contrastPane = tabPanes.contrast;
   const contrastCard = h('div', { class: 'nx-colorlab-card' });
 
-  let txtHex = '#ffffff';
-  let bgHex = '#1e293b';
+  let [txtHex, bgHex] = args.restoredState?.contrast ?? ['#ffffff', '#1e293b'];
 
   const contrastPickers = h(
     'div',
@@ -438,12 +476,14 @@ export async function mount(container, ctx) {
   contrastPane.append(contrastCard);
 
   function updateContrast() {
+    ctx.window?.stateChanged();
     const pTxt = parseColor(txtHex) || [255, 255, 255, 1];
     const pBg = parseColor(bgHex) || [0, 0, 0, 1];
     const ratio = contrastRatio([pTxt[0], pTxt[1], pTxt[2]], [pBg[0], pBg[1], pBg[2]]);
     const apca = apcaContrast([pTxt[0], pTxt[1], pTxt[2]], [pBg[0], pBg[1], pBg[2]]);
 
-    ratioDisplay.textContent = `${ratio.toFixed(2)} : 1`;
+    // Rounded down, so that 4.496 does not look like the 4.5 that it fails.
+    ratioDisplay.textContent = `${(Math.floor(Number((ratio * 100).toFixed(6))) / 100).toFixed(2)} : 1`;
 
     samplePreview.style.backgroundColor = bgHex;
     samplePreview.style.color = txtHex;
@@ -456,13 +496,17 @@ export async function mount(container, ctx) {
     const largeAAA = ratio >= 4.5;
 
     const makeBadge = (/** @type {string} */ label, /** @type {boolean} */ pass) =>
-      h('span', { class: `nx-colorlab-badge ${pass ? 'pass' : 'fail'}` }, `${label}: ${pass ? 'PASS' : 'FAIL'}`);
+      h(
+        'span',
+        { class: `nx-colorlab-badge ${pass ? 'pass' : 'fail'}` },
+        `${label}: ${pass ? t('contrast.pass') : t('contrast.fail')}`,
+      );
 
     badgeContainer.append(
-      makeBadge('WCAG AA Normal', normalAA),
-      makeBadge('WCAG AAA Normal', normalAAA),
-      makeBadge('WCAG AA Large', largeAA),
-      makeBadge('WCAG AAA Large', largeAAA),
+      makeBadge(t('contrast.aaNormal'), normalAA),
+      makeBadge(t('contrast.aaaNormal'), normalAAA),
+      makeBadge(t('contrast.aaLarge'), largeAA),
+      makeBadge(t('contrast.aaaLarge'), largeAAA),
       h('span', { class: 'nx-colorlab-badge pass' }, `${t('contrast.apcaScore')}: ${apca}`),
     );
   }
@@ -545,10 +589,7 @@ export async function mount(container, ctx) {
   const gradPane = tabPanes.gradient;
   const gradCard = h('div', { class: 'nx-colorlab-card' });
 
-  let gradType = 'linear';
-  let gradAngle = 90;
-  let stop1 = '#4285f4';
-  let stop2 = '#ea4335';
+  let [gradType, gradAngle, stop1, stop2] = args.restoredState?.gradient ?? ['linear', 90, '#4285f4', '#ea4335'];
 
   const gradControls = h('div', { style: 'display: flex; gap: 12px; align-items: center; flex-wrap: wrap;' });
   const gradTypeSelect = h(
@@ -558,14 +599,19 @@ export async function mount(container, ctx) {
     h('option', { value: 'radial' }, t('gradient.radial')),
     h('option', { value: 'conic' }, t('gradient.conic')),
   );
+  gradTypeSelect.value = gradType;
   const angleSlider = h('input', {
     'aria-label': t('gradient.angle').replace(/:$/, ''),
     type: 'range',
     min: '0',
     max: '360',
-    value: '90',
+    value: String(gradAngle),
   });
-  const angleLabel = h('span', { style: 'font-family: var(--font-mono); font-size: 12px; min-width: 36px;' }, '90°');
+  const angleLabel = h(
+    'span',
+    { style: 'font-family: var(--font-mono); font-size: 12px; min-width: 36px;' },
+    `${gradAngle}°`,
+  );
 
   const stop1Picker = h('input', { type: 'color', value: stop1 });
   const stop2Picker = h('input', { type: 'color', value: stop2 });
@@ -593,6 +639,8 @@ export async function mount(container, ctx) {
   gradPane.append(gradCard);
 
   function updateGradient() {
+    ctx.window?.stateChanged();
+    angleSlider.disabled = gradType === 'radial'; // a circle has no angle
     let cssVal = '';
     if (gradType === 'linear') {
       cssVal = `linear-gradient(${gradAngle}deg, ${stop1}, ${stop2})`;
@@ -624,8 +672,7 @@ export async function mount(container, ctx) {
     updateGradient();
   });
   copyCssBtn.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(cssCode.value);
-    ctx.notify({ title: t('converter.copied'), level: 'info' });
+    await copy(cssCode.value);
   });
   updateGradient();
 
@@ -637,7 +684,8 @@ export async function mount(container, ctx) {
   const imgPreviewCanvas = h('canvas', {
     width: 320,
     height: 200,
-    style: 'max-width: 100%; border-radius: 4px; border: 1px solid var(--border); display: none;',
+    style:
+      'max-width: 100%; align-self: flex-start; border-radius: 4px; border: 1px solid var(--border); display: none;',
   });
   const extractedSwatches = h('div', { class: 'nx-colorlab-palette-row', style: 'margin-top: 12px; display: none;' });
 
@@ -652,9 +700,8 @@ export async function mount(container, ctx) {
     const path = await ctx.dialog.openFile({ accept: ['image/*'] });
     try {
       if (typeof path === 'string') {
-        const bytes = await ctx.fs.readFile(path, { as: 'blob' });
-        if (bytes) {
-          const blob = new Blob([bytes]);
+        const blob = await ctx.fs.readFile(path, { as: 'blob' });
+        if (blob) {
           const img = new Image();
           img.src = URL.createObjectURL(blob);
           await img.decode().finally(() => URL.revokeObjectURL(img.src));
@@ -662,15 +709,20 @@ export async function mount(container, ctx) {
           imgPreviewCanvas.style.display = 'block';
           const cCtx = imgPreviewCanvas.getContext('2d');
           if (cCtx) {
+            const scale = Math.min(320 / img.width, 200 / img.height);
+            imgPreviewCanvas.width = Math.max(1, Math.round(img.width * scale));
+            imgPreviewCanvas.height = Math.max(1, Math.round(img.height * scale));
             cCtx.clearRect(0, 0, imgPreviewCanvas.width, imgPreviewCanvas.height);
             cCtx.drawImage(img, 0, 0, imgPreviewCanvas.width, imgPreviewCanvas.height);
             const imgData = cCtx.getImageData(0, 0, imgPreviewCanvas.width, imgPreviewCanvas.height);
-            const colors = extractKMeansColors(imgData.data, 5);
+            const colors = [...new Set(extractKMeansColors(imgData.data, 5))];
 
             extractedSwatches.style.display = 'flex';
             extractedSwatches.replaceChildren();
             for (const hex of colors) {
               const cell = h('div', { class: 'nx-colorlab-palette-cell', style: `background-color: ${hex};` });
+              const [r, g, b] = parseColor(hex) ?? [0, 0, 0];
+              cell.style.color = relativeLuminance(r, g, b) > 0.4 ? '#000000' : '#ffffff';
               cell.append(h('span', {}, hex.toUpperCase()));
               cell.addEventListener('click', () => {
                 updateFromColorString(hex);
@@ -691,8 +743,14 @@ export async function mount(container, ctx) {
   // Initial render
   updateColorUI();
 
-  return () => {
-    root.remove();
+  return {
+    saveState: () => ({
+      rgb: currentRgb,
+      palette: currentPalette,
+      contrast: [txtHex, bgHex],
+      gradient: [gradType, gradAngle, stop1, stop2],
+    }),
+    unmount: () => root.remove(),
   };
 }
 
@@ -712,7 +770,7 @@ export const terminal = {
     const raw = args.join(' ');
     const parsed = parseColor(raw);
     if (!parsed) {
-      io.err(`color: cannot parse color "${raw}"\n`);
+      io.err(`${ctx.i18n.t('terminal.badColor', { text: raw })}\n`);
       return 1;
     }
     const [r, g, b] = parsed;

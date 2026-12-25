@@ -41,16 +41,16 @@ export function* bubbleSort(arr) {
     yield { type: 'highlight', line: 2, indices: [] };
     let swapped = false;
     for (let j = 0; j < n - i - 1; j++) {
-      yield { type: 'compare', line: 3, indices: [j, j + 1] };
+      yield { type: 'compare', line: 4, indices: [j, j + 1] };
       if (arr[j] > arr[j + 1]) {
-        yield { type: 'swap', line: 4, indices: [j, j + 1] };
+        yield { type: 'swap', line: 5, indices: [j, j + 1] };
         const tmp = arr[j];
         arr[j] = arr[j + 1];
         arr[j + 1] = tmp;
         swapped = true;
       }
     }
-    yield { type: 'sorted', line: 5, indices: [n - i - 1] };
+    yield { type: 'sorted', line: 6, indices: [n - i - 1] };
     if (!swapped) break;
   }
   yield { type: 'sorted', line: 6, indices: Array.from({ length: n }, (_, i) => i) };
@@ -66,7 +66,7 @@ export function* selectionSort(arr) {
     let minIdx = i;
     yield { type: 'highlight', line: 2, indices: [i] };
     for (let j = i + 1; j < n; j++) {
-      yield { type: 'compare', line: 3, indices: [j, minIdx] };
+      yield { type: 'compare', line: 4, indices: [j, minIdx] };
       if (arr[j] < arr[minIdx]) {
         minIdx = j;
         yield { type: 'highlight', line: 4, indices: [minIdx] };
@@ -116,25 +116,25 @@ export function* insertionSort(arr) {
 export function* shellSort(arr) {
   const n = arr.length;
   // Gap sequence: n/2, n/4, ...
-  for (let gap = Math.floor(n / 2); gap > 0; Math.floor((gap = gap / 2))) {
+  for (let gap = Math.floor(n / 2); gap > 0; gap = Math.floor(gap / 2)) {
     yield { type: 'highlight', line: 1, indices: [] };
     for (let i = gap; i < n; i++) {
       const temp = arr[i];
       let j = i;
-      yield { type: 'compare', line: 3, indices: [j - gap, i] };
+      yield { type: 'compare', line: 4, indices: [j - gap, i] };
       while (j >= gap && arr[j - gap] > temp) {
-        yield { type: 'set', line: 4, index: j, value: arr[j - gap], indices: [j, j - gap] };
+        yield { type: 'set', line: 5, index: j, value: arr[j - gap], indices: [j, j - gap] };
         arr[j] = arr[j - gap];
         j -= gap;
         if (j >= gap) {
-          yield { type: 'compare', line: 3, indices: [j - gap, i] };
+          yield { type: 'compare', line: 4, indices: [j - gap, i] };
         }
       }
-      yield { type: 'set', line: 5, index: j, value: temp, indices: [j] };
+      yield { type: 'set', line: 6, index: j, value: temp, indices: [j] };
       arr[j] = temp;
     }
   }
-  yield { type: 'sorted', line: 6, indices: Array.from({ length: n }, (_, i) => i) };
+  yield { type: 'sorted', indices: Array.from({ length: n }, (_, i) => i) };
 }
 
 /**
@@ -149,7 +149,7 @@ export function* mergeSort(arr) {
 function* mergeSortHelper(arr, left, right) {
   if (left >= right) return;
   const mid = Math.floor((left + right) / 2);
-  yield { type: 'highlight', line: 1, indices: [left, right] };
+  yield { type: 'highlight', line: 2, indices: [left, right] };
   yield* mergeSortHelper(arr, left, mid);
   yield* mergeSortHelper(arr, mid + 1, right);
   yield* merge(arr, left, mid, right);
@@ -160,7 +160,7 @@ function* merge(arr, left, mid, right) {
   let i = left;
   let j = mid + 1;
   while (i <= mid && j <= right) {
-    yield { type: 'compare', line: 3, indices: [i, j] };
+    yield { type: 'compare', line: 4, indices: [i, j] };
     if (arr[i] <= arr[j]) {
       temp.push(arr[i++]);
     } else {
@@ -171,7 +171,7 @@ function* merge(arr, left, mid, right) {
   while (j <= right) temp.push(arr[j++]);
 
   for (let k = 0; k < temp.length; k++) {
-    yield { type: 'set', line: 4, index: left + k, value: temp[k], indices: [left + k] };
+    yield { type: 'set', line: 5, index: left + k, value: temp[k], indices: [left + k] };
     arr[left + k] = temp[k];
   }
 }
@@ -191,7 +191,7 @@ export function* quickSort(arr, opts = {}) {
   } else {
     yield* quickSortLomutoHelper(arr, 0, arr.length - 1, pivot);
   }
-  yield { type: 'sorted', line: 6, indices: Array.from({ length: arr.length }, (_, i) => i) };
+  yield { type: 'sorted', indices: Array.from({ length: arr.length }, (_, i) => i) };
 }
 
 function* quickSortLomutoHelper(arr, low, high, pivotStrategy) {
@@ -270,39 +270,39 @@ export function* heapSort(arr) {
   const n = arr.length;
   // Build max heap
   for (let i = Math.floor(n / 2) - 1; i >= 0; i--) {
-    yield* heapify(arr, n, i);
+    yield* heapify(arr, n, i, 1);
   }
   // Extract elements from heap
   for (let i = n - 1; i > 0; i--) {
-    yield { type: 'swap', line: 4, indices: [0, i] };
+    yield { type: 'swap', line: 3, indices: [0, i] };
     const tmp = arr[0];
     arr[0] = arr[i];
     arr[i] = tmp;
-    yield { type: 'sorted', line: 4, indices: [i] };
-    yield* heapify(arr, i, 0);
+    yield { type: 'sorted', line: 5, indices: [i] };
+    yield* heapify(arr, i, 0, 4);
   }
   yield { type: 'sorted', line: 6, indices: Array.from({ length: n }, (_, i) => i) };
 }
 
-function* heapify(arr, n, i) {
+function* heapify(arr, n, i, line) {
   let largest = i;
   const left = 2 * i + 1;
   const right = 2 * i + 2;
 
   if (left < n) {
-    yield { type: 'compare', line: 2, indices: [left, largest] };
+    yield { type: 'compare', line, indices: [left, largest] };
     if (arr[left] > arr[largest]) largest = left;
   }
   if (right < n) {
-    yield { type: 'compare', line: 2, indices: [right, largest] };
+    yield { type: 'compare', line, indices: [right, largest] };
     if (arr[right] > arr[largest]) largest = right;
   }
   if (largest !== i) {
-    yield { type: 'swap', line: 3, indices: [i, largest] };
+    yield { type: 'swap', line, indices: [i, largest] };
     const tmp = arr[i];
     arr[i] = arr[largest];
     arr[largest] = tmp;
-    yield* heapify(arr, n, largest);
+    yield* heapify(arr, n, largest, line);
   }
 }
 
@@ -333,7 +333,7 @@ export function* countingSort(arr) {
       idx++;
     }
   }
-  yield { type: 'sorted', line: 6, indices: Array.from({ length: n }, (_, i) => i) };
+  yield { type: 'sorted', line: 5, indices: Array.from({ length: n }, (_, i) => i) };
 }
 
 /**
@@ -343,22 +343,23 @@ export function* countingSort(arr) {
 export function* radixSort(arr) {
   const n = arr.length;
   if (n === 0) return;
-  const max = Math.max(...arr);
+  const min = Math.min(...arr, 0); // the digits are those of the distance to a negative minimum
+  const max = Math.max(...arr) - min;
   for (let exp = 1; Math.floor(max / exp) > 0; exp *= 10) {
     yield { type: 'highlight', line: 1, indices: [] };
     const output = new Array(n).fill(0);
     const count = new Array(10).fill(0);
 
     for (let i = 0; i < n; i++) {
-      yield { type: 'compare', line: 2, indices: [i] };
-      const digit = Math.floor(arr[i] / exp) % 10;
+      yield { type: 'highlight', line: 2, indices: [i] };
+      const digit = Math.floor((arr[i] - min) / exp) % 10;
       count[digit]++;
     }
 
     for (let i = 1; i < 10; i++) count[i] += count[i - 1];
 
     for (let i = n - 1; i >= 0; i--) {
-      const digit = Math.floor(arr[i] / exp) % 10;
+      const digit = Math.floor((arr[i] - min) / exp) % 10;
       output[count[digit] - 1] = arr[i];
       count[digit]--;
     }
@@ -368,7 +369,7 @@ export function* radixSort(arr) {
       arr[i] = output[i];
     }
   }
-  yield { type: 'sorted', line: 6, indices: Array.from({ length: n }, (_, i) => i) };
+  yield { type: 'sorted', indices: Array.from({ length: n }, (_, i) => i) };
 }
 
 /**
@@ -401,7 +402,7 @@ export function* bucketSort(arr) {
       idx++;
     }
   }
-  yield { type: 'sorted', line: 6, indices: Array.from({ length: n }, (_, i) => i) };
+  yield { type: 'sorted', line: 5, indices: Array.from({ length: n }, (_, i) => i) };
 }
 
 /** @type {Record<string, AlgorithmMeta>} */
@@ -622,7 +623,7 @@ export const SORTING_ALGORITHMS = {
       best: 'O(n + k)',
       average: 'O(n + k)',
       worst: 'O(n + k)',
-      space: 'O(k)',
+      space: 'O(n + k)',
       stable: true,
       inPlace: false,
     },
@@ -678,7 +679,7 @@ export const SORTING_ALGORITHMS = {
       best: 'O(n + k)',
       average: 'O(n + k)',
       worst: 'O(n²)',
-      space: 'O(n)',
+      space: 'O(n + k)',
       stable: true,
       inPlace: false,
     },
@@ -703,6 +704,18 @@ export const SORTING_ALGORITHMS = {
 };
 
 /**
+ * Message key when an algorithm cannot sort these numbers, else null.
+ * @param {string} key
+ * @param {number[]} arr
+ */
+export function inputProblem(key, arr) {
+  if (key !== 'counting' && key !== 'radix') return null;
+  if (!arr.every(Number.isSafeInteger)) return 'errors.wholeNumbers';
+  // One counter for each value between the smallest and the largest.
+  return key === 'counting' && Math.max(...arr) - Math.min(...arr) > 1_000_000 ? 'errors.range' : null;
+}
+
+/**
  * Generates an array according to a preset type.
  * @param {string} type - 'random' | 'sorted' | 'reversed' | 'nearly' | 'few_unique' | 'custom'
  * @param {number} size
@@ -712,8 +725,9 @@ export function generateInputArray(type, size = 30, customStr = '') {
   if (type === 'custom' && customStr) {
     const parsed = customStr
       .split(/[\s,]+/)
-      .map((s) => Number(s.trim()))
-      .filter((n) => !isNaN(n));
+      .filter(Boolean)
+      .map(Number)
+      .filter(Number.isFinite);
     if (parsed.length > 0) return parsed;
   }
   const arr = Array.from({ length: size }, (_, i) => i + 1);

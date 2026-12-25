@@ -1,5 +1,5 @@
 // @ts-check
-import { createGameShell, gsButton, gsSelect } from '../../games/engine/index.js';
+import { createGameShell, gsButton, gsPauseButton, gsSelect } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { COLS, PATTERNS, ROWS, createGrid, getPopulation, stampPattern, stepGeneration } from './logic.js';
 import './styles.css';
@@ -87,7 +87,7 @@ export async function mount(container, ctx) {
     gsButton(t('actions.step'), () => step(), { 'data-testid': 'life-step' }),
     gsButton(t('actions.clear'), () => clearGrid()),
     gsButton(t('actions.random'), () => randomizeGrid()),
-    gsButton('⏸', () => shell.pause(), { 'aria-label': shell.labels().pause }),
+    gsPauseButton(shell),
   );
 
   // Main Canvas

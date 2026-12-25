@@ -1,9 +1,10 @@
 // @ts-check
 // Nexus Password Vault: master-password AES-GCM encrypted vault,
 // password & passphrase generator, RFC 6238 TOTP authenticator, and local security audit.
-import { button, h, icon, replace } from '../../ui/dom.js';
+import { button, h, icon, released, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { openModal } from '../../ui/overlay.js';
+import { changedFields, updateRecord } from '../../ui/record-form.js';
 import { generateTotp, getTotpRemainingSeconds } from './totp.js';
 import { estimateEntropy, generatePassphrase, generatePassword, passphraseEntropy } from './generator.js';
 import { auditVaultHealth } from './model.js';
@@ -31,16 +32,16 @@ export const terminal = {
       }
       const pass = generatePassword({ length: len });
       const ent = estimateEntropy(pass);
-      io.out(`Generated: ${pass} (${ent} bits entropy)\n`);
+      io.out(`${ctx.i18n.t('cli.generated', { password: pass, bits: ent })}\n`);
       return 0;
     }
 
     if (sub === 'status') {
       const sec = await configCol.get('master');
       const all = await credsCol.all();
-      io.out(`--- Password Vault ---\n`);
-      io.out(`Master Password Set: ${Boolean(sec?.passwordHash)}\n`);
-      io.out(`Total Credentials:   ${all.length}\n`);
+      io.out(`${ctx.i18n.t('cli.title')}\n`);
+      io.out(`${ctx.i18n.t(sec?.passwordHash ? 'cli.masterSet' : 'cli.masterMissing')}\n`);
+      io.out(`${ctx.i18n.t('cli.count', { count: all.length })}\n`);
       return 0;
     }
 
@@ -51,18 +52,20 @@ export const terminal = {
         return 1;
       }
       const all = await credsCol.all();
-      const target = all.find((e) => e.title.toLowerCase().includes(title.toLowerCase()));
+      const wanted = title.toLowerCase();
+      const target =
+        all.find((e) => e.title.toLowerCase() === wanted) ?? all.find((e) => e.title.toLowerCase().includes(wanted));
       if (target?.isEncrypted) {
-        io.err(`"${target.title}" is encrypted. Unlock the Password Vault app to see its code.\n`);
+        io.err(`${ctx.i18n.t('cli.encrypted', { title: target.title })}\n`);
         return 1;
       }
       if (!target || !target.totpSecret) {
-        io.err(`No credential with TOTP secret matching "${title}"\n`);
+        io.err(`${ctx.i18n.t('cli.notFound', { title })}\n`);
         return 1;
       }
       const token = await generateTotp(target.totpSecret);
       const rem = getTotpRemainingSeconds();
-      io.out(`TOTP for ${target.title}: ${token} (${rem}s remaining)\n`);
+      io.out(`${ctx.i18n.t('cli.totp', { title: target.title, token, seconds: rem })}\n`);
       return 0;
     }
 
@@ -110,6 +113,8 @@ export async function mount(root, ctx, args = {}) {
   let isEditing = false;
   let searchQuery = '';
   let renders = 0;
+  /** Not only the list: the next render replaces an open editor too. */
+  let redrawAll = false;
   let stopTotp = () => {};
   /** Opened entries while the vault is unlocked: every decryption derives a slow key. @type {Map<string, any>} */
   const opened = new Map();
@@ -117,7 +122,8 @@ export async function mount(root, ctx, args = {}) {
   const container = h('div', { class: 'nx-vault' });
   replace(root, container);
 
-  async function render() {
+  async function render(all = true) {
+    redrawAll ||= all;
     const run = ++renders;
     stopTotp();
     /** @type {{ id: string, passwordHash?: import('../../services/crypto.js').SecretHash } | null} */
@@ -171,13 +177,12 @@ export async function mount(root, ctx, args = {}) {
 
     credentials.sort((a, b) => a.title.localeCompare(b.title));
 
+    let selectedEntry = credentials.find((e) => e.id === selectedEntryId) ?? null;
     // While a new entry is written, no entry is selected: Save would overwrite it.
-    if (!isEditing && !selectedEntryId && credentials.length > 0) {
-      selectedEntryId = credentials[0].id;
+    if (!isEditing && !selectedEntry) {
+      selectedEntry = credentials[0] ?? null;
+      selectedEntryId = selectedEntry?.id ?? null; // the old one can be deleted in another window
     }
-
-    const selectedEntry =
-      credentials.find((e) => e.id === selectedEntryId) ?? (isEditing ? null : credentials[0]) ?? null;
 
     // Toolbar
     const toolbar = h(
@@ -191,7 +196,7 @@ export async function mount(root, ctx, args = {}) {
       ),
       h(
         'div',
-        { style: { display: 'flex', gap: '8px' } },
+        { class: 'nx-vault-toolbar-actions' },
         button({
           label: ctx.i18n.t('newEntry'),
           icon: 'plus',
@@ -255,7 +260,7 @@ export async function mount(root, ctx, args = {}) {
           },
           h('strong', { style: { fontSize: '13px' }, text: c.title }),
           h('span', {
-            style: { fontSize: '11px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '11px', color: 'var(--text-3)' },
             text: c.username || ctx.i18n.t('noUsername'),
           }),
         );
@@ -283,10 +288,14 @@ export async function mount(root, ctx, args = {}) {
       entriesList,
     );
 
+    if (!redrawAll && isEditing) return frame.setSidebar(sidebar); // the typed text stays
+    redrawAll = false;
+
     // Main area
     const mainPane = h('main', { class: 'nx-vault-main' });
 
-    if (isEditing || !selectedEntry) {
+    isEditing ||= !selectedEntry;
+    if (isEditing) {
       renderEditor(mainPane, selectedEntry);
     } else {
       renderViewer(mainPane, selectedEntry);
@@ -343,8 +352,12 @@ export async function mount(root, ctx, args = {}) {
             return;
           }
           const hash = await ctx.crypto.hashSecret(p1);
-          await configCol.put({ id: 'master', passwordHash: hash });
-          activeMasterPassword = p1;
+          // Another window can be faster: its password counts, for entries may be stored with it already.
+          await navigator.locks.request('nexus.vault-master', async () => {
+            if ((await configCol.get('master'))?.passwordHash) return;
+            activeMasterPassword = p1; // before the put, whose change event renders
+            await configCol.put({ id: 'master', passwordHash: hash });
+          });
           render();
         },
       }),
@@ -388,7 +401,7 @@ export async function mount(root, ctx, args = {}) {
       { class: 'nx-vault-lock-screen' },
       icon('lock', { size: 48 }),
       h('h2', { text: ctx.i18n.t('lockedTitle') }),
-      h('p', { style: { color: 'var(--nx-text-muted, #7d8590)', maxWidth: '400px' }, text: ctx.i18n.t('lockedDesc') }),
+      h('p', { style: { color: 'var(--text-3)', maxWidth: '400px' }, text: ctx.i18n.t('lockedDesc') }),
       h(
         'div',
         { style: { display: 'flex', gap: '8px' } },
@@ -405,11 +418,20 @@ export async function mount(root, ctx, args = {}) {
    * Helper to copy sensitive password and auto-clear clipboard after 30 seconds.
    * @param {string} text
    */
-  function copySensitive(text) {
-    navigator.clipboard.writeText(text);
+  async function copySensitive(text) {
+    try {
+      await ctx.clipboard.writeText(text, { sensitive: true });
+    } catch {
+      return void ctx.dialog.alert(ctx.i18n.t('copyFailed'));
+    }
     void ctx.dialog.alert(ctx.i18n.t('copied'));
-    setTimeout(() => {
-      navigator.clipboard.writeText('');
+    setTimeout(async () => {
+      try {
+        await navigator.clipboard.writeText('');
+      } catch {
+        // Firefox and Safari refuse to write without a click.
+        ctx.notify({ title: ctx.i18n.t('notCleared'), body: ctx.i18n.t('notClearedHint'), level: 'warning' });
+      }
     }, 30000);
   }
 
@@ -553,7 +575,7 @@ export async function mount(root, ctx, args = {}) {
             'div',
             { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
             h('span', {
-              style: { fontSize: '11px', fontWeight: '600', color: 'var(--nx-text-muted, #7d8590)' },
+              style: { fontSize: '11px', fontWeight: '600', color: 'var(--text-3)' },
               text: ctx.i18n.t('totp'),
             }),
             token,
@@ -587,13 +609,13 @@ export async function mount(root, ctx, args = {}) {
       type: 'text',
       class: 'nx-input',
       value: titleVal,
-      placeholder: 'e.g. GitHub, University Portal',
+      placeholder: ctx.i18n.t('titleExample'),
     });
     tIn.addEventListener('input', (e) => {
       titleVal = /** @type {HTMLInputElement} */ (e.target).value;
     });
 
-    const uIn = h('input', { type: 'text', class: 'nx-input', value: userVal, placeholder: 'username or email' });
+    const uIn = h('input', { type: 'text', class: 'nx-input', value: userVal, placeholder: ctx.i18n.t('userExample') });
     uIn.addEventListener('input', (e) => {
       userVal = /** @type {HTMLInputElement} */ (e.target).value;
     });
@@ -627,7 +649,7 @@ export async function mount(root, ctx, args = {}) {
       type: 'text',
       class: 'nx-input',
       value: totpVal,
-      placeholder: 'Base32 secret (e.g. JBSWY3DPEHPK3PXP)',
+      placeholder: ctx.i18n.t('totpExample'),
     });
     totpIn.addEventListener('input', (e) => {
       totpVal = /** @type {HTMLInputElement} */ (e.target).value;
@@ -638,39 +660,61 @@ export async function mount(root, ctx, args = {}) {
       notesVal = /** @type {HTMLTextAreaElement} */ (e.target).value;
     });
 
+    const read = () => ({
+      title: titleVal.trim(),
+      username: userVal.trim(),
+      password: passVal,
+      url: urlVal.trim(),
+      notes: notesVal.trim(),
+      totpSecret: totpVal.trim(),
+    });
+    const before = read();
+
     const saveBtn = button({
       label: ctx.i18n.t('save'),
       variant: 'primary',
       icon: 'check',
       onClick: async () => {
-        if (!titleVal.trim() || !activeMasterPassword) return;
+        const masterPassword = activeMasterPassword;
+        if (!titleVal.trim() || !masterPassword) return;
         saveBtn.disabled = true; // a double click must not save twice
         try {
           const id = entry?.id ?? crypto.randomUUID();
+          const fields = read();
+          for (;;) {
+            // The entry as it is now: another window can have changed it.
+            const raw = entry && (await credsCol.get(id));
+            const secrets =
+              raw?.encryptedPayload && JSON.parse(await ctx.crypto.decryptText(raw.encryptedPayload, masterPassword));
+            const { title, username, password, url, notes, totpSecret } = entry
+              ? { ...entry, ...raw, ...secrets, ...changedFields(before, fields) }
+              : fields;
 
-          // Encrypt credentials JSON
-          const payloadData = JSON.stringify({
-            username: userVal.trim(),
-            password: passVal,
-            url: urlVal.trim(),
-            notes: notesVal.trim(),
-            totpSecret: totpVal.trim(),
-          });
-          const encrypted = await ctx.crypto.encrypt(payloadData, activeMasterPassword);
+            // Encrypt credentials JSON
+            const payloadData = JSON.stringify({ username, password, url, notes, totpSecret });
+            const encrypted = await ctx.crypto.encrypt(payloadData, masterPassword);
 
-          await credsCol.put({
-            id,
-            title: titleVal.trim(),
-            username: userVal.trim() || undefined,
-            password: '', // Never store plaintext password on disk
-            url: urlVal.trim() || undefined,
-            notes: '',
-            totpSecret: '',
-            isEncrypted: true,
-            encryptedPayload: encrypted,
-            createdAt: entry?.createdAt ?? Date.now(),
-            updatedAt: Date.now(),
-          });
+            const stored = {
+              title,
+              username: username || undefined,
+              password: '', // Never store plaintext password on disk
+              url: url || undefined,
+              notes: '',
+              totpSecret: '',
+              isEncrypted: true,
+              encryptedPayload: encrypted,
+              updatedAt: Date.now(),
+            };
+            if (!entry) {
+              await credsCol.put({ id, createdAt: Date.now(), ...stored });
+              break;
+            }
+            const isSame = (/** @type {any} */ now) => now.encryptedPayload?.iv === raw?.encryptedPayload?.iv;
+            const saved = await updateRecord(ctx, credsCol, id, (now) => (isSame(now) ? stored : {}));
+            if (!saved) return;
+            if (saved.encryptedPayload?.iv === encrypted.iv) break;
+            // Another window saved during the encryption: once more with its fields.
+          }
 
           selectedEntryId = id;
           isEditing = false;
@@ -749,12 +793,12 @@ export async function mount(root, ctx, args = {}) {
       title: ctx.i18n.t('generator'),
       body: h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '14px', minWidth: '320px' } },
+        { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
         outIn,
         entSpan,
         h(
           'div',
-          { style: { display: 'flex', gap: '8px' } },
+          { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } },
           button({
             label: ctx.i18n.t('generatePassword'),
             onClick: () => {
@@ -791,13 +835,13 @@ export async function mount(root, ctx, args = {}) {
       title: ctx.i18n.t('healthCheck'),
       body: h(
         'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '14px', minWidth: '340px' } },
+        { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
         h(
           'div',
           {
             style: {
               padding: '16px',
-              background: 'var(--nx-bg-surface, #1a1d26)',
+              background: 'var(--surface-1)',
               borderRadius: '8px',
               textAlign: 'center',
             },
@@ -807,7 +851,7 @@ export async function mount(root, ctx, args = {}) {
             text: `${audit.score} / 100`,
           }),
           h('div', {
-            style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '12px', color: 'var(--text-3)' },
             text: ctx.i18n.t('healthScore', { score: audit.score }),
           }),
         ),
@@ -815,6 +859,7 @@ export async function mount(root, ctx, args = {}) {
         h('div', { text: `• ${ctx.i18n.t('reusedPasswords', { count: audit.reusedCount })}` }),
         h('div', { text: `• ${ctx.i18n.t('oldPasswords', { count: audit.oldCount })}` }),
       ),
+      actions: [{ label: ctx.i18n.t('close'), value: undefined }],
     });
   }
 
@@ -828,7 +873,14 @@ export async function mount(root, ctx, args = {}) {
     }
   }
 
+  credsCol.onChange(async () => {
+    await released(container);
+    if (activeMasterPassword) void render(false);
+  });
+  // Another window has set the first password.
+  configCol.onChange(() => void (activeMasterPassword || render()));
+
   await render();
-  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
+  if (args.intent && args.restoredState === undefined) onIntent(args.intent); // not again after a reload
   return { onIntent, saveState: () => ({}) };
 }

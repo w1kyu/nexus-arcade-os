@@ -207,7 +207,7 @@ export function mount(container, ctx) {
         ),
       );
     } else {
-      const year = new Date().getFullYear();
+      const year = String(new Date().getFullYear());
       const appsLaunched = Number(allStats.system?.appsLaunched ?? 0);
       content.append(
         h(

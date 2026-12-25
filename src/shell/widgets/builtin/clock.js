@@ -47,6 +47,8 @@ export function mount(container, ctx, shell) {
   const style = () => String(ctx.widget.config.get('style'));
   const seconds = () => !!ctx.widget.config.get('seconds');
 
+  const offset = new Intl.NumberFormat(locale, { signDisplay: 'always' }); // India is 4.5 h ahead
+
   /** @param {Date} now @param {string | undefined} timeZone */
   const time = (now, timeZone) =>
     new Intl.DateTimeFormat(locale, {
@@ -70,12 +72,12 @@ export function mount(container, ctx, shell) {
       const rows = (good.length ? good : [undefined]).map((z) => {
         const local = partsIn(now, undefined);
         const there = partsIn(now, z);
-        const diffH = Math.round(((there.h * 60 + there.m - (local.h * 60 + local.m) + 1440 * 1.5) % 1440) / 60 - 12);
+        const diffH = ((there.h * 60 + there.m - (local.h * 60 + local.m) + 1440 * 1.5) % 1440) / 60 - 12;
         return h(
           'li',
           {},
           h('span', { class: 'nx-wclock-city', text: z ? cityOf(z) : t('widgets.clock.local') }),
-          h('small', { text: diffH ? `${diffH > 0 ? '+' : ''}${diffH} h` : '' }),
+          h('small', { text: diffH ? `${offset.format(diffH)} h` : '' }),
           h('strong', { text: time(now, z) }),
         );
       });

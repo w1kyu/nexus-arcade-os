@@ -222,6 +222,43 @@ describe('lifecycle', () => {
     expect(lifecycle.list()[0].id).toBe('test.app#2');
   });
 
+  it('restarts like a reload: with the file, without the action, and with a state that was restored', async () => {
+    const mounts = /** @type {any[]} */ ([]);
+    const { lifecycle, crashes } = setup({
+      manifests: [
+        testManifest({
+          load: async () => ({
+            mount: (container, ctx, args) => {
+              mounts.push(args);
+              throw new Error('mount exploded');
+            },
+          }),
+        }),
+      ],
+    });
+    await lifecycle.launch('test.app', { action: 'new', path: '/a.txt' });
+    crashes[0].actions.restart();
+    await vi.waitFor(() => expect(mounts).toHaveLength(2));
+    // An app acts on "new" only while restoredState is undefined.
+    expect(mounts[0].restoredState).toBeUndefined();
+    expect(mounts[1]).toEqual({ action: 'new', path: '/a.txt', restoredState: null });
+
+    await lifecycle.launch('test.app', { restoredState: { tab: 'b' } });
+    crashes.at(-1).actions.restart();
+    await vi.waitFor(() => expect(mounts).toHaveLength(4));
+    expect(mounts[3]).toEqual({ restoredState: { tab: 'b' } });
+  });
+
+  it('restarts with the action when the code of the app did not load the first time', async () => {
+    const mount = vi.fn();
+    const load = vi.fn().mockRejectedValueOnce(new Error('chunk is missing')).mockResolvedValue({ mount });
+    const { lifecycle, crashes } = setup({ manifests: [testManifest({ load })] });
+    await lifecycle.launch('test.app', { action: 'new' });
+    crashes[0].actions.restart();
+    await vi.waitFor(() => expect(mount).toHaveBeenCalled());
+    expect(mount.mock.calls[0][2]).toEqual({ action: 'new' });
+  });
+
   it('crashes on errors in guarded callbacks and timers, and cleans up', async () => {
     let ctxRef;
     const unmount = vi.fn();

@@ -13,5 +13,8 @@
     "launch": "Launch Tool",
     "syllabus": "Exam Syllabus & Study Progress",
     "progress": "Progress: {completed} / {total} topics mastered"
+  },
+  "cli": {
+    "tools": "Available CS Lab Tools:"
   }
 }

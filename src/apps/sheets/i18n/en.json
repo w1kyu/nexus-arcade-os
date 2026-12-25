@@ -26,6 +26,7 @@
     "save": "Save (Ctrl+S)"
   },
   "chart": {
+    "empty": "No numbers here. Select cells with numbers, then add a chart.",
     "bar": "Bar Chart",
     "line": "Line Chart",
     "pie": "Pie Chart",
@@ -34,13 +35,16 @@
     "range": "Data Range (e.g. A1:B5)",
     "create": "Create Chart",
     "close": "Close",
-    "delete": "Delete Chart"
+    "delete": "Delete Chart",
+    "short": "Chart",
+    "newTitle": "Sales Overview"
   },
   "sheet": {
     "add": "Add Sheet",
     "rename": "Rename Sheet",
     "delete": "Delete Sheet",
-    "confirmDelete": "Are you sure you want to delete this sheet?"
+    "confirmDelete": "Are you sure you want to delete this sheet?",
+    "name": "Sheet{n}"
   },
   "formula": {
     "fx": "fx",
@@ -49,6 +53,7 @@
   "dialog": {
     "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed.",
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
+    "confirmChanged": "“{name}” was changed in another window. Replace that version with yours?",
     "saveFailed": "“{name}” could not be saved."
   },
   "file": {

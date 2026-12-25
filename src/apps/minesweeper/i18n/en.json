@@ -40,5 +40,8 @@
       "one": "{count} mine nearby",
       "other": "{count} mines nearby"
     }
+  },
+  "terminal": {
+    "launching": "Launching Minesweeper..."
   }
 }

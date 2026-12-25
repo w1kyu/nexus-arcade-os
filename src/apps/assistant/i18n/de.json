@@ -21,6 +21,9 @@
   },
   "emptyState": {
     "title": "KI nicht konfiguriert",
-    "message": "Konfigurieren Sie einen KI-Provider in den Einstellungen, um Assistenten-Funktionen zu nutzen."
-  }
+    "message": "Richte in den Einstellungen einen KI-Anbieter ein, um den Assistenten zu nutzen."
+  },
+  "thinking": "Denkt nach …",
+  "error": "Fehler: {message}",
+  "stopped": "[Gestoppt]"
 }

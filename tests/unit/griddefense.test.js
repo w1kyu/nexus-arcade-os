@@ -139,6 +139,22 @@ describe('Grid Defense Logic', () => {
     expect(state.creeps[0].x).toBeGreaterThan(0);
   });
 
+  it('counts a boss that is killed, not one that gets through', () => {
+    const state = createGameState(0, 5000);
+    const boss = (/** @type {object} */ more) => ({
+      ...{ id: 9, type: 'boss', isBoss: true, x: 100, y: 100, speed: 0, pathIndex: 0, waypointIndex: 1 },
+      ...{ hp: 1, maxHp: 1, shieldHp: 0, maxShieldHp: 0, bounty: 1, score: 1, size: 9, distanceTraveled: 0 },
+      ...{ slowTimer: 0, slowFactor: 1, dotTimer: 0, dotDamage: 0 },
+      ...more,
+    });
+    state.creeps.push(/** @type {any} */ (boss({ waypointIndex: 99 })));
+    stepSimulation(state, 0.01);
+    expect([state.creeps.length, state.bossesKilled]).toEqual([0, 0]);
+    state.creeps.push(/** @type {any} */ (boss({ hp: 0 })));
+    stepSimulation(state, 0.01);
+    expect([state.creeps.length, state.bossesKilled]).toEqual([0, 1]);
+  });
+
   it('a splash hit also reaches the creeps after one that it kills', () => {
     const state = createGameState(0, 500, 20);
     const creep = () => ({

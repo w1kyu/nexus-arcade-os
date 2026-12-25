@@ -90,9 +90,27 @@
   "fmtWiki": "Wiki link [[…]]",
   "fmtTable": "Table",
   "fmtMath": "Math ($…$)",
+  "btnList": "List",
+  "btnTask": "Task",
+  "btnMath": "Math",
   "fmtHr": "Horizontal rule",
   "closeGraph": "Close graph",
   "saveFailed": "Could not be saved",
+  "renameFailed": "The note could not be renamed to “{name}”.",
   "conflictCopy": "This note was also changed in another window. That version is now the note “{name}”.",
-  "closeUnsaved": "The note could not be saved. Close anyway and lose the changes?"
+  "resultDropped": "“{name}” was changed, locked or deleted meanwhile. The result was not added.",
+  "closeUnsaved": "The note could not be saved. Close anyway and lose the changes?",
+  "formatting": "Formatting",
+  "ai": {
+    "assistant": "AI Assistant",
+    "summarize": "Summarize Note",
+    "summarizing": "AI: Summarizing note...",
+    "continue": "Continue Writing",
+    "continuing": "AI: Continuing note...",
+    "grammar": "Fix Grammar (EN/DE)",
+    "checking": "AI: Checking grammar...",
+    "outline": "Generate Outline",
+    "outlining": "AI: Generating outline...",
+    "ask": "Ask AI Assistant..."
+  }
 }

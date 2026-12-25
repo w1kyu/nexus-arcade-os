@@ -26,5 +26,14 @@
   "titlePlaceholder": "Titel der Seite",
   "collectionPlaceholder": "z. B. Studium, Technik, Lesen",
   "importPlaceholder": "Inhalt einer Lesezeichen-HTML-Datei hier einfügen",
-  "imported": "{count} Lesezeichen importiert. Schon vorhanden: {skipped}."
+  "imported": "{count} Lesezeichen importiert. Schon vorhanden: {skipped}.",
+  "cli": {
+    "title": "--- Lesezeichen ({count}) ---",
+    "reading": "--- Leseliste ({count}) ---",
+    "read": "[GELESEN]",
+    "unread": "[UNGELESEN]",
+    "saved": "Lesezeichen gespeichert: „{title}“ ({url})"
+  },
+  "defaultCollection": "Allgemein",
+  "recordGone": "Nicht gespeichert: Dieses Lesezeichen wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

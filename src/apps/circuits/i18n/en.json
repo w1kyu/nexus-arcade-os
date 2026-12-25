@@ -1,7 +1,7 @@
 {
   "app": {
     "title": "Logic Circuit & Boolean Lab",
-    "description": "Build logic circuits, get their truth tables and simplify them"
+    "description": "Try out logic circuits, get their truth tables and simplify formulas"
   },
   "tabs": {
     "circuits": "Circuit Simulator",
@@ -38,12 +38,30 @@
   "info": {
     "circuitsTitle": "Circuit Information",
     "truthTitle": "Truth Table",
+    "holds": "– : the output keeps its last value. It depends on the state before.",
     "booleanTitle": "Expression Analysis",
     "kvTitle": "Karnaugh Map (KV)",
     "minimizedTitle": "Minimized Forms",
     "classification": "Classification",
     "tautology": "Tautology (Always True)",
     "contradiction": "Contradiction (Always False)",
-    "contingency": "Contingency"
+    "contingency": "Contingency",
+    "minterms": "Minterms",
+    "primeImplicants": "Prime implicants",
+    "counterexample": "Counterexample",
+    "rows": "Rows",
+    "columns": "Columns",
+    "inputs": "Inputs",
+    "outputs": "Outputs",
+    "variables": "Variables",
+    "componentCount": "Components: {count}",
+    "wireCount": "Wires: {count}",
+    "switchCount": "Switches: {count}",
+    "outputCount": "Outputs (LEDs): {count}",
+    "output": "Output",
+    "equivalence": "Equivalence Result",
+    "equivalent": "Expressions are EQUIVALENT",
+    "notEquivalent": "Expressions are NOT equivalent",
+    "invalidExpression": "Invalid expression: {expression}"
   }
 }

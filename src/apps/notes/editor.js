@@ -34,6 +34,7 @@ const PHRASES_DE = {
   replace: 'Ersetzen',
   'replace all': 'Alle ersetzen',
   close: 'Schließen',
+  'Note markdown editor': 'Markdown-Editor der Notiz',
 };
 
 const theme = EditorView.theme({
@@ -86,6 +87,7 @@ export function createNoteEditor({ text, locale, readOnly = false, getNoteTitles
   const language = new Compartment();
   const editable = new Compartment();
   const phrases = new Compartment();
+  const setup = new Compartment();
 
   const host = document.createElement('div');
   host.className = 'nx-notes-cm-host';
@@ -118,7 +120,7 @@ export function createNoteEditor({ text, locale, readOnly = false, getNoteTitles
     state: EditorState.create({
       doc: text,
       extensions: [
-        basicSetup,
+        setup.of(basicSetup),
         keymap.of([indentWithTab]),
         syntaxHighlighting(classHighlighter),
         theme,
@@ -154,7 +156,7 @@ export function createNoteEditor({ text, locale, readOnly = false, getNoteTitles
             return false;
           },
         }),
-        EditorView.contentAttributes.of({ 'aria-label': 'Note markdown editor' }),
+        EditorView.contentAttributes.of((view) => ({ 'aria-label': view.state.phrase('Note markdown editor') })),
       ],
     }),
   });
@@ -298,6 +300,12 @@ export function createNoteEditor({ text, locale, readOnly = false, getNoteTitles
       if (current === next) return;
       const head = Math.min(view.state.selection.main.head, next.length);
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next }, selection: { anchor: head } });
+    },
+    /** Shows another note. Undo must not bring the text of the note before into it. @param {string} next */
+    openText(next) {
+      view.dispatch({ effects: setup.reconfigure([]) }); // drops the undo history
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next }, selection: { anchor: 0 } });
+      view.dispatch({ effects: setup.reconfigure(basicSetup) });
     },
     /** @param {boolean} on */
     setReadOnly: (on) => view.dispatch({ effects: editable.reconfigure(EditorState.readOnly.of(on)) }),

@@ -26,6 +26,7 @@
     "save": "Speichern (Strg+S)"
   },
   "chart": {
+    "empty": "Hier sind keine Zahlen. Wähle Zellen mit Zahlen aus und füge ein Diagramm ein.",
     "bar": "Balkendiagramm",
     "line": "Liniendiagramm",
     "pie": "Kreisdiagramm",
@@ -34,13 +35,16 @@
     "range": "Datenbereich (z. B. A1:B5)",
     "create": "Diagramm erstellen",
     "close": "Schließen",
-    "delete": "Diagramm löschen"
+    "delete": "Diagramm löschen",
+    "short": "Diagramm",
+    "newTitle": "Umsatzübersicht"
   },
   "sheet": {
     "add": "Blatt hinzufügen",
     "rename": "Blatt umbenennen",
     "delete": "Blatt löschen",
-    "confirmDelete": "Möchten Sie dieses Tabellenblatt wirklich löschen?"
+    "confirmDelete": "Dieses Tabellenblatt wirklich löschen?",
+    "name": "Tabelle{n}"
   },
   "formula": {
     "fx": "fx",
@@ -49,6 +53,7 @@
   "dialog": {
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
+    "confirmChanged": "„{name}“ wurde in einem anderen Fenster geändert. Diese Version ersetzen?",
     "saveFailed": "„{name}“ konnte nicht gespeichert werden."
   },
   "file": {

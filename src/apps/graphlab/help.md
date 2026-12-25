@@ -17,4 +17,4 @@ An interactive canvas for creating, laying out, and analyzing directed and undir
   - Bipartite Check (2-coloring)
   - Cycle Detection
   - Edmonds-Karp Max Flow
-- **Import / Export**: Graphviz DOT, Adjacency Matrix, and Adjacency List formats.
+- **Import / Export**: Export as Graphviz DOT or adjacency matrix; import DOT.

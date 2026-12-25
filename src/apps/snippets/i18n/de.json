@@ -21,15 +21,18 @@
     "favorite": "Favorit",
     "save": "Speichern",
     "exportJson": "JSON exportieren",
-    "importJson": "JSON importieren"
+    "importJson": "JSON importieren",
+    "codePlaceholder": "// Code hier einfügen oder schreiben…"
   },
   "messages": {
-    "selectSnippet": "Wählen Sie ein Snippet aus der Liste oder erstellen Sie ein neues.",
+    "selectSnippet": "Wähle ein Snippet aus der Liste oder erstelle ein neues.",
     "deleted": "Snippet gelöscht",
     "saved": "Snippet gespeichert",
     "imported": "{count} Snippets importiert",
-    "confirmDelete": "Möchten Sie dieses Snippet wirklich löschen?",
+    "confirmDelete": "Möchtest du dieses Snippet wirklich löschen?",
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
-    "importFailed": "Diese Datei enthält keine importierbaren Snippets."
-  }
+    "importFailed": "Diese Datei enthält keine importierbaren Snippets.",
+    "noMatch": "kein Snippet passt zu „{query}“"
+  },
+  "recordGone": "Nicht gespeichert: Dieses Snippet wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

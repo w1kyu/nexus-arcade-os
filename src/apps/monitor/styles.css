@@ -1,4 +1,5 @@
 .nx-mon {
+  container-type: inline-size;
   display: grid;
   grid-template-rows: auto 1fr;
   height: 100%;
@@ -114,7 +115,7 @@
 
 .nx-mon-note {
   margin: 0;
-  max-width: 70ch;
+  max-width: min(70ch, 100cqw - 2 * var(--space-3)); /* the table can be wider than the window */
   font-size: var(--text-xs);
   color: var(--text-3);
 }

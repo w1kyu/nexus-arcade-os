@@ -36,5 +36,22 @@
   "noExamsYet": "No exams scheduled. Add your first exam!",
   "namePlaceholder": "e.g. Theoretical Computer Science",
   "roomPlaceholder": "e.g. H1",
-  "topicsPlaceholder": "One topic per line"
+  "topicsPlaceholder": "One topic per line",
+  "cli": {
+    "title": "--- Exam Countdown ({count} upcoming) ---",
+    "notFound": "No exam matching \"{query}\"",
+    "plan": "--- Study Plan for {name} ---",
+    "today": "TODAY!",
+    "inDays": {
+      "one": "in {count} day",
+      "other": "in {count} days"
+    },
+    "daysAgo": {
+      "one": "{count} day ago",
+      "other": "{count} days ago"
+    },
+    "noRoom": "TBD",
+    "line": "• {name} ({type}): {when} @ {time} in {room} [Readiness: {score}% - {status}]"
+  },
+  "recordGone": "Not saved: this exam was deleted in the meantime. Your text is still here, so you can copy it."
 }

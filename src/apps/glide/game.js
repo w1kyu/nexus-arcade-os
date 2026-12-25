@@ -47,6 +47,7 @@ export class GlideGame {
     this.scrollSpeed = 220;
     this.nextGateDistance = 300;
     this.elapsedTime = 0;
+    this.started = false; // the glider hangs in the air until the first flap
     this.isPaused = false;
     this.gameOver = false;
     this.beatGhost = false;
@@ -74,16 +75,21 @@ export class GlideGame {
   }
 
   _setupInput() {
-    this.input.bindAction('flap', ['Space', 'ArrowUp', 'KeyW', 'KeyJ']);
+    this.input.bindAction('action', ['Space', 'ArrowUp', 'KeyW', 'KeyJ']);
     this.input.bindAction('pause', ['Escape', 'KeyP']);
 
     this.canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       if (!this.isPaused && !this.gameOver) {
-        this.glider.flap();
-        this.audio.play('laser');
+        this._flap();
       }
     });
+  }
+
+  _flap() {
+    this.started = true;
+    this.glider.flap();
+    this.audio.play('laser');
   }
 
   restart() {
@@ -95,6 +101,7 @@ export class GlideGame {
     this.scrollSpeed = 220;
     this.nextGateDistance = 260;
     this.elapsedTime = 0;
+    this.started = false;
     this.isPaused = false;
     this.gameOver = false;
     this.beatGhost = false;
@@ -102,18 +109,15 @@ export class GlideGame {
 
   update(dt) {
     if (this.isPaused || this.gameOver) return;
-    this.elapsedTime += dt;
-    this.particles.update(dt);
-
     if (this.input.isActionJustPressed('pause')) {
       this.pause();
       return;
     }
 
-    if (this.input.isActionJustPressed('flap')) {
-      this.glider.flap();
-      this.audio.play('laser');
-    }
+    if (this.input.isActionJustPressed('action')) this._flap();
+    this.particles.update(dt);
+    if (!this.started) return;
+    this.elapsedTime += dt;
 
     this.glider.update(dt);
     this.ghost.record(this.elapsedTime, this.glider.y, this.glider.angle);
@@ -215,7 +219,7 @@ export class GlideGame {
 
   render() {
     const ctx = this.renderer.ctx;
-    this.renderer.clear('#030712');
+    this.renderer.beginFrame('#030712');
 
     // Synthwave horizon grid
     ctx.strokeStyle = 'rgba(255, 0, 128, 0.12)';
@@ -297,6 +301,10 @@ export class GlideGame {
     ctx.shadowColor = '#00f0ff';
     ctx.fillText(`${t('hud.gates')}: ${this.gatesPassed}`, 24, 36);
     ctx.fillText(`${t('hud.score')}: ${this.score}`, ARENA_W - 180, 36);
+    if (!this.started) {
+      this.renderer.drawText(t('hud.start'), ARENA_W / 2, ARENA_H / 2 + 80, { size: 22, bold: true, align: 'center' });
+    }
+    this.renderer.endFrame();
   }
 
   dispose() {

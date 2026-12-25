@@ -33,7 +33,7 @@ export function mount(container, ctx, args) {
   const local = (/** @type {import('../../kernel/types').L10n} */ text) => text[ctx.i18n.locale] ?? text.en;
   const saved = /** @type {{ page?: string } | undefined} */ (args.restoredState);
   const requested = /** @type {any} */ (args.intent?.data)?.page;
-  let page = typeof requested === 'string' ? requested : (saved?.page ?? 'general/getting-started');
+  let page = saved?.page ?? (typeof requested === 'string' ? requested : 'general/getting-started');
   let token = 0;
   /** @type {Map<string, string>} page id → Markdown, for search */
   const cache = new Map();

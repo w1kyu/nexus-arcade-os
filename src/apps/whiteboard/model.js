@@ -171,8 +171,17 @@ export function getElementBounds(el) {
     };
   }
 
-  const w = el.width || 100;
-  const h = el.height || 100;
+  let w = el.width || 100;
+  let h = el.type === 'sticky' ? getStickyHeight(el) : el.height || 100;
+  if (el.type === 'text') {
+    const [lines, size] = [(el.text || '').split('\n'), el.fontSize || 18];
+    // An estimate, a little wide: letters of East Asia and emoji are as wide as they are high.
+    w = Math.max(
+      ...lines.map((line) => [...line].reduce((sum, c) => sum + (c > '\u2e80' ? size : size * 0.65), 0)),
+      size,
+    );
+    h = lines.length * size * 1.3;
+  }
   return {
     minX: el.x,
     minY: el.y,
@@ -182,6 +191,27 @@ export function getElementBounds(el) {
     height: h,
   };
 }
+
+/**
+ * The lines of a sticky note, broken between words so that they fit its width.
+ * @param {BoardElement} el
+ * @returns {string[]}
+ */
+export function getStickyLines(el) {
+  const max = Math.max(1, Math.floor(((el.width || 140) - 24) / 7)); // 14 px text: about 7 px for a letter
+  return (el.text || '').split('\n').flatMap((line) => {
+    const lines = [''];
+    for (const word of line.match(new RegExp(`\\S{1,${max}}|\\s+`, 'gu')) ?? []) {
+      const last = lines[lines.length - 1];
+      if (last && (last + word).trimEnd().length > max) lines.push(word.trimStart());
+      else lines[lines.length - 1] += word;
+    }
+    return lines.map((l) => l.trimEnd());
+  });
+}
+
+/** A sticky note is as high as its text needs. @param {BoardElement} el */
+export const getStickyHeight = (el) => Math.max(el.height || 140, getStickyLines(el).length * 18 + 24);
 
 /**
  * Get bounding box of all elements (or a subset).
@@ -274,6 +304,18 @@ function distanceToSegment(px, py, x1, y1, x2, y2) {
 }
 
 /**
+ * The three corners of the head of an arrow.
+ * @param {BoardElement} el
+ * @returns {Point[]}
+ */
+export function getArrowHead(el) {
+  const tip = { x: el.x2 ?? el.x, y: el.y2 ?? el.y };
+  const angle = Math.atan2(tip.y - el.y, tip.x - el.x);
+  const corner = (/** @type {number} */ a) => ({ x: tip.x - 12 * Math.cos(a), y: tip.y - 12 * Math.sin(a) });
+  return [tip, corner(angle - Math.PI / 6), corner(angle + Math.PI / 6)];
+}
+
+/**
  * Render elements to standalone SVG string.
  * @param {BoardElement[]} elements
  * @param {{ minX?: number, minY?: number, width?: number, height?: number }} [viewBox]
@@ -290,18 +332,14 @@ export function exportToSvg(elements, viewBox) {
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${width} ${height}" width="${width}" height="${height}">
-  <defs>
-    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
-      <polygon points="0 0, 10 3.5, 0 7" fill="#3b82f6" />
-    </marker>
-  </defs>
   <rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="#ffffff" />
   ${svgItems}
 </svg>`;
 }
 
 function renderElementToSvg(el) {
-  const opacity = typeof el.opacity === 'number' ? `opacity="${el.opacity}"` : '';
+  const alpha = el.type === 'highlighter' ? 0.35 : el.opacity;
+  const opacity = typeof alpha === 'number' ? `opacity="${alpha}"` : '';
   const stroke = el.stroke || '#000000';
   const strokeWidth = el.strokeWidth || 2;
   const fill = el.fill || 'none';
@@ -327,14 +365,16 @@ function renderElementToSvg(el) {
       return `<line x1="${el.x}" y1="${el.y}" x2="${el.x2 ?? el.x}" y2="${el.y2 ?? el.y}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" ${opacity} />`;
     }
     case 'arrow': {
-      return `<line x1="${el.x}" y1="${el.y}" x2="${el.x2 ?? el.x}" y2="${el.y2 ?? el.y}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" marker-end="url(#arrowhead)" ${opacity} />`;
+      const head = getArrowHead(el)
+        .map((p) => `${p.x},${p.y}`)
+        .join(' ');
+      return `<g ${opacity}><line x1="${el.x}" y1="${el.y}" x2="${el.x2 ?? el.x}" y2="${el.y2 ?? el.y}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" /><polygon points="${head}" fill="${stroke}" /></g>`;
     }
     case 'sticky': {
       const color = STICKY_COLORS[el.color || 'yellow'] || STICKY_COLORS.yellow;
       const w = el.width || 140;
-      const h = el.height || 140;
-      const textLines = (el.text || '').split('\n');
-      const textElements = textLines
+      const h = getStickyHeight(el);
+      const textElements = getStickyLines(el)
         .map((l, i) => `<tspan x="${el.x + 12}" y="${el.y + 26 + i * 18}">${escapeXml(l)}</tspan>`)
         .join('');
       return `<g ${opacity}>

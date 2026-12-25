@@ -25,7 +25,7 @@ export function exportToDot(nodes, edges, directed = false) {
 const DOT_ID = String.raw`(?:"(?:[^"\\]|\\.)*"|-?[\p{L}\p{N}_.]+)`;
 /** `name = value` and `subgraph name` are skipped; everything else is a node or a chain of edges. */
 const DOT_STATEMENT = new RegExp(
-  String.raw`${DOT_ID}\s*=\s*${DOT_ID}|\bsubgraph\s+${DOT_ID}|(${DOT_ID}(?:\s*(?:->|--)\s*${DOT_ID})*)\s*(?:\[([^\]]*)\])?`,
+  String.raw`${DOT_ID}\s*=\s*${DOT_ID}|\bsubgraph\s+${DOT_ID}|(${DOT_ID}(?:\s*(?:->|--)\s*${DOT_ID})*)\s*(?:\[((?:"(?:[^"\\]|\\.)*"|[^\]"])*)\])?`,
   'gu',
 );
 
@@ -37,7 +37,7 @@ const unquote = (id) => (id.startsWith('"') ? id.slice(1, -1).replace(/\\(.)/g, 
  * @param {string} dotStr
  */
 export function parseDot(dotStr) {
-  const text = dotStr.replace(/\/\*[\s\S]*?\*\/|^\s*(?:\/\/|#).*$/gm, '');
+  const text = dotStr.replace(/("(?:[^"\\]|\\.)*")|\/\*[\s\S]*?\*\/|\/\/.*$|^\s*#.*$/gm, '$1');
   const head = text.match(/^\s*(?:strict\s+)?(di)?graph\b[^{]*\{/i);
   const directed = Boolean(head?.[1]);
   const nodes = [];
@@ -55,14 +55,16 @@ export function parseDot(dotStr) {
 
   for (const [, chain, attrs = ''] of text.slice(head?.[0].length ?? 0).matchAll(DOT_STATEMENT)) {
     if (!chain || /^(?:graph|node|edge|subgraph)$/i.test(chain)) continue; // default attributes
-    const ids = (chain.match(new RegExp(DOT_ID, 'gu')) ?? []).map(unquote);
+    const ids = [...chain.matchAll(new RegExp(String.raw`(?:->|--)?\s*(${DOT_ID})`, 'gu'))].map(([, id]) =>
+      unquote(id),
+    );
     ids.forEach(addNode);
     if (ids.length === 1) {
       const label = attrs.match(new RegExp(String.raw`\blabel\s*=\s*(${DOT_ID})`, 'u'));
       if (label) addNode(ids[0]).label = unquote(label[1]);
       continue;
     }
-    const wMatch = attrs.match(/(?:weight|label)\s*=\s*"?(-?\d+(?:\.\d+)?)"?/);
+    const wMatch = attrs.match(/(?:weight|label)\s*=\s*"?(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)"?/i);
     const weight = wMatch ? Number(wMatch[1]) : 1;
     for (let i = 1; i < ids.length; i++) {
       edges.push({ id: `e${edges.length + 1}`, from: ids[i - 1], to: ids[i], weight });

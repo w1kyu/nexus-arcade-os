@@ -7,8 +7,25 @@
     "tempo": "Tempo (BPM)",
     "swing": "Swing",
     "pattern": "Pattern",
-    "kit": "Drum kit"
+    "kit": "Drum kit",
+    "play": "Play",
+    "stop": "Stop",
+    "mute": "Mute",
+    "solo": "Solo",
+    "step": "Step {n} ({track})",
+    "exportWav": "Export WAV",
+    "save": "Save"
   },
+  "confirmChanged": "“{name}” was changed in another window. Replace that version with yours?",
+  "confirmUnsaved": "You have unsaved changes. Continue anyway?",
   "openFailed": "“{name}” cannot be opened. The file is damaged or has another format.",
-  "saveFailed": "“{name}” could not be saved."
+  "saveFailed": "“{name}” could not be saved.",
+  "messages": {
+    "exporting": "Exporting WAV",
+    "rendering": "Rendering audio offline…",
+    "exported": "Beat Exported",
+    "exportedTo": "Saved to {path} and downloaded.",
+    "saved": "Project Saved",
+    "savedTo": "Saved to {path}"
+  }
 }

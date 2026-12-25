@@ -34,7 +34,7 @@ describe('app file paths', () => {
     expect(hits).toEqual([]);
   });
 
-  it('Turing Machine saves its state to the Documents folder', { timeout: 20000 }, async () => {
+  it('Turing Machine saves its state to the Documents folder', async () => {
     stubBrowserGaps();
     // The bare host has no file dialog: accept the suggested name in the Documents folder.
     ({ system } = await bootAllApps({

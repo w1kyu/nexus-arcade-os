@@ -496,6 +496,25 @@
 
 /* A phone has no room for the calendar and the event editor side by side. */
 @media (max-width: 600px) {
+  /* The search has its own row, else the views wrap and little stays of the week. */
+  .nx-cal-toolbar .nx-cal-nav-row:last-child {
+    flex-wrap: wrap;
+  }
+  .nx-cal-toolbar .nx-input {
+    flex: 1 1 100%;
+  }
+  .nx-cal-toolbar .nx-btn-group {
+    display: flex;
+    flex: 1 1 100%;
+  }
+  .nx-cal-toolbar .nx-btn-group .nx-btn {
+    flex: 1 1 auto;
+    padding-inline: 4px;
+  }
+  /* A long title must not widen its day. */
+  .nx-cal-timegrid-allday-cell {
+    min-width: 0;
+  }
   .nx-cal {
     position: relative;
   }

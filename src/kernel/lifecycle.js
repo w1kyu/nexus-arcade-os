@@ -150,7 +150,10 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
     void unmountApp(i);
     teardown(i);
     if (focusedId === i.id) focusedId = null;
-    host.showCrash(i.id, report, { restart: () => void restart(i.id), close: () => void close(i.id) });
+    host.showCrash(i.id, report, {
+      restart: () => void restart(i.id, source !== 'load'),
+      close: () => void close(i.id),
+    });
     bus.emit('app:crashed', { id: i.id, appId: i.appId, report });
   }
 
@@ -276,12 +279,16 @@ export function createLifecycle({ registry, bus, logger, host, createContext, os
     return true;
   }
 
-  /** @param {string} id */
-  async function restart(id) {
+  /**
+   * @param {string} id
+   * @param {boolean} [started]  false if the app's code did not load, so its launch action never ran
+   */
+  async function restart(id, started = true) {
     const i = require(id);
     const { appId, args } = i;
     await close(id);
-    return launch(appId, args);
+    // As after a reload: the file opens again, but an action such as "new note" does not run twice.
+    return launch(appId, started ? { ...args, restoredState: args.restoredState ?? null } : args);
   }
 
   /** @param {string} id */

@@ -5,7 +5,7 @@
   height: 100%;
   background: var(--bg);
   color: var(--text-1);
-  font-family: var(--nx-font-family, system-ui, sans-serif);
+  font-family: var(--font-sans);
   user-select: none;
   overflow: hidden;
 }
@@ -33,8 +33,8 @@
 .nx-uttt-main {
   flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
   padding: 12px;
   overflow: auto;
 }
@@ -118,6 +118,11 @@
 
 .nx-uttt-cell:hover:not(:disabled) {
   background: var(--surface-2);
+}
+
+.nx-uttt-cell.cursor {
+  outline: 2px solid var(--gs-accent);
+  outline-offset: -2px;
 }
 
 .nx-uttt-cell:disabled {

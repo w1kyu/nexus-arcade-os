@@ -8,6 +8,10 @@ import { h, isForeignKey } from '../../ui/dom.js';
 /** @typedef {(key: string, values?: Record<string, unknown>) => string} Translate */
 /** @typedef {Pick<import('../../kernel/types').AppContext['timers'], 'setTimeout'>} Timers They end with the window */
 
+/** @param {Translate} t @param {number} index @param {number} columns */
+const cellName = (t, index, columns) =>
+  t('play.cell', { row: Math.floor(index / columns) + 1, column: (index % columns) + 1 });
+
 /**
  * 1. Classic Wait-For-Green Reaction Test
  * @param {HTMLElement} container
@@ -196,7 +200,9 @@ export function runSequenceMemory(container, audio, onComplete, t, timers) {
   const pads = [];
 
   for (let i = 0; i < 9; i++) {
-    const pad = /** @type {HTMLButtonElement} */ (h('button', { class: 'nx-sequence-pad' }));
+    const pad = /** @type {HTMLButtonElement} */ (
+      h('button', { class: 'nx-sequence-pad', 'aria-label': cellName(t, i, 3) })
+    );
     pad.addEventListener('click', () => handlePadClick(i));
     pads.push(pad);
     grid.append(pad);
@@ -288,7 +294,7 @@ export function runNumberMemory(container, audio, onComplete, t, timers) {
     root.innerHTML = `
       <div class="nx-reaction-center-content">
         <h2>${t('play.whatNumber')}</h2>
-        <input type="text" class="nx-input nx-reaction-answer" autofocus />
+        <input type="text" class="nx-input nx-reaction-answer" aria-label="${t('play.whatNumber')}" autofocus />
         <button class="nx-game-btn nx-btn-primary" style="margin-top: 14px;">${t('play.submit')}</button>
       </div>
     `;
@@ -358,7 +364,9 @@ export function runVisualMemory(container, audio, onComplete, t, timers) {
     /** @type {HTMLButtonElement[]} */
     const cells = [];
     for (let i = 0; i < size * size; i++) {
-      const cell = /** @type {HTMLButtonElement} */ (h('button', { class: 'nx-visual-cell' }));
+      const cell = /** @type {HTMLButtonElement} */ (
+        h('button', { class: 'nx-visual-cell', 'aria-label': cellName(t, i, size) })
+      );
       cells.push(cell);
       grid.append(cell);
 

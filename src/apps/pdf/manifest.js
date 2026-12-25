@@ -23,7 +23,7 @@ export default {
       id: 'pdf.open',
       title: { en: 'Open PDF', de: 'PDF öffnen' },
       icon: 'file-text',
-      shortcut: 'Mod+Alt+D',
+      shortcut: 'Mod+Alt+Y',
     },
   ],
   terminal: [

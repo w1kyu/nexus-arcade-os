@@ -13,6 +13,8 @@ import { liveWorkers } from './workers.js';
 /**
  * @typedef {object} AdminDeps
  * @property {import('../services/storage/types.js').Database} db
+ * @property {() => () => void} holdWrites   holds the writes of this page back; returns the release
+ * @property {string} tabLock                 Web Lock that every tab of this profile holds or waits for
  * @property {import('./registry.js').Registry} registry
  * @property {import('../services/vfs/vfs.js').Vfs} vfs
  * @property {import('../services/backup/backup.js').Backup} backup
@@ -27,6 +29,8 @@ import { liveWorkers } from './workers.js';
  * @property {import('../services/search/search.js').Search | null} search
  * @property {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void>, delete(key: string): Promise<void>, entries(): Promise<Record<string, unknown>> }} intentDefaults
  * @property {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void> }} backupState
+ * @property {{ get(key: string): Promise<any>, update(key: string, change: (value: any) => unknown): Promise<unknown> }} session  the shell's saved session
+ * @property {import('./bus.js').EventBus} bus
  * @property {import('../services/network/network.js').NetworkLog} network
  * @property {import('../services/plugins/manager.js').PluginManager | null} [plugins]
  * @property {import('../services/permissions/permissions.js').Permissions} [permissions]
@@ -38,6 +42,10 @@ import { liveWorkers } from './workers.js';
 
 /** Store name → owning app id ('app:<id>/<collection>'), or null for system stores. @param {string} store */
 const appOfStore = (store) => (store.startsWith('app:') ? store.slice(4, store.indexOf('/')) : null);
+
+class OtherTabError extends Error {
+  name = 'OtherTabError';
+}
 
 /** @param {AdminDeps} deps */
 export function createAdminApi(deps) {
@@ -116,13 +124,14 @@ export function createAdminApi(deps) {
 
     /**
      * Deletes runtime caches (files cached on first use). The installed app itself (the
-     * Service Worker's precache) is kept so Nexus still works offline.
+     * Service Worker's precache) is kept so Nexus still works offline, and so are the files of the
+     * version before, which other tabs may still run (see src/sw.js).
      * @returns {Promise<number>} caches removed
      */
     async clearCaches() {
       if (!globalThis.caches) return 0;
       const names = await caches.keys();
-      const removable = names.filter((n) => !n.includes('precache'));
+      const removable = names.filter((n) => !n.includes('precache') && n !== 'nexus-previous-version');
       await Promise.all(removable.map((n) => caches.delete(n)));
       return removable.length;
     },
@@ -146,11 +155,32 @@ export function createAdminApi(deps) {
     /** @param {Blob} file @param {string} [password] */
     inspectMerge: (file, password) => backup.inspectMerge(file, password),
     /**
-     * Restores a backup; the page must reload afterwards (migrations run on boot).
+     * Restores a backup; the page must reload afterwards (migrations run on boot, and after a 'replace'
+     * no write of this page is saved any more).
      * @param {Blob} file
      * @param {{ mode: 'replace' | 'merge', password?: string, conflictStrategy?: 'keep' | 'overwrite' }} options
      */
-    restore: (file, options) => backup.restore(file, options),
+    async restore(file, options) {
+      // Another tab would write its old data over the restored data, and lose its unsaved text.
+      // shortcut: a tab opened during the restore is not seen, hold a lock of its own if that ever matters.
+      const locks = await globalThis.navigator?.locks?.query();
+      const tabs = [...(locks?.held ?? []), ...(locks?.pending ?? [])].filter((l) => l.name === deps.tabLock);
+      if (tabs.length > 1) throw new OtherTabError('This profile is open in another tab');
+      // A merge keeps what is saved here meanwhile, a replace must not.
+      const release = options.mode === 'replace' ? deps.holdWrites() : () => {};
+      try {
+        const result = await backup.restore(file, options);
+        const value = { at: Date.now(), skipped: result.skipped };
+        // Settings shows it after the reload. The data is restored already: without this note it still is.
+        await db
+          .put('kv', { scope: 'nexus.settings', key: 'restored', value })
+          .catch((error) => logger.log('warn', 'backup', 'Could not save the note about the restore', error));
+        return result;
+      } catch (error) {
+        release();
+        throw error;
+      }
+    },
     /** @returns {Promise<number | null>} when the last backup was made here */
     lastBackupAt: async () => /** @type {number | null} */ ((await deps.backupState.get('lastAt')) ?? null),
     syncFolder,
@@ -346,7 +376,7 @@ export function createAdminApi(deps) {
           // ignore
         }
       }
-      const session = /** @type {any} */ (await db.get('kv', ['system:shell', 'session'])) ?? {};
+      const session = (await deps.session.get('session')) ?? {};
       return {
         format: 'nexus-profile-card',
         version: 1,
@@ -376,27 +406,23 @@ export function createAdminApi(deps) {
           }
         }
       }
-      let layoutChanged = false;
-      const existing = /** @type {Record<string, any> | undefined} */ (await db.get('kv', ['system:shell', 'session']));
-      /** @type {Record<string, any>} */
-      const nextSession =
-        existing && typeof existing === 'object'
-          ? { ...existing }
-          : { version: 1, workspaces: { count: 4, names: [], current: 0 }, windows: [], pinned: [], recentApps: [] };
-      if (Array.isArray(card.dock)) {
-        nextSession.pinned = card.dock.filter(
-          (/** @type {unknown} */ id) => typeof id === 'string' && registry.has(id),
-        );
-        layoutChanged = true;
-      }
-      if (Array.isArray(card.widgets)) {
-        nextSession.widgets = card.widgets.filter(
-          (/** @type {unknown} */ w) => w && typeof w === 'object' && typeof (/** @type {any} */ (w).key) === 'string',
-        );
-        layoutChanged = true;
-      }
+      // Cards of older versions have empty lists, because their export found no session: keep the layout then.
+      const pinned = (Array.isArray(card.dock) ? card.dock : []).filter(
+        (/** @type {unknown} */ id) => typeof id === 'string' && registry.has(id),
+      );
+      const widgets = (Array.isArray(card.widgets) ? card.widgets : []).filter(
+        (/** @type {unknown} */ w) => w && typeof w === 'object' && typeof (/** @type {any} */ (w).key) === 'string',
+      );
+      const layoutChanged = pinned.length > 0 || widgets.length > 0;
       if (layoutChanged) {
-        await db.put('kv', nextSession, ['system:shell', 'session']);
+        const change = { ...(pinned.length ? { pinned } : {}), ...(widgets.length ? { widgets } : {}) };
+        const session = await deps.session.update('session', (stored) => ({ ...stored, ...change }));
+        // Every tab, this one too (`remote`), saves its own copy of the session again.
+        for (const remote of [false, true]) {
+          const { pinned, dockFolders = [], widgets } = /** @type {any} */ (session);
+          deps.bus.emit('session:dock-changed', { pinned, dockFolders, remote });
+          if (widgets) deps.bus.emit('session:widgets-changed', { widgets, remote });
+        }
       }
       return { appliedSettings, layoutChanged };
     },

@@ -1,5 +1,5 @@
 // @ts-check
-import { createGameShell, gsButton } from '../../games/engine/index.js';
+import { createGameShell, gsButton, gsPauseButton } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import {
   BUNDLED_QUESTIONS,
@@ -75,7 +75,7 @@ export async function mount(container, ctx) {
     gsButton(shell.labels().stats, () =>
       shell.statsDialog([{ mode: 'classic', label: t('app.title') }], { score: true }),
     ),
-    gsButton('⏸', () => shell.pause(), { 'aria-label': shell.labels().pause }),
+    gsPauseButton(shell),
   );
 
   // Timer Bar

@@ -16,7 +16,7 @@ afterEach(async () => {
 });
 
 describe('hostile files', () => {
-  it('Write drops scripts but keeps the formatting', { timeout: 20000 }, async () => {
+  it('Write drops scripts but keeps the formatting', async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
     const dir = `${system.vfs.home}/Documents`;
@@ -59,7 +59,7 @@ describe('hostile files', () => {
       },
     ],
     ['Data Structures', 'nexus.datastructures', { type: 'stack', model: { items: [], size: EVIL } }],
-  ])('%s escapes the text of a loaded state file', { timeout: 20000 }, async (_name, appId, data) => {
+  ])('%s escapes the text of a loaded state file', async (_name, appId, data) => {
     stubBrowserGaps();
     ({ system } = await bootAllApps({
       onMount(_manifest, result, args) {
@@ -80,12 +80,11 @@ describe('hostile files', () => {
     expect(document.querySelector('[onerror]')).toBeNull();
   });
 
-  it('Arcade escapes the high scores of a restored backup', { timeout: 20000 }, async () => {
+  it('Arcade escapes the high scores of a restored backup', async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
-    const { GameScoreService } = await import('../../src/games/engine/scores.js');
-    const key = new GameScoreService('nexus.snake')._key('classic');
-    await system.kv('nexus.arcade').set(key, [{ score: EVIL }]);
+    await system.kv('system:xp').set('stats', { 'nexus.snake': { bestScore: EVIL, gamesPlayed: EVIL } });
+    await system.achievements.load();
     await system.lifecycle.launch('nexus.arcade');
     await vi.waitFor(() => expect(document.body.innerHTML).toContain('onerror'));
     expect(document.querySelector('[onerror]')).toBeNull();

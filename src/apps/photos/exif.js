@@ -39,8 +39,8 @@ export function parseExif(buffer) {
   while (offset + 4 <= view.byteLength) {
     const marker = view.getUint16(offset);
     offset += 2;
-    if (marker === 0xffe1) {
-      // APP1 marker
+    // APP1 also holds XMP data, often in front of the EXIF data.
+    if (marker === 0xffe1 && offset + 6 <= view.byteLength && view.getUint32(offset + 2) === 0x45786966) {
       app1Offset = offset;
       break;
     } else if ((marker & 0xff00) === 0xff00 && marker !== 0xff00 && marker !== 0xffd8 && marker !== 0xffd9) {
@@ -54,15 +54,6 @@ export function parseExif(buffer) {
 
   if (app1Offset === -1) return null;
   const tiffStart = app1Offset + 2 + 6; // skip length (2 bytes) + 'Exif\0\0' (6 bytes)
-
-  // Verify 'Exif\0\0' header
-  const exifHeader = String.fromCharCode(
-    view.getUint8(app1Offset + 2),
-    view.getUint8(app1Offset + 3),
-    view.getUint8(app1Offset + 4),
-    view.getUint8(app1Offset + 5),
-  );
-  if (exifHeader !== 'Exif') return null;
 
   // Read TIFF header
   const byteOrder = view.getUint16(tiffStart);

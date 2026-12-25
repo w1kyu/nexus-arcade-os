@@ -18,6 +18,46 @@ describe('Shared Visualizer Engine', () => {
     expect(state.costs.get('a')).toBe(Infinity);
   });
 
+  it('goes forward again after a step back from the end', () => {
+    const engine = new VisualizerEngine();
+    const controls = renderVisualizerControls(engine);
+    const forward = /** @type {HTMLButtonElement} */ (controls.querySelector('[title="Step forward"]'));
+    engine.init(function* () {
+      yield {};
+      yield {};
+    });
+    while (engine.stepForward());
+    expect(forward.disabled).toBe(true);
+    engine.stepBackward();
+    expect(forward.disabled).toBe(false);
+    engine.togglePlay();
+    expect([engine.isPlaying, engine.currentIndex]).toEqual([true, 0]); // not from the start again
+    engine.pause();
+    forward.click();
+    expect(engine.currentIndex).toBe(1);
+  });
+
+  it('shows the work of a generator that keeps its own objects, also after a step back', () => {
+    const model = { root: { children: /** @type {string[]} */ ([]) } };
+    const engine = new VisualizerEngine({
+      getSnapshot: () => ({ ...model }),
+      restoreSnapshot: (snap) => Object.assign(model, snap),
+    });
+    engine.init(function* () {
+      const node = model.root;
+      yield {};
+      yield {};
+      node.children.push('new');
+      yield {};
+    });
+    engine.stepForward();
+    engine.stepForward();
+    engine.stepBackward();
+    engine.stepForward();
+    engine.stepForward();
+    expect(model.root.children).toEqual(['new']);
+  });
+
   it('steps forward and backward through a generator with counters and snapshots', () => {
     let state = [3, 1, 2];
 

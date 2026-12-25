@@ -22,7 +22,7 @@ export const terminal = {
     const to = args[3];
 
     if (isNaN(val)) {
-      io.err(`Invalid number: "${args[0]}"\n`);
+      io.err(`${ctx.i18n.t('cli.badNumber', { text: args[0] })}\n`);
       return 1;
     }
 
@@ -43,7 +43,7 @@ export const terminal = {
     }
 
     if (!foundCat) {
-      io.err(`Could not find conversion from "${from}" to "${to}".\n`);
+      io.err(`${ctx.i18n.t('cli.noConversion', { from, to })}\n`);
       return 1;
     }
 
@@ -202,14 +202,14 @@ export async function mount(root, ctx) {
     const leftPanel = h(
       'div',
       { class: 'nx-conv-panel' },
-      h('span', { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' } }, ctx.i18n.t('from')),
+      h('span', { style: { fontSize: '12px', color: 'var(--text-3)' } }, ctx.i18n.t('from')),
       leftInput,
       fromSelect,
     );
     const rightPanel = h(
       'div',
       { class: 'nx-conv-panel' },
-      h('span', { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' } }, ctx.i18n.t('to')),
+      h('span', { style: { fontSize: '12px', color: 'var(--text-3)' } }, ctx.i18n.t('to')),
       rightInput,
       toSelect,
     );
@@ -260,7 +260,7 @@ export async function mount(root, ctx) {
 
     romIn.addEventListener('input', () => {
       const num = romanToArabic(romIn.value);
-      if (num !== null) arabIn.value = String(num);
+      arabIn.value = num === null ? '' : String(num);
     });
 
     const romanCard = h(

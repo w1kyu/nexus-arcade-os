@@ -1,7 +1,89 @@
 // @ts-check
 import { guardFormula, unguardFormula } from '../../ui/csv.js';
 import { formatLocalDate } from '../../ui/dates.js';
-import { evaluateFormula, extractDependencies, DependencyGraph, ERRORS } from './engine.js';
+import {
+  evaluateFormula,
+  extractDependencies,
+  renameSheetInFormula,
+  shiftFormula,
+  DependencyGraph,
+  ERRORS,
+} from './engine.js';
+
+/** The decimal sign of this browser: cells show their numbers with it. */
+const DECIMAL = (1.5).toLocaleString().includes(',') ? ',' : '.';
+
+/**
+ * A number written with thousands separators or a decimal comma as a plain number (1.234,5 → 1234.5).
+ * Any other text stays as it is, also one with four groups (an IP address).
+ * @param {string} text
+ * @param {string} decimal
+ */
+function plainNumber(text, decimal) {
+  const number = text.trim();
+  const [group, pattern] =
+    decimal === ','
+      ? ['.', /^[+-]?(\d+|\d{1,3}(\.\d{3}){1,2})(,\d+)?$/]
+      : [',', /^[+-]?(\d+|\d{1,3}(,\d{3}){1,2})(\.\d+)?$/];
+  return pattern.test(number) ? number.replaceAll(group, '').replace(decimal, '.') : text;
+}
+
+/** A typed or pasted text; a number may have the commas of this browser's language. @param {string} text */
+export const readInput = (text) => (text.includes(',') ? plainNumber(text, DECIMAL) : text);
+
+/**
+ * Splits CSV or TSV text. Empty rows stay: the rows after them keep their place.
+ * @param {string} text
+ * @param {string} delimiter
+ */
+function splitRows(text, delimiter) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') field += c;
+      else if (text[i + 1] === '"') field += text[i++];
+      else quoted = false;
+    } else if (c === '"' && !field) {
+      quoted = true;
+    } else if (c === delimiter) {
+      row.push(field);
+      field = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      rows.push([...row, field]);
+      row = [];
+      field = '';
+    } else {
+      field += c;
+    }
+  }
+  if (field || row.length) rows.push([...row, field]);
+  return rows;
+}
+
+/**
+ * Pasted rows for a selection: one cell fills all of it, a larger block keeps its size.
+ * @template T
+ * @param {T[][]} rows
+ * @param {number} width
+ * @param {number} height
+ */
+const fillRows = (rows, width, height) =>
+  rows.length === 1 && rows[0].length === 1 ? Array(height).fill(Array(width).fill(rows[0][0])) : rows;
+
+/** Quotes a field that holds the delimiter, a quote or a line break. */
+const quoteField = (/** @type {string} */ text, /** @type {string} */ delimiter) =>
+  text.includes(delimiter) || /["\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+
+/** The full number of a cell (a shown one is rounded), or the text it shows. @param {any} cell */
+const plainValue = (cell) =>
+  cell && cell.format !== 'date' && String(cell.value).trim() && !isNaN(Number(cell.value))
+    ? String(cell.value)
+    : formatValue(cell?.value, cell?.format);
 
 /**
  * Cell formatting helper.
@@ -78,6 +160,7 @@ export class SpreadsheetModel {
     /** @type {Array<string>} Redo stack */
     this.redoStack = [];
     this.maxHistory = 100;
+    this.batching = false;
 
     this.rebuildGraphAndCompute();
   }
@@ -106,11 +189,25 @@ export class SpreadsheetModel {
    * Pushes current state to undo history.
    */
   pushHistory() {
-    this.undoStack.push(JSON.stringify(this.toJSON()));
-    if (this.undoStack.length > this.maxHistory) {
+    if (this.batching) return;
+    const snapshot = JSON.stringify(this.toJSON());
+    this.undoStack.push(snapshot);
+    // Fewer steps for a very large document: 100 of its snapshots would fill the memory of the tab.
+    while (this.undoStack.length > Math.min(this.maxHistory, Math.max(5, 1e8 / snapshot.length))) {
       this.undoStack.shift();
     }
     this.redoStack = [];
+  }
+
+  /** Makes all changes in `run` one undo step. @param {() => void} run */
+  batch(run) {
+    this.pushHistory();
+    this.batching = true;
+    try {
+      run();
+    } finally {
+      this.batching = false;
+    }
   }
 
   /**
@@ -141,23 +238,43 @@ export class SpreadsheetModel {
   rebuildGraphAndCompute() {
     this.graph = new DependencyGraph();
 
-    // Register all dependencies
+    // Register all dependencies. The plain cells get their value first, the formulas need it.
+    const formulas = [];
     for (const sheet of this.sheets) {
       for (const [key, cell] of Object.entries(sheet.cells)) {
         if (cell.raw && typeof cell.raw === 'string' && cell.raw.startsWith('=')) {
-          const [colStr, rowStr] = key.split(':');
-          const cellKey = `${sheet.name}:${colStr}:${rowStr}`;
-          const deps = extractDependencies(cell.raw, sheet.name).map((d) => `${d.sheet}:${d.col}:${d.row}`);
-          this.graph.setDependencies(cellKey, deps);
-        }
+          this.graph.setDependencies(`${sheet.name}:${key}`, this.dependenciesOf(cell.raw, sheet));
+          formulas.push([sheet, key]);
+        } else this.evaluateCell(sheet, key, false);
       }
     }
 
-    // Evaluate all cells
-    for (const sheet of this.sheets) {
-      for (const key of Object.keys(sheet.cells)) {
-        this.evaluateCell(sheet, key, false);
-      }
+    for (const [sheet, key] of formulas) this.evaluateCell(sheet, key, false);
+    // Formulas that use other formulas, now in the right order.
+    this.evaluateDependents([...this.graph.dependencies.keys()]);
+  }
+
+  /**
+   * The cells a formula uses, as keys of the graph.
+   * @param {string} raw
+   * @param {any} sheet
+   */
+  dependenciesOf(raw, sheet) {
+    return extractDependencies(raw, sheet.name).map(
+      (d) => `${this.getSheet(d.sheet)?.name ?? d.sheet}:${d.col}:${d.row}`,
+    );
+  }
+
+  /** Computes all formulas that use these cells. @param {string[]} cellKeys "sheet:col:row" */
+  evaluateDependents(cellKeys) {
+    const circular = new Set();
+    for (const cellKey of [...this.graph.getEvaluationOrder(cellKeys, circular), ...circular]) {
+      const [sheetName, col, row] = cellKey.split(':');
+      const sheet = this.getSheet(sheetName);
+      const key = `${col}:${row}`;
+      if (!sheet?.cells[key]) continue; // a file can have two sheets with one name: the cell can be in the second
+      if (circular.has(cellKey)) sheet.cells[key].value = ERRORS.REF;
+      else this.evaluateCell(sheet, key, false);
     }
   }
 
@@ -169,56 +286,41 @@ export class SpreadsheetModel {
    */
   evaluateCell(sheet, key, recomputeDependents = true) {
     const cell = sheet.cells[key];
-    if (!cell) return;
 
-    if (!cell.raw || typeof cell.raw !== 'string' || !cell.raw.startsWith('=')) {
+    if (!cell) {
+      // An emptied cell: only the formulas that use it change.
+    } else if (!cell.raw || typeof cell.raw !== 'string' || !cell.raw.startsWith('=')) {
       cell.value = cell.raw;
     } else {
-      const [colStr, rowStr] = key.split(':');
-      const cellKey = `${sheet.name}:${colStr}:${rowStr}`;
-
-      if (this.graph.hasCycle(cellKey)) {
-        cell.value = ERRORS.REF;
-      } else {
-        const ctx = {
-          getCellValue: (targetSheet, col, row) => {
-            const s = this.getSheet(targetSheet || sheet.name);
-            if (!s) return ERRORS.REF;
-            const targetCell = s.cells[`${col}:${row}`];
-            return targetCell ? targetCell.value : '';
-          },
-          getRangeValues: (targetSheet, startCol, startRow, endCol, endRow) => {
-            const s = this.getSheet(targetSheet || sheet.name);
-            if (!s) return [];
-            const rows = [];
-            for (let r = startRow; r <= endRow; r++) {
-              const row = [];
-              for (let c = startCol; c <= endCol; c++) {
-                const targetCell = s.cells[`${c}:${r}`];
-                row.push(targetCell ? targetCell.value : '');
-              }
-              rows.push(row);
+      const ctx = {
+        getCellValue: (targetSheet, col, row) => {
+          const s = this.getSheet(targetSheet || sheet.name);
+          if (!s) return ERRORS.REF;
+          const targetCell = s.cells[`${col}:${row}`];
+          return targetCell ? targetCell.value : '';
+        },
+        getRangeValues: (targetSheet, startCol, startRow, endCol, endRow) => {
+          const s = this.getSheet(targetSheet || sheet.name);
+          if (!s) return ERRORS.REF;
+          const rows = [];
+          for (let r = startRow; r <= endRow; r++) {
+            const row = [];
+            for (let c = startCol; c <= endCol; c++) {
+              const targetCell = s.cells[`${c}:${r}`];
+              row.push(targetCell ? targetCell.value : '');
             }
-            return rows;
-          },
-        };
+            rows.push(row);
+          }
+          return rows;
+        },
+      };
 
-        cell.value = evaluateFormula(cell.raw, ctx, sheet.name);
-      }
+      cell.value = evaluateFormula(cell.raw, ctx, sheet.name);
     }
 
     if (recomputeDependents) {
       const [colStr, rowStr] = key.split(':');
-      const startKey = `${sheet.name}:${colStr}:${rowStr}`;
-      const dependents = this.graph.getEvaluationOrder([startKey]);
-
-      for (const depKey of dependents) {
-        const [depSheetName, depCol, depRow] = depKey.split(':');
-        const depSheet = this.getSheet(depSheetName);
-        if (depSheet) {
-          this.evaluateCell(depSheet, `${depCol}:${depRow}`, false);
-        }
-      }
+      this.evaluateDependents([`${sheet.name}:${colStr}:${rowStr}`]);
     }
   }
 
@@ -235,9 +337,11 @@ export class SpreadsheetModel {
     const sheet = this.getSheet(sheetId);
     if (!sheet) return;
 
+    const key = `${col}:${row}`;
+    // Leaving an editor without a change is no undo step.
+    if (!style && !format && (raw ?? '') === (sheet.cells[key]?.raw ?? '')) return;
     this.pushHistory();
 
-    const key = `${col}:${row}`;
     const cellKey = `${sheet.name}:${col}:${row}`;
 
     // If empty raw string and no style, delete cell
@@ -258,8 +362,7 @@ export class SpreadsheetModel {
 
     // Update dependency graph
     if (typeof raw === 'string' && raw.startsWith('=')) {
-      const deps = extractDependencies(raw, sheet.name).map((d) => `${d.sheet}:${d.col}:${d.row}`);
-      this.graph.setDependencies(cellKey, deps);
+      this.graph.setDependencies(cellKey, this.dependenciesOf(raw, sheet));
     } else {
       this.graph.removeCell(cellKey);
     }
@@ -332,15 +435,22 @@ export class SpreadsheetModel {
   }
 
   /**
-   * Renames a sheet.
+   * Renames a sheet, also in the formulas that name it.
    * @param {string} id
    * @param {string} newName
+   * @returns {boolean} false for a name that is taken, or that a formula cannot hold
    */
   renameSheet(id, newName) {
     const sheet = this.getSheet(id);
-    if (!sheet || !newName.trim()) return false;
+    const name = newName.trim();
+    if (!sheet || !name || /[':!]/.test(name) || ![undefined, sheet].includes(this.getSheet(name))) return false;
     this.pushHistory();
-    sheet.name = newName.trim();
+    for (const { cells } of this.sheets) {
+      for (const cell of Object.values(cells)) {
+        if (String(cell.raw).startsWith('=')) cell.raw = renameSheetInFormula(cell.raw, sheet.name, name);
+      }
+    }
+    sheet.name = name;
     this.rebuildGraphAndCompute();
     return true;
   }
@@ -370,20 +480,21 @@ export class SpreadsheetModel {
         rowCells.push(cell ? { ...cell } : null);
       }
       const sortVal = sheet.cells[`${sortCol}:${r}`]?.value ?? '';
-      rowsData.push({ rowCells, sortVal });
+      rowsData.push({ rowCells, sortVal, row: r });
     }
 
-    // Sort rows
+    // Sort rows: numbers, then texts; empty cells always last.
     rowsData.sort((a, b) => {
       const vA = a.sortVal;
       const vB = b.sortVal;
+      if (vA === '' || vB === '') return Number(vA === '') - Number(vB === '');
       const numA = Number(vA);
       const numB = Number(vB);
       let cmp;
-      if (!isNaN(numA) && !isNaN(numB) && vA !== '' && vB !== '') {
+      if (!isNaN(numA) && !isNaN(numB)) {
         cmp = numA - numB;
       } else {
-        cmp = String(vA).localeCompare(String(vB));
+        cmp = Number(isNaN(numA)) - Number(isNaN(numB)) || String(vA).localeCompare(String(vB));
       }
       return ascending ? cmp : -cmp;
     });
@@ -396,7 +507,7 @@ export class SpreadsheetModel {
         const key = `${targetCol}:${targetRow}`;
         const source = rowsData[i].rowCells[c];
         if (source) {
-          sheet.cells[key] = source;
+          sheet.cells[key] = { ...source, raw: shiftFormula(source.raw, 0, targetRow - rowsData[i].row) };
         } else {
           delete sheet.cells[key];
         }
@@ -423,8 +534,8 @@ export class SpreadsheetModel {
     for (let r = startRow; r <= endRow; r++) {
       const line = [];
       for (let c = startCol; c <= endCol; c++) {
-        const cell = sheet.cells[`${c}:${r}`];
-        line.push(cell ? formatValue(cell.value, cell.format) : '');
+        const text = plainValue(sheet.cells[`${c}:${r}`]);
+        line.push(quoteField(isNaN(Number(text)) ? text : text.replace('.', DECIMAL), '\t'));
       }
       lines.push(line.join('\t'));
     }
@@ -432,33 +543,92 @@ export class SpreadsheetModel {
   }
 
   /**
-   * Imports TSV string starting at targetCol, targetRow.
+   * Imports TSV string starting at targetCol, targetRow. One value fills the selection up to endCol, endRow.
    * @param {string} sheetId
    * @param {number} targetCol
    * @param {number} targetRow
    * @param {string} tsv
+   * @param {number} [endCol]
+   * @param {number} [endRow]
    */
-  importTSV(sheetId, targetCol, targetRow, tsv) {
+  importTSV(sheetId, targetCol, targetRow, tsv, endCol = targetCol, endRow = targetRow) {
     const sheet = this.getSheet(sheetId);
     if (!sheet || !tsv) return;
 
     this.pushHistory();
 
-    const lines = tsv.split(/\r?\n/);
-    for (let r = 0; r < lines.length; r++) {
-      if (!lines[r] && r === lines.length - 1) continue;
-      const cells = lines[r].split('\t');
-      for (let c = 0; c < cells.length; c++) {
-        const col = targetCol + c;
-        const row = targetRow + r;
-        const raw = cells[c];
-        const key = `${col}:${row}`;
+    const pasted = splitRows(tsv.replace(/^\uFEFF/, ''), '\t');
+    const rows = fillRows(pasted, endCol - targetCol + 1, endRow - targetRow + 1);
+    for (let r = 0; r < rows.length; r++) {
+      for (let c = 0; c < rows[r].length; c++) {
+        const key = `${targetCol + c}:${targetRow + r}`;
         if (!sheet.cells[key]) sheet.cells[key] = { raw: '', value: '' };
-        sheet.cells[key].raw = raw;
+        sheet.cells[key].raw = readInput(rows[r][c]);
       }
     }
+    this.growTo(sheet, targetCol, targetRow, rows);
 
     this.rebuildGraphAndCompute();
+  }
+
+  /**
+   * Copies a block of cells: the text for other apps, and the cells with their formulas for pasteRange.
+   * @param {string} sheetId
+   * @param {number} startCol
+   * @param {number} startRow
+   * @param {number} endCol
+   * @param {number} endRow
+   */
+  copyRange(sheetId, startCol, startRow, endCol, endRow) {
+    const { cells } = this.getSheet(sheetId);
+    const rows = [];
+    for (let r = startRow; r <= endRow; r++) {
+      const row = [];
+      for (let c = startCol; c <= endCol; c++) row.push(structuredClone(cells[`${c}:${r}`]));
+      rows.push(row);
+    }
+    return { text: this.exportTSV(sheetId, startCol, startRow, endCol, endRow), col: startCol, row: startRow, rows };
+  }
+
+  /**
+   * Pastes a block from copyRange. The references of its formulas move with it, but not after a cut.
+   * One copied cell fills the selection up to endCol, endRow; a cut cell moves to one place.
+   * @param {string} sheetId
+   * @param {number} col
+   * @param {number} row
+   * @param {ReturnType<SpreadsheetModel['copyRange']> & { cut?: boolean }} copied
+   * @param {number} [endCol]
+   * @param {number} [endRow]
+   */
+  pasteRange(sheetId, col, row, copied, endCol = col, endRow = row) {
+    const sheet = this.getSheet(sheetId);
+    if (!sheet) return;
+    this.pushHistory();
+    const rows = copied.cut ? copied.rows : fillRows(copied.rows, endCol - col + 1, endRow - row + 1);
+    const filled = rows !== copied.rows;
+    rows.forEach((cells, r) =>
+      cells.forEach((cell, c) => {
+        const key = `${col + c}:${row + r}`;
+        if (!cell) return delete sheet.cells[key];
+        const [fromCol, fromRow] = filled ? [copied.col, copied.row] : [copied.col + c, copied.row + r];
+        const raw = copied.cut ? cell.raw : shiftFormula(String(cell.raw), col + c - fromCol, row + r - fromRow);
+        sheet.cells[key] = { ...structuredClone(cell), raw };
+      }),
+    );
+    this.growTo(sheet, col, row, rows);
+    this.rebuildGraphAndCompute();
+  }
+
+  /**
+   * Makes the grid large enough for the rows that start at a cell.
+   * @param {any} sheet
+   * @param {number} col
+   * @param {number} row
+   * @param {string[][]} rows
+   */
+  growTo(sheet, col, row, rows) {
+    sheet.rowCount = Math.max(sheet.rowCount, row + rows.length);
+    sheet.colCount = rows.reduce((count, cells) => Math.max(count, col + cells.length), sheet.colCount);
   }
 
   /**
@@ -483,13 +653,7 @@ export class SpreadsheetModel {
     for (let r = 0; r <= maxRow; r++) {
       const row = [];
       for (let c = 0; c <= maxCol; c++) {
-        const cell = sheet.cells[`${c}:${r}`];
-        let val = cell ? formatValue(cell.value, cell.format) : '';
-        if (isNaN(Number(cell?.value))) val = guardFormula(val); // a formatted number such as -1.234,50 € is no text
-        if (val.includes(',') || val.includes('"') || val.includes('\n')) {
-          val = `"${val.replace(/"/g, '""')}"`;
-        }
-        row.push(val);
+        row.push(quoteField(guardFormula(plainValue(sheet.cells[`${c}:${r}`])), ','));
       }
       rows.push(row.join(','));
     }
@@ -500,65 +664,33 @@ export class SpreadsheetModel {
    * Imports CSV text into a sheet.
    * @param {string} sheetId
    * @param {string} csvText
+   * @param {string} [separator] between the fields; without it the first line decides
    */
-  importCSV(sheetId, csvText) {
+  importCSV(sheetId, csvText, separator) {
     const sheet = this.getSheet(sheetId);
     if (!sheet) return;
 
     this.pushHistory();
     sheet.cells = {};
 
-    // Simple CSV parser supporting quotes
-    const rows = [];
-    let curRow = [];
-    let curField = '';
-    let inQuotes = false;
-
-    for (let i = 0; i < csvText.length; i++) {
-      const c = csvText[i];
-      if (inQuotes) {
-        if (c === '"') {
-          if (i + 1 < csvText.length && csvText[i + 1] === '"') {
-            curField += '"';
-            i++;
-          } else {
-            inQuotes = false;
-          }
-        } else {
-          curField += c;
-        }
-      } else {
-        if (c === '"') {
-          inQuotes = true;
-        } else if (c === ',') {
-          curRow.push(curField);
-          curField = '';
-        } else if (c === '\n' || c === '\r') {
-          if (c === '\r' && i + 1 < csvText.length && csvText[i + 1] === '\n') {
-            i++;
-          }
-          curRow.push(curField);
-          rows.push(curRow);
-          curRow = [];
-          curField = '';
-        } else {
-          curField += c;
-        }
-      }
-    }
-    if (curField || curRow.length > 0) {
-      curRow.push(curField);
-      rows.push(curRow);
-    }
+    const text = csvText.replace(/^\uFEFF/, '');
+    // Where the comma is the decimal sign, as in German, programs put `;` between the fields.
+    const [head] = text.slice(0, 10_000).replace(/"[^"]*"/g, '').trim().split(/[\r\n]/); // prettier-ignore
+    const count = (/** @type {string} */ sign) => head.split(sign).length;
+    const delimiter = separator ?? [',', ';', '\t'].reduce((best, sign) => (count(sign) > count(best) ? sign : best));
+    const rows = splitRows(text, delimiter);
+    const decimal =
+      delimiter !== ',' && rows.some((row) => row.some((f) => /^\s*[+-]?[\d.]*\d,\d+\s*$/.test(f))) ? ',' : '.';
 
     for (let r = 0; r < rows.length; r++) {
       for (let c = 0; c < rows[r].length; c++) {
-        const raw = unguardFormula(rows[r][c]);
+        const raw = plainNumber(unguardFormula(rows[r][c]), decimal);
         if (raw !== '') {
           sheet.cells[`${c}:${r}`] = { raw, value: raw };
         }
       }
     }
+    this.growTo(sheet, 0, 0, rows);
 
     this.rebuildGraphAndCompute();
   }
@@ -615,8 +747,9 @@ export class SpreadsheetModel {
   loadJSON(data) {
     if (!data) return;
     this.title = data.title || 'Untitled Spreadsheet';
-    this.sheets = data.sheets || [];
-    this.activeSheetId = data.activeSheetId || (this.sheets[0] ? this.sheets[0].id : 'sheet1');
+    if (!data.sheets?.length) throw new Error('A spreadsheet without sheets');
+    this.sheets = data.sheets;
+    this.activeSheetId = data.activeSheetId || this.sheets[0].id;
     this.rebuildGraphAndCompute();
   }
 }

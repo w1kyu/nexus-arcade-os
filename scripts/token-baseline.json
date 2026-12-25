@@ -36,7 +36,7 @@
       "fontSizes": 0
     },
     "connectfour": {
-      "colors": 9,
+      "colors": 7,
       "controls": 0,
       "fontSizes": 0
     },
@@ -65,13 +65,8 @@
       "controls": 0,
       "fontSizes": 0
     },
-    "paint": {
-      "colors": 4,
-      "controls": 0,
-      "fontSizes": 0
-    },
     "pixelart": {
-      "colors": 6,
+      "colors": 2,
       "controls": 0,
       "fontSizes": 1
     },
@@ -79,11 +74,6 @@
       "colors": 0,
       "controls": 0,
       "fontSizes": 6
-    },
-    "sheets": {
-      "colors": 1,
-      "controls": 0,
-      "fontSizes": 0
     },
     "sokoban": {
       "colors": 16,
@@ -116,7 +106,7 @@
       "fontSizes": 0
     },
     "write": {
-      "colors": 4,
+      "colors": 2,
       "controls": 0,
       "fontSizes": 6
     }

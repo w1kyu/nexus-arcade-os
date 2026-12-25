@@ -4,7 +4,7 @@
     "description": "Tic-Tac-Toe in Tic-Tac-Toe, gegen den Computer oder Freunde"
   },
   "mode": {
-    "ai": "vs KI",
+    "ai": "gegen KI",
     "local": "Lokal 2P"
   },
   "difficulty": {

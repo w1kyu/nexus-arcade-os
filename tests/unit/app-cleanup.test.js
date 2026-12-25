@@ -60,7 +60,7 @@ describe('app cleanup on close', () => {
     expect(taken).toEqual([]);
   });
 
-  it('2048 stops taking W, A, S, D after its window closes', { timeout: 20000 }, async () => {
+  it('2048 stops taking W, A, S, D after its window closes', async () => {
     stubBrowserGaps();
     ({ system } = await bootAllApps());
     const id = await system.lifecycle.launch('nexus.2048');

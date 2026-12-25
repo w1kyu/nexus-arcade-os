@@ -1,7 +1,7 @@
 // @ts-check
 import { h, icon } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
-import { createToolLayout } from '../../ui/tool-layout.js';
+import { createToolLayout as toolLayout } from '../../ui/tool-layout.js';
 import {
   aesDecrypt,
   aesEncrypt,
@@ -56,6 +56,8 @@ import './styles.css';
 /** @type {import('../../kernel/types').AppModule['mount']} */
 export async function mount(container, ctx, args = {}) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v = {}) => ctx.i18n.t(k, v);
+  const locale = /** @type {'en' | 'de'} */ (ctx.i18n.locale);
+  const createToolLayout = (/** @type {Parameters<typeof toolLayout>[0]} */ opts) => toolLayout({ locale, ...opts });
   const root = h('div', { class: 'nx-devtools-app' });
 
   // Sidebar
@@ -157,6 +159,7 @@ export async function mount(container, ctx, args = {}) {
   function selectTool(/** @type {string} */ id) {
     if (!toolPanes[id]) return;
     activeTool = id;
+    ctx.window?.stateChanged();
     for (const k of Object.keys(toolButtons)) {
       toolButtons[k].setAttribute('aria-pressed', String(k === id));
       toolPanes[k].hidden = k !== id;
@@ -177,19 +180,18 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 1: JSON Toolkit ──────────────────────────────────────────
   const jsonLayout = createToolLayout({
-    title: 'JSON Toolkit',
+    title: t('tools.json'),
     iconName: 'file-code',
-    inputTitle: 'JSON Input',
-    outputTitle: 'Formatted / Converted',
-    inputPlaceholder: 'Paste JSON here...',
-    outputPlaceholder: 'Output will appear here...',
+    inputTitle: t('json.input'),
+    outputTitle: t('json.output'),
+    inputPlaceholder: t('json.paste'),
     allowSwap: true,
     onInput: (text) => {
       const val = validateJson(text);
       if (val.valid) {
-        jsonLayout.setStatus('Valid JSON', 'success');
+        jsonLayout.setStatus(t('json.valid'), 'success');
       } else {
-        jsonLayout.setStatus(`Syntax Error: ${val.error} (line ${val.line}, col ${val.column})`, 'error');
+        jsonLayout.setStatus(t('json.syntaxError', { error: val.error, line: val.line, column: val.column }), 'error');
       }
     },
   });
@@ -199,7 +201,7 @@ export async function mount(container, ctx, args = {}) {
   formatBtn.addEventListener('click', () => {
     try {
       jsonLayout.setOutput(formatJson(jsonLayout.inputTextarea.value, '2'));
-      jsonLayout.setStatus('Formatted with 2 spaces', 'success', 2000);
+      jsonLayout.setStatus(t('json.formatted'), 'success', 2000);
     } catch (e) {
       jsonLayout.setStatus(String(e.message || e), 'error');
     }
@@ -209,18 +211,18 @@ export async function mount(container, ctx, args = {}) {
   minifyBtn.addEventListener('click', () => {
     try {
       jsonLayout.setOutput(minifyJson(jsonLayout.inputTextarea.value));
-      jsonLayout.setStatus('Minified JSON', 'success', 2000);
+      jsonLayout.setStatus(t('json.minified'), 'success', 2000);
     } catch (e) {
       jsonLayout.setStatus(String(e.message || e), 'error');
     }
   });
 
-  const sortBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, 'Sort Keys');
+  const sortBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, t('json.sort'));
   sortBtn.addEventListener('click', () => {
     try {
       const sorted = sortJsonKeys(JSON.parse(jsonLayout.inputTextarea.value));
       jsonLayout.setOutput(JSON.stringify(sorted, null, 2));
-      jsonLayout.setStatus('Sorted JSON keys', 'success', 2000);
+      jsonLayout.setStatus(t('json.sorted'), 'success', 2000);
     } catch (e) {
       jsonLayout.setStatus(String(e.message || e), 'error');
     }
@@ -230,7 +232,7 @@ export async function mount(container, ctx, args = {}) {
   toCsvBtn.addEventListener('click', () => {
     try {
       jsonLayout.setOutput(jsonToCsv(jsonLayout.inputTextarea.value));
-      jsonLayout.setStatus('Converted to CSV', 'success', 2000);
+      jsonLayout.setStatus(t('json.csv'), 'success', 2000);
     } catch (e) {
       jsonLayout.setStatus(String(e.message || e), 'error');
     }
@@ -240,18 +242,18 @@ export async function mount(container, ctx, args = {}) {
   toYamlBtn.addEventListener('click', () => {
     try {
       jsonLayout.setOutput(jsonToYaml(JSON.parse(jsonLayout.inputTextarea.value)));
-      jsonLayout.setStatus('Converted to YAML', 'success', 2000);
+      jsonLayout.setStatus(t('json.yaml'), 'success', 2000);
     } catch (e) {
       jsonLayout.setStatus(String(e.message || e), 'error');
     }
   });
 
-  const toTypesBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, 'JSON → TS Types');
+  const toTypesBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, t('json.toTypes'));
   toTypesBtn.addEventListener('click', () => {
     try {
       const types = jsonToTypes(jsonLayout.inputTextarea.value);
       jsonLayout.setOutput(types.typescript);
-      jsonLayout.setStatus('Generated TypeScript types', 'success', 2000);
+      jsonLayout.setStatus(t('json.types'), 'success', 2000);
     } catch (e) {
       jsonLayout.setStatus(String(e.message || e), 'error');
     }
@@ -269,10 +271,10 @@ export async function mount(container, ctx, args = {}) {
   let cryptoAction = 'encode';
 
   const cryptoLayout = createToolLayout({
-    title: 'Encoding & Crypto',
+    title: t('tools.crypto'),
     iconName: 'key',
-    inputTitle: 'Input Text / Data',
-    outputTitle: 'Output Result',
+    inputTitle: t('crypto.input'),
+    outputTitle: t('crypto.output'),
     allowSwap: true,
     onInput: () => runCrypto(),
   });
@@ -281,33 +283,33 @@ export async function mount(container, ctx, args = {}) {
     'select',
     { class: 'nx-select' },
     h('option', { value: 'base64' }, 'Base64'),
-    h('option', { value: 'base64url' }, 'Base64 URL-safe'),
+    h('option', { value: 'base64url' }, t('crypto.base64url')),
     h('option', { value: 'base32' }, 'Base32'),
-    h('option', { value: 'hex' }, 'Hexadecimal'),
-    h('option', { value: 'binary' }, 'Binary (01)'),
-    h('option', { value: 'url' }, 'URL Encode'),
-    h('option', { value: 'html' }, 'HTML Entities'),
-    h('option', { value: 'unicode' }, 'Unicode Escapes'),
+    h('option', { value: 'hex' }, t('crypto.hex')),
+    h('option', { value: 'binary' }, t('crypto.binary')),
+    h('option', { value: 'url' }, t('crypto.url')),
+    h('option', { value: 'html' }, t('crypto.html')),
+    h('option', { value: 'unicode' }, t('crypto.unicode')),
     h('option', { value: 'punycode' }, 'Punycode'),
-    h('option', { value: 'md5' }, 'MD5 Hash'),
-    h('option', { value: 'sha256' }, 'SHA-256 Hash'),
-    h('option', { value: 'sha512' }, 'SHA-512 Hash'),
-    h('option', { value: 'crc32' }, 'CRC32 Hash'),
+    h('option', { value: 'md5' }, t('crypto.md5')),
+    h('option', { value: 'sha256' }, t('crypto.sha256')),
+    h('option', { value: 'sha512' }, t('crypto.sha512')),
+    h('option', { value: 'crc32' }, t('crypto.crc32')),
     h('option', { value: 'hmac256' }, 'HMAC-SHA256'),
-    h('option', { value: 'aes' }, 'AES-GCM (Password Encrypt)'),
-    h('option', { value: 'rsa' }, 'RSA KeyPair Generator'),
+    h('option', { value: 'aes' }, t('crypto.aes')),
+    h('option', { value: 'rsa' }, t('crypto.rsa')),
   );
 
   const actionSelect = h(
     'select',
     { class: 'nx-select' },
-    h('option', { value: 'encode' }, 'Encode / Hash'),
-    h('option', { value: 'decode' }, 'Decode / Decrypt'),
+    h('option', { value: 'encode' }, t('crypto.encode')),
+    h('option', { value: 'decode' }, t('crypto.decode')),
   );
 
   const secretInput = h('input', {
     type: 'password',
-    placeholder: 'Secret Key / Password...',
+    placeholder: t('crypto.secret'),
     class: 'nx-tool-format-input',
     style:
       'display: none; width: 180px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 12px;',
@@ -343,7 +345,7 @@ export async function mount(container, ctx, args = {}) {
                 .join(' ')
             : new TextDecoder().decode(
                 Uint8Array.from(text.match(/\S+/g) ?? [], (byte) => {
-                  if (!/^[01]{1,8}$/.test(byte)) throw new Error(`Not a binary byte: ${byte}`);
+                  if (!/^[01]{1,8}$/.test(byte)) throw new Error(t('crypto.notBinary', { byte }));
                   return parseInt(byte, 2);
                 }),
               );
@@ -375,10 +377,11 @@ export async function mount(container, ctx, args = {}) {
         out = `${pair.publicKey}\n${pair.privateKey}`;
       }
       cryptoLayout.setOutput(out);
-      cryptoLayout.setStatus('Processed successfully', 'success', 2000);
+      cryptoLayout.setStatus(t('crypto.done'), 'success', 2000);
     } catch (err) {
       cryptoLayout.setOutput(''); // the old result does not belong to this input
-      cryptoLayout.setStatus(String(err.message || err), 'error');
+      const isAes = cryptoOp === 'aes' && cryptoAction === 'decode'; // the browser gives no reason here
+      cryptoLayout.setStatus(isAes ? t('crypto.aesFailed') : String(err.message || err), 'error');
     }
   }
 
@@ -391,17 +394,17 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 3: Regex Tester ──────────────────────────────────────────
   const regexLayout = createToolLayout({
-    title: 'Regex Tester',
+    title: t('tools.regex'),
     iconName: 'search',
-    inputTitle: 'Test String',
-    outputTitle: 'Matches & Replacement',
+    inputTitle: t('regex.input'),
+    outputTitle: t('regex.output'),
     onInput: () => runRegex(),
   });
 
   const patternInput = h('input', {
     type: 'text',
     value: '\\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}\\b',
-    placeholder: 'Regular expression pattern...',
+    placeholder: t('regex.pattern'),
     style:
       'flex: 1; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 13px; color: var(--text-1); background: var(--surface-1);',
   });
@@ -409,14 +412,14 @@ export async function mount(container, ctx, args = {}) {
   const flagsInput = h('input', {
     type: 'text',
     value: 'gmi',
-    placeholder: 'flags (g, i, m, s, u)',
+    placeholder: t('regex.flags'),
     style:
       'width: 70px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 13px; color: var(--text-1); background: var(--surface-1);',
   });
 
-  const patternSelect = h('select', { class: 'nx-select' }, h('option', { value: '' }, 'Presets...'));
+  const patternSelect = h('select', { class: 'nx-select' }, h('option', { value: '' }, t('regex.presets')));
   for (const pat of COMMON_PATTERNS) {
-    patternSelect.append(h('option', { value: pat.id }, pat.name));
+    patternSelect.append(h('option', { value: pat.id }, pat.name[locale]));
   }
   patternSelect.addEventListener('change', () => {
     // @ts-ignore
@@ -429,7 +432,7 @@ export async function mount(container, ctx, args = {}) {
   });
 
   regexLayout.optionsBar.append(
-    h('label', { style: 'font-weight: 600;' }, 'Pattern:'),
+    h('label', { style: 'font-weight: 600;' }, t('regex.patternLabel')),
     patternInput,
     flagsInput,
     patternSelect,
@@ -455,29 +458,31 @@ export async function mount(container, ctx, args = {}) {
         if (m) matches.push(m);
       }
 
-      let out = `Found ${matches.length} match${matches.length === 1 ? '' : 'es'}:\n\n`;
+      let out = `${t('regex.found', { count: matches.length })}\n\n`;
       matches.forEach((item, idx) => {
-        out += `[#${idx + 1}] at index ${item.index}: "${item[0]}"\n`;
+        out += `${t('regex.at', { n: idx + 1, index: String(item.index), match: item[0] })}\n`;
         if (item.length > 1) {
-          out += `  Captures: ${item
-            .slice(1)
-            .map((g, gi) => `$${gi + 1}=${g}`)
-            .join(', ')}\n`;
+          out += `  ${t('regex.captures', {
+            list: item
+              .slice(1)
+              .map((g, gi) => `$${gi + 1}=${g}`)
+              .join(', '),
+          })}\n`;
         }
         if (item.groups) {
-          out += `  Named: ${JSON.stringify(item.groups)}\n`;
+          out += `  ${t('regex.named', { list: JSON.stringify(item.groups) })}\n`;
         }
       });
 
       // Explanation
-      const explanation = explainRegex(pattern, 'en');
-      out += '\n─── Pattern Explanation ───\n';
+      const explanation = explainRegex(pattern, locale);
+      out += `\n${t('regex.explanation')}\n`;
       explanation.forEach((exp) => {
         out += `${exp.token.padEnd(12)} : ${exp.explanation}\n`;
       });
 
       regexLayout.setOutput(out);
-      regexLayout.setStatus(`${matches.length} matches found`, 'success', 2000);
+      regexLayout.setStatus(t('regex.status', { count: matches.length }), 'success', 2000);
     } catch (err) {
       regexLayout.setStatus(String(err.message || err), 'error');
     }
@@ -491,20 +496,17 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 4: JWT Debugger ──────────────────────────────────────────
   const jwtLayout = createToolLayout({
-    title: 'JWT Debugger',
+    title: t('tools.jwt'),
     iconName: 'shield',
-    inputTitle: 'Encoded Token',
-    outputTitle: 'Decoded Header & Payload',
+    inputTitle: t('jwt.input'),
+    outputTitle: t('jwt.output'),
     inputPlaceholder: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
     onInput: (tok) => {
       try {
-        const dec = decodeJwt(tok);
-        const out = `─── HEADER ───\n${JSON.stringify(dec.header, null, 2)}\n\n─── PAYLOAD ───\n${JSON.stringify(dec.payload, null, 2)}\n\n─── STATUS ───\nExpired: ${dec.expired} (Expires: ${dec.expiresAt || 'Never'})\nSignature: ${dec.signature}`;
+        const dec = decodeJwt(tok, locale);
+        const out = `─── HEADER ───\n${JSON.stringify(dec.header, null, 2)}\n\n─── PAYLOAD ───\n${JSON.stringify(dec.payload, null, 2)}\n\n─── STATUS ───\n${t('jwt.status', { expired: dec.expired ? t('jwt.yes') : t('jwt.no'), expires: dec.expiresAt || t('jwt.never'), signature: dec.signature })}`;
         jwtLayout.setOutput(out);
-        jwtLayout.setStatus(
-          dec.expired ? 'Token has expired!' : 'Token valid & active',
-          dec.expired ? 'error' : 'success',
-        );
+        jwtLayout.setStatus(dec.expired ? t('jwt.expired') : t('jwt.valid'), dec.expired ? 'error' : 'success');
       } catch (e) {
         jwtLayout.setStatus(String(e.message || e), 'error');
       }
@@ -517,17 +519,17 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 5: UUID / ULID / NanoID ──────────────────────────────────
   const uuidLayout = createToolLayout({
-    title: 'UUID / ULID / NanoID Generator',
+    title: t('uuid.title'),
     iconName: 'cpu',
     singlePane: true,
-    inputTitle: 'Generated Identifiers',
+    inputTitle: t('uuid.list'),
   });
 
   const uuidType = h(
     'select',
     { class: 'nx-select' },
-    h('option', { value: 'v4' }, 'UUID v4 (Random)'),
-    h('option', { value: 'v7' }, 'UUID v7 (Time-Ordered)'),
+    h('option', { value: 'v4' }, t('uuid.v4')),
+    h('option', { value: 'v7' }, t('uuid.v7')),
     h('option', { value: 'ulid' }, 'ULID'),
     h('option', { value: 'nanoid' }, 'NanoID'),
   );
@@ -543,9 +545,9 @@ export async function mount(container, ctx, args = {}) {
   const genUuidBtn = h('button', { class: 'nx-btn is-sm is-primary' }, t('common.generate'));
 
   uuidLayout.optionsBar.append(
-    h('label', { style: 'font-weight: 600;' }, 'Type:'),
+    h('label', { style: 'font-weight: 600;' }, t('uuid.type')),
     uuidType,
-    h('label', { style: 'font-weight: 600;' }, 'Count:'),
+    h('label', { style: 'font-weight: 600;' }, t('uuid.count')),
     countInput,
     genUuidBtn,
   );
@@ -564,7 +566,7 @@ export async function mount(container, ctx, args = {}) {
     }
     uuidLayout.inputTextarea.value = list.join('\n');
     uuidLayout.updateStats();
-    uuidLayout.setStatus(`Generated ${count} ${type.toUpperCase()} IDs`, 'success', 2000);
+    uuidLayout.setStatus(t('uuid.done', { count, type: type.toUpperCase() }), 'success', 2000);
   }
   genUuidBtn.addEventListener('click', runGenUuids);
   runGenUuids();
@@ -572,22 +574,29 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 6: Timestamp Converter ───────────────────────────────────
   const tsLayout = createToolLayout({
-    title: 'Timestamp Converter',
+    title: t('tools.timestamp'),
     iconName: 'clock',
-    inputTitle: 'Timestamp / ISO Date Input',
-    outputTitle: 'Converted Formats',
+    inputTitle: t('timestamp.input'),
+    outputTitle: t('timestamp.output'),
     onInput: (val) => {
       try {
-        const res = convertTimestamp(val);
-        const out = `Unix Seconds:      ${res.unixSec}\nUnix Milliseconds: ${res.unixMs}\nISO 8601 (UTC):    ${res.iso}\nLocal String:      ${res.local}\nUTC String:        ${res.utc}\nRelative:          ${res.relative}`;
+        const res = convertTimestamp(val, locale);
+        const out = t('timestamp.result', {
+          sec: String(res.unixSec),
+          ms: String(res.unixMs),
+          iso: res.iso,
+          local: res.local,
+          utc: res.utc,
+          relative: res.relative,
+        });
         tsLayout.setOutput(out);
-        tsLayout.setStatus('Converted successfully', 'success', 2000);
+        tsLayout.setStatus(t('common.converted'), 'success', 2000);
       } catch (e) {
         tsLayout.setStatus(String(e.message || e), 'error');
       }
     },
   });
-  const nowBtn = h('button', { class: 'nx-btn is-sm is-primary' }, 'Set to Current Time');
+  const nowBtn = h('button', { class: 'nx-btn is-sm is-primary' }, t('timestamp.now'));
   nowBtn.addEventListener('click', () => {
     tsLayout.setInput(String(Math.floor(Date.now() / 1000)));
   });
@@ -598,16 +607,26 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 7: Number Base Converter ─────────────────────────────────
   const basesLayout = createToolLayout({
-    title: 'Number Base Converter',
+    title: t('bases.title'),
     iconName: 'calculator',
-    inputTitle: 'Number Input',
-    outputTitle: 'Bases & Representations',
+    inputTitle: t('bases.input'),
+    outputTitle: t('bases.output'),
     onInput: (val) => {
       try {
-        const res = convertNumberBase(val, 10);
-        const out = `Decimal:     ${res.decimal}\nHexadecimal: 0x${res.bases[16]}\nBinary:      0b${res.bases[2]}\nOctal:       0o${res.bases[8]}\n\n─── Two's Complement ───\n8-bit:       ${res.comp8}\n16-bit:      ${res.comp16}\n32-bit:      ${res.comp32}\n\n─── Byte Order (32-bit) ───\nBig Endian:    ${res.bigEndian}\nLittle Endian: ${res.littleEndian}`;
+        const res = convertNumberBase(val, 10, locale);
+        const out = t('bases.result', {
+          dec: String(res.decimal),
+          hex: res.bases[16],
+          bin: res.bases[2],
+          oct: res.bases[8],
+          b8: res.comp8,
+          b16: res.comp16,
+          b32: res.comp32,
+          big: res.bigEndian,
+          little: res.littleEndian,
+        });
         basesLayout.setOutput(out);
-        basesLayout.setStatus('Converted successfully', 'success', 2000);
+        basesLayout.setStatus(t('common.converted'), 'success', 2000);
       } catch (e) {
         basesLayout.setStatus(String(e.message || e), 'error');
       }
@@ -618,16 +637,19 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 8: Cron Expression Tool ──────────────────────────────────
   const cronLayout = createToolLayout({
-    title: 'Cron Expression Tool',
+    title: t('cron.title'),
     iconName: 'timer',
-    inputTitle: 'Cron Expression (min hour dom mon dow)',
-    outputTitle: 'Explanation & Next Runs',
+    inputTitle: t('cron.input'),
+    outputTitle: t('cron.output'),
     onInput: (expr) => {
       try {
-        const res = parseCron(expr, 'en');
-        const out = `Explanation: ${res.desc}\n\n─── Next 10 Runs ───\n${res.nextDates.map((d, i) => `#${i + 1}: ${d}`).join('\n')}`;
+        const res = parseCron(expr, locale);
+        const out = t('cron.result', {
+          desc: res.desc,
+          runs: res.nextDates.map((d, i) => `#${i + 1}: ${d}`).join('\n'),
+        });
         cronLayout.setOutput(out);
-        cronLayout.setStatus('Valid cron expression', 'success', 2000);
+        cronLayout.setStatus(t('cron.valid'), 'success', 2000);
       } catch (e) {
         cronLayout.setStatus(String(e.message || e), 'error');
       }
@@ -638,14 +660,14 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 9: Text Utilities ────────────────────────────────────────
   const textLayout = createToolLayout({
-    title: 'Text Utilities',
+    title: t('tools.text'),
     iconName: 'edit',
-    inputTitle: 'Input Text',
-    outputTitle: 'Transformed Output & Stats',
+    inputTitle: t('text.input'),
+    outputTitle: t('text.output'),
     onInput: (str) => {
       const stats = textStats(str);
       textLayout.setStatus(
-        `${stats.characters} chars, ${stats.words} words, ${stats.lines} lines, ${stats.bytes} bytes`,
+        t('text.stats', { chars: stats.characters, words: stats.words, lines: stats.lines, bytes: stats.bytes }),
       );
     },
   });
@@ -658,14 +680,14 @@ export async function mount(container, ctx, args = {}) {
     h('option', { value: 'snake' }, 'snake_case'),
     h('option', { value: 'kebab' }, 'kebab-case'),
     h('option', { value: 'constant' }, 'CONSTANT_CASE'),
-    h('option', { value: 'title' }, 'Title Case'),
+    h('option', { value: 'title' }, t('text.titleCase')),
     h('option', { value: 'slug' }, 'slugify'),
-    h('option', { value: 'sort' }, 'Sort Lines'),
-    h('option', { value: 'dedupe' }, 'Deduplicate Lines'),
-    h('option', { value: 'lorem' }, 'Lorem Ipsum (3 paragraphs)'),
+    h('option', { value: 'sort' }, t('text.sort')),
+    h('option', { value: 'dedupe' }, t('text.dedupe')),
+    h('option', { value: 'lorem' }, t('text.lorem')),
   );
 
-  const applyTextBtn = h('button', { class: 'nx-btn is-sm is-primary' }, 'Apply');
+  const applyTextBtn = h('button', { class: 'nx-btn is-sm is-primary' }, t('text.apply'));
   applyTextBtn.addEventListener('click', () => {
     // @ts-ignore
     const mode = caseSelect.value;
@@ -687,10 +709,10 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 10: Markdown Table Generator ─────────────────────────────
   const tableLayout = createToolLayout({
-    title: 'Markdown Table Generator',
+    title: t('table.title'),
     iconName: 'table',
     singlePane: true,
-    inputTitle: 'Generated Table Output',
+    inputTitle: t('table.output'),
   });
 
   /** @type {string[][]} */
@@ -709,8 +731,8 @@ export async function mount(container, ctx, args = {}) {
     h('option', { value: 'csv' }, 'CSV'),
   );
 
-  const addRowBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, '+ Row');
-  const addColBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, '+ Col');
+  const addRowBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, t('table.addRow'));
+  const addColBtn = h('button', { class: 'nx-btn is-sm is-ghost' }, t('table.addCol'));
 
   tableLayout.optionsBar.append(tableModeSelect, addRowBtn, addColBtn);
   tableLayout.optionsBar.hidden = false;
@@ -742,7 +764,7 @@ export async function mount(container, ctx, args = {}) {
     renderTableOutput();
   });
   addColBtn.addEventListener('click', () => {
-    tableData.forEach((row, i) => row.push(i === 0 ? `Col ${row.length + 1}` : ''));
+    tableData.forEach((row, i) => row.push(i === 0 ? t('table.col', { n: row.length + 1 }) : ''));
     renderTableOutput();
   });
   tableModeSelect.addEventListener('change', renderTableOutput);
@@ -752,18 +774,18 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 11: CSS Generators ───────────────────────────────────────
   const cssLayout = createToolLayout({
-    title: 'CSS Generators',
+    title: t('tools.css'),
     iconName: 'palette',
     singlePane: true,
-    inputTitle: 'Generated CSS',
+    inputTitle: t('css.output'),
   });
 
   const cssTypeSelect = h(
     'select',
     { class: 'nx-select' },
-    h('option', { value: 'shadow' }, 'Box Shadow'),
-    h('option', { value: 'radius' }, 'Border Radius'),
-    h('option', { value: 'bezier' }, 'Cubic Bezier'),
+    h('option', { value: 'shadow' }, t('css.shadow')),
+    h('option', { value: 'radius' }, t('css.radius')),
+    h('option', { value: 'bezier' }, t('css.bezier')),
   );
 
   cssLayout.optionsBar.append(cssTypeSelect);
@@ -788,10 +810,10 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 12: SVG Optimizer ────────────────────────────────────────
   const svgLayout = createToolLayout({
-    title: 'SVG Optimizer',
+    title: t('tools.svg'),
     iconName: 'image',
-    inputTitle: 'SVG Input',
-    outputTitle: 'Optimized SVG & Data URI',
+    inputTitle: t('svg.input'),
+    outputTitle: t('svg.output'),
     onInput: (svg) => {
       const opt = optimizeSvg(svg);
       const dataUri = `data:image/svg+xml;utf8,${encodeURIComponent(opt)}`;
@@ -805,10 +827,10 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 13: QR Code Generator ────────────────────────────────────
   const qrLayout = createToolLayout({
-    title: 'QR Code Generator',
+    title: t('tools.qr'),
     iconName: 'camera',
-    inputTitle: 'Text / URL to Encode',
-    outputTitle: 'Generated SVG QR Code',
+    inputTitle: t('qr.input'),
+    outputTitle: t('qr.output'),
     onInput: (text) => {
       try {
         const svg = generateQrSvg(text);
@@ -823,17 +845,17 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 14: Fake Data Generator ──────────────────────────────────
   const fakerLayout = createToolLayout({
-    title: 'Fake Data Generator',
+    title: t('tools.faker'),
     iconName: 'user',
     singlePane: true,
-    inputTitle: 'Generated JSON / CSV Data',
+    inputTitle: t('faker.output'),
   });
 
   const fakerLocale = h(
     'select',
     { class: 'nx-select' },
-    h('option', { value: 'en' }, 'English (US)'),
-    h('option', { value: 'de' }, 'German (DE)'),
+    h('option', { value: 'en' }, t('faker.en')),
+    h('option', { value: 'de' }, t('faker.de')),
   );
   const fakerCount = h('input', {
     type: 'number',
@@ -861,50 +883,24 @@ export async function mount(container, ctx, args = {}) {
 
   // ─── TOOL 15: Dev Cheatsheets ──────────────────────────────────────
   const csLayout = createToolLayout({
-    title: 'Dev Cheatsheets',
+    title: t('tools.cheatsheet'),
     iconName: 'book',
     singlePane: true,
-    inputTitle: 'Reference List',
+    inputTitle: t('cheatsheet.title'),
   });
-  csLayout.inputTextarea.value = `─── HTTP Status Codes ───
-200 OK — Standard response for successful requests
-201 Created — Request fulfilled, new resource created
-204 No Content — Successful request, no response body
-301 Moved Permanently — URI assigned to resource permanently
-304 Not Modified — Cached version is current
-400 Bad Request — Malformed request syntax
-401 Unauthorized — Authentication required
-403 Forbidden — Server refuses authorization
-404 Not Found — Resource not found
-422 Unprocessable Entity — Semantic errors in request
-500 Internal Server Error — Server generic error
-502 Bad Gateway — Invalid response from upstream
-503 Service Unavailable — Server overloaded or maintenance
-
-─── MIME Types ───
-application/json       — JSON data
-application/javascript — JavaScript code
-text/html              — HTML document
-text/css               — CSS stylesheet
-image/svg+xml          — SVG graphic
-image/png              — PNG image
-image/jpeg             — JPEG image
-application/pdf        — PDF document
-
-─── Keyboard Event Key Codes ───
-Enter: "Enter", Escape: "Escape", Space: " ", Tab: "Tab"
-ArrowUp: "ArrowUp", ArrowDown: "ArrowDown"
-Mod Key: event.metaKey (macOS) || event.ctrlKey (Windows/Linux)`;
+  csLayout.inputTextarea.value = t('cheatsheet.text');
   csLayout.updateStats();
   toolPanes.cheatsheet.append(csLayout.root);
 
   // Check args or intent for deep linking
-  if (typeof args.tool === 'string') {
-    selectTool(args.tool);
+  const wanted = /** @type {any} */ (args.restoredState)?.tool ?? args.tool;
+  if (typeof wanted === 'string') {
+    selectTool(wanted);
   }
 
-  return () => {
-    root.remove();
+  return {
+    saveState: () => ({ tool: activeTool }),
+    unmount: () => root.remove(),
   };
 }
 
@@ -962,7 +958,7 @@ export const terminal = {
     }
     return 0;
   },
-  hash: async (_ctx, io) => {
+  hash: async (ctx, io) => {
     const args = io.args || [];
     if (args.length < 2) {
       io.err('Usage: hash <md5|sha256|sha512|crc32> <text>\n');
@@ -975,7 +971,7 @@ export const terminal = {
     else if (algo === 'sha256') io.out(`${await cryptoHash('SHA-256', text)}\n`);
     else if (algo === 'sha512') io.out(`${await cryptoHash('SHA-512', text)}\n`);
     else {
-      io.err(`Unknown algorithm: ${algo}\n`);
+      io.err(`${ctx.i18n.t('terminal.unknownAlgorithm', { name: algo })}\n`);
       return 1;
     }
     return 0;

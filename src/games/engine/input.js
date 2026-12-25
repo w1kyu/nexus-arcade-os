@@ -19,6 +19,18 @@ export const DEFAULT_ACTION_MAP = {
   restart: ['KeyR'],
 };
 
+/** The gamepad buttons of an action (standard layout). The left stick counts as the D-pad (12 to 15). */
+const PAD_BUTTONS = {
+  left: [14],
+  right: [15],
+  up: [12],
+  down: [13],
+  action: [0, 2],
+  action2: [1, 3],
+  hold: [4, 5],
+  pause: [9],
+};
+
 /**
  * The gamepads, for a game in the active window. Every game polls the same pads, so the others get none.
  * @param {Element} target element of the game
@@ -37,8 +49,12 @@ export class InputManager {
    * @param {ActionMap} [options.actionMap]
    * @param {import('./renderer.js').GameRenderer} [options.renderer]
    * @param {boolean} [options.enableTouchControls]
+   * @param {boolean} [options.enableKeyboard] false: the game reads the keys itself
    */
-  constructor(target, { actionMap = DEFAULT_ACTION_MAP, renderer, enableTouchControls = true } = {}) {
+  constructor(
+    target,
+    { actionMap = DEFAULT_ACTION_MAP, renderer, enableTouchControls = true, enableKeyboard = true } = {},
+  ) {
     this.target = target;
     this.renderer = renderer;
     /** @type {ActionMap} */
@@ -68,6 +84,7 @@ export class InputManager {
 
     // Touch & Virtual Controls
     this.enableTouchControls = enableTouchControls;
+    this.enableKeyboard = enableKeyboard;
     this.touchJoystick = {
       active: false,
       base: new Vec2(0, 0),
@@ -215,8 +232,10 @@ export class InputManager {
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
+    if (this.enableKeyboard) {
+      window.addEventListener('keydown', onKeyDown);
+      window.addEventListener('keyup', onKeyUp);
+    }
     this.target.addEventListener('pointerdown', onPointerDown);
     this.target.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
@@ -276,9 +295,11 @@ export class InputManager {
       return;
     }
 
+    const [x = 0, y = 0] = gp.axes;
+    const stick = { 12: y < -0.4, 13: y > 0.4, 14: x < -0.4, 15: x > 0.4 };
     this.gamepadButtonsJustPressed.clear();
-    for (let i = 0; i < gp.buttons.length; i++) {
-      const pressed = gp.buttons[i].pressed || gp.buttons[i].value > 0.5;
+    for (let i = 0; i < Math.max(16, gp.buttons.length); i++) {
+      const pressed = gp.buttons[i]?.pressed || gp.buttons[i]?.value > 0.5 || stick[i];
       if (pressed) {
         if (!this.gamepadButtonsDown.has(i)) {
           this.gamepadButtonsJustPressed.add(i);
@@ -326,14 +347,7 @@ export class InputManager {
     const codes = this.actionMap[action];
     if (codes && codes.some((code) => this.keysDown.has(code))) return true;
 
-    // Gamepad mappings
-    if (action === 'left' && (this.gamepadButtonsDown.has(14) || this.gamepadAxes[0] < -0.4)) return true;
-    if (action === 'right' && (this.gamepadButtonsDown.has(15) || this.gamepadAxes[0] > 0.4)) return true;
-    if (action === 'up' && (this.gamepadButtonsDown.has(12) || this.gamepadAxes[1] < -0.4)) return true;
-    if (action === 'down' && (this.gamepadButtonsDown.has(13) || this.gamepadAxes[1] > 0.4)) return true;
-    if (action === 'action' && (this.gamepadButtonsDown.has(0) || this.gamepadButtonsDown.has(2))) return true;
-    if (action === 'action2' && (this.gamepadButtonsDown.has(1) || this.gamepadButtonsDown.has(3))) return true;
-    if (action === 'pause' && this.gamepadButtonsDown.has(9)) return true;
+    if (PAD_BUTTONS[action]?.some((button) => this.gamepadButtonsDown.has(button))) return true;
 
     // Virtual touch joystick direction
     if (this.touchJoystick.active) {
@@ -355,15 +369,7 @@ export class InputManager {
     const codes = this.actionMap[action];
     if (codes && codes.some((code) => this.keysJustPressed.has(code))) return true;
 
-    if (action === 'left' && this.gamepadButtonsJustPressed.has(14)) return true;
-    if (action === 'right' && this.gamepadButtonsJustPressed.has(15)) return true;
-    if (action === 'up' && this.gamepadButtonsJustPressed.has(12)) return true;
-    if (action === 'down' && this.gamepadButtonsJustPressed.has(13)) return true;
-    if (action === 'action' && (this.gamepadButtonsJustPressed.has(0) || this.gamepadButtonsJustPressed.has(2)))
-      return true;
-    if (action === 'action2' && (this.gamepadButtonsJustPressed.has(1) || this.gamepadButtonsJustPressed.has(3)))
-      return true;
-    if (action === 'pause' && this.gamepadButtonsJustPressed.has(9)) return true;
+    if (PAD_BUTTONS[action]?.some((button) => this.gamepadButtonsJustPressed.has(button))) return true;
 
     if (this.lastSwipe === action) return true;
 

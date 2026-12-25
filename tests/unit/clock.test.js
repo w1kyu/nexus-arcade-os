@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exportLapsText, formatStopwatchTime, getCityTime, planMeetingOverlap } from '../../src/apps/clock/model.js';
+import { appI18n } from '../helpers/i18n.js';
 
 describe('Clock Model', () => {
   it('formats city times accurately according to time zones', () => {
@@ -40,7 +41,7 @@ describe('Clock Model', () => {
     }
   });
 
-  it('formats stopwatch milliseconds and exports lap text', () => {
+  it('formats stopwatch milliseconds and exports lap text', async () => {
     expect(formatStopwatchTime(0)).toBe('00:00.00');
     expect(formatStopwatchTime(65430)).toBe('01:05.43');
 
@@ -48,8 +49,9 @@ describe('Clock Model', () => {
       { lapIndex: 1, lapTimeMs: 12000, overallTimeMs: 12000 },
       { lapIndex: 2, lapTimeMs: 15500, overallTimeMs: 27500 },
     ];
-    const text = exportLapsText(laps);
+    const text = exportLapsText(laps, await appI18n('clock'));
     expect(text).toContain('Lap 1,00:12.00,00:12.00');
     expect(text).toContain('Lap 2,00:15.50,00:27.50');
+    expect(exportLapsText(laps, await appI18n('clock', 'de'))).toContain('Runde 1,00:12.00,00:12.00');
   });
 });

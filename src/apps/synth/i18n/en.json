@@ -5,8 +5,61 @@
   },
   "controls": {
     "preset": "Sound preset",
-    "arp": "Arpeggiator"
+    "arp": "Arpeggiator",
+    "silence": "Silence",
+    "save": "Save",
+    "load": "Load"
   },
+  "confirmChanged": "“{name}” was changed in another window. Replace that version with yours?",
+  "confirmUnsaved": "You have unsaved changes. Continue anyway?",
   "openFailed": "“{name}” cannot be opened. The file is damaged or has another format.",
-  "saveFailed": "“{name}” could not be saved."
+  "saveFailed": "“{name}” could not be saved.",
+  "arp": {
+    "on": "Arp: ON",
+    "off": "Arp: OFF",
+    "up": "Arp: Up",
+    "down": "Arp: Down",
+    "upDown": "Arp: Up/Down",
+    "random": "Arp: Random"
+  },
+  "messages": {
+    "saved": "Preset Saved",
+    "savedTo": "Saved to {path}",
+    "loaded": "Preset Loaded",
+    "loadedName": "Loaded {name}"
+  },
+  "params": {
+    "osc1": "Oscillator 1",
+    "osc2": "Oscillator 2",
+    "wave": "Wave",
+    "octave": "Octave",
+    "semi": "Semi",
+    "fine": "Fine",
+    "gain": "Gain",
+    "filter": "Filter",
+    "cutoff": "Cutoff",
+    "resonance": "Resonance",
+    "envAmount": "Env Amt",
+    "ampEnv": "Amp Envelope",
+    "filterEnv": "Filter Envelope",
+    "attack": "Attack",
+    "decay": "Decay",
+    "sustain": "Sustain",
+    "release": "Release",
+    "lfoDepth": "LFO Depth",
+    "lfoTarget": "LFO Dest",
+    "lfoRate": "LFO Rate",
+    "delayMix": "Delay Mix",
+    "reverbMix": "Reverb Mix",
+    "fx": "LFO & FX"
+  },
+  "options": {
+    "sawtooth": "sawtooth",
+    "square": "square",
+    "sine": "sine",
+    "triangle": "triangle",
+    "noise": "noise",
+    "filter": "filter",
+    "pitch": "pitch"
+  }
 }

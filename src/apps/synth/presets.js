@@ -55,3 +55,17 @@ export const SYNTH_PRESETS = {
     lfo: { type: 'square', rate: 8.0, depth: 0, target: 'pitch' },
   },
 };
+
+/**
+ * Throws unless a preset has every group and value of a sound: a part of one would be mixed with the sound before it.
+ * @param {any} data
+ */
+export function checkPreset(data) {
+  for (const [group, value] of Object.entries(SYNTH_PRESETS.cyberpunkLead)) {
+    if (group === 'name') continue;
+    for (const [key, sample] of Object.entries(typeof value === 'object' ? value : { '': value })) {
+      const found = key ? data[group]?.[key] : data[group];
+      if (typeof found !== typeof sample) throw new Error(`Not a preset: "${group}.${key}" is missing`);
+    }
+  }
+}

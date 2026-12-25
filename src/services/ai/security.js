@@ -1,6 +1,6 @@
 // @ts-check
 // Device-key encryption at rest for AI provider API keys.
-// API keys are never stored as plaintext in storage and never written to logs or backups.
+// API keys are never stored as plaintext in storage and never written to logs; only a backup with a password holds them.
 
 const KEY_STORAGE_KEY = 'device_key';
 

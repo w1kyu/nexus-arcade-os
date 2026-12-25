@@ -10,12 +10,13 @@ export class DynamicArrayModel {
   }
 
   *insert(val, index = this.size) {
-    yield { type: 'highlight', line: 1, message: `Insert ${val} at index ${index}` };
+    yield { type: 'highlight', line: 1, message: 'steps.insertAt', vars: { val, index } };
     if (this.size >= this.capacity) {
       yield {
         type: 'highlight',
         line: 2,
-        message: `Array full (size ${this.size} == capacity ${this.capacity}). Doubling capacity!`,
+        message: 'steps.arrayFull',
+        vars: { size: this.size, capacity: this.capacity },
       };
       const newCap = this.capacity * 2;
       const newData = new Array(newCap).fill(null);
@@ -24,7 +25,7 @@ export class DynamicArrayModel {
       }
       this.capacity = newCap;
       this.data = newData;
-      yield { type: 'resize', capacity: newCap, message: `Resized to capacity ${newCap}` };
+      yield { type: 'resize', capacity: newCap, message: 'steps.resized', vars: { capacity: newCap } };
     }
 
     const targetIdx = Math.max(0, Math.min(this.size, index));
@@ -35,15 +36,22 @@ export class DynamicArrayModel {
     }
     this.data[targetIdx] = val;
     this.size++;
-    yield { type: 'set', index: targetIdx, value: val, line: 4, message: `Placed ${val} at index ${targetIdx}` };
+    yield {
+      type: 'set',
+      index: targetIdx,
+      value: val,
+      line: 4,
+      message: 'steps.placed',
+      vars: { val, index: targetIdx },
+    };
   }
 
   *delete(index) {
     if (!Number.isInteger(index) || index < 0 || index >= this.size) {
-      yield { type: 'error', message: 'Index out of bounds' };
+      yield { type: 'error', message: 'steps.outOfBounds' };
       return;
     }
-    yield { type: 'highlight', line: 1, message: `Delete element at index ${index}` };
+    yield { type: 'highlight', line: 1, message: 'steps.deleteAt', vars: { index } };
     const val = this.data[index];
     for (let i = index; i < this.size - 1; i++) {
       this.data[i] = this.data[i + 1];
@@ -51,19 +59,25 @@ export class DynamicArrayModel {
     }
     this.data[this.size - 1] = null;
     this.size--;
-    yield { type: 'finish', message: `Deleted ${val}, new size ${this.size}` };
+    yield { type: 'finish', message: 'steps.deletedSize', vars: { val, size: this.size } };
   }
 
   *search(val) {
-    yield { type: 'highlight', line: 1, message: `Searching for ${val}` };
+    yield { type: 'highlight', line: 1, message: 'steps.searching', vars: { val } };
     for (let i = 0; i < this.size; i++) {
-      yield { type: 'compare', index: i, line: 2, message: `Checking index ${i} (${this.data[i]})` };
+      yield {
+        type: 'compare',
+        index: i,
+        line: 2,
+        message: 'steps.checkingIndex',
+        vars: { index: i, value: this.data[i] },
+      };
       if (this.data[i] === val) {
-        yield { type: 'found', index: i, line: 3, message: `Found ${val} at index ${i}!` };
+        yield { type: 'found', index: i, line: 3, message: 'steps.foundAtIndex', vars: { val, index: i } };
         return i;
       }
     }
-    yield { type: 'notFound', line: 4, message: `${val} not found in array.` };
+    yield { type: 'notFound', line: 4, message: 'steps.notInArray', vars: { val } };
     return -1;
   }
 }
@@ -76,19 +90,19 @@ export class StackModel {
   }
 
   *push(val) {
-    yield { type: 'highlight', line: 1, message: `Push ${val} onto stack` };
+    yield { type: 'highlight', line: 1, message: 'steps.push', vars: { val } };
     this.items.push(val);
-    yield { type: 'push', value: val, line: 2, message: `Pushed ${val} (top is now ${val})` };
+    yield { type: 'push', value: val, line: 2, message: 'steps.pushed', vars: { val, top: val } };
   }
 
   *pop() {
     if (this.items.length === 0) {
-      yield { type: 'error', message: 'Stack underflow! Stack is empty.' };
+      yield { type: 'error', message: 'steps.stackEmpty' };
       return null;
     }
-    yield { type: 'highlight', line: 1, message: 'Pop element from top of stack' };
+    yield { type: 'highlight', line: 1, message: 'steps.pop' };
     const val = this.items.pop();
-    yield { type: 'pop', value: val, line: 2, message: `Popped ${val}` };
+    yield { type: 'pop', value: val, line: 2, message: 'steps.popped', vars: { val } };
     return val;
   }
 }
@@ -100,19 +114,19 @@ export class QueueModel {
   }
 
   *enqueue(val) {
-    yield { type: 'highlight', line: 1, message: `Enqueue ${val} at tail` };
+    yield { type: 'highlight', line: 1, message: 'steps.enqueue', vars: { val } };
     this.items.push(val);
-    yield { type: 'enqueue', value: val, line: 2, message: `Enqueued ${val}` };
+    yield { type: 'enqueue', value: val, line: 2, message: 'steps.enqueued', vars: { val } };
   }
 
   *dequeue() {
     if (this.items.length === 0) {
-      yield { type: 'error', message: 'Queue underflow! Queue is empty.' };
+      yield { type: 'error', message: 'steps.queueEmpty' };
       return null;
     }
-    yield { type: 'highlight', line: 1, message: 'Dequeue element from head' };
+    yield { type: 'highlight', line: 1, message: 'steps.dequeue' };
     const val = this.items.shift();
-    yield { type: 'dequeue', value: val, line: 2, message: `Dequeued ${val}` };
+    yield { type: 'dequeue', value: val, line: 2, message: 'steps.dequeued', vars: { val } };
     return val;
   }
 }
@@ -129,27 +143,27 @@ export class CircularBufferModel {
 
   *enqueue(val) {
     if (this.count >= this.capacity) {
-      yield { type: 'error', message: 'Circular buffer full!' };
+      yield { type: 'error', message: 'steps.bufferFull' };
       return;
     }
-    yield { type: 'highlight', line: 1, message: `Enqueue ${val} at tail index ${this.tail}` };
+    yield { type: 'highlight', line: 1, message: 'steps.enqueueIndex', vars: { val, index: this.tail } };
     this.buffer[this.tail] = val;
     this.tail = (this.tail + 1) % this.capacity;
     this.count++;
-    yield { type: 'set', line: 2, message: `Stored ${val}. Head: ${this.head}, Tail: ${this.tail}` };
+    yield { type: 'set', line: 2, message: 'steps.stored', vars: { val, head: this.head, tail: this.tail } };
   }
 
   *dequeue() {
     if (this.count === 0) {
-      yield { type: 'error', message: 'Circular buffer is empty!' };
+      yield { type: 'error', message: 'steps.bufferEmpty' };
       return null;
     }
-    yield { type: 'highlight', line: 1, message: `Dequeue from head index ${this.head}` };
+    yield { type: 'highlight', line: 1, message: 'steps.dequeueIndex', vars: { index: this.head } };
     const val = this.buffer[this.head];
     this.buffer[this.head] = null;
     this.head = (this.head + 1) % this.capacity;
     this.count--;
-    yield { type: 'finish', message: `Removed ${val}. Head: ${this.head}, Tail: ${this.tail}` };
+    yield { type: 'finish', message: 'steps.removed', vars: { val, head: this.head, tail: this.tail } };
     return val;
   }
 }
@@ -163,41 +177,47 @@ export class LinkedListModel {
   }
 
   *insertHead(val) {
-    yield { type: 'highlight', line: 1, message: `Insert ${val} at head` };
+    yield { type: 'highlight', line: 1, message: 'steps.insertHead', vars: { val } };
     this.nodes.unshift({ val, id: `n_${Date.now()}_${Math.random()}` });
-    yield { type: 'finish', line: 2, message: `Node ${val} is now head` };
+    yield { type: 'finish', line: 2, message: 'steps.nowHead', vars: { val } };
   }
 
   *insertTail(val) {
-    yield { type: 'highlight', line: 1, message: `Insert ${val} at tail` };
+    yield { type: 'highlight', line: 1, message: 'steps.insertTail', vars: { val } };
     this.nodes.push({ val, id: `n_${Date.now()}_${Math.random()}` });
-    yield { type: 'finish', line: 2, message: `Node ${val} appended to tail` };
+    yield { type: 'finish', line: 2, message: 'steps.appended', vars: { val } };
   }
 
   *delete(val) {
-    yield { type: 'highlight', line: 1, message: `Search and delete node with value ${val}` };
+    yield { type: 'highlight', line: 1, message: 'steps.searchDelete', vars: { val } };
     for (let i = 0; i < this.nodes.length; i++) {
-      yield { type: 'compare', index: i, line: 2, message: `Checking node ${this.nodes[i].val}` };
+      yield { type: 'compare', index: i, line: 2, message: 'steps.checkingNode', vars: { val: this.nodes[i].val } };
       if (this.nodes[i].val === val) {
         this.nodes.splice(i, 1);
-        yield { type: 'finish', line: 3, message: `Deleted node ${val}` };
+        yield { type: 'finish', line: 3, message: 'steps.deletedNode', vars: { val } };
         return true;
       }
     }
-    yield { type: 'notFound', line: 4, message: `Value ${val} not found` };
+    yield { type: 'notFound', line: 4, message: 'steps.valueNotFound', vars: { val } };
     return false;
   }
 
   *search(val) {
-    yield { type: 'highlight', line: 1, message: `Traverse list searching for ${val}` };
+    yield { type: 'highlight', line: 1, message: 'steps.traverse', vars: { val } };
     for (let i = 0; i < this.nodes.length; i++) {
-      yield { type: 'compare', index: i, line: 2, message: `Inspecting node at position ${i}: ${this.nodes[i].val}` };
+      yield {
+        type: 'compare',
+        index: i,
+        line: 2,
+        message: 'steps.inspecting',
+        vars: { pos: i, val: this.nodes[i].val },
+      };
       if (this.nodes[i].val === val) {
-        yield { type: 'found', index: i, line: 3, message: `Found ${val} at position ${i}!` };
+        yield { type: 'found', index: i, line: 3, message: 'steps.foundAtPosition', vars: { val, pos: i } };
         return i;
       }
     }
-    yield { type: 'notFound', line: 4, message: `Value ${val} not in list.` };
+    yield { type: 'notFound', line: 4, message: 'steps.notInList', vars: { val } };
     return -1;
   }
 }
@@ -253,108 +273,94 @@ export class TreeModel {
     return y;
   }
 
+  /** Rotates an AVL node that is out of balance; gives the new root of its subtree. @param {TreeNode} node */
+  *rebalance(node) {
+    const balance = this.getBalance(node);
+    if (!this.isAvl || Math.abs(balance) < 2) return node;
+    const step = (/** @type {string} */ rotation, /** @type {string} */ message) => ({
+      type: 'rotate',
+      rotation,
+      nodeVal: node.val,
+      message,
+      vars: { node: node.val },
+    });
+    if (balance > 1) {
+      if (this.getBalance(node.left) >= 0) {
+        yield step('Right (LL)', 'steps.rotateLL');
+      } else {
+        yield step('Left-Right (LR)', 'steps.rotateLR');
+        node.left = this.rotateLeft(node.left);
+      }
+      return this.rotateRight(node);
+    }
+    if (this.getBalance(node.right) <= 0) {
+      yield step('Left (RR)', 'steps.rotateRR');
+    } else {
+      yield step('Right-Left (RL)', 'steps.rotateRL');
+      node.right = this.rotateRight(node.right);
+    }
+    return this.rotateLeft(node);
+  }
+
   *insert(val) {
-    yield { type: 'highlight', line: 1, message: `Insert ${val} into ${this.isAvl ? 'AVL' : 'BST'} tree` };
+    yield { type: 'highlight', line: 1, message: 'steps.insertTree', vars: { val, type: this.isAvl ? 'AVL' : 'BST' } };
     const self = this;
+    let exists = false;
 
     function* insertNode(node, v) {
       if (!node) {
-        yield { type: 'createNode', value: v, message: `Created new node ${v}` };
+        yield { type: 'createNode', value: v, message: 'steps.created', vars: { val: v } };
         return new TreeNode(v);
       }
 
-      yield { type: 'compare', nodeVal: node.val, message: `Compare ${v} with ${node.val}` };
+      yield { type: 'compare', nodeVal: node.val, message: 'steps.compare', vars: { a: v, b: node.val } };
       if (v < node.val) {
         node.left = yield* insertNode(node.left, v);
       } else if (v > node.val) {
         node.right = yield* insertNode(node.right, v);
       } else {
-        yield { type: 'error', message: `Value ${v} already exists!` };
+        exists = true;
+        yield { type: 'error', message: 'steps.exists', vars: { val: v } };
         return node;
       }
 
       self.updateHeight(node);
-      const balance = self.getBalance(node);
-
-      if (self.isAvl) {
-        // LL Case
-        if (balance > 1 && v < node.left.val) {
-          yield {
-            type: 'rotate',
-            rotation: 'Right (LL)',
-            nodeVal: node.val,
-            message: `LL imbalance at ${node.val}. Rotate Right!`,
-          };
-          return self.rotateRight(node);
-        }
-        // RR Case
-        if (balance < -1 && v > node.right.val) {
-          yield {
-            type: 'rotate',
-            rotation: 'Left (RR)',
-            nodeVal: node.val,
-            message: `RR imbalance at ${node.val}. Rotate Left!`,
-          };
-          return self.rotateLeft(node);
-        }
-        // LR Case
-        if (balance > 1 && v > node.left.val) {
-          yield {
-            type: 'rotate',
-            rotation: 'Left-Right (LR)',
-            nodeVal: node.val,
-            message: `LR imbalance at ${node.val}. Rotate Left then Right!`,
-          };
-          node.left = self.rotateLeft(node.left);
-          return self.rotateRight(node);
-        }
-        // RL Case
-        if (balance < -1 && v < node.right.val) {
-          yield {
-            type: 'rotate',
-            rotation: 'Right-Left (RL)',
-            nodeVal: node.val,
-            message: `RL imbalance at ${node.val}. Rotate Right then Left!`,
-          };
-          node.right = self.rotateRight(node.right);
-          return self.rotateLeft(node);
-        }
-      }
-
-      return node;
+      return yield* self.rebalance(node);
     }
 
     this.root = yield* insertNode(this.root, val);
-    yield { type: 'finish', message: `Inserted ${val} successfully.` };
+    if (!exists) yield { type: 'finish', message: 'steps.inserted', vars: { val } };
   }
 
   *search(val) {
-    yield { type: 'highlight', line: 1, message: `Searching for ${val} in tree` };
+    yield { type: 'highlight', line: 1, message: 'steps.searchTree', vars: { val } };
     let curr = this.root;
     while (curr) {
-      yield { type: 'compare', nodeVal: curr.val, message: `Visiting node ${curr.val}` };
+      yield { type: 'compare', nodeVal: curr.val, message: 'steps.visiting', vars: { val: curr.val } };
       if (curr.val === val) {
-        yield { type: 'found', nodeVal: curr.val, message: `Found ${val}!` };
+        yield { type: 'found', nodeVal: curr.val, message: 'steps.found', vars: { val } };
         return curr;
       }
       if (val < curr.val) curr = curr.left;
       else curr = curr.right;
     }
-    yield { type: 'notFound', message: `${val} not found in tree.` };
+    yield { type: 'notFound', message: 'steps.notInTree', vars: { val } };
     return null;
   }
 
   *delete(val) {
-    yield { type: 'highlight', line: 1, message: `Delete ${val} from tree` };
+    yield { type: 'highlight', line: 1, message: 'steps.deleteTree', vars: { val } };
     const self = this;
+    let missing = false;
 
     function* deleteNode(node, v) {
       if (!node) {
-        yield { type: 'notFound', message: `${v} not found to delete.` };
+        missing = true;
+        yield { type: 'notFound', message: 'steps.notFoundToDelete', vars: { val: v } };
         return null;
       }
 
-      yield { type: 'compare', nodeVal: node.val, message: `Compare ${v} with ${node.val}` };
+      yield { type: 'compare', nodeVal: node.val, message: 'steps.compare', vars: { a: v, b: node.val } };
       if (v < node.val) {
         node.left = yield* deleteNode(node.left, v);
       } else if (v > node.val) {
@@ -363,38 +369,23 @@ export class TreeModel {
         // Node with 0 or 1 child
         if (!node.left || !node.right) {
           const temp = node.left || node.right;
-          yield { type: 'removeNode', nodeVal: v, message: `Removing node ${v}` };
+          yield { type: 'removeNode', nodeVal: v, message: 'steps.removingNode', vars: { val: v } };
           return temp;
         }
         // Node with 2 children: find in-order successor (smallest in right subtree)
         let succ = node.right;
         while (succ.left) succ = succ.left;
-        yield { type: 'successor', nodeVal: succ.val, message: `In-order successor is ${succ.val}` };
+        yield { type: 'successor', nodeVal: succ.val, message: 'steps.successor', vars: { val: succ.val } };
         node.val = succ.val;
         node.right = yield* deleteNode(node.right, succ.val);
       }
 
       self.updateHeight(node);
-      const balance = self.getBalance(node);
-
-      if (self.isAvl) {
-        if (balance > 1 && self.getBalance(node.left) >= 0) return self.rotateRight(node);
-        if (balance > 1 && self.getBalance(node.left) < 0) {
-          node.left = self.rotateLeft(node.left);
-          return self.rotateRight(node);
-        }
-        if (balance < -1 && self.getBalance(node.right) <= 0) return self.rotateLeft(node);
-        if (balance < -1 && self.getBalance(node.right) > 0) {
-          node.right = self.rotateRight(node.right);
-          return self.rotateLeft(node);
-        }
-      }
-
-      return node;
+      return yield* self.rebalance(node);
     }
 
     this.root = yield* deleteNode(this.root, val);
-    yield { type: 'finish', message: `Deleted ${val} from tree.` };
+    if (!missing) yield { type: 'finish', message: 'steps.deletedTree', vars: { val } };
   }
 }
 
@@ -414,10 +405,10 @@ export class BinaryHeapModel {
   }
 
   *insert(val) {
-    yield { type: 'highlight', line: 1, message: `Insert ${val} at heap end` };
+    yield { type: 'highlight', line: 1, message: 'steps.insertHeap', vars: { val } };
     this.heap.push(val);
     let i = this.heap.length - 1;
-    yield { type: 'set', index: i, value: val, message: `Added ${val} at index ${i}` };
+    yield { type: 'set', index: i, value: val, message: 'steps.addedAt', vars: { val, index: i } };
 
     // Bubble up
     while (i > 0) {
@@ -425,10 +416,16 @@ export class BinaryHeapModel {
       yield {
         type: 'compare',
         indices: [i, parent],
-        message: `Compare child ${this.heap[i]} with parent ${this.heap[parent]}`,
+        message: 'steps.compareParent',
+        vars: { child: this.heap[i], parent: this.heap[parent] },
       };
       if (this.isBetter(this.heap[i], this.heap[parent])) {
-        yield { type: 'swap', indices: [i, parent], message: `Swap ${this.heap[i]} and ${this.heap[parent]}` };
+        yield {
+          type: 'swap',
+          indices: [i, parent],
+          message: 'steps.swap',
+          vars: { a: this.heap[i], b: this.heap[parent] },
+        };
         const tmp = this.heap[i];
         this.heap[i] = this.heap[parent];
         this.heap[parent] = tmp;
@@ -437,24 +434,24 @@ export class BinaryHeapModel {
         break;
       }
     }
-    yield { type: 'finish', message: `Heap invariant restored.` };
+    yield { type: 'finish', message: 'steps.heapRestored' };
   }
 
   *extract() {
     if (this.heap.length === 0) {
-      yield { type: 'error', message: 'Heap is empty!' };
+      yield { type: 'error', message: 'steps.heapEmpty' };
       return null;
     }
     const rootVal = this.heap[0];
-    yield { type: 'highlight', line: 1, message: `Extract root (${rootVal})` };
+    yield { type: 'highlight', line: 1, message: 'steps.extractRoot', vars: { val: rootVal } };
     const last = this.heap.pop();
     if (this.heap.length === 0) {
-      yield { type: 'finish', message: `Extracted last element ${rootVal}` };
+      yield { type: 'finish', message: 'steps.extractedLast', vars: { val: rootVal } };
       return rootVal;
     }
 
     this.heap[0] = last;
-    yield { type: 'set', index: 0, value: last, message: `Moved last element ${last} to root` };
+    yield { type: 'set', index: 0, value: last, message: 'steps.movedLast', vars: { val: last } };
 
     // Sink down
     let i = 0;
@@ -474,7 +471,12 @@ export class BinaryHeapModel {
       }
 
       if (target !== i) {
-        yield { type: 'swap', indices: [i, target], message: `Swap ${this.heap[i]} with child ${this.heap[target]}` };
+        yield {
+          type: 'swap',
+          indices: [i, target],
+          message: 'steps.swapChild',
+          vars: { val: this.heap[i], child: this.heap[target] },
+        };
         const tmp = this.heap[i];
         this.heap[i] = this.heap[target];
         this.heap[target] = tmp;
@@ -484,7 +486,7 @@ export class BinaryHeapModel {
       }
     }
 
-    yield { type: 'finish', message: `Extracted ${rootVal}. Heap restored.` };
+    yield { type: 'finish', message: 'steps.extracted', vars: { val: rootVal } };
     return rootVal;
   }
 }
@@ -519,44 +521,49 @@ export class HashTableModel {
 
   *insert(val) {
     const h = this.hash(val);
-    yield { type: 'highlight', line: 1, message: `hash(${val}) = ${h} (capacity ${this.capacity})` };
+    yield {
+      type: 'highlight',
+      line: 1,
+      message: 'steps.hashCapacity',
+      vars: { val, hash: h, capacity: this.capacity },
+    };
 
     if (this.mode === 'chaining') {
       this.buckets[h].push(val);
       this.count++;
-      yield { type: 'set', bucket: h, value: val, message: `Appended ${val} to chain at index ${h}` };
+      yield { type: 'set', bucket: h, value: val, message: 'steps.chained', vars: { val, index: h } };
     } else {
       // Open addressing
       let i = 0;
       while (i < this.capacity) {
         const idx = (h + (this.mode === 'quadratic' ? i * i : i)) % this.capacity;
-        yield { type: 'probe', index: idx, probeCount: i, message: `Probe ${i}: index ${idx}` };
+        yield { type: 'probe', index: idx, probeCount: i, message: 'steps.probe', vars: { count: i, index: idx } };
         if (this.buckets[idx] === null) {
           this.buckets[idx] = val;
           this.count++;
-          yield { type: 'set', bucket: idx, value: val, message: `Stored ${val} at slot ${idx}` };
+          yield { type: 'set', bucket: idx, value: val, message: 'steps.storedSlot', vars: { val, slot: idx } };
           return;
         }
         i++;
       }
-      yield { type: 'error', message: 'Hash table full! Cannot insert.' };
+      yield { type: 'error', message: 'steps.tableFull' };
     }
 
     if (this.getLoadFactor() > 0.75) {
-      yield { type: 'rehash', message: `Load factor ${this.getLoadFactor()} > 0.75. Rehash recommended.` };
+      yield { type: 'rehash', message: 'steps.loadFactor', vars: { factor: this.getLoadFactor() } };
     }
   }
 
   *search(val) {
     const h = this.hash(val);
-    yield { type: 'highlight', line: 1, message: `hash(${val}) = ${h}` };
+    yield { type: 'highlight', line: 1, message: 'steps.hash', vars: { val, hash: h } };
 
     if (this.mode === 'chaining') {
       const chain = this.buckets[h] || [];
       for (let i = 0; i < chain.length; i++) {
-        yield { type: 'compare', bucket: h, chainIndex: i, message: `Checking item ${chain[i]}` };
+        yield { type: 'compare', bucket: h, chainIndex: i, message: 'steps.checkingItem', vars: { val: chain[i] } };
         if (chain[i] === val) {
-          yield { type: 'found', bucket: h, message: `Found ${val} in bucket ${h}!` };
+          yield { type: 'found', bucket: h, message: 'steps.foundBucket', vars: { val, bucket: h } };
           return true;
         }
       }
@@ -564,16 +571,16 @@ export class HashTableModel {
       let i = 0;
       while (i < this.capacity) {
         const idx = (h + (this.mode === 'quadratic' ? i * i : i)) % this.capacity;
-        yield { type: 'probe', index: idx, message: `Checking slot ${idx}` };
+        yield { type: 'probe', index: idx, message: 'steps.checkingSlot', vars: { slot: idx } };
         if (this.buckets[idx] === val) {
-          yield { type: 'found', bucket: idx, message: `Found ${val} at slot ${idx}!` };
+          yield { type: 'found', bucket: idx, message: 'steps.foundSlot', vars: { val, slot: idx } };
           return true;
         }
         if (this.buckets[idx] === null) break;
         i++;
       }
     }
-    yield { type: 'notFound', message: `${val} not found.` };
+    yield { type: 'notFound', message: 'steps.notFound', vars: { val } };
     return false;
   }
 }
@@ -594,41 +601,41 @@ export class TrieModel {
 
   *insert(word) {
     const w = String(word).toLowerCase();
-    yield { type: 'highlight', line: 1, message: `Insert word "${w}" into Trie` };
+    yield { type: 'highlight', line: 1, message: 'steps.insertWord', vars: { word: w } };
     // From the root each time: a step back replaces the nodes by copies.
     const chars = [...w];
     const nodeAt = (/** @type {number} */ depth) =>
       chars.slice(0, depth).reduce((node, char) => node.children[char], this.root);
     for (let i = 0; i < chars.length; i++) {
       const char = chars[i];
-      yield { type: 'char', char, index: i, message: `Process char "${char}"` };
+      yield { type: 'char', char, index: i, message: 'steps.processChar', vars: { char } };
       if (!nodeAt(i).children[char]) {
         nodeAt(i).children[char] = new TrieNode();
-        yield { type: 'addNode', char, message: `Created branch for "${char}"` };
+        yield { type: 'addNode', char, message: 'steps.createdBranch', vars: { char } };
       }
     }
     nodeAt(chars.length).isEndOfWord = true;
-    yield { type: 'finish', message: `Marked end of word for "${w}"` };
+    yield { type: 'finish', message: 'steps.markedEnd', vars: { word: w } };
   }
 
   *search(word) {
     const w = String(word).toLowerCase();
-    yield { type: 'highlight', line: 1, message: `Search word "${w}" in Trie` };
+    yield { type: 'highlight', line: 1, message: 'steps.searchWord', vars: { word: w } };
     let curr = this.root;
     for (let i = 0; i < w.length; i++) {
       const char = w[i];
-      yield { type: 'char', char, index: i, message: `Follow branch "${char}"` };
+      yield { type: 'char', char, index: i, message: 'steps.followBranch', vars: { char } };
       if (!curr.children[char]) {
-        yield { type: 'notFound', message: `Branch "${char}" missing! Word not in Trie.` };
+        yield { type: 'notFound', message: 'steps.branchMissing', vars: { char } };
         return false;
       }
       curr = curr.children[char];
     }
     if (curr.isEndOfWord) {
-      yield { type: 'found', message: `Word "${w}" found in Trie!` };
+      yield { type: 'found', message: 'steps.wordFound', vars: { word: w } };
       return true;
     }
-    yield { type: 'notFound', message: `Prefix exists, but "${w}" is not a complete word.` };
+    yield { type: 'notFound', message: 'steps.prefixOnly', vars: { word: w } };
     return false;
   }
 }

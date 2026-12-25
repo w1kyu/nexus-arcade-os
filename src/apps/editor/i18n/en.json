@@ -41,7 +41,10 @@
     "save": "Save",
     "saveAll": "Save all",
     "discard": "Don't save",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "replaceTitle": "Replace the new version of “{name}”?",
+    "replaceBody": "The file was changed somewhere else. If you save, that version is lost.",
+    "replace": "Replace"
   },
   "errors": {
     "openTitle": "Couldn't open the file",

@@ -271,6 +271,9 @@ describe('Game Engine — Score & Achievement Services', () => {
         stat: async (k, d) => {
           stats[k] = (stats[k] || 0) + d;
         },
+        best: async (k, v) => {
+          stats[k] = Math.max(stats[k] || 0, v);
+        },
         unlock: async () => {},
         progress: async () => {},
       },
@@ -291,6 +294,10 @@ describe('Game Engine — Score & Achievement Services', () => {
     expect(lb).toHaveLength(2);
     expect(lb[0].score).toBe(500);
     expect(lb[1].score).toBe(300);
+
+    await scores.submitScore(700, 'classic');
+    await scores.submitScore(200, 'survival'); // the first score of another mode
+    expect(stats).toEqual({ gamesPlayed: 4, bestScore: 700 });
   });
 });
 

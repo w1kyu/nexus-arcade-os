@@ -1,6 +1,7 @@
 // @ts-check
 import { h, icon, released } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
+import { changedFields, updateRecord } from '../../ui/record-form.js';
 import './styles.css';
 
 /**
@@ -68,7 +69,10 @@ export async function mount(container, ctx, args = {}) {
     await load();
   }
 
-  /** The snippet that was open before a reload, with its unsaved text. @type {{ id?: string, typed?: string[] }} */
+  /**
+   * The snippet that was open before a reload, with its unsaved text and the text it had without that.
+   * @type {{ id?: string, typed?: string[], clean?: string }}
+   */
   const restored = args.restoredState ?? {};
   /** @type {SnippetItem | null} */
   let activeSnippet = snippets.find((s) => s.id === restored.id) ?? null;
@@ -182,7 +186,7 @@ export async function mount(container, ctx, args = {}) {
   const codeArea = h('div', { class: 'nx-snippets-code-area' });
   const codeTextarea = h('textarea', {
     class: 'nx-snippets-code',
-    placeholder: '// Paste or write code snippet here...',
+    placeholder: t('editor.codePlaceholder'),
     spellcheck: 'false',
   });
   codeArea.append(codeTextarea);
@@ -230,6 +234,12 @@ export async function mount(container, ctx, args = {}) {
   const typed = () => JSON.stringify(fields.map((field) => field.value));
   /** The editor as it was loaded or saved. */
   let clean = typed();
+  /** The fields of the snippet for the values of the editor. @param {string} values */
+  const snippetFields = (values) => {
+    const [title, language, tags, code] = JSON.parse(values);
+    const tagList = tags.split(',').map((/** @type {string} */ s) => s.trim());
+    return { title: title.trim() || t('sidebar.newSnippet'), language, tags: tagList.filter(Boolean), code };
+  };
   /** Asks before unsaved changes are lost. */
   const mayDiscard = async () => typed() === clean || ctx.dialog.confirm(t('messages.confirmUnsaved'));
 
@@ -254,19 +264,18 @@ export async function mount(container, ctx, args = {}) {
 
   async function saveCurrent() {
     const saving = typed();
-    activeSnippet = {
-      ...(activeSnippet ?? emptySnippet()),
-      title: titleInput.value.trim() || t('sidebar.newSnippet'),
-      language: langSelect.value,
-      tags: tagsInput.value
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      code: codeTextarea.value,
-      updated: Date.now(),
-    };
-    await store.put(activeSnippet);
+    const fields = snippetFields(saving);
+    const saved = activeSnippet
+      ? await updateRecord(ctx, store, activeSnippet.id, {
+          ...changedFields(snippetFields(clean), fields),
+          updated: Date.now(),
+        })
+      : await store.put({ ...emptySnippet(), ...fields });
+    if (!saved) return;
+    activeSnippet = saved;
     clean = saving;
+    // Show what another window changed meanwhile.
+    if (typed() === saving && Object.keys(changedFields(saved, fields)).length) loadActiveSnippet();
     ctx.window?.stateChanged();
     ctx.notify({ title: t('messages.saved'), level: 'success' });
   }
@@ -347,9 +356,14 @@ export async function mount(container, ctx, args = {}) {
     ctx.notify({ title: t('messages.imported', { count: items.length }), level: 'success' });
   });
 
-  // Also changes from another window: the list follows, the text in the editor stays.
+  // Also changes from another window: the list follows, and the editor when it has no unsaved text.
   store.onChange(async () => {
     await load();
+    const stored = snippets.find((s) => s.id === activeSnippet?.id);
+    if (stored && typed() === clean && JSON.stringify(stored) !== JSON.stringify(activeSnippet)) {
+      activeSnippet = stored;
+      loadActiveSnippet();
+    }
     await released(listEl);
     renderList();
   });
@@ -357,12 +371,13 @@ export async function mount(container, ctx, args = {}) {
   // Initial render
   loadActiveSnippet();
   restored.typed?.forEach((value, i) => (fields[i].value = value));
+  if (activeSnippet && restored.typed && restored.clean) clean = restored.clean;
   renderList();
-  if (args.action === 'new' && !args.restoredState) await addNew(); // not again after a reload
+  if (args.action === 'new' && args.restoredState === undefined) await addNew(); // not again after a reload
 
   const saveState = () => ({
     id: activeSnippet?.id,
-    typed: typed() === clean ? undefined : fields.map((field) => field.value),
+    ...(typed() !== clean && { typed: fields.map((field) => field.value), clean }),
   });
   return { canClose: mayDiscard, unmount: () => root.remove(), saveState };
 }
@@ -389,7 +404,7 @@ export const terminal = {
       io.out(`// ${match.title} (${match.language})\n${match.code}\n`);
       return 0;
     }
-    io.err(`snippet: no snippet matching "${query}"\n`);
+    io.err(`snippet: ${ctx.i18n.t('messages.noMatch', { query })}\n`);
     return 1;
   },
 };

@@ -6,9 +6,46 @@
   "controls": {
     "device": "Camera",
     "timer": "Self-timer",
-    "filter": "Filter"
+    "filter": "Filter",
+    "burstTitle": "Burst mode (3 shots)",
+    "burst": "Burst",
+    "capture": "Capture",
+    "deviceName": "Camera {n}"
+  },
+  "errors": {
+    "denied": "The camera is blocked. Allow it in the site settings of the browser, then press the shutter button.",
+    "unavailable": "No camera can be used. Connect a camera, or close other programs that use it.",
+    "noSound": "The video has no sound, because the microphone cannot be used.",
+    "noScanner": "This browser cannot scan codes."
   },
   "dialog": {
     "saveFailed": "“{name}” could not be saved."
+  },
+  "timer": {
+    "off": "Timer: Off",
+    "s3": "Timer: 3s",
+    "s5": "Timer: 5s",
+    "s10": "Timer: 10s"
+  },
+  "filters": {
+    "normal": "Filter: Normal",
+    "grayscale": "Grayscale",
+    "sepia": "Sepia",
+    "neon": "Neon Edges",
+    "pixelate": "Pixelate",
+    "mirror": "Mirror",
+    "thermal": "Thermal Heat",
+    "cyberpunk": "Cyberpunk"
+  },
+  "modes": {
+    "photo": "Photo",
+    "video": "Video",
+    "qr": "Scan QR"
+  },
+  "messages": {
+    "savedTo": "Saved to {path}",
+    "photo": "Photo Captured",
+    "video": "Video Clip Saved",
+    "qr": "QR Code Detected"
   }
 }

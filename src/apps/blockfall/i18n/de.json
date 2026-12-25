@@ -24,5 +24,8 @@
     "double": "Doppelt",
     "single": "Einzeln",
     "tspin": "T-Spin"
+  },
+  "terminal": {
+    "launching": "Blockfall wird gestartet…"
   }
 }

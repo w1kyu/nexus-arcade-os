@@ -3,6 +3,7 @@
 // intent hands it to an app. Paths follow renames/moves and drop out when the file is trashed
 // or deleted, so the list never points at something that isn't there.
 import { isInside } from './path.js';
+import { TRASH } from './vfs.js';
 
 const LIMIT = 30;
 
@@ -24,7 +25,7 @@ export function createRecentFiles({ store, bus, now = Date.now }) {
     const { type, path, oldPath, remote } =
       /** @type {{ type: string, path: string, oldPath?: string, remote?: boolean }} */ (change);
     if (remote) return; // the tab that made the change saves the list, and this one loads it
-    if (type === 'moved' && oldPath) {
+    if (type === 'moved' && oldPath && !isInside(TRASH, path)) {
       let touched = false;
       items = items.map((i) => {
         if (!isInside(oldPath, i.path)) return i;
@@ -32,7 +33,7 @@ export function createRecentFiles({ store, bus, now = Date.now }) {
         return { ...i, path: path + i.path.slice(oldPath.length) };
       });
       if (touched) save();
-    } else if (type === 'trashed' || type === 'deleted') {
+    } else if (type === 'moved' || type === 'trashed' || type === 'deleted') {
       const gone = oldPath ?? path;
       const before = items.length;
       items = items.filter((i) => !isInside(gone, i.path));

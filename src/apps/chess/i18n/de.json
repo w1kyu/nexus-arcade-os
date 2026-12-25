@@ -48,6 +48,7 @@
     "pastePrompt": "PGN oder Zugfolge einfügen:",
     "importBtn": "Importieren",
     "copyBtn": "In Zwischenablage kopieren",
+    "invalidFen": "Die Startstellung (FEN) in dieser PGN ist ungültig",
     "invalid": "PGN konnte nicht gelesen werden"
   },
   "promotion": {

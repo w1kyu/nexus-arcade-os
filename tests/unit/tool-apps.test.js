@@ -16,7 +16,7 @@ beforeEach(async () => {
     onMount: (m, result, [host, ctx]) => (mounted.set(m.id, { host, ctx, result }), result),
   }));
   dir = `${system.vfs.home}/Documents`;
-}, 20000);
+});
 afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -29,6 +29,11 @@ async function open(appId, args = {}) {
   const id = await system.lifecycle.launch(appId, args);
   return { id, .../** @type {any} */ (mounted.get(appId)) };
 }
+
+it('Screen Recorder: only the hint takes room before a recording', async () => {
+  const { host } = await open('nexus.screenrecorder');
+  expect(host.querySelector('video')?.style.display).toBe('none');
+});
 
 describe('PDF Tools', () => {
   beforeEach(() => {
@@ -62,6 +67,53 @@ describe('PDF Tools', () => {
     expect(again.host.querySelectorAll('.nx-pdf-page-card')).toHaveLength(2);
   });
 
+  it('keeps the images of unsaved pages out of the session, and drops them when they are not needed', async () => {
+    Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
+    await system.vfs.writeFile(`${dir}/a.png`, 'image');
+    const first = await open('nexus.pdf', { path: `${dir}/a.png` });
+    await vi.waitFor(() => expect(names(first.result.saveState())).toEqual(['a.png']));
+    const restoredState = structuredClone(first.result.saveState());
+    expect(JSON.stringify(restoredState)).not.toContain('data:');
+    const images = async () => Object.keys(await first.ctx.storage.kv.entries());
+    await vi.waitFor(async () => expect(await images()).toHaveLength(1));
+
+    // A second browser tab with the same session throws its pages away: the first one keeps the image.
+    vi.stubGlobal('confirm', () => true);
+    const second = await open('nexus.pdf', { restoredState });
+    const src = second.host.querySelector('.nx-pdf-page-thumb')?.getAttribute('src');
+    expect(src).toMatch(new RegExp(`^data:.*${btoa('image')}$`));
+    await vi.waitFor(async () => expect(await images()).toHaveLength(2));
+    await system.lifecycle.close(second.id);
+    expect(await images()).toEqual([`draft:${restoredState.pages[0].id}`]);
+    await system.lifecycle.close(first.id);
+    expect(await images()).toEqual([]);
+  });
+
+  it('gives each of two windows that restore the same session its own images, and keeps those that no window took', async () => {
+    Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
+    await system.vfs.writeFile(`${dir}/a.png`, 'image');
+    const first = await open('nexus.pdf', { path: `${dir}/a.png` });
+    await vi.waitFor(() => expect(names(first.result.saveState())).toEqual(['a.png']));
+    const restoredState = structuredClone(first.result.saveState());
+    const { kv } = first.ctx.storage;
+    const images = async () => Object.keys(await kv.entries());
+    await vi.waitFor(async () => expect(await images()).toHaveLength(1));
+    await system.lifecycle.close(first.id, { force: true });
+
+    const later = globalThis.setTimeout; // the clean-up after a minute runs at once
+    vi.stubGlobal('setTimeout', (fn, ms, ...rest) => later(fn, ms === 60_000 ? 0 : ms, ...rest));
+    await kv.set('draft:old', { id: 'old', owner: 'x', dataUrl: 'x', date: Date.now() - 40 * 86_400_000 });
+    const other = await open('nexus.pdf');
+    await vi.waitFor(async () => expect(await images()).not.toContain('draft:old'));
+    expect(await images()).toEqual([`draft:${restoredState.pages[0].id}`]);
+    await system.lifecycle.close(other.id);
+
+    const ids = await Promise.all([1, 2].map(() => system.lifecycle.launch('nexus.pdf', { restoredState })));
+    const pages = ids.map((id) => system.lifecycle.appState(id).pages.map((page) => page.id));
+    expect(pages.flat()).toHaveLength(2);
+    expect(pages[0]).not.toEqual(pages[1]);
+  });
+
   it('Save next to the pages writes the pages, not the PDF that was opened after them', async () => {
     await system.vfs.writeFile(`${dir}/a.png`, 'image');
     await system.vfs.writeFile(`${dir}/other.pdf`, 'other');
@@ -78,6 +130,54 @@ describe('PDF Tools', () => {
     press(/Save/);
     await vi.waitFor(async () => expect(await system.vfs.exists(`${dir}/out.pdf`)).toBe(true));
     expect((await system.vfs.readText(`${dir}/out.pdf`)).slice(0, 5)).toBe('%PDF-');
+  });
+
+  it('shows a PDF that is dropped from the computer, and saves it', async () => {
+    const { host, ctx } = await open('nexus.pdf', {});
+    const files = [new File(['%PDF-mine'], 'Brief ü.pdf', { type: 'application/pdf' })];
+    const drop = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), {
+      dataTransfer: { types: ['Files'], files, getData: () => '' },
+    });
+    host.querySelector('.nx-pdf')?.dispatchEvent(drop);
+    await vi.waitFor(() => expect(host.querySelector('.nx-pdf-viewer-container').style.display).toBe('flex'));
+    const saveFile = vi.spyOn(ctx.dialog, 'saveFile').mockResolvedValue(`${dir}/out.pdf`);
+    [...host.querySelectorAll('button')].find((b) => /Save/.test(b.textContent)).click();
+    await vi.waitFor(async () => expect(await system.vfs.exists(`${dir}/out.pdf`)).toBe(true));
+    expect(await system.vfs.readText(`${dir}/out.pdf`)).toBe('%PDF-mine');
+    expect(saveFile).toHaveBeenCalledWith({ suggestedName: 'Brief ü.pdf' });
+  });
+
+  it('Print next to the pages prints the pages, and says when there is nothing to print', async () => {
+    await system.vfs.writeFile(`${dir}/a.png`, 'image');
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(`data:image/jpeg;base64,${btoa('jpeg')}`);
+    const { host, ctx, result } = await open('nexus.pdf', {});
+    const frame = host.querySelector('iframe');
+    const print = vi.fn();
+    Object.defineProperty(frame, 'contentWindow', { value: { print } });
+    const alert = vi.spyOn(ctx.dialog, 'alert').mockResolvedValue(undefined);
+    const button = [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Print');
+    button.click();
+    await vi.waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(print).not.toHaveBeenCalled();
+
+    vi.spyOn(ctx.dialog, 'openFile').mockResolvedValue([`${dir}/a.png`]);
+    [...host.querySelectorAll('button')].find((b) => /Add Images/.test(b.textContent)).click();
+    await vi.waitFor(() => expect(names(result.saveState())).toEqual(['a.png']));
+    button.click();
+    await vi.waitFor(() => expect(frame.src).toMatch(/^blob:/));
+    frame.dispatchEvent(new Event('load'));
+    await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(host.querySelector('.nx-pdf-viewer-container').style.display).toBe('flex');
+  });
+
+  it('Add Images takes several images at once', async () => {
+    for (const name of ['a.png', 'b.png']) await system.vfs.writeFile(`${dir}/${name}`, 'image');
+    const { host, ctx, result } = await open('nexus.pdf', {});
+    vi.spyOn(ctx.dialog, 'openFile').mockImplementation(async ({ multiple }) =>
+      multiple ? [`${dir}/a.png`, `${dir}/b.png`] : `${dir}/a.png`,
+    );
+    [...host.querySelectorAll('button')].find((b) => /Add Images/.test(b.textContent)).click();
+    await vi.waitFor(() => expect(names(result.saveState())).toEqual(['a.png', 'b.png']));
   });
 
   it('says that a file is not an image', async () => {
@@ -304,6 +404,17 @@ describe('Code Playground', () => {
     expect(await system.vfs.readText(`${project}/index.html`)).toBe(page);
     expect(await again.result.canClose()).toBe(false);
     expect(result.saveState().projectName).toBe('demo');
+
+    // Nor its own project after another app changed a file of it.
+    confirm.mockClear();
+    css.value = 'p { color: blue; }';
+    press(host, 'Save Project');
+    await vi.waitFor(async () => expect(await system.vfs.readText(`${project}/style.css`)).toContain('blue'));
+    expect(confirm).not.toHaveBeenCalled();
+    await system.vfs.writeFile(`${project}/script.js`, 'better();');
+    press(host, 'Save Project');
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(await system.vfs.readText(`${project}/script.js`)).toBe('better();');
   });
 });
 
@@ -336,8 +447,8 @@ describe('Recorder, Screen Recorder, Camera and Video', () => {
         pause() {}
         resume() {}
         stop() {
-          /** @type {any} */ (this).ondataavailable({ data: new Blob(['clip']) });
-          void (/** @type {any} */ (this).onstop());
+          /** @type {any} */ (this).ondataavailable?.({ data: new Blob(['clip']) });
+          void (/** @type {any} */ (this).onstop?.());
         }
       },
     );
@@ -360,6 +471,91 @@ describe('Recorder, Screen Recorder, Camera and Video', () => {
     expect(seen()).toEqual(['Recording Saved', 'Recording Saved']);
   });
 
+  describe.each([
+    ['nexus.recorder', 'Record', 'is-active', 'Music/Recordings'],
+    ['nexus.screenrecorder', 'Start Recording', 'is-danger', 'Videos'],
+  ])('%s, when the data comes late', (appId, label, active, folder) => {
+    /** @type {(() => void)[]} */
+    let late;
+    const deliver = () => late.splice(0).forEach((stopNow) => stopNow()); // all recorders that were stopped
+    const start = async () => {
+      late = [];
+      const stop = MediaRecorder.prototype.stop;
+      MediaRecorder.prototype.stop = function () {
+        late.push(() => stop.call(this));
+      };
+      const { host, ctx } = await open(appId);
+      const record = button(host, label);
+      const press = async (/** @type {boolean} */ recording) => {
+        record.click();
+        await vi.waitFor(() => expect(record.classList.contains(active)).toBe(recording));
+      };
+      return { host, press, seen: messages(ctx) };
+    };
+    const sizes = async () => (await system.vfs.list(`${system.vfs.home}/${folder}`)).map((f) => f.size);
+
+    it('keeps the data and the length of each recording apart', async () => {
+      const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+      const { host, press, seen } = await start();
+      await press(true);
+      now.mockReturnValue(65_000);
+      await vi.waitFor(() => expect(host.textContent).toContain('01:05'));
+      await press(false);
+      await press(true);
+      deliver();
+      await vi.waitFor(() => expect(seen()).toHaveLength(1));
+      if (appId === 'nexus.recorder') expect(host.querySelector('.nx-recorder-list')?.textContent).toContain('01:05');
+      await press(false);
+      deliver();
+      await vi.waitFor(() => expect(seen()).toHaveLength(2));
+      expect(await sizes()).toEqual([4, 4]); // "clip", and not also the data of the other one
+    });
+
+    it('saves two that finish at the same time as two files', async () => {
+      vi.spyOn(Date.prototype, 'getSeconds').mockReturnValue(7);
+      const { press, seen } = await start();
+      for (const recording of [true, false, true, false]) await press(recording);
+      deliver();
+      await vi.waitFor(() => expect(seen()).toHaveLength(2));
+      expect(await sizes()).toEqual([4, 4]);
+    });
+  });
+
+  // Firefox writes Ogg from sound alone, and an older Safari cannot write WebM at all.
+  it.each([
+    ['nexus.recorder', 'audio/ogg; codecs=opus', 'Music/Recordings', '.ogg'],
+    ['nexus.recorder', 'audio/mp4', 'Music/Recordings', '.m4a'],
+    ['nexus.screenrecorder', 'video/mp4', 'Videos', '.mp4'],
+    ['nexus.camera', 'video/mp4;codecs=avc1', 'Videos', '.mp4'],
+  ])('%s names a file with %s by what is in it', async (appId, mimeType, folder, ending) => {
+    class Recorder extends MediaRecorder {
+      static isTypeSupported = (type) => type === mimeType;
+      constructor(stream, options) {
+        super(stream, options);
+        if (options?.mimeType && options.mimeType !== mimeType) throw new DOMException('no', 'NotSupportedError');
+      }
+      stop() {
+        const { ondataavailable } = /** @type {any} */ (this);
+        /** @type {any} */ (this).ondataavailable = () =>
+          ondataavailable?.({ data: new Blob(['clip'], { type: mimeType }) });
+        super.stop();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', Recorder);
+    const { host, ctx } = await open(appId);
+    const seen = messages(ctx);
+    button(host, 'Video')?.click();
+    const record =
+      host.querySelector('.nx-camera-shutter') ?? button(host, 'Start Recording') ?? button(host, 'Record');
+    record.click();
+    await vi.waitFor(() => expect(record.className).toMatch(/is-(active|danger|recording)( |$)/));
+    record.click();
+    await vi.waitFor(() => expect(seen()).toHaveLength(1));
+    const [file] = await system.vfs.list(`${system.vfs.home}/${folder}`);
+    expect(file.name.slice(file.name.lastIndexOf('.'))).toBe(ending);
+    expect(file.mime).toBe(mimeType.split(';')[0]);
+  });
+
   it.each(['nexus.recorder', 'nexus.screenrecorder'])('%s says that the recording is not saved', async (appId) => {
     full();
     const { host, ctx } = await open(appId);
@@ -378,7 +574,7 @@ describe('Recorder, Screen Recorder, Camera and Video', () => {
     const seen = messages(ctx);
     const shutter = host.querySelector('.nx-camera-shutter');
     shutter.click();
-    await vi.waitFor(() => expect(seen()).toEqual(['Camera Error']));
+    await vi.waitFor(() => expect(seen()).toEqual(['Camera']));
     Object.defineProperty(host.querySelector('video'), 'videoWidth', { value: 640 });
     for (const count of [2, 3]) {
       shutter.click();
@@ -426,6 +622,55 @@ describe('Color Lab', () => {
     button(other, 'Save to VFS').click();
     await vi.waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringContaining('could not be saved')));
   });
+
+  it('keeps the color and the palette for a reload and says when copying fails', async () => {
+    const { host, ctx, result, id } = await open('nexus.colorlab');
+    const field = host.querySelector('[aria-label="HEX"]');
+    field.value = 'ffaa00';
+    field.dispatchEvent(new Event('change'));
+    expect(field.value).toBe('#ffaa00');
+    button(host, 'Generate').click();
+    const set = (selector, value, type = 'input') => {
+      const input = host.querySelector(selector);
+      input.value = value;
+      input.dispatchEvent(new Event(type));
+    };
+    set('#nx-contrast-txt', '#ff0000');
+    set('[aria-label="Angle"]', '45');
+    vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new Error('denied')) } });
+    const notify = vi.spyOn(ctx, 'notify');
+    button(host, 'Export CSS').click();
+    await vi.waitFor(() => expect(JSON.stringify(notify.mock.calls)).toContain('Could not copy'));
+
+    const restoredState = structuredClone(result.saveState());
+    await system.lifecycle.close(id, { force: true });
+    const again = await open('nexus.colorlab', { restoredState });
+    expect(again.host.querySelector('[aria-label="HEX"]').value).toBe('#ffaa00');
+    expect(again.host.querySelector('.nx-colorlab-palette-cell').textContent).toBe('#FFAA00');
+    expect(again.host.querySelector('#nx-contrast-txt').value).toBe('#ff0000');
+    expect(again.host.querySelector('.nx-colorlab-format[readonly][style]').value).toContain('linear-gradient(45deg');
+  });
+
+  it('opens a saved palette again, and no other file', async () => {
+    const { host, ctx } = await open('nexus.colorlab');
+    const cells = () => [...host.querySelectorAll('.nx-colorlab-palette-cell')].map((cell) => cell.textContent);
+    const folder = `${dir}/Palettes`;
+    button(host, 'Save to VFS').click();
+    await vi.waitFor(async () => expect(await system.vfs.list(folder)).toHaveLength(1));
+    const saved = cells();
+    button(host, 'Generate').click();
+    expect(cells()).not.toEqual(saved);
+    const [{ path }] = await system.vfs.list(folder);
+    ctx.dialog.openFile = async () => path;
+    button(host, 'Open from VFS').click();
+    await vi.waitFor(() => expect(cells()).toEqual(saved));
+
+    ctx.dialog.alert = vi.fn(async () => {});
+    await system.vfs.writeFile(path, '{"palette": ["#123456", "no color"]}');
+    button(host, 'Open from VFS').click();
+    await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledWith(expect.stringContaining('cannot be opened')));
+    expect(cells()).toEqual(saved);
+  });
 });
 
 describe('Diff Viewer', () => {
@@ -445,6 +690,17 @@ describe('Diff Viewer', () => {
     right.value = `${dir}/gone.txt`;
     right.dispatchEvent(new Event('change'));
     await vi.waitFor(() => expect(notify).toHaveBeenCalledWith({ title: expect.stringContaining('gone.txt') }));
+  });
+
+  it('names the two files in the exported patch', async () => {
+    await system.vfs.writeFile(`${dir}/a.txt`, 'one');
+    await system.vfs.writeFile(`${dir}/b.txt`, 'two');
+    const { host } = await open('nexus.diff', { fileA: `${dir}/a.txt`, fileB: `${dir}/b.txt` });
+    await vi.waitFor(() => expect(host.textContent).toMatch(/one[^]*two/));
+    const patches = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => (patches.push(blob), 'blob:patch'));
+    button(host, 'Export Patch').click();
+    expect(await patches[0].text()).toMatch(/^--- a\/a\.txt\n\+\+\+ b\/b\.txt\n/);
   });
 });
 
@@ -475,7 +731,7 @@ describe('Paint', () => {
       ['Undo', 800],
     ]) {
       button(host, name).click();
-      await vi.waitFor(() => expect(width()).toBe(expected), 5000);
+      await vi.waitFor(() => expect(width()).toBe(expected));
     }
     button(host, 'File').click();
     const entry = [...document.querySelectorAll('[role="menuitem"]')].find((e) => /New/.test(e.textContent));
@@ -495,15 +751,15 @@ describe('Paint', () => {
       const modal = await vi.waitFor(() => document.querySelector('.nx-modal') ?? expect.fail());
       modal.querySelector('input').value = String(next);
       button(modal, 'Resize').click();
-      await vi.waitFor(() => expect(width()).toBe(next), 5000);
+      await vi.waitFor(() => expect(width()).toBe(next));
       await vi.waitFor(() => expect(document.querySelector('.nx-modal')).toBeNull());
     }
     button(host, 'Undo').click();
     button(host, 'Undo').click();
-    await vi.waitFor(() => expect(width()).toBe(800), 5000);
+    await vi.waitFor(() => expect(width()).toBe(800));
     for (const expected of [400, 200]) {
       button(host, 'Redo').click();
-      await vi.waitFor(() => expect(width()).toBe(expected), 5000);
+      await vi.waitFor(() => expect(width()).toBe(expected));
     }
   });
 
@@ -519,7 +775,7 @@ describe('Paint', () => {
     };
     const encoded = vi.spyOn(ctx.window, 'stateChanged');
     await resize(400);
-    await vi.waitFor(() => expect(encoded).toHaveBeenCalled(), 5000);
+    await vi.waitFor(() => expect(encoded).toHaveBeenCalled());
     await resize(200);
     expect(width()).toBe(200);
     const toBlob = vi.mocked(HTMLCanvasElement.prototype.toBlob).mockClear();
@@ -681,5 +937,105 @@ describe('Terminal', () => {
     await later.run('pwd');
     await system.lifecycle.close(later.id);
     await vi.waitFor(async () => expect(await kv.get('history')).toEqual(['pwd']));
+
+    // Another browser tab writes at the same time.
+    const last = await start();
+    const names = Array.from({ length: 30 }, (_, i) => `tab${i}`);
+    const otherTab = (async () => {
+      for (const name of names) await kv.update('aliases', (stored) => ({ ...stored, [name]: 'pwd' }));
+    })();
+    for (const name of ['four', 'five', 'six']) await last.run(`alias ${name}=pwd`);
+    await otherTab;
+    await vi.waitFor(async () =>
+      expect(Object.keys(await kv.get('aliases'))).toEqual(expect.arrayContaining([...names, 'four', 'five', 'six'])),
+    );
   });
+});
+
+it('Graph Editor exports to a new file and leaves a picture with that name alone', async () => {
+  const picture = `${system.vfs.home}/Pictures/graph.svg`;
+  await system.vfs.writeFile(picture, 'mine', { createParents: true });
+  const { host } = await open('nexus.graphlab');
+  button(host, 'Export SVG').click();
+  await vi.waitFor(async () => expect(await system.vfs.list(`${system.vfs.home}/Pictures`)).toHaveLength(2));
+  expect(await system.vfs.readText(picture)).toBe('mine');
+});
+
+it('Breakout keeps an unsaved level over a test play, and asks before Back drops it', async () => {
+  const { host, ctx } = await open('nexus.breakout');
+  const press = (name) => [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === name).click();
+  const cell = () => host.querySelector('.nx-editor-cell')?.getAttribute('aria-label');
+  ctx.dialog.confirm = vi.fn(async () => false);
+  press('Level editor');
+  host.querySelector('.nx-editor-cell').click();
+  press('Test Play');
+  expect(cell()).toBeUndefined();
+  dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }));
+  await vi.waitFor(() => press('Quit'));
+  expect(cell()).toMatch(/Normal/);
+
+  press('Back');
+  await vi.waitFor(() => expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1));
+  expect(cell()).toMatch(/Normal/);
+  ctx.dialog.confirm = vi.fn(async () => true);
+  press('Back');
+  await vi.waitFor(() => expect(cell()).toBeUndefined());
+  press('Level editor');
+  press('Back'); // nothing changed
+  expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1);
+});
+
+it('Breakout asks before a level replaces a saved one that the editor does not show', async () => {
+  const path = `${system.vfs.home}/.config/breakout/custom-level.json`;
+  const { host, ctx } = await open('nexus.breakout');
+  const press = (name) => [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === name).click();
+  const paint = () => host.querySelector('.nx-editor-grid button').click();
+  ctx.dialog.alert = vi.fn(async () => {});
+  ctx.dialog.confirm = vi.fn(async () => false);
+  press('Level editor');
+  paint();
+  press('Save VFS');
+  await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledTimes(1));
+  const mine = await system.vfs.readText(path);
+  press('Save VFS'); // its own level
+  await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledTimes(2));
+  expect(ctx.dialog.confirm).not.toHaveBeenCalled();
+
+  press('Back');
+  await vi.waitFor(() => press('Level editor')); // empty again
+  press('Save VFS');
+  await vi.waitFor(() => expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1));
+  expect(await system.vfs.readText(path)).toBe(mine);
+  press('Load VFS');
+  await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledTimes(3));
+  paint();
+  press('Save VFS');
+  await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledTimes(4));
+  expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1);
+});
+
+it('Breakout asks before Load, Clear and closing the window drop an unsaved level', async () => {
+  const { host, ctx, id } = await open('nexus.breakout');
+  const press = (name) => [...host.querySelectorAll('button')].find((b) => b.textContent.trim() === name).click();
+  const cell = () => host.querySelector('.nx-editor-cell').getAttribute('aria-label');
+  const isAsked = (times) => vi.waitFor(() => expect(ctx.dialog.confirm).toHaveBeenCalledTimes(times));
+  ctx.dialog.alert = vi.fn(async () => {});
+  ctx.dialog.confirm = vi.fn(async () => false);
+  press('Level editor');
+  press('Save VFS'); // an empty level
+  await vi.waitFor(() => expect(ctx.dialog.alert).toHaveBeenCalledTimes(1));
+  host.querySelector('.nx-editor-cell').click();
+  press('Clear');
+  await isAsked(1);
+  press('Load VFS');
+  await isAsked(2);
+  expect(await system.lifecycle.close(id)).toBe(false);
+  expect(ctx.dialog.confirm).toHaveBeenCalledTimes(3);
+  expect(cell()).toMatch(/Normal/);
+
+  ctx.dialog.confirm = vi.fn(async () => true);
+  press('Clear');
+  await vi.waitFor(() => expect(cell()).not.toMatch(/Normal/));
+  expect(await system.lifecycle.close(id)).toBe(true);
+  expect(ctx.dialog.confirm).toHaveBeenCalledTimes(1); // the empty level is saved
 });

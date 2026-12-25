@@ -128,12 +128,9 @@ export class BeatScheduler {
     const secondsPerBeat = 60.0 / this.bpm;
     const stepDuration = 0.25 * secondsPerBeat;
 
-    // Apply swing on odd steps
-    let swingDelta = 0;
-    if (this.currentStep % 2 === 1) {
-      swingDelta = (this.swing / 100) * (stepDuration * 0.4);
-    }
-    this.nextNoteTime += stepDuration + swingDelta;
+    // Swing plays the odd steps late. The step after them is on time again, so the tempo stays.
+    const swingDelta = (this.swing / 100) * (stepDuration * 0.4);
+    this.nextNoteTime += stepDuration + (this.currentStep % 2 === 0 ? swingDelta : -swingDelta);
 
     this.currentStep++;
     if (this.currentStep >= this.stepsPerBar) {

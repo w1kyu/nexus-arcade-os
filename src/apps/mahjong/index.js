@@ -1,5 +1,5 @@
 // @ts-check
-import { createGameShell, gsButton, gsSelect } from '../../games/engine/index.js';
+import { createGameShell, gsButton, gsPauseButton, gsSelect } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { LAYOUTS, areTilesMatching, findAvailableMatches, generateSolvableDeal, isTileFree } from './logic.js';
 import './styles.css';
@@ -47,7 +47,7 @@ export async function mount(container, ctx) {
   );
 
   const layoutSelect = gsSelect(
-    Object.values(LAYOUTS).map((l) => ({ value: l.id, label: l.name })),
+    Object.values(LAYOUTS).map((l) => ({ value: l.id, label: t(`layouts.${l.id}`) })),
     layoutId,
     (val) => {
       layoutId = val;
@@ -72,11 +72,11 @@ export async function mount(container, ctx) {
     gsButton(t('actions.newDeal'), () => newDeal(), { 'data-testid': 'mahjong-new' }),
     gsButton(shell.labels().stats, () =>
       shell.statsDialog(
-        Object.values(LAYOUTS).map((l) => ({ mode: l.id, label: l.name })),
+        Object.values(LAYOUTS).map((l) => ({ mode: l.id, label: t(`layouts.${l.id}`) })),
         { time: true, score: false },
       ),
     ),
-    gsButton('⏸', () => shell.pause(), { 'aria-label': shell.labels().pause }),
+    gsPauseButton(shell),
   );
 
   // Board Area

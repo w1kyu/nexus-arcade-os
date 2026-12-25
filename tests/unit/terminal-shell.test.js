@@ -214,6 +214,35 @@ describe('shell interpreter', () => {
     expect((await run('cd "" && pwd')).out).toBe('/home/ada\n');
   });
 
+  it('finds a name in both Unicode forms and keeps the item itself out of the trash', async () => {
+    const { run, vfs } = await setup();
+    const [nfc, nfd] = ['NFC', 'NFD'].map((form) => 'Übung'.normalize(form));
+    await vfs.writeFile(`/home/ada/${nfd}/a.txt`, 'text', { createParents: true }); // from macOS
+    expect((await run(`cd ${nfc}; pwd; cd ..`)).out).toBe(`/home/ada/${nfd}\n`);
+    await vfs.writeFile(`/home/ada/${nfd}.txt`, 'text');
+    expect((await run(`cp ${nfd}.txt ${nfc}.txt`)).err).toContain('err.same');
+    expect((await run(`mv ${nfd}.txt ${nfc}.txt`)).status).toBe(0);
+    expect((await run('ls *.txt')).out).toBe(`${nfc}.txt\n`);
+    expect(await vfs.list('/.trash')).toEqual([]);
+  });
+
+  it('shows full names for what it finds below "/"', async () => {
+    const { run } = await setup();
+    await run('cd /');
+    const deep = 'home/ada/Documents/sub/deep.md';
+    expect((await run('grep -r Milk')).out).toBe(`${deep}:Milk shake\n`);
+    expect((await run('grep -r Milk /')).out).toBe(`/${deep}:Milk shake\n`);
+    expect((await run('find -name deep.md')).out).toBe(`./${deep}\n`);
+    expect((await run('find / -name deep.md')).out).toBe(`/${deep}\n`);
+    expect((await run('du -a')).out).toContain(`\t./${deep}\n`);
+    expect((await run('du -a /')).out).toContain(`\t/${deep}\n`);
+  });
+
+  it('sort -f ignores only the case, so -u keeps "Äpfel" next to "Apfel"', async () => {
+    const { run } = await setup();
+    expect((await run("echo -e 'Äpfel\\nApfel\\napfel' | sort -uf")).out).toBe('Apfel\nÄpfel\n');
+  });
+
   it('keeps the old target of mv and cp when the operation fails', async () => {
     const { run, vfs } = await setup();
     await vfs.writeFile('/home/ada/keep.txt', 'keep');
@@ -248,7 +277,7 @@ describe('shell interpreter', () => {
     expect(r.status).toBe(1);
     expect(r.err).toContain('err.noEntry');
     expect((await run('cd Documents/notes.md')).err).toContain('err.notFolder');
-    expect((await run('grep -z x')).err).toMatch(/unknown option -z/);
+    expect((await run('grep -z x')).err).toContain('err.unknownOption');
     expect((await run('grep "(" Documents/notes.md')).err).toContain('err.badRegex');
   });
 

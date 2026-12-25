@@ -69,9 +69,7 @@ class SynthVoice {
     this.osc1 = this._createOscillator(patch.osc1, this.baseFreq);
     this.osc2 = this._createOscillator(patch.osc2, this.baseFreq);
 
-    // Connect Osc -> Filter -> VoiceGain -> Destination
-    this.osc1.connect(this.filter);
-    this.osc2.connect(this.filter);
+    // Osc -> Gain -> Filter -> VoiceGain -> Destination
     this.filter.connect(this.voiceGain);
     this.voiceGain.connect(dest);
 
@@ -89,17 +87,22 @@ class SynthVoice {
       } else if (patch.lfo.target === 'pitch') {
         lfoGain.gain.value = patch.lfo.depth * 50; // cents
         this.lfo.connect(lfoGain);
-        if ('detune' in this.osc1) lfoGain.connect(/** @type {any} */ (this.osc1).detune);
-        if ('detune' in this.osc2) lfoGain.connect(/** @type {any} */ (this.osc2).detune);
+        lfoGain.connect(this.osc1.detune);
+        lfoGain.connect(this.osc2.detune);
       }
       this.lfo.start(now);
     }
 
-    if ('start' in this.osc1) this.osc1.start(now);
-    if ('start' in this.osc2) this.osc2.start(now);
+    this.osc1.start(now);
+    this.osc2.start(now);
   }
 
+  /** Creates the source of one oscillator and connects it, with its gain, to the filter. */
   _createOscillator(cfg, freq) {
+    const gain = this.ctx.createGain();
+    gain.gain.value = cfg.gain ?? 0.5;
+    gain.connect(this.filter);
+
     const pitchOffset = (cfg.octave || 0) * 12 + (cfg.semi || 0);
     const targetFreq = freq * Math.pow(2, pitchOffset / 12);
 
@@ -107,20 +110,14 @@ class SynthVoice {
       const src = this.ctx.createBufferSource();
       src.buffer = getNoiseBuffer(this.ctx);
       src.loop = true;
-      const gain = this.ctx.createGain();
-      gain.gain.value = cfg.gain ?? 0.5;
       src.connect(gain);
-      src.start();
-      return gain;
+      return src;
     }
 
     const osc = this.ctx.createOscillator();
     osc.type = cfg.type || 'sawtooth';
     osc.frequency.value = targetFreq;
     if (cfg.fine) osc.detune.value = cfg.fine;
-
-    const gain = this.ctx.createGain();
-    gain.gain.value = cfg.gain ?? 0.5;
     osc.connect(gain);
     return osc;
   }
@@ -138,8 +135,8 @@ class SynthVoice {
     setTimeout(
       () => {
         try {
-          if ('stop' in this.osc1) this.osc1.stop();
-          if ('stop' in this.osc2) this.osc2.stop();
+          this.osc1.stop();
+          this.osc2.stop();
           if (this.lfo) this.lfo.stop();
         } catch {
           /* ignore */

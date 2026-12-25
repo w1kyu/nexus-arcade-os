@@ -188,21 +188,22 @@ export function generateRecursiveDivision(rows, cols) {
     grid[rows - 1][c] = Infinity;
   }
 
+  // Walls on even lines and doors on odd ones: a later wall never ends in front of a door.
   function divide(r1, r2, c1, c2) {
     if (r2 - r1 < 2 || c2 - c1 < 2) return;
     const horizontal = r2 - r1 > c2 - c1;
 
     if (horizontal) {
-      const midR = Math.floor((r1 + r2) / 2);
-      const holeC = Math.floor(Math.random() * (c2 - c1 + 1)) + c1;
+      const midR = Math.floor((r1 + r2) / 4) * 2;
+      const holeC = c1 + 2 * Math.floor(Math.random() * (Math.floor((c2 - c1) / 2) + 1));
       for (let c = c1; c <= c2; c++) {
         if (c !== holeC) grid[midR][c] = Infinity;
       }
       divide(r1, midR - 1, c1, c2);
       divide(midR + 1, r2, c1, c2);
     } else {
-      const midC = Math.floor((c1 + c2) / 2);
-      const holeR = Math.floor(Math.random() * (r2 - r1 + 1)) + r1;
+      const midC = Math.floor((c1 + c2) / 4) * 2;
+      const holeR = r1 + 2 * Math.floor(Math.random() * (Math.floor((r2 - r1) / 2) + 1));
       for (let r = r1; r <= r2; r++) {
         if (r !== holeR) grid[r][midC] = Infinity;
       }

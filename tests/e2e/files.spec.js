@@ -1,7 +1,7 @@
 // File Explorer main flows: create, upload, preview, views, copy/paste, rename, trash/restore,
 // undo, tags and search; the location survives a reload.
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
+import { collectErrors, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -151,7 +151,7 @@ test.describe('file explorer', () => {
     await page.keyboard.type('~/Documents/Work');
     await page.keyboard.press('Enter');
     await expect(files(page).getByTestId('files-crumbs')).toContainText('Work');
-    await page.waitForTimeout(1200);
+    await waitForStored(page, 'kv', /"location":"[^"]*\/Documents\/Work"/);
     await page.reload();
     await waitForDesktop(page);
     await expect(files(page).getByTestId('files-crumbs')).toContainText('Work');

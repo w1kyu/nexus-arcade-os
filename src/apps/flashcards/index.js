@@ -6,6 +6,7 @@ import { button, h, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdownInto } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
+import { changedFields, updateRecord } from '../../ui/record-form.js';
 import { createNewCardFSRS, nextIntervalDays, scheduleCard } from './fsrs.js';
 import {
   cardSides,
@@ -40,12 +41,12 @@ export const terminal = {
     const sub = io.args[0] ?? 'decks';
 
     if (sub === 'decks' || sub === 'stats') {
-      io.out(`--- Flashcards Decks (${decks.length}) ---\n`);
+      io.out(`${ctx.i18n.t('cli.title', { count: decks.length })}\n`);
       for (const d of decks) {
         const deckCards = cards.filter((c) => c.deckId === d.id);
         const counts = computeDeckStudyCounts(deckCards);
         io.out(
-          `• ${d.name}: ${counts.dueCount} Due, ${counts.learningCount} Learn, ${counts.newCount} New (${counts.totalCount} total)\n`,
+          `${ctx.i18n.t('cli.line', { name: d.name, due: counts.dueCount, learning: counts.learningCount, fresh: counts.newCount, total: counts.totalCount })}\n`,
         );
       }
       return 0;
@@ -53,7 +54,7 @@ export const terminal = {
 
     if (sub === 'study') {
       await commands['flashcards.study'](ctx);
-      io.out('Started study session in Flashcards window.\n');
+      io.out(`${ctx.i18n.t('cli.started')}\n`);
       return 0;
     }
 
@@ -126,27 +127,29 @@ export async function mount(container, ctx, args = {}) {
   let typedAnswer = '';
   /** @type {{ card: Flashcard, side: number, prevFSRS: import('./fsrs.js').FSRSCardData } | null} */
   let lastUndo = null;
-  /** How many new cards and reviews were rated on `date`, for the daily limits. */
-  let studied = { date: '', new: 0, review: 0 };
 
-  function studiedToday() {
+  /**
+   * How many new cards and reviews were rated today, for the daily limits. Every window counts in this record.
+   * @typedef {{ date: string, new: number, review: number }} Studied
+   * @param {Studied | undefined} saved @returns {Studied}
+   */
+  function today(saved) {
     const date = formatLocalDate();
-    if (studied.date !== date) studied = { date, new: 0, review: 0 };
-    return studied;
+    return saved?.date === date ? saved : { date, new: 0, review: 0 };
   }
 
   /** @param {import('./fsrs.js').CardState} state  before the rating @param {1 | -1} by */
   function countStudied(state, by) {
     if (state !== 'new' && state !== 'review') return; // learning steps have no limit
-    const today = studiedToday();
-    today[state] = Math.max(0, today[state] + by);
-    void ctx.storage.kv.set('studied', today);
+    void ctx.storage.kv.update('studied', (saved) => {
+      const count = today(saved);
+      return { ...count, [state]: Math.max(0, count[state] + by) };
+    });
   }
 
   async function loadData() {
     decks = await decksCol.all();
     cards = await cardsCol.all();
-    studied = await ctx.storage.kv.get('studied', studied);
 
     if (!decks.length) {
       await addDeck('Informatik::Betriebssysteme');
@@ -346,7 +349,7 @@ export async function mount(container, ctx, args = {}) {
         h('td', {}, h('span', { class: 'nx-grades-badge is-planned', text: t(TYPE_KEYS[card.type]) })),
         h('td', {
           style: { maxWidth: '360px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-          text: card.front,
+          text: card.front.replace(/(\*\*|`)(.+?)\1/g, '$2'), // one line of plain text
         }),
         h('td', { text: card.fsrs.stability ? `${card.fsrs.stability}d` : t('newCount') }),
         h(
@@ -367,7 +370,8 @@ export async function mount(container, ctx, args = {}) {
     main.append(toolbar, content);
   }
 
-  function startStudySession(cram = false) {
+  async function startStudySession(cram = false) {
+    const count = today(await ctx.storage.kv.get('studied'));
     const curDeck = decks.find((d) => d.id === selectedDeckId) || decks[0];
     const deckCards = cards.filter((c) => c.deckId === curDeck.id);
     const now = Date.now();
@@ -375,10 +379,9 @@ export async function mount(container, ctx, args = {}) {
     studyQueue = deckCards.flatMap((card) => cardSides(card).map((side) => ({ card, side })));
     let isLimited = false;
     if (!cram) {
-      const today = studiedToday();
       const left = {
-        new: Number(ctx.settings.get('dailyNewLimit')) - today.new,
-        review: Number(ctx.settings.get('dailyReviewLimit')) - today.review,
+        new: Number(ctx.settings.get('dailyNewLimit')) - count.new,
+        review: Number(ctx.settings.get('dailyReviewLimit')) - count.review,
       };
       studyQueue = studyQueue.filter(({ card, side }) => {
         const { state, due } = getSchedule(card, side);
@@ -421,7 +424,7 @@ export async function mount(container, ctx, args = {}) {
                 if (lastUndo) {
                   setSchedule(lastUndo.card, lastUndo.side, lastUndo.prevFSRS);
                   countStudied(lastUndo.prevFSRS.state, -1);
-                  void cardsCol.put(lastUndo.card);
+                  void saveSchedule(lastUndo.card, lastUndo.side);
                   currentCardIndex = Math.max(0, currentCardIndex - 1);
                   typedAnswer = '';
                   lastUndo = null;
@@ -527,6 +530,23 @@ export async function mount(container, ctx, args = {}) {
     main.append(toolbar, content);
   }
 
+  /**
+   * Stores only the schedule of one side: another window can have changed the card. A deleted card stays deleted.
+   * @param {Flashcard} card
+   * @param {number} side
+   */
+  async function saveSchedule(card, side) {
+    try {
+      await cardsCol.update(card.id, (stored) => {
+        const next = { ...stored, updatedAt: Date.now() };
+        setSchedule(next, side, getSchedule(card, side));
+        return next;
+      });
+    } catch (error) {
+      if (await cardsCol.get(card.id)) throw error;
+    }
+  }
+
   async function handleCardRating(/** @type {import('./fsrs.js').Rating} */ rating) {
     if (!isFlipped) return; // a second click before the next card is drawn
     const { card, side } = studyQueue[currentCardIndex];
@@ -542,7 +562,7 @@ export async function mount(container, ctx, args = {}) {
     isFlipped = false;
     typedAnswer = '';
     if (currentCardIndex >= studyQueue.length) isStudying = false;
-    await cardsCol.put(card);
+    await saveSchedule(card, side);
     if (!isStudying) ctx.notify({ title: t('appTitle'), body: t('sessionComplete') });
     render();
   }
@@ -562,7 +582,7 @@ export async function mount(container, ctx, args = {}) {
   }
 
   async function promptNewDeck() {
-    const name = await ctx.dialog.prompt(t('deckName'), 'Computer Science');
+    const name = await ctx.dialog.prompt(t('deckName'), ctx.i18n.t('deckExample'));
     if (name?.trim()) {
       await addDeck(name.trim());
       render();
@@ -642,6 +662,13 @@ export async function mount(container, ctx, args = {}) {
       h('label', {}, t('back'), backArea),
     );
 
+    const read = () => ({
+      type: /** @type {any} */ (typeSelect.value),
+      front: frontArea.value.trim(),
+      back: backArea.value.trim(),
+      updatedAt: Date.now(),
+    });
+    const opened = read();
     await openModal({
       title: existing ? t('editCard') : t('newCard'),
       body: form,
@@ -669,22 +696,19 @@ export async function mount(container, ctx, args = {}) {
           value: true,
           variant: 'primary',
           accept: async () => {
-            const front = frontArea.value.trim();
-            if (!front) return false;
-            /** @type {Flashcard} */
-            const item = {
-              id: crypto.randomUUID(),
-              deckId: selectedDeckId,
-              tags: [],
-              fsrs: createNewCardFSRS(),
-              createdAt: Date.now(),
-              ...existing,
-              type: /** @type {any} */ (typeSelect.value),
-              front,
-              back: backArea.value.trim(),
-              updatedAt: Date.now(),
-            };
-            await cardsCol.put(item);
+            const fields = read();
+            if (!fields.front) return false;
+            const item = existing
+              ? await updateRecord(ctx, cardsCol, existing.id, changedFields(opened, fields))
+              : await cardsCol.put({
+                  id: crypto.randomUUID(),
+                  deckId: selectedDeckId,
+                  tags: [],
+                  fsrs: createNewCardFSRS(),
+                  createdAt: Date.now(),
+                  ...fields,
+                });
+            if (!item) return false;
             const idx = cards.findIndex((c) => c.id === item.id);
             if (idx === -1) cards.push(item);
             else cards[idx] = item;
@@ -732,7 +756,7 @@ export async function mount(container, ctx, args = {}) {
   async function onIntent({ path, data }) {
     if (path) await openCards(path);
     else if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'study' && !isStudying) {
-      startStudySession(false);
+      await startStudySession(false);
     }
     const name = /** @type {{ deckName?: string } | undefined} */ (data)?.deckName?.toLowerCase();
     const deck = name && decks.find((d) => [d.name, d.name.split('::').at(-1)].some((n) => n?.toLowerCase() === name));
@@ -741,7 +765,7 @@ export async function mount(container, ctx, args = {}) {
       render();
     }
   }
-  if (args.intent && !args.restoredState) await onIntent(args.intent); // not again after a reload
+  if (args.intent && args.restoredState === undefined) await onIntent(args.intent); // not again after a reload
 
   return {
     onIntent,

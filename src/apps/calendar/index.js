@@ -7,10 +7,10 @@ import { formatLocalDate, onNewDay } from '../../ui/dates.js';
 import { button, h, iconButton, released, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { joinPath } from '../../ui/paths.js';
+import { changedFields, updateRecord } from '../../ui/record-form.js';
 import {
   addDays,
   applyRecurringEdit,
-  changedFields,
   computeGermanHolidays,
   deleteRecurringOccurrence,
   expandEventsInRange,
@@ -165,8 +165,10 @@ export const terminal = {
         io.err('Usage: cal-events add <text>\n');
         return 1;
       }
-      const created = await addEvent(ctx, parseEventQuickAdd(raw));
-      io.out(`Added event: ${created.title} (${created.startDate} ${created.startTime})\n`);
+      const created = await addEvent(ctx, parseEventQuickAdd(raw, new Date(), ctx.i18n.t('newEvent')));
+      io.out(
+        `${ctx.i18n.t('cli.added', { title: created.title, date: created.startDate, time: created.startTime })}\n`,
+      );
       return 0;
     }
     if (sub !== 'agenda') {
@@ -179,11 +181,11 @@ export const terminal = {
     const nextMonth = formatLocalDate(addDays(new Date(), 30));
     const occs = expandEventsInRange(all, today, nextMonth);
     if (!occs.length) {
-      io.out('No upcoming events in the next 30 days.\n');
+      io.out(`${ctx.i18n.t('cli.none')}\n`);
       return 0;
     }
     for (const o of occs) {
-      const timeLabel = o.allDay ? 'all-day' : `${o.startTime}-${o.endTime}`;
+      const timeLabel = o.allDay ? ctx.i18n.t('cli.allDay') : `${o.startTime}-${o.endTime}`;
       io.out(`${o.startDate} [${timeLabel}] ${o.title}${o.location ? ` @ ${o.location}` : ''}\n`);
     }
     return 0;
@@ -554,7 +556,7 @@ export async function mount(container, ctx, args = {}) {
   async function createAndSelectEvent(defaults = {}) {
     const ev = await addEvent(ctx, {
       calendarId: calendars.find((c) => c.visible)?.id ?? 'personal',
-      title: ctx.i18n.locale === 'de' ? 'Neuer Termin' : 'New Event',
+      title: ctx.i18n.t('newEvent'),
       startDate: state.cursorDate,
       ...defaults,
     });
@@ -651,22 +653,66 @@ export async function mount(container, ctx, args = {}) {
     renderSidebar();
   }
 
+  /** Puts stored events into the list of this window. @param {CalendarEvent[]} stored */
+  function showEvents(stored) {
+    const added = stored.filter(({ id }) => !events.some((ev) => ev.id === id));
+    events = [...events.map((ev) => stored.find(({ id }) => id === ev.id) ?? ev), ...added];
+  }
+
+  /**
+   * Applies `change` to the event as it is stored now, and tells the user when that fails.
+   * @param {CalendarEvent} event
+   * @param {(ev: CalendarEvent) => ReturnType<typeof applyRecurringEdit>} change
+   * @param {string} name
+   * @returns {Promise<CalendarEvent[] | null>}  the event, and the new one when a series was cut; null: not saved
+   */
+  async function editEvent(event, change, name) {
+    for (;;) {
+      const found = await eventsCol.get(event.id);
+      const before = found ?? event; // updateRecord reports a deleted one
+      const { updated, created: added } = change(before);
+      const created = found && added;
+      let isCurrent = false;
+      let stored;
+      try {
+        // First the new part of a cut series: a stop between the two must not lose events.
+        if (created) await eventsCol.put(created);
+        stored = await updateRecord(ctx, eventsCol, event.id, (ev) => {
+          isCurrent = JSON.stringify(ev) === JSON.stringify(before);
+          return isCurrent ? updated : {};
+        });
+      } catch (error) {
+        ctx.log.warn('Could not save the event', error);
+        if (created) await eventsCol.delete(created.id).catch(() => {});
+        void ctx.dialog.alert(t('saveFailed', { name }));
+        return null;
+      }
+      if (stored && isCurrent) return created ? [stored, created] : [stored];
+      if (created) await eventsCol.delete(created.id);
+      if (!stored) return null;
+    }
+  }
+
   /** Deletes a calendar; its events move to the calendar "personal". @param {CalendarSource} cal */
   async function deleteCalendar(cal) {
     // One occurrence of a series can be in another calendar.
-    const parts = (/** @type {CalendarEvent} */ ev) =>
-      [ev, ...Object.values(ev.overrides ?? {})].filter((part) => part.calendarId === cal.id);
-    const own = () => events.filter((ev) => parts(ev).length);
+    const own = (/** @type {CalendarEvent} */ ev) =>
+      [ev, ...Object.values(ev.overrides ?? {})].some((part) => part.calendarId === cal.id);
+    const move = (/** @type {any} */ part) => (part.calendarId === cal.id ? { ...part, calendarId: 'personal' } : part);
     const target = calendars.find((c) => c.id === 'personal')?.name ?? '';
-    const question = t('confirmDeleteCalendar', { name: cal.name, target, count: own().length });
+    const question = t('confirmDeleteCalendar', { name: cal.name, target, count: events.filter(own).length });
     if (!(await ctx.dialog.confirm(question))) return;
     if (form?.isDirty() && !(await form.save())) return;
-    for (const ev of own()) {
-      for (const part of parts(ev)) part.calendarId = 'personal';
-      ev.updatedAt = Date.now();
-      await eventsCol.put(ev);
+    // Also the events that another window has just added.
+    for (const { id } of (await eventsCol.all()).filter(own)) {
+      await updateRecord(ctx, eventsCol, id, (ev) => ({
+        ...move(ev),
+        overrides: Object.fromEntries(Object.entries(ev.overrides ?? {}).map(([date, part]) => [date, move(part)])),
+        updatedAt: Date.now(),
+      }));
     }
     await calendarsCol.delete(cal.id);
+    events = await eventsCol.all();
     calendars = calendars.filter((c) => c.id !== cal.id);
     selectOccurrence(null); // the form still lists the calendar
     renderSidebar();
@@ -740,7 +786,7 @@ export async function mount(container, ctx, args = {}) {
                 checked: cal.visible,
                 onchange: async () => {
                   cal.visible = !cal.visible;
-                  await calendarsCol.put(cal);
+                  await updateRecord(ctx, calendarsCol, cal.id, { visible: cal.visible });
                   renderMain();
                 },
               }),
@@ -852,7 +898,7 @@ export async function mount(container, ctx, args = {}) {
       const text = await ctx.fs.readText(path);
       /** @type {import('./model.js').ICSProblem[]} */
       const problems = [];
-      const imported = parseICS(text, 'personal', problems);
+      const imported = parseICS(text, 'personal', problems, t('untitledEvent'));
       if (!imported.length && !/^BEGIN:VCALENDAR/im.test(text)) throw new Error('Not a calendar file');
       for (const ev of imported) {
         const known = await eventsCol.get(ev.id);
@@ -930,7 +976,7 @@ export async function mount(container, ctx, args = {}) {
         onkeydown: (e) => {
           if (e.key === 'Enter' && quickInput.value.trim()) {
             e.preventDefault();
-            const parsed = parseEventQuickAdd(quickInput.value.trim(), cur);
+            const parsed = parseEventQuickAdd(quickInput.value.trim(), cur, t('newEvent'));
             quickInput.value = '';
             void createAndSelectEvent(parsed);
           }
@@ -1009,7 +1055,7 @@ export async function mount(container, ctx, args = {}) {
               void createAndSelectEvent();
               return;
             }
-            const parsed = parseEventQuickAdd(quickInput.value.trim(), cur);
+            const parsed = parseEventQuickAdd(quickInput.value.trim(), cur, t('newEvent'));
             quickInput.value = '';
             void createAndSelectEvent(parsed);
           },
@@ -1156,7 +1202,7 @@ export async function mount(container, ctx, args = {}) {
               padding: '6px 8px',
               textAlign: 'center',
               fontWeight: dStr === todayStr ? '700' : '500',
-              color: dStr === todayStr ? 'var(--nx-accent, #38bdf8)' : 'inherit',
+              color: dStr === todayStr ? 'var(--accent)' : 'inherit',
             },
           },
           d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric' }),
@@ -1269,17 +1315,13 @@ export async function mount(container, ctx, args = {}) {
           const [endDate, endTime] = fromClock(midnight + newEnd);
           const patch = changedFields(occ, { startDate, startTime, endDate, endTime });
           const rawEv = events.find((ev) => ev.id === occ.eventId) ?? /** @type {CalendarEvent} */ (occ.rawEvent);
-          const { updated } = applyRecurringEdit(rawEv, occ.occurrenceDate, patch, 'this');
-          // Before the wait: the click after a drag can store the form of the same series.
-          events = events.map((ev) => (ev.id === updated.id ? updated : ev));
-          try {
-            await eventsCol.put(updated);
-          } catch (error) {
-            ctx.log.warn('Could not save the event', error);
-            void ctx.dialog.alert(t('saveFailed', { name: occ.title }));
-            return reload();
-          }
-          await syncEventReminders(ctx, updated);
+          const move = (/** @type {CalendarEvent} */ ev) => applyRecurringEdit(ev, occ.occurrenceDate, patch, 'this');
+          // Before the wait: the click after a drag opens the event with its new times.
+          showEvents([move(rawEv).updated]);
+          const stored = await editEvent(rawEv, move, occ.title);
+          if (!stored) return reload();
+          showEvents(stored);
+          for (const ev of stored) await syncEventReminders(ctx, ev);
           renderMain();
         };
         const quarters = (/** @type {number} */ px) => Math.round(((px / 48) * 60) / 15) * 15;
@@ -1447,8 +1489,6 @@ export async function mount(container, ctx, args = {}) {
     const occ = state.selectedOccurrence;
     if (!occ || occ.kind !== 'event' || !occ.rawEvent) return;
     const rawEv = occ.rawEvent;
-    /** The event as it is now: it may have changed elsewhere since the form was opened. */
-    const current = () => events.find((e) => e.id === rawEv.id) ?? rawEv;
 
     const titleInput = /** @type {HTMLInputElement} */ (
       h('input', { class: 'nx-input', type: 'text', value: occ.title, 'aria-label': t('eventTitle') })
@@ -1545,10 +1585,10 @@ export async function mount(container, ctx, args = {}) {
           h(
             'div',
             { class: 'nx-cal-reminder-chip' },
-            h('span', { text: `${m} min` }),
+            h('span', { text: t('remMin', { m: String(m) }) }),
             iconButton({
               icon: 'x',
-              label: 'Remove',
+              label: ctx.i18n.t('removeReminder'),
               onClick: () => {
                 reminders = reminders.filter((x) => x !== m);
                 renderRemindersList();
@@ -1618,7 +1658,7 @@ export async function mount(container, ctx, args = {}) {
         recurrence = until ? { ...rule, until } : count ? { ...rule, count } : rule;
       }
       const input = withValidEnd({
-        title: titleInput.value.trim() || 'Untitled',
+        title: titleInput.value.trim() || ctx.i18n.t('untitledEvent'),
         calendarId: calSelect.value,
         allDay: allDayCheck.checked,
         startDate: startDateInput.value || occ.startDate,
@@ -1632,18 +1672,10 @@ export async function mount(container, ctx, args = {}) {
       });
       const patch = changedFields({ ...rawEv, ...occ }, input);
       const scope = /** @type {'this' | 'following' | 'all'} */ (rawEv.recurrence ? scopeSelect.value : 'all');
-      const { updated, created } = applyRecurringEdit(current(), occ.occurrenceDate, patch, scope);
-      try {
-        if (created) await eventsCol.put(created);
-        await eventsCol.put(updated);
-      } catch (error) {
-        ctx.log.warn('Could not save the event', error);
-        if (created) await eventsCol.delete(created.id).catch(() => {});
-        void ctx.dialog.alert(t('saveFailed', { name: input.title }));
-        return null;
-      }
-      const stored = [updated, ...(created ? [created] : [])];
-      events = [...events.filter((e) => !stored.some(({ id }) => id === e.id)), ...stored];
+      const change = (/** @type {CalendarEvent} */ ev) => applyRecurringEdit(ev, occ.occurrenceDate, patch, scope);
+      const stored = await editEvent(rawEv, change, input.title);
+      if (!stored) return null;
+      showEvents(stored);
       selectOccurrence(null);
       renderMain();
       for (const ev of stored) await syncEventReminders(ctx, ev);
@@ -1719,17 +1751,20 @@ export async function mount(container, ctx, args = {}) {
           onClick: async () => {
             if (!(await ctx.dialog.confirm(t('confirmDelete', { title: rawEv.title })))) return;
             const scope = /** @type {'this' | 'following' | 'all'} */ (rawEv.recurrence ? scopeSelect.value : 'all');
+            let isEmpty = scope === 'all';
             const updated =
-              rawEv.recurrence && scope !== 'all'
-                ? deleteRecurringOccurrence(current(), occ.occurrenceDate, scope)
-                : null;
-            if (!updated) {
+              scope !== 'all' &&
+              (await updateRecord(ctx, eventsCol, rawEv.id, (ev) => {
+                const left = deleteRecurringOccurrence(ev, occ.occurrenceDate, scope);
+                isEmpty = !left;
+                return left ?? {};
+              }));
+            if (isEmpty || !updated) {
               await eventsCol.delete(rawEv.id);
               events = events.filter((e) => e.id !== rawEv.id);
               await cancelEventReminders(ctx, rawEv.id);
             } else {
-              await eventsCol.put(updated);
-              events = events.map((e) => (e.id === updated.id ? updated : e));
+              showEvents([updated]);
               await syncEventReminders(ctx, updated);
             }
             selectOccurrence(null);
@@ -1822,7 +1857,7 @@ export async function mount(container, ctx, args = {}) {
   const unsaved = restored.form && findOccurrence(restored.form.occurrence, [restored.form.occurrence.eventId]);
   if (unsaved) selectOccurrence(unsaved, restored.form.input);
   // Not again after a reload.
-  if (!args.restoredState) {
+  if (args.restoredState === undefined) {
     await onLaunch(args);
     if (args.intent?.path) await importICS(args.intent.path);
   }

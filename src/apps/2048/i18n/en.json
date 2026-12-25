@@ -11,5 +11,8 @@
     "boardSize": "Size",
     "hint": "Controls: Arrow Keys / WASD / Swipe gestures to slide tiles",
     "victory": "You reached 2048! Keep going for higher scores."
+  },
+  "terminal": {
+    "launching": "Launching 2048 Cyber..."
   }
 }

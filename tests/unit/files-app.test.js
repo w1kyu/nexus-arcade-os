@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   crumbs,
   displayName,
@@ -13,7 +13,9 @@ import {
 } from '../../src/apps/files/model.js';
 import * as ops from '../../src/apps/files/ops.js';
 import { createEventBus } from '../../src/kernel/bus.js';
+import { createClipboard } from '../../src/services/clipboard/clipboard.js';
 import { createIdbEngine } from '../../src/services/storage/engine-idb.js';
+import { importEntries } from '../../src/services/vfs/transfer.js';
 import { createVfs, VFS_STORE_SCHEMA } from '../../src/services/vfs/vfs.js';
 
 const item = (name, type = 'file', extra = {}) => ({
@@ -175,6 +177,19 @@ describe('files operations with undo', () => {
     expect(bad.failed).toHaveLength(1);
   });
 
+  it('puts the number after the whole name of a folder: "v1.2" has no extension', async () => {
+    const vfs = await setup();
+    const path = `${D}/v1.2`;
+    await ops.createNew(vfs, D, 'v1.2', 'folder');
+    expect((await ops.createNew(vfs, D, 'v1.2', 'folder')).path).toBe(`${path} (2)`);
+    expect((await ops.transfer(vfs, [path], D, 'copy')).paths).toEqual([`${path} (3)`]);
+    const [file] = await importEntries(vfs, [{ relativePath: 'v1.2/x.txt', file: new File(['x'], 'x.txt') }], D);
+    expect(file).toBe(`${path} (4)/x.txt`);
+    const trashed = await vfs.trash(path);
+    await vfs.mkdir(path);
+    expect((await vfs.restore(trashed.path)).path).toBe(`${path} (5)`);
+  });
+
   it('undoes the other items when one cannot be undone', async () => {
     const vfs = await setup();
     const files = [`${D}/a.txt`, `${D}/dir`];
@@ -205,6 +220,28 @@ describe('files operations with undo', () => {
     expect(await vfs.exists(back.paths[1])).toBe(false);
   });
 
+  it('pastes a cut item whose folder was renamed, but does not take it out of the trash', async () => {
+    const db = await createIdbEngine().open('profile', VFS_STORE_SCHEMA);
+    const bus = createEventBus();
+    const vfs = createVfs({ db, bus, user: 'ada' });
+    await vfs.init();
+    const store = { get: async () => undefined, set: async () => {} };
+    const clip = createClipboard({ store, bus, api: undefined, document: undefined });
+    await vfs.writeFile(`${D}/dir/b.txt`, 'B', { createParents: true });
+    clip.setFiles([`${D}/dir/b.txt`], { cut: true });
+    const changed = vi.fn();
+    bus.on('clipboard:files-changed', changed);
+    await ops.rename(vfs, `${D}/dir`, 'new');
+    await ops.rename(vfs, `${D}/new/b.txt`, 'c.txt');
+    expect(clip.files()).toEqual({ paths: [`${D}/new/c.txt`], cut: true });
+    expect(changed).toHaveBeenCalledTimes(2);
+    const { failed } = await ops.transfer(vfs, clip.files().paths, D, 'move');
+    expect(failed).toEqual([]);
+    expect(await vfs.readText(`${D}/c.txt`)).toBe('B');
+    await vfs.move(`${D}/c.txt`, '/.trash/c.txt');
+    expect(clip.files().paths).toEqual([`${D}/c.txt`]);
+  });
+
   it('trashes, restores and deletes for good', async () => {
     const vfs = await setup();
     const t = await ops.trash(vfs, [`${D}/a.txt`, `${D}/dir`, '/home/ada/Documents']);
@@ -219,5 +256,17 @@ describe('files operations with undo', () => {
 
     await ops.deleteForever(vfs, [`${D}/a.txt`]);
     expect(await vfs.exists(`${D}/a.txt`)).toBe(false);
+  });
+
+  it('takes a folder and an item inside it (search results) as one', async () => {
+    const vfs = await setup();
+    const both = [`${D}/dir`, `${D}/dir/b.txt`];
+    const move = await ops.transfer(vfs, both, '/home/ada/Desktop', 'move');
+    expect(move.failed).toEqual([]);
+    await move.undo.run();
+    const trash = await ops.trash(vfs, both);
+    expect(trash.failed).toEqual([]);
+    await trash.undo.run();
+    expect((await ops.deleteForever(vfs, both)).failed).toEqual([]);
   });
 });

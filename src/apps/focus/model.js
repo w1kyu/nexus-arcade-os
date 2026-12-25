@@ -128,7 +128,7 @@ export function computeFocusStats(sessions, dailyGoalMinutes = 240, now = new Da
     const key = s.taskId || '__unlinked__';
     const prev = byTaskMap.get(key) ?? {
       taskId: key,
-      taskTitle: s.taskTitle || 'General Focus',
+      taskTitle: s.taskTitle,
       minutes: 0,
       sessions: 0,
     };

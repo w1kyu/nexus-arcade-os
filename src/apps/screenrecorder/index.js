@@ -1,6 +1,7 @@
 // @ts-check
 import { fileTimestamp } from '../../ui/dates.js';
 import { h, icon } from '../../ui/dom.js';
+import { recordedEnding } from '../../ui/media.js';
 import { baseName } from '../../ui/paths.js';
 import './styles.css';
 
@@ -49,8 +50,8 @@ export async function mount(container, ctx) {
   let mixer = null;
   /** @type {MediaRecorder | null} */
   let mediaRecorder = null;
-  /** @type {Blob[]} */
-  let recordedChunks = [];
+  /** One save after the other: two at once would take the same free name. @type {Promise<unknown>} */
+  let saving = Promise.resolve();
   let includeMic = false;
 
   const root = h('div', { class: 'nx-screenrecorder' });
@@ -60,6 +61,7 @@ export async function mount(container, ctx) {
   const previewVideo = /** @type {HTMLVideoElement} */ (
     h('video', {
       class: 'nx-screenrecorder-video',
+      style: 'display: none;', // empty until a recording runs
       autoplay: true,
       playsInline: true,
       muted: true,
@@ -68,9 +70,9 @@ export async function mount(container, ctx) {
 
   const placeholder = h(
     'div',
-    { style: 'display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--nx-text-muted);' },
+    { style: 'display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--text-3);' },
     icon('monitor', { size: 48 }),
-    h('span', { text: 'Ready to record screen, window or browser tab' }),
+    h('span', { text: ctx.i18n.t('recorder.ready') }),
   );
 
   const badge = h(
@@ -98,7 +100,7 @@ export async function mount(container, ctx) {
     { for: 'nx-sr-mic', style: 'display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer;' },
     micCheckbox,
     icon('mic', { size: 16 }),
-    h('span', { text: 'Include Microphone' }),
+    h('span', { text: ctx.i18n.t('recorder.mic') }),
   );
 
   const btnRecord = h(
@@ -109,7 +111,7 @@ export async function mount(container, ctx) {
       onclick: () => toggleScreenRecording(),
     },
     icon('video', { size: 18 }),
-    h('span', { text: 'Start Recording' }),
+    h('span', { text: ctx.i18n.t('recorder.start') }),
   );
 
   const btnPause = h(
@@ -121,7 +123,7 @@ export async function mount(container, ctx) {
       onclick: () => togglePause(),
     },
     icon('pause', { size: 18 }),
-    h('span', { text: 'Pause' }),
+    h('span', { text: ctx.i18n.t('recorder.pause') }),
   );
 
   toolbar.append(micLabel, btnPause, btnRecord);
@@ -133,6 +135,19 @@ export async function mount(container, ctx) {
     } else {
       await startRecording();
     }
+  }
+
+  /** Counts from the current time on. The clock gives the time, because a hidden tab slows timers down. */
+  function runTimer() {
+    const startedAt = performance.now() - elapsedSec * 1000;
+    const show = () => {
+      elapsedSec = (performance.now() - startedAt) / 1000;
+      const timerText = badge.querySelector('.nx-screenrecorder-timer-text');
+      if (timerText) timerText.textContent = `REC ${formatDuration(elapsedSec)}`;
+    };
+    show();
+    // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
+    timerInterval = setInterval(show, 250);
   }
 
   /** True while a permission prompt is open, so a second click does not ask again. */
@@ -152,8 +167,8 @@ export async function mount(container, ctx) {
     if (starting) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
       ctx.notifications.show({
-        title: 'Not Supported',
-        body: 'Screen recording (getDisplayMedia) is not supported by your current browser.',
+        title: ctx.i18n.t('messages.unsupported'),
+        body: ctx.i18n.t('messages.unsupportedText'),
       });
       return;
     }
@@ -192,8 +207,10 @@ export async function mount(container, ctx) {
 
             combinedStream = new MediaStream([...displayStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
           }
-        } catch {
-          /* mic optional */
+        } catch (err) {
+          // The recording goes on without the microphone, but not in silence.
+          ctx.log.warn('Could not use the microphone', err);
+          ctx.notifications.show({ title: ctx.i18n.t('app.title'), body: ctx.i18n.t('errors.noMic') });
         }
         if (ctx.signal.aborted) return releaseLateStart();
       }
@@ -202,17 +219,20 @@ export async function mount(container, ctx) {
       placeholder.style.display = 'none';
       previewVideo.style.display = 'block';
 
-      recordedChunks = [];
-      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
-      mediaRecorder = new MediaRecorder(combinedStream, { mimeType: mime });
+      // The data can arrive after the next recording has started: each one keeps its own.
+      /** @type {Blob[]} */
+      const recordedChunks = [];
+      const vp9 = 'video/webm;codecs=vp9';
+      // Without it the browser chooses: not every Safari can write WebM.
+      mediaRecorder = new MediaRecorder(combinedStream, MediaRecorder.isTypeSupported(vp9) ? { mimeType: vp9 } : {});
 
       mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) recordedChunks.push(e.data);
       };
 
-      mediaRecorder.onstop = async () => {
-        const blob = new Blob(recordedChunks, { type: 'video/webm' });
-        await saveRecording(blob);
+      mediaRecorder.onstop = () => {
+        const save = () => saveRecording(new Blob(recordedChunks, { type: recordedChunks[0]?.type || 'video/webm' }));
+        saving = saving.then(save, save);
       };
 
       mediaRecorder.start(1000);
@@ -222,21 +242,21 @@ export async function mount(container, ctx) {
 
       btnRecord.classList.remove('is-primary');
       btnRecord.classList.add('is-danger');
-      btnRecord.replaceChildren(icon('stop', { size: 18 }), h('span', { text: 'Stop Recording' }));
-      btnPause.replaceChildren(icon('pause', { size: 18 }), h('span', { text: 'Pause' }));
+      btnRecord.replaceChildren(icon('stop', { size: 18 }), h('span', { text: ctx.i18n.t('recorder.stop') }));
+      btnPause.replaceChildren(icon('pause', { size: 18 }), h('span', { text: ctx.i18n.t('recorder.pause') }));
       btnPause.style.display = 'inline-flex';
       badge.style.display = 'flex';
 
-      // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
-      timerInterval = setInterval(() => {
-        elapsedSec++;
-        const timerText = badge.querySelector('.nx-screenrecorder-timer-text');
-        if (timerText) timerText.textContent = `REC ${formatDuration(elapsedSec)}`;
-      }, 1000);
+      runTimer();
     } catch (err) {
       // The recorder may fail after the streams arrived: release them, or capture stays on.
       releaseLateStart();
-      console.warn('Screen recording cancelled or failed:', err);
+      ctx.log.warn('Screen recording cancelled or failed', err);
+      // Chromium gives the same error name when the user cancels and when the system blocks the browser.
+      const { name, message = '' } = /** @type {any} */ (err) ?? {};
+      if (name !== 'NotAllowedError' || message.includes('system')) {
+        ctx.notifications.show({ title: ctx.i18n.t('app.title'), body: ctx.i18n.t('errors.failed') });
+      }
     } finally {
       starting = false;
     }
@@ -247,18 +267,13 @@ export async function mount(container, ctx) {
     if (!isPaused) {
       mediaRecorder.pause();
       isPaused = true;
-      btnPause.replaceChildren(icon('play', { size: 18 }), h('span', { text: 'Resume' }));
+      btnPause.replaceChildren(icon('play', { size: 18 }), h('span', { text: ctx.i18n.t('recorder.resume') }));
       if (timerInterval) clearInterval(timerInterval);
     } else {
       mediaRecorder.resume();
       isPaused = false;
-      btnPause.replaceChildren(icon('pause', { size: 18 }), h('span', { text: 'Pause' }));
-      // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
-      timerInterval = setInterval(() => {
-        elapsedSec++;
-        const timerText = badge.querySelector('.nx-screenrecorder-timer-text');
-        if (timerText) timerText.textContent = `REC ${formatDuration(elapsedSec)}`;
-      }, 1000);
+      btnPause.replaceChildren(icon('pause', { size: 18 }), h('span', { text: ctx.i18n.t('recorder.pause') }));
+      runTimer();
     }
   }
 
@@ -275,7 +290,7 @@ export async function mount(container, ctx) {
       isPaused = false;
       btnRecord.classList.remove('is-danger');
       btnRecord.classList.add('is-primary');
-      btnRecord.replaceChildren(icon('video', { size: 18 }), h('span', { text: 'Start Recording' }));
+      btnRecord.replaceChildren(icon('video', { size: 18 }), h('span', { text: ctx.i18n.t('recorder.start') }));
       btnPause.style.display = 'none';
       badge.style.display = 'none';
       placeholder.style.display = 'flex';
@@ -284,19 +299,23 @@ export async function mount(container, ctx) {
   }
 
   async function saveRecording(blob) {
-    const path = await ctx.fs.uniquePath(`${ctx.fs.home}/Videos/ScreenRecording_${fileTimestamp()}.webm`);
+    const name = `ScreenRecording_${fileTimestamp()}${recordedEnding(blob.type)}`;
+    const path = await ctx.fs.uniquePath(`${ctx.fs.home}/Videos/${name}`);
     const filename = baseName(path);
     try {
       await ctx.fs.writeFile(path, blob, { createParents: true });
       ctx.notifications.show({
-        title: 'Screen Recording Saved',
-        body: `Saved ${filename} to /Videos`,
+        title: ctx.i18n.t('messages.saved'),
+        body: ctx.i18n.t('messages.savedTo', { name: filename }),
       });
     } catch (err) {
       ctx.log.warn('Could not save the recording', err);
       ctx.notifications.show({ title: ctx.i18n.t('dialog.saveFailed', { name: filename }) });
     }
   }
+
+  // Also for the reload of an update: the browser asks before the recording is lost.
+  addEventListener('beforeunload', (event) => isRecording && event.preventDefault(), { signal: ctx.signal });
 
   container.append(root);
   toggleActive = toggleScreenRecording;

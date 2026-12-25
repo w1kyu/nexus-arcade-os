@@ -5,7 +5,8 @@
   },
   "hud": {
     "gates": "TORE",
-    "score": "PUNKTE"
+    "score": "PUNKTE",
+    "start": "Leertaste drücken oder tippen zum Starten"
   },
   "result": {
     "label": "DURCHFLOGENE TORE",

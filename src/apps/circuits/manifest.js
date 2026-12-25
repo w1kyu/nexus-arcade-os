@@ -4,8 +4,8 @@ export default {
   id: 'nexus.circuits',
   name: { en: 'Logic Circuit & Boolean Lab', de: 'Logikgatter & Boolesche Algebra' },
   description: {
-    en: 'Build logic circuits, get their truth tables and simplify them',
-    de: 'Logikschaltungen bauen, Wahrheitstabellen erzeugen und Schaltungen vereinfachen',
+    en: 'Try out logic circuits, get their truth tables and simplify formulas',
+    de: 'Logikschaltungen ausprobieren, Wahrheitstabellen erzeugen und Formeln vereinfachen',
   },
   version: '1.0.0',
   icon: 'cpu',

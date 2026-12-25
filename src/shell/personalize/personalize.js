@@ -2,11 +2,11 @@
 // Personalize panel: appearance (theme, accent, text size, transparency, animations),
 // wallpaper (live, gradients, your pictures, fit, dim, blur, slideshow) and dock options.
 // Opened by "Change wallpaper" / "Display settings" on the desktop and from the profile menu.
-import { importEntries, entriesFromFileList } from '../../services/vfs/transfer.js';
+import { entriesFromFileList } from '../../services/vfs/transfer.js';
 import { h, icon, replace, toggle } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import { GRADIENTS, LIVE_WALLPAPERS } from '../desktop/live-wallpapers.js';
-import { registerCommand } from '../util.js';
+import { importFiles, registerCommand } from '../util.js';
 import './personalize.css';
 
 /** @param {import('../shell.js').ShellContext} shell */
@@ -218,11 +218,8 @@ export function createPersonalize(shell) {
     const upload = h('input', { type: 'file', accept: 'image/*', class: 'nx-visually-hidden' });
     upload.addEventListener('change', async () => {
       if (!upload.files?.length) return;
-      const [path] = await importEntries(
-        sys.vfs,
-        entriesFromFileList(upload.files),
-        `${sys.vfs.home}/Pictures/Wallpapers`,
-      );
+      const [path] = await importFiles(sys, entriesFromFileList(upload.files), `${sys.vfs.home}/Pictures/Wallpapers`);
+      if (!path) return;
       await set('wallpaper', `image:${path}`);
       void renderTab('wallpaper');
     });

@@ -13,11 +13,16 @@
     "pageSize": "Seitengröße",
     "orientation": "Ausrichtung",
     "portrait": "Hochformat",
-    "landscape": "Querformat"
+    "landscape": "Querformat",
+    "fitImage": "Wie Bild"
   },
   "viewer": {
     "noDocument": "Keine PDF geladen",
-    "openPrompt": "Öffnen Sie eine PDF-Datei oder fügen Sie gescannte Bilder hinzu, um ein neues Dokument zu erstellen."
+    "openPrompt": "Öffne eine PDF-Datei, oder füge Bilder hinzu und mache daraus ein neues Dokument.",
+    "frame": "PDF-Anzeige",
+    "document": "Dokument",
+    "combiner": "Seiten",
+    "viewer": "Anzeige"
   },
   "combiner": {
     "title": "Seiten zum Kombinieren",
@@ -34,6 +39,10 @@
     "errorLoading": "PDF-Datei konnte nicht gelesen werden",
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",
-    "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+    "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
+    "noPages": "Füge erst mindestens ein Bild hinzu.",
+    "generateFailed": "Das PDF konnte nicht erstellt werden: {error}",
+    "noPdf": "Es gibt noch kein PDF.",
+    "saved": "PDF gespeichert"
   }
 }

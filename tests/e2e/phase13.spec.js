@@ -2,7 +2,7 @@
 // install/run/uninstall, live Theme Editor + .nexus-theme export, and Profile & Achievements.
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
+import { collectErrors, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -118,7 +118,7 @@ test.describe('phase 13 ecosystem & polish', () => {
     await expect(profile.getByTestId('nexus-wrapped')).toBeVisible();
 
     // Reload preserves macOS titlebar customization
-    await page.waitForTimeout(800);
+    await waitForStored(page, 'settings', /"key":"titlebarStyle","value":"macos"/);
     await page.reload();
     await waitForDesktop(page);
     await expect(page.locator('html')).toHaveAttribute('data-titlebar', 'macos');

@@ -49,6 +49,7 @@
     "level": "Level {level}",
     "levelLives": "Level {level} — Leben: {lives}",
     "whatNumber": "Wie lautete die Zahl?",
+    "cell": "Zeile {row}, Spalte {column}",
     "submit": "Bestätigen",
     "press": {
       "left": "Drücke die linke Pfeiltaste",
@@ -70,5 +71,8 @@
     "superior": "Überlegen (Top 10 %)",
     "eidetic": "Eidetisch (Top 1 %)",
     "excellent": "Ausgezeichnet (Top 15 %)"
+  },
+  "terminal": {
+    "launching": "Reaktionstrainer wird gestartet…"
   }
 }

@@ -35,7 +35,7 @@ function button(root, text) {
 }
 
 describe('CS Lab files', () => {
-  it('Circuits saves a circuit and loads it back', { timeout: 20000 }, async () => {
+  it('Circuits saves a circuit and loads it back', async () => {
     const { ctx } = await boot();
     await system.lifecycle.launch('nexus.circuits');
     const root = await vi.waitFor(() => {
@@ -61,7 +61,7 @@ describe('CS Lab files', () => {
     await vi.waitFor(() => expect(gates()).toBe(before));
   });
 
-  it('Arch Lab saves a program and loads it back', { timeout: 20000 }, async () => {
+  it('Arch Lab saves a program and loads it back', async () => {
     const { ctx } = await boot();
     await system.lifecycle.launch('nexus.archlab');
     await vi.waitFor(() => expect(document.querySelector('.nx-archlab-header')).not.toBeNull());
@@ -82,7 +82,7 @@ describe('CS Lab files', () => {
     await vi.waitFor(() => expect(editor.value).toBe('MOV A, 7\nHLT'));
   });
 
-  it('a file that is not a saved circuit shows an error and keeps the circuit', { timeout: 20000 }, async () => {
+  it('a file that is not a saved circuit shows an error and keeps the circuit', async () => {
     const { ctx } = await boot();
     await system.lifecycle.launch('nexus.circuits');
     await vi.waitFor(() => expect(document.querySelector('.nx-circuits-svg > g')).not.toBeNull());

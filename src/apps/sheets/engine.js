@@ -13,6 +13,7 @@ export const ERRORS = {
   NA: '#N/A!',
   NUM: '#NUM!',
 };
+const ERROR_VALUES = new Set(Object.values(ERRORS));
 
 /**
  * Converts a 0-indexed column number to letters (0 -> 'A', 25 -> 'Z', 26 -> 'AA').
@@ -61,6 +62,9 @@ export function parseCellAddress(str) {
   return { sheet, col, row, colFixed, rowFixed };
 }
 
+/** A sheet name as it stands before a cell in a formula. @param {string} name */
+const sheetPrefix = (name) => (/[^A-Za-z0-9_]/.test(name) ? `'${name}'!` : `${name}!`);
+
 /**
  * Formats a coordinate into a reference string.
  * @param {number} col
@@ -73,8 +77,7 @@ export function parseCellAddress(str) {
 export function formatCellAddress(col, row, colFixed = false, rowFixed = false, sheet = undefined) {
   const colStr = (colFixed ? '$' : '') + colToLetters(col);
   const rowStr = (rowFixed ? '$' : '') + (row + 1);
-  const prefix = sheet ? (/[^A-Za-z0-9_]/.test(sheet) ? `'${sheet}'!` : `${sheet}!`) : '';
-  return `${prefix}${colStr}${rowStr}`;
+  return `${sheet ? sheetPrefix(sheet) : ''}${colStr}${rowStr}`;
 }
 
 /**
@@ -90,7 +93,7 @@ export function parseRangeAddress(str) {
   // End might have its own sheet or inherit from start
   let endStr = parts[1];
   if (!endStr.includes('!') && start.sheet) {
-    endStr = `${start.sheet}!${endStr}`;
+    endStr = sheetPrefix(start.sheet) + endStr;
   }
   const end = parseCellAddress(endStr);
   if (!end) return null;
@@ -145,11 +148,8 @@ export function tokenizeFormula(formula) {
 
     // Number literal
     if (/[0-9]/.test(c) || (c === '.' && i + 1 < len && /[0-9]/.test(s[i + 1]))) {
-      let numStr = '';
-      while (i < len && /[0-9.]/.test(s[i])) {
-        numStr += s[i];
-        i++;
-      }
+      const [numStr] = /** @type {RegExpMatchArray} */ (s.slice(i).match(/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i));
+      i += numStr.length;
       tokens.push({ type: TOKEN.NUMBER, value: parseFloat(numStr), raw: numStr });
       continue;
     }
@@ -217,9 +217,14 @@ export function tokenizeFormula(formula) {
       i++;
       continue;
     }
-    if (c === ',') {
-      tokens.push({ type: TOKEN.COMMA, value: ',', raw: ',' });
+    if (c === ',' || c === ';') {
+      tokens.push({ type: TOKEN.COMMA, value: ',', raw: c });
       i++;
+      continue;
+    }
+    if (s.startsWith(ERRORS.REF, i)) {
+      tokens.push({ type: TOKEN.STRING, value: ERRORS.REF, raw: ERRORS.REF });
+      i += ERRORS.REF.length;
       continue;
     }
 
@@ -240,6 +245,12 @@ export function tokenizeFormula(formula) {
       i++;
     }
     const fullIdent = refOrIdent + identPart;
+    if (!fullIdent) {
+      // A sign no formula has: the parser rejects it.
+      tokens.push({ type: TOKEN.OP, value: c, raw: c });
+      i++;
+      continue;
+    }
 
     // Check if it's a range like A1:B10 or Sheet1!A1:B10
     if (i < len && s[i] === ':') {
@@ -251,10 +262,10 @@ export function tokenizeFormula(formula) {
       }
       const rangeStr = `${fullIdent}:${nextPart}`;
       const parsedRange = parseRangeAddress(rangeStr);
-      if (parsedRange) {
-        tokens.push({ type: TOKEN.RANGE, value: rangeStr, raw: rangeStr, range: parsedRange });
-        continue;
-      }
+      // Half a range such as A1:B is an error: with A1 alone, the total would be wrong.
+      if (parsedRange) tokens.push({ type: TOKEN.RANGE, value: rangeStr, raw: rangeStr, range: parsedRange });
+      else tokens.push({ type: TOKEN.OP, value: rangeStr, raw: rangeStr });
+      continue;
     }
 
     // Check if followed by '(' -> Function call
@@ -314,6 +325,11 @@ class FormulaParser {
     return this.tokens[this.pos];
   }
 
+  /** Is the current token one of these operators? A text such as "-" is none. @param {string[]} ops */
+  isOp(...ops) {
+    return this.current().type === TOKEN.OP && ops.includes(this.current().value);
+  }
+
   consume(expectedType = undefined, expectedVal = undefined) {
     const tok = this.current();
     if (expectedType && tok.type !== expectedType) {
@@ -329,13 +345,14 @@ class FormulaParser {
   parse() {
     if (this.current().type === TOKEN.EOF) return null;
     const node = this.parseComparison();
+    this.consume(TOKEN.EOF);
     return node;
   }
 
   // Precedence level 1: Comparison (=, <>, <, <=, >, >=)
   parseComparison() {
     let node = this.parseConcat();
-    while (['=', '<>', '<', '<=', '>', '>='].includes(this.current().value)) {
+    while (this.isOp('=', '<>', '<', '<=', '>', '>=')) {
       const op = this.consume().value;
       const right = this.parseConcat();
       node = { type: 'Binary', op, left: node, right };
@@ -346,7 +363,7 @@ class FormulaParser {
   // Precedence level 2: String concatenation (&)
   parseConcat() {
     let node = this.parseAdditive();
-    while (this.current().value === '&') {
+    while (this.isOp('&')) {
       const op = this.consume().value;
       const right = this.parseAdditive();
       node = { type: 'Binary', op, left: node, right };
@@ -357,7 +374,7 @@ class FormulaParser {
   // Precedence level 3: Addition & Subtraction (+, -)
   parseAdditive() {
     let node = this.parseMultiplicative();
-    while (['+', '-'].includes(this.current().value)) {
+    while (this.isOp('+', '-')) {
       const op = this.consume().value;
       const right = this.parseMultiplicative();
       node = { type: 'Binary', op, left: node, right };
@@ -368,7 +385,7 @@ class FormulaParser {
   // Precedence level 4: Multiplication & Division (*, /)
   parseMultiplicative() {
     let node = this.parsePower();
-    while (['*', '/'].includes(this.current().value)) {
+    while (this.isOp('*', '/')) {
       const op = this.consume().value;
       const right = this.parsePower();
       node = { type: 'Binary', op, left: node, right };
@@ -379,7 +396,7 @@ class FormulaParser {
   // Precedence level 5: Power (^)
   parsePower() {
     let node = this.parseUnary();
-    while (this.current().value === '^') {
+    while (this.isOp('^')) {
       const op = this.consume().value;
       const right = this.parseUnary();
       node = { type: 'Binary', op, left: node, right };
@@ -389,12 +406,16 @@ class FormulaParser {
 
   // Precedence level 6: Unary (+, -)
   parseUnary() {
-    if (['+', '-'].includes(this.current().value)) {
+    if (this.isOp('+', '-')) {
       const op = this.consume().value;
       const arg = this.parseUnary();
       return { type: 'Unary', op, arg };
     }
-    return this.parsePrimary();
+    let node = this.parsePrimary();
+    while (this.isOp('%') && this.consume()) {
+      node = { type: 'Binary', op: '/', left: node, right: { type: 'Literal', value: 100 } };
+    }
+    return node;
   }
 
   // Primary: literals, references, function calls, grouped expr
@@ -515,8 +536,9 @@ export function shiftFormula(formula, deltaCol, deltaRow) {
   return (
     '=' +
     body.replace(
-      /(?:(?:'([^']+)'|([A-Za-z0-9_]+))!)?(\$?)([A-Za-z]+)(\$?)([0-9]+)/g,
+      /"[^"]*"|\b\d+(?:\.\d*)?e\d+|(?:(?:'([^']+)'|([A-Za-z0-9_]+))!)?(\$?)([A-Za-z]+)(\$?)([0-9]+)/g,
       (match, singleQuotedSheet, normalSheet, colDollar, colLetters, rowDollar, rowDigits) => {
+        if (!colLetters) return match; // a text such as "Q1" or a number such as 1e5 is no cell
         const sheetPrefix = singleQuotedSheet ? `'${singleQuotedSheet}'!` : normalSheet ? `${normalSheet}!` : '';
         const colFixed = colDollar === '$';
         const rowFixed = rowDollar === '$';
@@ -535,11 +557,24 @@ export function shiftFormula(formula, deltaCol, deltaRow) {
 }
 
 /**
+ * Writes the new name of a sheet into a formula.
+ * @param {string} formula
+ * @param {string} oldName
+ * @param {string} newName
+ * @returns {string}
+ */
+export function renameSheetInFormula(formula, oldName, newName) {
+  return formula.replace(/"[^"]*"|#REF!|(?:'([^']+)'|([A-Za-z0-9_]+))!/g, (match, quoted, plain) =>
+    (quoted ?? plain)?.toLowerCase() === oldName.toLowerCase() ? sheetPrefix(newName) : match,
+  );
+}
+
+/**
  * Evaluates an AST node with a cell-lookup context.
  * @param {any} node
  * @param {object} ctx
  * @param {(sheet: string, col: number, row: number) => any} ctx.getCellValue
- * @param {(sheet: string, startCol: number, startRow: number, endCol: number, endRow: number) => any[][]} ctx.getRangeValues
+ * @param {(sheet: string, startCol: number, startRow: number, endCol: number, endRow: number) => any[][] | string} ctx.getRangeValues
  * @param {string} currentSheet
  * @returns {any}
  */
@@ -563,7 +598,7 @@ export function evaluateAST(node, ctx, currentSheet) {
 
     case 'Unary': {
       const val = evaluateAST(node.arg, ctx, currentSheet);
-      if (typeof val === 'string' && val.startsWith('#')) return val;
+      if (ERROR_VALUES.has(val)) return val;
       const num = Number(val);
       if (isNaN(num)) return ERRORS.VALUE;
       return node.op === '-' ? -num : +num;
@@ -571,9 +606,9 @@ export function evaluateAST(node, ctx, currentSheet) {
 
     case 'Binary': {
       const left = evaluateAST(node.left, ctx, currentSheet);
-      if (typeof left === 'string' && left.startsWith('#')) return left;
+      if (ERROR_VALUES.has(left)) return left;
       const right = evaluateAST(node.right, ctx, currentSheet);
-      if (typeof right === 'string' && right.startsWith('#')) return right;
+      if (ERROR_VALUES.has(right)) return right;
 
       if (node.op === '&') {
         return String(left ?? '') + String(right ?? '');
@@ -617,8 +652,17 @@ export function evaluateAST(node, ctx, currentSheet) {
  * @param {any} value
  */
 function toDate(value) {
+  const german = String(value).match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (german) value = `${german[3]}-${german[2].padStart(2, '0')}-${german[1].padStart(2, '0')}`;
   return new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00` : value);
 }
+
+/** @param {any} value */
+const isNumeric = (value) =>
+  typeof value === 'number' || (typeof value === 'string' && !!value.trim() && !isNaN(+value));
+
+/** The condition of IF, AND, OR and NOT: cells hold "0" and "FALSE" as texts. @param {any} value */
+const isTrue = (value) => (isNumeric(value) ? Number(value) !== 0 : Boolean(value) && !/^false$/i.test(value));
 
 /**
  * Compares two values for spreadsheet relational operators.
@@ -628,8 +672,8 @@ function toDate(value) {
  * @returns {boolean}
  */
 function compareValues(a, b, op) {
-  // Case-insensitive string comparison if both are strings
-  if (typeof a === 'string' && typeof b === 'string') {
+  // Case-insensitive string comparison if both are strings; a number typed into a cell is also a string
+  if (typeof a === 'string' && typeof b === 'string' && !(isNumeric(a) && isNumeric(b))) {
     const cmp = a.localeCompare(b, undefined, { sensitivity: 'accent' });
     switch (op) {
       case '=':
@@ -704,8 +748,8 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
   if (upper === 'IF') {
     if (rawArgs.length < 2 || rawArgs.length > 3) return ERRORS.NA;
     const cond = evaluateAST(rawArgs[0], ctx, currentSheet);
-    if (typeof cond === 'string' && cond.startsWith('#')) return cond;
-    if (cond) {
+    if (ERROR_VALUES.has(cond)) return cond;
+    if (isTrue(cond)) {
       return evaluateAST(rawArgs[1], ctx, currentSheet);
     } else {
       return rawArgs.length === 3 ? evaluateAST(rawArgs[2], ctx, currentSheet) : false;
@@ -716,8 +760,8 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
     if (rawArgs.length === 0 || rawArgs.length % 2 !== 0) return ERRORS.NA;
     for (let i = 0; i < rawArgs.length; i += 2) {
       const cond = evaluateAST(rawArgs[i], ctx, currentSheet);
-      if (typeof cond === 'string' && cond.startsWith('#')) return cond;
-      if (cond) {
+      if (ERROR_VALUES.has(cond)) return cond;
+      if (isTrue(cond)) {
         return evaluateAST(rawArgs[i + 1], ctx, currentSheet);
       }
     }
@@ -729,9 +773,15 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
 
   // Propagate errors from arguments
   for (const arg of args) {
-    if (typeof arg === 'string' && arg.startsWith('#') && !['IF', 'ISERROR', 'IFERROR'].includes(upper)) {
+    if (ERROR_VALUES.has(arg) && !['IF', 'ISERROR', 'IFERROR'].includes(upper)) {
       return arg;
     }
+  }
+
+  // An error in a range: a total without this cell would be wrong.
+  if (['SUM', 'AVERAGE', 'MIN', 'MAX', 'STDEV', 'MEDIAN', 'AND', 'OR', 'CONCAT'].includes(upper)) {
+    const error = flattenValues(args).find((value) => ERROR_VALUES.has(value));
+    if (error) return error;
   }
 
   switch (upper) {
@@ -778,7 +828,8 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
       const dec = args.length > 1 ? Number(args[1]) : 0;
       if (isNaN(val) || isNaN(dec)) return ERRORS.VALUE;
       const factor = Math.pow(10, dec);
-      return Math.round(val * factor) / factor;
+      // 1.005 * 100 is 100.49999999999999: 15 digits are exact. A half goes away from zero, as in Excel.
+      return (Math.sign(val) * Math.round(Number(Math.abs(val * factor).toPrecision(15)))) / factor || 0;
     }
 
     case 'ABS': {
@@ -873,13 +924,14 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
 
     case 'SUMIF': {
       if (args.length < 2) return ERRORS.NA;
-      const criteriaRange = flattenValues([args[0]]);
+      const criteriaRange = cellsOf(args[0]);
       const criteria = args[1];
-      const sumRange = args.length >= 3 ? flattenValues([args[2]]) : criteriaRange;
+      const sumRange = args.length >= 3 ? cellsOf(args[2]) : criteriaRange;
 
       let sum = 0;
       for (let i = 0; i < criteriaRange.length; i++) {
         if (matchesCriteria(criteriaRange[i], criteria)) {
+          if (ERROR_VALUES.has(sumRange[i])) return sumRange[i];
           const n = Number(sumRange[i]);
           if (!isNaN(n)) sum += n;
         }
@@ -889,16 +941,17 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
 
     case 'AVERAGEIF': {
       if (args.length < 2) return ERRORS.NA;
-      const criteriaRange = flattenValues([args[0]]);
+      const criteriaRange = cellsOf(args[0]);
       const criteria = args[1];
-      const avgRange = args.length >= 3 ? flattenValues([args[2]]) : criteriaRange;
+      const avgRange = args.length >= 3 ? cellsOf(args[2]) : criteriaRange;
 
       let sum = 0;
       let count = 0;
       for (let i = 0; i < criteriaRange.length; i++) {
         if (matchesCriteria(criteriaRange[i], criteria)) {
+          if (ERROR_VALUES.has(avgRange[i])) return avgRange[i];
           const n = Number(avgRange[i]);
-          if (!isNaN(n)) {
+          if (!isNaN(n) && avgRange[i] !== '') {
             sum += n;
             count++;
           }
@@ -911,18 +964,18 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
     case 'AND': {
       const vals = flattenValues(args);
       if (vals.length === 0) return ERRORS.VALUE;
-      return vals.every(Boolean);
+      return vals.every(isTrue);
     }
 
     case 'OR': {
       const vals = flattenValues(args);
       if (vals.length === 0) return ERRORS.VALUE;
-      return vals.some(Boolean);
+      return vals.some(isTrue);
     }
 
     case 'NOT': {
       if (args.length < 1) return ERRORS.NA;
-      return !args[0];
+      return !isTrue(args[0]);
     }
 
     // --- Text ---
@@ -1012,33 +1065,23 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
       const lookupVal = args[0];
       const table = args[1]; // Expected to be 2D array: [row1, row2, ...]
       const colIndex = Number(args[2]) - 1; // 1-based in Excel
-      const exactMatch = args.length > 3 ? !args[3] : false; // default approximate or exact
 
       if (!Array.isArray(table) || table.length === 0 || !Array.isArray(table[0])) return ERRORS.NA;
       if (colIndex < 0 || colIndex >= table[0].length) return ERRORS.REF;
 
-      for (let r = 0; r < table.length; r++) {
-        const cellVal = table[r][0];
-        if (matchesLookup(cellVal, lookupVal, exactMatch)) {
-          return table[r][colIndex] ?? '';
-        }
-      }
-      return ERRORS.NA;
+      const found = lookup(
+        table.map((row) => row[0]),
+        lookupVal,
+      );
+      return found < 0 ? ERRORS.NA : (table[found][colIndex] ?? '');
     }
 
     case 'XLOOKUP': {
       if (args.length < 3) return ERRORS.NA;
       const lookupVal = args[0];
-      const lookupArray = flattenValues([args[1]]);
-      const returnArray = flattenValues([args[2]]);
       const ifNotFound = args.length > 3 ? args[3] : ERRORS.NA;
-
-      for (let i = 0; i < lookupArray.length; i++) {
-        if (matchesLookup(lookupArray[i], lookupVal, true)) {
-          return returnArray[i] ?? '';
-        }
-      }
-      return ifNotFound;
+      const found = lookup(cellsOf(args[1]), lookupVal);
+      return found < 0 ? ifNotFound : (cellsOf(args[2])[found] ?? '');
     }
 
     case 'INDEX': {
@@ -1061,17 +1104,8 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
     case 'MATCH': {
       if (args.length < 2) return ERRORS.NA;
       const lookupVal = args[0];
-      const arr = flattenValues([args[1]]);
-      const matchType = args.length > 2 ? Number(args[2]) : 1;
-
-      for (let i = 0; i < arr.length; i++) {
-        if (matchType === 0) {
-          if (matchesLookup(arr[i], lookupVal, true)) return i + 1;
-        } else {
-          if (matchesLookup(arr[i], lookupVal, false)) return i + 1;
-        }
-      }
-      return ERRORS.NA;
+      const found = lookup(cellsOf(args[1]), lookupVal);
+      return found < 0 ? ERRORS.NA : found + 1;
     }
 
     default:
@@ -1079,51 +1113,52 @@ export function executeFunction(name, rawArgs, ctx, currentSheet) {
   }
 }
 
+/** All cells of a range in order, also the empty ones: SUMIF and the lookups need the place. @param {any} range */
+const cellsOf = (range) => [range].flat(2);
+
 /**
- * Matches criteria like ">5", "<=10", "<>test", or exact equality.
+ * Matches criteria like ">5", "<=10", "<>test", "a*" (wildcards * and ?, ~ before a sign itself), or exact equality.
  * @param {any} val
  * @param {any} criteria
  * @returns {boolean}
  */
 function matchesCriteria(val, criteria) {
+  // A criterion is text: "TRUE" also finds the result of `=A1>5`. Wildcards match texts only.
+  if (typeof val === 'boolean' && typeof criteria === 'string' && !/[*?]/.test(criteria)) val = String(val);
+  if (val === '' && criteria !== '' && !String(criteria).startsWith('<>')) return false; // an empty cell is not 0
   if (typeof criteria === 'string') {
     const match = criteria.match(/^([<>=!]+)(.*)$/);
+    const pattern = match ? match[2].trim() : criteria;
+    if (/[*?]/.test(pattern) && [undefined, '=', '<>', '!='].includes(match?.[1])) {
+      const source = pattern.replace(/~([*?~])|[\\^$.*+?()[\]{}|]/g, (sign, literal) =>
+        literal ? `\\${literal}` : sign === '*' ? '.*' : sign === '?' ? '.' : `\\${sign}`,
+      );
+      const isText = typeof val === 'string' && !isNumeric(val) && !ERROR_VALUES.has(val);
+      const matches = isText && new RegExp(`^${source}$`, 'is').test(val);
+      return match && match[1] !== '=' ? !matches : matches;
+    }
     if (match) {
       const op = match[1] === '!=' ? '<>' : match[1];
       const targetStr = match[2].trim();
       const numTarget = Number(targetStr);
       const numVal = Number(val);
       const useNum = !isNaN(numTarget) && !isNaN(numVal);
+      if (isNumeric(targetStr) && !isNumeric(val) && /^[<>]=?$/.test(op)) return false; // a text is not "more than 5"
       return compareValues(useNum ? numVal : val, useNum ? numTarget : targetStr, op);
     }
-    return String(val).toLowerCase() === criteria.toLowerCase();
   }
-  return val === criteria;
+  return compareValues(val, criteria, '=');
 }
 
-/**
- * Matches a cell value against a lookup value.
- * @param {any} cellVal
- * @param {any} lookupVal
- * @param {boolean} exact
- * @returns {boolean}
- */
-function matchesLookup(cellVal, lookupVal, exact) {
-  if (exact) {
-    if (typeof cellVal === 'string' && typeof lookupVal === 'string') {
-      return cellVal.toLowerCase() === lookupVal.toLowerCase();
-    }
-    return cellVal === lookupVal;
-  }
-  return cellVal === lookupVal;
-}
+/** The place of a value in a column, or -1. @param {any[]} cells @param {any} value */
+const lookup = (cells, value) => cells.findIndex((cell) => cell !== '' && compareValues(cell, value, '='));
 
 /**
  * Evaluates a formula string given a context.
  * @param {string} formula
  * @param {object} ctx
  * @param {(sheet: string, col: number, row: number) => any} ctx.getCellValue
- * @param {(sheet: string, startCol: number, startRow: number, endCol: number, endRow: number) => any[][]} ctx.getRangeValues
+ * @param {(sheet: string, startCol: number, startRow: number, endCol: number, endRow: number) => any[][] | string} ctx.getRangeValues
  * @param {string} [currentSheet='']
  * @returns {any}
  */
@@ -1137,7 +1172,7 @@ export function evaluateFormula(formula, ctx, currentSheet = '') {
     const ast = parser.parse();
     return evaluateAST(ast, ctx, currentSheet);
   } catch {
-    return ERRORS.VALUE;
+    return formula.includes(ERRORS.REF) ? ERRORS.REF : ERRORS.VALUE; // such as =SUM(#REF!:A2)
   }
 }
 
@@ -1187,48 +1222,16 @@ export class DependencyGraph {
   }
 
   /**
-   * Detects circular dependencies starting from cellKey.
-   * @param {string} startKey
-   * @returns {boolean}
-   */
-  hasCycle(startKey) {
-    const visited = new Set();
-    const inStack = new Set();
-
-    const dfs = (key) => {
-      visited.add(key);
-      inStack.add(key);
-
-      const deps = this.dependencies.get(key);
-      if (deps) {
-        for (const next of deps) {
-          if (!visited.has(next)) {
-            if (dfs(next)) return true;
-          } else if (inStack.has(next)) {
-            return true;
-          }
-        }
-      }
-
-      inStack.delete(key);
-      return false;
-    };
-
-    return dfs(startKey);
-  }
-
-  /**
    * Returns cells to recompute in topological order when startKeys change.
    * @param {string[]} startKeys
+   * @param {Set<string>} [circular] receives the cells of a circle and all that use them: they have no order
    * @returns {string[]}
    */
-  getEvaluationOrder(startKeys) {
+  getEvaluationOrder(startKeys, circular) {
     const affected = new Set();
     const queue = [...startKeys];
 
-    while (queue.length > 0) {
-      const current = queue.shift();
-      if (!current) continue;
+    for (const current of queue) {
       const deps = this.dependents.get(current);
       if (deps) {
         for (const dep of deps) {
@@ -1262,16 +1265,13 @@ export class DependencyGraph {
       if (deg === 0) ready.push(node);
     }
 
-    const sorted = [];
-    while (ready.length > 0) {
-      const u = ready.shift();
-      if (!u) continue;
-      sorted.push(u);
-
+    // Each cell that becomes ready goes to the end of the list, so the list is the order.
+    for (const u of ready) {
+      affected.delete(u);
       const children = this.dependents.get(u);
       if (children) {
         for (const v of children) {
-          if (affected.has(v)) {
+          if (inDegree.has(v)) {
             const nextDeg = (inDegree.get(v) || 0) - 1;
             inDegree.set(v, nextDeg);
             if (nextDeg === 0) ready.push(v);
@@ -1280,6 +1280,7 @@ export class DependencyGraph {
       }
     }
 
-    return sorted;
+    for (const key of affected) circular?.add(key);
+    return ready;
   }
 }

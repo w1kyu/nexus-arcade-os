@@ -1,7 +1,7 @@
 // Terminal main flows: real work across apps with pipes and files, completion, history,
 // Ctrl+C, the pager, app commands, tabs; tabs and folders survive a reload.
 import { expect, test } from '@playwright/test';
-import { collectErrors, modKey, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
+import { collectErrors, modKey, pressMod, startNexus, waitForDesktop, waitForStored } from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -93,7 +93,7 @@ test.describe('terminal', () => {
     await expect(output(page)).toContainText('/Projects');
 
     // Reload: both tabs come back in their folders.
-    await page.waitForTimeout(1200);
+    await waitForStored(page, 'kv', /"cwd":"[^"]*\/Projects\/demo"\},\{"cwd":"[^"]*\/Projects"/);
     await page.reload();
     await waitForDesktop(page);
     await expect(term(page).locator('.nx-term-tab')).toHaveCount(2);

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { builtInApps } from '../../src/apps/index.js';
 import { createEventBus } from '../../src/kernel/bus.js';
 import { createLogger } from '../../src/kernel/logger.js';
 import { CommandUnavailableError, createCommands } from '../../src/services/commands/commands.js';
@@ -72,6 +73,17 @@ describe('shortcut notation', () => {
     expect(formatShortcut('Mod+Shift+P', { apple: false })).toBe('Ctrl+Shift+P');
     expect(formatShortcut('Mod+K Mod+T', { apple: false })).toBe('Ctrl+K Ctrl+T');
     expect(formatShortcut('Alt+Up', { apple: false })).toBe('Alt+↑');
+  });
+
+  it('writes the keys as a German keyboard does', () => {
+    vi.stubGlobal('document', { documentElement: { lang: 'de' } });
+    try {
+      expect(formatShortcut('Mod+Shift+P', { apple: false })).toBe('Strg+Umschalt+P');
+      expect(formatShortcut('Mod+Space', { apple: false })).toBe('Strg+Leertaste');
+      expect(formatShortcut('Mod+Shift+P', { apple: true })).toBe('⇧⌘P');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -285,6 +297,25 @@ describe('shortcut manager', () => {
     stored.set('bindings', { a: 'Mod+9' });
     await shortcuts.load();
     expect(shortcuts.bindingFor('a')).toBe('Ctrl+9');
+  });
+
+  it('no two apps have the same default', () => {
+    const { shortcuts } = setup();
+    for (const { id, shortcut } of builtInApps.flatMap((app) => app.commands ?? []))
+      if (shortcut) shortcuts.setDefault(id, shortcut);
+    expect(shortcuts.conflicts()).toEqual([]);
+  });
+
+  it('a shortcut that the user chose wins over a default of another command', async () => {
+    const { commands, shortcuts, press } = setup();
+    const [first, mine] = [vi.fn(), vi.fn()];
+    commands.register({ id: 'first', title: 'First', run: first });
+    commands.register({ id: 'mine', title: 'Mine', run: mine });
+    shortcuts.setDefault('first', 'Mod+1');
+    await shortcuts.rebind('mine', 'Mod+1');
+    press('1', { ctrlKey: true, code: 'Digit1' });
+    await vi.waitFor(() => expect(mine).toHaveBeenCalled());
+    expect(first).not.toHaveBeenCalled();
   });
 
   it('reports chord prefixes that collide with single shortcuts', () => {

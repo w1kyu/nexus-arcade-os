@@ -202,10 +202,17 @@
 
 .nx-playground-console-field {
   flex: 1;
+  min-width: 0;
   background: transparent;
   border: none;
   outline: none;
   color: var(--text-1);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+}
+
+@media (max-width: 600px) {
+  .nx-playground-app {
+    --sheet-min-height: 600px;
+  }
 }

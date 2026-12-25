@@ -24,7 +24,17 @@
  * @typedef {AndOr[]} Script
  */
 
-export class ParseError extends Error {
+/** An error with an `err.*` message key, so the terminal can show it in the user's language. */
+export class KeyedError extends Error {
+  /** @param {string} message @param {string} [key] @param {Record<string, unknown>} [vars] */
+  constructor(message, key = '', vars = {}) {
+    super(message);
+    this.key = key;
+    this.vars = vars;
+  }
+}
+
+export class ParseError extends KeyedError {
   name = 'ParseError';
 }
 
@@ -61,9 +71,10 @@ export function tokenize(source) {
     const next = source[i + 1];
     if (next === '{') {
       const end = source.indexOf('}', i + 2);
-      if (end < 0) throw new ParseError('Missing "}" after "${"');
+      if (end < 0) throw new ParseError('Missing "}" after "${"', 'parseBrace');
       const name = source.slice(i + 2, end);
-      if (!/^([A-Za-z_][A-Za-z0-9_]*|\?)$/.test(name)) throw new ParseError(`Bad variable name "\${${name}}"`);
+      if (!/^([A-Za-z_][A-Za-z0-9_]*|\?)$/.test(name))
+        throw new ParseError(`Bad variable name "\${${name}}"`, 'parseName', { name });
       word().push({ kind: 'var', name, quoted });
       i = end + 1;
       return;
@@ -97,7 +108,7 @@ export function tokenize(source) {
       continue;
     }
     if (c === '\\') {
-      if (i + 1 >= source.length) throw new ParseError('Nothing to escape after "\\"');
+      if (i + 1 >= source.length) throw new ParseError('Nothing to escape after "\\"', 'parseEscape');
       if (source[i + 1] === '\n')
         i += 2; // line continuation
       else {
@@ -108,7 +119,7 @@ export function tokenize(source) {
     }
     if (c === "'") {
       const end = source.indexOf("'", i + 1);
-      if (end < 0) throw new ParseError('Missing closing single quote');
+      if (end < 0) throw new ParseError('Missing closing single quote', 'parseSingle');
       text(source.slice(i + 1, end), true);
       word(); // '' is an empty word
       i = end + 1;
@@ -118,7 +129,7 @@ export function tokenize(source) {
       word();
       i++;
       for (;;) {
-        if (i >= source.length) throw new ParseError('Missing closing double quote');
+        if (i >= source.length) throw new ParseError('Missing closing double quote', 'parseDouble');
         const d = /** @type {string} */ (source[i]);
         if (d === '"') {
           i++;
@@ -187,7 +198,8 @@ export function parse(source) {
           continue;
         }
         const target = peek();
-        if (target?.type !== 'word') throw new ParseError(`Expected a file name after "${t.op}"`);
+        if (target?.type !== 'word')
+          throw new ParseError(`Expected a file name after "${t.op}"`, 'parseFile', { op: t.op });
         pos++;
         cmd.redirects.push({ op: /** @type {Redirect['op']} */ (t.op), target });
         continue;
@@ -196,9 +208,9 @@ export function parse(source) {
     }
     if (!cmd.words.length && !cmd.redirects.length) {
       const t = peek();
-      throw new ParseError(
-        t?.type === 'op' ? `Unexpected "${t.op === '\n' ? 'newline' : t.op}"` : 'Expected a command',
-      );
+      if (t?.type !== 'op') throw new ParseError('Expected a command', 'parseCommand');
+      const token = t.op === '\n' ? 'newline' : t.op;
+      throw new ParseError(`Unexpected "${token}"`, 'parseUnexpected', { token });
     }
     return cmd;
   }
@@ -240,7 +252,8 @@ export function parse(source) {
     script.push(andOr());
     const t = peek();
     if (t && !(t.type === 'op' && (t.op === ';' || t.op === '\n'))) {
-      throw new ParseError(`Unexpected "${t.type === 'op' ? t.op : wordText(t)}"`);
+      const token = t.type === 'op' ? t.op : wordText(t);
+      throw new ParseError(`Unexpected "${token}"`, 'parseUnexpected', { token });
     }
   }
   return script;

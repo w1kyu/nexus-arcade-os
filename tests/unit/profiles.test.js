@@ -87,6 +87,44 @@ describe('profiles', () => {
     await expect(profiles.remove('p1')).rejects.toThrow(/No profile/);
   });
 
+  // Setting a lock takes a moment (the hash is slow on purpose): other tabs work meanwhile.
+  it('a change during another change is not lost', async () => {
+    const { profiles } = await setup();
+    await profiles.create({ name: 'Ada' });
+    const lock = profiles.setLock('p1', { kind: 'pin', secret: '2468' });
+    await profiles.update('p1', { name: 'Countess' });
+    await lock;
+    expect(await profiles.get('p1')).toMatchObject({ name: 'Countess', locked: 'pin' });
+    await Promise.all([profiles.touch('p1'), profiles.update('p1', { accent: '#123456' })]);
+    expect((await profiles.get('p1')).accent).toBe('#123456');
+  });
+
+  it('a profile deleted during a change does not come back', async () => {
+    const { profiles } = await setup();
+    await profiles.create({ name: 'Ada' });
+    const lock = expect(profiles.setLock('p1', { kind: 'pin', secret: '2468' })).rejects.toThrow(/No profile/);
+    await profiles.remove('p1');
+    await lock;
+    expect(await profiles.list()).toEqual([]);
+  });
+
+  it('a lock set at the same time is not replaced or removed without its secret', async () => {
+    const { profiles } = await setup();
+    await profiles.create({ name: 'Ada' });
+    const results = await Promise.allSettled([
+      profiles.setLock('p1', { kind: 'pin', secret: '1111' }),
+      profiles.setLock('p1', { kind: 'pin', secret: '2222' }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const secret = results[0].status === 'fulfilled' ? '1111' : '2222';
+    expect(await profiles.unlock('p1', secret)).toBe(true);
+
+    const change = profiles.setLock('p1', { kind: 'pin', secret: '3333', current: secret });
+    const clear = profiles.clearLock('p1', secret);
+    const [changed, cleared] = await Promise.allSettled([change, clear]);
+    expect([changed.status, cleared.status].sort()).toEqual(['fulfilled', 'rejected']);
+  });
+
   it('guest profiles are marked and get the guest username', async () => {
     const { profiles } = await setup();
     expect(await profiles.create({ name: 'Gast', guest: true })).toMatchObject({ guest: true, username: 'guest' });

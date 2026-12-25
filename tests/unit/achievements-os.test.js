@@ -20,6 +20,7 @@ function memKv() {
     set: async (k, v) => {
       m.set(k, v);
     },
+    update: async (k, change) => (m.set(k, change(m.get(k))), m.get(k)),
   };
 }
 
@@ -60,7 +61,7 @@ describe('OS-wide achievements, tips, demo workspace & changelog extraction', ()
         expect(unlockedIds.has('all_apps')).toBe(false);
         expect(unlockedIds.has('widget_curator')).toBe(false); // no widget was touched
       },
-      { timeout: 3000, interval: 20 },
+      { interval: 20 },
     );
 
     bus.emit('session:widgets-changed', { widgets: [] });

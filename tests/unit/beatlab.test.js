@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { audioBufferToWav } from '../../src/apps/beatlab/wav-export.js';
+import { BeatScheduler } from '../../src/apps/beatlab/scheduler.js';
+import { audioBufferToWav } from '../../src/ui/wav.js';
 import { DEFAULT_DRUM_PARAMS, DRUM_NAMES } from '../../src/apps/beatlab/synth-drums.js';
 
 describe('Beat Lab Drum Synthesizer & WAV Export', () => {
@@ -55,5 +56,19 @@ describe('Beat Lab Drum Synthesizer & WAV Export', () => {
     expect(view.getUint16(22, true)).toBe(2); // channels
     expect(view.getUint32(24, true)).toBe(44100); // sampleRate
     expect(view.getUint16(34, true)).toBe(16); // bitDepth
+  });
+
+  it('keeps the tempo with swing: only the odd steps are late, as in the exported file', () => {
+    const scheduler = new BeatScheduler(/** @type {any} */ ({ currentTime: 0 }), /** @type {any} */ (null));
+    scheduler.bpm = 120; // a step lasts 0.125 s
+    scheduler.swing = 50;
+    const times = [];
+    for (let i = 0; i < 17; i++) {
+      times.push(scheduler.nextNoteTime);
+      scheduler._advanceStep();
+    }
+    expect(times[1]).toBeCloseTo(0.15);
+    expect(times[2]).toBeCloseTo(0.25);
+    expect(times[16]).toBeCloseTo(2);
   });
 });

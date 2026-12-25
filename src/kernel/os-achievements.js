@@ -70,7 +70,7 @@ export const OS_ACHIEVEMENTS = [
  * @param {object} deps
  * @param {import('./bus.js').EventBus} deps.bus
  * @param {import('../services/achievements/achievements.js').Achievements} deps.achievements
- * @param {{ get(k: string): Promise<unknown>, set(k: string, v: unknown): Promise<unknown> }} deps.kv
+ * @param {Pick<import('./types').KeyValueStore, 'update'>} deps.kv
  */
 export function connectOsAchievements({ bus, achievements, kv }) {
   achievements.register('system', OS_ACHIEVEMENTS);
@@ -86,10 +86,9 @@ export function connectOsAchievements({ bus, achievements, kv }) {
       launchQueue = launchQueue.then(async () => {
         if (disposed) return;
         try {
-          const raw = await kv.get('openedApps').catch(() => null);
-          if (disposed) return;
-          const list = Array.isArray(raw) ? [...new Set([...raw, appId])] : [appId];
-          await safe(kv.set('openedApps', list));
+          const list = await kv.update('openedApps', (saved) => [
+            ...new Set([...(Array.isArray(saved) ? saved : []), appId]),
+          ]);
           if (disposed) return;
           await safe(achievements.stat('system', 'appsLaunched', 1));
           if (disposed) return;

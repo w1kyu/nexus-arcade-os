@@ -43,8 +43,19 @@
   "race": {
     "rank": "Rank",
     "comps": "Comps",
-    "swaps": "Swaps",
+    "swaps": "Swaps/Writes",
     "running": "Racing...",
     "finished": "Finished"
+  },
+  "cli": {
+    "sorting": {
+      "one": "Sorting {count} element with {name}…",
+      "other": "Sorting {count} elements with {name}…"
+    },
+    "result": "Result: [{values}]"
+  },
+  "errors": {
+    "wholeNumbers": "Counting sort and radix sort need whole numbers.",
+    "range": "The numbers are too far apart for counting sort (more than 1,000,000)."
   }
 }

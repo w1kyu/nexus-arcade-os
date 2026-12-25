@@ -8,7 +8,21 @@ import { Asteroid } from '../../src/apps/drifter/entities.js';
 import { GlideGame } from '../../src/apps/glide/game.js';
 import { InvadersGame } from '../../src/apps/invaders/game.js';
 import { PongGame } from '../../src/apps/pong/game.js';
+import { mount as mountRacer } from '../../src/apps/racer/index.js';
+import { mount as mountRunner } from '../../src/apps/runner/index.js';
 import { SnakeGame } from '../../src/apps/snake/game.js';
+import { mount as mountSokoban } from '../../src/apps/sokoban/index.js';
+
+// Runner and Racer keep their state to themselves
+const steps = vi.hoisted(() => ({ runner: vi.fn(), racer: vi.fn() }));
+vi.mock('../../src/apps/runner/logic.js', async (original) => {
+  const logic = await original();
+  return { ...logic, stepRunner: steps.runner.mockImplementation(logic.stepRunner) };
+});
+vi.mock('../../src/apps/racer/logic.js', async (original) => {
+  const logic = await original();
+  return { ...logic, stepRacer: steps.racer.mockImplementation(logic.stepRacer) };
+});
 
 const GAMES = { BlockfallGame, BreakoutGame, DrifterGame, GlideGame, InvadersGame, PongGame, SnakeGame };
 
@@ -31,22 +45,30 @@ const press = (code) => {
   window.dispatchEvent(new KeyboardEvent('keyup', { code }));
 };
 
-const start = (Game, locale = 'en') => {
+const loop = (cb) => {
+  const next = (t) => ((nextFrame = next), cb(t));
+  nextFrame = next;
+  return () => (nextFrame = undefined);
+};
+const context = (locale) => ({
+  achievements: { unlock() {} },
+  i18n: { t: (k) => k, locale },
+  timers: { loop },
+});
+
+const start = (Game, options = {}, locale = 'en') => {
   const canvas = document.createElement('canvas');
   const container = document.createElement('div');
   container.append(canvas);
   document.body.append(container);
-  const loop = (cb) => {
-    const next = (t) => ((nextFrame = next), cb(t));
-    nextFrame = next;
-    return () => (nextFrame = undefined);
-  };
-  game = new Game(canvas, container, {
-    achievements: { unlock() {} },
-    i18n: { t: (k) => k, locale },
-    timers: { loop },
-  });
+  game = new Game(canvas, container, context(locale), options);
   return game;
+};
+
+/** Starts a game that has no class of its own. */
+const startApp = async (mount) => {
+  const app = await mount(document.body, context('en'));
+  game = { dispose: app.unmount };
 };
 
 beforeEach(() => {
@@ -79,7 +101,7 @@ describe('arcade games: one key press acts once', () => {
   });
 
   it.each(Object.keys(GAMES))('%s runs after Restart in the pause menu, which is in German too', async (name) => {
-    start(GAMES[name], 'de');
+    start(GAMES[name], {}, 'de');
     await vi.waitFor(() => expect(nextFrame).toBeDefined());
     press('Escape');
     frame();
@@ -106,11 +128,170 @@ describe('arcade games: one key press acts once', () => {
     expect(at('game-pause')).toBeNull();
   });
 
+  it('Blockfall rotates with Z on German keyboards too', () => {
+    start(BlockfallGame);
+    const rotate = vi.spyOn(game, '_tryRotate');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyY' }));
+    frame();
+    expect(rotate).toHaveBeenCalledWith(3);
+  });
+
   it('Blockfall drops one piece per press of Space', () => {
     start(BlockfallGame);
     press('Space');
     for (let i = 0; i < 10; i++) frame();
     expect(game.grid.flat().filter(Boolean)).toHaveLength(4);
+  });
+});
+
+describe('arcade games: the gamepad the help pages promise', () => {
+  const pad = (index, pressed, axes = [0, 0]) => ({
+    index,
+    axes,
+    buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i) })),
+  });
+  const connect = (...pads) =>
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+  const hold = (...pressed) => connect(pad(0, pressed));
+  const frames = (n) => {
+    for (let i = 0; i < n; i++) frame();
+  };
+  afterEach(() => delete (/** @type {any} */ (navigator).getGamepads));
+
+  it('Invaders moves with the D-pad and fires with A', () => {
+    start(InvadersGame);
+    const { x } = game.player;
+    hold(14, 0);
+    for (let i = 0; i < 3; i++) frame();
+    expect(game.player.x).toBeLessThan(x);
+    expect(game.projectiles).toHaveLength(1);
+  });
+
+  it('Glide flaps with A', () => {
+    start(GlideGame);
+    const flap = vi.spyOn(game.glider, 'flap');
+    hold(0);
+    for (let i = 0; i < 3; i++) frame();
+    expect(flap).toHaveBeenCalledOnce();
+  });
+
+  it('Glide waits for the first flap, also after a restart', () => {
+    start(GlideGame);
+    for (const restart of [false, true]) {
+      if (restart) game.restart();
+      const { y } = game.glider;
+      for (let i = 0; i < 200; i++) frame();
+      expect(game.gameOver).toBe(false);
+      expect(game.glider.y).toBe(y);
+      press('Space');
+      for (let i = 0; i < 3; i++) frame();
+      expect(game.glider.y).not.toBe(y);
+    }
+  });
+
+  it('Blockfall moves, rotates, holds and drops', () => {
+    start(BlockfallGame);
+    const spies = ['_moveHorizontal', '_tryRotate', '_holdCurrentPiece', '_hardDrop'].map((m) => vi.spyOn(game, m));
+    const [move, rotate, keep, drop] = spies;
+    for (const button of [14, 15, 12, 1, 4, 0]) {
+      hold(button);
+      frames(3);
+      hold();
+      frames(2);
+    }
+    expect(move.mock.calls).toEqual([[-1], [1]]);
+    expect(rotate.mock.calls).toEqual([[1], [3]]);
+    expect(keep).toHaveBeenCalledOnce();
+    expect(drop).toHaveBeenCalledOnce();
+    hold(13);
+    frames(3);
+    expect(game.isSoftDropping).toBe(true);
+  });
+
+  it('Drifter turns, flies, fires and jumps', () => {
+    start(DrifterGame);
+    const { angle } = game.ship;
+    const fire = vi.spyOn(game, '_firePlayerLaser');
+    const jump = vi.spyOn(game, '_hyperspaceJump').mockImplementation(() => {});
+    hold(15, 12, 0, 1);
+    frames(3);
+    expect(game.ship.angle).toBeGreaterThan(angle);
+    expect(Math.hypot(game.ship.vx, game.ship.vy)).toBeGreaterThan(0);
+    expect(fire).toHaveBeenCalledOnce();
+    expect(jump).toHaveBeenCalledOnce();
+  });
+
+  it('Pong moves the paddle against the computer', () => {
+    start(PongGame);
+    const { y } = game.p1;
+    hold(12);
+    frames(3);
+    expect(game.p1.y).toBeLessThan(y);
+  });
+
+  it('Pong gives each player the gamepad from the Arcade lobby', () => {
+    start(PongGame, { mode: 'pvp', gamepads: [1, 0] });
+    const { y } = game.p1;
+    connect(pad(0, [], [0, 1]), pad(1, [12]));
+    frames(3);
+    expect(game.p1.y).toBeLessThan(y);
+    expect(game.p2.y).toBeGreaterThan(y);
+  });
+
+  it('Snake turns with the stick, once per push', async () => {
+    start(SnakeGame);
+    await vi.waitFor(() => expect(nextFrame).toBeDefined());
+    game.dir = { x: 1, y: 0 };
+    game.inputBuffer = [];
+    const turn = vi.spyOn(game.inputBuffer, 'push');
+    connect(pad(0, [], [0, -1]));
+    frames(3);
+    expect(turn.mock.calls).toEqual([[{ x: 0, y: -1 }]]);
+  });
+
+  it('Pixel Runner runs and jumps', async () => {
+    await startApp(mountRunner);
+    frames(2);
+    const [{ player }] = steps.runner.mock.lastCall;
+    const { x } = player;
+    steps.runner.mockClear();
+    hold(15, 0);
+    frames(5);
+    expect(player.x).toBeGreaterThan(x);
+    expect(steps.runner.mock.calls.filter(([, , input]) => input.jumpPressed)).toHaveLength(1);
+  });
+
+  it('Neon Racer steers and accelerates', async () => {
+    await startApp(mountRacer);
+    hold(14, 0);
+    frames(3);
+    expect(steps.racer.mock.lastCall[2]).toEqual({ throttle: true, brake: false, left: true, right: false });
+  });
+
+  it('Block Pusher takes one step per press, and B takes it back', async () => {
+    await startApp(mountSokoban);
+    hold(15);
+    frames(3);
+    expect(at('sk-steps').textContent).toBe('1');
+    hold(1);
+    frames(3);
+    expect(at('sk-steps').textContent).toBe('0');
+  });
+
+  it('Start opens the pause menu and closes it', async () => {
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 60)); // the menu has its own frames
+    start(InvadersGame);
+    for (const paused of [true, false]) {
+      hold(9);
+      frames(3);
+      await wait();
+      expect(at('game-pause')).not.toBeNull();
+      hold();
+      await wait();
+      frames(3);
+      expect(at('game-pause') !== null).toBe(paused);
+      expect(game.isPaused).toBe(paused);
+    }
   });
 });
 

@@ -61,9 +61,10 @@ export function generateNodeId(prefix = 'node') {
  * Create default empty mindmap.
  * @param {string} [title='Central Topic']
  * @param {LayoutMode} [layout='right']
+ * @param {string} [idea='Idea'] name of the first topics
  * @returns {MindmapData}
  */
-export function createMindmap(title = 'Central Topic', layout = 'right') {
+export function createMindmap(title = 'Central Topic', layout = 'right', idea = 'Idea') {
   const now = Date.now();
   return {
     version: 1,
@@ -74,9 +75,9 @@ export function createMindmap(title = 'Central Topic', layout = 'right') {
       text: title,
       color: NODE_COLORS[0],
       children: [
-        { id: generateNodeId(), text: 'Idea 1', color: NODE_COLORS[1], children: [] },
-        { id: generateNodeId(), text: 'Idea 2', color: NODE_COLORS[2], children: [] },
-        { id: generateNodeId(), text: 'Idea 3', color: NODE_COLORS[3], children: [] },
+        { id: generateNodeId(), text: `${idea} 1`, color: NODE_COLORS[1], children: [] },
+        { id: generateNodeId(), text: `${idea} 2`, color: NODE_COLORS[2], children: [] },
+        { id: generateNodeId(), text: `${idea} 3`, color: NODE_COLORS[3], children: [] },
       ],
     },
     metadata: {
@@ -241,7 +242,7 @@ export function computeLayout(root, mode = 'right') {
   function measure(text, isRoot = false) {
     const len = (text || '').length;
     const baseW = isRoot ? 160 : 120;
-    const w = Math.max(baseW, Math.min(260, len * 9 + 36));
+    const w = Math.max(baseW, len * 9 + 36);
     const h = isRoot ? 50 : 38;
     return { w, h };
   }
@@ -379,6 +380,34 @@ function computeRadialLayout(rootNode, measure) {
     children: /** @type {LayoutNode[]} */ ([]),
   };
 
+  /**
+   * Puts the topics below `node` on the next ring, side by side around the direction of `node`.
+   * @param {MindmapNode} node @param {LayoutNode} parent @param {number} angle @param {number} radius
+   */
+  function addOuter(node, parent, angle, radius) {
+    if (node.collapsed) return;
+    node.children.forEach((c, idx) => {
+      const cAngle = angle + (idx - (node.children.length - 1) / 2) * (147 / radius);
+      const m = measure(c.text);
+      const cNode = {
+        id: c.id,
+        text: c.text,
+        x: Math.round(Math.cos(cAngle) * radius - m.w / 2),
+        y: Math.round(Math.sin(cAngle) * radius - m.h / 2),
+        width: m.w,
+        height: m.h,
+        color: c.color || parent.color,
+        note: c.note,
+        collapsed: Boolean(c.collapsed),
+        hasChildren: c.children.length > 0,
+        parent,
+        children: /** @type {LayoutNode[]} */ ([]),
+      };
+      parent.children.push(cNode);
+      addOuter(c, cNode, cAngle, radius + 180);
+    });
+  }
+
   if (!rootNode.collapsed && rootNode.children.length > 0) {
     const total = rootNode.children.length;
     rootNode.children.forEach((c, idx) => {
@@ -403,31 +432,7 @@ function computeRadialLayout(rootNode, measure) {
         children: /** @type {LayoutNode[]} */ ([]),
       };
 
-      if (!c.collapsed && c.children.length > 0) {
-        c.children.forEach((gc, gIdx) => {
-          const gAngle = angle + (gIdx - (c.children.length - 1) / 2) * 0.35;
-          const gRadius = 420;
-          const gm = measure(gc.text);
-          const gx = Math.cos(gAngle) * gRadius - gm.w / 2;
-          const gy = Math.sin(gAngle) * gRadius - gm.h / 2;
-
-          cNode.children.push({
-            id: gc.id,
-            text: gc.text,
-            x: Math.round(gx),
-            y: Math.round(gy),
-            width: gm.w,
-            height: gm.h,
-            color: gc.color || cNode.color,
-            note: gc.note,
-            collapsed: false,
-            hasChildren: false,
-            parent: cNode,
-            children: [],
-          });
-        });
-      }
-
+      addOuter(c, cNode, angle, 420);
       root.children.push(cNode);
     });
   }
@@ -441,14 +446,14 @@ function computeRadialLayout(rootNode, measure) {
  * @returns {string}
  */
 export function exportToMarkdown(root) {
+  const note = (/** @type {MindmapNode} */ node, indent = '') =>
+    node.note ? node.note.replace(/^/gm, `${indent}> `).replace(/ +$/gm, '') + '\n' : '';
   let md = `# ${root.text}\n\n`;
+  if (root.note) md += `${note(root)}\n`;
 
   function serializeNode(node, depth = 0) {
     const indent = '  '.repeat(depth);
-    md += `${indent}- ${node.text}\n`;
-    if (node.note) {
-      md += `${indent}  > ${node.note}\n`;
-    }
+    md += `${indent}- ${node.text}\n${note(node, `${indent}  `)}`;
     node.children.forEach((c) => serializeNode(c, depth + 1));
   }
 
@@ -457,62 +462,58 @@ export function exportToMarkdown(root) {
 }
 
 /**
- * Import Markdown outline into Mindmap tree.
+ * Import Markdown outline into Mindmap tree. Headings and list items become topics, all other text becomes the
+ * note of the topic before it: a map that is saved to the same file must not lose text.
  * @param {string} markdown
  * @returns {MindmapNode}
  */
 export function importFromMarkdown(markdown) {
-  const lines = markdown.split('\n').filter((l) => l.trim().length > 0);
-  if (lines.length === 0) return createMindmap().root;
+  if (!markdown.trim()) return createMindmap().root;
 
-  let rootTitle = 'Central Topic';
-  let startIndex = 0;
+  /** @type {MindmapNode} */
+  const root = { id: 'root', text: 'Central Topic', color: NODE_COLORS[0], children: [] };
+  /** The topics above the next one. `depth` is the column of a list item, below zero for a heading. */
+  const stack = [{ node: root, depth: -Infinity }];
+  let titled = false;
+  let fence = '';
+  let blank = false;
 
-  if (lines[0].startsWith('# ')) {
-    rootTitle = lines[0].replace(/^#\s+/, '').trim();
-    startIndex = 1;
-  }
-
-  const root = {
-    id: 'root',
-    text: rootTitle,
-    color: NODE_COLORS[0],
-    children: [],
-  };
-
-  /** @type {{ node: MindmapNode, depth: number }[]} */
-  const stack = [{ node: root, depth: -1 }];
-
-  for (let i = startIndex; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.trim().startsWith('>')) {
-      // Note for previous node
-      const active = stack[stack.length - 1];
-      if (active)
-        active.node.note = (active.node.note ? active.node.note + '\n' : '') + line.replace(/^>\s*/, '').trim();
+  for (const line of markdown.split(/\r?\n/)) {
+    const { node: active, depth: column } = stack[stack.length - 1];
+    if (!line.trim() && !fence) {
+      blank = true;
       continue;
     }
+    const heading = !fence && line.match(/^(#{1,6})\s+(.+)$/);
+    const item = !fence && line.match(/^(\s*)(?:[-*+]|\d+[.)])\s+(.+)$/);
 
-    const match = line.match(/^(\s*)(?:[-*+]|\d+\.)\s+(.+)$/);
-    if (!match) continue;
-
-    const indentSpaces = match[1].length;
-    const depth = Math.floor(indentSpaces / 2);
-    const text = match[2].trim();
-
-    while (stack.length > 1 && stack[stack.length - 1].depth >= depth) {
-      stack.pop();
+    if (heading && heading[1] === '#' && !titled && root.children.length === 0) {
+      root.text = heading[2].trim();
+      titled = true;
+    } else if (heading || item) {
+      const depth = heading ? heading[1].length * 10 - 100 : item[1].replaceAll('\t', '    ').length;
+      // One column more than the item above is still the same level.
+      while (stack[stack.length - 1].depth >= depth - 1) stack.pop();
+      const parent = stack[stack.length - 1].node;
+      const node = {
+        id: generateNodeId(),
+        text: (heading || item)[2].trim(),
+        color: parent === root ? NODE_COLORS[(root.children.length + 1) % NODE_COLORS.length] : parent.color,
+        children: [],
+      };
+      parent.children.push(node);
+      stack.push({ node, depth });
+    } else {
+      const quote = !fence && line.match(/^\s*> ?(.*)$/);
+      const text = quote ? quote[1] : line.replace(new RegExp(`^\\s{0,${Math.max(0, column + 2)}}`), '').trimEnd();
+      if (!quote) {
+        const mark = text.match(/^\s*(`{3,}|~{3,})/)?.[1] ?? '';
+        if (!fence) fence = mark;
+        else if (mark.startsWith(fence)) fence = '';
+      }
+      active.note = active.note === undefined ? text : `${active.note}${blank ? '\n' : ''}\n${text}`;
     }
-
-    const parent = stack[stack.length - 1].node;
-    const newNode = {
-      id: generateNodeId(),
-      text,
-      color: parent.id === 'root' ? NODE_COLORS[(parent.children.length + 1) % NODE_COLORS.length] : parent.color,
-      children: [],
-    };
-    parent.children.push(newNode);
-    stack.push({ node: newNode, depth });
+    blank = false;
   }
 
   return root;
@@ -521,9 +522,10 @@ export function importFromMarkdown(markdown) {
 /**
  * Export layout tree to SVG.
  * @param {LayoutNode} rootLayout
+ * @param {LayoutMode} [mode]
  * @returns {string}
  */
-export function exportMindmapToSvg(rootLayout) {
+export function exportMindmapToSvg(rootLayout, mode = 'right') {
   /** @type {LayoutNode[]} */
   const allNodes = [];
   function collect(n) {
@@ -555,12 +557,18 @@ export function exportMindmapToSvg(rootLayout) {
   allNodes.forEach((n) => {
     if (n.parent) {
       const p = n.parent;
-      const x1 = p.x + p.width;
-      const y1 = p.y + p.height / 2;
-      const x2 = n.x;
-      const y2 = n.y + n.height / 2;
-      const midX = (x1 + x2) / 2;
-      curvesSvg += `<path d="M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}" fill="none" stroke="${n.color}" stroke-width="2.5" />\n`;
+      if (mode === 'org') {
+        const [px, py, x] = [p.x + p.width / 2, p.y + p.height, n.x + n.width / 2];
+        const midY = (py + n.y) / 2;
+        curvesSvg += `<path d="M ${px} ${py} C ${px} ${midY}, ${x} ${midY}, ${x} ${n.y}" fill="none" stroke="${n.color}" stroke-width="2.5" />\n`;
+      } else {
+        const x1 = p.x + p.width;
+        const y1 = p.y + p.height / 2;
+        const x2 = n.x;
+        const y2 = n.y + n.height / 2;
+        const midX = (x1 + x2) / 2;
+        curvesSvg += `<path d="M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}" fill="none" stroke="${n.color}" stroke-width="2.5" />\n`;
+      }
     }
 
     nodesSvg += `<g>

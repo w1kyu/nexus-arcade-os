@@ -146,7 +146,7 @@
   grid-template:
     'toolbar' auto
     'content' minmax(0, 1fr)
-    'inspector' auto
+    'inspector' fit-content(40%)
     'status' auto
     / minmax(0, 1fr);
 
@@ -181,7 +181,6 @@
   }
   & > .nx-app-frame-inspector {
     width: auto;
-    max-height: 40%;
     border-inline-start: 0;
     border-top: 1px solid var(--border);
   }

@@ -90,9 +90,27 @@
   "fmtWiki": "Wiki-Link [[…]]",
   "fmtTable": "Tabelle",
   "fmtMath": "Formel ($…$)",
+  "btnList": "Liste",
+  "btnTask": "Aufgabe",
+  "btnMath": "Formel",
   "fmtHr": "Trennlinie",
   "closeGraph": "Graph schließen",
   "saveFailed": "Konnte nicht gespeichert werden",
+  "renameFailed": "Die Notiz konnte nicht in „{name}“ umbenannt werden.",
   "conflictCopy": "Diese Notiz wurde auch in einem anderen Fenster geändert. Diese Fassung ist jetzt die Notiz „{name}“.",
-  "closeUnsaved": "Die Notiz konnte nicht gespeichert werden. Trotzdem schließen und die Änderungen verlieren?"
+  "resultDropped": "„{name}“ wurde inzwischen geändert, gesperrt oder gelöscht. Das Ergebnis wurde nicht eingefügt.",
+  "closeUnsaved": "Die Notiz konnte nicht gespeichert werden. Trotzdem schließen und die Änderungen verlieren?",
+  "formatting": "Formatierung",
+  "ai": {
+    "assistant": "KI-Assistent",
+    "summarize": "Notiz zusammenfassen",
+    "summarizing": "KI fasst die Notiz zusammen …",
+    "continue": "Weiterschreiben",
+    "continuing": "KI schreibt die Notiz weiter …",
+    "grammar": "Grammatik korrigieren (EN/DE)",
+    "checking": "KI prüft die Grammatik …",
+    "outline": "Gliederung erstellen",
+    "outlining": "KI erstellt eine Gliederung …",
+    "ask": "KI-Assistent fragen …"
+  }
 }

@@ -3,12 +3,12 @@
 // Select (click, Ctrl/Shift-click, box select, Ctrl+A), drag to move (multi), open (double-click
 // or Enter), rename (F2), delete to trash (Delete), copy/cut/paste, drop files from the real OS,
 // arrow-key navigation, and a context menu for the desktop and for icons.
-import { entriesFromDataTransfer, importEntries } from '../../services/vfs/transfer.js';
+import { entriesFromDataTransfer } from '../../services/vfs/transfer.js';
 import { capturePointer, h, icon, released } from '../../ui/dom.js';
 import { draggedPaths, fileIconName, PATHS_MIME, SHORTCUT_EXT } from '../../ui/file-icons.js';
 import { attachContextMenu } from '../../ui/menu.js';
 import { appIcon } from '../app-icon.js';
-import { appName } from '../util.js';
+import { appName, importFiles } from '../util.js';
 import './desktop.css';
 
 const CELL_W = 92;
@@ -26,7 +26,10 @@ export function createDesktop(shell) {
   layer.replaceChildren(grid, marquee);
   /** @type {Record<string, { col: number, row: number }>} */
   const positions = session.data.desktopPositions ?? (session.data.desktopPositions = {});
-  /** @type {Map<string, { el: HTMLElement, node: import('../../services/vfs/vfs.js').VfsNode }>} */
+  /**
+   * `at`: the cell where the icon shows.
+   * @type {Map<string, { el: HTMLElement, node: import('../../services/vfs/vfs.js').VfsNode, at: { col: number, row: number } }>}
+   */
   let icons = new Map();
   /** @type {Set<string>} */
   let selected = new Set();
@@ -102,10 +105,11 @@ export function createDesktop(shell) {
         .filter(inside)
         .map(key),
     );
-    for (const { el, node } of next.values()) {
-      const at = inside(positions[node.name]) ? positions[node.name] : freeCell(used);
-      used.add(key(at));
-      place(el, at);
+    for (const icon of next.values()) {
+      const own = positions[icon.node.name];
+      icon.at = inside(own) ? own : freeCell(used);
+      used.add(key(icon.at));
+      place(icon.el, icon.at);
     }
     thumbUrls.forEach((u) => URL.revokeObjectURL(u));
     thumbUrls = urls;
@@ -114,7 +118,10 @@ export function createDesktop(shell) {
     const focused = /** @type {HTMLElement} */ (document.activeElement);
     const hadFocus = focused !== grid && grid.contains(focused);
     grid.replaceChildren(...[...icons.values()].map((i) => i.el));
-    if (hadFocus) (icons.get(focused.dataset.path ?? '') ?? [...icons.values()][0])?.el.focus({ preventScroll: true });
+    if (hadFocus) {
+      const { el } = icons.get(focused.dataset.path ?? '') ?? [...icons.values()][0] ?? { el: grid };
+      el.focus({ preventScroll: true });
+    }
     paintSelection();
     session.schedule();
   }
@@ -240,7 +247,7 @@ export function createDesktop(shell) {
       if (done) return;
       done = true;
       const value = input.value.trim().replace(/\n/g, ' ');
-      if (save && value && value !== name) {
+      if (save && value && input.value !== name) {
         try {
           await sys.vfs.rename(path, value);
           positions[value] = positions[name];
@@ -270,13 +277,22 @@ export function createDesktop(shell) {
   }
 
   async function trashSelected() {
-    for (const path of selected) await sys.vfs.trash(path).catch(() => {});
+    for (const path of [...selected]) {
+      try {
+        await sys.vfs.trash(path);
+      } catch (error) {
+        await sys.notifications.notify({
+          title: t('desktop.trashFailed'),
+          body: String(/** @type {Error} */ (error).message),
+        });
+      }
+    }
     selected.clear();
   }
 
   /** @param {string} base e.g. "New folder" @param {'folder' | 'file'} kind @param {{ col: number, row: number }} [at] */
   async function createNew(base, kind, at) {
-    const path = await sys.vfs.uniquePath(`${dir}/${base}`);
+    const path = await sys.vfs.uniquePath(`${dir}/${base}`, { folder: kind === 'folder' });
     const name = /** @type {string} */ (path.split('/').pop());
     if (at) positions[name] = at;
     if (kind === 'folder') await sys.vfs.mkdir(path);
@@ -287,11 +303,15 @@ export function createDesktop(shell) {
     rename(path);
   }
 
+  /** A free path on the desktop for an item that is copied or moved here. @param {string} from */
+  const targetFor = async (from) =>
+    sys.vfs.uniquePath(`${dir}/${from.split('/').pop()}`, { folder: (await sys.vfs.stat(from))?.type === 'folder' });
+
   async function paste() {
     const { paths, cut } = clip.files();
     for (const from of paths) {
       if (cut && from.slice(0, from.lastIndexOf('/')) === dir) continue; // it is here already
-      const target = await sys.vfs.uniquePath(`${dir}/${from.split('/').pop()}`);
+      const target = await targetFor(from);
       try {
         if (cut) await sys.vfs.move(from, target);
         else await sys.vfs.copy(from, target);
@@ -426,14 +446,14 @@ export function createDesktop(shell) {
       const others = new Set(
         [...icons.values()]
           .filter((i) => !selected.has(i.node.path))
-          .map((i) => key(positions[i.node.name] ?? { col: -1, row: -1 })),
+          .flatMap((i) => [i.at, positions[i.node.name] ?? i.at].map(key)),
       );
       for (const m of moving) {
         m.el.classList.remove('is-dragging');
         let cell = cellAt(m.el.offsetLeft + CELL_W / 2, m.el.offsetTop + CELL_H / 2);
         if (others.has(key(cell))) cell = freeCellNear(cell, others);
         others.add(key(cell));
-        positions[m.node.name] = cell;
+        positions[m.node.name] = m.at = cell;
         place(m.el, cell);
       }
       savePositions();
@@ -655,7 +675,7 @@ export function createDesktop(shell) {
     const at = cellAt(e.clientX - origin.left, e.clientY - origin.top);
     const written = types.includes(PATHS_MIME)
       ? await dropPaths(e.dataTransfer.getData(PATHS_MIME), e.ctrlKey || e.altKey)
-      : await importEntries(sys.vfs, await entriesFromDataTransfer(e.dataTransfer), dir);
+      : await importFiles(sys, await entriesFromDataTransfer(e.dataTransfer), dir);
     const tops = [...new Set(written.map((p) => p.slice(dir.length + 1).split('/')[0]))];
     const taken = new Set(Object.values(positions).map(key));
     tops.forEach((name, i) => {
@@ -675,7 +695,7 @@ export function createDesktop(shell) {
     for (const from of draggedPaths(json)) {
       if (from.slice(0, from.lastIndexOf('/')) === dir) continue;
       try {
-        const target = await sys.vfs.uniquePath(`${dir}/${from.split('/').pop()}`);
+        const target = await targetFor(from);
         if (copy) await sys.vfs.copy(from, target);
         else await sys.vfs.move(from, target);
         written.push(target);

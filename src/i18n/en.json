@@ -12,7 +12,71 @@
     "close": "Close"
   },
   "ai": {
-    "emptyAnswer": "The AI server sent an empty answer. Check the provider and the model in Settings."
+    "emptyAnswer": "The AI server sent an empty answer. Check the provider and the model in Settings.",
+    "tools": {
+      "execute": "Execute {name}",
+      "createNote": "Create Note",
+      "appendNote": "Append to Note",
+      "appendNoteText": "Append to note at {path}",
+      "appendNoteDetails": "Appending {count} characters",
+      "searchNotes": "Search Notes",
+      "searchNotesText": "Search notes for \"{query}\"",
+      "searchNotesDetails": "Read-only search query across VFS notes folder",
+      "createTask": "Create Task",
+      "createTaskText": "Add task \"{title}\"",
+      "listTasks": "List Tasks",
+      "listTasksText": "List today’s tasks",
+      "listTasksDetails": "Read-only query of scheduled tasks",
+      "createEvent": "Create Event",
+      "createEventText": "Add event \"{title}\" on {date}",
+      "focus": "Start Focus Session",
+      "focusText": "Start {minutes}-minute focus session",
+      "focusTask": "Task: {title}",
+      "focusGeneral": "General focus",
+      "openApp": "Open App",
+      "openAppText": "Launch app \"{app}\"",
+      "openAppDetails": "Opens application window",
+      "appearance": "Change Appearance",
+      "appearanceText": "Change theme or wallpaper",
+      "flashcards": "Create Flashcards",
+      "flashcardsText": "Add {count} cards to deck \"{deck}\"",
+      "flashcardsDetails": "Creates study flashcard deck in Flashcards",
+      "createNoteText": "Create note \"{title}\"",
+      "length": "Content length: {count} characters",
+      "tags": "Tags: {tags}",
+      "priority": {
+        "normal": "Priority: normal",
+        "low": "Priority: low",
+        "medium": "Priority: medium",
+        "high": "Priority: high"
+      },
+      "due": "Due: {date}",
+      "today": "today",
+      "at": "At {time}",
+      "allDay": "All day",
+      "theme": "Theme: {theme}",
+      "wallpaper": "Wallpaper: {wallpaper}"
+    },
+    "test": {
+      "offline": "Browser is offline. Connect to the internet or local network.",
+      "found": "Found {count} model(s). Latency: {ms}ms.",
+      "noDefault": "Warning: Default model \"{model}\" not found in server list.",
+      "ok": "Connection successful ({ms}ms)",
+      "unauthorized": "Unauthorized (HTTP 401/403). Check your API key.",
+      "notFound": "Endpoint not found (HTTP 404). Check the Base URL.",
+      "mixed": "Mixed-Content Blocked: Browsers prevent HTTPS sites from calling HTTP servers on other machines.",
+      "mixedHelp": "Use HTTPS or localhost, or install Nexus locally to connect to remote HTTP endpoints.",
+      "cors": "Connection failed or blocked by CORS.",
+      "corsHelp": "Ensure Ollama is running and allows browser requests. Set OLLAMA_ORIGINS=\"*\" before starting: `OLLAMA_ORIGINS=\"*\" ollama serve`.",
+      "unreachable": "Could not connect to server.",
+      "failed": "Connection failed",
+      "unreachableHelp": "Ensure the server at {url} is running and reachable, and that CORS allows requests from {origin}."
+    },
+    "noProfile": "No provider profile specified.",
+    "noProvider": "No active AI provider configured. Please configure an AI server in Settings.",
+    "noModel": "No model selected. Please select a model in chat or set a default model in Settings.",
+    "noEmbeddings": "Active AI provider does not support embeddings. Please configure Ollama or an OpenAI-compatible endpoint with an embedding model.",
+    "noFolder": "Folder \"{path}\" does not exist in VFS."
   },
   "storage": {
     "localstorageTitle": "Storage is limited",
@@ -366,6 +430,8 @@
     "rename": "Rename",
     "renameFailed": "Couldn't rename",
     "pasteFailed": "Couldn't paste",
+    "importFailed": "Couldn't add some files",
+    "trashFailed": "Couldn't move to the trash",
     "trash": "Move to trash",
     "newFolder": "New folder",
     "newFolderName": "New folder",
@@ -410,6 +476,7 @@
     "switchProfile": "Switch profile",
     "createProfile": "Create profile",
     "name": "Name",
+    "nameEmpty": "Enter a name",
     "optionalPin": "PIN (optional, 4–12 digits)",
     "create": "Create",
     "lockCommand": "Lock the screen",
@@ -456,7 +523,10 @@
     },
     "note": {
       "label": "Quick note",
-      "placeholder": "Write something… it's saved as a file."
+      "placeholder": "Write something… it's saved as a file.",
+      "unreadable": "This file is not a text file. Choose another one in the widget settings.",
+      "conflictCopy": "The note was also changed elsewhere. That version is now in “{name}”.",
+      "saveFailed": "The note could not be saved."
     },
     "pomodoro": {
       "work": "Focus",
@@ -512,6 +582,7 @@
     "notification": "Notification: {title}. {body}"
   },
   "tour": {
+    "ctrl": "Ctrl",
     "title": "First-run tour",
     "command": "Start interactive tour",
     "badge": "Step {step} of {total}",
@@ -527,17 +598,17 @@
       },
       "snap": {
         "title": "Snap & tile windows",
-        "body": "Drag windows to any screen edge, hover the Maximize button for layouts, or use Ctrl+Arrow shortcuts.",
+        "body": "Drag windows to any screen edge, hover the Maximize button for layouts, or use {mod}+Arrow shortcuts.",
         "action": "Snap active window"
       },
       "palette": {
         "title": "Command Palette",
-        "body": "Press Ctrl+K anywhere to search apps, commands, files (/), settings (@), calculations (=), and help (?).",
+        "body": "Press {mod}+K anywhere to search apps, commands, files (/), settings (@), calculations (=), and help (?).",
         "action": "Open Palette"
       },
       "workspaces": {
         "title": "Virtual workspaces",
-        "body": "Organize tasks across multiple desktops using the workspace dots or the Overview (Ctrl+Shift+Space).",
+        "body": "Organize tasks across multiple desktops using the workspace dots or the Overview ({mod}+Shift+Space).",
         "action": "Open Overview"
       },
       "backup": {
@@ -556,7 +627,7 @@
     "tryAction": "Try it",
     "palette": {
       "title": "Tip: Quick launcher & math",
-      "body": "Press Ctrl+K and type “= 42 * 12” or “/roadmap” to calculate or jump straight to a file."
+      "body": "Press {mod}+K and type “= 42 * 12” or “/roadmap” to calculate or jump straight to a file."
     },
     "snap": {
       "title": "Tip: Window tiling",

@@ -1,9 +1,12 @@
 // @ts-check
 import { fileTimestamp } from '../../ui/dates.js';
+import { emptyState } from '../../ui/components.js';
 import { h, icon } from '../../ui/dom.js';
+import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
-import { findDuration } from '../../ui/media.js';
+import { findDuration, recordedEnding } from '../../ui/media.js';
 import { baseName } from '../../ui/paths.js';
+import { audioBufferToWav } from '../../ui/wav.js';
 import './styles.css';
 
 function formatRecorderTime(sec) {
@@ -13,6 +16,9 @@ function formatRecorderTime(sec) {
   const ms = Math.floor((sec % 1) * 10);
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}.${ms}`;
 }
+
+/** A reload loses at most this much of a running recording. */
+const PART_MS = 2000;
 
 /** Starts or stops the recording in the newest window. @type {(() => unknown) | null} */
 let toggleActive = null;
@@ -49,22 +55,28 @@ export async function mount(container, ctx) {
   let mediaStream = null;
   /** @type {MediaRecorder | null} */
   let mediaRecorder = null;
-  /** @type {Blob[]} */
-  let audioChunks = [];
+  const drafts = createDrafts(ctx);
+  /** Records the same stream in parts, which are stored until the whole file is saved. @type {MediaRecorder | null} */
+  let partRecorder = null;
+  /** The running recording: its key in the drafts, when it started, its length, how many parts it has, and if the whole file is stored. */
+  let running = { recording: '', started: 0, seconds: 0, parts: 0, saved: false };
+  /** Resolves when the last recording is stored. */
+  let finished = Promise.resolve();
+  /** One save after the other: two at once would take the same free name. @type {Promise<unknown>} */
+  let saving = Promise.resolve();
   /** @type {AudioContext | null} */
   let audioCtx = null;
   /** @type {AnalyserNode | null} */
   let analyser = null;
 
-  let elapsedSec = 0;
   /** @type {ReturnType<typeof setInterval> | null} */
   let timerInterval = null;
   let animFrameId = 0;
 
-  /** @type {Array<{ time: number, label: string }>} */
+  /** The marked seconds of the running recording. @type {number[]} */
   let bookmarks = [];
 
-  /** @type {Array<{ id: string, name: string, path: string, blob: Blob, duration: number, date: number, tags: string[] }>} */
+  /** @type {Array<{ id: string, name: string, path: string, blob: Blob, duration: number, date: number, bookmarks: number[] }>} */
   let recordings = [];
   let selectedRecordingIndex = -1;
 
@@ -72,10 +84,6 @@ export async function mount(container, ctx) {
   const player = typeof Audio !== 'undefined' ? new Audio() : null;
   if (player) findDuration(player);
   let playbackSpeed = 1.0;
-
-  // Trimming state
-  let trimStart = 0;
-  let trimEnd = 0;
 
   const root = h('div', { class: 'nx-recorder' });
 
@@ -88,24 +96,24 @@ export async function mount(container, ctx) {
 
   const btnRecord = h(
     'button',
-    { class: 'nx-recorder-record', type: 'button', title: 'Record' },
+    { class: 'nx-recorder-record', type: 'button', title: ctx.i18n.t('recorder.record') },
     icon('mic', { size: 28 }),
   );
   const btnPause = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: 'Pause', style: 'display: none;' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('recorder.pause'), style: 'display: none;' },
     icon('pause', { size: 22 }),
   );
   const btnStop = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: 'Stop', style: 'display: none;' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('recorder.stop'), style: 'display: none;' },
     icon('stop', { size: 22 }),
   );
   const btnBookmark = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', title: 'Add Bookmark', style: 'display: none;' },
+    { class: 'nx-btn is-ghost', type: 'button', title: ctx.i18n.t('recorder.addBookmark'), style: 'display: none;' },
     icon('bookmark', { size: 20 }),
-    h('span', { text: 'Bookmark' }),
+    h('span', { text: ctx.i18n.t('recorder.bookmark') }),
   );
 
   controlsRow.append(btnPause, btnRecord, btnStop, btnBookmark);
@@ -114,7 +122,7 @@ export async function mount(container, ctx) {
   const playbackPanel = h('div', { class: 'nx-recorder-trim-panel', style: 'display: none;' });
   const playbackProgress = h('input', { class: 'nx-slider', type: 'range', min: '0', max: '100', value: '0' });
   const playbackTime = h('span', {
-    style: 'font-size: 12px; color: var(--nx-text-muted); text-align: center;',
+    style: 'font-size: 12px; color: var(--text-3); text-align: center;',
     text: '00:00 / 00:00',
   });
 
@@ -136,8 +144,8 @@ export async function mount(container, ctx) {
     h('option', { value: '2.0', text: '2.0x' }),
   );
 
-  const btnTrim = h('button', { class: 'nx-btn is-ghost', type: 'button', text: 'Trim Selection' });
-  const btnDownload = h('button', { class: 'nx-btn is-ghost', type: 'button', text: 'Download WAV' });
+  const btnTrim = h('button', { class: 'nx-btn is-ghost', type: 'button', text: ctx.i18n.t('recorder.trim') });
+  const btnDownload = h('button', { class: 'nx-btn is-ghost', type: 'button', text: ctx.i18n.t('recorder.download') });
 
   const playbackControls = h(
     'div',
@@ -147,7 +155,9 @@ export async function mount(container, ctx) {
     btnDownload,
   );
 
-  playbackPanel.append(playbackProgress, playbackTime, playbackControls);
+  const bookmarkRow = h('div', { style: 'display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;' });
+
+  playbackPanel.append(playbackProgress, playbackTime, bookmarkRow, playbackControls);
   main.append(timerLabel, canvas, controlsRow, playbackPanel);
 
   // Sidebar Recordings List
@@ -210,6 +220,16 @@ export async function mount(container, ctx) {
     animFrameId = requestAnimationFrame(drawLiveWaveform);
   }
 
+  /** Counts from the current time on. A hidden tab slows timers down, so the clock gives the time. */
+  function runTimer() {
+    const startedAt = performance.now() - running.seconds * 1000;
+    // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
+    timerInterval = setInterval(() => {
+      running.seconds = (performance.now() - startedAt) / 1000;
+      timerLabel.textContent = formatRecorderTime(running.seconds);
+    }, 100);
+  }
+
   // Recording controls
   /** True while the microphone prompt is open, so a second click does not ask again. */
   let starting = false;
@@ -224,6 +244,7 @@ export async function mount(container, ctx) {
         return;
       }
       mediaStream = stream;
+      player?.pause();
       audioCtx = new (window.AudioContext || /** @type {any} */ (window).webkitAudioContext)();
       const source = audioCtx.createMediaStreamSource(mediaStream);
       analyser = audioCtx.createAnalyser();
@@ -231,22 +252,42 @@ export async function mount(container, ctx) {
       source.connect(analyser);
 
       mediaRecorder = new MediaRecorder(mediaStream);
-      audioChunks = [];
-      bookmarks = [];
+      // The data can arrive after the next recording has started: each one keeps its own.
+      /** @type {Blob[]} */
+      const audioChunks = [];
+      /** @type {number[]} */
+      const marks = (bookmarks = []);
 
       mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) audioChunks.push(e.data);
       };
 
-      mediaRecorder.onstop = async () => {
-        const mimeType = mediaRecorder?.mimeType || 'audio/webm';
-        const audioBlob = new Blob(audioChunks, { type: mimeType });
-        await saveRecording(audioBlob);
-      };
+      const current = (running = {
+        recording: crypto.randomUUID(),
+        started: Date.now(),
+        seconds: 0,
+        parts: 0,
+        saved: false,
+      });
+      finished = new Promise((resolve) => {
+        /** @type {MediaRecorder} */ (mediaRecorder).onstop = async () => {
+          const type = audioChunks[0]?.type || 'audio/webm';
+          const audioBlob = new Blob(audioChunks, { type });
+          const path = `${recordingsDir}/Recording_${fileTimestamp()}${recordedEnding(type)}`;
+          const save = () => saveRecording(audioBlob, path, current.seconds, marks);
+          const saved = saving.then(save, save);
+          saving = saved;
+          current.saved = await saved;
+          // If it could not be saved, the next start tries again with the parts.
+          if (current.saved) await dropParts(current.recording, current.parts);
+          resolve();
+        };
+      });
 
-      mediaRecorder.start(250);
+      // Without parts: only then the browser writes the length into the file.
+      mediaRecorder.start();
+      keepParts(mediaStream, current);
       state = 'recording';
-      elapsedSec = 0;
       timerLabel.classList.add('is-recording');
 
       btnRecord.classList.add('is-active');
@@ -256,11 +297,7 @@ export async function mount(container, ctx) {
       btnBookmark.style.display = 'inline-flex';
       playbackPanel.style.display = 'none';
 
-      // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
-      timerInterval = setInterval(() => {
-        elapsedSec += 0.1;
-        timerLabel.textContent = formatRecorderTime(elapsedSec);
-      }, 100);
+      runTimer();
     } catch (err) {
       // The recorder may fail after the microphone stream arrived: release it, or the mic stays on.
       mediaStream?.getTracks().forEach((track) => track.stop());
@@ -269,33 +306,84 @@ export async function mount(container, ctx) {
       audioCtx = null;
       mediaRecorder = null;
       console.warn('Microphone permission error:', err);
-      ctx.notifications.show({ title: 'Microphone Error', body: 'Could not access microphone.' });
+      ctx.notifications.show({ title: ctx.i18n.t('messages.micError'), body: ctx.i18n.t('messages.noMic') });
     } finally {
       starting = false;
+    }
+  }
+
+  /** @param {MediaStream} stream @param {typeof running} current */
+  function keepParts(stream, current) {
+    try {
+      const recorder = (partRecorder = new MediaRecorder(stream));
+      recorder.ondataavailable = async ({ data }) => {
+        if (!data.size) return;
+        const n = current.parts++;
+        const bytes = new Uint8Array(await data.arrayBuffer());
+        if (current.saved) return; // it was still being read while the file was saved
+        drafts.set(`${current.recording}:${n}`, () => ({ ...current, n, bytes, type: data.type }));
+      };
+      recorder.start(PART_MS);
+    } catch (error) {
+      partRecorder = null;
+      ctx.log.warn('This recording cannot be kept over a reload', error);
+    }
+  }
+
+  /** The first part goes first: without it the others are not a recording. */
+  async function dropParts(/** @type {string} */ recording, /** @type {number} */ count) {
+    for (let n = 0; n < count; n++) await drafts.drop(`${recording}:${n}`);
+    await drafts.drop(`${recording}:marks`);
+  }
+
+  /** Saves the recordings that a reload or a closed browser tab interrupted. */
+  async function recover() {
+    /** @type {Map<string, any[]>} */
+    const recordings = new Map();
+    for (const part of (await drafts.list()).left) {
+      recordings.set(part.recording, [...(recordings.get(part.recording) ?? []), part]);
+    }
+    for (const [recording, all] of recordings) {
+      const marks = all.find((part) => part.marks)?.marks ?? [];
+      const parts = all.filter((part) => part.bytes).sort((a, b) => a.n - b.n);
+      let saved = true;
+      if (parts[0]?.n === 0) {
+        const type = parts[0].type || 'audio/webm';
+        const blob = new Blob(
+          parts.map((part) => part.bytes),
+          { type },
+        );
+        const path = `${recordingsDir}/Recording_${fileTimestamp(new Date(parts[0].started))}${recordedEnding(type)}`;
+        saved = await saveRecording(blob, path, 0, marks, ctx.i18n.t('messages.recovered'));
+      }
+      if (saved) await dropParts(recording, (parts.at(-1)?.n ?? -1) + 1);
     }
   }
 
   function pauseRecording() {
     if (state === 'recording' && mediaRecorder) {
       mediaRecorder.pause();
+      partRecorder?.pause();
       state = 'paused';
       btnPause.replaceChildren(icon('play', { size: 22 }));
       if (timerInterval) clearInterval(timerInterval);
     } else if (state === 'paused' && mediaRecorder) {
       mediaRecorder.resume();
+      partRecorder?.resume();
       state = 'recording';
       btnPause.replaceChildren(icon('pause', { size: 22 }));
-      // eslint-disable-next-line no-restricted-syntax -- stopRecording() clears it; unmount calls stopRecording()
-      timerInterval = setInterval(() => {
-        elapsedSec += 0.1;
-        timerLabel.textContent = formatRecorderTime(elapsedSec);
-      }, 100);
+      runTimer();
     }
   }
 
   function stopRecording() {
     if (mediaRecorder && state !== 'idle') {
       mediaRecorder.stop();
+      if (partRecorder) {
+        partRecorder.ondataavailable = null; // the whole file has the rest
+        if (partRecorder.state !== 'inactive') partRecorder.stop();
+        partRecorder = null;
+      }
       if (mediaStream) {
         mediaStream.getTracks().forEach((track) => track.stop());
       }
@@ -317,17 +405,27 @@ export async function mount(container, ctx) {
   btnStop.onclick = () => stopRecording();
 
   btnBookmark.onclick = () => {
-    bookmarks.push({ time: elapsedSec, label: `Bookmark @ ${formatRecorderTime(elapsedSec)}` });
-    ctx.notifications.show({ title: 'Bookmark Added', body: `Marker at ${formatRecorderTime(elapsedSec)}` });
+    bookmarks.push(running.seconds);
+    const [{ recording }, marks] = [running, bookmarks];
+    drafts.set(`${recording}:marks`, () => ({ recording, marks }));
+    ctx.notifications.show({
+      title: ctx.i18n.t('messages.bookmark'),
+      body: ctx.i18n.t('messages.bookmarkAt', { time: formatRecorderTime(running.seconds) }),
+    });
   };
 
   // Save recording to VFS /Music/Recordings
-  async function saveRecording(blob) {
-    const path = await ctx.fs.uniquePath(`${recordingsDir}/Recording_${fileTimestamp()}.webm`);
+  /**
+   * The bookmarks are stored with the file, so they stay when it gets another name.
+   * @param {Blob} blob @param {string} wantedPath @param {number} duration @param {number[]} marks
+   * @param {string} [message] @returns {Promise<boolean>} true if it is stored
+   */
+  async function saveRecording(blob, wantedPath, duration, marks, message = ctx.i18n.t('messages.saved')) {
+    const path = await ctx.fs.uniquePath(wantedPath);
     const filename = baseName(path);
     let saved = true;
     try {
-      await ctx.fs.writeFile(path, blob, { createParents: true });
+      await ctx.fs.writeFile(path, blob, { createParents: true, meta: { bookmarks: marks } });
     } catch (error) {
       // The recording stays in the list, so it can still be downloaded.
       ctx.log.warn('Could not save the recording', error);
@@ -339,25 +437,30 @@ export async function mount(container, ctx) {
       name: filename,
       path,
       blob,
-      duration: elapsedSec,
+      duration,
       date: Date.now(),
-      tags: [],
+      bookmarks: marks,
     });
+    // The new recording is first in the list: the selected one moves down.
+    if (selectedRecordingIndex >= 0) selectedRecordingIndex++;
 
     renderRecordingsList();
     ctx.notifications.show(
       saved
-        ? { title: 'Recording Saved', body: `Saved to ${path}` }
+        ? { title: message, body: ctx.i18n.t('messages.savedTo', { path }) }
         : { title: ctx.i18n.t('dialog.saveFailed', { name: filename }) },
     );
+    return saved;
   }
 
   // Scan existing recordings in /Music/Recordings
   async function scanVfsRecordings() {
     try {
       const entries = await ctx.fs.list(recordingsDir);
+      /** Older recordings have their bookmarks here, by path. @type {Record<string, number[]>} */
+      const marks = (await ctx.storage.kv.get('bookmarks')) ?? {};
       for (const entry of entries) {
-        if (entry.type === 'file' && /\.(webm|wav|ogg|mp3)$/i.test(entry.name)) {
+        if (entry.type === 'file' && /\.(webm|wav|ogg|m4a|mp3)$/i.test(entry.name)) {
           const path = entry.path;
           if (!recordings.some((r) => r.path === path)) {
             const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
@@ -368,26 +471,21 @@ export async function mount(container, ctx) {
               blob,
               duration: 0,
               date: entry.modified,
-              tags: [],
+              bookmarks: entry.meta?.bookmarks ?? marks[path] ?? [],
             });
           }
         }
       }
       recordings.sort((a, b) => b.date - a.date);
-      renderRecordingsList();
     } catch {
-      /* /Music/Recordings empty */
+      /* /Music/Recordings comes with the first recording */
     }
+    renderRecordingsList();
   }
 
   function renderRecordingsList() {
     if (recordings.length === 0) {
-      listEl.replaceChildren(
-        h('div', {
-          style: 'padding: 20px; text-align: center; color: var(--nx-text-muted); font-size: 12px;',
-          text: 'No recordings yet',
-        }),
-      );
+      listEl.replaceChildren(emptyState({ icon: 'mic', title: ctx.i18n.t('recorder.empty') }));
       return;
     }
 
@@ -427,8 +525,16 @@ export async function mount(container, ctx) {
     player.playbackRate = playbackSpeed;
 
     playbackPanel.style.display = 'flex';
-    trimStart = 0;
-    trimEnd = rec.duration || 10;
+    bookmarkRow.replaceChildren(
+      ...rec.bookmarks.map((time) =>
+        h(
+          'button',
+          { class: 'nx-btn is-ghost', type: 'button', onclick: () => (player.currentTime = time) },
+          icon('bookmark', { size: 14 }),
+          formatRecorderTime(time),
+        ),
+      ),
+    );
 
     player.play().catch(() => {});
   }
@@ -450,33 +556,69 @@ export async function mount(container, ctx) {
     player.currentTime = pct * player.duration;
   };
 
-  btnDownload.onclick = () => {
+  /** The sound of a recording, or null (after a message) if the file is damaged. */
+  async function decode(rec) {
+    try {
+      return await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await rec.blob.arrayBuffer());
+    } catch (error) {
+      ctx.log.warn('Could not read the recording', error);
+      void ctx.dialog.alert(ctx.i18n.t('dialog.openFailed', { name: rec.name }));
+      return null;
+    }
+  }
+
+  const withoutExtension = (name) => name.replace(/\.[^.]+$/, '');
+
+  btnDownload.onclick = async () => {
     if (selectedRecordingIndex < 0) return;
     const rec = recordings[selectedRecordingIndex];
+    const audio = await decode(rec);
+    if (!audio) return;
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(rec.blob);
-    a.download = rec.name;
+    a.href = URL.createObjectURL(audioBufferToWav(audio));
+    a.download = `${withoutExtension(rec.name)}.wav`;
     a.click();
     // The download has started with the click; the URL is not needed after it.
     setTimeout(() => URL.revokeObjectURL(a.href), 0);
   };
 
+  // Trim keeps the recording and saves the part as a new one.
   btnTrim.onclick = async () => {
-    if (selectedRecordingIndex < 0 || !player) return;
+    if (selectedRecordingIndex < 0) return;
     const rec = recordings[selectedRecordingIndex];
-    const dur = player.duration || rec.duration;
-    const startStr = await ctx.dialog.prompt('Trim start time (seconds):', '0');
+    const audio = await decode(rec);
+    if (!audio) return;
+    const dur = audio.duration;
+    const startStr = await ctx.dialog.prompt(ctx.i18n.t('recorder.trimStart'), '0');
     if (startStr === null) return;
-    const endStr = await ctx.dialog.prompt(`Trim end time (seconds, max ${dur.toFixed(1)}):`, String(dur.toFixed(1)));
+    const endStr = await ctx.dialog.prompt(
+      ctx.i18n.t('recorder.trimEnd', { max: dur.toFixed(1) }),
+      String(dur.toFixed(1)),
+    );
     if (endStr === null) return;
 
-    trimStart = Math.max(0, parseFloat(startStr));
-    trimEnd = Math.min(dur, parseFloat(endStr));
-
-    ctx.notifications.show({
-      title: 'Trim Configured',
-      body: `Trim window set from ${trimStart}s to ${trimEnd}s`,
+    const [start, end] = [startStr, endStr].map((text) =>
+      Math.round(Math.min(dur, Math.max(0, parseFloat(text.replace(',', '.')))) * audio.sampleRate),
+    );
+    if (!(end > start)) {
+      void ctx.dialog.alert(ctx.i18n.t('dialog.trimInvalid'));
+      return;
+    }
+    const part = new AudioBuffer({
+      numberOfChannels: audio.numberOfChannels,
+      length: end - start,
+      sampleRate: audio.sampleRate,
     });
+    for (let c = 0; c < audio.numberOfChannels; c++) {
+      part.copyToChannel(audio.getChannelData(c).subarray(start, end), c);
+    }
+    const from = start / audio.sampleRate;
+    await saveRecording(
+      audioBufferToWav(part),
+      `${recordingsDir}/${withoutExtension(rec.name)}_trim.wav`,
+      part.duration,
+      rec.bookmarks.filter((time) => time >= from && time <= from + part.duration).map((time) => time - from),
+    );
   };
 
   setTimeout(() => {
@@ -485,7 +627,10 @@ export async function mount(container, ctx) {
     drawLiveWaveform();
   }, 50);
 
-  scanVfsRecordings();
+  void scanVfsRecordings()
+    // Two browser tabs that start together must not both save it.
+    .then(() => navigator.locks?.request('nexus.recorder-recovery', recover))
+    .catch((error) => ctx.log.warn('Could not recover a recording', error));
 
   container.append(root);
   toggleActive = toggle;
@@ -494,6 +639,7 @@ export async function mount(container, ctx) {
     unmount() {
       if (toggleActive === toggle) toggleActive = null;
       stopRecording();
+      void finished.then(() => drafts.close()); // until then nobody else may take the parts
       if (player) player.pause();
       if (playerUrl) URL.revokeObjectURL(playerUrl);
       if (animFrameId) cancelAnimationFrame(animFrameId);

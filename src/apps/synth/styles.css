@@ -80,7 +80,7 @@
   background: var(--surface-sunken);
   border-top: 1px solid color-mix(in srgb, var(--text-1) 10%, transparent);
   display: flex;
-  justify-content: center;
+  justify-content: safe center;
   padding: 10px 20px;
   position: relative;
   overflow-x: auto;
@@ -95,8 +95,8 @@
 .nx-synth-key-white {
   width: 38px;
   height: 100%;
-  background: var(--surface-1);
-  color: var(--bg);
+  background: white;
+  color: black;
   border: 1px solid var(--border-strong);
   border-radius: 0 0 5px 5px;
   display: flex;
@@ -119,8 +119,8 @@
 .nx-synth-key-black {
   width: 24px;
   height: 60%;
-  background: var(--surface-sunken);
-  color: var(--text-1);
+  background: black;
+  color: white;
   border-radius: 0 0 4px 4px;
   position: absolute;
   top: 0;
@@ -139,4 +139,11 @@
   background: var(--info);
 
   color: var(--bg);
+}
+
+/* The controls keep their room between the tools and the keys: the app scrolls. */
+@media (max-width: 600px) {
+  .nx-synth {
+    --sheet-min-height: 680px;
+  }
 }

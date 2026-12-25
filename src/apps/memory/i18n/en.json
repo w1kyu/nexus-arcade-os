@@ -28,5 +28,8 @@
   "result": {
     "title": "VICTORY!",
     "moves": "{moves} moves in {time}s"
+  },
+  "terminal": {
+    "launching": "Launching Memory Master..."
   }
 }

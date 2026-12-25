@@ -1,5 +1,7 @@
 /* Calculator App Styles */
 .nx-calculator {
+  /* In a wide window the keys stay near each other, with the display above them. */
+  --calc-width: 720px;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -25,7 +27,7 @@
 }
 
 .nx-calc-display-wrap {
-  padding: 16px 20px;
+  padding: 16px max(20px, (100% - var(--calc-width)) / 2 + 14px);
   background: var(--bg);
   display: flex;
   flex-direction: column;
@@ -61,6 +63,10 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
+  width: 100%;
+  max-width: var(--calc-width);
+  max-height: 520px;
+  margin-inline: auto;
   padding: 14px;
 }
 

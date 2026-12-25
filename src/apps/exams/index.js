@@ -1,14 +1,22 @@
 // @ts-check
 // Nexus Exam Planner: countdown cards, topic checklists, readiness scores,
 // and automated study plan generation distributed into Tasks.
-import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, replace } from '../../ui/dom.js';
+import { formatLocalDate, showDay } from '../../ui/dates.js';
+import { button, h, released, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
-import { computeDaysRemaining, computeReadinessScore, generateStudyPlan } from './model.js';
+import { createRecordForms, updateRecord } from '../../ui/record-form.js';
+import { computeDaysRemaining, computeReadinessScore, generateStudyPlan, mergeTopics, sameTopic } from './model.js';
 import './styles.css';
 
 /** @typedef {import('./model.js').ExamItem} ExamItem */
 /** @typedef {import('./model.js').ExamTopic} ExamTopic */
+
+const STATUS_KEYS = {
+  ready: 'statusReady',
+  on_track: 'statusOnTrack',
+  needs_work: 'statusNeedsWork',
+  critical: 'statusCritical',
+};
 
 /**
  * Terminal command handler: `exams [list | countdown | plan <id>]`.
@@ -16,6 +24,7 @@ import './styles.css';
  */
 export const terminal = {
   async exams(ctx, io) {
+    const { t } = ctx.i18n;
     const examsCol = /** @type {import('../../kernel/types').Collection<ExamItem>} */ (ctx.storage.collection('exams'));
     const exams = await examsCol.all();
     const sub = io.args[0] ?? 'countdown';
@@ -23,14 +32,20 @@ export const terminal = {
     if (sub === 'countdown' || sub === 'list') {
       exams.sort((a, b) => a.date.localeCompare(b.date));
       const upcoming = exams.filter((ex) => computeDaysRemaining(ex.date) >= 0).length;
-      io.out(`--- Exam Countdown (${upcoming} upcoming) ---\n`);
+      io.out(`${ctx.i18n.t('cli.title', { count: upcoming })}\n`);
       for (const ex of exams) {
         const days = computeDaysRemaining(ex.date);
         const { score, status } = computeReadinessScore(ex);
-        const daysText = days === 0 ? 'TODAY!' : days > 0 ? `in ${days} day(s)` : `${Math.abs(days)} days ago`;
-        io.out(
-          `• ${ex.moduleName} (${ex.type}): ${daysText} @ ${ex.time} in ${ex.room || 'TBD'} [Readiness: ${score}% - ${status}]\n`,
-        );
+        const line = {
+          name: ex.moduleName,
+          type: t(`type${ex.type[0].toUpperCase()}${ex.type.slice(1)}`),
+          when: days === 0 ? t('cli.today') : t(days > 0 ? 'cli.inDays' : 'cli.daysAgo', { count: Math.abs(days) }),
+          time: ex.time,
+          room: ex.room || t('cli.noRoom'),
+          score,
+          status: t(STATUS_KEYS[status]),
+        };
+        io.out(`${t('cli.line', line)}\n`);
       }
       return 0;
     }
@@ -41,13 +56,13 @@ export const terminal = {
         (e) => e.id.startsWith(idPrefix) || e.moduleName.toLowerCase().includes(idPrefix.toLowerCase()),
       );
       if (!target) {
-        io.err(`No exam matching "${idPrefix}"\n`);
+        io.err(`${ctx.i18n.t('cli.notFound', { query: idPrefix })}\n`);
         return 1;
       }
       const plan = generateStudyPlan(target);
-      io.out(`--- Study Plan for ${target.moduleName} ---\n`);
+      io.out(`${ctx.i18n.t('cli.plan', { name: target.moduleName })}\n`);
       for (const day of plan) {
-        io.out(`[${day.date}]: ${day.topics.map((t) => t.title).join(', ')}\n`);
+        io.out(`[${showDay(ctx.i18n, day.date)}]: ${day.topics.map((t) => t.title).join(', ')}\n`);
       }
       return 0;
     }
@@ -76,6 +91,8 @@ export const commands = {
 export async function mount(container, ctx, args = {}) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v) => ctx.i18n.t(k, v);
   const examsCol = /** @type {import('../../kernel/types').Collection<ExamItem>} */ (ctx.storage.collection('exams'));
+
+  const forms = createRecordForms(ctx, { exam: { col: examsCol, open: promptEditExam } });
 
   /** @type {ExamItem[]} */
   let exams = [];
@@ -182,14 +199,6 @@ export async function mount(container, ctx, args = {}) {
             : t('daysRemainingPassed');
 
       const { score, status } = computeReadinessScore(ex);
-      const statusKey =
-        status === 'ready'
-          ? 'statusReady'
-          : status === 'on_track'
-            ? 'statusOnTrack'
-            : status === 'needs_work'
-              ? 'statusNeedsWork'
-              : 'statusCritical';
 
       const card = h(
         'div',
@@ -198,7 +207,7 @@ export async function mount(container, ctx, args = {}) {
           'div',
           { class: 'nx-ex-countdown' },
           h('div', { class: 'nx-ex-days' }, daysText),
-          h('span', { class: `nx-grades-badge nx-ex-badge-${status}`, text: `${t(statusKey)} (${score}%)` }),
+          h('span', { class: `nx-grades-badge nx-ex-badge-${status}`, text: `${t(STATUS_KEYS[status])} (${score}%)` }),
         ),
         h(
           'div',
@@ -208,7 +217,11 @@ export async function mount(container, ctx, args = {}) {
             ? h('span', { style: { fontSize: '12px', opacity: '0.7', marginLeft: '6px' }, text: ex.moduleCode })
             : null,
         ),
-        h('div', { style: { fontSize: '12px', opacity: '0.8' } }, `📅 ${ex.date} @ ${ex.time} · 📍 ${ex.room || '–'}`),
+        h(
+          'div',
+          { style: { fontSize: '12px', opacity: '0.8' } },
+          `📅 ${showDay(ctx.i18n, ex.date)} @ ${ex.time} · 📍 ${ex.room || '–'}`,
+        ),
       );
 
       // Topics Checklist
@@ -217,9 +230,11 @@ export async function mount(container, ctx, args = {}) {
         const check = h('input', { type: 'checkbox', 'aria-label': topic.title });
         check.checked = topic.done;
         check.addEventListener('change', async () => {
-          topic.done = check.checked;
-          ex.updatedAt = Date.now();
-          await examsCol.put(ex);
+          const stored = await updateRecord(ctx, examsCol, ex.id, ({ topics }) => ({
+            topics: topics.map((x) => (sameTopic(topic)(x) ? { ...x, done: check.checked } : x)),
+            updatedAt: Date.now(),
+          }));
+          if (stored) exams = exams.map((e) => (e.id === ex.id ? stored : e));
           render();
         });
 
@@ -273,7 +288,11 @@ export async function mount(container, ctx, args = {}) {
     root.append(toolbar, grid);
   }
 
-  async function promptEditExam(/** @type {ExamItem | undefined} */ existing) {
+  /**
+   * @param {ExamItem} [existing]
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
+   */
+  async function promptEditExam(existing, draft) {
     const nameInput = h('input', {
       class: 'nx-input',
       type: 'text',
@@ -320,6 +339,19 @@ export async function mount(container, ctx, args = {}) {
       h('label', {}, t('topics'), topicsInput),
     );
 
+    const read = () => ({
+      moduleName: nameInput.value.trim(),
+      moduleCode: codeInput.value.trim(),
+      date: dateInput.value,
+      time: timeInput.value || '09:00',
+      room: roomInput.value.trim(),
+      topics: topicsInput.value
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean),
+      updatedAt: Date.now(),
+    });
+    const edit = forms.track('exam', { form, record: existing, read, draft });
     await openModal({
       title: existing ? t('editExam') : t('newExam'),
       body: form,
@@ -349,37 +381,13 @@ export async function mount(container, ctx, args = {}) {
           value: true,
           variant: 'primary',
           accept: async () => {
-            const name = nameInput.value.trim();
-            if (!name || !dateInput.value) return false;
-
-            const rawTopics = topicsInput.value
-              .split('\n')
-              .map((l) => l.trim())
-              .filter(Boolean);
-            const oldTopics = existing?.topics ?? [];
-            const topics = rawTopics.map((title, i) => {
-              // The same title, or else the topic that was in this line and got a new title.
-              const inLine = oldTopics[i] && !rawTopics.includes(oldTopics[i].title) ? oldTopics[i] : undefined;
-              const old = oldTopics.find((o) => o.title === title) ?? inLine;
-              return { id: old?.id || crypto.randomUUID(), title, done: old?.done || false };
-            });
-
-            /** @type {ExamItem} */
-            const item = {
-              id: crypto.randomUUID(),
-              type: 'written',
-              createdAt: Date.now(),
-              ...existing,
-              moduleName: name,
-              moduleCode: codeInput.value.trim(),
-              date: dateInput.value,
-              time: timeInput.value || '09:00',
-              room: roomInput.value.trim(),
-              topics,
-              updatedAt: Date.now(),
-            };
-
-            await examsCol.put(item);
+            if (!nameInput.value.trim() || !dateInput.value) return false;
+            const item = await edit.save({ type: 'written', createdAt: Date.now() }, (changes, current) =>
+              changes.topics
+                ? { ...changes, topics: mergeTopics(changes.topics, existing?.topics, current.topics) }
+                : changes,
+            );
+            if (!item) return false;
             const idx = exams.findIndex((e) => e.id === item.id);
             if (idx === -1) exams.push(item);
             else exams[idx] = item;
@@ -389,16 +397,25 @@ export async function mount(container, ctx, args = {}) {
         },
       ],
     });
+    await edit.done();
   }
 
   await loadData();
   render();
+  // Also changes from another window: the next save must not write an old copy back.
+  examsCol.onChange(async () => {
+    exams = await examsCol.all();
+    await released(root);
+    render();
+  });
 
   /** @param {import('../../kernel/types').Intent} intent */
   function onIntent({ data }) {
     if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'new') void promptEditExam();
   }
-  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
+  // Not again after a reload.
+  if (args.intent && args.restoredState === undefined) onIntent(args.intent);
+  else void forms.restore();
 
-  return { onIntent, saveState: () => ({}) };
+  return { onIntent, saveState: () => ({}), unmount: forms.close };
 }

@@ -1,7 +1,15 @@
 // Settings main flows: search and deep links, theme, language, accessibility, shortcuts, PIN
 // lock, licenses, and backup → change → restore.
 import { expect, test } from '@playwright/test';
-import { collectErrors, modKey, pressMod, startNexus, waitForDesktop } from '../helpers/nexus.js';
+import {
+  collectErrors,
+  modKey,
+  openAppFromPalette,
+  pressMod,
+  startNexus,
+  waitForDesktop,
+  waitForStored,
+} from '../helpers/nexus.js';
 
 /** @typedef {import('@playwright/test').Page} Page */
 
@@ -108,7 +116,7 @@ test.describe('settings', () => {
     );
 
     // The page survives a reload.
-    await page.waitForTimeout(1200);
+    await waitForStored(page, 'kv', /"state":\{"page":"about"/);
     await page.reload();
     await waitForDesktop(page);
     await expect(nav(page, 'about')).toHaveAttribute('aria-current', 'page');
@@ -200,12 +208,13 @@ test.describe('settings', () => {
     await nav(page, 'themeEditor').click();
     await settings(page).getByTestId('theme-generate').click();
     await expect(html).toHaveAttribute('data-theme', 'custom');
+    await waitForStored(page, 'settings', /"key":"customTheme"/);
     await pressMod(page, 'k');
     await page.keyboard.type('Change theme');
     await page.locator('.nx-palette-item, [role="option"]').filter({ hasText: 'Change theme' }).first().click();
     await page.locator('.nx-palette-item, [role="option"]').filter({ hasText: 'Nexus HUD' }).first().click();
     await expect(html).toHaveAttribute('data-theme', before);
-    await page.waitForTimeout(500);
+    await waitForStored(page, 'settings', /^(?!.*"key":"customTheme")/); // a default value has no record
     await page.reload();
     await waitForDesktop(page);
     await expect(html).toHaveAttribute('data-theme', before);
@@ -258,13 +267,39 @@ test.describe('settings', () => {
     await settings(page).getByTestId('backup-file').setInputFiles(file);
     const preview = settings(page).getByTestId('backup-preview');
     await expect(preview).toContainText('encrypted');
+    // A wrong password: the field stays for the next try.
+    await preview.getByLabel('Password (optional)').fill('wrong');
+    await preview.getByRole('button', { name: 'Open' }).click();
+    await expect(preview).toContainText('That password is wrong');
     await preview.getByLabel('Password (optional)').fill('secret');
     await preview.getByRole('button', { name: 'Open' }).click();
     await expect(preview).toContainText('Made with');
-    await preview.getByTestId('backup-restore').click();
-    await page.locator('.nx-modal').getByRole('button', { name: 'Restore', exact: true }).click();
+    await expect(preview).not.toContainText('null');
+
+    // Another tab would write its old data over the restored data.
+    const restore = async () => {
+      await preview.getByTestId('backup-restore').click();
+      await page.locator('.nx-modal').getByRole('button', { name: 'Restore', exact: true }).click();
+    };
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    await waitForDesktop(other);
+    await page.bringToFront(); // WebKit draws a tab in the background so rarely that a click waits too long
+    await restore();
+    await expect(page.locator('.nx-toast', { hasText: 'open in another tab' })).toBeVisible();
+    await other.close();
+    // Unsaved input must not stop the reload: after a restore this page can no longer save anything.
+    const http = await openAppFromPalette(page, 'HTTP Client', 'nexus.httpclient');
+    await http.getByPlaceholder(/^Enter URL/).fill('https://api.example/items');
+    /** @type {string[]} */
+    const dialogs = [];
+    page.on('dialog', (dialog) => (dialogs.push(dialog.type()), dialog.accept()));
+    await openSettings(page);
+    await restore();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'matrix');
     await waitForDesktop(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'matrix');
+    expect(dialogs).toEqual([]);
     expect(errors).toEqual([]);
   });
 });

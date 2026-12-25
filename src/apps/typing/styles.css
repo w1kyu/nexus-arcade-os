@@ -11,6 +11,12 @@
   overflow: auto;
   align-items: center;
   position: relative;
+  container-type: inline-size;
+}
+
+/* The app scrolls instead of squeezing its parts. */
+.nx-typing-app > * {
+  flex: none;
 }
 
 .nx-typing-toolbar {
@@ -188,4 +194,34 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
+}
+
+@container (max-width: 600px) {
+  .nx-typing-modes,
+  .nx-typing-options {
+    flex-wrap: wrap;
+  }
+  .nx-typing-keyboard {
+    width: 100%;
+    padding: 6px;
+  }
+  .nx-typing-keyboard,
+  .nx-typing-kb-row {
+    gap: 3px;
+  }
+  .nx-typing-key {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+  }
+  .nx-typing-key.wide {
+    flex: 1 0 auto; /* as wide as its name */
+    min-width: 0;
+    padding: 0 2px;
+    font-size: var(--text-xs);
+  }
+  .nx-typing-key.space {
+    flex: 0 1 60%;
+    min-width: 0;
+  }
 }

@@ -1,6 +1,6 @@
 // Welcome: first-boot setup (new profiles), then a short tour of the shell with one primary
 // action. Nothing runs at import time.
-import { button, h, icon } from '../../ui/dom.js';
+import { button, h, icon, replaceKeepFocus } from '../../ui/dom.js';
 import { renderSetup } from './setup.js';
 import './styles.css';
 
@@ -10,6 +10,9 @@ const TOUR = [
   ['search', 'search'],
   ['personalize', 'palette'],
 ];
+
+/** Names of the keys on a German keyboard. @type {Record<string, string>} */
+const GERMAN_KEYS = { Ctrl: 'Strg', Space: 'Leertaste' };
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
 export async function mount(container, ctx, args) {
@@ -104,7 +107,11 @@ export async function mount(container, ctx, args) {
         'dl',
         { class: 'nx-welcome-keys' },
         ...keys.flatMap(([key, combo]) => [
-          h('dt', {}, ...combo.map((k) => h('kbd', { class: 'nx-kbd', text: k }))),
+          h(
+            'dt',
+            {},
+            ...combo.map((k) => h('kbd', { class: 'nx-kbd', text: (ctx.i18n.locale === 'de' && GERMAN_KEYS[k]) || k })),
+          ),
           h('dd', { text: t(`keys.${key}`) }),
         ]),
       ),
@@ -118,11 +125,13 @@ export async function mount(container, ctx, args) {
         setup = false;
         void render();
       });
-      container.replaceChildren(form);
+      replaceKeepFocus(container, form); // the language button makes a new form
       ctx.window?.setTitle(`${t('setup.windowTitle')} — ${t('appName')}`);
       return;
     }
+    const focused = container.contains(document.activeElement);
     container.replaceChildren(welcome());
+    if (focused) /** @type {HTMLElement | null} */ (container.querySelector('.is-primary'))?.focus();
     container.scrollTop = 0;
     if (container.parentElement) container.parentElement.scrollTop = 0;
     const n = Number(ctx.app.instanceId.split('#')[1] ?? 1);

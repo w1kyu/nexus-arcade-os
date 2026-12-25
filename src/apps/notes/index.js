@@ -3,10 +3,11 @@
 // KaTeX math, GFM tables/tasklists/footnotes, wiki links + backlinks, image paste/drop,
 // per-note AES-GCM encryption + auto-lock, nested folders, search/filter/sort, and import/export.
 import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, icon, iconButton, replace, replaceLong } from '../../ui/dom.js';
+import { readAnyText } from '../../ui/document.js';
+import { button, escapeHtml, h, icon, iconButton, released, replace, replaceLong } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
-import { renderMarkdown, renderMarkdownInto } from '../../ui/markdown.js';
+import { embedImages, findPicture, picturePaths, renderMarkdown, renderMarkdownInto } from '../../ui/markdown.js';
 import { attachContextMenu, openMenu } from '../../ui/menu.js';
 import { baseName, joinPath, parentOf, resolvePath } from '../../ui/paths.js';
 import { createNoteEditor } from './editor.js';
@@ -264,7 +265,8 @@ export async function mount(container, ctx, args = {}) {
    * @param {number} [modified]
    */
   async function readNoteEntry(path, modified) {
-    const raw = /** @type {string} */ (await fs.readFile(path, { as: 'text' }));
+    let raw = /** @type {string} */ (await fs.readFile(path, { as: 'text' }));
+    if (raw.includes('\uFFFD')) raw = await readAnyText(await fs.readFile(path, { as: 'blob' }));
     const stat = modified ? { modified } : await fs.stat(path);
     const { meta, body: diskBody } = parseFrontMatter(raw, stat?.modified ?? Date.now());
     const rel = path.slice(notesRoot.length + 1);
@@ -278,7 +280,8 @@ export async function mount(container, ctx, args = {}) {
       folder,
       title,
       meta,
-      body: isEncrypted ? (unlocked ? unlocked.body : '') : diskBody,
+      // The editor gives "\n" for each line end; a Windows file would look changed as soon as it is shown.
+      body: isEncrypted ? (unlocked ? unlocked.body : '') : diskBody.replace(/\r\n?/g, '\n'),
       locked: isEncrypted && !unlocked,
       modified: stat?.modified ?? Date.now(),
     };
@@ -398,6 +401,7 @@ export async function mount(container, ctx, args = {}) {
   );
 
   // Create shared CodeMirror note editor instance
+  let shownPath = ''; // the note whose text and undo history the editor holds
   const previewPaneEl = h('div', { class: 'nx-notes-preview-pane nx-markdown' });
   const editorPaneEl = h('div', { class: 'nx-notes-editor-pane' });
   const workspaceEl = h('div', { class: `nx-notes-workspace mode-${state.mode}` }, editorPaneEl, previewPaneEl);
@@ -409,14 +413,8 @@ export async function mount(container, ctx, args = {}) {
       const active = getActiveNote();
       // The same text: the app has just shown another note, nobody typed.
       if (!active || active.locked || active.body === newText) return;
-      active.body = newText;
-      const session = unlockedSessions.get(active.path);
-      if (session) {
-        session.body = newText;
-        touchUnlockedSession(active.path);
-      }
+      changeBody(active, newText);
       schedulePreview();
-      scheduleAutosave(active);
       renderStatus();
     },
     onPasteImages: (files) => void handlePasteOrDropImages(files),
@@ -465,6 +463,26 @@ export async function mount(container, ctx, args = {}) {
     }
   });
 
+  // The paper gets the note and nothing else of the desktop. The events also come for the browser's own print command.
+  const paper = h('div', { class: 'nx-notes-print' });
+  const fillPaper = () => {
+    const active = getActiveNote();
+    if (ctx.window?.isFocused === false || !active || active.locked || !previewPaneEl.firstChild) return;
+    const copy = /** @type {HTMLElement} */ (previewPaneEl.cloneNode(true));
+    copy.className = 'nx-markdown';
+    copy.hidden = false;
+    paper.replaceChildren(copy);
+    document.body.append(paper);
+  };
+  async function printNote() {
+    await renderPreview(true);
+    await Promise.all([...previewPaneEl.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
+    window.print();
+  }
+  window.addEventListener('beforeprint', fillPaper, { signal: ctx.signal });
+  window.addEventListener('afterprint', () => paper.remove(), { signal: ctx.signal });
+  ctx.signal.addEventListener('abort', () => paper.remove());
+
   /** @returns {NoteEntry | null} */
   function getActiveNote() {
     return state.activePath ? (notesMap.get(state.activePath) ?? null) : null;
@@ -472,11 +490,55 @@ export async function mount(container, ctx, args = {}) {
 
   /** Resolves relative image URLs inside the active note's folder to blob: URLs. @param {string} src */
   function resolveNoteImage(src) {
-    if (!src || /^(data|blob|https?):/i.test(src)) return src;
     const active = getActiveNote();
-    const baseDir = active ? parentOf(active.path) : notesRoot;
-    const full = src.startsWith('/') ? src : joinPath(baseDir, src.replace(/^\.\//, ''));
-    return imageBlobUrls.get(full) ?? src;
+    const known = picturePaths(src, active ? parentOf(active.path) : notesRoot, fs.home).find((p) =>
+      imageBlobUrls.has(p),
+    );
+    return known ? imageBlobUrls.get(known) : src;
+  }
+
+  /** Loads a picture of the preview that is not known yet, for example from outside the notes. @param {Element} img @param {string} dir */
+  async function loadPreviewImage(img, dir) {
+    const picture = await findPicture(img.getAttribute('data-blocked-src') ?? '', fs, dir);
+    if (!picture) return;
+    const blob = await fs.readFile(picture.path, { as: 'blob' }).catch(() => null);
+    if (!blob) return;
+    if (!imageBlobUrls.has(picture.path)) imageBlobUrls.set(picture.path, URL.createObjectURL(blob));
+    img.setAttribute('src', imageBlobUrls.get(picture.path));
+    img.removeAttribute('data-blocked-src');
+  }
+
+  /** @param {NoteEntry} note @param {string} text */
+  function changeBody(note, text) {
+    note.body = text;
+    const session = unlockedSessions.get(note.path);
+    if (session) {
+      session.body = text;
+      touchUnlockedSession(note.path);
+    }
+    scheduleAutosave(note);
+  }
+
+  /** Paths of the notes that wait for a slow result. They follow a rename. @type {Set<{ path: string }>} */
+  const waiting = new Set();
+
+  /**
+   * Puts a slow result into the note that is open now, also when another one is open when it arrives.
+   * @param {Promise<string>} result @param {{ replace?: boolean }} [options]  replace: the whole text, not an addition
+   */
+  async function addWhenReady(result, { replace: whole = false } = {}) {
+    const asked = /** @type {NoteEntry} */ (getActiveNote());
+    const { title, body } = asked;
+    const target = { path: asked.path };
+    waiting.add(target);
+    const text = await result.finally(() => waiting.delete(target));
+    if (!text) return;
+    const note = notesMap.get(target.path);
+    if (!note || note.locked || (whole && note.body !== body))
+      ctx.notify({ title: t('resultDropped', { name: title }) });
+    else if (state.activePath !== note.path) changeBody(note, whole ? text : `${note.body}${text}`);
+    else if (whole) cmEditor.setText(text);
+    else cmEditor.insertText(text);
   }
 
   /**
@@ -487,7 +549,7 @@ export async function mount(container, ctx, args = {}) {
     const active = getActiveNote();
     if (!active || active.locked) return;
     const dir = parentOf(active.path);
-    for (const file of files) {
+    const store = async (/** @type {File} */ file) => {
       const ext = (file.name.split('.').pop() || 'png').toLowerCase();
       const base = `image-${Date.now()}.${ext}`;
       const imgPath = await fs.uniquePath(joinPath(dir, base));
@@ -495,8 +557,15 @@ export async function mount(container, ctx, args = {}) {
       const blobUrl = URL.createObjectURL(file);
       imageBlobUrls.set(imgPath, blobUrl);
       const fileName = baseName(imgPath);
-      cmEditor.insertText(`![${fileName}](${fileName})\n`);
-    }
+      return `![${fileName}](${fileName})\n`;
+    };
+    const all = async () => {
+      let links = '';
+      for (const file of files)
+        links += await store(file).catch((error) => (ctx.log.warn('Could not store the image', error), ''));
+      return links;
+    };
+    await addWhenReady(all());
   }
 
   /** Opens a wiki-linked note by title, or creates it if missing. @param {string} targetTitle */
@@ -543,7 +612,9 @@ export async function mount(container, ctx, args = {}) {
 
   /** Saves `note` immediately to VFS. @param {NoteEntry} note @returns {Promise<boolean>} false if it failed */
   function saveNoteNow(note) {
-    const save = writeNote(note);
+    // One after the other: the second save of a note needs the version that the first one made.
+    const save = (note.saving ?? Promise.resolve()).then(() => writeNote(note));
+    note.saving = save.catch(() => {});
     saving = Promise.all([saving, save]);
     return save;
   }
@@ -561,9 +632,27 @@ export async function mount(container, ctx, args = {}) {
         note.meta.encrypted = await ctx.crypto.encrypt(note.body, session.password);
       }
       const serialized = serializeFrontMatter(note.meta, note.body);
-      selfWritingPaths.add(note.path);
-      await fs.writeFile(note.path, serialized, { createParents: true });
-      await fs.setTags(note.path, note.meta.tags).catch(() => {});
+      const tags = note.meta.tags.map((tag) => tag.trim()).filter(Boolean);
+      for (let done = false; !done;) {
+        const { path, modified: ifModified } = note;
+        selfWritingPaths.add(path);
+        try {
+          note.modified = (await fs.writeFile(path, serialized, { createParents: true, tags, ifModified })).modified;
+          done = true;
+        } catch (error) {
+          if (/** @type {any} */ (error).code !== 'ECHANGED') throw error;
+          // Changed here and elsewhere: this window keeps its text, the other version becomes a copy.
+          const other = await fs.stat(path);
+          if (other) {
+            const copy = await fs.uniquePath(path);
+            await fs.copy(path, copy);
+            ctx.notify({ title: t('conflictCopy', { name: baseName(copy).replace(/\.md$/i, '') }) });
+          }
+          note.modified = other?.modified; // undefined: it was deleted, and the new text writes it back
+        } finally {
+          selfWritingPaths.delete(path);
+        }
+      }
       state.saveStatus = unsaved.size ? 'unsaved' : 'saved';
       if (!unsaved.has(note.path)) void drafts.drop(draftId(note));
       ctx.events.emit('notes:saved', { path: note.path, title: note.title });
@@ -573,8 +662,6 @@ export async function mount(container, ctx, args = {}) {
       state.saveStatus = 'failed';
       renderStatus();
       return false;
-    } finally {
-      setTimeout(() => selfWritingPaths.delete(note.path), 150);
     }
     renderStatus();
     renderList();
@@ -620,6 +707,7 @@ export async function mount(container, ctx, args = {}) {
   /** Saves the text that a closed or reloaded browser tab left behind. */
   async function restoreDrafts() {
     for (const { id, path, text, at } of (await drafts.list()).left) {
+      if (!(await drafts.take(id))) continue; // another window saves it
       try {
         const node = await fs.stat(path);
         const newer = node?.modified > at; // changed since: keep both texts
@@ -643,9 +731,11 @@ export async function mount(container, ctx, args = {}) {
     }, 80);
   }
 
-  async function renderPreview() {
+  /** @param {boolean} [force]  also when only the editor shows, for the paper */
+  async function renderPreview(force = false) {
     const active = getActiveNote();
-    if (!active || active.locked || state.mode === 'edit') return;
+    if (!active || active.locked) return;
+    if (state.mode === 'edit' && !force) return previewPaneEl.replaceChildren();
     const titlesLower = new Set([...notesMap.values()].map((n) => n.title.toLowerCase()));
     await renderMarkdownInto(previewPaneEl, active.body, {
       math: true,
@@ -655,6 +745,9 @@ export async function mount(container, ctx, args = {}) {
       resolveImage: resolveNoteImage,
       interactiveTasks: true,
     });
+    if (state.activePath !== active.path) return; // another note is open by now
+    const unknown = [...previewPaneEl.querySelectorAll('img[data-blocked-src]')];
+    await Promise.all(unknown.map((img) => loadPreviewImage(img, parentOf(active.path))));
   }
 
   /** Selects a note by VFS path. @param {string | null} path */
@@ -1247,24 +1340,24 @@ export async function mount(container, ctx, args = {}) {
 
     const fmtToolbar = h(
       'div',
-      { class: 'nx-notes-toolbar', role: 'toolbar', 'aria-label': 'Formatting' },
+      { class: 'nx-notes-toolbar', role: 'toolbar', 'aria-label': ctx.i18n.t('formatting') },
       fmtBtn('bold', 'fmtBold', 'B'),
       fmtBtn('italic', 'fmtItalic', 'I'),
       fmtBtn('h1', 'fmtH1', 'H1'),
       fmtBtn('h2', 'fmtH2', 'H2'),
       fmtBtn('h3', 'fmtH3', 'H3'),
       h('span', { class: 'nx-sep' }),
-      fmtBtn('ul', 'fmtUl', '• List'),
-      fmtBtn('ol', 'fmtOl', '1. List'),
-      fmtBtn('task', 'fmtTask', '☑ Task'),
+      fmtBtn('ul', 'fmtUl', `• ${t('btnList')}`),
+      fmtBtn('ol', 'fmtOl', `1. ${t('btnList')}`),
+      fmtBtn('task', 'fmtTask', `☑ ${t('btnTask')}`),
       h('span', { class: 'nx-sep' }),
       fmtBtn('code', 'fmtCode', '</>'),
       fmtBtn('codeblock', 'fmtCodeBlock', '```'),
       fmtBtn('quote', 'fmtQuote', '❝'),
       fmtBtn('link', 'fmtLink', '🔗'),
       fmtBtn('wikilink', 'fmtWiki', '[[Wiki]]'),
-      fmtBtn('table', 'fmtTable', '⊞ Table'),
-      fmtBtn('math', 'fmtMath', '∑ Math'),
+      fmtBtn('table', 'fmtTable', `⊞ ${t('fmtTable')}`),
+      fmtBtn('math', 'fmtMath', `∑ ${t('btnMath')}`),
       fmtBtn('hr', 'fmtHr', '―'),
       iconButton({
         icon: 'image',
@@ -1276,14 +1369,18 @@ export async function mount(container, ctx, args = {}) {
             h('span', { class: 'nx-sep' }),
             iconButton({
               icon: 'sparkles',
-              label: 'AI Assistant',
+              label: ctx.i18n.t('ai.assistant'),
               onClick: (e) => showAiNotesMenu(/** @type {HTMLElement} */ (e.currentTarget)),
             }),
           ]
         : []),
     );
 
-    cmEditor.setText(active.body);
+    if (shownPath === active.path) cmEditor.setText(active.body);
+    else {
+      shownPath = active.path;
+      cmEditor.openText(active.body);
+    }
     workspaceEl.className = `nx-notes-workspace mode-${state.mode}`;
     editorPaneEl.hidden = state.mode === 'preview';
     previewPaneEl.hidden = state.mode === 'edit';
@@ -1297,50 +1394,48 @@ export async function mount(container, ctx, args = {}) {
     const rect = triggerEl.getBoundingClientRect();
     const menu = h('div', {
       class: 'nx-notes-ai-menu',
-      style: `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; background: var(--bg-surface, #24242e); border: 1px solid var(--border-subtle, rgba(255,255,255,0.15)); border-radius: 6px; padding: 4px; z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 2px;`,
+      style: `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 4px; z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 2px;`,
     });
 
     const items = [
       {
-        label: 'Summarize Note',
+        label: ctx.i18n.t('ai.summarize'),
         run: async () => {
-          ctx.notify({ title: 'AI: Summarizing note...', duration: 2000 });
-          const res = await ctx.ai.complete(`Summarize the following note in 3-5 bullet points:\n\n${cmEditor.text}`);
-          cmEditor.insertText(`\n\n## Summary\n${res}\n`);
+          ctx.notify({ title: ctx.i18n.t('ai.summarizing'), duration: 2000 });
+          const answer = ctx.ai.complete(`Summarize the following note in 3-5 bullet points:\n\n${cmEditor.text}`);
+          await addWhenReady(answer.then((res) => `\n\n## Summary\n${res}\n`));
         },
       },
       {
-        label: 'Continue Writing',
+        label: ctx.i18n.t('ai.continue'),
         run: async () => {
-          ctx.notify({ title: 'AI: Continuing note...', duration: 2000 });
-          const res = await ctx.ai.complete(
+          ctx.notify({ title: ctx.i18n.t('ai.continuing'), duration: 2000 });
+          const answer = ctx.ai.complete(
             `Continue writing the following note smoothly and cohesively:\n\n${cmEditor.text}`,
           );
-          cmEditor.insertText(`\n\n${res}\n`);
+          await addWhenReady(answer.then((res) => `\n\n${res}\n`));
         },
       },
       {
-        label: 'Fix Grammar (EN/DE)',
+        label: ctx.i18n.t('ai.grammar'),
         run: async () => {
-          ctx.notify({ title: 'AI: Checking grammar...', duration: 2000 });
-          const res = await ctx.ai.complete(
+          ctx.notify({ title: ctx.i18n.t('ai.checking'), duration: 2000 });
+          const answer = ctx.ai.complete(
             `Fix any grammar, spelling, or punctuation errors in this text without changing meaning. Output only the corrected text:\n\n${cmEditor.text}`,
           );
-          cmEditor.setText(res);
+          await addWhenReady(answer, { replace: true });
         },
       },
       {
-        label: 'Generate Outline',
+        label: ctx.i18n.t('ai.outline'),
         run: async () => {
-          ctx.notify({ title: 'AI: Generating outline...', duration: 2000 });
-          const res = await ctx.ai.complete(
-            `Generate a structured Markdown outline for this note:\n\n${cmEditor.text}`,
-          );
-          cmEditor.insertText(`\n\n## Outline\n${res}\n`);
+          ctx.notify({ title: ctx.i18n.t('ai.outlining'), duration: 2000 });
+          const answer = ctx.ai.complete(`Generate a structured Markdown outline for this note:\n\n${cmEditor.text}`);
+          await addWhenReady(answer.then((res) => `\n\n## Outline\n${res}\n`));
         },
       },
       {
-        label: 'Ask AI Assistant...',
+        label: ctx.i18n.t('ai.ask'),
         run: () => {
           ctx.commands.execute('shell.launchApp', {
             appId: 'nexus.assistant',
@@ -1515,9 +1610,9 @@ export async function mount(container, ctx, args = {}) {
         }
       }
 
-      const accent = ctx.theme.token('--accent') || '#6ee7b7';
-      const textCol = ctx.theme.token('--text-1') || '#f3f4f6';
-      const lineCol = ctx.theme.token('--border') || '#374151';
+      const accent = ctx.theme.token('accent');
+      const textCol = ctx.theme.token('text-1');
+      const lineCol = ctx.theme.token('border');
 
       g.clearRect(0, 0, w, hPx);
       g.strokeStyle = lineCol;
@@ -1563,20 +1658,22 @@ export async function mount(container, ctx, args = {}) {
         const active = getActiveNote();
         if (!active) return;
         const newTitle = sanitizeTitle(rawNewTitle);
-        if (newTitle === active.title || !(await saveUnsaved())) return;
+        if (newTitle === active.title) return;
+        if (!(await saveUnsaved())) throw new Error('The note could not be saved');
         const oldTitle = active.title;
         const oldPath = active.path;
-        if (active.body.startsWith(`# ${oldTitle}\n`)) {
-          active.body = `# ${newTitle}\n` + active.body.slice(`# ${oldTitle}\n`.length);
-        }
         const newPath = await fs.uniquePath(joinPath(parentOf(active.path), `${newTitle}.md`));
         selfWritingPaths.add(oldPath);
         selfWritingPaths.add(newPath);
         try {
           await fs.move(oldPath, newPath);
+          for (const target of waiting) if (target.path === oldPath) target.path = newPath;
         } finally {
           selfWritingPaths.delete(oldPath);
           selfWritingPaths.delete(newPath);
+        }
+        if (active.body.startsWith(`# ${oldTitle}\n`)) {
+          active.body = `# ${newTitle}\n` + active.body.slice(`# ${oldTitle}\n`.length);
         }
         const session = unlockedSessions.get(oldPath);
         if (session) {
@@ -1589,7 +1686,13 @@ export async function mount(container, ctx, args = {}) {
         await saveNoteNow(renamedEntry);
         selectNote(newPath);
       })
-      .catch(() => {});
+      .catch((error) => {
+        ctx.log.warn('Could not rename the note', error);
+        const active = getActiveNote();
+        ctx.notify({ title: t('renameFailed', { name: sanitizeTitle(rawNewTitle) }) });
+        const input = /** @type {HTMLInputElement | null} */ (mainEl.querySelector('[data-testid=note-title]'));
+        if (input && active?.path === targetPath) input.value = active.title;
+      });
     return renameQueue;
   }
 
@@ -1708,6 +1811,7 @@ export async function mount(container, ctx, args = {}) {
     selfWritingPaths.add(notePath);
     selfWritingPaths.add(destPath);
     await fs.move(notePath, destPath);
+    for (const target of waiting) if (target.path === notePath) target.path = destPath;
     selfWritingPaths.delete(notePath);
     selfWritingPaths.delete(destPath);
     const session = unlockedSessions.get(notePath);
@@ -1740,35 +1844,37 @@ export async function mount(container, ctx, args = {}) {
 
   /** @param {HTMLElement} anchor */
   function openTemplatesMenu(anchor) {
-    const r = anchor.getBoundingClientRect();
     const today = formatLocalDate();
-    openMenu(r.left, r.bottom + 4, [
-      {
-        label: t('templateDaily'),
-        icon: 'calendar',
-        run: () => void openDailyNote(),
-      },
-      {
-        label: t('templateMeeting'),
-        icon: 'users',
-        run: () =>
-          void createNewNote({
-            title: NOTE_TEMPLATES[1].title(today),
-            tags: [...NOTE_TEMPLATES[1].tags],
-            body: NOTE_TEMPLATES[1].body(today, ctx.i18n.locale),
-          }),
-      },
-      {
-        label: t('templateLecture'),
-        icon: 'book',
-        run: () =>
-          void createNewNote({
-            title: NOTE_TEMPLATES[2].title(today),
-            tags: [...NOTE_TEMPLATES[2].tags],
-            body: NOTE_TEMPLATES[2].body(today, ctx.i18n.locale),
-          }),
-      },
-    ]);
+    openMenu(
+      [
+        {
+          label: t('templateDaily'),
+          icon: 'calendar',
+          run: () => void openDailyNote(),
+        },
+        {
+          label: t('templateMeeting'),
+          icon: 'users',
+          run: () =>
+            void createNewNote({
+              title: NOTE_TEMPLATES[1].title(today, ctx.i18n.locale),
+              tags: [...NOTE_TEMPLATES[1].tags],
+              body: NOTE_TEMPLATES[1].body(today, ctx.i18n.locale),
+            }),
+        },
+        {
+          label: t('templateLecture'),
+          icon: 'book',
+          run: () =>
+            void createNewNote({
+              title: NOTE_TEMPLATES[2].title(today, ctx.i18n.locale),
+              tags: [...NOTE_TEMPLATES[2].tags],
+              body: NOTE_TEMPLATES[2].body(today, ctx.i18n.locale),
+            }),
+        },
+      ],
+      { anchor },
+    );
   }
 
   // ─── Import / Export ───────────────────────────────────────────────────
@@ -1788,12 +1894,19 @@ export async function mount(container, ctx, args = {}) {
       if (!input.files?.length) return;
       const targetDir =
         state.view === 'folder' && state.selectedFolder ? joinPath(notesRoot, state.selectedFolder) : notesRoot;
-      const files = [...input.files].filter((f) => /\.(md|markdown|txt)$/i.test(f.name));
+      // The images of a folder come along: its notes show them.
+      const files = [...input.files].filter(
+        (f) => /\.(md|markdown|txt)$/i.test(f.name) || (directory && f.type.startsWith('image/')),
+      );
       let lastPath = null;
       for (const file of files) {
-        const text = await file.text();
         const rel = file.webkitRelativePath || file.name;
-        const mdRel = rel.replace(/\.txt$/i, '.md');
+        if (file.type.startsWith('image/')) {
+          await fs.writeFile(await fs.uniquePath(joinPath(targetDir, rel)), file, { createParents: true });
+          continue;
+        }
+        const text = await readAnyText(file);
+        const mdRel = rel.replace(/\.(md|markdown|txt)$/i, '.md');
         const dest = await fs.uniquePath(joinPath(targetDir, mdRel));
         const { meta, body } = parseFrontMatter(text);
         await fs.writeFile(dest, serializeFrontMatter(meta, body), { createParents: true });
@@ -1811,72 +1924,77 @@ export async function mount(container, ctx, args = {}) {
 
   /** @param {HTMLElement} anchor */
   function openImportMenu(anchor) {
-    const r = anchor.getBoundingClientRect();
-    openMenu(r.left, r.top - 8, [
-      { label: t('importFiles'), icon: 'file-plus', run: () => triggerFileImport(false) },
-      { label: t('importFolder'), icon: 'folder-plus', run: () => triggerFileImport(true) },
-    ]);
+    openMenu(
+      [
+        { label: t('importFiles'), icon: 'file-plus', run: () => triggerFileImport(false) },
+        { label: t('importFolder'), icon: 'folder-plus', run: () => triggerFileImport(true) },
+      ],
+      { anchor },
+    );
   }
 
   /** @param {HTMLElement} anchor */
   function openExportMenu(anchor) {
-    const r = anchor.getBoundingClientRect();
     const active = getActiveNote();
-    openMenu(r.left, r.top - 8, [
-      {
-        label: t('exportMd'),
-        icon: 'file-text',
-        disabled: !active || active.locked,
-        run: () => {
-          if (!active) return;
-          const md = serializeFrontMatter({ ...active.meta, encrypted: null }, active.body);
-          fs.downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `${active.title}.md`);
+    openMenu(
+      [
+        {
+          label: t('exportMd'),
+          icon: 'file-text',
+          disabled: !active || active.locked,
+          run: () => {
+            if (!active) return;
+            const md = serializeFrontMatter({ ...active.meta, encrypted: null }, active.body);
+            fs.downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `${active.title}.md`);
+          },
         },
-      },
-      {
-        label: t('exportHtml'),
-        icon: 'file-code',
-        disabled: !active || active.locked,
-        run: async () => {
-          if (!active) return;
-          const bodyHtml = await renderMarkdown(active.body, { math: true, footnotes: true, wikiLinks: true });
-          const doc = `<!doctype html>\n<html lang="${ctx.i18n.locale}"><head><meta charset="utf-8"><title>${active.title}</title></head><body>${bodyHtml}</body></html>`;
-          fs.downloadBlob(new Blob([doc], { type: 'text/html;charset=utf-8' }), `${active.title}.html`);
+        {
+          label: t('exportHtml'),
+          icon: 'file-code',
+          disabled: !active || active.locked,
+          run: async () => {
+            if (!active) return;
+            const rendered = await renderMarkdown(active.body, { math: true, footnotes: true, wikiLinks: true });
+            const bodyHtml = await embedImages(rendered, fs, parentOf(active.path));
+            const doc = `<!doctype html>\n<html lang="${ctx.i18n.locale}"><head><meta charset="utf-8"><title>${escapeHtml(active.title)}</title></head><body>${bodyHtml}</body></html>`;
+            fs.downloadBlob(new Blob([doc], { type: 'text/html;charset=utf-8' }), `${active.title}.html`);
+          },
         },
-      },
-      {
-        label: t('exportPrint'),
-        icon: 'file',
-        disabled: !active || active.locked,
-        run: () => window.print(),
-      },
-      'separator',
-      {
-        label: t('exportZip'),
-        icon: 'file-zip',
-        run: () => void fs.download(notesRoot),
-      },
-      {
-        label: t('exportJson'),
-        icon: 'archive',
-        run: () => {
-          const bundle = {
-            exportedAt: new Date().toISOString(),
-            notes: [...notesMap.values()].map((n) => ({
-              path: n.path.slice(notesRoot.length + 1),
-              title: n.title,
-              folder: n.folder,
-              meta: n.meta,
-              body: n.locked ? null : n.body,
-            })),
-          };
-          fs.downloadBlob(
-            new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }),
-            'nexus-notes-export.json',
-          );
+        {
+          label: t('exportPrint'),
+          icon: 'file',
+          disabled: !active || active.locked,
+          run: printNote,
         },
-      },
-    ]);
+        'separator',
+        {
+          label: t('exportZip'),
+          icon: 'file-zip',
+          run: () => void fs.download(notesRoot),
+        },
+        {
+          label: t('exportJson'),
+          icon: 'archive',
+          run: () => {
+            const bundle = {
+              exportedAt: new Date().toISOString(),
+              notes: [...notesMap.values()].map((n) => ({
+                path: n.path.slice(notesRoot.length + 1),
+                title: n.title,
+                folder: n.folder,
+                meta: n.meta,
+                body: n.locked ? null : n.body,
+              })),
+            };
+            fs.downloadBlob(
+              new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }),
+              'nexus-notes-export.json',
+            );
+          },
+        },
+      ],
+      { anchor },
+    );
   }
 
   // ─── Keyboard Shortcuts & Commands ─────────────────────────────────────
@@ -1890,10 +2008,62 @@ export async function mount(container, ctx, args = {}) {
     },
     scOpts,
   );
+  // In the edit mode there is no preview that the print command of the browser could print.
+  ctx.shortcuts.register('Mod+P', () => void printNote(), scOpts);
   ctx.shortcuts.register('Mod+B', () => cmEditor.format('bold'), scOpts);
   ctx.shortcuts.register('Mod+I', () => cmEditor.format('italic'), scOpts);
   ctx.shortcuts.register('Mod+K', () => cmEditor.format('link'), scOpts);
   ctx.shortcuts.register('Mod+F', () => cmEditor.find(), scOpts);
+
+  /**
+   * Files or another window renamed or moved a note or a folder of notes: the notes, their unsaved text and
+   * their passwords go along. A note that left the Notes folder also leaves the list.
+   * @param {string} from @param {string} to
+   */
+  async function followMove(from, to) {
+    const next = (/** @type {string} */ path) =>
+      path === from || path.startsWith(`${from}/`) ? to + path.slice(from.length) : path;
+    cancelSave?.(); // it would write a note back to its old place
+    for (const target of waiting) target.path = next(target.path);
+    for (const path of [...notesMap.keys()].filter((p) => next(p) !== p)) {
+      const dest = next(path);
+      const session = unlockedSessions.get(path);
+      if (session) {
+        unlockedSessions.delete(path);
+        unlockedSessions.set(dest, session);
+        touchUnlockedSession(dest);
+      }
+      const entry = await readNoteEntry(dest);
+      const old = /** @type {NoteEntry} */ (notesMap.get(path));
+      notesMap.delete(path);
+      if (!dest.startsWith(`${notesRoot}/`) || !dest.endsWith('.md')) notesMap.delete(dest);
+      if (unsaved.delete(path)) {
+        void drafts.drop(draftId(old));
+        Object.assign(entry, { body: old.body, meta: old.meta });
+        unsaved.set(dest, entry);
+      }
+      if (shownPath === path) shownPath = dest;
+      if (state.activePath === path) state.activePath = dest;
+    }
+    for (const [path, url] of [...imageBlobUrls]) if (imageBlobUrls.delete(path)) imageBlobUrls.set(next(path), url);
+    state.selectedFolder = next(joinPath(notesRoot, state.selectedFolder)).slice(notesRoot.length + 1);
+    await loadAllNotes(); // saves the unsaved text first
+    selectNote(notesMap.has(state.activePath ?? '') ? state.activePath : ([...notesMap.keys()][0] ?? null));
+  }
+
+  // A picture that was edited is loaded again.
+  fs.watch(
+    '/',
+    async (/** @type {any} */ { path }) => {
+      const url = imageBlobUrls.get(path);
+      if (!url) return;
+      URL.revokeObjectURL(url);
+      imageBlobUrls.delete(path);
+      await released(previewPaneEl);
+      schedulePreview();
+    },
+    { recursive: true },
+  );
 
   // Watch Notes root for external edits or second open window (conflict-safe)
   fs.watch(
@@ -1901,12 +2071,15 @@ export async function mount(container, ctx, args = {}) {
     async (/** @type {any} */ event) => {
       const gone = event?.type === 'trashed' ? event.oldPath : event?.path; // the new path is in the trash
       if (!gone || selfWritingPaths.has(gone)) return;
+      if (event.type === 'moved') return followMove(event.oldPath, event.path);
       if (event.type === 'deleted' || event.type === 'trashed') {
-        // Text that waits for the autosave is not in the trash: that save writes the note back.
-        if (!unsaved.has(gone)) {
-          notesMap.delete(gone);
-          if (state.activePath === gone) selectNote([...notesMap.keys()][0] ?? null);
+        for (const path of [...notesMap.keys()]) {
+          // Text that waits for the autosave is not in the trash: that save writes the note back.
+          if ((path !== gone && !path.startsWith(`${gone}/`)) || unsaved.has(path)) continue;
+          notesMap.delete(path);
+          if (state.activePath === path) selectNote([...notesMap.keys()][0] ?? null);
         }
+        for (const rel of foldersSet) if (`${notesRoot}/${rel}/`.startsWith(`${gone}/`)) foldersSet.delete(rel);
         await loadTrash();
         renderSidebar();
         renderList();
@@ -1914,12 +2087,8 @@ export async function mount(container, ctx, args = {}) {
       }
       if (event.path.endsWith('.md') && (await fs.exists(event.path))) {
         if (unsaved.has(event.path)) {
-          // Changed here and elsewhere: this window keeps its text, the other version becomes a copy.
           cancelSave?.();
-          const copy = await fs.uniquePath(event.path);
-          await fs.copy(event.path, copy);
-          await saveUnsaved();
-          ctx.notify({ title: t('conflictCopy', { name: baseName(copy).replace(/\.md$/i, '') }) });
+          await saveUnsaved(); // it keeps both versions
           return;
         }
         const wasLocked = notesMap.get(event.path)?.locked;
@@ -1962,11 +2131,11 @@ export async function mount(container, ctx, args = {}) {
   await restoreDrafts();
   await loadAllNotes();
   const launchPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
-  if (launchPath && (await fs.exists(launchPath))) {
-    if (!notesMap.has(launchPath)) await readNoteEntry(launchPath);
-    selectNote(launchPath);
-  } else if (state.activePath && notesMap.has(state.activePath)) {
-    selectNote(state.activePath);
+  // After a reload the note that was open last. It can be outside the notes folder, like the launch path.
+  const openPath = args.restoredState ? state.activePath : launchPath;
+  if (openPath && (await fs.exists(openPath))) {
+    if (!notesMap.has(openPath)) await readNoteEntry(openPath);
+    selectNote(openPath);
   } else {
     const first = filterNotes([...notesMap.values()], { sortBy: state.sortBy })[0]?.note.path ?? null;
     selectNote(first);
@@ -1983,7 +2152,7 @@ export async function mount(container, ctx, args = {}) {
       void createNewNote({ body: intent.data });
     }
   }
-  if (args.intent?.action === 'share' && !args.restoredState) onIntent(args.intent); // not again after a reload
+  if (args.intent?.action === 'share' && args.restoredState === undefined) onIntent(args.intent); // not again after a reload
 
   return {
     async canClose() {

@@ -110,6 +110,8 @@ export interface TerminalIo {
   args: string[];
   /** Piped input, or null when there is none. */
   stdin: string | null;
+  /** The output goes to the screen, not into a file or a pipe. */
+  tty?: boolean;
   cwd: string;
   env: Record<string, string>;
   out(text: string): void;
@@ -208,7 +210,11 @@ export interface AppInstance {
 export interface LaunchArgs {
   intent?: Intent;
   command?: string;
-  /** What `saveState()` returned before the page was reloaded. */
+  /**
+   * What `saveState()` returned before the page was reloaded, or null when there is nothing (no `saveState()`, the
+   * app was still starting, or it restarts after a crash). Undefined for a new launch: only then act on arguments
+   * such as "new note".
+   */
   restoredState?: unknown;
   [key: string]: unknown;
 }
@@ -222,7 +228,8 @@ export interface Intent {
 }
 
 export interface WidgetModule {
-  mount(container: HTMLElement, ctx: WidgetContext): { unmount?(): void } | void;
+  /** `unmount` also runs when the workspace changes; `onRemove` only when the person takes the widget away. */
+  mount(container: HTMLElement, ctx: WidgetContext): { unmount?(): void; onRemove?(): void } | void;
 }
 
 /** ctx for a placed desktop widget: headless ctx plus a lifetime (timers, signal) and its own settings. */
@@ -299,7 +306,10 @@ export interface AppContext {
   achievements: {
     unlock(id: string): Promise<boolean> | void;
     progress(id: string, value: number): Promise<void> | void;
+    /** Adds `delta` (default 1) to a counter. */
     stat(key: string, delta?: number): Promise<number> | void;
+    /** Keeps the highest value of a statistic, e.g. a best score. */
+    best?(key: string, value: number): Promise<number> | void;
     award?(amount: number): Promise<void> | void;
     list?(app?: string): Promise<
       Array<{
@@ -375,6 +385,8 @@ export interface KeyValueStore {
   get<T>(key: string, fallback?: T): Promise<T | undefined>;
   /** `undefined` is rejected; use delete(). */
   set(key: string, value: unknown): Promise<void>;
+  /** Replaces a value with `change(value)`; no other tab or window writes in between. Returns the new value. */
+  update<T>(key: string, change: (value: any) => T): Promise<T>;
   delete(key: string): Promise<void>;
   keys(): Promise<string[]>;
   entries(): Promise<Record<string, unknown>>;
@@ -408,8 +420,8 @@ export interface Collection<T extends { id: string }> {
   put(item: T): Promise<T>;
   /** Adds an item, generating an id if it has none. */
   create(data: Omit<T, 'id'> & { id?: string }): Promise<T>;
-  /** Merges a patch into an existing item atomically. */
-  update(id: string, patch: Partial<T>): Promise<T>;
+  /** Merges a patch into an existing item atomically. A function gets the stored item and returns the patch. */
+  update(id: string, patch: Partial<T> | ((current: T) => Partial<T>)): Promise<T>;
   delete(id: string): Promise<void>;
   clear(): Promise<void>;
   /** Also fires for changes made in other tabs (`remote: true`). */

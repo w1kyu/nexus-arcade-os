@@ -28,5 +28,8 @@
   "result": {
     "title": "GEWONNEN!",
     "moves": "{moves} Züge in {time}s"
+  },
+  "terminal": {
+    "launching": "Memory Master wird gestartet…"
   }
 }

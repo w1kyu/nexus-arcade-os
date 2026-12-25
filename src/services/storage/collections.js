@@ -108,12 +108,15 @@ export function createCollection({ db, scope, name, bus, validate, newId = () =>
       announce('put', item.id);
       return item;
     },
-    /** Merges `patch` into an existing item atomically. Returns the updated item. */
-    async update(/** @type {string} */ id, /** @type {Record<string, any>} */ patch) {
+    /** Merges `patch`, or what `patch(current)` returns, into an existing item atomically. Returns the updated item. */
+    async update(
+      /** @type {string} */ id,
+      /** @type {Record<string, any> | ((current: any) => Record<string, any>)} */ patch,
+    ) {
       const updated = await db.transaction(store, 'readwrite', async (tx) => {
         const current = await tx.get(store, id);
         if (current === undefined) throw new Error(`No item "${id}" in ${name}`);
-        const next = { ...current, ...patch, id };
+        const next = { ...current, ...(typeof patch === 'function' ? patch(current) : patch), id };
         check(next);
         await tx.put(store, next);
         return next;
@@ -169,6 +172,25 @@ export function createKeyValue({ db, scope, bus }) {
       if (value === undefined) throw new ValidationError('Use delete() instead of storing undefined');
       await db.put(STORE, { scope, key, value });
       bus.emit('storage:kv-changed', { scope, key });
+    },
+    /**
+     * Replaces a value with `change(value)` atomically, so that no other tab or window writes in
+     * between. Returns the new value.
+     * @template T
+     * @param {string} key
+     * @param {(value: any) => T} change
+     * @returns {Promise<T>}
+     */
+    async update(key, change) {
+      assertKeyName(key);
+      const value = await db.transaction(STORE, 'readwrite', async (tx) => {
+        const next = change((await tx.get(STORE, [scope, key]))?.value);
+        if (next === undefined) throw new ValidationError('Use delete() instead of storing undefined');
+        await tx.put(STORE, { scope, key, value: next });
+        return next;
+      });
+      bus.emit('storage:kv-changed', { scope, key });
+      return value;
     },
     async delete(/** @type {string} */ key) {
       assertKeyName(key);

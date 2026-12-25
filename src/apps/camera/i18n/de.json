@@ -6,9 +6,46 @@
   "controls": {
     "device": "Kamera",
     "timer": "Selbstauslöser",
-    "filter": "Filter"
+    "filter": "Filter",
+    "burstTitle": "Serienbild (3 Aufnahmen)",
+    "burst": "Serie",
+    "capture": "Aufnehmen",
+    "deviceName": "Kamera {n}"
+  },
+  "errors": {
+    "denied": "Die Kamera ist gesperrt. Erlaube sie in den Website-Einstellungen des Browsers und drücke dann den Auslöser.",
+    "unavailable": "Keine Kamera kann benutzt werden. Schließe eine Kamera an oder beende andere Programme, die sie benutzen.",
+    "noSound": "Das Video hat keinen Ton, weil das Mikrofon nicht benutzt werden kann.",
+    "noScanner": "Dieser Browser kann keine Codes scannen."
   },
   "dialog": {
     "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+  },
+  "timer": {
+    "off": "Timer: aus",
+    "s3": "Timer: 3 s",
+    "s5": "Timer: 5 s",
+    "s10": "Timer: 10 s"
+  },
+  "filters": {
+    "normal": "Filter: normal",
+    "grayscale": "Graustufen",
+    "sepia": "Sepia",
+    "neon": "Neonkanten",
+    "pixelate": "Verpixelt",
+    "mirror": "Spiegel",
+    "thermal": "Wärmebild",
+    "cyberpunk": "Cyberpunk"
+  },
+  "modes": {
+    "photo": "Foto",
+    "video": "Video",
+    "qr": "QR-Code"
+  },
+  "messages": {
+    "savedTo": "Gespeichert unter {path}",
+    "photo": "Foto aufgenommen",
+    "video": "Video gespeichert",
+    "qr": "QR-Code erkannt"
   }
 }

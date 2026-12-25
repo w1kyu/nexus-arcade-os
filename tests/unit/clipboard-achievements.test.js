@@ -12,7 +12,12 @@ import { createMemoryEngine } from '../../src/services/storage/engine-memory.js'
 
 const kvStore = () => {
   const map = new Map();
-  return { map, get: async (k) => map.get(k), set: async (k, v) => void map.set(k, v) };
+  return {
+    map,
+    get: async (k) => map.get(k),
+    set: async (k, v) => void map.set(k, v),
+    update: async (k, change) => (map.set(k, change(map.get(k))), map.get(k)),
+  };
 };
 
 describe('clipboard', () => {
@@ -90,6 +95,17 @@ describe('clipboard in two tabs', () => {
     await vi.waitFor(() => expect(b.history()).toEqual([]));
     await b.writeText('new');
     expect(store.map.get('history').map((h) => h.text)).toEqual(['new']);
+  });
+
+  it('keeps what another tab copied a moment ago', async () => {
+    const store = kvStore();
+    const tab = () => createClipboard({ store, bus: createEventBus(), api: { writeText: async () => {} } });
+    const [a, b] = [tab(), tab()];
+    await a.writeText('from A');
+    await b.writeText('from B'); // the message of the other tab is still on its way
+    expect(b.history().map((h) => h.text)).toEqual(['from B', 'from A']);
+    await a.remove(a.history()[0].id);
+    expect(store.map.get('history').map((h) => h.text)).toEqual(['from B']);
   });
 });
 

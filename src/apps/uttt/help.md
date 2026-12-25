@@ -8,3 +8,9 @@ Ultimate Tic-Tac-Toe is a strategic board game played on a nested 9x9 grid compo
 2. **Sub-Board Victory:** Winning any 3x3 sub-board claims that tile on the giant macro board.
 3. **Free Choice:** If sent to a sub-board that has already been won or is full, you have free choice to play anywhere on any open sub-board!
 4. **Ultimate Win:** The first player to align 3 claimed sub-boards in a row, column, or diagonal wins the game!
+
+## Controls
+
+- **Mouse / touch:** click or tap a square.
+- **Keyboard:** arrow keys and `Enter` or `Space`.
+- **Gamepad:** d-pad or stick, A to play. In a two-player game from the Arcade lobby, each player can use their own gamepad.

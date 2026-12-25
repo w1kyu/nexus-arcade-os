@@ -307,6 +307,16 @@ describe('the browser closes the IndexedDB connection', () => {
   });
 });
 
+it('says so when another tab deletes the database of an open handle', async () => {
+  const engine = createIdbEngine();
+  const onClose = vi.fn((reopened) => reopened.catch(() => {}));
+  await engine.open('deleted-elsewhere', { kv: {} }, { onClose });
+  await createIdbEngine().deleteDatabase('deleted-elsewhere');
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  await expect(onClose.mock.calls[0][0]).rejects.toThrow();
+  expect(await engine.databases()).not.toContain('deleted-elsewhere');
+});
+
 describe('localStorage engine quota', () => {
   it('rejects the write with a quota error and keeps the previous data', async () => {
     const storage = new FakeStorage({ quotaBytes: 600 });

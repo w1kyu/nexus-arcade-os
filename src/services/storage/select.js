@@ -5,6 +5,7 @@
 import { createIdbEngine } from './engine-idb.js';
 import { createLocalStorageEngine } from './engine-localstorage.js';
 import { createMemoryEngine } from './engine-memory.js';
+import { isQuotaError } from './types.js';
 
 /**
  * @typedef {object} SelectedEngine
@@ -67,7 +68,10 @@ export async function selectEngine(env = {}) {
 /** @param {import('./types.js').Engine} engine @param {string} name */
 async function probe(engine, name) {
   const db = await engine.open(name, { probe: {} });
-  await db.put('probe', 1, 'ok');
+  await db.put('probe', 1, 'ok').catch(async (error) => {
+    // Full, but the user's data is in there: another engine would show an empty desktop.
+    if (!isQuotaError(error) || !(await engine.databases()).some((n) => n !== name)) throw error;
+  });
   db.close();
   await withTimeout(engine.deleteDatabase(name), 5000).catch(() => {});
 }

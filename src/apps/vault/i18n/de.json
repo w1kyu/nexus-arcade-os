@@ -37,11 +37,29 @@
   "csvImport": "CSV importieren",
   "save": "Speichern",
   "cancel": "Abbrechen",
+  "close": "Schließen",
   "delete": "Löschen",
   "confirmDelete": "Möchtest du diesen Eintrag wirklich löschen?",
   "search": "Tresor durchsuchen...",
   "copy": "Kopieren",
   "copied": "Kopiert (Zwischenablage leert sich in 30s)",
+  "copyFailed": "Kopieren in die Zwischenablage nicht möglich",
+  "notCleared": "Der kopierte Eintrag ist noch in der Zwischenablage",
+  "notClearedHint": "Dieser Browser lässt Nexus sie nicht leeren. Kopiere etwas anderes, um ihn zu ersetzen.",
   "noEntriesYet": "Noch keine Zugangsdaten im Tresor. Erstelle deinen ersten Eintrag!",
-  "showPassword": "Passwort zeigen oder verbergen"
+  "showPassword": "Passwort zeigen oder verbergen",
+  "cli": {
+    "generated": "Erzeugt: {password} ({bits} Bit Entropie)",
+    "title": "--- Passwort-Tresor ---",
+    "count": "Einträge insgesamt:       {count}",
+    "encrypted": "„{title}“ ist verschlüsselt. Entsperre den Passwort-Tresor, um den Code zu sehen.",
+    "notFound": "Kein Eintrag mit TOTP-Schlüssel passt zu „{title}“",
+    "totp": "TOTP für {title}: {token} (noch {seconds} s)",
+    "masterSet": "Master-Passwort gesetzt: ja",
+    "masterMissing": "Master-Passwort gesetzt: nein"
+  },
+  "titleExample": "z. B. GitHub, Uni-Portal",
+  "userExample": "Benutzername oder E-Mail",
+  "totpExample": "Base32-Schlüssel (z. B. JBSWY3DPEHPK3PXP)",
+  "recordGone": "Nicht gespeichert: Dieser Eintrag wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

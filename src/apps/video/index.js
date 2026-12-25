@@ -1,9 +1,14 @@
 // @ts-check
-import { h, icon } from '../../ui/dom.js';
+import { emptyState } from '../../ui/components.js';
+import { button, h, icon } from '../../ui/dom.js';
+import { readUtf8 } from '../../ui/document.js';
 import { findDuration } from '../../ui/media.js';
 import { resolvePath } from '../../ui/paths.js';
 import './styles.css';
 import { parseSubtitles } from './subtitles.js';
+
+/** The files of the Videos folder that are videos. */
+const VIDEO_FILE = /\.(mp4|m4v|webm|ogv|mkv|mov)$/i;
 
 function formatVideoTime(sec) {
   if (isNaN(sec) || sec < 0) return '0:00';
@@ -182,9 +187,10 @@ export async function mount(hostElement, ctx, args = {}) {
     {
       class: 'nx-select',
       'aria-label': t('controls.speed'),
-      style: 'background: rgba(30, 41, 59, 0.8); color: white; width: 68px; padding: 2px 4px; font-size: 11px;',
+      style: 'width: 84px; font-size: 11px;',
       onchange: (e) => {
-        video.playbackRate = parseFloat(/** @type {HTMLSelectElement} */ (e.target).value);
+        // The default counts for the next video.
+        video.defaultPlaybackRate = video.playbackRate = parseFloat(/** @type {HTMLSelectElement} */ (e.target).value);
       },
     },
     h('option', { value: '0.25', text: '0.25x' }),
@@ -202,7 +208,7 @@ export async function mount(hostElement, ctx, args = {}) {
     {
       class: 'nx-select',
       'aria-label': t('controls.filter'),
-      style: 'background: rgba(30, 41, 59, 0.8); color: white; width: 88px; padding: 2px 4px; font-size: 11px;',
+      style: 'width: 112px; font-size: 11px;',
       onchange: (e) => {
         const f = /** @type {HTMLSelectElement} */ (e.target).value;
         if (f === 'bright') video.style.filter = 'brightness(1.3) contrast(1.1)';
@@ -214,13 +220,13 @@ export async function mount(hostElement, ctx, args = {}) {
         else video.style.filter = 'none';
       },
     },
-    h('option', { value: 'normal', text: 'Filter: None' }),
-    h('option', { value: 'bright', text: 'Bright' }),
-    h('option', { value: 'contrast', text: 'High Contrast' }),
-    h('option', { value: 'vibrant', text: 'Vibrant' }),
-    h('option', { value: 'bw', text: 'B&W' }),
-    h('option', { value: 'night', text: 'Night Vision' }),
-    h('option', { value: 'invert', text: 'Invert' }),
+    h('option', { value: 'normal', text: ctx.i18n.t('filters.none') }),
+    h('option', { value: 'bright', text: ctx.i18n.t('filters.bright') }),
+    h('option', { value: 'contrast', text: ctx.i18n.t('filters.contrast') }),
+    h('option', { value: 'vibrant', text: ctx.i18n.t('filters.vibrant') }),
+    h('option', { value: 'bw', text: ctx.i18n.t('filters.bw') }),
+    h('option', { value: 'night', text: ctx.i18n.t('filters.night') }),
+    h('option', { value: 'invert', text: ctx.i18n.t('filters.invert') }),
   );
 
   const btnLoopAB = h(
@@ -250,6 +256,7 @@ export async function mount(hostElement, ctx, args = {}) {
       class: 'nx-btn is-ghost',
       type: 'button',
       title: t('video.screenshot', 'Screenshot Frame to Pictures'),
+      disabled: true, // until a video shows a picture
       onclick: () => captureFrameScreenshot(),
     },
     icon('camera', { size: 18 }),
@@ -323,7 +330,7 @@ export async function mount(hostElement, ctx, args = {}) {
     filterSelect,
     btnSubtitles,
     btnScreenshot,
-    btnPip,
+    document.pictureInPictureEnabled ? btnPip : null, // Firefox has no such function for pages
     btnFullscreen,
     btnPlaylistToggle,
   );
@@ -331,7 +338,12 @@ export async function mount(hostElement, ctx, args = {}) {
   const buttonsRow = h('div', { class: 'nx-video-buttons-row' }, leftControls, rightControls);
   controls.append(timelineRow, buttonsRow);
 
-  container.append(video, previewVideo, subtitleOverlay, controls);
+  const noVideos = emptyState({
+    icon: 'file-video',
+    title: ctx.i18n.t('video.empty'),
+    action: button({ label: ctx.i18n.t('video.openLocal'), onClick: () => importVideoFile() }),
+  });
+  container.append(noVideos, video, previewVideo, subtitleOverlay, controls);
 
   // Sidebar Playlist
   const sidebar = h('aside', { class: 'nx-video-sidebar is-collapsed' });
@@ -344,7 +356,7 @@ export async function mount(hostElement, ctx, args = {}) {
       {
         class: 'nx-btn is-ghost',
         type: 'button',
-        title: 'Open local video file',
+        title: ctx.i18n.t('video.openLocal'),
         onclick: () => importVideoFile(),
       },
       icon('plus', { size: 16 }),
@@ -357,7 +369,11 @@ export async function mount(hostElement, ctx, args = {}) {
 
   // Video playback functions
   function togglePlay() {
-    if (video.paused) {
+    if (playlist.length === 0) {
+      importVideoFile();
+    } else if (video.error) {
+      playVideoIndex(currentVideoIndex); // tries again, or says again why there is no picture
+    } else if (video.paused) {
       video.play().catch(() => {});
     } else {
       video.pause();
@@ -366,6 +382,12 @@ export async function mount(hostElement, ctx, args = {}) {
 
   function playVideoIndex(index) {
     if (index < 0 || index >= playlist.length) return;
+    if (index !== currentVideoIndex) {
+      // Subtitles and the loop belong to one video.
+      subtitleCues = [];
+      if (loopA !== null) clearLoop();
+    }
+    void savePosition();
     currentVideoIndex = index;
     const item = playlist[index];
     video.src = item.url;
@@ -379,9 +401,21 @@ export async function mount(hostElement, ctx, args = {}) {
 
     video.play().catch(() => {});
     renderPlaylist();
+    ctx.window?.stateChanged();
   }
 
+  for (const type of ['loadeddata', 'error'])
+    video.addEventListener(type, () => (btnScreenshot.disabled = !video.videoWidth));
+
+  video.addEventListener('error', () => {
+    const { name } = playlist[currentVideoIndex];
+    ctx.log.warn('Could not play the video', video.error);
+    void ctx.dialog.alert(ctx.i18n.t('dialog.openFailed', { name }));
+  });
+
   function renderPlaylist() {
+    noVideos.hidden = playlist.length > 0;
+    video.hidden = !noVideos.hidden;
     playlistItems.replaceChildren(
       ...playlist.map((item, idx) =>
         h(
@@ -399,9 +433,13 @@ export async function mount(hostElement, ctx, args = {}) {
   }
 
   let savedAt = 0;
-  async function savePositions() {
+  /** Stores the position of the current video only: another window may have stored others. */
+  async function savePosition() {
+    const id = playlist[currentVideoIndex]?.id;
+    const position = resumePositions[id];
+    if (position === undefined) return;
     try {
-      await ctx.storage.kv.set('positions', resumePositions);
+      await ctx.storage.kv.update('positions', (stored) => ({ ...stored, [id]: position }));
     } catch {
       /* storage optional */
     }
@@ -417,15 +455,13 @@ export async function mount(hostElement, ctx, args = {}) {
     scrubberPreview.style.left = `${e.clientX - rect.left}px`;
     previewTime.textContent = formatVideoTime(targetTime);
 
-    if (previewVideo.duration) {
-      previewVideo.currentTime = targetTime;
-      const pctx = previewCanvas.getContext('2d');
-      if (pctx) {
-        previewCanvas.width = 120;
-        previewCanvas.height = 68;
-        pctx.drawImage(previewVideo, 0, 0, 120, 68);
-      }
-    }
+    if (previewVideo.duration) previewVideo.currentTime = targetTime;
+  });
+
+  previewVideo.addEventListener('seeked', () => {
+    previewCanvas.width = 120;
+    previewCanvas.height = 68;
+    previewCanvas.getContext('2d')?.drawImage(previewVideo, 0, 0, 120, 68);
   });
 
   progressBar.addEventListener('mouseleave', () => {
@@ -458,21 +494,25 @@ export async function mount(hostElement, ctx, args = {}) {
     btnVol.replaceChildren(icon(video.volume === 0 ? 'volume-off' : 'volume', { size: 18 }));
   };
 
+  function clearLoop() {
+    loopA = null;
+    loopB = null;
+    btnLoopAB.style.color = '';
+    btnLoopAB.title = t('video.loopAB', 'A-B Loop');
+  }
+
   // A-B loop button
   btnLoopAB.onclick = () => {
     if (loopA === null) {
       loopA = video.currentTime;
       btnLoopAB.style.color = '#38bdf8';
-      btnLoopAB.title = `Loop A set: ${formatVideoTime(loopA)}. Click again to set B.`;
+      btnLoopAB.title = ctx.i18n.t('video.loopA', { time: formatVideoTime(loopA) });
     } else if (loopB === null) {
       loopB = Math.max(loopA + 0.5, video.currentTime);
       btnLoopAB.style.color = '#4ade80';
-      btnLoopAB.title = `Looping ${formatVideoTime(loopA)} - ${formatVideoTime(loopB)}. Click to clear.`;
+      btnLoopAB.title = ctx.i18n.t('video.loopOn', { from: formatVideoTime(loopA), to: formatVideoTime(loopB) });
     } else {
-      loopA = null;
-      loopB = null;
-      btnLoopAB.style.color = '';
-      btnLoopAB.title = t('video.loopAB', 'A-B Loop');
+      clearLoop();
     }
   };
 
@@ -509,21 +549,17 @@ export async function mount(hostElement, ctx, args = {}) {
       // A reload does not unmount the app, so the position is stored while the video plays.
       if (Math.abs(cur - savedAt) >= 5) {
         savedAt = cur;
-        void savePositions();
+        void savePosition();
       }
     }
 
     // Subtitle cue matching
-    if (subtitleCues.length > 0) {
-      const activeCue = subtitleCues.find((c) => cur >= c.start && cur <= c.end);
-      if (activeCue) {
-        subtitleText.style.display = 'inline-block';
-        subtitleText.textContent = activeCue.text;
-        subtitleText.style.fontSize = `${subtitleSize}px`;
-        subtitleText.style.color = subtitleColor;
-      } else {
-        subtitleText.style.display = 'none';
-      }
+    const activeCues = subtitleCues.filter((c) => cur >= c.start && cur < c.end);
+    if (activeCues.length > 0) {
+      subtitleText.style.display = 'inline-block';
+      subtitleText.textContent = activeCues.map((c) => c.text).join('\n');
+      subtitleText.style.fontSize = `${subtitleSize}px`;
+      subtitleText.style.color = subtitleColor;
     } else {
       subtitleText.style.display = 'none';
     }
@@ -531,8 +567,8 @@ export async function mount(hostElement, ctx, args = {}) {
 
   video.addEventListener('ended', () => {
     // A finished video starts from the beginning the next time.
-    delete resumePositions[playlist[currentVideoIndex]?.id];
-    void savePositions();
+    if (playlist[currentVideoIndex]) resumePositions[playlist[currentVideoIndex].id] = 0;
+    void savePosition();
     if (currentVideoIndex + 1 < playlist.length) {
       playVideoIndex(currentVideoIndex + 1);
     }
@@ -555,8 +591,8 @@ export async function mount(hostElement, ctx, args = {}) {
       try {
         await ctx.fs.writeFile(targetPath, blob, { createParents: true });
         ctx.notifications.show({
-          title: 'Screenshot Captured',
-          body: `Saved frame to ${targetPath}`,
+          title: ctx.i18n.t('messages.screenshot'),
+          body: ctx.i18n.t('messages.screenshotTo', { path: targetPath }),
         });
       } catch (err) {
         ctx.log.warn('Could not save the screenshot', err);
@@ -573,36 +609,57 @@ export async function mount(hostElement, ctx, args = {}) {
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;
-      const text = await file.text();
-      subtitleCues = parseSubtitles(text, subtitleOffset);
+      const text = (await readUtf8(file)) ?? new TextDecoder('windows-1252').decode(await file.arrayBuffer());
+      const cues = parseSubtitles(text, subtitleOffset);
+      if (cues.length === 0) {
+        void ctx.dialog.alert(ctx.i18n.t('dialog.openFailed', { name: file.name }));
+        return;
+      }
+      subtitleCues = cues;
       ctx.notifications.show({
-        title: 'Subtitles Loaded',
-        body: `Parsed ${subtitleCues.length} subtitle cues from ${file.name}`,
+        title: ctx.i18n.t('messages.subtitles'),
+        body: ctx.i18n.t('messages.subtitlesText', { count: subtitleCues.length, name: file.name }),
       });
     };
     input.click();
   }
 
-  // Import local video
+  // Import local videos: they go into the Videos folder, the source of the playlist at the next start.
   function importVideoFile() {
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
-    input.accept = 'video/*,.mp4,.webm,.ogv,.mkv,.mov';
-    input.onchange = () => {
+    input.accept = 'video/*,.mp4,.m4v,.webm,.ogv,.mkv,.mov';
+    input.onchange = async () => {
       const files = input.files;
       if (!files || files.length === 0) return;
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        const url = URL.createObjectURL(file);
+        if (!VIDEO_FILE.test(file.name)) {
+          void ctx.dialog.alert(ctx.i18n.t('dialog.openFailed', { name: file.name }));
+          continue;
+        }
+        /** @type {string | undefined} */
+        let path;
+        try {
+          // Another video may have the same name.
+          path = await ctx.fs.uniquePath(`${ctx.fs.home}/Videos/${file.name}`);
+          await ctx.fs.writeFile(path, file, { createParents: true });
+        } catch (error) {
+          path = undefined; // it still plays until the window closes
+          ctx.log.warn('Could not save the video', error);
+          void ctx.dialog.alert(ctx.i18n.t('dialog.saveFailed', { name: file.name }));
+        }
         playlist.push({
-          id: `vid-${Date.now()}-${i}`,
-          name: file.name,
-          url,
+          id: path ?? `vid-${Date.now()}-${i}`,
+          name: path?.split('/').pop() ?? file.name,
+          url: URL.createObjectURL(file),
+          path,
           blob: file,
         });
       }
       renderPlaylist();
+      ctx.window?.stateChanged();
       if (currentVideoIndex === -1 && playlist.length > 0) {
         playVideoIndex(0);
       }
@@ -610,24 +667,21 @@ export async function mount(hostElement, ctx, args = {}) {
     input.click();
   }
 
-  // Check initial file opened via handle action (e.g. double click in Files)
+  /** @param {string} path */
+  async function addVideo(path) {
+    const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
+    playlist.push({ id: path, name: path.split('/').pop() || 'Video', url: URL.createObjectURL(blob), path, blob });
+  }
+
+  // The file opened via handle action (e.g. double click in Files), after a reload with those added to it
   const openPath = /** @type {string | undefined} */ (args.intent?.path ?? args.path);
-  if (openPath) {
-    // Read from VFS
+  const restored = args.restoredState;
+  for (const path of restored?.paths ?? (openPath ? [openPath] : [])) {
     try {
-      const blob = /** @type {Blob} */ (await ctx.fs.readFile(openPath, { as: 'blob' }));
-      const url = URL.createObjectURL(blob);
-      playlist.push({
-        id: openPath,
-        name: openPath.split('/').pop() || 'Video',
-        url,
-        path: openPath,
-        blob,
-      });
-      playVideoIndex(0);
+      await addVideo(path);
     } catch (error) {
       ctx.log.warn('Could not open the file', error);
-      void ctx.dialog.alert(ctx.i18n.t('dialog.openFailed', { name: openPath.split('/').pop() }));
+      void ctx.dialog.alert(ctx.i18n.t('dialog.openFailed', { name: path.split('/').pop() }));
     }
   }
 
@@ -636,36 +690,31 @@ export async function mount(hostElement, ctx, args = {}) {
     try {
       const entries = await ctx.fs.list(`${ctx.fs.home}/Videos`);
       for (const entry of entries) {
-        if (entry.type === 'file' && /\.(mp4|webm|ogv|mov)$/i.test(entry.name)) {
-          const path = entry.path;
-          const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
-          playlist.push({
-            id: path,
-            name: entry.name,
-            url: URL.createObjectURL(blob),
-            path,
-            blob,
-          });
-        }
-      }
-      if (playlist.length > 0) {
-        playVideoIndex(0);
+        // A damaged file does not hide the others.
+        if (entry.type === 'file' && VIDEO_FILE.test(entry.name)) await addVideo(entry.path).catch(() => {});
       }
     } catch {
       /* /Videos empty or not created yet */
     }
   }
 
+  const last = playlist.findIndex((item) => item.path === restored?.path);
+  playVideoIndex(Math.max(0, last));
   renderPlaylist();
 
   hostElement.append(root);
   const own = (active = { toggle: togglePlay, screenshot: captureFrameScreenshot });
 
   return {
+    saveState: () => ({
+      path: playlist[currentVideoIndex]?.path,
+      // Without an opened file, the playlist is the Videos folder of the next start.
+      paths: openPath && playlist.flatMap((item) => item.path ?? []),
+    }),
     unmount() {
       if (active === own) active = null;
       video.pause();
-      savePositions();
+      savePosition();
       if (hideControlsTimer) clearTimeout(hideControlsTimer);
       for (const entry of playlist) if (entry.blob) URL.revokeObjectURL(entry.url);
     },

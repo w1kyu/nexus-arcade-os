@@ -4,7 +4,7 @@ Educational workbench for computer architecture, binary number formats, and micr
 
 ## Number Representation
 
-- **Integer Formats**: Unsigned, Sign-Magnitude, One's Complement, and Two's Complement across configurable bit widths (4, 8, 16, 32, 64 bits).
+- **Integer Formats**: Unsigned, Sign-Magnitude, One's Complement, and Two's Complement across configurable bit widths (4, 8, 16, 32 bits).
 - **ALU Addition & Overflow Flags**: Visualizes full adder chain with Carry ($C$), Overflow ($V$), Zero ($Z$), and Sign ($S$) flags.
 - **IEEE 754 Floating-Point Inspector**: Half (16-bit), Single (32-bit), and Double (64-bit) precision breakdown with sign, exponent, and mantissa bit visualizers.
 - **Floating Point Rounding Explainer**: Demonstrates why $0.1 + 0.2 \ne 0.3$.

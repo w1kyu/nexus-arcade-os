@@ -47,5 +47,8 @@
   "actions": {
     "play": "Play",
     "favorite": "Favorite"
+  },
+  "terminal": {
+    "launching": "Launching Arcade Hub..."
   }
 }

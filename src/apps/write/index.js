@@ -1,11 +1,12 @@
 // @ts-check
-import { checkDocument, readUtf8 } from '../../ui/document.js';
+import { checkDocument, followFile, readUtf8 } from '../../ui/document.js';
 import { escapeHtml, h, icon } from '../../ui/dom.js';
 import { sanitizeHtml } from '../../ui/markdown.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
 import { resolvePath } from '../../ui/paths.js';
 import {
+  BLOCK_TAGS,
   computeStats,
   createDocument,
   extractOutline,
@@ -14,8 +15,12 @@ import {
   htmlToMarkdown,
   htmlToText,
   markdownToHtml,
+  pageCss,
+  pageRule,
   parseDocument,
   serializeDocument,
+  hasUnusedDefinitions,
+  splitFrontMatter,
   TEMPLATES,
 } from './model.js';
 import './styles.css';
@@ -55,38 +60,63 @@ export async function mount(container, ctx, args) {
   let isFindOpen = false;
   let currentZoom = 1;
   let currentFindIndex = -1;
-  /** @type {{ node: Node, offset: number, length: number }[]} */
+  /** @typedef {{ node: CharacterData, offset: number, endNode: CharacterData, endOffset: number }} Match */
+  /** @type {Match[]} */
   let currentMatches = [];
 
   // Undo / Redo history
-  /** @type {string[]} */
+  /** @typedef {{ html: string, caret: number[] | null }} HistoryState */
+  /** @type {HistoryState[]} */
   const undoStack = [];
-  /** @type {string[]} */
+  /** @type {HistoryState[]} */
   const redoStack = [];
   const MAX_HISTORY = 100;
+  const MAX_HISTORY_CHARS = 5e7; // pictures are in the HTML
+  let lastTyped = 0; // 0: the next character starts a new undo step
 
   // Initialize document
   let doc = createDocument(t('app.untitled', 'Untitled Document'));
+
+  const file = followFile(ctx, {
+    restored,
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    askReplace: (name) => t('dialog.confirmChanged', { name }),
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: () => updateStatus(true),
+    reload: (path) => openPath(path),
+  });
 
   /**
    * Reads a file into a document. Its HTML is sanitized: a file must not run scripts here.
    * @param {string} path
    */
-  async function readDocument(path) {
-    const data = await readUtf8(await fs.readFile(path, { as: 'blob' }));
-    if (data === null) throw new Error('Not UTF-8 text');
+  const readDocument = (path) => file.read(path, (data) => toDocument(path, data));
+
+  /** @param {string} path @param {string} data */
+  async function toDocument(path, data) {
     const name = path.split('/').pop() ?? '';
     /** @type {import('./model.js').DocumentData} */
     let read;
     const format = formatOf(path);
     const title = name.replace(/\.(md|markdown|html?)$/i, '');
     if (format === 'ndoc') read = parseDocument(checkDocument(data, 'content'));
-    else if (format === 'markdown') read = createDocument(title, markdownToHtml(data));
-    else if (format === 'html') read = createDocument(title, data);
-    else read = createDocument(name, `<p>${escapeHtml(data).replace(/\n/g, '<br>')}</p>`);
+    else if (format === 'markdown') {
+      const [frontMatter, body] = splitFrontMatter(data);
+      read = createDocument(title, markdownToHtml(body));
+      read.frontMatter = frontMatter;
+    } else if (format === 'html') read = createDocument(title, data);
+    else read = createDocument(name, `<p>${escapeHtml(data).replace(/\r?\n/g, '<br>')}</p>`);
     read.content = await sanitizeHtml(read.content);
     return read;
   }
+
+  /** The document as an HTML file of its own. Without the charset a browser shows "GrÃ¼ÃŸe". */
+  const newHtmlPage = () =>
+    `<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>${escapeHtml(doc.title)}</title>\n<style>\n${pageCss(doc.settings)}\n</style>\n</head>\n<body>\n${pageEl.innerHTML}\n</body>\n</html>\n`;
 
   /**
    * The document as HTML. Write shows only the body of an HTML file, so the rest (doctype, head, styles)
@@ -94,7 +124,7 @@ export async function mount(container, ctx, args) {
    */
   async function toHtml() {
     const isHtmlFile = currentPath && formatOf(currentPath) === 'html' && (await fs.exists(currentPath));
-    if (!isHtmlFile) return pageEl.innerHTML;
+    if (!isHtmlFile) return newHtmlPage();
     const original = (await readUtf8(await fs.readFile(currentPath, { as: 'blob' }))) ?? '';
     const page = new DOMParser().parseFromString(original, 'text/html'); // inert: runs no scripts
     const body = page.body.innerHTML;
@@ -106,6 +136,31 @@ export async function mount(container, ctx, args) {
     return [...page.childNodes]
       .map((node) => (node instanceof Element ? node.outerHTML : new XMLSerializer().serializeToString(node)))
       .join('\n');
+  }
+
+  const toMarkdown = () => (doc.frontMatter ?? '') + htmlToMarkdown(pageEl);
+
+  /** @type {object | null} */
+  let lossAccepted = null; // the document that was saved without its colors: they stay on the page
+
+  const hasColorsOrAlignment = () =>
+    [...pageEl.querySelectorAll('font[color], [align], [style]')].some((/** @type {any} */ el) => {
+      const { color, backgroundColor, textAlign } = el.style;
+      const isAligned = /center|right|justify|end/.test(textAlign || el.getAttribute('align'));
+      return el.matches('font[color]') || color || backgroundColor || (isAligned && !el.matches('td, th'));
+    });
+
+  /** Asks before Markdown drops what it has no sign for. False: the user wants to keep it. */
+  async function mayBeMarkdown() {
+    let isLost = lossAccepted !== doc && hasColorsOrAlignment();
+    if (!isLost && currentPath && formatOf(currentPath) === 'markdown' && (await fs.exists(currentPath))) {
+      // The page does not show the comments of the file, so only the file knows them.
+      const original = (await readUtf8(await fs.readFile(currentPath, { as: 'blob' }))) ?? '';
+      const html = `<body>${markdownToHtml(splitFrontMatter(original)[1])}`;
+      const body = new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+      isLost = (await sanitizeHtml(body)) !== body || hasUnusedDefinitions(splitFrontMatter(original)[1]);
+    }
+    return !isLost || ctx.dialog.confirm(t('dialog.confirmMarkdownLoss'));
   }
 
   /** @param {string} path @param {unknown} error */
@@ -145,9 +200,9 @@ export async function mount(container, ctx, args) {
   function updateStatus(dirty) {
     isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
-    statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
-    // The session keeps the unsaved work for the next start.
-    if (dirty) ctx.window?.stateChanged();
+    statusLabel.title = dirty ? t('common.unsaved') : t('common.saved');
+    // The session keeps the unsaved work for the next start, and forgets it after a save.
+    ctx.window?.stateChanged();
   }
   if (unsaved) updateStatus(restored.dirty !== false);
 
@@ -163,7 +218,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.menu', 'File') },
     icon('menu'),
-    ' File',
+    ` ${t('file.menu')}`,
   );
   fileMenuBtn.onclick = () => showFileMenu(fileMenuBtn);
 
@@ -171,7 +226,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.templates', 'Document Templates') },
     icon('cards'),
-    ' Templates',
+    ` ${t('templates.title')}`,
   );
   templatesBtn.onclick = () => showTemplatesDialog();
 
@@ -179,7 +234,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.print', 'Print / PDF') },
     icon('download'),
-    ' Print',
+    ` ${t('file.printShort')}`,
   );
   printBtn.onclick = () => window.print();
 
@@ -207,15 +262,9 @@ export async function mount(container, ctx, args) {
   );
 
   styleSelect.onchange = () => {
-    const val = styleSelect.value;
-    saveHistoryState();
-    if (val === 'p') {
-      document.execCommand('formatBlock', false, '<p>');
-    } else {
-      document.execCommand('formatBlock', false, `<${val}>`);
-    }
-    pageEl.focus();
-    onContentChange();
+    const isInQuote = blockAt('h1,h2,h3,h4,h5,h6,blockquote,pre')?.matches('blockquote');
+    if (isInQuote && styleSelect.value === 'p') setQuote(true);
+    else exec('formatBlock', `<${styleSelect.value}>`, selectedBlocks());
   };
 
   const textColorInput = h('input', {
@@ -254,7 +303,7 @@ export async function mount(container, ctx, args) {
   );
   zoomSelect.onchange = () => {
     currentZoom = parseFloat(zoomSelect.value);
-    pageEl.style.transform = `scale(${currentZoom})`;
+    pageEl.style.zoom = String(currentZoom);
   };
 
   // Page setup controls
@@ -264,7 +313,6 @@ export async function mount(container, ctx, args) {
     h('option', { value: 'A4' }, 'A4'),
     h('option', { value: 'Letter' }, 'Letter'),
   );
-  pageSizeSelect.value = doc.settings.pageSize;
   pageSizeSelect.onchange = () => {
     doc.settings.pageSize = pageSizeSelect.value === 'Letter' ? 'Letter' : 'A4';
     applyPageSettings();
@@ -277,7 +325,6 @@ export async function mount(container, ctx, args) {
     h('option', { value: 'portrait' }, t('page.portrait', 'Portrait')),
     h('option', { value: 'landscape' }, t('page.landscape', 'Landscape')),
   );
-  orientationSelect.value = doc.settings.orientation;
   orientationSelect.onchange = () => {
     doc.settings.orientation = orientationSelect.value === 'landscape' ? 'landscape' : 'portrait';
     applyPageSettings();
@@ -291,7 +338,6 @@ export async function mount(container, ctx, args) {
     h('option', { value: 'narrow' }, t('page.narrow', 'Narrow (12.7 mm)')),
     h('option', { value: 'wide' }, t('page.wide', 'Wide (38 mm)')),
   );
-  marginsSelect.value = doc.settings.margins;
   marginsSelect.onchange = () => {
     const val = marginsSelect.value;
     doc.settings.margins = val === 'narrow' || val === 'wide' ? val : 'normal';
@@ -302,12 +348,11 @@ export async function mount(container, ctx, args) {
   // Font family selector
   const fontSelect = h(
     'select',
-    { class: 'nx-select is-xs', title: 'Font' },
-    h('option', { value: 'sans' }, 'Sans-Serif'),
-    h('option', { value: 'serif' }, 'Serif'),
-    h('option', { value: 'mono' }, 'Monospace'),
+    { class: 'nx-select is-xs', title: t('page.font') },
+    h('option', { value: 'sans' }, t('page.sans')),
+    h('option', { value: 'serif' }, t('page.serif')),
+    h('option', { value: 'mono' }, t('page.mono')),
   );
-  fontSelect.value = doc.settings.fontFamily || 'sans';
   fontSelect.onchange = () => {
     doc.settings.fontFamily = fontSelect.value;
     applyPageSettings();
@@ -340,6 +385,9 @@ export async function mount(container, ctx, args) {
     findBar.style.display = isFindOpen ? 'flex' : 'none';
     if (isFindOpen) {
       findInput.focus();
+    } else {
+      clearFindHighlights();
+      pageEl.focus({ preventScroll: true });
     }
   };
 
@@ -396,6 +444,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.bold', 'Bold'),
+          'data-command': 'bold',
           onclick: () => exec('bold'),
         },
         h('strong', {}, 'B'),
@@ -405,6 +454,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.italic', 'Italic'),
+          'data-command': 'italic',
           onclick: () => exec('italic'),
         },
         h('em', {}, 'I'),
@@ -414,6 +464,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.underline', 'Underline'),
+          'data-command': 'underline',
           onclick: () => exec('underline'),
         },
         h('u', {}, 'U'),
@@ -423,6 +474,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.strike', 'Strikethrough'),
+          'data-command': 'strikeThrough',
           onclick: () => exec('strikeThrough'),
         },
         h('s', {}, 'S'),
@@ -455,6 +507,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.alignLeft', 'Align Left'),
+          'data-command': 'justifyLeft',
           onclick: () => exec('justifyLeft'),
         },
         icon('view-list'),
@@ -464,6 +517,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.alignCenter', 'Align Center'),
+          'data-command': 'justifyCenter',
           onclick: () => exec('justifyCenter'),
         },
         icon('menu'),
@@ -473,6 +527,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.alignRight', 'Align Right'),
+          'data-command': 'justifyRight',
           onclick: () => exec('justifyRight'),
         },
         icon('view-details'),
@@ -482,6 +537,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.alignJustify', 'Justify'),
+          'data-command': 'justifyFull',
           onclick: () => exec('justifyFull'),
         },
         icon('layout-split'),
@@ -496,6 +552,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.bulletList', 'Bullet List'),
+          'data-command': 'insertUnorderedList',
           onclick: () => exec('insertUnorderedList'),
         },
         icon('view-list'),
@@ -505,6 +562,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.numberList', 'Numbered List'),
+          'data-command': 'insertOrderedList',
           onclick: () => exec('insertOrderedList'),
         },
         icon('view-columns'),
@@ -523,7 +581,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.blockquote', 'Quote'),
-          onclick: () => exec('formatBlock', '<blockquote>'),
+          onclick: () => setQuote(),
         },
         icon('quote'),
       ),
@@ -573,7 +631,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.hr', 'Horizontal Rule'),
-          onclick: () => exec('insertHorizontalRule'),
+          onclick: () => insertBlocks('<hr>'),
         },
         icon('minus'),
       ),
@@ -591,7 +649,7 @@ export async function mount(container, ctx, args) {
         {
           class: 'nx-btn is-xs is-ghost',
           title: t('toolbar.clearFormat', 'Clear Formatting'),
-          onclick: () => exec('removeFormat'),
+          onclick: () => clearFormat(),
         },
         icon('trash'),
       ),
@@ -639,23 +697,22 @@ export async function mount(container, ctx, args) {
   );
   findPrevBtn.onclick = () => navigateFind(-1);
 
-  const replaceBtn = h('button', { class: 'nx-btn is-xs is-ghost', title: t('find.replaceOne', 'Replace') }, 'Replace');
+  const replaceBtn = h(
+    'button',
+    { class: 'nx-btn is-xs is-ghost', title: t('find.replaceOne', 'Replace') },
+    t('find.replaceOne'),
+  );
   replaceBtn.onclick = () => replaceCurrentMatch();
 
   const replaceAllBtn = h(
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('find.replaceAll', 'Replace All') },
-    'All',
+    t('find.all'),
   );
   replaceAllBtn.onclick = () => replaceAllMatches();
 
-  const closeFindBtn = h('button', { class: 'nx-btn is-xs is-ghost', title: 'Close' }, icon('close'));
-  closeFindBtn.onclick = () => {
-    isFindOpen = false;
-    findBtn.setAttribute('aria-pressed', 'false');
-    findBar.style.display = 'none';
-    clearFindHighlights();
-  };
+  const closeFindBtn = h('button', { class: 'nx-btn is-xs is-ghost', title: t('common.close') }, icon('close'));
+  closeFindBtn.onclick = () => findBtn.click();
 
   findInput.oninput = () => updateFindMatches();
   findInput.onkeydown = (e) => {
@@ -714,9 +771,27 @@ export async function mount(container, ctx, args) {
   const viewport = h('div', { class: 'nx-write-viewport' }, pageEl);
 
   function applyPageSettings() {
+    pageSizeSelect.value = doc.settings.pageSize;
+    orientationSelect.value = doc.settings.orientation;
+    marginsSelect.value = doc.settings.margins;
+    fontSelect.value = doc.settings.fontFamily || 'sans';
     pageEl.className = `nx-write-page size-${doc.settings.pageSize.toLowerCase()} ${doc.settings.orientation} margins-${doc.settings.margins} font-${doc.settings.fontFamily || 'sans'}`;
   }
   applyPageSettings();
+
+  // The paper gets the document and nothing else of the desktop. The events also come for the browser's own print command.
+  const paper = h('div', { class: 'nx-write-print' });
+  const fillPaper = () => {
+    if (ctx.window?.isFocused === false) return;
+    const copy = /** @type {HTMLElement} */ (pageEl.cloneNode(true));
+    copy.removeAttribute('contenteditable');
+    copy.removeAttribute('style'); // the zoom of the screen
+    paper.replaceChildren(h('style', {}, pageRule(doc.settings, 'nx-write')), copy);
+    document.body.append(paper);
+  };
+  window.addEventListener('beforeprint', fillPaper, { signal: ctx.signal });
+  window.addEventListener('afterprint', () => paper.remove(), { signal: ctx.signal });
+  ctx.signal.addEventListener('abort', () => paper.remove());
 
   // ─── Footer / Status Bar ────────────────────────────────────────────────
   const wordsStat = h('span', { class: 'nx-write-stat-item' });
@@ -727,14 +802,14 @@ export async function mount(container, ctx, args) {
     const stats = computeStats(pageEl);
     wordsStat.textContent = `${stats.words} ${t('stats.words', 'Words')}`;
     charsStat.textContent = `${stats.characters} ${t('stats.characters', 'Characters')}`;
-    readingStat.textContent = `${stats.readingTimeMinutes} min read`;
+    readingStat.textContent = t('stats.readShort', { count: stats.readingTimeMinutes });
   }
 
   const footer = h(
     'div',
     { class: 'nx-write-footer' },
     h('div', { class: 'nx-write-stats-bar' }, wordsStat, charsStat, readingStat),
-    h('div', { style: 'cursor: pointer;', onclick: () => showStatsModal() }, icon('info'), ' Details'),
+    h('div', { style: 'cursor: pointer;', onclick: () => showStatsModal() }, icon('info'), ` ${t('stats.details')}`),
   );
 
   // Assemble Main Workspace
@@ -746,31 +821,58 @@ export async function mount(container, ctx, args) {
   root.appendChild(footer);
 
   // ─── History & Content Management ───────────────────────────────────────
+  /** The page with the place of the caret: child indexes from the page down, then the offset. @returns {HistoryState} */
+  function snapshot() {
+    pageEl.normalize(); // as the page will be when it comes back from its HTML
+    const selection = window.getSelection();
+    let node = selection?.focusNode ?? null;
+    /** @type {number[] | null} */
+    let caret = null;
+    if (selection && pageEl.contains(node)) {
+      caret = [selection.focusOffset];
+      for (; node && node !== pageEl; node = node.parentNode)
+        caret.unshift(Array.prototype.indexOf.call(node.parentNode?.childNodes, node));
+    }
+    return { html: pageEl.innerHTML, caret };
+  }
+
+  /** @param {HistoryState} state */
+  function showState({ html, caret }) {
+    pageEl.innerHTML = html;
+    pageEl.focus({ preventScroll: true });
+    /** @type {Node | undefined} */
+    let node = pageEl;
+    for (const index of caret?.slice(0, -1) ?? []) node = node?.childNodes[index];
+    if (caret && node) {
+      const length = node.nodeType === 3 ? (node.textContent ?? '').length : node.childNodes.length;
+      window.getSelection()?.collapse(node, Math.min(caret[caret.length - 1], length));
+    }
+    lastTyped = 0;
+    onContentChange();
+  }
+
   function saveHistoryState() {
-    undoStack.push(pageEl.innerHTML);
-    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    lastTyped = 0;
     redoStack.length = 0; // Clear redo on new action
+    const state = snapshot();
+    if (undoStack.at(-1)?.html === state.html) return;
+    undoStack.push(state);
+    let chars = undoStack.reduce((sum, { html }) => sum + html.length, 0);
+    while (undoStack.length > MAX_HISTORY || (undoStack.length > 1 && chars > MAX_HISTORY_CHARS))
+      chars -= undoStack.shift()?.html.length ?? 0;
   }
 
-  function undoAction() {
-    if (undoStack.length === 0) return;
-    redoStack.push(pageEl.innerHTML);
-    const prev = undoStack.pop();
-    if (prev !== undefined) {
-      pageEl.innerHTML = prev;
-      onContentChange();
-    }
+  /** @param {HistoryState[]} from @param {HistoryState[]} to */
+  function step(from, to) {
+    const now = snapshot();
+    let state = from.pop();
+    while (state?.html === now.html) state = from.pop(); // a command that changed nothing
+    if (!state) return;
+    to.push(now);
+    showState(state);
   }
-
-  function redoAction() {
-    if (redoStack.length === 0) return;
-    undoStack.push(pageEl.innerHTML);
-    const next = redoStack.pop();
-    if (next !== undefined) {
-      pageEl.innerHTML = next;
-      onContentChange();
-    }
-  }
+  const undoAction = () => step(undoStack, redoStack);
+  const redoAction = () => step(redoStack, undoStack);
 
   let outlineDebounce = 0;
   function onContentChange(recordHistory = true) {
@@ -779,47 +881,371 @@ export async function mount(container, ctx, args) {
     }
     doc.content = pageEl.innerHTML;
     updateFooterStats();
+    updateToolbar();
 
     clearTimeout(outlineDebounce);
     outlineDebounce = window.setTimeout(updateOutline, 300);
   }
 
-  pageEl.addEventListener('input', () => {
+  /** Shows the format at the caret in the toolbar. */
+  function updateToolbar() {
+    const node = window.getSelection()?.focusNode ?? null;
+    if (!pageEl.contains(node)) return;
+    const block = blockAt('h1,h2,h3,h4,h5,h6,blockquote,pre');
+    // Without a selected entry every choice is a change, so "Normal Text" also ends a quote.
+    styleSelect.value = block ? block.localName : 'p';
+    for (const button of toolbar.querySelectorAll('[data-command]')) {
+      const command = button.getAttribute('data-command') ?? '';
+      button.setAttribute('aria-pressed', String(!!document.queryCommandState?.(command)));
+    }
+  }
+  document.addEventListener('selectionchange', updateToolbar, { signal: ctx.signal });
+
+  /** The nearest element around the caret that matches, inside the page. @param {string} selector */
+  function blockAt(selector) {
+    const node = window.getSelection()?.focusNode;
+    const block = (node instanceof Element ? node : node?.parentElement)?.closest(selector);
+    return block && block !== pageEl && pageEl.contains(block) ? block : null;
+  }
+
+  // Enter after a heading or a list starts a paragraph, not a <div>.
+  pageEl.addEventListener('focus', () => document.execCommand?.('defaultParagraphSeparator', false, 'p'));
+
+  /** Enter in a code block and in a checklist. True: done here. */
+  function enterAtCaret() {
+    const range = window.getSelection()?.getRangeAt(0);
+    const code = blockAt('pre');
+    if (range && code?.contains(range.commonAncestorContainer)) {
+      // Safari would start a new code block.
+      saveHistoryState();
+      range.deleteContents();
+      const line = new Text('\n');
+      range.insertNode(line);
+      const rest = document.createRange();
+      rest.setStartAfter(line);
+      rest.setEnd(code, code.childNodes.length);
+      if (!rest.toString()) line.after('\n'); // the last line end of a block is not visible
+      // One piece of text: Safari loses the caret when a snapshot joins the pieces.
+      const start = line.previousSibling instanceof Text ? line.previousSibling : line;
+      const at = start === line ? 0 : start.length;
+      pageEl.normalize();
+      window.getSelection()?.collapse(at ? start : line, at + 1);
+      onContentChange();
+      return true;
+    }
+    const quoted = blockAt('blockquote > p');
+    if (quoted && range?.collapsed && isEmpty(quoted)) {
+      setQuote(true); // Enter in an empty paragraph ends the quote
+      return true;
+    }
+    const item = blockAt('ul.checklist > li');
+    if (!item || item.textContent?.trim() || item.querySelector('img') || !range?.collapsed) return false;
+    saveHistoryState(); // Enter in an empty item ends the list
+    const list = /** @type {Element} */ (item.parentElement);
+    const rest = /** @type {Element} */ (list.cloneNode(false));
+    while (item.nextSibling) rest.append(item.nextSibling);
+    item.remove();
+    const line = h('p', {}, h('br'));
+    list.after(line);
+    if (rest.childElementCount) line.after(rest);
+    if (!list.childElementCount) list.remove();
+    window.getSelection()?.collapse(line, 0);
+    onContentChange();
+    return true;
+  }
+
+  /** @type {Set<Element>} */
+  let styledBefore = new Set(); // the elements with a style before a paste
+  let isInCommand = false; // a command runs for each block: one Undo step, but Safari reports every block
+
+  pageEl.addEventListener('beforeinput', (e) => {
+    // The browser's own undo does not know the changes that Write makes.
+    if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
+      e.preventDefault();
+      if (e.inputType === 'historyUndo') undoAction();
+      else redoAction();
+      return;
+    }
+    if (e.inputType === 'insertParagraph' && enterAtCaret()) return e.preventDefault();
+    if (e.inputType === 'insertFromPaste') styledBefore = new Set(pageEl.querySelectorAll('[style]'));
+    const isTyping = /^(insertText|insertCompositionText|deleteContent(Back|For)ward)$/.test(e.inputType);
+    if (!isInCommand && (!isTyping || Date.now() - lastTyped > 1000)) saveHistoryState();
+    if (isTyping) lastTyped = Date.now();
+  });
+  pageEl.addEventListener('input', (e) => {
+    const { inputType } = /** @type {InputEvent} */ (e);
+    if (inputType === 'insertFromPaste') dropPageColors();
+    const item = inputType === 'insertParagraph' ? blockAt('ul.checklist > li') : null;
+    if (item && !item.querySelector('input')) {
+      item.prepend(h('input', { type: 'checkbox' }));
+      if (!item.textContent) window.getSelection()?.collapse(item, 1);
+    }
     onContentChange();
   });
 
-  pageEl.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
-      e.preventDefault();
-      if (e.shiftKey) redoAction();
-      else undoAction();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
-      e.preventDefault();
-      redoAction();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-      e.preventDefault();
-      saveFile();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-      e.preventDefault();
-      findBtn.click();
+  /** Chrome and Safari paste the black, white and gray of a web page as styles: black text on dark paper. */
+  function dropPageColors() {
+    const isGray = (/** @type {string} */ color) => {
+      const [r, g, b] = (color.match(/[\d.]+/g) ?? []).map(Number);
+      return /^rgb/.test(color) && Math.max(r, g, b) - Math.min(r, g, b) < 16;
+    };
+    for (const el of /** @type {NodeListOf<HTMLElement>} */ (pageEl.querySelectorAll('[style]'))) {
+      if (styledBefore.has(el)) continue;
+      if (isGray(el.style.color)) el.style.color = '';
+      if (isGray(el.style.backgroundColor)) el.style.backgroundColor = '';
     }
+  }
+
+  // Tab goes through the cells of a table and leaves it after the last one.
+  pageEl.addEventListener('keydown', (e) => {
+    const cell = e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && blockAt('td,th');
+    if (!cell) return;
+    const cells = [...(cell.closest('table')?.querySelectorAll('td,th') ?? [])];
+    const next = cells[cells.indexOf(cell) + (e.shiftKey ? -1 : 1)];
+    if (!next) return;
+    e.preventDefault();
+    window.getSelection()?.selectAllChildren(next);
+  });
+
+  // On the window: a click on a button or in the title takes the focus out of the page.
+  const onKey = (/** @type {KeyboardEvent} */ e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    const key = e.key.toLowerCase();
+    if (key === 's') saveFile();
+    else if (key === 'f') findBtn.click();
+    else if ((key !== 'z' && key !== 'y') || (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox'))
+      return; // a text field has its own undo
+    else if (key === 'y' || e.shiftKey) redoAction();
+    else undoAction();
+    e.preventDefault();
+  };
+  /** @type {HTMLElement} */ (container.closest('.nx-window') ?? container).addEventListener('keydown', onKey, {
+    signal: ctx.signal,
+  });
+
+  pageEl.addEventListener('click', (e) => {
+    const link = /** @type {HTMLElement} */ (e.target).closest('.nx-write-toc a');
+    if (!link) return;
+    e.preventDefault(); // it would change the address of the desktop
+    const id = link.getAttribute('data-target-id');
+    const headings = [...pageEl.querySelectorAll('h1, h2, h3')];
+    // In older documents the headings have no id.
+    const heading =
+      headings.find((el) => el.id === id) ?? headings.find((el) => el.textContent?.trim() === link.textContent);
+    heading?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
   // Handle interactive checkboxes
   pageEl.addEventListener('change', (e) => {
     const target = /** @type {HTMLInputElement} */ (e.target);
     if (target && target.type === 'checkbox') {
+      saveHistoryState(); // the HTML still has the state before the click
       if (target.checked) target.setAttribute('checked', 'checked');
       else target.removeAttribute('checked');
       onContentChange();
     }
   });
 
-  // Helper command runner
-  function exec(command, value = null) {
+  /** The pieces of text on the page. A list command makes new ones, in the same order. */
+  function texts() {
+    const walker = document.createTreeWalker(pageEl, NodeFilter.SHOW_TEXT);
+    const found = [];
+    while (walker.nextNode()) if (walker.currentNode.textContent?.trim()) found.push(walker.currentNode);
+    return found;
+  }
+
+  const TEXT_LINES = 'p,div,h1,h2,h3,h4,h5,h6,pre';
+
+  /** The paragraphs, headings and code blocks with a part of the selection. */
+  function selectedBlocks() {
+    const selection = /** @type {Selection} */ (window.getSelection());
+    if (!pageEl.contains(selection.focusNode)) return [];
+    const range = selection.getRangeAt(0);
+    return [...pageEl.querySelectorAll(TEXT_LINES)].filter(
+      (block) => !block.querySelector(BLOCK_TAGS) && isSelected(range, block),
+    );
+  }
+
+  /**
+   * Runs a command of the browser.
+   * @param {string} command
+   * @param {string} [value]
+   * @param {Element[]} [blocks] run it for each one: Chrome and Safari make one heading of all selected paragraphs
+   */
+  function exec(command, value = '', blocks = []) {
+    const selection = /** @type {Selection} */ (window.getSelection());
+    if (!pageEl.contains(selection.focusNode)) pageEl.focus(); // nobody has clicked into the page yet
     saveHistoryState();
-    document.execCommand(command, false, value);
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+    const oldTexts = texts();
+    const [anchorText, focusText] = [anchorNode, focusNode].map((node) => oldTexts.indexOf(node));
+    const before = new Set(pageEl.childNodes);
+    const isEach = blocks.length > 1;
+    if (isEach) {
+      isInCommand = true;
+      const changed = blocks.map((block) => {
+        selection.selectAllChildren(block);
+        document.execCommand(command, false, value);
+        return blockAt(TEXT_LINES) ?? block;
+      });
+      isInCommand = false;
+      const last = changed[changed.length - 1];
+      selection.setBaseAndExtent(changed[0], 0, last, last.childNodes.length);
+    } else document.execCommand(command, false, value);
     pageEl.focus();
+    // Safari writes the size of normal text into what it moves: a heading made of it would stay small.
+    const sized = /** @type {NodeListOf<HTMLElement>} */ (pageEl.querySelectorAll('[style*="--text-md"]'));
+    for (const el of sized) {
+      el.style.fontSize = '';
+      if (!el.getAttribute('style')) el.removeAttribute('style');
+      if (el.localName === 'span' && !el.attributes.length) el.replaceWith(...el.childNodes);
+    }
+    const isList = /List$/.test(command);
+    if (isList) tidyLists(before);
+    if (isList || isEach || sized.length) {
+      pageEl.normalize();
+      // Chrome puts the caret at the start of the item.
+      const newTexts = texts();
+      const [anchor, focus] = [newTexts[anchorText], newTexts[focusText]];
+      // The lines of a code block become several pieces: then all changed blocks stay selected.
+      if (anchor && focus && (!isEach || newTexts.length === oldTexts.length))
+        selection.setBaseAndExtent(anchor, anchorOffset, focus, focusOffset);
+    }
+    onContentChange();
+  }
+
+  /**
+   * Puts the loose text between blocks into paragraphs.
+   * @param {Node[]} nodes
+   * @param {Element} [paragraph] is copied for each one
+   * @param {boolean} [isLines] a line break starts a new paragraph
+   */
+  function wrapText(nodes, paragraph = h('p'), isLines = false) {
+    /** @type {Element | null} */
+    let line = null;
+    for (const node of nodes) {
+      const isBreak = isLines && node.nodeName === 'BR';
+      if (node instanceof Element && node.matches(BLOCK_TAGS)) line = null;
+      else if (isBreak && line) {
+        line = null;
+        node.parentNode?.removeChild(node);
+      } else if (line || node.nodeName === 'BR' || node.textContent?.trim()) {
+        if (!line) {
+          line = /** @type {Element} */ (paragraph.cloneNode(false));
+          node.parentNode?.insertBefore(line, node);
+        }
+        line.append(node);
+        if (isBreak) line = null;
+      }
+    }
+  }
+
+  /**
+   * Chrome and Safari put a list into the paragraph it was made from, which no HTML file can hold: it would come
+   * back with empty lines. All browsers leave loose text when they take a list away: it becomes paragraphs again.
+   * @param {Set<Node>} before the children of the page before the command
+   */
+  function tidyLists(before) {
+    const selection = /** @type {Selection} */ (window.getSelection());
+    const caret = selection.focusNode?.childNodes[selection.focusOffset]; // an empty line: a <br> or an item
+    for (const paragraph of pageEl.querySelectorAll('p:has(> ul, > ol)')) {
+      const nodes = [...paragraph.childNodes];
+      const style = paragraph.getAttribute('style');
+      if (style)
+        for (const list of paragraph.querySelectorAll(':scope > ul, :scope > ol')) list.setAttribute('style', style);
+      paragraph.replaceWith(...nodes);
+      wrapText(nodes, paragraph);
+    }
+    wrapText(
+      [...pageEl.childNodes].filter((node) => !before.has(node)),
+      h('p'),
+      true,
+    );
+    // Moving the nodes took the caret out of an empty line.
+    if (!caret?.isConnected || caret.textContent) return;
+    if (caret.nodeName === 'BR')
+      selection.collapse(caret.parentNode, Array.prototype.indexOf.call(caret.parentNode?.childNodes, caret));
+    else selection.collapse(caret, 0);
+  }
+
+  /** Returns a function that selects the same text again after its blocks have moved. */
+  function holdSelection() {
+    const selection = /** @type {Selection} */ (window.getSelection());
+    const range = selection.getRangeAt(0);
+    /** The text or line break at one end of the selection. @returns {() => [Node, number]} */
+    const hold = (/** @type {Node} */ node, /** @type {number} */ offset, isEnd = false) => {
+      if (node instanceof Text) return () => [node, offset];
+      const isAfter = offset > 0 && (isEnd || offset === node.childNodes.length);
+      let leaf = node.childNodes[isAfter ? offset - 1 : offset];
+      if (!leaf) return () => [node, 0];
+      for (let next = leaf; next; next = /** @type {ChildNode} */ (isAfter ? leaf.lastChild : leaf.firstChild))
+        leaf = next;
+      if (leaf instanceof Text) return () => [leaf, isAfter ? /** @type {Text} */ (leaf).length : 0];
+      return () => {
+        const parent = leaf.parentNode ?? pageEl;
+        return [parent, Array.prototype.indexOf.call(parent.childNodes, leaf) + (isAfter ? 1 : 0)];
+      };
+    };
+    const start = hold(range.startContainer, range.startOffset);
+    const end = range.collapsed ? start : hold(range.endContainer, range.endOffset, true);
+    return () => {
+      const [from, to] = [start(), end()];
+      if (pageEl.contains(from[0]) && pageEl.contains(to[0])) selection.setBaseAndExtent(...from, ...to);
+    };
+  }
+
+  /** @param {Range} range @param {Node} node */
+  function isSelected(range, node) {
+    if (!range.intersectsNode(node)) return false;
+    if (range.collapsed || !node.contains(range.endContainer) || node.contains(range.startContainer)) return true;
+    // A triple click also selects the start of the next block.
+    const part = range.cloneRange();
+    part.setStart(node, 0);
+    return !!part.toString().trim() || !node.textContent?.trim();
+  }
+
+  /**
+   * Puts the selected blocks into one quote, or takes them out of it. The browsers make one paragraph of all
+   * the selected ones, and cannot end a quote that has paragraphs, as those from Markdown files.
+   * @param {boolean} [isEnding] never makes a quote
+   */
+  function setQuote(isEnding = false) {
+    const selection = /** @type {Selection} */ (window.getSelection());
+    if (!pageEl.contains(selection.focusNode)) pageEl.focus();
+    saveHistoryState();
+    const around = selection.getRangeAt(0).commonAncestorContainer;
+    const el = /** @type {Element} */ (around instanceof Element ? around : around.parentElement);
+    const quote = el.closest('blockquote');
+    const parent = quote ?? /** @type {Element} */ (el.closest('td,th,div')); // the page is a div too
+    const restore = holdSelection();
+    wrapText([...parent.childNodes]);
+    if (!parent.childElementCount) parent.append(h('p', {}, h('br')));
+    restore();
+    const range = selection.getRangeAt(0);
+    let blocks = [...parent.children].filter((block) => isSelected(range, block));
+    if (!blocks.length) blocks = [parent.children[Math.min(range.startOffset, parent.childElementCount - 1)]];
+    const quotes = blocks.filter((block) => block.matches('blockquote'));
+    const isLeaving = isEnding || !!quote || quotes.length === blocks.length;
+    for (const inner of quotes) wrapText([...inner.childNodes]);
+    if (quote) {
+      const rest = /** @type {Element} */ (quote.cloneNode(false));
+      rest.removeAttribute('id');
+      while (blocks[blocks.length - 1].nextSibling)
+        rest.append(/** @type {Node} */ (blocks[blocks.length - 1].nextSibling));
+      quote.after(...blocks);
+      if (rest.childElementCount) blocks[blocks.length - 1].after(rest);
+      if (!quote.childElementCount) quote.remove();
+    } else {
+      if (!isLeaving) {
+        const box = h('blockquote');
+        blocks[0].before(box);
+        box.append(...blocks);
+      }
+      for (const inner of quotes) inner.replaceWith(...inner.childNodes);
+    }
+    pageEl.focus({ preventScroll: true });
+    restore();
+    if (selection.focusNode === parent) selection.collapse(blocks[0], 0); // an empty page
     onContentChange();
   }
 
@@ -833,51 +1259,205 @@ export async function mount(container, ctx, args) {
       return;
     }
 
-    outline.forEach((item) => {
+    outline.forEach((item, index) => {
       const li = h(
         'li',
         {
           class: `nx-write-outline-item level-${item.level}`,
           title: item.text,
-          onclick: () => {
-            const el = pageEl.querySelector(`#${item.id}`) || findHeadingByText(item.text);
-            if (el) {
-              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-          },
+          onclick: () =>
+            pageEl.querySelectorAll('h1, h2, h3')[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
         },
-        item.text || 'Untitled Heading',
+        item.text || t('outline.untitled'),
       );
       outlineList.appendChild(li);
     });
   }
 
-  function findHeadingByText(text) {
-    const headings = pageEl.querySelectorAll('h1, h2, h3');
-    for (const hEl of headings) {
-      if ((hEl.textContent || '').trim() === text) return hEl;
-    }
-    return null;
+  /** @param {Element} el */
+  const isEmpty = (el) => !el.textContent?.trim() && !el.querySelector('img,input,audio,video,table,hr');
+
+  /**
+   * The second half of a split list can start with an item that has nothing but the rest of a nested list:
+   * this list takes the place of the item.
+   * @param {Element} list
+   * @param {Element} [until] this item stays
+   */
+  function dropShells(list, until) {
+    const item = list.firstElementChild;
+    if (!item || item === until) return;
+    const own = /** @type {Element} */ (item.cloneNode(true));
+    for (const inner of own.querySelectorAll('ul,ol')) inner.remove();
+    const lists = [...item.children].filter((el) => el.matches('ul,ol'));
+    if (!lists.length || !isEmpty(own)) return;
+    list.before(...lists);
+    item.remove();
+    if (!list.childElementCount) list.remove();
+    dropShells(lists[0], until);
   }
 
   // ─── Formatting Enhancements ────────────────────────────────────────────
-  function insertChecklist() {
+  /**
+   * Puts blocks at the caret, between the two halves of its paragraph. insertHTML would turn a code block
+   * into text of the paragraph (Chrome, Safari) or leave an empty line at the caret (Firefox).
+   * @param {string} html
+   * @param {string} [placeholder] a text in the new blocks that the next typed letter replaces
+   * @param {boolean} [isReplacing] the selected text is in the new blocks
+   */
+  function insertBlocks(html, placeholder = '', isReplacing = false) {
+    const selection = /** @type {Selection} */ (window.getSelection());
+    if (!pageEl.contains(selection.focusNode)) pageEl.focus();
     saveHistoryState();
-    const checklistHtml = `<ul class="checklist"><li><input type="checkbox"> New checklist item</li></ul><p><br></p>`;
-    document.execCommand('insertHTML', false, checklistHtml);
-    pageEl.focus();
+    const range = selection.getRangeAt(0);
+    if (isReplacing) range.deleteContents();
+    range.collapse(false);
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const blocks = [...template.content.children];
+    const last = blocks[blocks.length - 1];
+    let part = blockAt('p,h1,h2,h3,h4,h5,h6,pre');
+    for (
+      let list = blockAt('ul,ol');
+      list;
+      list = list.parentElement?.closest('.nx-write-page ul,.nx-write-page ol') ?? null
+    )
+      part = list; // the whole list, not the item
+    if (part) {
+      range.setEnd(part, part.childNodes.length);
+      const rest = /** @type {Element} */ (part.cloneNode(false));
+      rest.removeAttribute('id');
+      rest.append(range.extractContents());
+      part.after(...blocks, rest);
+      for (const half of [part, rest]) {
+        for (const item of half.querySelectorAll('li')) if (isEmpty(item)) item.remove();
+        if (isEmpty(half)) half.remove();
+      }
+      if (part.id && !part.isConnected) rest.id = part.id; // links to this heading
+      if (part instanceof HTMLOListElement && rest instanceof HTMLOListElement)
+        rest.start = part.start + part.children.length; // goes on counting
+      if (rest.matches('ul,ol')) dropShells(rest);
+    } else {
+      const at = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+      const table = at?.closest('td,th') ? null : at?.closest('table'); // cells were selected: nothing fits between them
+      if (table) table.after(template.content);
+      else range.insertNode(template.content);
+      // What is left of the first and the last paragraph of a selection.
+      for (const el of [blocks[0].previousElementSibling, last.nextElementSibling])
+        if (el?.matches('p,h1,h2,h3,h4,h5,h6') && isEmpty(el) && !el.querySelector('br')) el.remove();
+    }
+
+    let next = last.nextElementSibling;
+    if (!next?.matches('p,h1,h2,h3,h4,h5,h6')) last.after((next = h('p', {}, h('br'))));
+    const walker = document.createTreeWalker(blocks[0], NodeFilter.SHOW_TEXT);
+    while (placeholder && walker.nextNode()) {
+      const text = /** @type {Text} */ (walker.currentNode);
+      const start = text.data.indexOf(placeholder);
+      if (start < 0) continue;
+      selection.setBaseAndExtent(text, start, text, start + placeholder.length);
+      break;
+    }
+    if (!placeholder) selection.collapse(next, 0);
+    pageEl.focus({ preventScroll: true });
+    blocks[0].scrollIntoView({ block: 'nearest' });
     onContentChange();
+  }
+
+  /** The browsers clear only the text: not the headings, the lists and (Firefox) the styles of a paragraph. */
+  function clearFormat() {
+    exec('removeFormat');
+    const range = /** @type {Selection} */ (window.getSelection()).getRangeAt(0).cloneRange();
+    const selected = (/** @type {string} */ selector) =>
+      [...pageEl.querySelectorAll(selector)].filter((el) => !el.closest('.nx-write-toc') && isSelected(range, el));
+    const headings = selected('h1,h2,h3,h4,h5,h6');
+    const caretItem = range.collapsed ? blockAt('li') : null;
+    /** The content of an item without the lists in it. */
+    const ownNodes = (/** @type {Element} */ item) =>
+      [...item.childNodes].filter((node) => !(node instanceof Element && node.matches('ul,ol')));
+    const items = selected(':is(ul,ol) > li').filter((item) =>
+      range.collapsed
+        ? item === caretItem
+        : ownNodes(item).some(
+            (node) => (node instanceof Element || node.textContent?.trim()) && isSelected(range, node),
+          ),
+    );
+    // Before the selection is held: a checkbox at its start would be gone afterwards.
+    for (const node of items.flatMap(ownNodes))
+      if (node instanceof Element) (node.matches('input') ? node : node.querySelector('input'))?.remove();
+    for (const item of items)
+      if (ownNodes(item).every((node) => node instanceof Text && !node.data.trim())) item.prepend(h('br', {})); // else no line is left
+    const restore = holdSelection();
+    for (const el of [...selected('p,h1,h2,h3,h4,h5,h6'), ...items]) el.removeAttribute('style');
+    for (const heading of headings) heading.replaceWith(h('p', {}, ...heading.childNodes));
+    for (const item of items) takeOutOfList(item);
+    restore();
+    onContentChange();
+  }
+
+  /** Makes a list item a paragraph, between the two halves of its list. @param {Element} item */
+  function takeOutOfList(item) {
+    const nodes = [...item.childNodes];
+    let part = /** @type {Element} */ (item.parentElement);
+    // Up to the outermost list, but not out of a table cell or a quote.
+    const limits = 'ul,ol,td,th,blockquote,.nx-write-page';
+    for (let el = part; el.matches('ul,ol'); el = /** @type {any} */ (el.parentElement?.closest(limits))) part = el;
+    const range = document.createRange();
+    range.setStartBefore(item);
+    range.setEnd(part, part.childNodes.length);
+    const rest = /** @type {Element} */ (part.cloneNode(false));
+    rest.removeAttribute('id');
+    rest.append(range.extractContents());
+    part.after(rest);
+    dropShells(rest, item);
+    for (const list of [...part.querySelectorAll('ul,ol'), part]) if (!list.childElementCount) list.remove();
+    if (part instanceof HTMLOListElement && rest instanceof HTMLOListElement)
+      rest.start = part.start + part.children.length; // the item itself does not count any more
+    const list = /** @type {Element} */ (item.parentElement);
+    list.before(...nodes);
+    item.remove();
+    if (!list.childElementCount) list.remove();
+    wrapText(nodes);
+  }
+
+  /** The selected text, for a block that takes it over. */
+  const selectedText = () => {
+    const selection = window.getSelection();
+    return selection && pageEl.contains(selection.focusNode) ? selection.toString().trim() : '';
+  };
+
+  function insertChecklist() {
+    const text = selectedText();
+    const items = (text || t('insert.checkItem')).split(/\n+/);
+    const html = items.map((item) => `<li><input type="checkbox"> ${escapeHtml(item)}</li>`).join('');
+    insertBlocks(`<ul class="checklist">${html}</ul>`, text ? '' : items[0], !!text);
   }
 
   function insertCodeBlock() {
-    saveHistoryState();
-    const codeHtml = `<pre><code>// Write your code here\n</code></pre><p><br></p>`;
-    document.execCommand('insertHTML', false, codeHtml);
-    pageEl.focus();
-    onContentChange();
+    const text = selectedText();
+    const code = text.replace(/\n\n/g, '\n') || `// ${t('insert.code')}`; // two line ends between paragraphs
+    insertBlocks(`<pre><code>${escapeHtml(code)}\n</code></pre>`, text ? '' : code, !!text);
   }
 
+  /** The fields of a dialog take the caret from the page. Returns a function that puts it back. */
+  function keepCaret() {
+    const selection = window.getSelection();
+    const range = pageEl.contains(selection?.anchorNode ?? null) ? selection?.getRangeAt(0).cloneRange() : null;
+    return () => {
+      pageEl.focus();
+      if (!range) return;
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    };
+  }
+
+  /** Enter in a field of a dialog does what its Insert button does. @param {HTMLInputElement[]} inputs */
+  const enterInserts =
+    (...inputs) =>
+    (/** @type {(value: boolean) => void} */ close) => {
+      for (const input of inputs) input.addEventListener('keydown', (e) => e.key === 'Enter' && close(true));
+    };
+
   async function promptInsertTable() {
+    const restoreCaret = keepCaret();
     const rowsInput = h('input', { type: 'number', value: '3', min: '1', max: '20', class: 'nx-input' });
     const colsInput = h('input', { type: 'number', value: '3', min: '1', max: '10', class: 'nx-input' });
 
@@ -890,69 +1470,85 @@ export async function mount(container, ctx, args) {
         h('label', {}, t('table.cols', 'Columns'), colsInput),
       ),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Insert', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.insert'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
+      onOpen: enterInserts(rowsInput, colsInput),
     });
 
     if (!ok) return;
-    const rows = parseInt(rowsInput.value, 10) || 3;
-    const cols = parseInt(colsInput.value, 10) || 3;
+    const size = (/** @type {HTMLInputElement} */ { value, max }) =>
+      Math.min(Math.max(parseInt(value, 10) || 3, 1), Number(max));
+    const rows = size(rowsInput);
+    const cols = size(colsInput);
 
     let tableHtml = '<table><thead><tr>';
-    for (let c = 0; c < cols; c++) tableHtml += `<th>Header ${c + 1}</th>`;
+    for (let c = 0; c < cols; c++) tableHtml += `<th>${t('insert.header', { n: c + 1 })}</th>`;
     tableHtml += '</tr></thead><tbody>';
     for (let r = 0; r < rows - 1; r++) {
       tableHtml += '<tr>';
-      for (let c = 0; c < cols; c++) tableHtml += `<td>Cell</td>`;
+      for (let c = 0; c < cols; c++) tableHtml += `<td>${t('insert.cell')}</td>`;
       tableHtml += '</tr>';
     }
-    tableHtml += '</tbody></table><p><br></p>';
+    tableHtml += '</tbody></table>';
 
-    saveHistoryState();
-    document.execCommand('insertHTML', false, tableHtml);
-    pageEl.focus();
-    onContentChange();
+    restoreCaret();
+    insertBlocks(tableHtml, t('insert.header', { n: 1 }));
   }
 
   async function promptInsertLink() {
+    const restoreCaret = keepCaret();
     const urlInput = h('input', { type: 'text', placeholder: 'https://example.com', class: 'nx-input' });
     const ok = await openModal({
       title: t('dialog.insertLink', 'Insert Link'),
       body: h('div', {}, h('label', {}, t('dialog.linkUrl', 'Link URL'), urlInput)),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Insert', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.insert'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
+      onOpen: enterInserts(urlInput),
     });
 
-    if (ok && urlInput.value.trim()) {
-      saveHistoryState();
-      document.execCommand('createLink', false, urlInput.value.trim());
-      pageEl.focus();
-      onContentChange();
+    let url = urlInput.value.trim();
+    if (!ok || !url) return;
+    // Without a scheme the address would be a page of this desktop; "localhost:3000" has none.
+    if (!/^((tel|sms):|[a-z][a-z\d+-]*:(?!\d+([/?#]|$))|[/#.])/i.test(url))
+      url = `${/^[^/]+@/.test(url) ? 'mailto:' : 'https://'}${url}`;
+    restoreCaret();
+    const selection = window.getSelection();
+    if (!selection?.isCollapsed) return exec('createLink', url);
+    saveHistoryState();
+    const link = blockAt('a') ?? h('a', {}, urlInput.value.trim());
+    link.setAttribute('href', url);
+    if (!link.isConnected) {
+      selection.getRangeAt(0).insertNode(link);
+      selection.collapse(link.parentNode, Array.prototype.indexOf.call(link.parentNode?.childNodes, link) + 1);
     }
+    onContentChange();
   }
 
   async function promptInsertImage() {
+    const restoreCaret = keepCaret();
     const urlInput = h('input', {
       type: 'text',
-      placeholder: 'https://example.com/image.png or data:image/...',
+      placeholder: t('dialog.imagePlaceholder'),
       class: 'nx-input',
     });
     const ok = await openModal({
       title: t('dialog.insertImage', 'Insert Image'),
       body: h('div', {}, h('label', {}, t('dialog.imageUrl', 'Image URL or Data URI'), urlInput)),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Insert', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.insert'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
+      onOpen: enterInserts(urlInput),
     });
 
     if (ok && urlInput.value.trim()) {
+      restoreCaret();
       saveHistoryState();
       document.execCommand('insertImage', false, urlInput.value.trim());
       pageEl.focus();
@@ -961,113 +1557,145 @@ export async function mount(container, ctx, args) {
   }
 
   function insertTableOfContents() {
+    saveHistoryState(); // before the headings get their ids
+    let number = 0;
+    for (const heading of pageEl.querySelectorAll('h1, h2, h3')) {
+      if (heading.id) continue;
+      do number++;
+      while (pageEl.querySelector(`#heading-${number}`));
+      heading.id = `heading-${number}`;
+    }
     const outline = extractOutline(pageEl);
-    const tocHtml = generateTocHtml(outline, t('toolbar.toc', 'Table of Contents'));
-    saveHistoryState();
-    document.execCommand('insertHTML', false, tocHtml);
-    pageEl.focus();
-    onContentChange();
+    const tocHtml = generateTocHtml(outline, t('toolbar.toc', 'Table of Contents'), {
+      empty: t('outline.none'),
+      untitled: t('outline.untitled'),
+    });
+    insertBlocks(tocHtml);
+    // The page with the ids and without the table: Undo would show no change. A very large page has no older state.
+    if (number && undoStack.length > 1) undoStack.pop();
   }
 
   // ─── Find & Replace Logic ───────────────────────────────────────────────
-  function updateFindMatches() {
-    const query = findInput.value.trim();
-    currentMatches = [];
-    currentFindIndex = -1;
+  const TEXT_BLOCKS = `${BLOCK_TAGS},td,th,caption`;
 
-    if (!query) {
-      matchLabel.textContent = '';
-      return;
-    }
-
-    const walker = document.createTreeWalker(pageEl, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-      const text = node.textContent || '';
-      let idx = text.toLowerCase().indexOf(query.toLowerCase());
-      while (idx !== -1) {
-        currentMatches.push({ node, offset: idx, length: query.length });
-        idx = text.toLowerCase().indexOf(query.toLowerCase(), idx + 1);
+  /** All places with the text of the find field, in the order of the page. */
+  function findMatches() {
+    /** @type {Match[]} */
+    const matches = [];
+    if (!findInput.value) return matches;
+    // The page keeps some of the typed spaces as no-break spaces.
+    const source = findInput.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ \u00a0]/g, '[ \\u00a0]');
+    const pattern = new RegExp(source, 'giu');
+    pageEl.normalize(); // typing splits the text into pieces
+    /** @type {CharacterData[]} */
+    let pieces = []; // formatting splits a text into pieces; a block, a line break or a picture ends it
+    const place = (/** @type {number} */ index) => {
+      let i = 0;
+      while (index >= pieces[i].length) index -= pieces[i++].length;
+      return { node: pieces[i], offset: index };
+    };
+    const searchPieces = () => {
+      const text = pieces.map((piece) => piece.data).join('');
+      for (const match of text.matchAll(pattern)) {
+        const last = place(match.index + match[0].length - 1);
+        matches.push({ ...place(match.index), endNode: last.node, endOffset: last.offset + 1 });
       }
+      pieces = [];
+    };
+    const blockOf = (/** @type {Node | undefined} */ node) => node?.parentElement?.closest(TEXT_BLOCKS);
+    const walker = document.createTreeWalker(pageEl, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node instanceof Element) {
+        if (node.matches(`${TEXT_BLOCKS},br,img,input,audio,video`)) searchPieces();
+        continue;
+      }
+      if (blockOf(node) !== blockOf(pieces[0])) searchPieces();
+      pieces.push(/** @type {CharacterData} */ (node));
     }
-
-    if (currentMatches.length > 0) {
-      currentFindIndex = 0;
-      highlightMatch(currentMatches[0]);
-      matchLabel.textContent = `1 of ${currentMatches.length}`;
-    } else {
-      matchLabel.textContent = t('find.noMatch', 'No matches');
-    }
+    searchPieces();
+    return matches;
   }
 
-  function navigateFind(dir) {
-    if (currentMatches.length === 0) return;
-    currentFindIndex = (currentFindIndex + dir + currentMatches.length) % currentMatches.length;
-    highlightMatch(currentMatches[currentFindIndex]);
-    matchLabel.textContent = `${currentFindIndex + 1} of ${currentMatches.length}`;
+  /** Searches again and shows the match with this number. */
+  function showMatch(index) {
+    currentMatches = findMatches();
+    const count = currentMatches.length;
+    currentFindIndex = count ? (index + count) % count : -1;
+    if (count) highlightMatch(currentMatches[currentFindIndex]);
+    else clearFindHighlights();
+    if (count) matchLabel.textContent = t('find.count', { n: currentFindIndex + 1, total: count });
+    else matchLabel.textContent = findInput.value ? t('find.noMatch', 'No matches') : '';
   }
 
+  const updateFindMatches = () => showMatch(0);
+  const navigateFind = (dir) => showMatch(currentFindIndex + dir);
+
+  /** @param {Match} match */
+  function rangeOf(match) {
+    const range = document.createRange();
+    range.setStart(match.node, match.offset);
+    range.setEnd(match.endNode, match.endOffset);
+    return range;
+  }
+
+  /** The match that this window shows; all windows of Write share one highlight. @type {Range | null} */
+  let shownMatch = null;
+
+  /** A selection in the page would take the focus: the next letters of the search would go into the text. */
   function highlightMatch(match) {
-    const sel = window.getSelection();
-    if (!sel) return;
-    try {
-      const range = document.createRange();
-      range.setStart(match.node, match.offset);
-      range.setEnd(match.node, match.offset + match.length);
-      sel.removeAllRanges();
-      sel.addRange(range);
-      const parent = match.node.parentElement;
-      parent?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } catch {
-      // range could be invalid if content changed
-    }
+    clearFindHighlights();
+    shownMatch = rangeOf(match);
+    const all = globalThis.CSS?.highlights;
+    if (all && !all.has('nx-write-find')) all.set('nx-write-find', new Highlight());
+    all?.get('nx-write-find')?.add(shownMatch);
+    match.node.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  /** The new text gets the formatting of the first found character. @param {Match} match */
+  function replaceMatch(match) {
+    rangeOf(match).deleteContents();
+    match.node.insertData(match.offset, replaceInput.value);
+    // A link without text cannot be seen, but it would be in the file.
+    for (const { parentElement } of [match.node, match.endNode])
+      for (let el = parentElement; el && !el.textContent && !el.firstElementChild && !el.matches(TEXT_BLOCKS);) {
+        const outer = el.parentElement;
+        el.replaceWith(...el.childNodes);
+        el = outer;
+      }
   }
 
   function replaceCurrentMatch() {
-    if (currentMatches.length === 0 || currentFindIndex < 0) return;
-    const match = currentMatches[currentFindIndex];
-    const rep = replaceInput.value;
+    if (!currentMatches[currentFindIndex]) return;
+    const { node, offset } = currentMatches[currentFindIndex];
+    // The text can be another one since the search.
+    const match = findMatches().find((m) => m.node === node && m.offset === offset);
+    if (!match) return updateFindMatches();
     saveHistoryState();
-
-    const text = match.node.textContent || '';
-    const before = text.substring(0, match.offset);
-    const after = text.substring(match.offset + match.length);
-    match.node.textContent = before + rep + after;
-
+    replaceMatch(match);
     onContentChange();
-    updateFindMatches();
+    const rest = document.createRange(); // stays in place when the search drops a text that became empty
+    rest.setStart(node, offset + replaceInput.value.length);
+    const next = findMatches().findIndex((m) => rest.comparePoint(m.node, m.offset) >= 0);
+    showMatch(Math.max(0, next));
   }
 
   function replaceAllMatches() {
-    const query = findInput.value.trim();
-    if (!query) return;
-    const rep = replaceInput.value;
-    saveHistoryState();
-
-    let count = 0;
-    const walker = document.createTreeWalker(pageEl, NodeFilter.SHOW_TEXT);
-    let node;
-    const nodes = [];
-    while ((node = walker.nextNode())) nodes.push(node);
-
-    nodes.forEach((n) => {
-      const text = n.textContent || '';
-      if (text.toLowerCase().includes(query.toLowerCase())) {
-        const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-        n.textContent = text.replace(regex, rep);
-        count++;
-      }
-    });
-
-    onContentChange();
+    const matches = findMatches();
+    if (!findInput.value) return;
+    if (matches.length) {
+      saveHistoryState();
+      for (const match of matches.reverse()) replaceMatch(match);
+      onContentChange();
+    }
     updateFindMatches();
-    matchLabel.textContent = `${count} replaced`;
+    matchLabel.textContent = t('find.replaced', { count: matches.length });
   }
 
   function clearFindHighlights() {
-    const sel = window.getSelection();
-    sel?.removeAllRanges();
+    if (shownMatch) globalThis.CSS?.highlights?.get('nx-write-find')?.delete(shownMatch);
   }
+  ctx.signal.addEventListener('abort', clearFindHighlights);
 
   // ─── File Operations ────────────────────────────────────────────────────
   async function saveFile(path = currentPath) {
@@ -1080,11 +1708,16 @@ export async function mount(container, ctx, args) {
       try {
         let serialized = '';
         const format = formatOf(path);
+        if (!(await file.mayWrite(path))) return;
         const html = format === 'html' ? await toHtml() : '';
         if (html === null) return;
+        if (format === 'markdown') {
+          if (!(await mayBeMarkdown())) return;
+          if (hasColorsOrAlignment()) lossAccepted = doc;
+        }
         isDirty = false; // a change during the save sets it again
         if (format === 'markdown') {
-          serialized = htmlToMarkdown(pageEl);
+          serialized = toMarkdown();
         } else if (format === 'html') {
           serialized = html;
         } else if (format === 'text') {
@@ -1094,7 +1727,7 @@ export async function mount(container, ctx, args) {
           doc.metadata.modified = Date.now();
           serialized = serializeDocument(doc);
         }
-        await fs.writeFile(path, serialized);
+        await file.write(path, serialized);
       } catch (error) {
         ctx.log.warn('Could not save the file', error);
         updateStatus(true);
@@ -1107,13 +1740,19 @@ export async function mount(container, ctx, args) {
   }
 
   async function saveAsFile() {
-    const defaultName = `${doc.title.toLowerCase().replace(/[^a-z0-9]/gi, '_') || 'document'}.ndoc`;
+    const defaultName = `${doc.title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '_') || 'document'}.ndoc`;
     const path = await ctx.dialog.saveFile({
       title: t('file.saveAs', 'Save As...'),
       suggestedName: currentPath?.split('/').pop() ?? defaultName,
       startIn: currentPath?.split('/').slice(0, -1).join('/'),
     });
     if (path) await saveFile(path);
+  }
+
+  /** A new document is ready to type into. */
+  function caretToStart() {
+    pageEl.focus();
+    window.getSelection()?.collapse(pageEl.firstElementChild ?? pageEl, 0);
   }
 
   function fileMenuEntries() {
@@ -1131,6 +1770,7 @@ export async function mount(container, ctx, args) {
           undoStack.length = redoStack.length = 0; // they belong to the document before
           updateStatus(false);
           onContentChange(false);
+          caretToStart();
         },
       },
       {
@@ -1161,11 +1801,13 @@ export async function mount(container, ctx, args) {
           },
           {
             label: t('file.exportMd', 'Export as Markdown (.md)'),
-            run: () => downloadFile(`${doc.title}.md`, htmlToMarkdown(pageEl), 'text/markdown'),
+            run: async () => {
+              if (await mayBeMarkdown()) downloadFile(`${doc.title}.md`, toMarkdown(), 'text/markdown');
+            },
           },
           {
             label: t('file.exportHtml', 'Export as HTML (.html)'),
-            run: () => downloadFile(`${doc.title}.html`, pageEl.innerHTML, 'text/html'),
+            run: () => downloadFile(`${doc.title}.html`, newHtmlPage(), 'text/html'),
           },
           {
             label: t('file.exportTxt', 'Export as Plain Text (.txt)'),
@@ -1235,47 +1877,43 @@ export async function mount(container, ctx, args) {
 
   async function promptOpenFile() {
     if (!(await mayDiscard())) return;
-    const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/doc.ndoc`, class: 'nx-input' });
-    const ok = await openModal({
-      title: t('file.open', 'Open Document'),
-      body: h('div', {}, h('label', {}, 'Enter file path in VFS:', input)),
-      actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Open', value: true, variant: 'primary' },
-      ],
-      dismissValue: false,
+    const path = await ctx.dialog.openFile({
+      title: t('file.open'),
+      accept: ['.ndoc', '.md', '.markdown', '.html', '.htm', '.txt'],
     });
+    if (typeof path === 'string') await openPath(path);
+  }
 
-    if (ok && input.value.trim() && fs) {
-      const path = input.value.trim();
-      try {
-        doc = await readDocument(path);
-      } catch (e) {
-        return openFailed(path, e);
-      }
-      currentPath = path;
-      titleInput.value = doc.title;
-      pageEl.innerHTML = doc.content;
-      applyPageSettings();
-      undoStack.length = redoStack.length = 0; // they belong to the document before
-      updateStatus(false);
-      onContentChange(false);
+  /** @param {string} path */
+  async function openPath(path) {
+    try {
+      doc = await readDocument(path);
+    } catch (e) {
+      openFailed(path, e);
+      return false;
     }
+    currentPath = path;
+    titleInput.value = doc.title;
+    pageEl.innerHTML = doc.content;
+    applyPageSettings();
+    undoStack.length = redoStack.length = 0; // they belong to the document before
+    updateStatus(false);
+    onContentChange(false);
   }
 
   async function promptImport(type) {
     const textarea = h('textarea', {
       rows: 10,
       style: 'width: 100%; font-family: var(--font-mono); font-size: 13px;',
-      placeholder: type === 'markdown' ? '# Paste Markdown here' : '<h1>Paste HTML here</h1>',
+      placeholder: type === 'markdown' ? t('dialog.pasteMd') : t('dialog.pasteHtml'),
     });
 
     const ok = await openModal({
       title: type === 'markdown' ? t('file.importMd', 'Import Markdown') : t('file.importHtml', 'Import HTML'),
       body: textarea,
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Import', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.import'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -1308,7 +1946,7 @@ export async function mount(container, ctx, args) {
       title: t('templates.choose', 'Choose a Template'),
       body: list,
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
         {
           label: t('templates.use', 'Use Template'),
           value: true,
@@ -1316,6 +1954,7 @@ export async function mount(container, ctx, args) {
           accept: async () => {
             if (!(await mayDiscard())) return false;
             doc = chosen.create();
+            if (chosen === TEMPLATES.blank) doc.title = t('app.untitled');
             titleInput.value = doc.title;
             pageEl.innerHTML = doc.content;
             currentPath = null;
@@ -1346,14 +1985,14 @@ export async function mount(container, ctx, args) {
         h(
           'div',
           {},
-          h('strong', {}, tmpl.name.en),
-          h('div', { style: 'font-size: 12px; color: var(--text-3);' }, tmpl.description.en),
+          h('strong', {}, tmpl.name[ctx.i18n.locale]),
+          h('div', { style: 'font-size: 12px; color: var(--text-3);' }, tmpl.description[ctx.i18n.locale]),
         ),
       );
       list.appendChild(row);
     });
 
-    await modal;
+    if (await modal) caretToStart();
   }
 
   function showStatsModal() {
@@ -1398,11 +2037,11 @@ export async function mount(container, ctx, args) {
             'tr',
             {},
             h('td', { style: 'padding: 6px 0; font-weight: bold;' }, t('stats.readingTime', 'Reading time')),
-            h('td', {}, `${stats.readingTimeMinutes} min`),
+            h('td', {}, t('stats.minutes', { count: stats.readingTimeMinutes })),
           ),
         ),
       ),
-      actions: [{ label: 'Close', value: true, variant: 'primary' }],
+      actions: [{ label: t('common.close'), value: true, variant: 'primary' }],
       dismissValue: true,
     });
   }
@@ -1418,6 +2057,7 @@ export async function mount(container, ctx, args) {
       doc: serializeDocument(doc),
       path: currentPath,
       dirty: isDirty,
+      fileMark: file.mark(),
     }),
   };
 }

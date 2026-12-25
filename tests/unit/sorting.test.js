@@ -7,6 +7,7 @@ import {
   choosePivotIndex,
   countingSort,
   generateInputArray,
+  inputProblem,
   heapSort,
   insertionSort,
   mergeSort,
@@ -106,5 +107,34 @@ describe('Sorting Algorithms', () => {
       expect(meta.pseudocode.de.length).toBeGreaterThan(0);
       expect(meta.complexity.worst).toBeTruthy();
     }
+  });
+
+  it('sorts every length, and numbers below zero', () => {
+    for (let n = 0; n <= 20; n++) {
+      const input = Array.from({ length: n }, (_, i) => ((i * 7919) % 23) - 11);
+      const sorted = [...input].sort((a, b) => a - b);
+      for (const [key, { generator }] of Object.entries(SORTING_ALGORITHMS)) {
+        const arr = [...input];
+        let steps = 0;
+        for (const step of generator(arr)) if (!step || ++steps > 5000) break;
+        expect([key, ...arr]).toEqual([key, ...sorted]);
+      }
+    }
+  });
+
+  it('names the inputs that counting and radix sort cannot take', () => {
+    expect(inputProblem('radix', [1.5, 2])).toBe('errors.wholeNumbers');
+    expect(inputProblem('counting', [0, 5e6])).toBe('errors.range');
+    expect(inputProblem('counting', [-3, 5])).toBeFalsy();
+    expect(inputProblem('quick', [1.5, 5e6])).toBeFalsy();
+  });
+
+  it('does not count comparisons for radix sort', () => {
+    const steps = [...SORTING_ALGORITHMS.radix.generator([30, 2, 11])];
+    expect(steps.filter((step) => step.type === 'compare')).toEqual([]);
+  });
+
+  it('a comma at the end of the own numbers adds no zero', () => {
+    expect(generateInputArray('custom', 5, '3, 1, 2,')).toEqual([3, 1, 2]);
   });
 });

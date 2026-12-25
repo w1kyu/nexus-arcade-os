@@ -48,6 +48,7 @@
     "pastePrompt": "Paste PGN or moves:",
     "importBtn": "Import",
     "copyBtn": "Copy to Clipboard",
+    "invalidFen": "The start position (FEN) of this PGN is not valid",
     "invalid": "Unable to parse PGN"
   },
   "promotion": {

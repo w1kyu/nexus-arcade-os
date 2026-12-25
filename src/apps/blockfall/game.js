@@ -51,7 +51,7 @@ export class BlockfallGame {
       letterbox: true,
     });
     this.audio = new GameAudio({ output: ctx?.sound?.output?.('games') ?? null });
-    this.input = new InputManager(container, { renderer: this.renderer });
+    this.input = new InputManager(container, { renderer: this.renderer, enableTouchControls: false });
     this.particles = new ParticleSystem(300);
     this.scores = new GameScoreService('nexus.blockfall', ctx);
     this.rng = new SeededRng();
@@ -134,12 +134,13 @@ export class BlockfallGame {
   }
 
   _setupInputBindings() {
-    this.input.bindAction('hardDrop', ['Space']);
-    this.input.bindAction('softDrop', ['ArrowDown', 'KeyS']);
-    this.input.bindAction('moveLeft', ['ArrowLeft', 'KeyA']);
-    this.input.bindAction('moveRight', ['ArrowRight', 'KeyD']);
-    this.input.bindAction('rotateCW', ['ArrowUp', 'KeyW', 'KeyX']);
-    this.input.bindAction('rotateCCW', ['KeyZ', 'ControlLeft']);
+    // The names decide the gamepad buttons (engine/input.js)
+    this.input.bindAction('action', ['Space']); // hard drop
+    this.input.bindAction('down', ['ArrowDown', 'KeyS']); // soft drop
+    this.input.bindAction('left', ['ArrowLeft', 'KeyA']);
+    this.input.bindAction('right', ['ArrowRight', 'KeyD']);
+    this.input.bindAction('up', ['ArrowUp', 'KeyW', 'KeyX']); // rotate clockwise
+    this.input.bindAction('action2', ['KeyZ', 'KeyY', 'ControlLeft']); // rotate counterclockwise; Z has the place of Y on a German keyboard
     this.input.bindAction('hold', ['KeyC', 'ShiftLeft', 'ShiftRight']);
     this.input.bindAction('pause', ['Escape', 'KeyP']);
   }
@@ -292,26 +293,26 @@ export class BlockfallGame {
     }
 
     // Hard drop
-    if (this.input.isActionJustPressed('hardDrop')) {
+    if (this.input.isActionJustPressed('action')) {
       this._hardDrop();
       return;
     }
 
     // Rotation CW
-    if (this.input.isActionJustPressed('rotateCW')) {
+    if (this.input.isActionJustPressed('up')) {
       this._tryRotate(1);
     }
     // Rotation CCW
-    if (this.input.isActionJustPressed('rotateCCW')) {
+    if (this.input.isActionJustPressed('action2')) {
       this._tryRotate(3);
     }
 
     // Soft drop
-    this.isSoftDropping = this.input.isActionDown('softDrop');
+    this.isSoftDropping = this.input.isActionDown('down');
 
     // Horizontal movement with DAS / ARR
-    const left = this.input.isActionDown('moveLeft');
-    const right = this.input.isActionDown('moveRight');
+    const left = this.input.isActionDown('left');
+    const right = this.input.isActionDown('right');
     const currentDir = left && !right ? -1 : right && !left ? 1 : 0;
 
     if (currentDir !== 0) {

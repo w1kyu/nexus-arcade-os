@@ -34,6 +34,7 @@ export async function mount(container, ctx) {
   let currentState = activeMachine.startState;
   /** @type {Map<number, string>} */
   let currentTape = new Map();
+  let stepCount = 0;
   let haltStatus = 'idle';
   let activeTransitionKey = null;
 
@@ -43,6 +44,7 @@ export async function mount(container, ctx) {
       head: currentHead,
       state: currentState,
       tape: new Map(currentTape),
+      stepCount,
       status: haltStatus,
       transKey: activeTransitionKey,
     }),
@@ -50,6 +52,7 @@ export async function mount(container, ctx) {
       currentHead = snap.head;
       currentState = snap.state;
       currentTape = new Map(snap.tape);
+      stepCount = snap.stepCount;
       haltStatus = snap.status;
       activeTransitionKey = snap.transKey;
       updateSidebar();
@@ -59,6 +62,7 @@ export async function mount(container, ctx) {
       if (step.tape) currentTape = new Map(step.tape);
       if (step.head !== undefined) currentHead = step.head;
       if (step.state) currentState = step.state;
+      stepCount = step.stepCount;
       if (step.status) haltStatus = step.status;
       if (step.prevState && step.readSymbol) {
         activeTransitionKey = `${step.prevState}:${step.readSymbol}`;
@@ -173,6 +177,7 @@ export async function mount(container, ctx) {
     }
     currentHead = 0;
     currentState = activeMachine.startState;
+    stepCount = 0;
     haltStatus = 'idle';
     activeTransitionKey = null;
 
@@ -185,8 +190,8 @@ export async function mount(container, ctx) {
     infoContent.innerHTML = `
       <div>${t('info.state')}: <strong style="color:var(--accent)">${currentState}</strong></div>
       <div>${t('info.head')}: <strong>${currentHead}</strong></div>
-      <div>${t('info.steps')}: <strong>${Math.max(0, engine.currentIndex + 1)}</strong></div>
-      <div>${t('info.status')}: <strong>${haltStatus}</strong></div>
+      <div>${t('info.steps')}: <strong>${stepCount}</strong></div>
+      <div>${t('info.status')}: <strong>${t(`status.${haltStatus}`)}</strong></div>
     `;
 
     renderTransitionTable();
@@ -198,11 +203,11 @@ export async function mount(container, ctx) {
     table.innerHTML = `
       <thead>
         <tr>
-          <th>State (q)</th>
-          <th>Read (σ)</th>
-          <th>Next (q')</th>
-          <th>Write (σ')</th>
-          <th>Move</th>
+          <th>${t('table.state')} (q)</th>
+          <th>${t('table.read')} (σ)</th>
+          <th>${t('table.next')} (q')</th>
+          <th>${t('table.write')} (σ')</th>
+          <th>${t('table.move')}</th>
         </tr>
       </thead>
       <tbody>
@@ -239,11 +244,10 @@ export async function mount(container, ctx) {
         h('span', { class: 'nx-tape-cell-idx' }, String(cell.index)),
       );
       tapeTrack.append(cellEl);
-
-      if (cell.isHead) {
-        cellEl.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-      }
     }
+    // Scrolls the tape only: scrollIntoView() would also scroll the app on a phone.
+    const head = /** @type {HTMLElement} */ (tapeTrack.querySelector('.nx-tape-cell.head'));
+    tapeTrack.scrollLeft = head.offsetLeft + (head.offsetWidth - tapeTrack.clientWidth) / 2;
   }
 
   resetMachineState();
@@ -275,7 +279,7 @@ export const terminal = {
       return 1;
     }
 
-    io.out(`Running Turing Machine "${preset.name.en}" with input "${inputStr}"...\n`);
+    io.out(`${ctx.i18n.t('cli.running', { name: preset.name[ctx.i18n.locale], input: inputStr })}\n`);
     const gen = runTuringMachine(preset, inputStr, 2000);
 
     let last = null;
@@ -285,7 +289,7 @@ export const terminal = {
       step = gen.next();
     }
 
-    io.out(`Result: ${last?.message}\n`);
+    io.out(`${ctx.i18n.t('cli.result', { message: last ? ctx.i18n.t(last.message, last.vars) : '' })}\n`);
     return 0;
   },
 };

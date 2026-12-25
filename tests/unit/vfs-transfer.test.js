@@ -42,6 +42,20 @@ describe('vfs import/export', () => {
     expect(await vfs.search({ content: 'hi', under: '/home/ada/Downloads' })).toHaveLength(1);
   });
 
+  it('takes the type from a known ending, not from the browser', async () => {
+    const vfs = await setup();
+    // As Firefox and the browsers on Linux report them.
+    const entries = entriesFromFileList([
+      file('1', 'a.js', 'application/x-javascript'),
+      file('ls', 'b.sh', 'application/x-shellscript'),
+      file('x', 'c.vcf', 'text/vcard'),
+      file('{', 'd.rtf', 'application/rtf'),
+    ]);
+    const written = await importEntries(vfs, entries, '/home/ada/Downloads');
+    const types = await Promise.all(written.map(async (path) => (await vfs.stat(path)).mime));
+    expect(types).toEqual(['text/javascript', 'application/x-sh', 'text/vcard', 'text/rtf']);
+  });
+
   it('keeps every file and every byte', async () => {
     const vfs = await setup();
     const latin1 = new Uint8Array([0x47, 0x72, 0xfc, 0xdf, 0x65]); // "Grüße" as Windows-1252
@@ -50,12 +64,22 @@ describe('vfs import/export', () => {
       file('two', 'notes.txt', 'text/plain'),
       file('three', 'a\\b.txt', 'text/plain'),
       file(latin1, 'old.csv', 'text/csv'),
+      file('\uFEFF{}', 'excel.json', 'application/json'),
     ]);
     const written = await importEntries(vfs, entries, '/home/ada/Downloads');
-    expect(written.map((p) => p.split('/').pop())).toEqual(['notes.txt', 'notes (2).txt', 'a_b.txt', 'old.csv']);
+    expect(written.map((p) => p.split('/').pop())).toEqual([
+      'notes.txt',
+      'notes (2).txt',
+      'a_b.txt',
+      'old.csv',
+      'excel.json',
+    ]);
     expect(await vfs.readText('/home/ada/Downloads/notes.txt')).toBe('one');
     const blob = await vfs.readFile('/home/ada/Downloads/old.csv', { as: 'blob' });
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(latin1);
+    // Excel needs the byte order mark, JSON.parse fails on it.
+    expect((await vfs.readFile('/home/ada/Downloads/excel.json', { as: 'arraybuffer' })).byteLength).toBe(5);
+    expect(await vfs.readText('/home/ada/Downloads/excel.json')).toBe('{}');
   });
 
   it('walks dropped folders via webkitGetAsEntry', async () => {
@@ -92,6 +116,33 @@ describe('vfs import/export', () => {
   it('falls back to plain files when folders are not exposed', async () => {
     const entries = await entriesFromDataTransfer({ items: [], files: [file('x', 'a.txt')] });
     expect(entries.map((e) => e.relativePath)).toEqual(['a.txt']);
+  });
+
+  it('imports the rest when some entries fail, and names those', async () => {
+    const vfs = await setup();
+    const dt = {
+      files: [],
+      items: [
+        { isFile: true, name: 'locked.txt', file: (ok, fail) => fail(new Error('not readable')) },
+        { isFile: true, name: 'x'.repeat(300), file: (ok) => ok(file('x', 'x'.repeat(300))) },
+        { isFile: false, name: 'empty', createReader: () => ({ readEntries: (ok) => ok([]) }) },
+        { isFile: true, name: 'good.txt', file: (ok) => ok(file('good', 'good.txt')) },
+      ].map((entry) => ({ kind: 'file', webkitGetAsEntry: () => entry })),
+    };
+    const failed = [];
+    const written = await importEntries(vfs, await entriesFromDataTransfer(dt), '/home/ada/Downloads', {
+      onFailure: (name) => failed.push(name),
+    });
+    expect(failed).toEqual(['locked.txt', 'x'.repeat(300)]);
+    expect(written).toEqual(['/home/ada/Downloads/empty', '/home/ada/Downloads/good.txt']);
+    expect((await vfs.stat('/home/ada/Downloads/empty')).type).toBe('folder');
+  });
+
+  it('two imports at once keep both files with the same name', async () => {
+    const vfs = await setup();
+    const add = (text) => importEntries(vfs, entriesFromFileList([file(text, 'same.txt')]), '/home/ada/Downloads');
+    const paths = (await Promise.all([add('one'), add('two')])).flat();
+    expect(await Promise.all(paths.map((p) => vfs.readText(p)))).toEqual(['one', 'two']);
   });
 
   it('zips a folder with nested files and empty folders', async () => {

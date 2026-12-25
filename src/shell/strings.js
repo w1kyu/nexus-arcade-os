@@ -5,6 +5,7 @@ const en = {
   updateAvailable: 'Update available — reload to get the new version.',
   reload: 'Reload',
   offlineReady: 'Nexus is ready to work offline.',
+  loadFailed: 'A part of Nexus could not be loaded. Check your connection, then reload to get the current version.',
   dismiss: 'Dismiss',
   bootTitle: 'Nexus is starting',
   bootSkip: 'Press any key to skip (hold Shift for Safe Mode)',
@@ -17,6 +18,8 @@ const en = {
   lostBody:
     'Nexus can no longer save changes. The browser closed its storage, for example because its data was deleted or the disk has a problem. Copy text you have not saved, then reload.',
   lostStay: 'Stay here',
+  failedTitle: 'Nexus could not start',
+  failedBody: 'Your files are not deleted. Reload to try again or to choose another profile.',
   bootSteps: {
     storage: 'Opening storage…',
     profile: 'Loading your profile…',
@@ -36,6 +39,8 @@ const de = {
   updateAvailable: 'Update verfügbar – neu laden, um die neue Version zu erhalten.',
   reload: 'Neu laden',
   offlineReady: 'Nexus ist bereit für die Offline-Nutzung.',
+  loadFailed:
+    'Ein Teil von Nexus konnte nicht geladen werden. Prüfe deine Verbindung und lade dann neu, um die aktuelle Version zu erhalten.',
   dismiss: 'Schließen',
   bootTitle: 'Nexus startet',
   bootSkip: 'Beliebige Taste zum Überspringen (Shift für abgesicherten Modus)',
@@ -48,6 +53,9 @@ const de = {
   lostBody:
     'Nexus kann keine Änderungen mehr speichern. Der Browser hat seinen Speicher geschlossen, zum Beispiel weil seine Daten gelöscht wurden oder der Datenträger ein Problem hat. Kopiere nicht gespeicherten Text und lade dann neu.',
   lostStay: 'Hier bleiben',
+  failedTitle: 'Nexus konnte nicht starten',
+  failedBody:
+    'Deine Dateien sind nicht gelöscht. Lade neu, um es noch einmal zu versuchen oder ein anderes Profil zu wählen.',
   bootSteps: {
     storage: 'Speicher wird geöffnet …',
     profile: 'Profil wird geladen …',

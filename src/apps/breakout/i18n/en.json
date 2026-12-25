@@ -26,6 +26,8 @@
       "powerUp": "Power-Up"
     },
     "saved": "Saved to {path}",
+    "confirmReplace": "Another level is already saved. Replace it with this one?",
+    "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "savedLocally": "Level saved locally!",
     "saveFailed": "Save failed: {error}",
     "loaded": "Level loaded successfully!",
@@ -38,5 +40,8 @@
     "lives": "Lives",
     "launch": "Press Space to launch",
     "cleared": "LEVEL CLEAR!"
+  },
+  "terminal": {
+    "launching": "Launching Breakout Nexus..."
   }
 }

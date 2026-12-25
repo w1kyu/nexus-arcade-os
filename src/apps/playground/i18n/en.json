@@ -13,7 +13,9 @@
     "sideBySide": "Side by Side",
     "stacked": "Stacked",
     "previewOnly": "Preview Only",
-    "editorOnly": "Editor Only"
+    "editorOnly": "Editor Only",
+    "askAi": "Ask AI Assistant",
+    "ai": "AI"
   },
   "editors": {
     "html": "HTML",
@@ -36,5 +38,6 @@
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "saveFailed": "“{name}” could not be saved.",
     "openFailed": "“{name}” cannot be opened."
-  }
+  },
+  "preview": "Playground Preview"
 }

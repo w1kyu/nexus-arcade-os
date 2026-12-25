@@ -481,13 +481,11 @@ export const systemCommands = {
     async run(io) {
       const aiService = io.shell.os?.ai;
       if (!aiService || !aiService.isAvailable()) {
-        io.err('AI is not configured. Configure an AI provider in Settings → AI Workspace.\n');
+        io.err(`${io.shell.t('err.noAi')}\n`);
         return 1;
       }
       if (io.args.length === 0 || io.args[0] === '--help' || io.args[0] === '-h') {
-        io.out(
-          'Nexus AI Command - Ask AI or explain terminal commands\nUsage: ai "<question>" or ai explain <command>\n',
-        );
+        io.out(`${io.shell.t('out.aiHelp')}\nUsage: ai "<question>" or ai explain <command>\n`);
         return 0;
       }
       const first = io.args[0];
@@ -501,7 +499,8 @@ export const systemCommands = {
           : io.args.join(' ');
 
       try {
-        io.out('Thinking...\r');
+        const thinking = io.shell.t('out.aiThinking');
+        io.out(`${thinking}\r`);
         let full = '';
         await aiService.chat(
           [
@@ -514,7 +513,7 @@ export const systemCommands = {
           ],
           {
             onToken(delta) {
-              if (!full) io.out('\r             \r');
+              if (!full) io.out(`\r${' '.repeat(thinking.length)}\r`);
               full += delta;
               io.out(delta);
             },
@@ -523,7 +522,7 @@ export const systemCommands = {
         io.out('\n');
         return 0;
       } catch (err) {
-        io.err(`\nai error: ${/** @type {Error} */ (err).message}\n`);
+        io.err(`\nai: ${/** @type {Error} */ (err).message}\n`);
         return 1;
       }
     },

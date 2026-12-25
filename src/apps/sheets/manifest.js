@@ -19,7 +19,7 @@ export default {
     },
   ],
   commands: [
-    { id: 'sheets.new', title: { en: 'New spreadsheet', de: 'Neue Tabelle' }, icon: 'table', shortcut: 'Mod+Alt+S' },
+    { id: 'sheets.new', title: { en: 'New spreadsheet', de: 'Neue Tabelle' }, icon: 'table', shortcut: 'Mod+Alt+G' },
   ],
   terminal: [
     {

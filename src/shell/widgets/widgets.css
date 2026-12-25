@@ -2,6 +2,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+  outline: none; /* only holds the focus after the last widget is removed */
 }
 
 .nx-widget {
@@ -184,7 +185,6 @@
 }
 
 .nx-wclock-time {
-  font-family: var(--font-display, inherit);
   font-size: clamp(1rem, 17cqi, 2.6rem);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

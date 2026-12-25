@@ -7,19 +7,6 @@ import './styles.css';
 const HISTORY_LIMIT = 1000;
 const DEFAULT_ALIASES = { ll: 'ls -la', la: 'ls -a', '..': 'cd ..' };
 
-/** The windows save one after the other, each on top of what the others have saved. */
-let saving = Promise.resolve();
-/**
- * @param {import('../../kernel/types').AppContext} ctx
- * @param {string} key
- * @param {(stored: any) => unknown} change
- */
-function update(ctx, key, change) {
-  const done = saving.then(async () => ctx.storage.kv.set(key, change(await ctx.storage.kv.get(key))));
-  saving = done.catch(() => {});
-  return done;
-}
-
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
   'terminal.open': (ctx) => ctx.commands.execute('shell.launchApp', { appId: 'nexus.terminal' }),
@@ -44,14 +31,14 @@ export async function mount(container, ctx, args) {
     if (!newLines.length) return;
     const lines = newLines;
     newLines = [];
-    void update(ctx, 'history', (stored) => [...(stored ?? []), ...lines].slice(-HISTORY_LIMIT));
+    void ctx.storage.kv.update('history', (stored) => [...(stored ?? []), ...lines].slice(-HISTORY_LIMIT));
   };
 
   let savedAliases = { ...aliases };
   const saveAliases = () => {
     const before = savedAliases;
     const now = (savedAliases = { ...aliases });
-    void update(ctx, 'aliases', (stored) => {
+    void ctx.storage.kv.update('aliases', (stored) => {
       const next = { ...(stored ?? DEFAULT_ALIASES) };
       for (const name of Object.keys({ ...before, ...now })) {
         if (!Object.hasOwn(now, name)) delete next[name];
@@ -95,7 +82,7 @@ export async function mount(container, ctx, args) {
         clearHistory() {
           history = [];
           newLines = [];
-          void update(ctx, 'history', () => []);
+          void ctx.storage.kv.set('history', []);
         },
         aliases,
         saveAliases,
@@ -206,7 +193,6 @@ export async function mount(container, ctx, args) {
     for (const tab of saved.tabs) addTab(tab.cwd);
     select(saved.active ?? 0);
   } else addTab(startCwd);
-  if (saved?.tabs?.length && startCwd) addTab(startCwd);
   await runRc(sessions[active]);
 
   /** ~/.nexusrc runs once per window if it exists (aliases, variables …). @param {ReturnType<typeof createSession> | undefined} session */

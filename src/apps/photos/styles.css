@@ -12,6 +12,7 @@
 
 /* Gallery Header */
 .nx-photos-header {
+  flex-wrap: wrap;
   padding: 12px 20px;
   background: var(--surface-1);
   border-bottom: 1px solid var(--border);
@@ -24,6 +25,7 @@
 
 .nx-photos-title-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
@@ -36,6 +38,7 @@
 
 .nx-photos-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }

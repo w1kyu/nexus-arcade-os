@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The study and life apps, used as a person uses them: fill in a dialog, save, look at what is stored.
+import { locks } from 'node:worker_threads';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { bootAllApps, stubBrowserGaps } from '../helpers/all-apps.js';
 
@@ -10,11 +11,12 @@ let host;
 let ctx;
 beforeEach(async () => {
   stubBrowserGaps();
+  Object.defineProperty(navigator, 'locks', { value: locks, configurable: true }); // jsdom has none
   ({ system } = await bootAllApps({ onMount: (_m, result, args) => (([host, ctx] = args), result) }));
   // The shell has this command; there is no shell here.
   const run = (/** @type {any} */ { appId, args }) => system.lifecycle.launch(appId, args);
   system.commands.register({ id: 'shell.launchApp', title: 'Open', run });
-}, 20000);
+});
 afterEach(async () => {
   await new Promise((r) => setTimeout(r, 100));
   vi.unstubAllGlobals();
@@ -475,13 +477,13 @@ it('Clock: a timer counts down, is stored and reports its end', async () => {
   await click('Start');
   await vi.waitFor(() => expect(host.textContent).toContain('Pause'));
   const pause = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Pause');
-  await vi.waitFor(() => expect(host.textContent).toContain('01:59'), { timeout: 3000 });
+  await vi.waitFor(() => expect(host.textContent).toContain('01:59'));
   expect(pause?.isConnected).toBe(true); // the tick does not replace the buttons
   expect(await ctx.scheduler.list()).toMatchObject([{ title: 'Eggs', kind: 'alarm' }]);
 
   await click('Pause');
   await vi.waitFor(async () => expect(await ctx.scheduler.list()).toEqual([]));
-  expect((await all('timers'))[0].remSec).toBeLessThan(120);
+  await vi.waitFor(async () => expect((await all('timers'))[0].remSec).toBeLessThan(120));
 });
 
 it('Converter: a new category shows its converted value, and each number base changes the others', async () => {
@@ -601,7 +603,7 @@ it('Flashcards: "Type the Answer" compares the typed answer', async () => {
     { type: 'type_answer', front: 'cell', back: 'Zelle' },
     { type: 'type_answer', front: 'sun', back: 'Sonne' },
   );
-  expect(document.activeElement?.tagName).toBe('INPUT');
+  await vi.waitFor(() => expect(document.activeElement?.tagName).toBe('INPUT'));
   await fill(0, ' zelle ', () => host.querySelector('.nx-fc-study-box'));
   await click('Check Answer');
   await vi.waitFor(() => expect(host.querySelector('.nx-fc-study-box')?.textContent).toContain('Correct!'));
@@ -692,7 +694,7 @@ it('Habits: a reminder is set, changed and removed with its habit', async () => 
   await vi.waitFor(() => expect(host.textContent).toContain('Read more'));
   await click('Delete Habit');
   await vi.waitFor(async () => expect(await all('habits')).toEqual([]));
-  expect(await ctx.scheduler.list()).toEqual([]);
+  await vi.waitFor(async () => expect(await ctx.scheduler.list()).toEqual([]));
 });
 
 it('Bookmarks: the search field stays, the title follows the address until one is typed', async () => {
@@ -886,7 +888,7 @@ it('Grades: the grading scale of the settings is used', async () => {
   expect(host.textContent).toContain('★ Programming 1 (1.3)');
 
   await ctx.settings.set('defaultScale', 'us_gpa');
-  await vi.waitFor(() => expect(host.textContent).toContain('★ Discrete Mathematics (2)')); // higher is better
+  await vi.waitFor(() => expect(host.textContent).toContain('★ Discrete Mathematics (2.0)')); // higher is better
   expect(grades()?.startsWith('4.0')).toBe(true);
   expect([target().min, target().max]).toEqual(['0', '4']);
   // It needs 0.90 in the open modules: no German grade, but one of this scale.

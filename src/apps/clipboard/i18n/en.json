@@ -41,12 +41,15 @@
     "confirmUnsaved": "You have unsaved changes. Continue anyway?",
     "confirmDelete": "Delete the snippet \"{title}\"?"
   },
+  "recordGone": "Not saved: this snippet was deleted in the meantime. Your text is still here, so you can copy it.",
   "chars": "{count} chars",
   "terminal": {
     "cleared": "Clipboard history cleared.",
     "empty": "Clipboard history is empty.",
     "copied": "Copied clip to clipboard.",
     "notFound": "Item not found.",
-    "snippetCopied": "Expanded and copied snippet \"{title}\"."
+    "snippetCopied": "Expanded and copied snippet \"{title}\".",
+    "title": "--- Clipboard History ({count}) ---",
+    "system": "system"
   }
 }

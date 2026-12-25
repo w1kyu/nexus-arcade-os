@@ -51,24 +51,26 @@ export const terminal = {
     if (sub === 'today') {
       const todayEntries = entries.filter((e) => e.date === today).sort(byNewest);
       if (!todayEntries.length) {
-        io.out(`No journal entry for today (${today}). Use 'journal mood <1-5>' or open the Journal app.\n`);
+        io.out(`${ctx.i18n.t('cli.noneToday', { date: today })}\n`);
         return 0;
       }
       for (const todayEntry of todayEntries) {
         const m = MOOD_META[todayEntry.mood];
-        io.out(`--- Journal: ${today} ${m.emoji} (${m.label.en}) ---\n`);
-        if (todayEntry.title) io.out(`Title: ${todayEntry.title}\n`);
-        io.out(`\n${todayEntry.content || '[Encrypted]'}\n`);
+        io.out(`--- ${ctx.i18n.t('appTitle')}: ${today} ${m.emoji} (${m.label[ctx.i18n.locale]}) ---\n`);
+        if (todayEntry.title) io.out(`${ctx.i18n.t('cli.title', { title: todayEntry.title })}\n`);
+        io.out(`\n${todayEntry.content || ctx.i18n.t('cli.encrypted')}\n`);
       }
       return 0;
     }
 
     if (sub === 'list') {
-      io.out(`--- Journal Entries (${entries.length}) ---\n`);
+      io.out(`${ctx.i18n.t('cli.entries', { count: entries.length })}\n`);
       const sorted = [...entries].sort(byNewest);
       for (const e of sorted.slice(0, 15)) {
         const m = MOOD_META[e.mood] || MOOD_META[3];
-        io.out(`• ${e.date} ${m.emoji} — ${e.title || 'Untitled'} (${countWords(e.content)} words)\n`);
+        io.out(
+          `• ${e.date} ${m.emoji} — ${e.title || ctx.i18n.t('untitled')} (${ctx.i18n.t('wordCount', { count: countWords(e.content) })})\n`,
+        );
       }
       return 0;
     }
@@ -82,20 +84,20 @@ export const terminal = {
       const lvl = /** @type {MoodLevel} */ (val);
       await recordMood(entriesCol, lvl);
       const m = MOOD_META[lvl];
-      io.out(`Recorded today's mood as ${m.emoji} ${m.label.en}!\n`);
+      io.out(`${ctx.i18n.t('cli.mood', { emoji: m.emoji, mood: m.label[ctx.i18n.locale] })}\n`);
       return 0;
     }
 
     if (sub === 'onthisday') {
       const past = findOnThisDay(entries);
       if (past.length === 0) {
-        io.out('No entries found from previous years on this day.\n');
+        io.out(`${ctx.i18n.t('cli.nonePast')}\n`);
         return 0;
       }
-      io.out(`--- On This Day (${past.length} entries) ---\n`);
+      io.out(`${ctx.i18n.t('cli.onThisDay', { count: past.length })}\n`);
       for (const e of past) {
         const m = MOOD_META[e.mood];
-        io.out(`• [${e.date}] ${m.emoji} ${e.title || 'Untitled'}\n`);
+        io.out(`• [${e.date}] ${m.emoji} ${e.title || ctx.i18n.t('untitled')}\n`);
       }
       return 0;
     }
@@ -214,8 +216,12 @@ export async function mount(root, ctx) {
         const encryptedPayload = await ctx.crypto.encrypt(raw.content, password);
         if ((await entriesCol.get(id))?.content !== raw.content) continue; // changed meanwhile
         if (activePassword) texts.set(encryptedPayload.data, raw.content);
-        await entriesCol.update(id, { content: '', isEncrypted: true, encryptedPayload });
-        return;
+        let isDone = false;
+        await entriesCol.update(id, (stored) => {
+          isDone = stored.content === raw.content;
+          return isDone ? { content: '', isEncrypted: true, encryptedPayload } : {};
+        });
+        if (isDone) return;
       }
     }
     /** @param {{ id: string, owner: string, entry: object }} draft */
@@ -367,6 +373,8 @@ export async function mount(root, ctx) {
   /** Opens the text that a closed or reloaded browser tab left behind. The next one waits for the next start. */
   async function restoreDraft() {
     for (const { id: draftId, entry, secret } of (await drafts.list()).left) {
+      if (editor) return;
+      if (!(await drafts.take(draftId))) continue; // another window has just opened it
       try {
         const { id, base, text } = secret
           ? JSON.parse(await ctx.crypto.decryptText(secret, /** @type {string} */ (activePassword)))
@@ -478,7 +486,16 @@ export async function mount(root, ctx) {
         toSave.content = ''; // Clear plaintext on disk
       }
 
-      await entriesCol.put(toSave);
+      // Decryption and encryption take time: another window can have saved the entry meanwhile.
+      const isSame = (/** @type {JournalEntry | undefined} */ now) => JSON.stringify(now) === JSON.stringify(raw);
+      let isCurrent = isSame(await entriesCol.get(id));
+      if (isCurrent && raw && !conflict)
+        await entriesCol.update(id, (now) => {
+          isCurrent = isSame(now);
+          return isCurrent ? toSave : {};
+        });
+      else if (isCurrent) await entriesCol.put(toSave);
+      if (!isCurrent) return await saveEditor();
       if (conflict) ctx.notify({ title: ctx.i18n.t('conflictCopy') });
       selectedEntryId = toSave.id;
       await closeEditor();
@@ -508,7 +525,7 @@ export async function mount(root, ctx) {
       enteredPass = /** @type {HTMLInputElement} */ (e.target).value;
     });
 
-    const errorMsg = h('div', { style: { color: 'var(--nx-danger, #f87171)', fontSize: '13px', display: 'none' } });
+    const errorMsg = h('div', { style: { color: 'var(--danger)', fontSize: '13px', display: 'none' } });
 
     async function tryUnlock() {
       if (!enteredPass) return;
@@ -541,7 +558,7 @@ export async function mount(root, ctx) {
       { class: 'nx-journal-lock-screen' },
       icon('lock', { size: 48 }),
       h('h2', { text: ctx.i18n.t('lockedTitle') }),
-      h('p', { style: { color: 'var(--nx-text-muted, #7d8590)', maxWidth: '400px' }, text: ctx.i18n.t('lockedDesc') }),
+      h('p', { style: { color: 'var(--text-3)', maxWidth: '400px' }, text: ctx.i18n.t('lockedDesc') }),
       h(
         'div',
         { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
@@ -587,7 +604,7 @@ export async function mount(root, ctx) {
           ? []
           : [
               h('span', {
-                style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' },
+                style: { fontSize: '12px', color: 'var(--text-3)' },
                 text: ctx.i18n.t('wordCount', { count: words }),
               }),
               button({
@@ -615,7 +632,7 @@ export async function mount(root, ctx) {
 
     const meta = h(
       'div',
-      { style: { display: 'flex', gap: '16px', fontSize: '13px', color: 'var(--nx-text-secondary, #94a3b8)' } },
+      { style: { display: 'flex', gap: '16px', fontSize: '13px', color: 'var(--text-2)' } },
       h('span', { text: `📅 ${entry.date}` }),
       h('span', { text: `${ctx.i18n.t('mood')}: ${m.emoji} ${m.label[ctx.i18n.locale] ?? m.label.en}` }),
     );
@@ -623,7 +640,7 @@ export async function mount(root, ctx) {
     // Markdown rendered content
     const contentEl = h('div', { class: 'nx-journal-markdown' });
     if (entry.unreadable) contentEl.textContent = ctx.i18n.t('unreadable');
-    else void renderMarkdownInto(contentEl, entry.content || '_No content_');
+    else void renderMarkdownInto(contentEl, entry.content || `_${ctx.i18n.t('noContent')}_`);
 
     // Photos
     const photosEl = h('div', { class: 'nx-journal-photos' });
@@ -643,14 +660,14 @@ export async function mount(root, ctx) {
           {
             type: 'button',
             class: 'nx-journal-on-this-day-entry',
-            style: { fontSize: '13px', color: 'var(--nx-accent, #ff8a3d)' },
+            style: { fontSize: '13px', color: 'var(--accent)' },
             onclick: async () => {
               selectedEntryId = past.id;
               await render();
               list.querySelector('[aria-current]')?.focus(); // the button is gone
             },
           },
-          `• ${past.date} (${pm.emoji}): ${past.title || 'Untitled'}`,
+          `• ${past.date} (${pm.emoji}): ${past.title || ctx.i18n.t('untitled')}`,
         );
       });
 
@@ -772,7 +789,7 @@ export async function mount(root, ctx) {
       style: { width: '100%', minHeight: '340px', fontFamily: 'monospace', fontSize: '13px' },
     });
     textarea.value = text.content;
-    const wordCountSpan = h('span', { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' } });
+    const wordCountSpan = h('span', { style: { fontSize: '12px', color: 'var(--text-3)' } });
     function updateWordCount() {
       wordCountSpan.textContent = ctx.i18n.t('wordCount', { count: countWords(textarea.value) });
     }
@@ -826,7 +843,7 @@ export async function mount(root, ctx) {
     const stats = computeMoodStats(entries);
     const content = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '16px', minWidth: '320px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
       h(
         'div',
         { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' } },
@@ -835,7 +852,7 @@ export async function mount(root, ctx) {
           {
             style: {
               padding: '12px',
-              background: 'var(--nx-bg-surface, #1a1d26)',
+              background: 'var(--surface-1)',
               borderRadius: '8px',
               textAlign: 'center',
             },
@@ -845,7 +862,7 @@ export async function mount(root, ctx) {
             text: String(stats.averageMood),
           }),
           h('div', {
-            style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '12px', color: 'var(--text-3)' },
             text: ctx.i18n.t('avgMood'),
           }),
         ),
@@ -854,14 +871,14 @@ export async function mount(root, ctx) {
           {
             style: {
               padding: '12px',
-              background: 'var(--nx-bg-surface, #1a1d26)',
+              background: 'var(--surface-1)',
               borderRadius: '8px',
               textAlign: 'center',
             },
           },
           h('div', { style: { fontSize: '24px', fontWeight: '700' }, text: String(stats.totalEntries) }),
           h('div', {
-            style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' },
+            style: { fontSize: '12px', color: 'var(--text-3)' },
             text: ctx.i18n.t('totalEntries'),
           }),
         ),
@@ -869,7 +886,7 @@ export async function mount(root, ctx) {
       h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
-        h('span', { style: { fontSize: '12px', fontWeight: '600' }, text: '30-Day Mood Timeline' }),
+        h('span', { style: { fontSize: '12px', fontWeight: '600' }, text: ctx.i18n.t('moodTimeline') }),
         h(
           'div',
           { style: { display: 'grid', gridTemplateColumns: 'repeat(15, 1fr)', gap: '4px' } },
@@ -879,16 +896,20 @@ export async function mount(root, ctx) {
               style: {
                 height: '18px',
                 borderRadius: '3px',
-                background: m ? m.color : 'var(--nx-bg-subtle, #212631)',
+                background: m ? m.color : 'var(--surface-2)',
               },
-              title: `${item.date}: ${m ? `${m.emoji} (${m.label.en})` : 'No entry'}`,
+              title: `${item.date}: ${m ? `${m.emoji} (${m.label[ctx.i18n.locale]})` : ctx.i18n.t('noEntry')}`,
             });
           }),
         ),
       ),
     );
 
-    void openModal({ title: ctx.i18n.t('moodStats'), body: content });
+    void openModal({
+      title: ctx.i18n.t('moodStats'),
+      body: content,
+      actions: [{ label: ctx.i18n.t('close'), value: undefined }],
+    });
   }
 
   /**
@@ -897,7 +918,7 @@ export async function mount(root, ctx) {
   function showEncryptionSetupModal() {
     let p1 = '';
     let p2 = '';
-    const errEl = h('div', { style: { color: 'var(--nx-danger, #f87171)', fontSize: '12px', display: 'none' } });
+    const errEl = h('div', { style: { color: 'var(--danger)', fontSize: '12px', display: 'none' } });
 
     const i1 = h('input', { type: 'password', class: 'nx-input', placeholder: ctx.i18n.t('setPassword') });
     i1.addEventListener('input', (e) => {
@@ -911,7 +932,7 @@ export async function mount(root, ctx) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '320px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('p', {
         style: { fontSize: '12px', color: '#ff8a3d', lineHeight: '1.4' },
         text: ctx.i18n.t('encryptionNotice'),

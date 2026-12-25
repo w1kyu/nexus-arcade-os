@@ -11,5 +11,8 @@
     "boardSize": "Größe",
     "hint": "Steuerung: Pfeiltasten / WASD / Wischgesten zum Verschieben",
     "victory": "2048 erreicht! Spiele weiter für höhere Rekorde."
+  },
+  "terminal": {
+    "launching": "2048 Cyber wird gestartet…"
   }
 }

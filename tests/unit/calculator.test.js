@@ -39,6 +39,10 @@ describe('Calculator Model', () => {
       expect(performBitwiseOp('SHL', 1n, 4n, 8)).toBe(16n);
       expect(performBitwiseOp('SHR', 16n, 2n, 8)).toBe(4n);
     });
+
+    it('shifts zeros in from the left, not bits that the word size hides', () => {
+      expect(performBitwiseOp('SHR', 0x1ffn, 1n, 8)).toBe(0x7fn);
+    });
   });
 
   describe('Graphing & Root Finding', () => {
@@ -87,6 +91,29 @@ describe('Calculator Model', () => {
       expect(stats.min).toBe(2);
       expect(stats.max).toBe(9);
       expect(stats.stdDev).toBeCloseTo(2, 1);
+    });
+
+    it('keeps small values, without the binary rounding noise', () => {
+      const small = computeStatistics([1e-7, 3e-7]);
+      expect([small.sum, small.mean, small.median, small.stdDev]).toEqual([4e-7, 2e-7, 2e-7, 1e-7]);
+      expect(computeStatistics([0.1, 0.2, -0.3]).sum).toBe(0);
+      expect(computeStatistics([0.1, 0.1, 0.1])).toMatchObject({ sum: 0.3, mean: 0.1, stdDev: 0 });
+    });
+
+    it('keeps every digit of long numbers', () => {
+      expect(computeStatistics([1766534400123, 1766534400125])).toMatchObject({
+        sum: 3533068800248,
+        mean: 1766534400124,
+        median: 1766534400124,
+      });
+      expect(computeStatistics([1766534400123, 1766534400124]).mean).toBe(1766534400123.5);
+    });
+
+    it('shows no rounding noise for ordinary decimals', () => {
+      expect(computeStatistics([36.6, 36.8])).toMatchObject({ sum: 73.4, mean: 36.7, variance: 0.01, stdDev: 0.1 });
+      expect(computeStatistics([99.9, 100.1])).toMatchObject({ mean: 100, variance: 0.01, stdDev: 0.1 });
+      expect(computeStatistics(Array(100).fill(0.1))).toMatchObject({ sum: 10, stdDev: 0 });
+      expect(computeStatistics([0, 0])).toMatchObject({ sum: 0, mean: 0, variance: 0, stdDev: 0 });
     });
   });
 });

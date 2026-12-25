@@ -9,10 +9,10 @@
 - **Search Across Files**: Fast recursive search with match case, whole word, and regular expressions.
 - **Quick Open (`Mod+P`)**: Jump to any file by typing part of its name.
 - **Go to Line (`Mod+G`)**: Direct line jumping.
-- **Split Editors**: View files side by side or stacked.
-- **Live Web Preview**: Runs `index.html` inside a sandboxed iframe with project assets mapped via secure blob URLs.
+- **Split**: Shows your unsaved changes to the open file next to the editor.
+- **Web Preview**: Runs `index.html` inside a sandboxed iframe with project assets mapped via secure blob URLs. Choose Run again to see new changes.
 - **Node-Lite (JavaScript Runner)**: Run `.js` files safely in an isolated Web Worker with console capture.
-- **Local History & Diff**: Automatic snapshots when files are saved, with side-by-side or inline diff viewing.
+- **Local History & Diff**: Automatic snapshots when files are saved (the last 25 per file), with a side-by-side comparison to the present text.
 
 ## Keyboard Shortcuts
 

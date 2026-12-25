@@ -1,10 +1,15 @@
 // @ts-check
+import { emptyState } from '../../ui/components.js';
 import { h, icon, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
+import { openMenu } from '../../ui/menu.js';
 import { parseAudioMetadata, parseLrcLyrics } from './metadata.js';
 import { EQ_PRESETS, getSharedAudioEngine } from './player.js';
 import './styles.css';
 import { MusicVisualizer } from './visualizer.js';
+
+/** The files of the Music folder that are songs. */
+const AUDIO_FILE = /\.(mp3|ogg|oga|opus|flac|wav|m4a|aac)$/i;
 
 /**
  * Formats seconds into mm:ss or hh:mm:ss
@@ -30,6 +35,18 @@ const control = (ctx, action) => {
   const engine = getSharedAudioEngine();
   return engine.queue.length ? engine[action]() : launch(ctx);
 };
+
+/** The length of a song in seconds, 0 if it cannot be read. @param {Blob} blob @returns {Promise<number>} */
+function readDuration(blob) {
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio();
+  audio.preload = 'metadata';
+  return new Promise((resolve) => {
+    audio.onloadedmetadata = () => resolve(Number.isFinite(audio.duration) ? audio.duration : 0);
+    audio.onerror = () => resolve(0);
+    audio.src = url;
+  }).finally(() => URL.revokeObjectURL(url));
+}
 
 /** @type {import('../../kernel/types').AppModule['commands']} */
 export const commands = {
@@ -64,6 +81,11 @@ export async function mount(hostElement, ctx, args = {}) {
   const musicDir = `${ctx.fs.home}/Music`;
   const engine = getSharedAudioEngine();
   const t = (key, fallback) => ctx.i18n.t(key, fallback);
+  /** Files without tags are stored with English names; the user sees them in their language. */
+  const shown = (/** @type {string} */ name) =>
+    name === 'Unknown Artist' ? t('music.unknownArtist') : name === 'Unknown Album' ? t('music.unknownAlbum') : name;
+  const playlistName = (/** @type {string} */ id) =>
+    id === 'favorites' ? t('music.favorites') : id.charAt(0).toUpperCase() + id.slice(1);
 
   /** @type {import('./player').Track[]} */
   let library = [];
@@ -81,35 +103,19 @@ export async function mount(hostElement, ctx, args = {}) {
 
   // Load playlists and library data from storage if available
   try {
-    // The library itself is not stored: /Music in the VFS is the source (Scan /Music).
+    // The library itself is not stored: /Music in the VFS is the source, read at every start.
     const savedPlaylists = await ctx.storage.kv.get('playlists');
     if (savedPlaylists) playlists = { ...playlists, ...savedPlaylists };
+    const sound = await ctx.storage.kv.get('sound');
+    if (sound) {
+      engine.setVolume(sound.volume);
+      engine.setEqualizer(sound.eqGains);
+    }
   } catch {
     /* storage not available or empty */
   }
 
-  // If library empty, seed bundled demo synthesized track or scan VFS
-  if (library.length === 0) {
-    library.push({
-      id: 'demo-synthwave',
-      title: 'Neon Odyssey',
-      artist: 'Nexus Audio Labs',
-      album: 'Arcade Dreams',
-      duration: 184,
-      year: '2026',
-      track: 1,
-      genre: 'Synthwave',
-      playCount: 12,
-      rating: 5,
-      lyrics: `[00:00.00]Instrumental Intro
-[00:15.00]Cruising through the electric night
-[00:30.00]Neon reflections in the rearview mirror
-[00:45.00]Synthesizers pulse through the digital air
-[01:10.00]Accelerating into the cyber horizon
-[01:40.00]Beat drops in cybernetic rhythm
-[02:10.00]The city lights fade into binary memory`,
-    });
-  }
+  const saveSound = () => void ctx.storage.kv.set('sound', { volume: engine.volume, eqGains: engine.eqGains });
 
   const container = h('div', { class: 'nx-music' });
 
@@ -120,7 +126,7 @@ export async function mount(hostElement, ctx, args = {}) {
   // Main area
   const main = h('main', { class: 'nx-music-main' });
   const header = h('div', { class: 'nx-music-header' });
-  const titleEl = h('h2', { class: 'nx-music-title', text: 'Songs' });
+  const titleEl = h('h2', { class: 'nx-music-title', text: ctx.i18n.t('music.songs') });
   const searchInput = h('input', {
     class: 'nx-input nx-music-search',
     type: 'search',
@@ -170,7 +176,7 @@ export async function mount(hostElement, ctx, args = {}) {
   const playerBar = h('div', { class: 'nx-music-player-bar' });
   const barArt = h('div', { class: 'nx-music-bar-art' }, icon('music', { size: 24 }));
   const barTitle = h('span', { class: 'nx-music-bar-title', text: 'Nexus Music' });
-  const barArtist = h('span', { class: 'nx-music-bar-artist', text: 'No track playing' });
+  const barArtist = h('span', { class: 'nx-music-bar-artist', text: ctx.i18n.t('player.none') });
   const barLeft = h(
     'div',
     { class: 'nx-music-bar-left' },
@@ -178,11 +184,7 @@ export async function mount(hostElement, ctx, args = {}) {
     h('div', { class: 'nx-music-bar-meta' }, barTitle, barArtist),
   );
 
-  const btnShuffle = h(
-    'button',
-    { class: 'nx-btn is-ghost', type: 'button', 'aria-label': t('controls.shuffle'), title: t('controls.shuffle') },
-    icon('refresh', { size: 16 }),
-  );
+  const btnShuffle = h('button', { class: 'nx-btn is-ghost', type: 'button' }, icon('refresh', { size: 16 }));
   const btnPrev = h(
     'button',
     { class: 'nx-btn is-ghost', type: 'button', 'aria-label': t('controls.previous'), title: t('controls.previous') },
@@ -205,8 +207,7 @@ export async function mount(hostElement, ctx, args = {}) {
   );
   const btnRepeat = h(
     'button',
-    { class: 'nx-btn is-ghost', type: 'button', 'aria-label': t('controls.repeat'), title: t('controls.repeat') },
-    icon('refresh', { size: 16 }),
+    { class: 'nx-btn is-ghost nx-music-repeat', type: 'button' }, // updatePlayerBar() names and fills it
   );
 
   const btnSkipBack = h(
@@ -261,6 +262,8 @@ export async function mount(hostElement, ctx, args = {}) {
     h('option', { value: '1.5', text: '1.5x' }),
     h('option', { value: '2.0', text: '2.0x' }),
   );
+  // The player keeps its speed when the window is closed.
+  for (const option of speedSelect.options) option.selected = Number(option.value) === engine.playbackRate;
 
   const btnEq = h(
     'button',
@@ -365,7 +368,7 @@ export async function mount(hostElement, ctx, args = {}) {
             },
           },
           icon('bookmark', { size: 16 }),
-          h('span', { text: plId.charAt(0).toUpperCase() + plId.slice(1) }),
+          h('span', { text: playlistName(plId) }),
         ),
       ),
       h(
@@ -374,10 +377,12 @@ export async function mount(hostElement, ctx, args = {}) {
           class: 'nx-music-nav-item',
           type: 'button',
           onclick: async () => {
-            const name = await ctx.dialog.prompt(t('music.newPlaylist', 'Playlist name:'), 'My Playlist');
+            const name = await ctx.dialog.prompt(
+              t('music.newPlaylist', 'Playlist name:'),
+              ctx.i18n.t('music.playlistName'),
+            );
             if (name && !playlists[name]) {
-              playlists[name] = [];
-              await savePlaylists();
+              await changePlaylists((all) => (all[name] ??= []));
               renderPlaylistsList();
             }
           },
@@ -388,16 +393,59 @@ export async function mount(hostElement, ctx, args = {}) {
     );
   }
 
-  async function savePlaylists() {
+  /** @param {(all: Record<string, string[]>) => void} change  the one change: another window may have made others */
+  async function changePlaylists(change) {
+    const apply = (/** @type {Record<string, string[]> | undefined} */ stored) => {
+      const all = { favorites: [], ...stored };
+      change(all);
+      return all;
+    };
     try {
-      await ctx.storage.kv.set('playlists', playlists);
+      playlists = await ctx.storage.kv.update('playlists', apply);
     } catch {
-      /* ignore storage failure */
+      playlists = apply(playlists); // no storage: the change is kept while the window is open
     }
   }
 
-  /** Adds a file of the VFS to the library. @param {string} path */
+  /** Puts a song into a playlist, or takes it out. @param {string} playlistId @param {string} trackId */
+  async function toggleInPlaylist(playlistId, trackId) {
+    const add = !playlists[playlistId]?.includes(trackId);
+    await changePlaylists((all) => {
+      if (!all[playlistId]) return; // deleted in another window
+      all[playlistId] = all[playlistId].filter((id) => id !== trackId);
+      if (add) all[playlistId].push(trackId);
+    });
+    renderContent();
+  }
+
+  /** @param {import('./player').Track} track */
+  const playlistButton = (track) =>
+    h(
+      'button',
+      {
+        class: 'nx-btn is-ghost',
+        type: 'button',
+        title: t('music.addToPlaylist'),
+        onclick: (/** @type {MouseEvent} */ e) => {
+          e.stopPropagation();
+          openMenu(
+            Object.keys(playlists).map((id) => ({
+              label: playlistName(id),
+              checked: playlists[id].includes(track.id),
+              run: () => void toggleInPlaylist(id, track.id),
+            })),
+            { anchor: /** @type {Element} */ (e.currentTarget), label: t('music.playlists') },
+          );
+        },
+      },
+      icon('plus', { size: 16 }),
+    );
+
+  /** Adds a file of the VFS to the library, if it is not there. @param {string} path */
   async function addTrack(path) {
+    const known = () => library.find((t) => t.path === path);
+    const existing = known();
+    if (existing) return existing;
     const name = path.split('/').pop() ?? '';
     const blob = /** @type {Blob} */ (await ctx.fs.readFile(path, { as: 'blob' }));
     const meta = await parseAudioMetadata(blob, name);
@@ -407,50 +455,88 @@ export async function mount(hostElement, ctx, args = {}) {
       title: meta.title,
       artist: meta.artist,
       album: meta.album,
-      duration: meta.duration || 0,
+      duration: meta.duration,
       year: meta.year,
       track: meta.track,
-      lyrics: meta.lyrics,
+      lyrics:
+        meta.lyrics ?? (await ctx.fs.readText(path.replace(/\.[^./]+$/, '.lrc')).catch(() => undefined)) ?? undefined,
       coverUrl: meta.coverUrl,
       path,
       blob,
     };
+    const added = known(); // by a scan at the same time
+    if (added) return added;
     library.push(track);
+    void measureTracks();
     return track;
+  }
+
+  /** The table cells that show the length of a song. @type {WeakMap<object, HTMLElement>} */
+  const durationCells = new WeakMap();
+  /** @param {import('./player').Track} track */
+  function durationCell(track) {
+    const cell = h('td', { text: formatTime(track.duration || 0) });
+    durationCells.set(track, cell);
+    return cell;
+  }
+
+  let measuring = false;
+  /** Reads the missing lengths, one song after the other. */
+  async function measureTracks() {
+    if (measuring) return;
+    measuring = true;
+    for (const track of library) {
+      if (ctx.signal.aborted) return;
+      if (track.duration !== undefined || !track.blob) continue;
+      track.duration = await readDuration(track.blob).catch(() => 0);
+      const cell = durationCells.get(track);
+      if (cell) cell.textContent = formatTime(track.duration);
+    }
+    measuring = false;
   }
 
   /** Plays a file opened from another app. @param {string} path */
   async function openTrack(path) {
     try {
-      const track = library.find((t) => t.path === path) ?? (await addTrack(path));
+      const track = await addTrack(path);
       renderContent();
       engine.setQueue(library, library.indexOf(track));
+      await scanned;
+      if (engine.currentTrack === track) engine.addToQueue(library.filter((t) => !engine.queue.includes(t)));
     } catch (error) {
       ctx.log.warn('Could not open the file', error);
       void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: path.split('/').pop() }));
     }
   }
 
+  /** Shows new songs, without a restart of the visualizer. */
+  function renderLibrary() {
+    if (['songs', 'albums', 'artists', 'playlists'].includes(activeView)) renderContent();
+  }
+
   // Scanning VFS
-  async function scanVfsMusicFolder() {
+  // shortcut: reads every file at every start, keep the tags in kv when large libraries start too slowly
+  async function scanVfsMusicFolder({ silent = false } = {}) {
     try {
-      const musicEntries = await ctx.fs.list(musicDir);
+      const musicEntries = (await ctx.fs.exists(musicDir)) ? await ctx.fs.list(musicDir) : [];
       let added = 0;
       for (const entry of musicEntries) {
-        if (entry.type === 'file' && /\.(mp3|ogg|flac|wav|m4a|aac)$/i.test(entry.name)) {
-          const path = entry.path;
-          const existing = library.find((t) => t.path === path);
-          if (!existing) {
-            await addTrack(path);
-            added++;
-          }
+        if (ctx.signal.aborted) return;
+        if (entry.type !== 'file' || !AUDIO_FILE.test(entry.name)) continue;
+        if (library.some((t) => t.path === entry.path)) continue;
+        try {
+          await addTrack(entry.path);
+          if (added++ % 20 === 0) renderLibrary();
+        } catch (error) {
+          ctx.log.warn('Could not read the song', error);
         }
       }
+      if (added > 0) renderLibrary();
+      if (silent) return;
       if (added > 0) {
-        renderContent();
-        ctx.notifications.show({ title: 'Nexus Music', body: `Added ${added} new tracks from /Music` });
+        ctx.notifications.show({ title: 'Nexus Music', body: ctx.i18n.t('messages.added', { count: added }) });
       } else {
-        ctx.notifications.show({ title: 'Nexus Music', body: 'No new audio files found in /Music' });
+        ctx.notifications.show({ title: 'Nexus Music', body: ctx.i18n.t('messages.noNew') });
       }
     } catch (err) {
       console.warn('Scan error:', err);
@@ -461,30 +547,21 @@ export async function mount(hostElement, ctx, args = {}) {
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
-    input.accept = 'audio/*,.mp3,.ogg,.flac,.wav,.m4a';
+    input.accept = 'audio/*,.mp3,.ogg,.oga,.opus,.flac,.wav,.m4a,.aac';
     input.onchange = async () => {
       const files = input.files;
       if (!files || files.length === 0) return;
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        const meta = await parseAudioMetadata(file, file.name);
-        const track = {
-          id: `file-${Date.now()}-${i}`,
-          title: meta.title,
-          artist: meta.artist,
-          album: meta.album,
-          year: meta.year,
-          track: meta.track,
-          coverUrl: meta.coverUrl,
-          lyrics: meta.lyrics,
-          blob: file,
-          duration: meta.duration || 0,
-        };
-        library.push(track);
-        // Also save to VFS /Music
+        if (!AUDIO_FILE.test(file.name)) {
+          void ctx.dialog.alert(ctx.i18n.t('openFailed', { name: file.name }));
+          continue;
+        }
         try {
           // Another song may have the same name.
-          await ctx.fs.writeFile(await ctx.fs.uniquePath(`${musicDir}/${file.name}`), file, { createParents: true });
+          const path = await ctx.fs.uniquePath(`${musicDir}/${file.name}`);
+          await ctx.fs.writeFile(path, file, { createParents: true });
+          await addTrack(path);
         } catch (error) {
           ctx.log.warn('Could not save the song', error);
           void ctx.dialog.alert(ctx.i18n.t('saveFailed', { name: file.name }));
@@ -530,8 +607,15 @@ export async function mount(hostElement, ctx, args = {}) {
     });
   }
 
+  function showNoSongs() {
+    if (library.length) return false;
+    contentArea.replaceChildren(emptyState({ icon: 'music', title: t('music.empty') }));
+    return true;
+  }
+
   function renderSongsView() {
     titleEl.textContent = t('music.songs', 'Songs');
+    if (showNoSongs()) return;
     const tracks = getFilteredTracks();
 
     const table = h(
@@ -566,27 +650,21 @@ export async function mount(hostElement, ctx, args = {}) {
             },
             h('td', { text: String(idx + 1) }),
             h('td', { style: 'font-weight: 600;' }, h('span', { text: track.title })),
-            h('td', { text: track.artist }),
-            h('td', { text: track.album }),
-            h('td', { text: formatTime(track.duration || 0) }),
+            h('td', { text: shown(track.artist) }),
+            h('td', { text: shown(track.album) }),
+            durationCell(track),
             h(
               'td',
-              {},
+              { style: 'white-space: nowrap;' },
               h(
                 'button',
                 {
                   class: 'nx-btn is-ghost',
                   type: 'button',
-                  title: 'Favorite',
+                  title: ctx.i18n.t('music.favorite'),
                   onclick: (e) => {
                     e.stopPropagation();
-                    const favs = playlists.favorites || [];
-                    const found = favs.indexOf(track.id);
-                    if (found >= 0) favs.splice(found, 1);
-                    else favs.push(track.id);
-                    playlists.favorites = favs;
-                    savePlaylists();
-                    renderContent();
+                    void toggleInPlaylist('favorites', track.id);
                   },
                 },
                 icon(playlists.favorites?.includes(track.id) ? 'star' : 'star', {
@@ -594,6 +672,7 @@ export async function mount(hostElement, ctx, args = {}) {
                   style: playlists.favorites?.includes(track.id) ? 'color: #eab308;' : 'opacity: 0.4;',
                 }),
               ),
+              playlistButton(track),
             ),
           );
           return tr;
@@ -606,6 +685,7 @@ export async function mount(hostElement, ctx, args = {}) {
 
   function renderAlbumsView() {
     titleEl.textContent = t('music.albums', 'Albums');
+    if (showNoSongs()) return;
     const tracks = getFilteredTracks();
     const albumsMap = new Map();
 
@@ -636,8 +716,11 @@ export async function mount(hostElement, ctx, args = {}) {
               ? h('img', { src: album.coverUrl, style: 'width: 100%; height: 100%; object-fit: cover;' })
               : icon('disc', { size: 48 }),
           ),
-          h('div', { class: 'nx-music-card-title', text: album.album }),
-          h('div', { class: 'nx-music-card-sub', text: `${album.artist} • ${album.tracks.length} tracks` }),
+          h('div', { class: 'nx-music-card-title', text: shown(album.album) }),
+          h('div', {
+            class: 'nx-music-card-sub',
+            text: `${shown(album.artist)} • ${ctx.i18n.t('music.tracks', { count: album.tracks.length })}`,
+          }),
         ),
       ),
     );
@@ -647,6 +730,7 @@ export async function mount(hostElement, ctx, args = {}) {
 
   function renderArtistsView() {
     titleEl.textContent = t('music.artists', 'Artists');
+    if (showNoSongs()) return;
     const tracks = getFilteredTracks();
     const artistsMap = new Map();
 
@@ -670,8 +754,8 @@ export async function mount(hostElement, ctx, args = {}) {
             },
           },
           h('div', { class: 'nx-music-card-art', style: 'border-radius: 50%;' }, icon('user', { size: 48 })),
-          h('div', { class: 'nx-music-card-title', text: artist }),
-          h('div', { class: 'nx-music-card-sub', text: `${artistTracks.length} songs` }),
+          h('div', { class: 'nx-music-card-title', text: shown(artist) }),
+          h('div', { class: 'nx-music-card-sub', text: ctx.i18n.t('music.songCount', { count: artistTracks.length }) }),
         ),
       ),
     );
@@ -681,7 +765,7 @@ export async function mount(hostElement, ctx, args = {}) {
 
   function renderPlaylistView() {
     if (!activePlaylistId) return;
-    titleEl.textContent = activePlaylistId.charAt(0).toUpperCase() + activePlaylistId.slice(1);
+    titleEl.textContent = playlistName(activePlaylistId);
     const trackIds = playlists[activePlaylistId] || [];
     const tracks = library.filter((t) => trackIds.includes(t.id));
 
@@ -704,9 +788,9 @@ export async function mount(hostElement, ctx, args = {}) {
         class: 'nx-btn is-ghost',
         style: 'margin-left: 8px;',
         onclick: async () => {
-          if (await ctx.dialog.confirm(t('music.deletePlaylistConfirm', `Delete playlist "${activePlaylistId}"?`))) {
-            delete playlists[activePlaylistId];
-            await savePlaylists();
+          if (await ctx.dialog.confirm(ctx.i18n.t('music.deletePlaylistConfirm', { name: activePlaylistId }))) {
+            const id = activePlaylistId;
+            await changePlaylists((all) => delete all[id]);
             activeView = 'songs';
             renderSidebar();
             renderContent();
@@ -717,7 +801,8 @@ export async function mount(hostElement, ctx, args = {}) {
       h('span', { text: t('music.deletePlaylist', 'Delete') }),
     );
 
-    const controlsRow = h('div', { style: 'display: flex; align-items: center;' }, playAllBtn, deletePlBtn);
+    const controlsRow = h('div', { style: 'display: flex; align-items: center;' }, playAllBtn);
+    if (activePlaylistId !== 'favorites') controlsRow.append(deletePlBtn); // the star needs it
 
     const table = h(
       'table',
@@ -732,6 +817,7 @@ export async function mount(hostElement, ctx, args = {}) {
           h('th', { text: t('music.title', 'Title') }),
           h('th', { text: t('music.artist', 'Artist') }),
           h('th', { style: 'width: 80px;', text: t('music.duration', 'Duration') }),
+          h('th', { style: 'width: 40px;' }),
         ),
       ),
       h(
@@ -746,8 +832,9 @@ export async function mount(hostElement, ctx, args = {}) {
             },
             h('td', { text: String(idx + 1) }),
             h('td', { style: 'font-weight: 600;', text: track.title }),
-            h('td', { text: track.artist }),
-            h('td', { text: formatTime(track.duration || 0) }),
+            h('td', { text: shown(track.artist) }),
+            durationCell(track),
+            h('td', {}, playlistButton(track)),
           ),
         ),
       ),
@@ -771,11 +858,11 @@ export async function mount(hostElement, ctx, args = {}) {
         style: 'background: rgba(30, 41, 59, 0.8); color: white;',
         onchange: (e) => visualizer?.setStyle(/** @type {any} */ (/** @type {HTMLSelectElement} */ (e.target).value)),
       },
-      h('option', { value: 'bars', text: 'Bars' }),
-      h('option', { value: 'circle', text: 'Circular Radial' }),
-      h('option', { value: 'waveform', text: 'Waveform' }),
-      h('option', { value: 'bass', text: 'Bass Particles' }),
-      h('option', { value: 'starfield', text: 'Starfield 3D' }),
+      h('option', { value: 'bars', text: ctx.i18n.t('visual.bars') }),
+      h('option', { value: 'circle', text: ctx.i18n.t('visual.circle') }),
+      h('option', { value: 'waveform', text: ctx.i18n.t('visual.waveform') }),
+      h('option', { value: 'bass', text: ctx.i18n.t('visual.bass') }),
+      h('option', { value: 'starfield', text: ctx.i18n.t('visual.starfield') }),
     );
 
     const fsBtn = h(
@@ -783,7 +870,7 @@ export async function mount(hostElement, ctx, args = {}) {
       {
         class: 'nx-btn is-ghost',
         type: 'button',
-        title: 'Fullscreen',
+        title: ctx.i18n.t('player.fullscreen'),
         onclick: () => {
           if (container.requestFullscreen) container.requestFullscreen();
         },
@@ -816,19 +903,25 @@ export async function mount(hostElement, ctx, args = {}) {
         onchange: (e) => {
           const p = /** @type {HTMLSelectElement} */ (e.target).value;
           engine.applyEqualizerPreset(p);
+          saveSound();
           renderContent();
         },
       },
       ...Object.keys(EQ_PRESETS).map((preset) =>
-        h('option', { value: preset, text: preset.charAt(0).toUpperCase() + preset.slice(1) }),
+        h('option', { value: preset, text: ctx.i18n.t(`eqPresets.${preset}`) }),
       ),
+      h('option', { value: '', text: '–', hidden: true }), // own settings
     );
+    const showPreset = () =>
+      (presetSelect.value =
+        Object.keys(EQ_PRESETS).find((p) => EQ_PRESETS[p].every((gain, i) => gain === engine.eqGains[i])) ?? '');
+    showPreset();
 
     const bandsContainer = h('div', { class: 'nx-music-eq-sliders' });
     const bands = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
     bands.forEach((freq, i) => {
-      const currentGain = engine.eqFilters[i]?.gain?.value || 0;
+      const currentGain = engine.eqGains[i];
       const gainLabel = h('span', { text: `${currentGain > 0 ? '+' : ''}${Math.round(currentGain)}dB` });
       const slider = h('input', {
         class: 'nx-music-eq-gain',
@@ -840,11 +933,11 @@ export async function mount(hostElement, ctx, args = {}) {
         value: String(currentGain),
         oninput: (e) => {
           const val = parseFloat(/** @type {HTMLInputElement} */ (e.target).value);
-          if (engine.eqFilters[i]) {
-            engine.eqFilters[i].gain.value = val;
-          }
+          engine.setEqualizer(engine.eqGains.map((gain, band) => (band === i ? val : gain)));
+          showPreset();
           gainLabel.textContent = `${val > 0 ? '+' : ''}${val}dB`;
         },
+        onchange: saveSound,
       });
 
       const freqText = freq >= 1000 ? `${freq / 1000}k` : `${freq}`;
@@ -855,7 +948,7 @@ export async function mount(hostElement, ctx, args = {}) {
       h(
         'div',
         { style: 'display: flex; gap: 12px; align-items: center;' },
-        h('span', { text: 'Preset:' }),
+        h('span', { text: ctx.i18n.t('music.eqPreset') }),
         presetSelect,
       ),
       bandsContainer,
@@ -870,9 +963,9 @@ export async function mount(hostElement, ctx, args = {}) {
       contentArea.replaceChildren(
         h(
           'div',
-          { style: 'padding: 40px; text-align: center; color: var(--nx-text-muted);' },
+          { style: 'padding: 40px; text-align: center; color: var(--text-3);' },
           icon('file-text', { size: 48 }),
-          h('p', { text: 'No synchronized lyrics found for this track' }),
+          h('p', { text: ctx.i18n.t('music.noLyrics') }),
         ),
       );
       return;
@@ -880,6 +973,9 @@ export async function mount(hostElement, ctx, args = {}) {
 
     const parsedLyrics = parseLrcLyrics(track.lyrics);
     const lyricsContainer = h('div', { class: 'nx-music-lyrics-container' });
+    // Without times there is nothing to follow, only to read.
+    if (parsedLyrics.length === 0)
+      lyricsContainer.append(h('div', { style: 'white-space: pre-wrap;', text: track.lyrics }));
 
     parsedLyrics.forEach((line) => {
       const lineEl = h('div', {
@@ -907,7 +1003,7 @@ export async function mount(hostElement, ctx, args = {}) {
     const track = engine.currentTrack;
     if (track) {
       barTitle.textContent = track.title;
-      barArtist.textContent = `${track.artist} — ${track.album}`;
+      barArtist.textContent = `${shown(track.artist)} — ${shown(track.album)}`;
       if (track.coverUrl) {
         barArt.replaceChildren(
           h('img', { src: track.coverUrl, style: 'width: 100%; height: 100%; border-radius: 6px; object-fit: cover;' }),
@@ -917,13 +1013,22 @@ export async function mount(hostElement, ctx, args = {}) {
       }
     } else {
       barTitle.textContent = 'Nexus Music';
-      barArtist.textContent = 'No track playing';
+      barArtist.textContent = ctx.i18n.t('player.none');
       barArt.replaceChildren(icon('music', { size: 24 }));
     }
 
     btnPlay.replaceChildren(icon(engine.isPlaying ? 'pause' : 'play', { size: 20 }));
+    const shuffle = t(`controls.shuffle.${engine.isShuffled ? 'on' : 'off'}`);
+    btnShuffle.title = shuffle;
+    btnShuffle.setAttribute('aria-label', shuffle);
     btnShuffle.style.opacity = engine.isShuffled ? '1' : '0.4';
-    btnRepeat.replaceChildren(icon('refresh', { size: 16 }));
+    const repeat = t(`controls.repeat.${engine.repeatMode}`);
+    btnRepeat.title = repeat;
+    btnRepeat.setAttribute('aria-label', repeat);
+    btnRepeat.replaceChildren(
+      icon('refresh', { size: 16 }),
+      engine.repeatMode === 'one' ? h('span', { class: 'nx-music-repeat-one', text: '1' }) : '',
+    );
     btnRepeat.style.opacity = engine.repeatMode !== 'off' ? '1' : '0.4';
   }
 
@@ -955,6 +1060,7 @@ export async function mount(hostElement, ctx, args = {}) {
   btnTimer.onclick = () => openSleepTimerDialog();
 
   volumeSlider.oninput = (e) => engine.setVolume(parseFloat(/** @type {HTMLInputElement} */ (e.target).value));
+  volumeSlider.onchange = saveSound;
 
   progressBar.oninput = (e) => {
     const pct = parseFloat(/** @type {HTMLInputElement} */ (e.target).value) / 100;
@@ -963,13 +1069,20 @@ export async function mount(hostElement, ctx, args = {}) {
     }
   };
 
+  engine.options.onError = (track) =>
+    ctx.notifications.show({ title: 'Nexus Music', body: ctx.i18n.t('playFailed', { name: track.title }) });
+
+  let lyricsTrack = engine.currentTrack;
   const unsubEngine = engine.subscribe(() => {
     updatePlayerBar();
+    if (activeView === 'lyrics' && lyricsTrack !== engine.currentTrack) renderContent();
+    lyricsTrack = engine.currentTrack;
     if (activeView === 'songs') {
       // update active playing track row
       const rows = contentArea.querySelectorAll('.nx-music-row');
+      const tracks = getFilteredTracks();
       rows.forEach((r, idx) => {
-        const tr = library[idx];
+        const tr = tracks[idx];
         if (tr && tr.id === engine.currentTrack?.id) r.classList.add('is-playing');
         else r.classList.remove('is-playing');
       });
@@ -1015,8 +1128,8 @@ export async function mount(hostElement, ctx, args = {}) {
   const onLaunch = ({ scan }) => {
     if (scan) void scanVfsMusicFolder();
   };
-  if (!args.restoredState) {
-    onLaunch(args);
+  const scanned = scanVfsMusicFolder({ silent: args.restoredState !== undefined || !args.scan });
+  if (args.restoredState === undefined) {
     if (args.intent?.path) void openTrack(args.intent.path);
   }
 
@@ -1029,6 +1142,9 @@ export async function mount(hostElement, ctx, args = {}) {
     saveState: () => ({}), // marks a reload, which must not start the opened file again
     unmount() {
       unsubEngine();
+      engine.options.onError = undefined;
+      // The player goes on after the window is closed and shows the covers of its queue.
+      for (const t of library) if (t.coverUrl && !engine.queue.includes(t)) URL.revokeObjectURL(t.coverUrl);
       clearInterval(timeUpdateInterval);
       if (visualizer) visualizer.stop();
     },

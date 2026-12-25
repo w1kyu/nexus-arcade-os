@@ -87,9 +87,9 @@ export class InvadersGame {
   }
 
   _setupInput() {
-    this.input.bindAction('moveLeft', ['ArrowLeft', 'KeyA']);
-    this.input.bindAction('moveRight', ['ArrowRight', 'KeyD']);
-    this.input.bindAction('fire', ['Space', 'KeyJ']);
+    this.input.bindAction('left', ['ArrowLeft', 'KeyA']);
+    this.input.bindAction('right', ['ArrowRight', 'KeyD']);
+    this.input.bindAction('action', ['Space', 'KeyJ']);
     this.input.bindAction('pause', ['Escape', 'KeyP']);
   }
 
@@ -136,12 +136,12 @@ export class InvadersGame {
 
     // Player update
     let moveDir = 0;
-    if (this.input.isActionDown('moveLeft')) moveDir -= 1;
-    if (this.input.isActionDown('moveRight')) moveDir += 1;
+    if (this.input.isActionDown('left')) moveDir -= 1;
+    if (this.input.isActionDown('right')) moveDir += 1;
     this.player.update(dt, moveDir, ARENA_W);
 
     // Fire
-    if (this.input.isActionDown('fire') && this.player.canFire()) {
+    if (this.input.isActionDown('action') && this.player.canFire()) {
       this.player.resetCooldown();
       this.audio.play('laser');
 

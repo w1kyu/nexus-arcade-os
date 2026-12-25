@@ -6,7 +6,8 @@ import { startNexus } from '../helpers/nexus.js';
 /** @typedef {import('@playwright/test').Page} Page */
 
 test.skip(({ isMobile }) => !isMobile, 'phone layout');
-test.use({ actionTimeout: 6000 });
+// Without the service worker: its notice "ready to work offline" comes at any time and covers controls for 6 s.
+test.use({ actionTimeout: 6000, serviceWorkers: 'block' });
 
 /** Opens an app through the launcher and returns its window. */
 async function openApp(/** @type {Page} */ page, /** @type {string} */ id) {
@@ -416,6 +417,7 @@ test('Nonogram and the Breakout editor: a finger draws over several cells', asyn
   expect(await color(4)).toBe(empty);
   // A tap directly after a fast drag must still reach the button
   await back.tap();
+  await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'OK' }).tap(); // the level is not saved
   await expect(cells).toHaveCount(0);
 });
 
@@ -425,6 +427,7 @@ test('Reaction Trainer: the tests with buttons, an answer field and arrow keys c
   const app = win.locator('.nx-reaction-app');
   const restart = async (/** @type {string} */ name) => {
     await win.getByRole('button', { name: 'Close' }).tap();
+    await expect(win).toHaveCount(0); // it saves its state first
     await openApp(page, 'nexus.reaction');
     await app.locator('.nx-reaction-card', { hasText: name }).tap();
   };
@@ -448,4 +451,301 @@ test('Reaction Trainer: the tests with buttons, an answer field and arrow keys c
     await app.locator(`[data-key="${key}"]`).tap();
   }
   await expect(app.locator('.nx-game-score-num')).toContainText('ms');
+});
+
+test('a new window takes the keyboard focus, and only one window is on the screen', async ({ page }) => {
+  await startNexus(page);
+  const focused = () => page.evaluate(() => document.activeElement?.closest('.nx-window')?.getAttribute('data-app'));
+  for (const id of ['nexus.calculator', 'nexus.notes']) {
+    await openApp(page, id);
+    await expect.poll(focused).toBe(id);
+  }
+  await expect(page.locator('.nx-windows .nx-window').filter({ visible: true })).toHaveCount(1);
+});
+
+for (const [width, height] of [
+  [390, 844],
+  [360, 640],
+])
+  test(`nothing is cut or out of reach on a ${width}x${height} phone`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    await startNexus(page);
+    /** @type {Record<string, string[]>} */
+    const faults = {};
+    for (const [id, parts] of [
+      ['2048', '.nx-2048-hint'],
+      ['calendar', '.nx-cal-timegrid-allday-cell'],
+      ['camera', '.nx-camera-topbar select, .nx-camera-toolbar'],
+      ['chess', '.nx-chess-sq'],
+      ['code', '.nx-code-status-group'],
+      ['datastructures', '.nx-ds-view-pane text'],
+      ['files', '.nx-files-toolbar button'],
+      ['monitor', '.nx-mon-note'],
+      ['photos', '.nx-photos-toolbar button'],
+      ['playground', '.nx-playground-console-field'],
+      ['profile', '.nx-profile-xp-block, .nx-profile-tabs > *'],
+      ['reaction', '.nx-reaction-title, .nx-reaction-card'],
+      ['screenrecorder', '.nx-screenrecorder-preview-wrap > :first-child'],
+      ['synth', '.nx-synth-key-white'],
+      ['typing', '.nx-typing-key'],
+    ]) {
+      const win = await openApp(page, `nexus.${id}`);
+      if (id === 'calendar') await win.getByRole('button', { name: 'Week', exact: true }).tap();
+      const body = win.locator('.nx-window-body');
+      await expect(body.locator(parts).filter({ visible: true }).first()).toBeAttached();
+      const lost = await body.evaluate((app, selector) => {
+        /** Walks up to the app: a scroller hides only what lies before its start, other boxes cut what sticks out. */
+        const isLost = (/** @type {Element} */ el) => {
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) return false;
+          if (r.width > innerWidth) return true;
+          let [x, y] = [true, true]; // false: a scroller already takes care of this direction
+          for (
+            let p = /** @type {Element} */ (el.parentElement);
+            p !== app;
+            p = /** @type {Element} */ (p.parentElement)
+          ) {
+            const [style, box] = [getComputedStyle(p), p.getBoundingClientRect()];
+            const cuts = (/** @type {string} */ overflow) => /hidden|clip/.test(overflow);
+            const scrolls = (/** @type {string} */ overflow) => /auto|scroll/.test(overflow);
+            if (x && cuts(style.overflowX) && (r.left < box.left - 2 || r.right > box.right + 2)) return true;
+            if (y && cuts(style.overflowY) && (r.top < box.top - 2 || r.bottom > box.bottom + 2)) return true;
+            if (x && scrolls(style.overflowX) && p.scrollWidth > p.clientWidth) {
+              if (r.left - box.left + p.scrollLeft < -2) return true;
+              x = false;
+            }
+            if (y && scrolls(style.overflowY) && p.scrollHeight > p.clientHeight) {
+              if (r.top - box.top + p.scrollTop < -2) return true;
+              y = false;
+            }
+          }
+          return x && (r.left < -2 || r.right > innerWidth + 2);
+        };
+        return [...app.querySelectorAll(selector)]
+          .filter(isLost)
+          .map((el) => `${el.getAttribute('class') ?? el.tagName} ${el.textContent?.trim().slice(0, 20)}`);
+      }, parts);
+      if (lost.length) faults[id] = lost;
+    }
+    expect(faults).toEqual({});
+  });
+
+test('an app scrolls up and down, not sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startNexus(page);
+  for (const [id, scroller] of [
+    ['arcade', '.nx-arcade-app'],
+    ['budget', '.nx-budget-main'],
+    ['colorlab', '.nx-colorlab-content'],
+    ['profile', '.nx-window-body'],
+  ]) {
+    const win = await openApp(page, `nexus.${id}`);
+    const extra = await win.locator(scroller).evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect.soft(extra, id).toBeLessThanOrEqual(1);
+  }
+});
+
+test('the parts of an app keep their room on a small phone', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startNexus(page);
+  for (const [id, part, width, height] of /** @type {[string, string, number, number][]} */ ([
+    ['automata', '.nx-automata-canvas-wrap', 320, 110],
+    ['circuits', '.nx-circuits-svg', 320, 110],
+    ['converter', '.nx-conv-grid select', 240, 40],
+    ['datastructures', '.nx-ds-view-pane', 320, 110],
+    ['graphlab', '.nx-graphlab-canvas-wrap', 320, 110],
+    ['pathfinding', '.nx-pathfinding-grid-wrap', 320, 110],
+    ['playground', '.nx-playground-preview-container', 120, 200],
+    ['recorder', '.nx-recorder-sidebar', 340, 60],
+    ['sorting', '.nx-sorting-canvas-wrap', 320, 110],
+    ['synth', '.nx-synth-dashboard', 320, 110],
+    ['turing', '.nx-turing-tape-pane', 320, 110],
+  ])) {
+    const win = await openApp(page, `nexus.${id}`);
+    const box = await win.locator(part).first().boundingBox();
+    expect.soft(box?.width, id).toBeGreaterThan(width);
+    expect.soft(box?.height, id).toBeGreaterThan(height);
+    // The highlighted line of the pseudocode does not scroll the app away from its start.
+    expect.soft(await win.locator('.nx-window-body').evaluate((el) => el.scrollTop), id).toBeLessThan(5);
+  }
+});
+
+test('CS labs: every button is big enough for a finger', async ({ page }) => {
+  test.setTimeout(90_000);
+  await startNexus(page);
+  for (const id of [
+    'automata',
+    'circuits',
+    'cslab',
+    'datastructures',
+    'graphlab',
+    'pathfinding',
+    'sorting',
+    'turing',
+  ]) {
+    const win = await openApp(page, `nexus.${id}`);
+    const buttons = win.locator('.nx-cs-btn, .nx-cslab-card .nx-btn').filter({ visible: true });
+    await expect(buttons.first()).toBeVisible();
+    const small = await buttons.evaluateAll((els) =>
+      els
+        .filter((el) => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height) < 43.9)
+        .map((el) => el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent),
+    );
+    expect.soft(small, id).toEqual([]);
+    // The tools do not cover the first input.
+    if (id === 'circuits') await win.locator('.nx-circuits-svg g', { hasText: /^A: 1$/ }).tap({ trial: true });
+  }
+});
+
+test('Sheets: a finger selects a range, fills cells with the handle, and still scrolls', async ({ page }) => {
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.sheets');
+  const active = win.locator('.nx-sheets-cell.is-active');
+  const selected = win.locator('.nx-sheets-cell.is-selected');
+  const fives = win.locator('.nx-sheets-cell', { hasText: /^5$/ });
+  const box = async () =>
+    /** @type {{ x: number, y: number, width: number, height: number }} */ (await active.boundingBox());
+
+  const a1 = await box();
+  /** @type {[number, number]} */
+  const middle = [a1.x + a1.width / 2, a1.y + a1.height / 2];
+  await drag(page, middle, [middle[0] + a1.width, middle[1] + 2 * a1.height]);
+  await expect(selected).toHaveCount(6);
+
+  await page.waitForTimeout(500); // right after a drag, Chromium makes no click from a tap
+  await page.touchscreen.tap(...middle);
+  await expect(selected).toHaveCount(1);
+  const formula = win.locator('.nx-sheets-formula');
+  await formula.fill('5');
+  await formula.press('Enter');
+  await page.touchscreen.tap(...middle);
+  await expect(fives).toHaveCount(1);
+
+  /** @type {[number, number]} */
+  const nextToHandle = [a1.x + a1.width - 2, a1.y + a1.height + 12];
+  await page.touchscreen.tap(...nextToHandle);
+  await expect(fives).toHaveCount(1); // a tap fills nothing, it selects the cell under the finger
+  await expect.poll(async () => (await box()).y).toBeCloseTo(a1.y + a1.height, 0);
+  await page.touchscreen.tap(...middle);
+  await drag(page, nextToHandle, [nextToHandle[0], nextToHandle[1] + 2 * a1.height]);
+  await expect(fives).toHaveCount(3);
+
+  const viewport = win.locator('.nx-sheets-viewport');
+  await drag(page, [middle[0] + a1.width, middle[1] + 9 * a1.height], [middle[0] + a1.width, middle[1] + a1.height]);
+  await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(50);
+});
+
+test('Sheets: a tap next to the fill handle selects the cell under the finger', async ({ page }) => {
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.sheets');
+  const active = win.locator('.nx-sheets-cell.is-active');
+  const box = async () => {
+    const { x, y } = /** @type {{ x: number, y: number }} */ (await active.boundingBox());
+    return [Math.round(x), Math.round(y)];
+  };
+  const a1 = /** @type {{ x: number, y: number, width: number, height: number }} */ (await active.boundingBox());
+  const [right, bottom] = [a1.x + a1.width, a1.y + a1.height];
+  for (const [x, y, cell] of /** @type {[number, number, [number, number]][]} */ ([
+    [right + 12, a1.y + a1.height / 2, [right, a1.y]],
+    [right - 12, bottom + a1.height / 2, [a1.x, bottom]],
+  ])) {
+    await page.touchscreen.tap(x, y);
+    await expect.poll(box).toEqual(cell.map(Math.round));
+    await page.touchscreen.tap(a1.x + 20, a1.y + a1.height / 2);
+    await expect.poll(box).toEqual([Math.round(a1.x), Math.round(a1.y)]);
+  }
+});
+
+test('Sheets: a pen fills each cell once', async ({ page }) => {
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.sheets');
+  const active = win.locator('.nx-sheets-cell.is-active');
+  const fives = win.locator('.nx-sheets-cell', { hasText: /^5$/ });
+  const formula = win.locator('.nx-sheets-formula');
+  const a1 = /** @type {{ x: number, y: number, width: number, height: number }} */ (await active.boundingBox());
+  await formula.fill('5');
+  await formula.press('Enter');
+  await page.touchscreen.tap(a1.x + a1.width / 2, a1.y + a1.height / 2);
+
+  const cdp = await page.context().newCDPSession(page);
+  const pen = (/** @type {'mousePressed' | 'mouseMoved' | 'mouseReleased'} */ type, /** @type {number} */ y) =>
+    cdp.send('Input.dispatchMouseEvent', {
+      type,
+      x: a1.x + a1.width - 2,
+      y,
+      button: 'left',
+      buttons: type === 'mouseReleased' ? 0 : 1,
+      clickCount: 1,
+      pointerType: 'pen',
+    });
+  const handle = a1.y + a1.height + 2;
+  await pen('mousePressed', handle);
+  await pen('mouseMoved', handle + a1.height);
+  await pen('mouseReleased', handle + 2 * a1.height);
+  await expect(fives).toHaveCount(3);
+  await win.getByRole('button', { name: /^Undo/ }).click();
+  await expect(fives).toHaveCount(1); // a fill is one step, so a second fill would leave more
+});
+
+/** Resolves when no control and no text of the element reaches over its left or right edge. */
+async function fitsAcross(/** @type {import('@playwright/test').Locator} */ el) {
+  const outside = () =>
+    el.evaluate((root) => {
+      const { left, right } = root.getBoundingClientRect();
+      return [...root.querySelectorAll('button, input, textarea, span, p, div')]
+        .map((e) => ({ name: e.getAttribute('aria-label') || e.textContent, box: e.getBoundingClientRect() }))
+        .filter(({ box }) => box.width && (box.left < left - 1 || box.right > right + 1))
+        .map(({ name }) => name);
+    });
+  await expect.poll(outside).toEqual([]);
+}
+
+test('Vault: every button is in reach on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.vault');
+  for (const field of await win.locator('input[type=password]').all()) await field.fill('Horse-9-battery!');
+  await win.getByRole('button', { name: 'Save' }).tap();
+  await win.getByPlaceholder('e.g. GitHub').fill('Mail');
+  await win.getByPlaceholder('username or email').fill('somebody.with.a.long.name@mail.example.com');
+  await win.getByRole('button', { name: 'Save' }).tap();
+  await expect(win.getByRole('button', { name: 'Edit Entry' })).toBeVisible();
+  await fitsAcross(win.locator('.nx-vault-toolbar'));
+  for (const row of await win.locator('.nx-vault-field-val-row').all()) await fitsAcross(row);
+
+  const dialog = page.locator('.nx-modal');
+  await win.getByRole('button', { name: 'Generator' }).tap();
+  await fitsAcross(dialog);
+  await dialog.getByRole('button', { name: 'Copy' }).tap();
+  await dialog.getByRole('button', { name: 'OK' }).tap(); // the notice "Copied"
+  await expect(dialog).toHaveCount(0);
+  await win.getByRole('button', { name: 'Security Audit' }).tap();
+  await fitsAcross(dialog);
+  await dialog.getByRole('button', { name: 'Close' }).tap();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('Journal: the dialogs fit on a small phone and close', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.journal');
+  const dialog = page.locator('.nx-modal');
+  for (const name of ['Set Journal Password', 'Mood Analytics']) {
+    await win.getByRole('button', { name }).tap();
+    await fitsAcross(dialog);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+test('Calendar: the views are one row on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startNexus(page);
+  const win = await openApp(page, 'nexus.calendar');
+  const views = win.locator('.nx-cal-toolbar .nx-btn-group');
+  await fitsAcross(views);
+  const tops = await views.locator('.nx-btn').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
 });

@@ -50,6 +50,14 @@
     "theme": "Design",
     "accent": "Akzentfarbe",
     "themeAccent": "Designfarbe",
+    "accents": {
+      "amber": "Bernstein",
+      "cyan": "Cyan",
+      "pink": "Pink",
+      "violet": "Violett",
+      "green": "Grün",
+      "coral": "Koralle"
+    },
     "start": "Nexus verwenden",
     "skip": "Überspringen"
   }

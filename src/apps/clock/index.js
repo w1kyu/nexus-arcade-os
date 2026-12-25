@@ -2,6 +2,7 @@
 // Nexus Clock: World clock (analog + digital), multiple named timers,
 // stopwatch with lap recording and export, and time-zone meeting planner.
 import { button, h, released, replace } from '../../ui/dom.js';
+import { updateRecord } from '../../ui/record-form.js';
 import { DEFAULT_CITIES, exportLapsText, formatStopwatchTime, getCityTime, planMeetingOverlap } from './model.js';
 import './styles.css';
 
@@ -15,10 +16,10 @@ export const terminal = {
 
     if (sub === 'world') {
       const now = new Date();
-      io.out(`--- World Clock (${DEFAULT_CITIES.length} cities) ---\n`);
+      io.out(`${ctx.i18n.t('cli.world', { count: DEFAULT_CITIES.length })}\n`);
       for (const c of DEFAULT_CITIES) {
-        const { timeStr, dateStr } = getCityTime(now, c.timeZone);
-        io.out(`• ${c.name} (${c.country}): ${timeStr} · ${dateStr}\n`);
+        const { timeStr, dateStr } = getCityTime(now, c.timeZone, ctx.i18n.locale);
+        io.out(`• ${c.name} (${c.country[ctx.i18n.locale]}): ${timeStr} · ${dateStr}\n`);
       }
       return 0;
     }
@@ -31,7 +32,9 @@ export const terminal = {
         for (const c of cities) names = names.replaceAll(c.name.toLowerCase(), '');
         const unknown = names.replaceAll(',', ' ').trim();
         if (unknown) {
-          io.err(`Unknown city "${unknown}". Try: ${DEFAULT_CITIES.map((c) => c.name).join(', ')}\n`);
+          io.err(
+            `${ctx.i18n.t('cli.unknownCity', { city: unknown, cities: DEFAULT_CITIES.map((c) => c.name).join(', ') })}\n`,
+          );
           return 1;
         }
       }
@@ -39,11 +42,11 @@ export const terminal = {
       const overlap = planMeetingOverlap(chosenTzs);
       const ideal = overlap.filter((o) => o.isIdeal);
 
-      io.out(`--- Meeting Planner (${cities.map((c) => c.name).join(', ')}) ---\n`);
+      io.out(`${ctx.i18n.t('cli.meeting', { cities: cities.map((c) => c.name).join(', ') })}\n`);
       if (ideal.length === 0) {
-        io.out(`No single hour has all ${cities.length} locations within 09:00 - 18:00.\n`);
+        io.out(`${ctx.i18n.t('cli.noOverlap', { count: cities.length })}\n`);
       } else {
-        io.out(`Ideal UTC hours: ${ideal.map((i) => `${i.utcHour}:00`).join(', ')}\n`);
+        io.out(`${ctx.i18n.t('cli.ideal', { hours: ideal.map((i) => `${i.utcHour}:00`).join(', ') })}\n`);
       }
       return 0;
     }
@@ -70,6 +73,9 @@ export const commands = {
  * @property {string} [jobId]     the scheduler job that reports the end
  */
 
+/** The tabs with their labels. */
+const TABS = { world: 'tabWorld', timers: 'tabTimers', stopwatch: 'tabStopwatch', meeting: 'tabMeeting' };
+
 const timerSeconds = (/** @type {Timer} */ t) =>
   t.endsAt ? Math.max(0, Math.ceil((t.endsAt - Date.now()) / 1000)) : t.remSec;
 
@@ -79,17 +85,18 @@ const timerSeconds = (/** @type {Timer} */ t) =>
  * @param {import('../../kernel/types').LaunchArgs} [args]
  */
 export async function mount(root, ctx, args = {}) {
-  /** @type {'world' | 'timers' | 'stopwatch' | 'meeting'} */
-  let activeTab = args.tab === 'timers' || args.tab === 'stopwatch' ? args.tab : 'world';
+  const restored = /** @type {any} */ (args.restoredState ?? {});
+  const wanted = String(restored.tab ?? args.tab);
+  let activeTab = Object.hasOwn(TABS, wanted) ? wanted : 'world';
   /** Updates the times on screen. The elements stay, so focus, scroll position and clicks are not lost. */
   let tick = () => {};
 
   // Stopwatch state
-  let swRunning = false;
-  let swElapsed = 0;
-  let swLastTimestamp = 0;
+  let swRunning = /** @type {boolean} */ (restored.running ?? false);
+  let swElapsed = /** @type {number} */ (restored.elapsed ?? 0);
+  let swLastTimestamp = /** @type {number} */ (restored.at ?? 0);
   /** @type {Array<{ lapIndex: number, lapTimeMs: number, overallTimeMs: number }>} */
-  const swLaps = [];
+  const swLaps = restored.laps ?? [];
 
   // Multi-timer state
   const timersCol = /** @type {import('../../kernel/types').Collection<Timer>} */ (ctx.storage.collection('timers'));
@@ -111,12 +118,17 @@ export async function mount(root, ctx, args = {}) {
 
   /** Starts, pauses or resets a timer. The system reports its end, also with the window closed. */
   async function setTimer(/** @type {Timer} */ t, /** @type {number} */ remSec, /** @type {boolean} */ running) {
-    if (t.jobId) await ctx.scheduler.cancel(t.jobId);
     const endsAt = running ? Date.now() + remSec * 1000 : undefined;
     const jobId = endsAt
       ? await ctx.scheduler.schedule({ title: t.name, body: ctx.i18n.t('timerDone'), kind: 'alarm', at: endsAt })
       : undefined;
-    await timersCol.put({ ...t, remSec, endsAt, jobId });
+    /** The one to cancel: that of the timer as it is stored now, or the new one when the timer is gone. */
+    let oldJob = jobId;
+    await updateRecord(ctx, timersCol, t.id, (stored) => {
+      oldJob = stored.jobId;
+      return { remSec, endsAt, jobId };
+    });
+    if (oldJob) await ctx.scheduler.cancel(oldJob);
   }
 
   const container = h('div', { class: 'nx-clock' });
@@ -128,6 +140,16 @@ export async function mount(root, ctx, args = {}) {
   /** @type {(() => void) | null} */
   let swInterval = null;
   let showStopwatch = () => {};
+  /** Adds the time since the last tick, also the time that a reload took. */
+  function runStopwatch() {
+    swInterval = ctx.timers.setInterval(() => {
+      const now = Date.now();
+      swElapsed += now - swLastTimestamp;
+      swLastTimestamp = now;
+      showStopwatch();
+    }, 50);
+  }
+  if (swRunning) runStopwatch();
 
   function render() {
     tick = () => {};
@@ -137,42 +159,18 @@ export async function mount(root, ctx, args = {}) {
       h(
         'div',
         { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } },
-        button({
-          label: ctx.i18n.t('tabWorld'),
-          variant: activeTab === 'world' ? 'primary' : 'secondary',
-          size: 'small',
-          onClick: () => {
-            activeTab = 'world';
-            render();
-          },
-        }),
-        button({
-          label: ctx.i18n.t('tabTimers'),
-          variant: activeTab === 'timers' ? 'primary' : 'secondary',
-          size: 'small',
-          onClick: () => {
-            activeTab = 'timers';
-            render();
-          },
-        }),
-        button({
-          label: ctx.i18n.t('tabStopwatch'),
-          variant: activeTab === 'stopwatch' ? 'primary' : 'secondary',
-          size: 'small',
-          onClick: () => {
-            activeTab = 'stopwatch';
-            render();
-          },
-        }),
-        button({
-          label: ctx.i18n.t('tabMeeting'),
-          variant: activeTab === 'meeting' ? 'primary' : 'secondary',
-          size: 'small',
-          onClick: () => {
-            activeTab = 'meeting';
-            render();
-          },
-        }),
+        ...Object.entries(TABS).map(([tab, label]) =>
+          button({
+            label: ctx.i18n.t(label),
+            variant: activeTab === tab ? 'primary' : 'secondary',
+            size: 'small',
+            onClick: () => {
+              activeTab = tab;
+              ctx.window?.stateChanged();
+              render();
+            },
+          }),
+        ),
       ),
     );
 
@@ -249,9 +247,9 @@ export async function mount(root, ctx, args = {}) {
             alignItems: 'center',
             justifyContent: 'space-between',
             padding: '12px 16px',
-            background: 'var(--nx-bg-surface, #1a1d26)',
+            background: 'var(--surface-1)',
             borderRadius: '8px',
-            border: '1px solid var(--nx-border, #2d3342)',
+            border: '1px solid var(--border)',
           },
         },
         h(
@@ -277,8 +275,9 @@ export async function mount(root, ctx, args = {}) {
             icon: 'trash',
             title: ctx.i18n.t('deleteTimer'),
             onClick: async () => {
-              if (t.jobId) await ctx.scheduler.cancel(t.jobId);
+              const jobId = (await timersCol.get(t.id))?.jobId;
               await timersCol.delete(t.id);
+              if (jobId) await ctx.scheduler.cancel(jobId);
             },
           }),
         ),
@@ -336,15 +335,11 @@ export async function mount(root, ctx, args = {}) {
         swRunning = !swRunning;
         if (swRunning) {
           swLastTimestamp = Date.now();
-          swInterval = ctx.timers.setInterval(() => {
-            const now = Date.now();
-            swElapsed += now - swLastTimestamp;
-            swLastTimestamp = now;
-            showStopwatch();
-          }, 50);
+          runStopwatch();
         } else {
           swInterval?.();
         }
+        ctx.window?.stateChanged();
         renderStopwatch(host);
       },
     });
@@ -359,6 +354,7 @@ export async function mount(root, ctx, args = {}) {
           lapTimeMs: lapTime,
           overallTimeMs: swElapsed,
         });
+        ctx.window?.stateChanged();
         renderStopwatch(host);
       },
     });
@@ -371,6 +367,7 @@ export async function mount(root, ctx, args = {}) {
         swInterval?.();
         swElapsed = 0;
         swLaps.length = 0;
+        ctx.window?.stateChanged();
         renderStopwatch(host);
       },
     });
@@ -378,7 +375,7 @@ export async function mount(root, ctx, args = {}) {
     const exportBtn = button({
       label: ctx.i18n.t('exportLaps'),
       onClick: async () => {
-        await ctx.clipboard.writeText(exportLapsText(swLaps));
+        await ctx.clipboard.writeText(exportLapsText(swLaps, ctx.i18n));
         ctx.notify({ title: ctx.i18n.t('lapsCopied'), level: 'success' });
       },
     });
@@ -396,14 +393,14 @@ export async function mount(root, ctx, args = {}) {
               display: 'flex',
               justifyContent: 'space-between',
               padding: '6px 12px',
-              borderBottom: '1px solid var(--nx-border-subtle, #212631)',
+              borderBottom: '1px solid var(--border)',
               fontSize: '13px',
               fontFamily: 'monospace',
             },
           },
           h('span', { text: `${ctx.i18n.t('lap')} ${l.lapIndex}` }),
           h('span', { style: { color: '#ff8a3d' }, text: formatStopwatchTime(l.lapTimeMs) }),
-          h('span', { style: { color: 'var(--nx-text-muted, #7d8590)' }, text: formatStopwatchTime(l.overallTimeMs) }),
+          h('span', { style: { color: 'var(--text-3)' }, text: formatStopwatchTime(l.overallTimeMs) }),
         ),
       ),
     );
@@ -432,7 +429,7 @@ export async function mount(root, ctx, args = {}) {
       h('strong', { text: ctx.i18n.t('city') }),
       ...Array.from({ length: 24 }, (_, i) =>
         h('div', {
-          style: { textAlign: 'center', fontSize: '10px', color: 'var(--nx-text-muted, #7d8590)' },
+          style: { textAlign: 'center', fontSize: '10px', color: 'var(--text-3)' },
           text: `${i}h`,
         }),
       ),
@@ -461,7 +458,7 @@ export async function mount(root, ctx, args = {}) {
     const idealBanner = h(
       'div',
       {
-        style: { padding: '12px', background: 'var(--nx-bg-surface, #1a1d26)', borderRadius: '6px', fontSize: '13px' },
+        style: { padding: '12px', background: 'var(--surface-1)', borderRadius: '6px', fontSize: '13px' },
       },
       ideal.length > 0
         ? h('span', {
@@ -476,4 +473,14 @@ export async function mount(root, ctx, args = {}) {
   }
 
   render();
+
+  return {
+    saveState: () => ({
+      tab: activeTab,
+      running: swRunning,
+      elapsed: swElapsed,
+      at: swLastTimestamp,
+      laps: swLaps,
+    }),
+  };
 }

@@ -41,5 +41,27 @@
     "confirm": "Import",
     "done": "Level imported successfully!",
     "invalid": "Invalid level JSON data"
+  },
+  "levels": {
+    "1": "First Steps",
+    "2": "Leap of Faith",
+    "3": "Spring Fling",
+    "4": "Crumbling Bridges",
+    "5": "Lock and Key",
+    "6": "High Wire",
+    "7": "Spike Gauntlet",
+    "8": "Ascension",
+    "9": "Checkpoint Sanctuary",
+    "10": "Chamber of Bounce",
+    "11": "Precision Falls",
+    "12": "The Vault",
+    "13": "Double Decker",
+    "14": "Spike Roof",
+    "15": "Tower Climber",
+    "16": "Crumble Highway",
+    "17": "Obstacle Course",
+    "18": "Trapdoor Fortress",
+    "19": "Skyward Springs",
+    "20": "Final Gauntlet"
   }
 }

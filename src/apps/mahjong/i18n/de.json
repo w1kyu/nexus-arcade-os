@@ -20,5 +20,11 @@
     "cleared": "Brett abgeräumt! Sieg!",
     "noMoves": "Keine Züge mehr möglich. Bitte mischen!",
     "shuffled": "Steine neu gemischt!"
+  },
+  "layouts": {
+    "turtle": "Klassische Schildkröte",
+    "monument": "Monument",
+    "fortress": "Festung",
+    "arena": "Arena"
   }
 }

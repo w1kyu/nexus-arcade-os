@@ -211,7 +211,7 @@ export const commands = {
 
 export const terminal = {
   reaction: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.out('Launching Reaction Trainer...\n');
+    io.out(`${ctx.i18n.t('terminal.launching')}\n`);
     if (ctx.commands) {
       await ctx.commands.execute('reaction.open');
     }

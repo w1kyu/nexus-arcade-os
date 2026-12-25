@@ -88,6 +88,54 @@ describe('Chess against the computer', () => {
   });
 });
 
+describe('a PGN with its own start position', () => {
+  const FEN = '4k3/8/8/8/8/8/4P3/4K3 b - - 0 12';
+  const TAGS = `[SetUp "1"]\n[FEN "${FEN}"]`;
+  const exported = () => {
+    button('Export PGN').click();
+    return document.querySelector('textarea').value;
+  };
+
+  it('is imported and exported with the FEN tag and its move numbers', () => {
+    button('Local 2P').click();
+    importPgn(`[Event "x"]\n${TAGS}\n\n12... Kd7 {[%clk 0:01]} 13. e4 $1 13... Kd6 *`);
+    expect(moves()).toEqual(['Kd7', 'e4', 'Kd6']);
+    expect([...document.querySelectorAll('.nx-chess-move-num')].map((el) => el.textContent)).toEqual(['12.', '13.']);
+    expect(exported()).toContain(`${TAGS}\n\n12... Kd7 13. e4 Kd6`);
+  });
+
+  it('does not take a position that a comment quotes', () => {
+    button('Local 2P').click();
+    importPgn(`[Event "a \\"b\\""]\n\n1. e4 {[FEN "${FEN}"]} e5`);
+    expect(moves()).toEqual(['e4', 'e5']);
+  });
+
+  it('says that the position is wrong, and keeps the game', () => {
+    button('Local 2P').click();
+    move('e2', 'e4');
+    for (const bad of [
+      '4k3/8/8/8/8/8/4P3/8 w - - 0 1',
+      '4k3/8/8/8/8/8/8/4K3 x - - 0 1',
+      '4k3/4Q3/8/8/8/8/8/4K3 w - - 0 1',
+    ]) {
+      importPgn(`[FEN "${bad}"]\n\n1. e4`);
+      expect(document.body.textContent).toContain('The start position (FEN) of this PGN is not valid');
+      button('Close').click();
+    }
+    expect(moves()).toEqual(['e4']);
+  });
+
+  it('lets the computer begin as Black, also after Undo', () => {
+    importPgn(TAGS);
+    worker.answer(worker.asked[0], 'Kd7');
+    expect(moves()).toEqual(['Kd7']);
+    button('Undo').click();
+    expect(moves()).toEqual([]);
+    worker.answer(worker.asked[1], 'Kd8');
+    expect(moves()).toEqual(['Kd8']);
+  });
+});
+
 it('a Chess puzzle that was left does not come back', async () => {
   button('Puzzles').click();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

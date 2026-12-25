@@ -38,7 +38,7 @@
   align-items: center;
   justify-content: safe center;
   overflow: auto;
-  background: color-mix(in srgb, var(--bg) 95%, transparent);
+  background: var(--bg);
   z-index: 20;
   padding: 24px;
 }

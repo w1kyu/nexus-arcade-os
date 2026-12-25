@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument } from '../../ui/document.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import { capturePointer, h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
@@ -148,12 +148,13 @@ export async function mount(container, ctx, args) {
   function updateStatus(dirty) {
     isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
-    statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
+    statusLabel.title = dirty ? t('common.unsaved') : t('common.saved');
     change++;
     // The session keeps the unsaved work for the next start.
     clearTimeout(encodeTimer);
-    if (dirty) encodeSoon();
-    else sessionDoc = '';
+    if (dirty) return encodeSoon();
+    sessionDoc = '';
+    ctx.window?.stateChanged();
   }
 
   /** Asks before unsaved changes are lost. */
@@ -168,7 +169,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.menu', 'File') },
     icon('menu'),
-    ' File',
+    ` ${t('file.menu')}`,
   );
   fileMenuBtn.onclick = () => showFileMenu(fileMenuBtn);
 
@@ -176,7 +177,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('adjustments.title', 'Adjustments') },
     icon('sliders'),
-    ' Adjust',
+    ` ${t('adjustments.menu')}`,
   );
   adjustMenuBtn.onclick = () => showAdjustmentsMenu(adjustMenuBtn);
 
@@ -191,7 +192,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.export', 'Export') },
     icon('download'),
-    ' Export',
+    ` ${t('file.export')}`,
   );
   exportBtn.onclick = () => showExportMenu(exportBtn);
 
@@ -280,11 +281,11 @@ export async function mount(container, ctx, args) {
       ),
     ),
     h('div', { class: 'nx-paint-separator' }),
-    h('div', { class: 'nx-paint-prop-group' }, h('span', {}, 'Size:'), sizeSlider, sizeLabel),
+    h('div', { class: 'nx-paint-prop-group' }, h('span', {}, t('toolbar.sizeLabel')), sizeSlider, sizeLabel),
     h('div', { class: 'nx-paint-separator' }),
-    h('div', { class: 'nx-paint-prop-group' }, h('span', {}, 'Opacity:'), opacitySlider, opacityLabel),
+    h('div', { class: 'nx-paint-prop-group' }, h('span', {}, t('toolbar.opacityLabel')), opacitySlider, opacityLabel),
     h('div', { class: 'nx-paint-separator' }),
-    h('div', { class: 'nx-paint-prop-group' }, h('span', {}, 'Color:'), colorInput),
+    h('div', { class: 'nx-paint-prop-group' }, h('span', {}, t('toolbar.colorLabel')), colorInput),
     h('div', { class: 'nx-paint-separator' }),
     symmetryBtn,
   );
@@ -307,6 +308,7 @@ export async function mount(container, ctx, args) {
 
   function setTool(tool) {
     activeTool = tool;
+    previewCtx.clearRect(0, 0, docWidth, docHeight); // the box of the selection tool
     Object.keys(toolButtons).forEach((k) => {
       toolButtons[k].setAttribute('aria-pressed', String(k === tool));
     });
@@ -426,9 +428,16 @@ export async function mount(container, ctx, args) {
   function zoom(factor, reset = false) {
     if (reset) currentZoom = 1;
     else currentZoom = Math.max(0.2, Math.min(4, currentZoom * factor));
-    stage.style.transform = `scale(${currentZoom})`;
-    stage.style.transformOrigin = 'center center';
     zoomLabel.textContent = `${Math.round(currentZoom * 100)}%`;
+    applyZoom();
+  }
+
+  /** A transform does not change the layout: the margins let the viewport scroll to every corner. */
+  function applyZoom() {
+    stage.style.transform = `scale(${currentZoom})`;
+    stage.style.transformOrigin = '0 0';
+    stage.style.marginRight = `${docWidth * (currentZoom - 1)}px`;
+    stage.style.marginBottom = `${docHeight * (currentZoom - 1)}px`;
   }
 
   // Assemble Body
@@ -506,11 +515,11 @@ export async function mount(container, ctx, args) {
         e.stopPropagation();
         const input = h('input', { type: 'text', value: layer.name, class: 'nx-input' });
         const ok = await openModal({
-          title: 'Rename Layer',
+          title: t('layers.rename'),
           body: input,
           actions: [
-            { label: 'Cancel', value: false, variant: 'ghost' },
-            { label: 'Rename', value: true, variant: 'primary' },
+            { label: t('common.cancel'), value: false, variant: 'ghost' },
+            { label: t('common.rename'), value: true, variant: 'primary' },
           ],
           dismissValue: false,
         });
@@ -551,7 +560,7 @@ export async function mount(container, ctx, args) {
     const active = getActiveLayer();
     if (!active) return;
     saveHistory();
-    const copy = createLayer(`${active.name} Copy`);
+    const copy = createLayer(t('layers.copy', { name: active.name }));
     copy.ctx.drawImage(active.canvas, 0, 0);
     copy.opacity = active.opacity;
     copy.blendMode = active.blendMode;
@@ -592,19 +601,18 @@ export async function mount(container, ctx, args) {
   }
 
   // Initialize initial background layer
-  const bg = createLayer('Background', true);
+  const bg = createLayer(t('layers.background'), true);
   layers.push(bg);
   activeLayerId = bg.id;
   renderLayersUi();
 
   // ─── Drawing Engine Implementation ──────────────────────────────────────
+  /** The point in the painting. Beside it too: a stroke that leaves the painting must not run along its edge. */
   function getStageCoords(e) {
     const rect = stage.getBoundingClientRect();
-    const sx = (e.clientX - rect.left) / currentZoom;
-    const sy = (e.clientY - rect.top) / currentZoom;
     return {
-      x: Math.round(Math.max(0, Math.min(docWidth, sx))),
-      y: Math.round(Math.max(0, Math.min(docHeight, sy))),
+      x: Math.floor((e.clientX - rect.left) / currentZoom),
+      y: Math.floor((e.clientY - rect.top) / currentZoom),
     };
   }
 
@@ -620,6 +628,9 @@ export async function mount(container, ctx, args) {
 
     const layer = getActiveLayer();
     if (!layer || !layer.visible) return;
+
+    const inside = x >= 0 && y >= 0 && x < docWidth && y < docHeight;
+    if (!inside && ['eyedropper', 'bucket', 'text'].includes(activeTool)) return;
 
     if (activeTool === 'eyedropper') {
       pickColor(x, y);
@@ -650,7 +661,10 @@ export async function mount(container, ctx, args) {
   });
 
   viewport.addEventListener('pointercancel', () => {
+    if (!isDrawing) return;
     isDrawing = false;
+    previewCtx.clearRect(0, 0, docWidth, docHeight);
+    if (activeTool !== 'select') updateStatus(true);
   });
 
   viewport.addEventListener('pointermove', (e) => {
@@ -882,13 +896,13 @@ export async function mount(container, ctx, args) {
   }
 
   async function promptInsertText(x, y) {
-    const input = h('input', { type: 'text', placeholder: 'Enter text here', class: 'nx-input' });
+    const input = h('input', { type: 'text', placeholder: t('dialog.textPlaceholder'), class: 'nx-input' });
     const ok = await openModal({
       title: t('tools.text', 'Insert Text'),
       body: input,
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Place', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.place'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -910,6 +924,7 @@ export async function mount(container, ctx, args) {
   const snapshot = () => ({
     width: docWidth,
     height: docHeight,
+    activeLayerId,
     layers: layers.map((l) => ({
       id: l.id,
       name: l.name,
@@ -960,11 +975,12 @@ export async function mount(container, ctx, args) {
     previewCanvas.style.width = `${docWidth}px`;
     previewCanvas.style.height = `${docHeight}px`;
     dimsLabel.textContent = `${docWidth} × ${docHeight} px`;
+    applyZoom();
   }
 
   /**
    * Shows the layers of a document. All images load first: a half loaded painting must not be saved.
-   * @param {{ width: number, height: number, layers: (Omit<import('./model.js').SerializedLayer, 'dataUrl'> & { dataUrl?: string, png?: Promise<Blob | null> })[] }} data
+   * @param {{ width: number, height: number, activeLayerId?: string, layers: (Omit<import('./model.js').SerializedLayer, 'dataUrl'> & { dataUrl?: string, png?: Promise<Blob | null> })[] }} data
    */
   async function restoreState(data) {
     const images = await Promise.all(
@@ -985,8 +1001,8 @@ export async function mount(container, ctx, args) {
       if (img) l.ctx.drawImage(img, 0, 0);
       return l;
     });
-    if (!layers.length) layers = [createLayer('Background', true)];
-    activeLayerId = layers[0].id;
+    if (!layers.length) layers = [createLayer(t('layers.background'), true)];
+    activeLayerId = data.activeLayerId ?? layers[0].id;
     renderLayersUi();
   }
 
@@ -996,27 +1012,40 @@ export async function mount(container, ctx, args) {
     updateStatus(true);
   }
 
+  const file = followFile(ctx, {
+    restored,
+    path: () => currentPath,
+    isDirty: () => isDirty || isDrawing,
+    askReplace: (name) => t('dialog.confirmChanged', { name }),
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: () => updateStatus(true),
+    reload: (path) => openFile(path),
+  });
+
   /** Shows a painting or an image file. Throws when it cannot be read. @param {string} path */
   async function loadFile(path) {
     if (imageTypeOf(path)) {
-      const data = /** @type {string | Blob} */ (await fs.readFile(path));
-      const blob = data instanceof Blob ? data : new Blob([data]);
-      // Versions up to 1.1.1 wrote images as text (a data URL). Those files can still be read.
-      const isDataUrl = (await blob.slice(0, 11).text()) === 'data:image/';
-      const url = isDataUrl ? await blob.text() : URL.createObjectURL(blob);
-      try {
-        const img = await loadImage(url);
-        setSize(img.naturalWidth, img.naturalHeight);
-        const l = createLayer('Image');
-        l.ctx.drawImage(img, 0, 0);
-        layers = [l];
-        activeLayerId = l.id;
-        renderLayersUi();
-      } finally {
-        if (!isDataUrl) URL.revokeObjectURL(url);
-      }
+      await file.readBytes(path, async (blob) => {
+        // Versions up to 1.1.1 wrote images as text (a data URL). Those files can still be read.
+        const isDataUrl = (await blob.slice(0, 11).text()) === 'data:image/';
+        const url = isDataUrl ? await blob.text() : URL.createObjectURL(blob);
+        try {
+          const img = await loadImage(url);
+          setSize(img.naturalWidth, img.naturalHeight);
+          const l = createLayer(t('layers.image'));
+          l.ctx.drawImage(img, 0, 0);
+          layers = [l];
+          activeLayerId = l.id;
+          renderLayersUi();
+        } finally {
+          if (!isDataUrl) URL.revokeObjectURL(url);
+        }
+      });
     } else {
-      await restoreState(parsePaintDoc(checkDocument(await fs.readText(path), 'layers')));
+      await file.read(path, (text) => restoreState(parsePaintDoc(checkDocument(text, 'layers'))));
     }
     currentPath = path;
     docTitle =
@@ -1030,14 +1059,15 @@ export async function mount(container, ctx, args) {
     updateStatus(false);
   }
 
-  /** @param {string} path */
+  /** @param {string} path @returns {Promise<boolean>} false if it cannot be opened */
   async function openFile(path) {
     try {
       await loadFile(path);
+      return true;
     } catch (error) {
       ctx.log.warn('Could not open the file', error);
-      if (currentPath === path) currentPath = null;
       void ctx.dialog.alert(t('dialog.openFailed', { name: path.split('/').pop() }));
+      return false;
     }
   }
 
@@ -1047,7 +1077,7 @@ export async function mount(container, ctx, args) {
     docTitle = doc.title;
     titleInput.value = docTitle;
     await restoreHistory(doc);
-  } else if (currentPath) await openFile(currentPath);
+  } else if (currentPath && !(await openFile(currentPath))) currentPath = null;
 
   // ─── Adjustments / Filters ───────────────────────────────────────────────
   function showAdjustmentsMenu(anchor) {
@@ -1101,7 +1131,7 @@ export async function mount(container, ctx, args) {
         h('label', {}, t('adjustments.contrast', 'Contrast:'), cSlider),
       ),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
         { label: t('adjustments.apply', 'Apply'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
@@ -1127,7 +1157,7 @@ export async function mount(container, ctx, args) {
         h('label', {}, t('adjustments.saturation', 'Saturation:'), sSlider),
       ),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
         { label: t('adjustments.apply', 'Apply'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
@@ -1146,7 +1176,7 @@ export async function mount(container, ctx, args) {
       title: t('adjustments.blur', 'Box Blur'),
       body: h('div', {}, h('label', {}, t('adjustments.radius', 'Radius:'), rSlider)),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
         { label: t('adjustments.apply', 'Apply'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
@@ -1171,8 +1201,8 @@ export async function mount(container, ctx, args) {
         h('label', {}, t('dialog.height', 'Height (px):'), hInput),
       ),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Resize', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.resize'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -1200,12 +1230,18 @@ export async function mount(container, ctx, args) {
   }
 
   // ─── File Operations & Exports ──────────────────────────────────────────
-  function getCompositeCanvas() {
+  /** @param {string} type */
+  function getCompositeCanvas(type) {
     const compCanvas = document.createElement('canvas');
     compCanvas.width = docWidth;
     compCanvas.height = docHeight;
     const compCtx = compCanvas.getContext('2d');
     if (!compCtx) return compCanvas;
+    if (type === 'image/jpeg') {
+      // JPEG has no transparency: without this it would be black.
+      compCtx.fillStyle = '#ffffff';
+      compCtx.fillRect(0, 0, docWidth, docHeight);
+    }
 
     layers.forEach((l) => {
       if (l.visible) {
@@ -1222,7 +1258,7 @@ export async function mount(container, ctx, args) {
   /** The flattened painting as the bytes of an image file. @param {string} type @returns {Promise<Blob>} */
   const compositeBlob = (type) =>
     new Promise((resolve, reject) =>
-      getCompositeCanvas().toBlob(
+      getCompositeCanvas(type).toBlob(
         // A browser that cannot write the format gives a PNG instead.
         (blob) => (blob?.type === type ? resolve(blob) : reject(new Error(`Cannot write ${type}`))),
         type,
@@ -1252,10 +1288,14 @@ export async function mount(container, ctx, args) {
     }
 
     if (fs) {
-      isDirty = false; // a change during the save sets it again
       try {
         const type = imageTypeOf(path);
-        await fs.writeFile(path, type ? await compositeBlob(type) : serializePaintDoc(paintDoc()));
+        const at = change;
+        // Encoded while the painting still counts as unsaved: a change of another window must not replace it now.
+        const data = type ? await compositeBlob(type) : serializePaintDoc(paintDoc());
+        if (!(await file.mayWrite(path))) return;
+        isDirty = change !== at; // a change during the save sets it again
+        await file.write(path, data);
       } catch (error) {
         ctx.log.warn('Could not save the file', error);
         updateStatus(true);
@@ -1268,7 +1308,7 @@ export async function mount(container, ctx, args) {
   }
 
   async function saveAsPainting() {
-    const defaultName = `${docTitle.toLowerCase().replace(/[^a-z0-9]/gi, '_') || 'painting'}.npaint`;
+    const defaultName = `${docTitle.replaceAll('/', '_')}.npaint`;
     const path = await ctx.dialog.saveFile({
       title: t('file.saveAs', 'Save As...'),
       suggestedName: currentPath?.split('/').pop() ?? defaultName,
@@ -1287,7 +1327,7 @@ export async function mount(container, ctx, args) {
           docTitle = t('app.untitled', 'Untitled Painting');
           titleInput.value = docTitle;
           currentPath = null;
-          layers = [createLayer('Background', true)];
+          layers = [createLayer(t('layers.background'), true)];
           activeLayerId = layers[0].id;
           renderLayersUi();
           undoStack.length = 0;
@@ -1380,21 +1420,25 @@ export async function mount(container, ctx, args) {
 
   async function promptOpenFile() {
     if (!(await mayDiscard())) return;
-    const path = await ctx.dialog.openFile({ title: t('file.open'), accept: ['.npaint', 'image/*'] });
+    const path = await ctx.dialog.openFile({
+      title: t('file.open'),
+      accept: ['.npaint', '.png', '.jpg', '.jpeg', '.webp'],
+    });
     if (typeof path === 'string') await openFile(path);
   }
 
-  function exportImage(mimeType, filename) {
-    const comp = getCompositeCanvas();
-    comp.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
+  async function exportImage(mimeType, filename) {
+    try {
+      const url = URL.createObjectURL(await compositeBlob(mimeType));
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
-    }, mimeType);
+    } catch (error) {
+      ctx.log.warn('Could not export the image', error);
+      void ctx.dialog.alert(t('dialog.saveFailed', { name: filename }));
+    }
   }
 
   function exportNpaintFile() {
@@ -1408,13 +1452,33 @@ export async function mount(container, ctx, args) {
     URL.revokeObjectURL(url);
   }
 
+  /** The keys that the tooltips name. @type {Record<string, typeof activeTool>} */
+  const TOOL_KEYS = {
+    b: 'brush',
+    e: 'eraser',
+    g: 'bucket',
+    i: 'eyedropper',
+    r: 'rect',
+    o: 'ellipse',
+    l: 'line',
+    t: 'text',
+    m: 'select',
+  };
   const owner = container.closest('.nx-window') ?? container;
   owner.addEventListener(
     'keydown',
     (/** @type {any} */ e) => {
-      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
-      e.preventDefault();
-      void savePainting();
+      const key = e.key.toLowerCase();
+      const isTyping = e.target.matches?.('input:not([type="range"], [type="color"]), textarea');
+      if (!(e.ctrlKey || e.metaKey)) {
+        if (!isTyping && !e.altKey && TOOL_KEYS[key]) setTool(TOOL_KEYS[key]);
+      } else if (key === 's') {
+        e.preventDefault();
+        void savePainting();
+      } else if (!isTyping && (key === 'z' || key === 'y')) {
+        e.preventDefault();
+        void (key === 'y' || e.shiftKey ? redoAction() : undoAction());
+      }
     },
     { signal: ctx.signal },
   );
@@ -1422,10 +1486,11 @@ export async function mount(container, ctx, args) {
   return {
     canClose: mayDiscard,
     saveState() {
-      if (!isDirty) return { path: currentPath, paintDoc: null };
+      const saved = { path: currentPath, fileMark: file.mark() };
+      if (!isDirty) return { ...saved, paintDoc: null };
       // During a stroke the state from before it is enough: the new one follows. A hidden tab may not live that long.
       const usable = sessionDoc && (sessionChange === change || (isDrawing && !document.hidden));
-      return { path: currentPath, paintDoc: usable ? sessionDoc : serializePaintDoc(paintDoc()) };
+      return { ...saved, paintDoc: usable ? sessionDoc : serializePaintDoc(paintDoc()) };
     },
   };
 }

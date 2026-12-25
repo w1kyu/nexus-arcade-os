@@ -12,7 +12,71 @@
     "close": "Schließen"
   },
   "ai": {
-    "emptyAnswer": "Der KI-Server hat eine leere Antwort geschickt. Prüfe Anbieter und Modell in den Einstellungen."
+    "emptyAnswer": "Der KI-Server hat eine leere Antwort geschickt. Prüfe Anbieter und Modell in den Einstellungen.",
+    "tools": {
+      "execute": "{name} ausführen",
+      "createNote": "Notiz erstellen",
+      "appendNote": "An Notiz anhängen",
+      "appendNoteText": "An die Notiz {path} anhängen",
+      "appendNoteDetails": "{count} Zeichen werden angehängt",
+      "searchNotes": "Notizen durchsuchen",
+      "searchNotesText": "Notizen nach „{query}“ durchsuchen",
+      "searchNotesDetails": "Liest nur im Notizen-Ordner und ändert nichts",
+      "createTask": "Aufgabe erstellen",
+      "createTaskText": "Aufgabe „{title}“ hinzufügen",
+      "listTasks": "Aufgaben auflisten",
+      "listTasksText": "Aufgaben für heute auflisten",
+      "listTasksDetails": "Liest nur die geplanten Aufgaben und ändert nichts",
+      "createEvent": "Termin erstellen",
+      "createEventText": "Termin „{title}“ am {date} hinzufügen",
+      "focus": "Fokus-Sitzung starten",
+      "focusText": "Fokus-Sitzung von {minutes} Minuten starten",
+      "focusTask": "Aufgabe: {title}",
+      "focusGeneral": "Allgemeiner Fokus",
+      "openApp": "App öffnen",
+      "openAppText": "App „{app}“ starten",
+      "openAppDetails": "Öffnet das Fenster der App",
+      "appearance": "Aussehen ändern",
+      "appearanceText": "Design oder Hintergrundbild ändern",
+      "flashcards": "Karteikarten erstellen",
+      "flashcardsText": "{count} Karten zum Stapel „{deck}“ hinzufügen",
+      "flashcardsDetails": "Erstellt einen Stapel in den Karteikarten",
+      "createNoteText": "Notiz „{title}“ erstellen",
+      "length": "Länge: {count} Zeichen",
+      "tags": "Tags: {tags}",
+      "priority": {
+        "normal": "Priorität: normal",
+        "low": "Priorität: niedrig",
+        "medium": "Priorität: mittel",
+        "high": "Priorität: hoch"
+      },
+      "due": "Fällig: {date}",
+      "today": "heute",
+      "at": "Um {time} Uhr",
+      "allDay": "Ganztägig",
+      "theme": "Design: {theme}",
+      "wallpaper": "Hintergrundbild: {wallpaper}"
+    },
+    "test": {
+      "offline": "Der Browser ist offline. Verbinde dich mit dem Internet oder dem lokalen Netz.",
+      "found": "{count} Modelle gefunden. Wartezeit: {ms} ms.",
+      "noDefault": "Achtung: Das Standardmodell „{model}“ gibt es auf dem Server nicht.",
+      "ok": "Verbindung erfolgreich ({ms} ms)",
+      "unauthorized": "Kein Zugriff (HTTP 401/403). Prüfe deinen API-Schlüssel.",
+      "notFound": "Adresse nicht gefunden (HTTP 404). Prüfe die Basis-URL.",
+      "mixed": "Blockiert (Mixed Content): Browser lassen HTTPS-Seiten keine HTTP-Server auf anderen Rechnern aufrufen.",
+      "mixedHelp": "Nutze HTTPS oder localhost, oder installiere Nexus lokal, um entfernte HTTP-Server zu erreichen.",
+      "cors": "Verbindung fehlgeschlagen oder durch CORS blockiert.",
+      "corsHelp": "Prüfe, ob Ollama läuft und Anfragen vom Browser erlaubt. Setze vor dem Start OLLAMA_ORIGINS=\"*\": `OLLAMA_ORIGINS=\"*\" ollama serve`.",
+      "unreachable": "Der Server ist nicht erreichbar.",
+      "failed": "Verbindung fehlgeschlagen",
+      "unreachableHelp": "Prüfe, ob der Server unter {url} läuft und erreichbar ist und ob CORS Anfragen von {origin} erlaubt."
+    },
+    "noProfile": "Kein Anbieterprofil angegeben.",
+    "noProvider": "Kein KI-Anbieter ist aktiv. Richte in den Einstellungen einen KI-Server ein.",
+    "noModel": "Kein Modell gewählt. Wähle eines im Chat, oder lege in den Einstellungen ein Standardmodell fest.",
+    "noEmbeddings": "Der aktive KI-Anbieter unterstützt keine Embeddings. Richte Ollama oder einen OpenAI-kompatiblen Server mit einem Embedding-Modell ein.",
+    "noFolder": "Den Ordner „{path}“ gibt es nicht."
   },
   "storage": {
     "localstorageTitle": "Speicher ist begrenzt",
@@ -366,6 +430,8 @@
     "rename": "Umbenennen",
     "renameFailed": "Umbenennen fehlgeschlagen",
     "pasteFailed": "Einfügen fehlgeschlagen",
+    "importFailed": "Einige Dateien wurden nicht hinzugefügt",
+    "trashFailed": "Verschieben in den Papierkorb fehlgeschlagen",
     "trash": "In den Papierkorb",
     "newFolder": "Neuer Ordner",
     "newFolderName": "Neuer Ordner",
@@ -410,6 +476,7 @@
     "switchProfile": "Profil wechseln",
     "createProfile": "Profil erstellen",
     "name": "Name",
+    "nameEmpty": "Gib einen Namen ein",
     "optionalPin": "PIN (optional, 4–12 Ziffern)",
     "create": "Erstellen",
     "lockCommand": "Bildschirm sperren",
@@ -456,7 +523,10 @@
     },
     "note": {
       "label": "Schnellnotiz",
-      "placeholder": "Schreib etwas … es wird als Datei gespeichert."
+      "placeholder": "Schreib etwas … es wird als Datei gespeichert.",
+      "unreadable": "Diese Datei ist keine Textdatei. Wähle in den Widget-Einstellungen eine andere.",
+      "conflictCopy": "Die Notiz wurde auch an anderer Stelle geändert. Diese Version steht jetzt in „{name}“.",
+      "saveFailed": "Die Notiz konnte nicht gespeichert werden."
     },
     "pomodoro": {
       "work": "Fokus",
@@ -512,6 +582,7 @@
     "notification": "Benachrichtigung: {title}. {body}"
   },
   "tour": {
+    "ctrl": "Strg",
     "title": "Einführungstour",
     "command": "Interaktive Tour starten",
     "badge": "Schritt {step} von {total}",
@@ -527,17 +598,17 @@
       },
       "snap": {
         "title": "Fenster andocken",
-        "body": "Ziehe Fenster an den Rand, nutze das Maximieren-Menü für Layouts oder drücke Strg+Pfeiltasten.",
+        "body": "Ziehe Fenster an den Rand, nutze das Maximieren-Menü für Layouts oder drücke {mod}+Pfeiltasten.",
         "action": "Fenster andocken"
       },
       "palette": {
         "title": "Befehlspalette",
-        "body": "Drücke überall Strg+K für Apps, Befehle, Dateien (/), Einstellungen (@), Rechner (=) und Hilfe (?).",
+        "body": "Drücke überall {mod}+K für Apps, Befehle, Dateien (/), Einstellungen (@), Rechner (=) und Hilfe (?).",
         "action": "Palette öffnen"
       },
       "workspaces": {
         "title": "Arbeitsflächen",
-        "body": "Verteile deine Aufgaben auf mehrere Desktops oder wechsle in der Übersicht (Strg+Umschalt+Leertaste).",
+        "body": "Verteile deine Aufgaben auf mehrere Desktops oder wechsle in der Übersicht ({mod}+Umschalt+Leertaste).",
         "action": "Übersicht öffnen"
       },
       "backup": {
@@ -556,7 +627,7 @@
     "tryAction": "Ausprobieren",
     "palette": {
       "title": "Tipp: Schnellstart & Rechner",
-      "body": "Drücke Strg+K und tippe „= 42 * 12“ oder „/Roadmap“, um direkt zu rechnen oder Dateien zu öffnen."
+      "body": "Drücke {mod}+K und tippe „= 42 * 12“ oder „/Roadmap“, um direkt zu rechnen oder Dateien zu öffnen."
     },
     "snap": {
       "title": "Tipp: Fenster-Layouts",

@@ -1,9 +1,9 @@
 // @ts-check
 import { h, icon } from '../../ui/dom.js';
-import { renderMarkdown } from '../../ui/markdown.js';
+import { embedImages, renderMarkdown } from '../../ui/markdown.js';
 import { openModal } from '../../ui/overlay.js';
-import { resolvePath } from '../../ui/paths.js';
-import { checkDocument, readUtf8 } from '../../ui/document.js';
+import { parentOf, resolvePath } from '../../ui/paths.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import {
   createPresentDoc,
   generateStandaloneHtml,
@@ -67,25 +67,47 @@ export async function mount(container, ctx, args) {
   function updateStatus(dirty = false) {
     isDirty = dirty;
     statusLabel.textContent = isDirty ? '●' : '';
-    statusLabel.title = isDirty ? 'Unsaved changes' : 'All changes saved';
-    // The session keeps the unsaved work for the next start.
-    if (isDirty) ctx.window?.stateChanged();
+    statusLabel.title = isDirty ? t('common.unsaved') : t('common.saved');
+    // The session keeps the unsaved work for the next start, and forgets it after a save.
+    ctx.window?.stateChanged();
   }
+
+  const file = followFile(ctx, {
+    restored,
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    askReplace: (name) => t('dialog.confirmChanged', { name }),
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: () => updateStatus(true),
+    reload: (path) => loadFile(path),
+  });
 
   /** Asks before unsaved changes are lost. */
   const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
 
   // ─── Slide Rendering ─────────────────────────────────────────────────────
+  const images = new Map();
+  let started = 0;
+  let shown = 0;
   async function refreshRenderedSlides() {
+    const run = ++started;
     parsedSlides = parseSlides(doc.source);
     if (currentSlideIndex >= parsedSlides.length) {
       currentSlideIndex = Math.max(0, parsedSlides.length - 1);
     }
 
     // Render markdown for all slides
+    const dir = currentPath ? parentOf(currentPath) : fs.home;
     const renders = await Promise.all(
-      parsedSlides.map((slide) => renderMarkdown(slide.content, { math: true, footnotes: true })),
+      parsedSlides.map(async (slide) =>
+        embedImages(await renderMarkdown(slide.content, { math: true, footnotes: true }), fs, dir, images),
+      ),
     );
+    if (run < shown) return; // a later text was faster than the pictures of this one
+    shown = run;
     renderedSlidesHtml = renders;
     renderCurrentSlide();
     updateSlideCounter();
@@ -111,8 +133,16 @@ export async function mount(container, ctx, args) {
     frameEl.classList.toggle('ratio-4-3', doc.aspectRatio === '4:3');
   }
 
+  /** Makes the slide smaller as a whole: a narrow frame would break the lines in other places than the show. */
+  function fitSlide() {
+    const [width, height] = doc.aspectRatio === '4:3' ? [720, 540] : [800, 450];
+    const fit = Math.min((stage.clientWidth - 48) / width, (stage.clientHeight - 48) / height, 1);
+    if (fit > 0) slideFrame.style.zoom = String(fit);
+  }
+
   function renderCurrentSlide() {
     applySlideTheme(slideFrame);
+    fitSlide();
     slideFooterTitle.textContent = doc.title;
     slideFooterCounter.textContent = `${currentSlideIndex + 1} / ${parsedSlides.length}`;
 
@@ -120,7 +150,19 @@ export async function mount(container, ctx, args) {
     slideBody.innerHTML = currentHtml;
   }
 
+  /** A finished slide, for the paper and the presenter view. @param {number} i */
+  function slideElement(i) {
+    const body = h('div', { class: 'nx-present-slide-body' });
+    body.innerHTML = renderedSlidesHtml[i] ?? '';
+    const counter = h('span', {}, `${i + 1} / ${renderedSlidesHtml.length}`);
+    const footer = h('div', { class: 'nx-present-slide-footer' }, h('span', {}, doc.title), counter);
+    const frame = h('div', { class: 'nx-present-slide-frame' }, body, footer);
+    applySlideTheme(frame);
+    return frame;
+  }
+
   function updateSlideCounter() {
+    editorHeader.lastChild.textContent = t('editor.count', { count: parsedSlides.length });
     slideCounterText.textContent = t('nav.slideOf', {
       current: currentSlideIndex + 1,
       total: parsedSlides.length,
@@ -151,8 +193,8 @@ export async function mount(container, ctx, args) {
   // ─── Left Panel: Markdown Editor ─────────────────────────────────────────
   const editorPanel = h('div', { class: 'nx-present-editor-panel nx-side-panel' });
   const editorHeader = h('div', { class: 'nx-present-editor-header' }, [
-    h('span', {}, 'Markdown Slides (use --- for new slide)'),
-    h('span', {}, `${parsedSlides.length} slides`),
+    h('span', {}, t('editor.hint')),
+    h('span', {}, t('editor.count', { count: parsedSlides.length })),
   ]);
 
   const textarea = /** @type {HTMLTextAreaElement} */ (
@@ -168,10 +210,7 @@ export async function mount(container, ctx, args) {
     doc.source = textarea.value;
     updateStatus(true);
     if (debounceTimer) clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-      refreshRenderedSlides();
-      editorHeader.lastChild.textContent = `${parsedSlides.length} slides`;
-    }, 250);
+    debounceTimer = setTimeout(refreshRenderedSlides, 250);
   });
 
   editorPanel.append(editorHeader, textarea);
@@ -183,12 +222,12 @@ export async function mount(container, ctx, args) {
   const navBar = h('div', { class: 'nx-present-nav-bar' });
   const prevBtn = h('button', { class: 'nx-btn is-xs', title: t('nav.prev', 'Previous slide') }, [
     icon('chevron-left'),
-    h('span', {}, 'Prev'),
+    h('span', {}, t('nav.prevShort')),
   ]);
   prevBtn.addEventListener('click', prevSlide);
 
   const nextBtn = h('button', { class: 'nx-btn is-xs', title: t('nav.next', 'Next slide') }, [
-    h('span', {}, 'Next'),
+    h('span', {}, t('nav.nextShort')),
     icon('chevron-right'),
   ]);
   nextBtn.addEventListener('click', nextSlide);
@@ -212,7 +251,7 @@ export async function mount(container, ctx, args) {
     fullFooter.append(fullTitle, fullCounter);
     fullFrame.append(fullBody, fullFooter);
 
-    const exitBtn = h('button', { class: 'nx-present-exit' }, 'Exit Fullscreen (Esc)');
+    const exitBtn = h('button', { class: 'nx-present-exit' }, t('nav.exit'));
     exitBtn.addEventListener('click', closeFullscreen);
 
     overlay.append(fullFrame, exitBtn);
@@ -284,17 +323,12 @@ export async function mount(container, ctx, args) {
   const timerDisplayEl = h('span', {}, '00:00');
 
   function renderPresenterContent() {
-    // Current slide mini preview
-    const curHtml = renderedSlidesHtml[currentSlideIndex] ?? '';
-    currentPreviewEl.innerHTML = `<div style="transform: scale(0.35); transform-origin: top left; width: 800px; height: 450px; padding: 20px; background: ${PRESENT_THEMES[doc.theme]?.bg || '#0f172a'}; color: ${PRESENT_THEMES[doc.theme]?.text || '#f8fafc'};">${curHtml}</div>`;
-
-    // Next slide mini preview
-    const nextHtml = renderedSlidesHtml[currentSlideIndex + 1];
-    if (nextHtml) {
-      nextPreviewEl.innerHTML = `<div style="transform: scale(0.25); transform-origin: top left; width: 800px; height: 450px; padding: 20px; background: ${PRESENT_THEMES[doc.theme]?.bg || '#0f172a'}; color: ${PRESENT_THEMES[doc.theme]?.text || '#f8fafc'};">${nextHtml}</div>`;
-    } else {
-      nextPreviewEl.innerHTML = '<div style="color: #64748b; font-size: 12px;">End of Presentation</div>';
-    }
+    currentPreviewEl.replaceChildren(slideElement(currentSlideIndex));
+    nextPreviewEl.replaceChildren(
+      currentSlideIndex + 1 < renderedSlidesHtml.length
+        ? slideElement(currentSlideIndex + 1)
+        : h('div', { style: 'color: #64748b; font-size: 12px;' }, t('presenter.end')),
+    );
 
     // Notes
     const curSlide = parsedSlides[currentSlideIndex];
@@ -334,6 +368,7 @@ export async function mount(container, ctx, args) {
     if (!timerRunning) startTimer();
 
     const presenterRoot = h('div', { class: 'nx-presenter-modal' });
+    const nextButton = h('button', { class: 'nx-btn is-xs is-primary', onclick: nextSlide }, t('presenter.nextSlide'));
 
     // Header with timer and controls
     const timerHeader = h('div', { class: 'nx-presenter-header' }, [
@@ -343,8 +378,8 @@ export async function mount(container, ctx, args) {
         h('button', { class: 'nx-btn is-xs', onclick: resetTimer }, t('presenter.resetTimer', 'Reset timer')),
       ]),
       h('div', { class: 'nx-present-group' }, [
-        h('button', { class: 'nx-btn is-xs', onclick: prevSlide }, 'Previous'),
-        h('button', { class: 'nx-btn is-xs is-primary', onclick: nextSlide }, 'Next Slide'),
+        h('button', { class: 'nx-btn is-xs', onclick: prevSlide }, t('presenter.previous')),
+        nextButton,
       ]),
     ]);
 
@@ -373,12 +408,14 @@ export async function mount(container, ctx, args) {
     presenterRoot.append(timerHeader, bodyEl);
     renderPresenterContent();
 
-    await openModal({
+    const closed = openModal({
       title: `${t('presenter.title', 'Presenter View')} — ${doc.title}`,
       body: presenterRoot,
-      actions: [{ label: 'Close', value: undefined, variant: 'ghost' }],
+      actions: [{ label: t('common.close'), value: undefined, variant: 'ghost' }],
       size: 'lg',
     });
+    nextButton.focus(); // not "Reset timer": Space goes to the next slide
+    await closed;
     isPresenterOpen = false;
     stopTimer();
   }
@@ -392,6 +429,7 @@ export async function mount(container, ctx, args) {
     if (!(await mayDiscard())) return;
     doc = createPresentDoc(t('app.untitled', 'Untitled Presentation'));
     currentPath = null;
+    currentSlideIndex = 0;
     textarea.value = doc.source;
     themeSelect.value = doc.theme;
     ratioSelect.value = doc.aspectRatio;
@@ -428,16 +466,7 @@ export async function mount(container, ctx, args) {
   const paper = h('div', { class: 'nx-present-print' });
   const fillPaper = () => {
     if (ctx.window?.isFocused === false) return;
-    const slides = renderedSlidesHtml.map((html, i) => {
-      const body = h('div', { class: 'nx-present-slide-body' });
-      body.innerHTML = html;
-      const counter = h('span', {}, `${i + 1} / ${renderedSlidesHtml.length}`);
-      const footer = h('div', { class: 'nx-present-slide-footer' }, h('span', {}, doc.title), counter);
-      const frame = h('div', { class: 'nx-present-slide-frame' }, body, footer);
-      applySlideTheme(frame);
-      return frame;
-    });
-    paper.replaceChildren(...slides);
+    paper.replaceChildren(...renderedSlidesHtml.map((_, i) => slideElement(i)));
     document.body.append(paper);
   };
   window.addEventListener('beforeprint', fillPaper, { signal: ctx.signal });
@@ -462,7 +491,7 @@ export async function mount(container, ctx, args) {
   ]);
   const themeSelect = /** @type {HTMLSelectElement} */ (
     h('select', { 'aria-label': t('toolbar.theme'), class: 'nx-select is-xs' }, [
-      ...Object.values(PRESENT_THEMES).map((th) => h('option', { value: th.id }, th.name)),
+      ...Object.values(PRESENT_THEMES).map((th) => h('option', { value: th.id }, th.name[ctx.i18n.locale])),
     ])
   );
   themeSelect.value = doc.theme;
@@ -497,15 +526,15 @@ export async function mount(container, ctx, args) {
   ]);
   const templateSelect = /** @type {HTMLSelectElement} */ (
     h('select', { 'aria-label': t('toolbar.template'), class: 'nx-select is-xs' }, [
-      h('option', { value: '' }, 'Load template...'),
-      ...Object.values(PRESENT_TEMPLATES).map((tpl) => h('option', { value: tpl.id }, tpl.title)),
+      h('option', { value: '' }, t('toolbar.loadTemplate')),
+      ...Object.values(PRESENT_TEMPLATES).map((tpl) => h('option', { value: tpl.id }, tpl.title[ctx.i18n.locale])),
     ])
   );
   templateSelect.addEventListener('change', async () => {
     const chosen = templateSelect.value;
     if (!chosen || !(chosen in PRESENT_TEMPLATES)) return;
     templateSelect.value = '';
-    const ok = await ctx.dialog.confirm('Load template? Current markdown will be replaced.');
+    const ok = await ctx.dialog.confirm(t('dialog.confirmTemplate'));
     if (!ok) return;
     doc.source = PRESENT_TEMPLATES[chosen].markdown;
     textarea.value = doc.source;
@@ -525,26 +554,29 @@ export async function mount(container, ctx, args) {
     const path =
       currentPath ?? (await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'presentation'}.npresent` }));
     if (!path) return;
-    isDirty = false; // a change during the save sets it again
     try {
+      if (!(await file.mayWrite(path))) return;
+      isDirty = false; // a change during the save sets it again
       // A Markdown file stays Markdown (theme and ratio are only kept in .npresent files).
-      await fs.writeFile(path, /\.(md|markdown)$/i.test(path) ? doc.source : serializePresentDoc(doc));
+      await file.write(path, /\.(md|markdown)$/i.test(path) ? doc.source : serializePresentDoc(doc));
     } catch (error) {
       ctx.log.warn('Could not save the file', error);
       updateStatus(true);
       void ctx.dialog.alert(t('dialog.saveFailed', { name: path.split('/').pop() }));
       return;
     }
+    const moved = path !== currentPath;
     currentPath = path;
     updateStatus(isDirty);
+    if (moved) void refreshRenderedSlides(); // pictures are found from the folder of the file
     ctx.notify({ title: t('export.saved', 'Presentation saved successfully') });
   }
 
+  /** @param {string} filePath @returns {Promise<boolean>} false if it cannot be opened */
   async function loadFile(filePath) {
     try {
-      const content = await readUtf8(await fs.readFile(filePath, { as: 'blob' }));
-      if (content === null) throw new Error('Not UTF-8 text');
-      doc = parsePresentDoc(/\.(md|markdown)$/i.test(filePath) ? content : checkDocument(content, 'source'));
+      const isMarkdown = /\.(md|markdown)$/i.test(filePath);
+      doc = await file.read(filePath, (text) => parsePresentDoc(isMarkdown ? text : checkDocument(text, 'source')));
       currentPath = filePath;
       textarea.value = doc.source;
       themeSelect.value = doc.theme;
@@ -552,15 +584,17 @@ export async function mount(container, ctx, args) {
       currentSlideIndex = 0;
       updateStatus(false);
       await refreshRenderedSlides();
+      return true;
     } catch (error) {
       ctx.log.warn('Could not open the file', error);
-      if (currentPath === filePath) currentPath = null;
       void ctx.dialog.alert(t('dialog.openFailed', { name: filePath.split('/').pop() }));
+      return false;
     }
   }
 
   async function exportStandaloneHtml() {
     try {
+      await refreshRenderedSlides(); // the text typed in the last moment
       const htmlContent = generateStandaloneHtml(doc, renderedSlidesHtml);
       const path = await ctx.dialog.saveFile({ suggestedName: `${doc.title || 'presentation'}.html` });
       if (typeof path === 'string') {
@@ -568,14 +602,15 @@ export async function mount(container, ctx, args) {
         ctx.notify({ title: t('export.htmlSaved', 'Standalone HTML presentation exported') });
       }
     } catch (err) {
-      ctx.dialog.alert(`HTML Export failed: ${err.message}`);
+      ctx.dialog.alert(t('export.htmlFailed', { error: err.message }));
     }
   }
 
   function handleKeyDown(e) {
     // Only keys pressed inside this window: the listener is on `window`, and other apps, the
     // palette or a focused editor must not change slides or start the slideshow ("F").
-    const owner = container.closest('.nx-window') ?? container;
+    const owner =
+      (isPresenterOpen ? currentPreviewEl.closest('.nx-modal') : container.closest('.nx-window')) ?? container;
     if (!(e.target instanceof Node) || !owner.contains(e.target)) return;
     if (e.target instanceof HTMLElement && e.target.isContentEditable) return;
     // If typing in any input or textarea, don't capture navigation keys
@@ -593,6 +628,9 @@ export async function mount(container, ctx, args) {
       return;
     }
 
+    // The browser's own shortcuts (Ctrl+P, Ctrl+F), the keys of a list, and Space on a button keep their work.
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLSelectElement) return;
+    if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ' || e.key === 'PageDown') {
       e.preventDefault();
       nextSlide();
@@ -605,6 +643,8 @@ export async function mount(container, ctx, args) {
     } else if (e.key === 'End') {
       e.preventDefault();
       goToSlide(parsedSlides.length - 1);
+    } else if (isPresenterOpen) {
+      return; // F and P open a view from the window only
     } else if (e.key.toLowerCase() === 'f') {
       e.preventDefault();
       launchFullscreenSlideShow();
@@ -615,6 +655,7 @@ export async function mount(container, ctx, args) {
   }
 
   window.addEventListener('keydown', handleKeyDown, { signal: ctx.signal });
+  ctx.window?.onResize(fitSlide);
 
   // ─── Assembly & Initial Refresh ──────────────────────────────────────────
   const root = h('div', { class: 'nx-present' }, [
@@ -626,11 +667,11 @@ export async function mount(container, ctx, args) {
   await refreshRenderedSlides();
 
   if (restored?.dirty) updateStatus(true);
-  else if (currentPath) await loadFile(currentPath);
+  else if (currentPath && !(await loadFile(currentPath))) currentPath = null;
 
   return {
     canClose: mayDiscard,
-    saveState: () => ({ doc: serializePresentDoc(doc), path: currentPath, dirty: isDirty }),
+    saveState: () => ({ doc: serializePresentDoc(doc), path: currentPath, dirty: isDirty, fileMark: file.mark() }),
     unmount() {
       stopTimer();
       paper.remove();

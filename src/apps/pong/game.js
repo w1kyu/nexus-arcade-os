@@ -9,6 +9,7 @@ import {
   InputManager,
   ParticleSystem,
   SeededRng,
+  activeGamepads,
   circleAabbIntersects,
   circleIntersects,
   createGameOverModal,
@@ -42,15 +43,22 @@ export class PongGame {
    * @param {'ai' | 'pvp'} [options.mode]
    * @param {PongAiDifficulty} [options.aiDifficulty]
    * @param {boolean} [options.powerUpsEnabled]
+   * @param {(number | null)[]} [options.gamepads] of each player, chosen in the Arcade lobby
    * @param {() => void} [options.onQuit]
    */
-  constructor(canvas, container, ctx, { mode = 'ai', aiDifficulty = 'skilled', powerUpsEnabled = true, onQuit } = {}) {
+  constructor(
+    canvas,
+    container,
+    ctx,
+    { mode = 'ai', aiDifficulty = 'skilled', powerUpsEnabled = true, gamepads = [], onQuit } = {},
+  ) {
     this.canvas = canvas;
     this.container = container;
     this.ctx = ctx;
     this.mode = mode;
     this.aiDifficulty = aiDifficulty;
     this.powerUpsEnabled = powerUpsEnabled;
+    this.gamepads = gamepads;
     this.onQuit = onQuit;
 
     this.renderer = new GameRenderer(canvas, {
@@ -59,7 +67,7 @@ export class PongGame {
       letterbox: true,
     });
     this.audio = new GameAudio({ output: ctx?.sound?.output?.('games') ?? null });
-    this.input = new InputManager(container, { renderer: this.renderer });
+    this.input = new InputManager(container, { renderer: this.renderer, enableTouchControls: false });
     this.particles = new ParticleSystem(350);
     this.scores = new GameScoreService('nexus.pong', ctx);
     this.rng = new SeededRng();
@@ -126,6 +134,17 @@ export class PongGame {
     this.input.bindAction('pause', ['Escape', 'KeyP']);
   }
 
+  /**
+   * Direction (-1 up, 1 down) from the gamepad of a player in a game for two.
+   * @param {0 | 1} player
+   */
+  _padDir(player) {
+    const pad = activeGamepads(this.container)[this.gamepads[player] ?? -1];
+    if (!pad) return 0;
+    const y = pad.axes[1] ?? 0;
+    return pad.buttons[12]?.pressed || y < -0.4 ? -1 : pad.buttons[13]?.pressed || y > 0.4 ? 1 : 0;
+  }
+
   _serveBall(serveToPlayer = 1) {
     const dir = serveToPlayer === 1 ? -1 : 1;
     const baseSpeed = 380;
@@ -154,16 +173,12 @@ export class PongGame {
       return;
     }
 
-    // P1 Controls (W / S or touch/arrows in single player if preferred)
+    // P1 Controls: in single player W / S, the arrows or any gamepad
     this.p1.prevY = this.p1.y;
-    let p1Dir = 0;
-    if (this.input.isActionDown('p1Up')) p1Dir = -1;
-    else if (this.input.isActionDown('p1Down')) p1Dir = 1;
-    // In single player, also accept ArrowUp/ArrowDown for P1
-    if (this.mode === 'ai') {
-      if (this.input.isActionDown('p2Up')) p1Dir = -1;
-      else if (this.input.isActionDown('p2Down')) p1Dir = 1;
-    }
+    const single = this.mode === 'ai';
+    let p1Dir = single ? 0 : this._padDir(0);
+    if (this.input.isActionDown(single ? 'up' : 'p1Up')) p1Dir = -1;
+    else if (this.input.isActionDown(single ? 'down' : 'p1Down')) p1Dir = 1;
 
     this.p1.y += p1Dir * this.p1.speed * dt;
     this.p1.y = Math.max(10, Math.min(ARENA_HEIGHT - this.p1.h - 10, this.p1.y));
@@ -172,7 +187,7 @@ export class PongGame {
     // P2 Controls (PVP keys or AI)
     this.p2.prevY = this.p2.y;
     if (this.mode === 'pvp') {
-      let p2Dir = 0;
+      let p2Dir = this._padDir(1);
       if (this.input.isActionDown('p2Up')) p2Dir = -1;
       else if (this.input.isActionDown('p2Down')) p2Dir = 1;
       this.p2.y += p2Dir * this.p2.speed * dt;

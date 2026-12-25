@@ -4,7 +4,7 @@
     "description": "Tischtennis mit Spin und Power-ups, gegen den Computer oder Freunde"
   },
   "modes": {
-    "ai": "vs KI",
+    "ai": "gegen KI",
     "pvp": "Lokales 2-Spieler"
   },
   "difficulty": {
@@ -15,7 +15,7 @@
   "menu": {
     "powerups": "Power-ups",
     "play": "Match starten",
-    "controls": "Steuerung: Spieler 1 nutzt W / S (oder Pfeile vs KI). Spieler 2 nutzt Oben / Unten. Esc für Pause.",
+    "controls": "Steuerung: Spieler 1 nutzt W / S (oder Pfeile gegen KI). Spieler 2 nutzt Oben / Unten. Esc für Pause.",
     "powerupsOn": "Power-ups: AN",
     "powerupsOff": "Power-ups: AUS"
   },
@@ -25,5 +25,8 @@
   "result": {
     "won": "GEWONNEN!",
     "lost": "MATCH VERLOREN"
+  },
+  "terminal": {
+    "launching": "Neon Pong wird gestartet…"
   }
 }

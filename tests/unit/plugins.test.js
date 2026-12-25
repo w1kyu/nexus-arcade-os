@@ -17,6 +17,11 @@ function memoryKv() {
     set: async (k, v) => {
       map.set(k, v);
     },
+    update: async (k, change) => {
+      const next = change(map.get(k));
+      map.set(k, next);
+      return next;
+    },
     delete: async (k) => {
       map.delete(k);
     },
@@ -138,6 +143,49 @@ describe('plugin sandbox permissions & lifecycle', () => {
 
     // Undeclared clipboard permission denied automatically
     await expect(rpc('clipboard.readText', [])).rejects.toThrow(/permission/i);
+  });
+
+  it('a tab does not write a plugin back that another tab removed', async () => {
+    const kv = memoryKv();
+    const source = '// @nexus-plugin {"id":"plugin.demo","name":"Demo","version":"1.0.0"}\nexport default 1;';
+    const tab = () => {
+      const bus = createEventBus();
+      const log = createLogger().child('plugins');
+      const registry = createRegistry({ bus, log });
+      const stub = /** @type {any} */ (new Proxy({}, { get: () => () => () => {} }));
+      const manager = createPluginManager({
+        ...Object.fromEntries(
+          ['notifications', 'clipboard', 'intents', 'ai', 'shortcuts', 'settings', 'i18n', 'theme'].map((k) => [
+            k,
+            stub,
+          ]),
+        ),
+        ...{ kv, pluginKv: memoryKv, registry, bus, log },
+        lifecycle: /** @type {any} */ ({ list: () => [] }),
+        permissions: /** @type {any} */ ({ clearApp: async () => {} }),
+        scheduler: /** @type {any} */ ({ list: async () => [] }),
+        commands: /** @type {any} */ ({ get: () => undefined, register: () => () => {} }),
+        vfs: /** @type {any} */ ({
+          stat: async () => ({ type: 'file', name: 'demo.js' }),
+          readFile: async () => new Blob([source]),
+          watch: () => () => {},
+        }),
+        localize: (/** @type {any} */ v) => v.en ?? v,
+      });
+      return { manager, bus, registry };
+    };
+    const [a, b] = [tab(), tab()];
+    const { id } = await a.manager.installFromVfs('/demo.js');
+    await b.manager.loadAll();
+    expect(b.manager.has(id)).toBe(true);
+    await a.manager.uninstall(id);
+    await expect(b.manager.reload(id, { silent: true })).rejects.toThrow(/not installed/);
+    await expect(b.manager.setDevMode(id, true)).rejects.toThrow(/not installed/);
+    expect(await kv.entries()).toEqual({});
+
+    b.bus.emit('storage:kv-changed', { scope: 'system:plugins', key: id, remote: true }); // what the tab relay does
+    await vi.waitFor(() => expect(b.manager.has(id)).toBe(false));
+    expect(b.registry.has(id)).toBe(false);
   });
 
   it('installs, registers theme/commands/widgets, isolates per-plugin KV, and uninstalls', async () => {

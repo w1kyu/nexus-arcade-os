@@ -83,5 +83,16 @@
   "statsOverdueRate": "Überfälligkeitsquote",
   "statsTrackedByProject": "Erfasste Zeit pro Projekt",
   "noDate": "Kein Datum",
-  "widgetEmpty": "Heute alles erledigt!"
+  "widgetEmpty": "Heute alles erledigt!",
+  "cli": {
+    "added": "Hinzugefügt: {title} ({id})",
+    "noProject": "Es gibt kein Projekt „{project}“: Die Aufgabe liegt im Eingang.",
+    "next": "(nächste: {date})",
+    "ambiguous": "Mehr als eine offene Aufgabe passt zu „{prefix}“",
+    "notFound": "Keine offene Aufgabe passt zu „{prefix}“",
+    "completed": "Erledigt: {title}"
+  },
+  "closeDetails": "Schließen",
+  "removeSubtask": "Unteraufgabe entfernen",
+  "recordGone": "Nicht gespeichert: Dieser Eintrag wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

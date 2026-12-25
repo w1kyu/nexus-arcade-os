@@ -18,7 +18,16 @@
     "body": "Body",
     "auth": "Auth",
     "snippets": "Code Snippets",
-    "method": "HTTP method"
+    "method": "HTTP method",
+    "paramsPlaceholder": "Query parameters as key=value (one per line)...",
+    "headersPlaceholder": "Headers as Key: Value (one per line)...",
+    "bodyPlaceholder": "Request body (JSON, form data, or raw text)...",
+    "noAuth": "No Auth",
+    "bearer": "Bearer Token",
+    "basic": "Basic Auth",
+    "tokenPlaceholder": "Bearer token or {{token}}...",
+    "userPlaceholder": "user:password",
+    "type": "Type:"
   },
   "response": {
     "status": "Status",
@@ -28,14 +37,16 @@
     "headers": "Headers",
     "empty": "Send a request to see the response.",
     "copy": "Copy Response",
-    "copied": "Copied to clipboard!"
+    "copied": "Copied to clipboard!",
+    "dropped": "The browser did not send these headers: {headers}. Use the cURL code snippet to send them."
   },
   "error": {
     "corsTitle": "CORS / Browser Network Restriction",
     "corsDesc": "The browser blocked this cross-origin request because the target server did not return CORS headers. Run with curl:",
     "offlineTitle": "Offline",
     "offlineDesc": "You are currently working offline. Connect to the internet to send HTTP requests.",
-    "url": "The URL must start with http:// or https://. A variable such as {{baseUrl}} needs a value in the environment."
+    "url": "The URL must start with http:// or https://. A variable such as {{baseUrl}} needs a value in the environment.",
+    "title": "Request Error"
   },
   "terminal": {
     "unknownOption": "unknown option {option}. curl knows -X, -H and -d here.",
@@ -44,6 +55,18 @@
     "forbiddenHeader": "the browser does not let an app send the header \"{header}\"",
     "noFile": "-d cannot read a file (@) here. Type the data itself.",
     "noBody": "a {method} request cannot have data (-d) in a browser",
-    "oneUrl": "only one URL at a time"
+    "oneUrl": "only one URL at a time",
+    "noUrl": "no URL specified"
+  },
+  "samples": {
+    "todo": "Get Todo Item",
+    "users": "List Users",
+    "post": "Create Post"
+  },
+  "failed": {
+    "url": "Invalid URL",
+    "offline": "Offline",
+    "cors": "CORS / Network Error",
+    "network": "Request Failed"
   }
 }

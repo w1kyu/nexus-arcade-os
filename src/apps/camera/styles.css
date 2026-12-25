@@ -111,3 +111,33 @@
   z-index: 10;
   pointer-events: auto;
 }
+.nx-camera-topbar > div {
+  flex: none;
+}
+
+@media (max-width: 600px) {
+  .nx-camera-topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .nx-camera-topbar > div {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+  }
+  .nx-camera-topbar select {
+    flex: 1 1 40%;
+    min-width: 0;
+  }
+  .nx-camera-toolbar {
+    width: max-content;
+    max-width: calc(100% - 16px);
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .nx-camera-toolbar > .nx-btn {
+    padding-inline: var(--space-2);
+  }
+  .nx-camera-shutter {
+    flex: none;
+  }
+}

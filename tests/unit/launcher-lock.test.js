@@ -163,4 +163,33 @@ describe('unlock', () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(document.querySelector('.nx-lock.is-leaving')).not.toBeNull();
   });
+
+  it('waits 30 seconds at most, also when the clock was set back during the wait', async () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem('nexus:attempts', JSON.stringify({ late: { count: 0, until: Date.now() + 86_400_000 } }));
+      const { shell, sys } = setup();
+      const profile = {
+        id: 'late',
+        name: 'Ada',
+        accent: '#39f',
+        avatar: { kind: 'identicon', seed: 'a' },
+        locked: 'pin',
+      };
+      const unlock = vi.fn(async () => false);
+      Object.assign(sys, { profile, profiles: { get: async () => profile, unlock }, lifecycle: { list: () => [] } });
+      sys.settings.onChange = () => {};
+      document.querySelector('.nx-lock')?.remove();
+      await createLockScreen(shell).lock();
+      const form = document.querySelector('.nx-lock form');
+      expect(form.querySelector('[type=submit]').disabled).toBe(true);
+      await vi.advanceTimersByTimeAsync(30_001);
+      form.querySelector('input').value = '1234';
+      form.requestSubmit(form.querySelector('[type=submit]'));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(unlock).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

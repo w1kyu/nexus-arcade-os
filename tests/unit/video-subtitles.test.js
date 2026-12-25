@@ -52,4 +52,21 @@ First VTT cue`;
     expect(parseSubtitles(srt)[0].text).toBe('SRT cue');
     expect(parseSubtitles(vtt)[0].text).toBe('VTT cue');
   });
+
+  it('shows words, not markup, and keeps cues that have a name', () => {
+    const vtt = `WEBVTT
+Language: de
+
+NOTE Ein Kommentar
+
+intro
+00:01.000 --> 00:03.000 align:start
+<v Anna>Hallo &amp; Grüße</v>
+
+2 - zwei
+00:04.000 --> 00:06.000
+<c.gelb>3 < 4</c>`;
+    expect(parseSubtitles(vtt).map((c) => c.text)).toEqual(['Hallo & Grüße', '3 < 4']);
+    expect(parseSrt('1\n00:00:01,000 --> 00:00:02,000\n{\\an8}<i>Oben</i>')[0].text).toBe('Oben');
+  });
 });

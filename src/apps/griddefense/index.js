@@ -1,5 +1,5 @@
 // @ts-check
-import { createGameShell, gsButton, gsSelect } from '../../games/engine/index.js';
+import { createGameShell, gsButton, gsPauseButton, gsSelect } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import {
   CELL_SIZE,
@@ -73,7 +73,7 @@ export async function mount(container, ctx) {
   );
 
   const mapSelect = gsSelect(
-    MAPS.map((m, idx) => ({ value: String(idx), label: m.name })),
+    MAPS.map((m, idx) => ({ value: String(idx), label: t(`maps.${m.id}`) })),
     '0',
     (val) => {
       mapIdx = Number(val);
@@ -97,11 +97,11 @@ export async function mount(container, ctx) {
     btnStartWave,
     gsButton(shell.labels().stats, () =>
       shell.statsDialog(
-        MAPS.map((m) => ({ mode: m.id, label: m.name })),
+        MAPS.map((m) => ({ mode: m.id, label: t(`maps.${m.id}`) })),
         { score: true },
       ),
     ),
-    gsButton('⏸', () => shell.pause(), { 'aria-label': shell.labels().pause }),
+    gsPauseButton(shell),
   );
 
   // Main Canvas & Viewport
@@ -489,8 +489,11 @@ export async function mount(container, ctx) {
     if (!shell.paused && !state.gameOver) {
       const prevCredits = state.credits;
       const prevLives = state.lives;
+      const prevBosses = state.bossesKilled;
 
       stepSimulation(state, dt);
+
+      if (state.bossesKilled > prevBosses) ctx.achievements.unlock('griddefense_boss_slayer');
 
       // The end of a wave pays a bonus, so it changes the credits too
       if (state.credits !== prevCredits || state.lives !== prevLives) {

@@ -42,7 +42,7 @@ test.describe('system monitor', () => {
 
     // Performance shows live frames per second.
     await tab(page, 'performance').click();
-    await expect(monitor(page).getByTestId('stat-fps').locator('strong')).not.toHaveText('0', { timeout: 5000 });
+    await expect(monitor(page).getByTestId('stat-fps').locator('strong')).not.toHaveText('0');
     await expect(monitor(page).getByTestId('stat-elements').locator('strong')).not.toHaveText('0');
 
     // The log has entries; filters narrow them; export downloads a text file.

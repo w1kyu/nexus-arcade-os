@@ -71,5 +71,14 @@
   "previousMonth": "Previous month",
   "nextMonth": "Next month",
   "saveFailed": "“{name}” could not be saved.",
-  "openFailed": "“{name}” cannot be opened. The file is damaged or has another format."
+  "openFailed": "“{name}” cannot be opened. The file is damaged or has another format.",
+  "cli": {
+    "added": "Added event: {title} ({date} {time})",
+    "none": "No upcoming events in the next 30 days.",
+    "allDay": "all-day"
+  },
+  "removeReminder": "Remove",
+  "untitledEvent": "Untitled",
+  "remMin": "{m} min",
+  "recordGone": "Not saved: this entry was deleted in the meantime."
 }

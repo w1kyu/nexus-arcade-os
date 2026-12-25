@@ -2,14 +2,15 @@
 // Nexus Tasks (4.2): Projects, sections, Inbox, bilingual natural-language quick add (EN + DE),
 // nested subtasks, priority levels, recurring tasks & reminders, List/Kanban/Today/Upcoming/
 // Overdue/Calendar views, saved filters, completion sound & undo, and productivity statistics.
-import { formatLocalDate, onNewDay } from '../../ui/dates.js';
+import { formatLocalDate, onNewDay, showDay } from '../../ui/dates.js';
 import { button, h, icon, iconButton, released, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdownInto } from '../../ui/markdown.js';
 import { attachContextMenu } from '../../ui/menu.js';
 import { baseName } from '../../ui/paths.js';
-import { addDays, completeTask, computeTaskStats, parseQuickAdd } from './model.js';
-import { putTask, syncTaskReminder, writeSharedTasksSnapshot } from './store.js';
+import { changedFields, updateRecord } from '../../ui/record-form.js';
+import { addDays, completeTask, computeTaskStats, mergeTask, parseQuickAdd } from './model.js';
+import { putTask, shareTasks, syncTaskReminder, writeSharedTasksSnapshot } from './store.js';
 import './styles.css';
 
 /** @typedef {import('./model.js').TaskItem} TaskItem */
@@ -85,9 +86,9 @@ export const terminal = {
       const projects = /** @type {TaskProject[]} */ (await ctx.storage.collection('projects').all());
       const item = taskFromQuickAdd(parsed, projects);
       await putTask(ctx, item);
-      io.out(`Added: ${item.title} (${item.id.slice(0, 6)})\n`);
+      io.out(`${ctx.i18n.t('cli.added', { title: item.title, id: item.id.slice(0, 6) })}\n`);
       if (parsed.projectHint && item.projectId === 'inbox')
-        io.out(`No project "${parsed.projectHint}": the task is in the Inbox.\n`);
+        io.out(`${ctx.i18n.t('cli.noProject', { project: parsed.projectHint })}\n`);
       return 0;
     }
     if (sub === 'done') {
@@ -98,13 +99,16 @@ export const terminal = {
       }
       const matches = (await tasksCol.all()).filter((t) => !t.completed && t.id.startsWith(prefix));
       if (matches.length !== 1) {
-        io.err(`${matches.length ? 'More than one' : 'No'} open task matching "${prefix}"\n`);
+        io.err(`${ctx.i18n.t(matches.length ? 'cli.ambiguous' : 'cli.notFound', { prefix })}\n`);
         return 1;
       }
+      const before = structuredClone(matches[0]);
       const next = completeTask(matches[0]);
-      await putTask(ctx, matches[0]);
+      if (!(await putTask(ctx, matches[0], before))) return 1;
       if (next) await putTask(ctx, next);
-      io.out(`Completed: ${matches[0].title}${next ? ` (next: ${next.dueDate})` : ''}\n`);
+      io.out(
+        `${ctx.i18n.t('cli.completed', { title: matches[0].title })}${next ? ` ${ctx.i18n.t('cli.next', { date: next.dueDate && showDay(ctx.i18n, next.dueDate) })}` : ''}\n`,
+      );
       return 0;
     }
     if (sub !== 'list') {
@@ -113,7 +117,9 @@ export const terminal = {
     }
     const all = await tasksCol.all();
     for (const t of all.filter((x) => !x.completed)) {
-      io.out(`[P${t.priority}] ${t.title}${t.dueDate ? ` (due ${t.dueDate})` : ''} [${t.id.slice(0, 6)}]\n`);
+      io.out(
+        `[P${t.priority}] ${t.title}${t.dueDate ? ` (due ${showDay(ctx.i18n, t.dueDate)})` : ''} [${t.id.slice(0, 6)}]\n`,
+      );
     }
     return 0;
   },
@@ -139,9 +145,13 @@ export const commands = {
   },
   'tasks.track': async (ctx, args) => {
     const { taskId, minutes } = /** @type {any} */ (args);
-    const item = /** @type {TaskItem | undefined} */ (await ctx.storage.collection('tasks').get(taskId));
-    if (!item) return;
-    await putTask(ctx, { ...item, trackedMinutes: (item.trackedMinutes || 0) + minutes, updatedAt: Date.now() });
+    const tasksCol = /** @type {import('../../kernel/types').Collection<TaskItem>} */ (ctx.storage.collection('tasks'));
+    if (!(await tasksCol.get(taskId))) return;
+    await tasksCol.update(taskId, ({ trackedMinutes }) => ({
+      trackedMinutes: (trackedMinutes || 0) + minutes,
+      updatedAt: Date.now(),
+    }));
+    await shareTasks(ctx);
   },
 };
 
@@ -153,6 +163,7 @@ export const commands = {
  */
 export async function mount(container, ctx, args = {}) {
   const t = (/** @type {string} */ k, /** @type {Record<string, unknown>} */ v) => ctx.i18n.t(k, v);
+  const freqLabel = (/** @type {string} */ freq) => t(`rec${freq[0].toUpperCase()}${freq.slice(1)}`);
   const tasksCol = /** @type {import('../../kernel/types').Collection<TaskItem>} */ (ctx.storage.collection('tasks'));
   const projectsCol = /** @type {import('../../kernel/types').Collection<TaskProject>} */ (
     ctx.storage.collection('projects')
@@ -275,6 +286,7 @@ export async function mount(container, ctx, args = {}) {
       tasks = seedTasks;
     }
 
+    for (const task of tasks) known.set(task, structuredClone(task));
     await writeSharedTasksSnapshot(ctx.fs, tasks, projects);
     updateDockBadge();
   }
@@ -285,11 +297,25 @@ export async function mount(container, ctx, args = {}) {
     ctx.window?.setBadge(dueOrOverdue > 0 ? dueOrOverdue : null);
   }
 
+  /** Each task as this window last read or wrote it, to save only what changed here. @type {WeakMap<object, any>} */
+  const known = new WeakMap();
+
   /** Saves `task`, updates snapshot & badge, and emits `tasks:changed`. @param {TaskItem} task */
   async function saveTask(task) {
     task.updatedAt = Date.now();
+    if (known.has(task) && !(await tasksCol.get(task.id))) {
+      await ctx.dialog.alert(t('recordGone')); // deleted in another window: no new record, and no reminder
+      return;
+    }
     await syncTaskReminder(ctx, task);
-    await tasksCol.put(task);
+    // A copy: the panel can change the lists of the task again during the save.
+    const changes = structuredClone(changedFields(known.get(task) ?? {}, task));
+    if (!known.has(task)) await tasksCol.put(changes);
+    else {
+      const before = known.get(task);
+      if (!(await updateRecord(ctx, tasksCol, task.id, (current) => mergeTask(before, changes, current)))) return;
+    }
+    known.set(task, { ...known.get(task), ...changes });
     const idx = tasks.findIndex((x) => x.id === task.id);
     if (idx === -1) tasks.push(task);
     else tasks[idx] = task;
@@ -356,7 +382,7 @@ export async function mount(container, ctx, args = {}) {
       chips.push(
         h('span', {
           class: 'nx-tasks-chip',
-          text: `📅 ${parsed.dueDate}${parsed.dueTime ? ` ${parsed.dueTime}` : ''}`,
+          text: `📅 ${showDay(ctx.i18n, parsed.dueDate)}${parsed.dueTime ? ` ${parsed.dueTime}` : ''}`,
         }),
       );
     }
@@ -367,7 +393,7 @@ export async function mount(container, ctx, args = {}) {
       chips.push(h('span', { class: 'nx-tasks-chip', text: `⏱ ${parsed.estimateMinutes}m` }));
     }
     if (parsed.recurrence) {
-      chips.push(h('span', { class: 'nx-tasks-chip', text: `↻ ${parsed.recurrence.freq}` }));
+      chips.push(h('span', { class: 'nx-tasks-chip', text: `↻ ${freqLabel(parsed.recurrence.freq)}` }));
     }
     for (const tag of parsed.tags) {
       chips.push(h('span', { class: 'nx-tasks-chip', text: `#${tag}` }));
@@ -729,12 +755,12 @@ export async function mount(container, ctx, args = {}) {
           item.dueDate
             ? h('span', {
                 class: isOverdue ? 'nx-tasks-due-overdue' : '',
-                text: `📅 ${item.dueDate}${item.dueTime ? ` ${item.dueTime}` : ''}`,
+                text: `📅 ${showDay(ctx.i18n, item.dueDate)}${item.dueTime ? ` ${item.dueTime}` : ''}`,
               })
             : null,
           proj ? h('span', { text: `📁 ${proj.name}` }) : null,
           item.subtasks.length ? h('span', { text: `☑ ${subDone}/${item.subtasks.length}` }) : null,
-          item.recurrence ? h('span', { text: `↻ ${item.recurrence.freq}` }) : null,
+          item.recurrence ? h('span', { text: `↻ ${freqLabel(item.recurrence.freq)}` }) : null,
           item.trackedMinutes ? h('span', { text: `⏱ ${item.trackedMinutes}m` }) : null,
           ...item.tags.map((tg) => h('span', { class: 'nx-tasks-chip', text: `#${tg}` })),
         ),
@@ -818,7 +844,7 @@ export async function mount(container, ctx, args = {}) {
               ? h(
                   'div',
                   { class: 'nx-tasks-group-head' },
-                  h('span', { text: sec?.name ?? key }),
+                  h('span', { text: sec?.name ?? (state.groupBy === 'date' ? showDay(ctx.i18n, key) : key) }),
                   h('span', { text: String(list.length) }),
                   activeProj && sec
                     ? iconButton({
@@ -1203,7 +1229,7 @@ export async function mount(container, ctx, args = {}) {
         'div',
         { class: 'nx-tasks-detail-head' },
         titleInput,
-        iconButton({ icon: 'x', label: 'Close', onClick: () => selectTask(null) }),
+        iconButton({ icon: 'x', label: ctx.i18n.t('closeDetails'), onClick: () => selectTask(null) }),
       ),
       h(
         'div',
@@ -1237,8 +1263,9 @@ export async function mount(container, ctx, args = {}) {
             h('input', {
               type: 'checkbox',
               checked: sub.done,
-              onchange: async () => {
-                sub.done = !sub.done;
+              onchange: async (/** @type {any} */ e) => {
+                // Looked up: a change of another window can have replaced the list.
+                item.subtasks = item.subtasks.map((s) => (s.id === sub.id ? { ...s, done: e.target.checked } : s));
                 await saveTask(item);
                 renderDetail();
                 renderBody();
@@ -1247,7 +1274,7 @@ export async function mount(container, ctx, args = {}) {
             h('span', { text: sub.title }),
             iconButton({
               icon: 'x',
-              label: 'Remove',
+              label: ctx.i18n.t('removeSubtask'),
               onClick: async () => {
                 item.subtasks = item.subtasks.filter((s) => s.id !== sub.id);
                 await saveTask(item);
@@ -1375,16 +1402,17 @@ export async function mount(container, ctx, args = {}) {
   async function deleteProject(proj) {
     const own = tasks.filter((x) => x.projectId === proj.id);
     if (!(await ctx.dialog.confirm(t('confirmDeleteProject', { name: proj.name, count: own.length })))) return;
-    for (const item of tasks.filter((x) => x.projectId === proj.id)) {
-      item.projectId = 'inbox';
-      item.sectionId = '';
-      // The Inbox board has only the standard columns; a task in another column would not be shown.
-      if (!STANDARD_COLUMNS.includes(item.status)) item.status = 'todo';
-      item.updatedAt = Date.now();
-      await tasksCol.put(item);
-    }
+    await moveTasks(
+      (x) => x.projectId === proj.id,
+      ({ status }) => ({
+        projectId: 'inbox',
+        sectionId: '',
+        // The Inbox board has only the standard columns; a task in another column would not be shown.
+        status: STANDARD_COLUMNS.includes(status) ? status : 'todo',
+      }),
+    );
     await projectsCol.delete(proj.id);
-    projects = projects.filter((p) => p.id !== proj.id);
+    await readStored();
     await writeSharedTasksSnapshot(ctx.fs, tasks, projects);
     ctx.events.emit('tasks:changed', {});
     showInbox();
@@ -1392,30 +1420,37 @@ export async function mount(container, ctx, args = {}) {
 
   /** The tasks of a deleted section stay in the project. @param {TaskProject} proj @param {{ id: string, name: string }} sec */
   async function deleteSection(proj, sec) {
-    const own = () => tasks.filter((x) => x.projectId === proj.id && x.sectionId === sec.id);
-    if (!(await ctx.dialog.confirm(t('confirmDeleteSection', { name: sec.name, count: own().length })))) return;
-    await moveTasks(own(), { sectionId: '' });
-    proj.sections = proj.sections.filter((s) => s.id !== sec.id);
-    await saveParts(proj);
+    const own = (/** @type {TaskItem} */ x) => x.projectId === proj.id && x.sectionId === sec.id;
+    const count = tasks.filter(own).length;
+    if (!(await ctx.dialog.confirm(t('confirmDeleteSection', { name: sec.name, count })))) return;
+    await moveTasks(own, () => ({ sectionId: '' }));
+    await saveParts(proj, ({ sections }) => ({ sections: sections.filter((s) => s.id !== sec.id) }));
   }
 
   /** The tasks of a deleted column move to "To do". @param {TaskProject} proj @param {{ id: string, title: string }} col */
   async function deleteColumn(proj, col) {
-    const own = () => tasks.filter((x) => x.projectId === proj.id && x.status === col.id);
-    if (!(await ctx.dialog.confirm(t('confirmDeleteColumn', { name: col.title, count: own().length })))) return;
-    await moveTasks(own(), { status: 'todo' });
-    proj.columns = proj.columns.filter((c) => c.id !== col.id);
-    await saveParts(proj);
+    const own = (/** @type {TaskItem} */ x) => x.projectId === proj.id && x.status === col.id;
+    const count = tasks.filter(own).length;
+    if (!(await ctx.dialog.confirm(t('confirmDeleteColumn', { name: col.title, count })))) return;
+    await moveTasks(own, () => ({ status: 'todo' }));
+    await saveParts(proj, ({ columns }) => ({ columns: columns.filter((c) => c.id !== col.id) }));
   }
 
-  /** @param {TaskItem[]} list @param {Partial<TaskItem>} patch */
-  async function moveTasks(list, patch) {
-    for (const item of list) await tasksCol.put(Object.assign(item, patch, { updatedAt: Date.now() }));
+  /**
+   * Changes the stored tasks that `own` finds, also those that another window has just added.
+   * @param {(task: TaskItem) => boolean} own
+   * @param {(task: TaskItem) => Partial<TaskItem>} patch
+   */
+  async function moveTasks(own, patch) {
+    for (const { id } of (await tasksCol.all()).filter(own)) {
+      await updateRecord(ctx, tasksCol, id, (task) => (own(task) ? { ...patch(task), updatedAt: Date.now() } : {}));
+    }
   }
 
-  /** @param {TaskProject} proj */
-  async function saveParts(proj) {
-    await projectsCol.put(proj);
+  /** Changes the sections or columns of a project. @param {TaskProject} proj @param {(current: TaskProject) => Partial<TaskProject>} patch */
+  async function saveParts(proj, patch) {
+    await updateRecord(ctx, projectsCol, proj.id, patch);
+    await readStored();
     await writeSharedTasksSnapshot(ctx.fs, tasks, projects);
     ctx.events.emit('tasks:changed', {});
     renderBody();
@@ -1443,9 +1478,8 @@ export async function mount(container, ctx, args = {}) {
   async function promptNewSection(proj) {
     const name = await /** @type {any} */ (ctx.dialog).prompt(t('sectionPrompt'), '', { title: t('newSection') });
     if (!name?.trim()) return;
-    proj.sections.push({ id: crypto.randomUUID(), name: name.trim() });
-    await projectsCol.put(proj);
-    renderMain();
+    const section = { id: crypto.randomUUID(), name: name.trim() };
+    await saveParts(proj, ({ sections }) => ({ sections: [...sections, section] }));
   }
 
   /** @param {TaskProject} proj */
@@ -1454,9 +1488,8 @@ export async function mount(container, ctx, args = {}) {
     if (!title?.trim()) return;
     const wipStr = await /** @type {any} */ (ctx.dialog).prompt(t('wipPrompt'), '0', { title: t('wipLimit') });
     const wipLimit = Math.max(0, Number(wipStr) || 0);
-    proj.columns.push({ id: crypto.randomUUID(), title: title.trim(), wipLimit });
-    await projectsCol.put(proj);
-    renderBody();
+    const column = { id: crypto.randomUUID(), title: title.trim(), wipLimit };
+    await saveParts(proj, ({ columns }) => ({ columns: [...columns, column] }));
   }
 
   async function promptSaveFilter() {
@@ -1481,16 +1514,21 @@ export async function mount(container, ctx, args = {}) {
   // Another tab or a command can change the same records. Take the change over (in place, the open
   // detail panel holds the object), or the next save here would write the old record back.
   let cancelReload = /** @type {(() => void) | null} */ (null);
-  const reload = async () => {
+  async function readStored() {
     /** @template {{ id: string, updatedAt?: number }} T @param {T[]} mine @param {T[]} stored */
     const merge = (mine, stored) =>
       stored.map((s) => {
         const m = mine.find((x) => x.id === s.id);
-        if (!m) return s;
-        return (s.updatedAt ?? 0) < (m.updatedAt ?? 0) ? m : Object.assign(m, s);
+        if (m && (s.updatedAt ?? 0) < (m.updatedAt ?? 0)) return m;
+        const item = Object.assign(m ?? s, s);
+        known.set(item, structuredClone(s));
+        return item;
       });
     projects = merge(projects, await projectsCol.all());
     tasks = merge(tasks, await tasksCol.all());
+  }
+  const reload = async () => {
+    await readStored();
     await released(rootEl);
     // Deleted in another tab: a new task would go into a project that no longer exists.
     if (state.nav.startsWith('project:') && !getActiveProject()) state.nav = 'inbox';
@@ -1524,7 +1562,7 @@ export async function mount(container, ctx, args = {}) {
     }
     setTimeout(() => quickInput.focus(), 50);
   }
-  if (!args.restoredState) onLaunch(args);
+  if (args.restoredState === undefined) onLaunch(args);
 
   /** @param {import('../../kernel/types').Intent} intent */
   function onIntent(intent) {
@@ -1538,7 +1576,7 @@ export async function mount(container, ctx, args = {}) {
       }
     }
   }
-  if (args.intent?.action === 'share' && !args.restoredState) onIntent(args.intent); // not again after a reload
+  if (args.intent?.action === 'share' && args.restoredState === undefined) onIntent(args.intent); // not again after a reload
 
   return {
     saveState: () => ({

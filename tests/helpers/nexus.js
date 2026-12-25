@@ -57,8 +57,47 @@ export async function startNexus(page, { url = '/', seed, seedArg } = {}) {
  * @param {import('@playwright/test').Page} page
  */
 export async function waitForDesktop(page) {
-  await expect(page.locator('html')).toHaveAttribute('data-kernel', 'ready', { timeout: 15_000 });
-  await expect(page.locator('.nx-boot')).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-kernel', 'ready', { timeout: 30_000 });
+  await expect(page.locator('.nx-boot')).toHaveCount(0);
+}
+
+/**
+ * The records of an object store of the profile, as they are stored now.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} store for example `kv`, `vfs-content` or `app:nexus.tasks/tasks`
+ * @returns {Promise<any[]>}
+ */
+export function storedRecords(page, store) {
+  return page.evaluate(async (name) => {
+    /** @type {<T>(request: IDBRequest<T>) => Promise<T>} */
+    const done = (request) =>
+      new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    const profile = (await indexedDB.databases()).find((d) => d.name?.startsWith('nexus-profile-'));
+    const db = await done(indexedDB.open(/** @type {string} */ (profile?.name)));
+    try {
+      return await done(db.transaction(name).objectStore(name).getAll());
+    } finally {
+      db.close();
+    }
+  }, store);
+}
+
+/**
+ * Waits until the records of a store of the profile match every pattern. Use it before a reload: saves are
+ * debounced and storage can be slow, so no fixed time is always long enough.
+ * @param {import('@playwright/test').Page} page
+ * @param {'jobs' | 'kv' | 'settings'} store `kv` holds the session (windows with their state, workspaces, widgets) and
+ *   the drafts, `jobs` the reminders
+ * @param {...(RegExp | string)} patterns for the JSON of the records
+ */
+export async function waitForStored(page, store, ...patterns) {
+  await expect(async () => {
+    const json = JSON.stringify(await storedRecords(page, store));
+    for (const pattern of patterns) expect(json).toMatch(pattern);
+  }).toPass({ timeout: 15_000, intervals: [100] });
 }
 
 /**
@@ -79,4 +118,22 @@ export async function modKey(page) {
  */
 export async function pressMod(page, key) {
   await page.keyboard.press(`${await modKey(page)}+${key}`);
+}
+
+/**
+ * Opens an app with the command palette and returns its window.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ * @param {string} appId
+ */
+export async function openAppFromPalette(page, name, appId) {
+  await pressMod(page, 'k');
+  await expect(page.locator('.nx-palette-input')).toBeFocused();
+  await page.keyboard.type(name);
+  const opt = page.getByRole('option', { name: new RegExp(`^${name}`) }).first();
+  await expect(opt).toBeVisible();
+  await page.keyboard.press('Enter');
+  const win = page.locator(`.nx-windows .nx-window[data-app="${appId}"]`);
+  await expect(win).toBeVisible();
+  return win;
 }

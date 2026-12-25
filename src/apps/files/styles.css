@@ -618,6 +618,9 @@
     background: var(--surface-1);
     box-shadow: var(--shadow-2);
   }
+  .nx-files-toolbar {
+    flex-wrap: wrap;
+  }
   .nx-files-search {
     flex-basis: 110px;
   }

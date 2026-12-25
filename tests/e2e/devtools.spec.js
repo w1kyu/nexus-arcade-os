@@ -1,20 +1,6 @@
 // @ts-check
 import { expect, test } from '@playwright/test';
-import { collectErrors, pressMod, startNexus } from '../helpers/nexus.js';
-
-/** @typedef {import('@playwright/test').Page} Page */
-
-async function openAppFromPalette(/** @type {Page} */ page, name, appId) {
-  await pressMod(page, 'k');
-  await expect(page.locator('.nx-palette-input')).toBeFocused();
-  await page.keyboard.type(name);
-  const opt = page.getByRole('option', { name: new RegExp(`^${name}`) }).first();
-  await expect(opt).toBeVisible();
-  await page.keyboard.press('Enter');
-  const win = page.locator(`.nx-windows .nx-window[data-app="${appId}"]`);
-  await expect(win).toBeVisible();
-  return win;
-}
+import { collectErrors, openAppFromPalette, startNexus } from '../helpers/nexus.js';
 
 test.describe('Phase 7 — Developer Tools', () => {
   test.skip(({ isMobile }) => isMobile, 'keyboard and window flows');
@@ -68,5 +54,29 @@ test.describe('Phase 7 — Developer Tools', () => {
     await expect(snippetsWin.locator('.nx-snippets-app')).toBeVisible();
 
     expect(errors).toEqual([]);
+  });
+
+  test('HTTP Client names the headers that the browser does not send', async ({ page }) => {
+    /** @type {Record<string, string>} */
+    let sent = {};
+    await page.route('https://api.example/**', async (route) => {
+      sent = await route.request().allHeaders();
+      await route.fulfill({ body: 'ok', headers: { 'access-control-allow-origin': '*' } });
+    });
+    await startNexus(page);
+    await page.keyboard.press('Escape');
+    const win = await openAppFromPalette(page, 'HTTP Client', 'nexus.httpclient');
+    await win.getByPlaceholder(/^Enter URL/).fill('https://api.example/items');
+    await win.getByRole('button', { name: 'Headers' }).first().click();
+    const headers = win.getByPlaceholder(/^Headers as/);
+    await headers.fill('Accept: text/plain\nCookie: a=1\nHost: other.example');
+    await win.getByRole('button', { name: 'Send' }).click();
+    await expect(win.getByRole('status')).toContainText('Cookie, Host');
+    expect(sent.accept).toBe('text/plain');
+    expect(sent.cookie).toBeUndefined();
+
+    await headers.fill('Accept: text/plain');
+    await win.getByRole('button', { name: 'Send' }).click();
+    await expect(win.getByRole('status')).toBeHidden();
   });
 });

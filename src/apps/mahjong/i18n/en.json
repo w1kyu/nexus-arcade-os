@@ -20,5 +20,11 @@
     "cleared": "Board Cleared! Victory!",
     "noMoves": "No more matches available. Try shuffling!",
     "shuffled": "Tiles reshuffled!"
+  },
+  "layouts": {
+    "turtle": "Turtle Classic",
+    "monument": "Monument",
+    "fortress": "Fortress",
+    "arena": "Arena"
   }
 }

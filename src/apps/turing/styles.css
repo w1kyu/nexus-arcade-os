@@ -20,6 +20,13 @@
   border-bottom: 1px solid var(--border);
 }
 
+.nx-turing-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 8px);
+}
+
 .nx-turing-main {
   display: flex;
   flex: 1;
@@ -90,7 +97,7 @@
 
 .nx-tape-head-pointer {
   position: absolute;
-  top: 4px;
+  bottom: 100%;
   color: var(--accent);
   font-size: var(--text-title);
   animation: bounce 0.6s infinite alternate;
@@ -116,6 +123,11 @@
   overflow-y: auto;
 }
 
+/* The panels keep their height: the sidebar scrolls. */
+.nx-turing-sidebar > * {
+  flex: none;
+}
+
 .nx-table-view {
   width: 100%;
   border-collapse: collapse;
@@ -125,9 +137,18 @@
 
 .nx-table-view th,
 .nx-table-view td {
-  padding: 4px 6px;
+  padding: 4px 3px;
   border-bottom: 1px solid var(--border);
   text-align: left;
+}
+
+/* Narrow letters, so that the German headings fit too; only a long state name may break. */
+.nx-table-view th {
+  font-family: var(--font-sans);
+}
+
+.nx-table-view td {
+  overflow-wrap: anywhere;
 }
 
 .nx-table-view tr.active-trans {

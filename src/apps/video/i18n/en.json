@@ -11,7 +11,11 @@
     "subtitles": "Load Subtitles (.srt, .vtt)",
     "screenshot": "Screenshot Frame to Pictures",
     "pip": "Picture-in-Picture",
-    "fullscreen": "Fullscreen"
+    "fullscreen": "Fullscreen",
+    "empty": "No videos yet. Open a video file to start.",
+    "openLocal": "Open local video file",
+    "loopA": "Loop A set: {time}. Click again to set B.",
+    "loopOn": "Looping {from} - {to}. Click to clear."
   },
   "controls": {
     "seek": "Position in the video",
@@ -24,5 +28,20 @@
   "dialog": {
     "saveFailed": "“{name}” could not be saved.",
     "openFailed": "“{name}” cannot be opened. The file is damaged or has another format. It was not changed."
+  },
+  "filters": {
+    "none": "Filter: None",
+    "bright": "Bright",
+    "contrast": "High Contrast",
+    "vibrant": "Vibrant",
+    "bw": "B&W",
+    "night": "Night Vision",
+    "invert": "Invert"
+  },
+  "messages": {
+    "screenshot": "Screenshot Captured",
+    "screenshotTo": "Saved frame to {path}",
+    "subtitles": "Subtitles Loaded",
+    "subtitlesText": "Parsed {count} subtitle cues from {name}"
   }
 }

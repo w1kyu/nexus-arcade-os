@@ -6,6 +6,7 @@ import {
   DEFAULT_PAGE_SETTINGS,
   extractOutline,
   generateTocHtml,
+  hasUnusedDefinitions,
   htmlToMarkdown,
   htmlToPlainText,
   markdownToHtml,
@@ -60,6 +61,11 @@ describe('Nexus Write Model', () => {
       expect(stats.characters).toBe(44);
       expect(stats.charactersWithoutSpaces).toBe(36);
       expect(stats.readingTimeMinutes).toBe(1);
+    });
+
+    it('counts the last and the first word of two paragraphs as two', () => {
+      const page = new DOMParser().parseFromString('<h1>One</h1><p>two</p><p>three</p>', 'text/html').body;
+      expect(computeStats(page).words).toBe(3);
     });
 
     it('handles empty document stats', () => {
@@ -204,6 +210,64 @@ describe('Nexus Write Model', () => {
       expect(cv.content).toContain('Jane Doe');
       expect(cv.content).toContain('Professional Experience');
       expect(cv.content).toContain('Technical Skills');
+    });
+  });
+
+  describe('Markdown round trip', () => {
+    // Opening a .md file and saving it again must not change the content.
+    it.each([
+      ['nested lists', '- a\n  - b\n    - c\n- d\n\n1. x\n   - y\n2. z'],
+      ['a list that starts at 3', '3. three\n4. four'],
+      ['nested tasks', '- [ ] open\n  - [x] done\n- no task\n  - [ ] sub'],
+      ['tasks without a text', '- [ ] a\n- [ ]\n- [x]\n  - [ ]'],
+      ['a list item with paragraphs and code', '- first\n\n  second\n\n  ```js\n  a\n\n    b\n  ```\n\n- next'],
+      ['code with a language', '```python\n  indented\n\ndef f():\n    pass\n```'],
+      ['code that contains a fence', '````md\n```js\nx\n```\n````'],
+      ['inline code with a backtick', 'Use ``a`b`` and `**x**`.'],
+      ['escaped characters', '2 * 3\\*4, \\<b>no tag\\</b>, \\&amp; \\`x\\` \\_a\\_ [a]\\(b) C:\\\\\\*'],
+      ['text that needs no escape', 'snake_case, 5 * 3, a < b, R&D, [1], [^1], C:\\Users, ~5, a - b, #tag'],
+      ['text that looks like a block', '\\# no heading\n\\- no item\n1\\. no number\n\\> no quote\n\\---'],
+      ['table alignment and line breaks', '| a | b | c |\n| :--- | :---: | ---: |\n| x<br>y | p\\|q | 1 |'],
+      ['quotes with several paragraphs', '> one\n>\n> two\n>\n> - a\n> - b'],
+      ['footnotes that are only an address', 'a[^1] b[^n]\n\n[^1]: https://x.de/p\n[^n]: https://y.de'],
+      ['link titles and plain addresses', '[a](https://x.de "Title") and https://y.de/z. ![](p.png)'],
+      ['HTML that Markdown has no sign for', 'H<sub>2</sub>O and <kbd>Strg</kbd>'],
+      ['bold in italics', '_a **b** and **(c)**._'],
+      ['emoji and right-to-left text', '**👩‍👩‍👧 مرحبا** שלום ü'],
+    ])('keeps %s', (_, markdown) => {
+      expect(htmlToMarkdown(markdownToHtml(markdown))).toBe(markdown);
+    });
+
+    it('knows the link addresses that a save would lose', () => {
+      const address = '\n\n[d]: https://x.de';
+      for (const text of ['[t][d]', '[t][D]', '![t][d]', '[d][]', '[d]']) {
+        expect(hasUnusedDefinitions(text + address), text).toBe(false);
+      }
+      expect(hasUnusedDefinitions('text' + address)).toBe(true);
+      expect(hasUnusedDefinitions('a[^1] [t][d]\n\n[^1]: note\n[d]: https://x.de')).toBe(true); // a part of the footnote
+      expect(hasUnusedDefinitions('a[^1]\n\n[^1]: note\n[^2]: note')).toBe(false);
+    });
+
+    it('opens a list of tasks as a checklist, and a list with other items as a list', () => {
+      expect(markdownToHtml('- [ ] a\n- [x] b')).toMatch(/^<ul class="checklist">/);
+      expect(markdownToHtml('- [ ] a\n- [ ]\n- [x]')).toBe(
+        markdownToHtml('- [ ] a\n- [ ] b\n- [x] b').replace(/ b(?=<)/g, ' '),
+      );
+      expect(markdownToHtml('- [ ] a\n\n- [ ]').match(/<input/g)).toHaveLength(2);
+      expect(markdownToHtml('- [ ] a\n- b')).toMatch(/^<ul>/);
+      expect(markdownToHtml('1. [ ] a\n   - b')).not.toContain('checklist');
+    });
+
+    it('writes edited and pasted HTML as Markdown that shows the same', () => {
+      expect(htmlToMarkdown('<div>a</div><div>b</div>')).toBe('a\n\nb');
+      expect(htmlToMarkdown('<p>x <b>bold </b>y<b> </b>z</p>')).toBe('x **bold** y z');
+      expect(htmlToMarkdown('<p><b>Note:</b>text</p>')).toBe('<strong>Note:</strong>text');
+      expect(htmlToMarkdown('<table><tr><td>a<br>b</td><td><p>c</p><p>d</p></td></tr></table>')).toBe(
+        '| a<br>b | c<br>d |\n| --- | --- |',
+      );
+      expect(htmlToMarkdown('<b style="font-weight:normal"><p>a</p><ul><li>b</li><ul><li>c</li></ul></ul></b>')).toBe(
+        'a\n\n- b\n  - c',
+      );
     });
   });
 });

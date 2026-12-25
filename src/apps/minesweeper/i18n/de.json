@@ -40,5 +40,8 @@
       "one": "{count} Mine daneben",
       "other": "{count} Minen daneben"
     }
+  },
+  "terminal": {
+    "launching": "Minesweeper wird gestartet…"
   }
 }

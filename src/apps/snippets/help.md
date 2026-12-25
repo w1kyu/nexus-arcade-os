@@ -4,8 +4,8 @@ Snippet Manager helps you save, organize, and reuse reusable pieces of code and 
 
 ## Features
 
-- **Organization:** Categorize snippets with titles, descriptions, programming languages, tags, and custom folders.
-- **Instant Search:** Filter snippets quickly by name, code text, or tag.
+- **Organization:** Categorize snippets with titles, programming languages and tags.
+- **Instant Search:** Filter the list by title, code or tag.
 - **1-Click Copy:** Copy snippet code immediately to your clipboard.
-- **IDE Intents:** Insert snippets directly into Code Playground or Nexus Code.
-- **Import & Export:** Backup and restore your snippet library as JSON files.
+- **Terminal:** `snippet <name>` prints the first match by title or tag.
+- **Import & Export:** Export JSON downloads all snippets. Import JSON adds the snippets of a file in Nexus.

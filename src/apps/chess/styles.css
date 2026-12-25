@@ -6,6 +6,7 @@
   height: 100%;
   width: 100%;
   overflow: hidden;
+  container: chess / inline-size;
   background: var(--gs-bg, var(--bg));
   color: var(--gs-text, var(--text-1));
   font-family:
@@ -23,12 +24,14 @@
   padding: 12px;
   align-items: center;
   justify-content: center;
+  container-type: size;
 }
 
-@media (max-width: 680px) {
+@container chess (max-width: 680px) {
   .nx-chess-layout {
     flex-direction: column;
     overflow-y: auto;
+    justify-content: safe center;
   }
 }
 
@@ -44,7 +47,8 @@
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
-  width: min(80vmin, calc(100vh - 180px), 520px);
+  /* The room of the window beside the move list and under the status line */
+  width: max(200px, min(100cqw - 276px, 100cqh - 41px, 520px));
   aspect-ratio: 1;
   border: 3px solid var(--border);
   border-radius: 8px;
@@ -63,7 +67,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: clamp(var(--text-display), 6vmin, var(--text-2xl));
+  font-size: clamp(var(--text-lg), 7cqmin, var(--text-2xl));
   line-height: 1;
   cursor: pointer;
   outline: none;
@@ -81,6 +85,13 @@
 .nx-chess-sq.selected {
   background: #3d4a80 !important;
   box-shadow: inset 0 0 0 3px #00f0ff;
+}
+
+.nx-chess-sq.cursor,
+.nx-chess-sq:focus-visible {
+  outline: 2px solid var(--gs-accent);
+  outline-offset: -2px;
+  z-index: 1;
 }
 
 .nx-chess-sq.last-move {
@@ -138,7 +149,7 @@
   display: flex;
   flex-direction: column;
   width: 260px;
-  height: min(80vmin, calc(100vh - 180px), 520px);
+  height: max(200px, min(100cqw - 276px, 100cqh, 520px));
   background: var(--surface-sunken);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -147,9 +158,12 @@
   flex: none;
 }
 
-@media (max-width: 680px) {
+@container chess (max-width: 680px) {
+  .nx-chess-board {
+    width: min(100cqw, 520px, max(200px, 100cqh - 41px));
+  }
   .nx-chess-panel {
-    width: min(80vmin, calc(100vh - 180px), 520px);
+    width: min(100cqw, 520px);
     height: 180px;
   }
 }
@@ -211,7 +225,7 @@
   color: var(--text-1);
 }
 
-.nx-chess-move.active {
+.nx-chess-move[aria-pressed='true'] {
   background: color-mix(in srgb, var(--accent) 13%, transparent);
   color: var(--accent);
   font-weight: 700;

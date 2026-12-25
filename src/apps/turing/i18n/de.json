@@ -23,5 +23,31 @@
   },
   "regions": {
     "transitions": "Übergangstabelle"
+  },
+  "cli": {
+    "running": "Turingmaschine „{name}“ läuft mit der Eingabe „{input}“…",
+    "result": "Ergebnis: {message}"
+  },
+  "steps": {
+    "initial": "Startzustand: {state}, Kopf an Index 0",
+    "accepted": "Angehalten im akzeptierenden Zustand „{state}“ nach {count} Schritten.",
+    "rejected": "Angehalten im ablehnenden Zustand „{state}“ nach {count} Schritten.",
+    "noTransition": "Kein Übergang von ({state}, „{read}“). Angehalten.",
+    "step": "Schritt {count}: ({from}, „{read}“) → ({to}, „{write}“, {move})",
+    "limit": "Schrittlimit ({limit}) erreicht. Gestoppt."
+  },
+  "status": {
+    "idle": "Bereit",
+    "accepted": "Akzeptiert",
+    "rejected": "Abgelehnt",
+    "halted": "Angehalten",
+    "limit": "Schrittlimit erreicht"
+  },
+  "table": {
+    "state": "Zustand",
+    "read": "Lesen",
+    "next": "Nächster",
+    "write": "Schreiben",
+    "move": "Bewegung"
   }
 }

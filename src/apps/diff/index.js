@@ -1,5 +1,6 @@
 // @ts-check
 import { createDiffViewer } from '../../ui/diff.js';
+import { readAnyText } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
 import './styles.css';
@@ -59,14 +60,21 @@ export async function mount(container, ctx, args = {}) {
 
   // Diff Viewer Body
   const body = h('div', { class: 'nx-diff-body' });
-  const diffViewer = createDiffViewer({ oldText, newText });
+  const name = (/** @type {HTMLInputElement} */ input) => input.value.split('/').pop() || undefined;
+  const diffViewer = createDiffViewer({
+    oldText,
+    newText,
+    oldTitle: name(inputA),
+    newTitle: name(inputB),
+    locale: ctx.i18n.locale,
+  });
   body.append(diffViewer.root);
 
   root.append(bar, body);
   container.append(root);
 
   function show() {
-    diffViewer.setValues(oldText, newText);
+    diffViewer.setValues(oldText, newText, name(inputA), name(inputB));
     ctx.window?.stateChanged();
   }
 
@@ -74,7 +82,9 @@ export async function mount(container, ctx, args = {}) {
   async function load(side, path) {
     const input = side === 'A' ? inputA : inputB;
     try {
-      const text = await ctx.fs.readText(resolvePath(path, ctx.fs.home, ctx.fs.home));
+      const text = await readAnyText(
+        /** @type {Blob} */ (await ctx.fs.readFile(resolvePath(path, ctx.fs.home, ctx.fs.home), { as: 'blob' })),
+      );
       if (side === 'A') oldText = text;
       else newText = text;
       input.value = path;
@@ -100,7 +110,7 @@ export async function mount(container, ctx, args = {}) {
       const text = await navigator.clipboard.readText();
       if (text) {
         oldText = text;
-        inputA.value = '(pasted text)';
+        inputA.value = t('labels.pasted');
         show();
       }
     } catch {
@@ -113,7 +123,7 @@ export async function mount(container, ctx, args = {}) {
       const text = await navigator.clipboard.readText();
       if (text) {
         newText = text;
-        inputB.value = '(pasted text)';
+        inputB.value = t('labels.pasted');
         show();
       }
     } catch {
@@ -171,16 +181,20 @@ export const terminal = {
       const textA = await fs.readFile(resolvePath(args[0], io.cwd, fs.home), { as: 'text' });
       const textB = await fs.readFile(resolvePath(args[1], io.cwd, fs.home), { as: 'text' });
       const { diffLines } = await import('../../ui/diff.js');
-      const { diff } = diffLines(textA, textB);
+      const { diff, endsDiffer } = diffLines(textA, textB);
+      // Colours only on the screen: in a file or a pipe they are part of the text.
+      const line = (/** @type {number} */ colour, /** @type {string} */ text) =>
+        io.out(io.tty ? `\x1b[${colour}m${text}\x1b[0m\n` : `${text}\n`);
       for (const item of diff) {
-        if (item.type === 'delete') io.out(`\x1b[31m-${item.aItem}\x1b[0m\n`);
-        else if (item.type === 'insert') io.out(`\x1b[32m+${item.bItem}\x1b[0m\n`);
+        if (item.type === 'delete') line(31, `-${item.aItem}`);
+        else if (item.type === 'insert') line(32, `+${item.bItem}`);
         else io.out(` ${item.aItem}\n`);
       }
-      return 0;
+      if (endsDiffer) io.out('\\ Line ends differ\n');
+      return endsDiffer || diff.some((item) => item.type !== 'equal') ? 1 : 0; // as in Unix: `diff a b && echo same`
     } catch (err) {
       io.err(`diff: ${String(err.message || err)}\n`);
-      return 1;
+      return 2;
     }
   },
 };

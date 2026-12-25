@@ -4,15 +4,16 @@ Block Pusher is a classic Japanese warehouse puzzle game where you push crates o
 
 ## Rules & Controls
 
-- Move with Arrow Keys, WASD, or D-Pad / Thumbstick on Gamepad.
+- Move with Arrow Keys or WASD.
+- Gamepad: D-pad or left stick moves one step per press, B is Undo, Start opens the pause menu.
 - Push boxes onto target goal markers (`.`).
 - You can only push one crate at a time; you cannot pull boxes.
 - Avoid pushing boxes into dead corners where they cannot be extracted.
-- Infinite Undo lets you reverse any accidental pushes.
+- Undo or `Z` takes back as many moves as you want.
 
 ## Level Editor
 
 - Switch between Play mode and Level Editor.
 - Draw walls, floor tiles, boxes, targets, or the player.
-- Click "Test Solvability" to run the automated BFS solver to prove your level can be solved.
-- Export and import standard XSB level files.
+- Click "Test Solvability" to let the computer look for a solution. It stops after a limit, so a large level can have a solution that it does not find.
+- Export and import levels as XSB text.

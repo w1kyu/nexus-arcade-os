@@ -70,7 +70,7 @@ function stubScreenCapture() {
 }
 
 describe('AudioContexts are closed', () => {
-  it('Synth closes its AudioContext when its window closes', { timeout: 20000 }, async () => {
+  it('Synth closes its AudioContext when its window closes', async () => {
     stubBrowserGaps();
     const contexts = stubAudioContext();
     ({ system } = await bootAllApps());
@@ -80,7 +80,7 @@ describe('AudioContexts are closed', () => {
     expect(contexts.every((c) => c.closed)).toBe(true);
   });
 
-  it('Synth does not leave an unhandled rejection when it closes during resume()', { timeout: 20000 }, async () => {
+  it('Synth does not leave an unhandled rejection when it closes during resume()', async () => {
     // Firefox rejects a pending resume() with "Closed before resume completed" when close() runs first.
     stubBrowserGaps();
     const SuspendedContext = function () {
@@ -124,7 +124,7 @@ describe('AudioContexts are closed', () => {
     }
   });
 
-  it('Screen Recorder closes the mic mixer when the recording stops', { timeout: 20000 }, async () => {
+  it('Screen Recorder closes the mic mixer when the recording stops', async () => {
     stubBrowserGaps();
     const contexts = stubAudioContext();
     stubScreenCapture();

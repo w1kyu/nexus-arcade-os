@@ -51,6 +51,18 @@ export function createDrafts(ctx) {
       // Without Web Locks nobody knows which windows are open: leave the drafts of others alone.
       return { all, left: locks ? all.filter((d) => !held.has(d.owner)) : [] };
     },
+    /**
+     * Takes over a draft that was left behind, until this window closes. False: another window was faster.
+     * @param {string} id
+     * @returns {Promise<boolean>}
+     */
+    take: (id) =>
+      new Promise((resolve) => {
+        void locks?.request(`draft-taken:${id}`, { ifAvailable: true }, (lock) => {
+          resolve(Boolean(lock));
+          return lock ? closed : undefined;
+        });
+      }),
     /** Call this on unmount. */
     close() {
       flush();

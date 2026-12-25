@@ -32,6 +32,36 @@
     "edges": "Kanten",
     "status": "Algorithmus-Status",
     "result": "Ergebnis",
-    "startNode": "Startknoten:"
+    "startNode": "Startknoten:",
+    "distances": "Abstände"
+  },
+  "prompts": {
+    "exchange": "Aktion wählen: „dot“ (DOT exportieren), „matrix“ (Matrix exportieren), „import“ (DOT importieren):",
+    "pasteDot": "Graphviz-DOT-Text einfügen:",
+    "editWeight": "Kantengewicht ändern:",
+    "weight": "Kantengewicht:"
+  },
+  "result": {
+    "cycle": "Zyklus gefunden!",
+    "noCycle": "Kein Zyklus.",
+    "bipartite": "Der Graph ist bipartit.",
+    "notBipartite": "Der Graph ist NICHT bipartit.",
+    "topological": "Topologisch: {order}",
+    "maxFlow": "Maximaler Fluss: {flow}",
+    "negativeCycle": "Negativer Zyklus gefunden! Durch ihn gibt es keine kürzesten Wege.",
+    "negativeWeight": "Angehalten: Dijkstra braucht Gewichte ab 0. Nimm Bellman-Ford.",
+    "needsDirected": "Eine topologische Ordnung braucht einen gerichteten Graphen."
+  },
+  "cli": {
+    "running": "{name} läuft auf dem vollständigen Graphen K5…",
+    "steps": {
+      "one": "Fertig nach {count} Schritt.",
+      "other": "Fertig nach {count} Schritten."
+    }
+  },
+  "status": {
+    "idle": "Bereit",
+    "running": "Läuft",
+    "finished": "Fertig"
   }
 }

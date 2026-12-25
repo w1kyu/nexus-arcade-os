@@ -5,8 +5,9 @@
 // The shell runs the lock screen between the two stages, so a locked profile's data is only
 // opened after unlocking. `startSystem` does both for tests and the debug screen.
 import { createAchievements, ACHIEVEMENTS_STORE_SCHEMA } from '../services/achievements/achievements.js';
+import { repairBestScores } from '../services/achievements/repair-best-scores.js';
 import { createAi } from '../services/ai/ai.js';
-import { createBackup } from '../services/backup/backup.js';
+import { createBackup, USERNAME_KEY } from '../services/backup/backup.js';
 import { createClipboard } from '../services/clipboard/clipboard.js';
 import { createCommands } from '../services/commands/commands.js';
 import { createShortcuts, isEditable } from '../services/commands/shortcuts.js';
@@ -25,8 +26,10 @@ import { createKeyValue, KV_STORE_SCHEMA } from '../services/storage/collections
 import { META_STORE_SCHEMA } from '../services/storage/migrations.js';
 import { requestPersistence } from '../services/storage/persist.js';
 import { QUARANTINE_STORE_SCHEMA } from '../services/storage/quarantine.js';
+import { withHold } from '../services/storage/hold.js';
 import { storageBreakdown, withQuotaReporting } from '../services/storage/quota.js';
 import { selectEngine, withTimeout } from '../services/storage/select.js';
+import { isQuotaError } from '../services/storage/types.js';
 import { createThemeService } from '../services/theme/engine.js';
 import { createNetworkLog } from '../services/network/network.js';
 import { createPluginManager } from '../services/plugins/manager.js';
@@ -69,6 +72,8 @@ const RELAYED = [
   'scheduler:changed',
   'clipboard:',
   'session:',
+  'achievement:',
+  'profile:',
 ];
 
 /**
@@ -124,12 +129,24 @@ export async function bootKernel(options) {
   // 1. Logging first, so everything after can report problems.
   /** @type {import('../services/storage/types.js').Database | null} */
   let systemDb = null;
+  let logKey = '';
   const logger = createLogger({
     echo: dev
       ? (e) => console[e.level === 'debug' ? 'log' : e.level](`[${e.source}] ${e.message}`, e.data ?? '')
       : undefined,
-    persist: { save: (entries) => systemDb?.put('log', entries, 'entries') },
+    // Each profile has its own log: it holds file names and reminder titles.
+    persist: { save: (entries) => saveLog(entries) },
   });
+  /** Another tab may have deleted the profile: its log must not come back. @param {unknown[]} entries */
+  const saveLog = async (entries) => {
+    const id = logKey;
+    if (!id) return;
+    await systemDb?.transaction(['profiles', 'log'], 'readwrite', async (tx) => {
+      const saved = tx.put('log', entries, id); // first: a page that closes may not get to the next step
+      if (!(await tx.get('profiles', id))) await tx.delete('log', id);
+      await saved;
+    });
+  };
   const log = logger.child('kernel');
   if (options.onLog) logger.subscribe(options.onLog);
   const bus = createEventBus({ onError: (error, { type }) => log.error(`A listener for "${type}" failed`, error) });
@@ -163,7 +180,6 @@ export async function bootKernel(options) {
     });
   };
   systemDb = await engine.open(SYSTEM_DB, SYSTEM_DB_SCHEMA, { onClose });
-  logger.restore(await systemDb.get('log', 'entries'));
   log.info(`Nexus ${version} (${edition}) starting; storage: ${engine.kind}`);
   const systemKv = {
     get: (/** @type {string} */ key) => /** @type {any} */ (systemDb).get('system-kv', key),
@@ -174,6 +190,7 @@ export async function bootKernel(options) {
   progress('storage');
   const languages = options.languages ?? globalThis.navigator?.languages ?? ['en'];
   const profiles = createProfiles({ systemDb, engine, bus });
+  bus.on('profile:removed', ({ id }) => void systemDb?.delete('log', id).catch(() => {}));
   /** Messages for screens shown before a profile (and its language setting) is open. */
   const preLoginMessages = async () =>
     (detectLocale(languages) === 'de' ? await import('../i18n/de.json') : await import('../i18n/en.json')).default;
@@ -196,7 +213,10 @@ export async function bootKernel(options) {
       const all = await profiles.list();
       const found = all.find((p) => p.id === lastId && !p.locked) ?? all.find((p) => !p.locked);
       if (found) return found;
-      const profile = await profiles.create({ name: (await preLoginMessages()).profile.defaultName });
+      const profile = await profiles.create({
+        name: (await preLoginMessages()).profile.defaultName,
+        unlessOpen: true,
+      });
       log.info('Created the default profile');
       return profile;
     },
@@ -212,12 +232,18 @@ export async function bootKernel(options) {
      * Stage 2: opens a profile (the caller has unlocked it) with all services and apps.
      * @param {import('../services/profiles/profiles.js').PublicProfile} profile
      */
-    openProfile: (profile) =>
-      openProfile(
+    async openProfile(profile) {
+      const db = /** @type {import('../services/storage/types.js').Database} */ (systemDb);
+      // 'entries' is the log all profiles shared before; it can only belong to a profile that is alone.
+      const alone = (await profiles.list()).length === 1;
+      logger.restore((await db.get('log', profile.id)) ?? (alone ? await db.get('log', 'entries') : undefined));
+      logKey = profile.id;
+      return openProfile(
         { ...options, progress },
-        { logger, log, bus, engine, selected, systemDb, systemKv, onClose, win, doc },
+        { logger, log, bus, engine, selected, systemDb: db, systemKv, onClose, win, doc },
         profile,
-      ),
+      );
+    },
   };
 }
 
@@ -243,8 +269,14 @@ async function openProfile(options, k, profile) {
   const languages = options.languages ?? globalThis.navigator?.languages ?? ['en'];
   const profiles = createProfiles({ systemDb, engine, bus });
   progress('profile');
-  await profiles.touch(profile.id);
-  await systemKv.set('lastProfile', profile.id);
+  try {
+    await profiles.touch(profile.id);
+    await systemKv.set('lastProfile', profile.id);
+  } catch (error) {
+    if (!isQuotaError(error)) throw error;
+    // On a full disk the profile must open, so that the user can delete something.
+    log.warn('The storage is full: could not save which profile was used last', error);
+  }
 
   // 4. Registry (validates manifests) and the profile database with every store.
   const registry = createRegistry({ bus, log: logger.child('registry') });
@@ -263,7 +295,14 @@ async function openProfile(options, k, profile) {
       onClose,
     },
   );
-  const db = withQuotaReporting(rawDb, ({ store }) => {
+  const { db: heldDb, hold: holdWrites, isHeld } = withHold(rawDb);
+  // The reload after a restore must not wait for an app's "Leave the page?": after a "Stay" nothing
+  // could be saved any more. Registered before every app, so that it can stop their listeners.
+  const reloadWithoutQuestion = (/** @type {Event} */ event) => {
+    if (isHeld()) event.stopImmediatePropagation();
+  };
+  win?.addEventListener('beforeunload', reloadWithoutQuestion, true);
+  const db = withQuotaReporting(heldDb, ({ store }) => {
     bus.emit('storage:quota-exceeded', { store });
     if (Date.now() - quotaNotifiedAt < 10_000) return;
     quotaNotifiedAt = Date.now();
@@ -339,7 +378,9 @@ async function openProfile(options, k, profile) {
   progress('theme');
 
   // 6. Files, notifications, sound and the other services.
-  const vfs = createVfs({ db, bus, user: profile.username });
+  /** The home folder in the data: a restored backup keeps its own, whatever this profile is called. */
+  const username = /** @type {string} */ (await kv(USERNAME_KEY[0]).get(USERNAME_KEY[1], profile.username));
+  const vfs = createVfs({ db, bus, user: username });
   await vfs.init();
   const recent = createRecentFiles({ store: kv('system:recent'), bus });
   await recent.load();
@@ -408,10 +449,12 @@ async function openProfile(options, k, profile) {
   for (const m of registry.list({ includeDisabled: true }))
     if (m.achievements?.length) achievements.register(m.id, m.achievements);
   const detachOsAchievements = connectOsAchievements({ bus, achievements, kv: kv('system:os-stats') });
+  await repairBestScores(db).catch((error) => log.warn('Could not repair the best scores', error));
   await achievements.load();
   if (/** @type {any} */ (profile).demo) {
     const profileMeta = kv('system:profile-meta');
-    if (!(await profileMeta.get('isDemo'))) {
+    // Restored data has a user name, too: the demo files do not belong in it.
+    if (!(await profileMeta.get('isDemo')) && !(await profileMeta.get(USERNAME_KEY[1]))) {
       const { populateDemoWorkspace } = await import('../services/profiles/demo.js');
       await populateDemoWorkspace(vfs, { kv: profileMeta }).catch((err) =>
         log.warn('Demo workspace setup failed', err),
@@ -422,6 +465,8 @@ async function openProfile(options, k, profile) {
     notifications.notify({ title: i18n.t('system', 'achievements.levelUp', { level }), silent: true }).catch(() => {});
   });
 
+  /** Web Lock that every tab of this profile holds or waits for. */
+  const tabLock = `nexus-scheduler:${profileDbName(profile.id)}`;
   const scheduler = createScheduler({
     db,
     bus,
@@ -435,7 +480,7 @@ async function openProfile(options, k, profile) {
       },
     },
     // One leader per profile: a tab only knows the jobs of its own.
-    whenLeader: options.whenLeader ?? webLocksLeader(`nexus-scheduler:${profileDbName(profile.id)}`),
+    whenLeader: options.whenLeader ?? webLocksLeader(tabLock),
   });
   const network = createNetworkLog({ bus });
   const ai = createAi({
@@ -443,7 +488,7 @@ async function openProfile(options, k, profile) {
     store: kv('system:ai'),
     network,
     log: logger.child('ai'),
-    t: (key) => i18n.t('system', key),
+    t: (key, vars) => i18n.t('system', key, vars),
   });
   await ai.load();
   progress('services');
@@ -715,8 +760,14 @@ async function openProfile(options, k, profile) {
     'system:notifications': notifications,
     'system:permissions': permissions,
     'system:recent': recent,
+    'system:search': search,
     'system:shortcuts': shortcuts,
-    'system:xp': achievements,
+    'system:xp': {
+      async load() {
+        await achievements.load();
+        bus.emit('xp:changed', { ...achievements.level(), remote: true }); // open views show the new values
+      },
+    },
   };
   bus.on('storage:kv-changed', (p) => {
     if (!p?.remote) return;
@@ -729,13 +780,14 @@ async function openProfile(options, k, profile) {
     off2();
     requestPersistence().then((state) => log.info(`Storage persistence: ${state}`));
   };
+  bus.on('profile:updated', (p) => void (p.id === profile.id && Object.assign(profile, p.profile)));
   const off1 = bus.on('storage:changed', (p) => !p?.remote && askPersistence());
   const off2 = bus.on('vfs:changed', (p) => !p?.remote && askPersistence());
 
   const backup = createBackup({
     db: rawDb,
     nexusVersion: version,
-    profile: () => /** @type {any} */ (profile),
+    profile: () => /** @type {any} */ ({ ...profile, username }),
     logEntries: () => logger.entries(),
   });
   const backupState = kv('system:backup');
@@ -751,7 +803,18 @@ async function openProfile(options, k, profile) {
     localize,
     isReadOnly: services.isReadOnly,
     theme,
-    info: { version, edition, profile: { name: profile.name, username: profile.username }, bootedAt: Date.now() },
+    // `name` follows a rename.
+    info: {
+      version,
+      edition,
+      profile: {
+        get name() {
+          return profile.name;
+        },
+        username,
+      },
+      bootedAt: Date.now(),
+    },
     headless: async (appId) => {
       await i18n.load(appId);
       return headless(/** @type {AppManifest} */ (registry.get(appId)));
@@ -760,6 +823,8 @@ async function openProfile(options, k, profile) {
     systemText: (key, vars) => i18n.t('system', key, vars),
     admin: {
       db: rawDb,
+      holdWrites,
+      tabLock,
       registry,
       vfs,
       backup,
@@ -773,6 +838,8 @@ async function openProfile(options, k, profile) {
       logger,
       search,
       intentDefaults: kv('system:intents'),
+      session: kv('system:shell'),
+      bus,
       backupState,
       network,
       plugins,
@@ -864,6 +931,7 @@ async function openProfile(options, k, profile) {
       relay.close();
       clearInterval(trashTimer);
       detachShortcuts();
+      win?.removeEventListener('beforeunload', reloadWithoutQuestion, true);
       win?.removeEventListener('pointerdown', unlockSound, true);
       win?.removeEventListener('keydown', unlockSound, true);
       for (const i of lifecycle.list()) await lifecycle.close(i.id, { force: true });

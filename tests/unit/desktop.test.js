@@ -56,6 +56,38 @@ async function rename(/** @type {string} */ from, /** @type {string} */ to) {
 }
 
 describe('desktop icons', () => {
+  it('says what could not be moved to the trash or added', async () => {
+    sys.vfs.trash = async () => {
+      throw new Error('locked');
+    };
+    icon('a.txt').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }));
+    press(icon('a.txt'), 'Delete');
+    await vi.waitFor(() =>
+      expect(sys.notifications.notify).toHaveBeenCalledWith({ title: 'desktop.trashFailed', body: 'locked' }),
+    );
+
+    sys.i18n.t = (/** @type {string} */ _ns, /** @type {string} */ key) => key;
+    const entry = { isFile: true, name: 'c.txt', file: (/** @type {any} */ _ok, fail) => fail(new Error('gone')) };
+    const drop = new Event('drop', { bubbles: true });
+    Object.assign(drop, {
+      clientX: 0,
+      clientY: 0,
+      dataTransfer: { types: ['Files'], items: [{ kind: 'file', webkitGetAsEntry: () => entry }] },
+    });
+    icon('a.txt').dispatchEvent(drop);
+    await vi.waitFor(() =>
+      expect(sys.notifications.notify).toHaveBeenCalledWith({ title: 'desktop.importFailed', body: 'c.txt: gone' }),
+    );
+  });
+
+  it('keep a name with a space at the end when the rename changes nothing', async () => {
+    await rename('a.txt', 'c');
+    names = names.map((n) => (n === 'c' ? 'c ' : n));
+    await rename('b.txt', 'd'); // draws the icons again
+    await rename('c ', 'c ');
+    expect(names).toEqual(['c ', 'd']);
+  });
+
   it('keep their positions when a rename fails, and take them along when it works', async () => {
     await rename('a.txt', 'b.txt');
     expect(sys.notifications.notify).toHaveBeenCalled();
@@ -97,6 +129,14 @@ describe('desktop icons', () => {
   const pointer = (/** @type {Element} */ el, /** @type {string} */ type, x = 0) =>
     el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 0 }));
 
+  it('leave the keyboard focus on the desktop when the last one goes', async () => {
+    icon('b.txt').focus();
+    names = [];
+    redraw();
+    await vi.waitFor(() => expect(document.querySelector('.nx-desk-icon')).toBe(null));
+    expect(document.activeElement).toBe(document.querySelector('.nx-desk-grid'));
+  });
+
   it('keep the keyboard focus when files come and go', async () => {
     icon('b.txt').focus();
     names.unshift('new.txt');
@@ -130,6 +170,22 @@ describe('desktop icons', () => {
     pointer(el, 'pointercancel');
     await vi.waitFor(() => expect(icon('a.txt').style.left).toBe(left));
     expect(document.querySelector('.is-dragging')).toBeNull();
+  });
+
+  it('a dropped icon does not cover one that shows in a free cell of a small window', async () => {
+    const layer = /** @type {HTMLElement} */ (document.body.lastElementChild);
+    Object.defineProperty(layer, 'clientHeight', { value: 900 });
+    Object.assign(session.data.desktopPositions, { 'a.txt': { col: 5, row: 3 }, 'b.txt': { col: 0, row: 1 } });
+    const place = (/** @type {string} */ name) => `${icon(name).style.left} ${icon(name).style.top}`;
+    const first = place('a.txt'); // the first cell; its own place is outside now
+    dispatchEvent(new Event('resize'));
+    await vi.waitFor(() => expect(place('b.txt')).not.toBe(first));
+    expect(place('a.txt')).toBe(first);
+    pointer(icon('b.txt'), 'pointerdown');
+    pointer(icon('b.txt'), 'pointermove', 300);
+    pointer(icon('b.txt'), 'pointerup'); // jsdom has no layout: this drops on the first cell
+    expect(place('b.txt')).not.toBe(first);
+    expect(session.data.desktopPositions['a.txt']).toEqual({ col: 5, row: 3 });
   });
 
   it('stay reachable in a small window and keep their place for a large one', async () => {

@@ -55,6 +55,7 @@
   "descCol": "Spaltenindex Verwendungszweck",
   "save": "Speichern",
   "cancel": "Abbrechen",
+  "close": "Schließen",
   "delete": "Löschen",
   "confirmDelete": "Möchtest du dies wirklich löschen?",
   "noTransactionsYet": "Noch keine Buchungen vorhanden.",
@@ -66,5 +67,18 @@
   "categoryOther": "Sonstiges",
   "paidBy": "{person} hat bezahlt",
   "allSettled": "Alles ausgeglichen!",
-  "csvImported": "Importierte Buchungen: {count} · Schon vorhanden: {skipped}"
+  "csvImported": "Importierte Buchungen: {count} · Schon vorhanden: {skipped}",
+  "cli": {
+    "overview": "--- Finanzübersicht ---",
+    "netWorth": "Gesamtvermögen: {amount}",
+    "summary": "--- Übersicht für {month} ---",
+    "income": "Einnahmen: +{amount}",
+    "expenses": "Ausgaben:  -{amount}",
+    "balance": "Saldo:      {amount}",
+    "byCategory": "Nach Kategorie:",
+    "noAccount": "Es gibt noch kein Konto. Lege zuerst in der Budget-App ein Konto an.",
+    "added": "Ausgabe gespeichert: {amount} ({category})."
+  },
+  "uncategorized": "Ohne Kategorie",
+  "recordGone": "Nicht gespeichert: Dieser Eintrag wurde inzwischen gelöscht. Dein Text steht noch hier, du kannst ihn kopieren."
 }

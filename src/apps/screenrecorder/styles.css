@@ -23,6 +23,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
   overflow: hidden;
   position: relative;
   box-shadow: 0 8px 32px color-mix(in srgb, var(--shadow-ink) 50%, transparent);
@@ -69,4 +70,10 @@
   padding: 10px 20px;
   border-radius: 30px;
   border: 1px solid var(--border);
+}
+
+@media (max-width: 600px) {
+  .nx-screenrecorder {
+    padding: 16px;
+  }
 }

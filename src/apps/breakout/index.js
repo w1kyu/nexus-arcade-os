@@ -60,14 +60,11 @@ export async function mount(container, ctx) {
    * @param {number[][]} [customLayout]
    */
   function startGame(startLevel, customLayout) {
-    if (editor) {
-      editor.destroy();
-      editor = null;
-    }
     game = new BreakoutGame(canvas, root, ctx, {
       startLevel,
       customLayout,
-      onQuit: () => renderMenu(),
+      // A test play ends in the editor, which still has the level.
+      onQuit: () => (editor ? root.append(editor.root) : renderMenu()),
     });
   }
 
@@ -78,8 +75,7 @@ export async function mount(container, ctx) {
     }
     editor = new BreakoutEditor(root, ctx, {
       onTestPlay: (layout) => {
-        editor?.destroy();
-        editor = null;
+        editor?.root.remove();
         startGame(1, layout);
       },
       onBack: () => renderMenu(),
@@ -90,15 +86,18 @@ export async function mount(container, ctx) {
   renderMenu();
   container.append(root);
 
-  return () => {
-    if (game) {
-      game.dispose();
-      game = null;
-    }
-    if (editor) {
-      editor.destroy();
-      editor = null;
-    }
+  return {
+    canClose: async () => !editor || editor.mayDiscard(),
+    unmount() {
+      if (game) {
+        game.dispose();
+        game = null;
+      }
+      if (editor) {
+        editor.destroy();
+        editor = null;
+      }
+    },
   };
 }
 
@@ -108,7 +107,7 @@ export const commands = {
 
 export const terminal = {
   breakout: async (/** @type {import('../../kernel/types').AppContext} */ ctx, /** @type {any} */ io) => {
-    io.out('Launching Breakout Nexus...\n');
+    io.out(`${ctx.i18n.t('terminal.launching')}\n`);
     if (ctx.commands) {
       await ctx.commands.execute('breakout.open');
     }

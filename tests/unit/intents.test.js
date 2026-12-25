@@ -37,6 +37,13 @@ describe('mime helpers', () => {
   it('maps extensions and matches handler patterns', () => {
     expect(mimeFromPath('/a/Notes.MD')).toBe('text/markdown');
     expect(mimeFromPath('/a/photo.jpeg')).toBe('image/jpeg');
+    expect(['a.opus', 'a.aac', 'a.m4v', 'a.ogv', 'a.mkv'].map(mimeFromPath)).toEqual([
+      'audio/ogg',
+      'audio/aac',
+      'video/mp4',
+      'video/ogg',
+      'video/x-matroska',
+    ]);
     expect(mimeFromPath('/a/unknown.xyz')).toBe('application/octet-stream');
     expect(mimeFromPath('/a/my.nexus-backup')).toBe('application/vnd.nexus.backup');
     expect(matchesType('image/*', { mime: 'image/png' })).toBe(true);

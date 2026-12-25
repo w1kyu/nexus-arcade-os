@@ -263,7 +263,7 @@ export async function mount(container, ctx) {
     }
   }
 
-  function handleGameEnd(won) {
+  async function handleGameEnd(won) {
     gameOver = true;
     btnShare.hidden = false;
 
@@ -273,7 +273,7 @@ export async function mount(container, ctx) {
       if (hardMode) ctx.achievements?.unlock('hexword_hard_mode');
 
       const score = Math.max(100, 1000 - (guesses.length - 1) * 150);
-      shell.finish({
+      await shell.finish({
         won: true,
         score,
         mode,
@@ -282,6 +282,7 @@ export async function mount(container, ctx) {
         scoreText: t('hud.guesses', { n: guesses.length }),
         onRestart: () => newGame(),
       });
+      if (shell.stats.get(mode).streak >= 3) ctx.achievements?.unlock('hexword_streak_3');
     } else {
       shell.finish({
         won: false,

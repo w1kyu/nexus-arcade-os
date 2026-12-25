@@ -248,7 +248,7 @@ export function validateQuizPack(pack) {
 
   for (const q of pack.questions) {
     if (!q.text || !q.options || !Array.isArray(q.options) || q.options.length !== 4) return false;
-    if (typeof q.correct !== 'number' || q.correct < 0 || q.correct > 3) return false;
+    if (!Number.isInteger(q.correct) || q.correct < 0 || q.correct > 3) return false;
   }
   return true;
 }

@@ -181,7 +181,7 @@
   background-color: color-mix(in srgb, var(--surface-1) 85%, var(--bg));
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: safe center; /* a wide page starts at the left edge, where scrolling can reach it */
   padding: 32px 16px 64px 16px;
   user-select: text;
 }
@@ -189,7 +189,7 @@
 /* The Page Sheet */
 .nx-write-page {
   background-color: var(--surface-sunken);
-  color: var(--bg);
+  color: var(--text-1);
   box-shadow:
     0 4px 20px rgba(0, 0, 0, 0.15),
     0 0 1px rgba(0, 0, 0, 0.2);
@@ -197,21 +197,16 @@
   outline: none;
   box-sizing: border-box;
   position: relative;
-  transition: transform var(--dur-fast) var(--ease-out);
-  transform-origin: top center;
   word-break: break-word;
 }
 
-/* Theme adaptation for document sheet */
-[data-theme='dark'] .nx-write-page {
-  background-color: var(--surface-sunken);
-  color: var(--text-1);
-  box-shadow:
-    0 4px 24px rgba(0, 0, 0, 0.4),
-    0 0 1px rgba(255, 255, 255, 0.1);
+/* Paper dimensions (A4: 210mm x 297mm, Letter: 8.5in x 11in) */
+.nx-write-page::highlight(nx-write-find),
+.nx-write-page ::highlight(nx-write-find) {
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 
-/* Paper dimensions (A4: 210mm x 297mm, Letter: 8.5in x 11in) */
 .nx-write-page.size-a4.portrait {
   width: 794px;
   min-height: 1123px;
@@ -247,7 +242,7 @@
 
 /* Fonts inside page */
 .nx-write-page.font-sans {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: -apple-system, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
 .nx-write-page.font-serif {
@@ -345,13 +340,14 @@
 }
 
 .nx-write-page ul.checklist li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  position: relative;
+  padding-left: 21px;
 }
 
 .nx-write-page ul.checklist input[type='checkbox'] {
-  margin-top: 4px;
+  position: absolute;
+  left: 0;
+  margin: 4px 0 0;
   cursor: pointer;
 }
 
@@ -474,54 +470,36 @@
   color: var(--text-1);
 }
 
-/* Print styles */
+/* Print: only the document, from the copy that index.js puts in <body> while the browser prints */
+.nx-write-print {
+  display: none;
+}
+
 @media print {
-  body,
-  html,
-  #app,
-  .nx-desktop,
-  .nx-window-manager,
-  .nx-window {
-    background: transparent !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    box-shadow: none !important;
-    border: none !important;
+  :is(html, body):has(> .nx-write-print, > body > .nx-write-print) {
+    height: auto;
+    overflow: visible;
+    background: none;
   }
 
-  .nx-write-header,
-  .nx-write-toolbar,
-  .nx-write-find-bar,
-  .nx-write-sidebar,
-  .nx-write-footer,
-  .nx-window-titlebar,
-  .nx-taskbar {
+  body:has(> .nx-write-print) > :not(.nx-write-print) {
     display: none !important;
   }
 
-  .nx-write,
-  .nx-write-workspace,
-  .nx-write-viewport {
-    display: block !important;
-    width: 100% !important;
-    height: auto !important;
-    overflow: visible !important;
-    background: transparent !important;
-    padding: 0 !important;
-    margin: 0 !important;
+  .nx-write-print {
+    display: block;
+    page: nx-write;
+    color-scheme: light;
   }
 
-  .nx-write-page {
-    width: 100% !important;
-    min-height: auto !important;
-    box-shadow: none !important;
-    border: none !important;
-    background: transparent !important;
-    color: var(--bg) !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    transform: none !important;
-    page-break-after: always;
+  .nx-write-print .nx-write-page.nx-write-page.nx-write-page {
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    box-shadow: none;
+    background: none;
+    color-scheme: light;
+    color: CanvasText;
   }
 }
 

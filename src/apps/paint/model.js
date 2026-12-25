@@ -234,6 +234,26 @@ function hueToRgb(p, q, t) {
 }
 
 /**
+ * Blurs in one direction: along the rows or along the columns. The steps are distances in `data`.
+ * @param {Uint8ClampedArray} data
+ * @param {number} lines @param {number} lineStep @param {number} length @param {number} step @param {number} radius
+ */
+function blurLines(data, lines, lineStep, length, step, radius) {
+  const src = data.slice();
+  for (let line = 0; line < lines; line++) {
+    for (let channel = 0; channel < 4; channel++) {
+      const at = (/** @type {number} */ i) => line * lineStep + Math.min(length - 1, Math.max(0, i)) * step + channel;
+      let sum = 0;
+      for (let i = -radius; i <= radius; i++) sum += src[at(i)];
+      for (let i = 0; i < length; i++) {
+        data[at(i)] = Math.round(sum / (2 * radius + 1));
+        sum += src[at(i + radius + 1)] - src[at(i - radius)];
+      }
+    }
+  }
+}
+
+/**
  * Apply Box Blur filter.
  * @param {ImageData} imageData
  * @param {number} radius (e.g. 1 to 5)
@@ -241,36 +261,9 @@ function hueToRgb(p, q, t) {
  */
 export function applyBlur(imageData, radius = 2) {
   if (radius <= 0) return imageData;
-  const w = imageData.width;
-  const h = imageData.height;
-  const src = new Uint8ClampedArray(imageData.data);
-  const dst = imageData.data;
-
-  // Horizontal blur pass
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let r = 0,
-        g = 0,
-        b = 0,
-        a = 0,
-        count = 0;
-      for (let kx = -radius; kx <= radius; kx++) {
-        const px = Math.min(w - 1, Math.max(0, x + kx));
-        const idx = (y * w + px) * 4;
-        r += src[idx];
-        g += src[idx + 1];
-        b += src[idx + 2];
-        a += src[idx + 3];
-        count++;
-      }
-      const didx = (y * w + x) * 4;
-      dst[didx] = Math.round(r / count);
-      dst[didx + 1] = Math.round(g / count);
-      dst[didx + 2] = Math.round(b / count);
-      dst[didx + 3] = Math.round(a / count);
-    }
-  }
-
+  const { width, height, data } = imageData;
+  blurLines(data, height, width * 4, width, 4, radius);
+  blurLines(data, width, 4, height, width * 4, radius);
   return imageData;
 }
 

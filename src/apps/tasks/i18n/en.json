@@ -83,5 +83,16 @@
   "statsOverdueRate": "Overdue rate",
   "statsTrackedByProject": "Time tracked per project",
   "noDate": "No due date",
-  "widgetEmpty": "All clear for today!"
+  "widgetEmpty": "All clear for today!",
+  "cli": {
+    "added": "Added: {title} ({id})",
+    "noProject": "No project \"{project}\": the task is in the Inbox.",
+    "next": "(next: {date})",
+    "ambiguous": "More than one open task matching \"{prefix}\"",
+    "notFound": "No open task matching \"{prefix}\"",
+    "completed": "Completed: {title}"
+  },
+  "closeDetails": "Close",
+  "removeSubtask": "Remove",
+  "recordGone": "Not saved: this entry was deleted in the meantime. Your text is still here, so you can copy it."
 }

@@ -65,10 +65,12 @@ export function evalGate(type, inPins, compState = 0) {
  * @param {CircuitWire[]} wires
  * @param {number} iterations
  */
-export function simulateCircuit(components, wires, iterations = 6) {
+export function simulateCircuit(components, wires, iterations = Math.max(6, components.length + 2)) {
   const compMap = new Map(components.map((c) => [c.id, c]));
 
-  for (let iter = 0; iter < iterations; iter++) {
+  let changed = true; // a pass that changes no input is the last one
+  for (let iter = 0; changed && iter < iterations; iter++) {
+    changed = false;
     // 1. Evaluate component outputs
     for (const c of components) {
       if (!c.inPins) c.inPins = [0, 0];
@@ -86,6 +88,7 @@ export function simulateCircuit(components, wires, iterations = 6) {
         const val = src.outPins[w.fromPin] ?? 0;
         w.state = val;
         if (!dst.inPins) dst.inPins = [0, 0];
+        if (dst.inPins[w.toPin] !== val) changed = true;
         dst.inPins[w.toPin] = val;
       }
     }
@@ -93,7 +96,8 @@ export function simulateCircuit(components, wires, iterations = 6) {
 }
 
 /**
- * Generates truth table for all switches and LEDs in circuit.
+ * Generates truth table for all switches and LEDs in circuit. An output that depends on the state before
+ * (a latch that holds) is null.
  * @param {CircuitComponent[]} components
  * @param {CircuitWire[]} wires
  */
@@ -114,17 +118,22 @@ export function generateTruthTable(components, wires) {
     outPins: c.outPins ? [...c.outPins] : [0],
   }));
 
-  for (let r = 0; r < numRows; r++) {
-    const inputs = [];
-    for (let bit = 0; bit < n; bit++) {
-      const val = (r >> (n - 1 - bit)) & 1;
-      switches[bit].state = val;
-      inputs.push(val);
-    }
+  const run = (/** @type {number} */ r) => {
+    switches.forEach((s, bit) => (s.state = (r >> (n - 1 - bit)) & 1));
+    simulateCircuit(components, wires);
+    return leds.map((l) => l.state ?? 0);
+  };
 
-    simulateCircuit(components, wires, 6);
-    const outputs = leds.map((l) => l.state ?? 0);
-    rows.push({ inputs, outputs });
+  for (let r = 0; r < numRows; r++) {
+    /** @type {(number | null)[]} */
+    let outputs = run(r);
+    // Come to this row from each neighbour, with one switch changed: a circuit without memory gives the same again.
+    for (let bit = 0; bit < n; bit++) {
+      run(r ^ (1 << bit));
+      const again = run(r);
+      outputs = outputs.map((v, i) => (v === again[i] ? v : null));
+    }
+    rows.push({ inputs: switches.map((s) => s.state), outputs });
   }
 
   // Restore states
@@ -136,7 +145,7 @@ export function generateTruthTable(components, wires) {
       c.outPins = b.outPins;
     }
   }
-  simulateCircuit(components, wires, 6);
+  simulateCircuit(components, wires);
 
   return {
     inputLabels: switches.map((s) => s.label || s.id),

@@ -23,8 +23,8 @@ export default {
   terminal: [
     {
       name: 'diff',
-      description: { en: 'Compare two files or texts', de: 'Zwei Dateien oder Texte vergleichen' },
-      usage: 'diff [file1] [file2]',
+      description: { en: 'Compare two files', de: 'Zwei Dateien vergleichen' },
+      usage: 'diff <file1> <file2>',
     },
   ],
   messages: { en: () => import('./i18n/en.json'), de: () => import('./i18n/de.json') },

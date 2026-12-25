@@ -1,5 +1,12 @@
 // @ts-check
-import { createGameShell, createTouchPad, gsButton, gsSelect } from '../../games/engine/index.js';
+import {
+  createGameShell,
+  createTouchPad,
+  gsButton,
+  gsPauseButton,
+  gsSelect,
+  InputManager,
+} from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import {
   BUILTIN_LEVELS,
@@ -42,8 +49,10 @@ export async function mount(container, ctx) {
     left: false,
     right: false,
     jump: false,
-    jumpPressed: false,
   };
+
+  const pad = new InputManager(root, { enableKeyboard: false, enableTouchControls: false }); // gamepad only
+  shell.onDispose(() => pad.dispose());
 
   // Top Bar HUD
   const levelEl = h('b', {}, String(currentLevelIdx + 1));
@@ -61,7 +70,7 @@ export async function mount(container, ctx) {
   );
 
   const levelSelect = gsSelect(
-    BUILTIN_LEVELS.map((lvl, idx) => ({ value: String(idx), label: `L${lvl.id}: ${lvl.name}` })),
+    BUILTIN_LEVELS.map((lvl, idx) => ({ value: String(idx), label: `L${lvl.id}: ${t(`levels.${lvl.id}`)}` })),
     '0',
     (val) => {
       currentLevelIdx = Number(val);
@@ -83,11 +92,11 @@ export async function mount(container, ctx) {
     btnToggleEditor,
     gsButton(shell.labels().stats, () =>
       shell.statsDialog(
-        BUILTIN_LEVELS.slice(0, 10).map((lvl) => ({ mode: `lvl_${lvl.id}`, label: lvl.name })),
+        BUILTIN_LEVELS.slice(0, 10).map((lvl) => ({ mode: `lvl_${lvl.id}`, label: t(`levels.${lvl.id}`) })),
         { time: true, score: false },
       ),
     ),
-    gsButton('⏸', () => shell.pause(), { 'aria-label': shell.labels().pause }),
+    gsPauseButton(shell),
   );
 
   // Main Canvas
@@ -130,8 +139,7 @@ export async function mount(container, ctx) {
           'aria-pressed': String(opt.tile === selectedEditorTile),
           onclick: () => {
             selectedEditorTile = opt.tile;
-            editorTileButtons.forEach((b) => b.classList.remove('selected'));
-            btn.classList.add('selected');
+            editorTileButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
           },
         },
         opt.label,
@@ -391,13 +399,22 @@ export async function mount(container, ctx) {
   // ctx.timers pauses the loop while the window is minimized
   ctx.timers.loop((ms) => {
     const dt = Math.min(0.05, ms / 1000);
+    pad.update();
+    if (pad.justPressed('pause')) shell.pause();
 
     if (!shell.paused && !isEditor && !state.player.finished) {
-      input.jumpPressed = jumpPressedThisFrame;
-      jumpPressedThisFrame = false;
+      const padJump = pad.justPressed('action');
+      if (padJump && state.player.dead) respawnPlayer(state);
+      else if (padJump) audio.play('jump');
 
       const prevCoins = state.player.coins;
-      stepRunner(state, dt, input);
+      stepRunner(state, dt, {
+        left: input.left || pad.isDown('left'),
+        right: input.right || pad.isDown('right'),
+        jump: input.jump || pad.isDown('action'),
+        jumpPressed: jumpPressedThisFrame || padJump,
+      });
+      jumpPressedThisFrame = false;
 
       if (state.player.coins !== prevCoins) {
         audio.play('blip');

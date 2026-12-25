@@ -120,4 +120,75 @@ describe('Pathfinding & Maze Algorithms', () => {
       expect(meta.pseudocode.de.length).toBeGreaterThan(0);
     }
   });
+
+  /** The cheapest cost, by plain repetition. */
+  function cheapest(grid, start, goal) {
+    const cost = grid.map((row) => row.map(() => Infinity));
+    cost[start[0]][start[1]] = 0;
+    for (let round = 0; round < grid.length * grid[0].length; round++) {
+      grid.forEach((row, r) =>
+        row.forEach((_, c) => {
+          for (const nb of getNeighbors(r, c, grid.length, row.length, true, grid)) {
+            cost[nb.r][nb.c] = Math.min(cost[nb.r][nb.c], cost[r][c] + nb.cost);
+          }
+        }),
+      );
+    }
+    return cost[goal[0]][goal[1]];
+  }
+
+  it('counts √2 for a diagonal step in the shown cost', () => {
+    const grid = createEmptyGrid(4, 5);
+    grid[1][1] = 5;
+    const found = runPathfinding(dijkstra, grid, [0, 0], [3, 4], { diagonal: true });
+    expect(found.cost).toBeCloseTo(cheapest(grid, [0, 0], [3, 4]), 9);
+    expect(runPathfinding(dijkstra, createEmptyGrid(3, 3), [0, 0], [2, 2], { diagonal: true }).cost).toBeCloseTo(
+      2 * Math.SQRT2,
+      9,
+    );
+  });
+
+  it('bidirectional BFS finds a path with as few steps as BFS', () => {
+    let seed = 1;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 400; i++) {
+      const grid = createEmptyGrid(7, 7).map((row) => row.map(() => (random() < 0.3 ? Infinity : 1)));
+      grid[0][0] = grid[6][5] = 1;
+      const [one, two] = [bfs, bidirectionalBfs].map((f) =>
+        runPathfinding(f, grid, [0, 0], [6, 5], { diagonal: true }),
+      );
+      expect(two?.path.length).toBe(one?.path.length);
+    }
+  });
+
+  it('A* visits a cell again only when it found a cheaper way', () => {
+    const grid = [
+      [1, 1, 1, 1],
+      [5, 5, 1, 5],
+      [1, 5, 5, 1],
+      [1, 1, 1, 5],
+    ];
+    const visits = [...astar(grid, [0, 0], [3, 3])]
+      .filter((step) => step.type === 'visit')
+      .map((step) => `${step.r},${step.c}`);
+    expect(new Set(visits).size).toBe(visits.length);
+  });
+
+  it('recursive division leaves a way between all free cells', () => {
+    for (let i = 0; i < 40; i++) {
+      const grid = generateRecursiveDivision(23, 39);
+      const free = grid.flat().filter((cost) => cost !== Infinity).length;
+      const visited = [...bfs(grid, [1, 1], [0, 0])].filter((step) => step.type === 'visit').length;
+      expect(visited).toBe(free);
+    }
+  });
+
+  it('marks the pseudocode line that belongs to the step', () => {
+    for (const { generator, pseudocode } of Object.values(PATHFINDING_ALGORITHMS)) {
+      const steps = [...generator(createEmptyGrid(4, 4), [0, 0], [3, 3], {})];
+      const lineOf = (type) => pseudocode.en[steps.find((step) => step.type === type).line - 1];
+      expect(lineOf('path')).toContain('return');
+      expect(lineOf('frontier')).toMatch(/neighbor|relax|expand/);
+    }
+  });
 });

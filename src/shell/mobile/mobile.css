@@ -58,7 +58,8 @@
     border-radius: 0;
     transform: none !important;
 
-    &:not(.is-sheet) {
+    /* .is-focused comes first, .is-sheet a moment later: a hidden window cannot take the keyboard. */
+    &:not(.is-sheet, .is-focused) {
       visibility: hidden;
     }
     & .nx-resize,

@@ -118,6 +118,25 @@
   display: block;
 }
 
+/* The note of the selected topic, above the zoom widget */
+.nx-mindmap-note {
+  position: absolute;
+  bottom: 60px;
+  left: 16px;
+  max-width: min(420px, calc(100% - 32px));
+  max-height: 40%;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  background-color: var(--surface-1);
+  color: var(--text-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+}
+
 /* Zoom Widget */
 .nx-mindmap-zoom-widget {
   position: absolute;

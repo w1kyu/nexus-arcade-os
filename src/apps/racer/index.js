@@ -1,5 +1,12 @@
 // @ts-check
-import { createGameShell, createTouchPad, gsButton, gsSelect } from '../../games/engine/index.js';
+import {
+  createGameShell,
+  createTouchPad,
+  gsButton,
+  gsPauseButton,
+  gsSelect,
+  InputManager,
+} from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { CANVAS_H, CANVAS_W, TRACKS, createRacerState, rankCars, stepRacer } from './logic.js';
 import './styles.css';
@@ -26,7 +33,9 @@ export async function mount(container, ctx) {
   let trackIdx = 0;
   let state = createRacerState(trackIdx);
 
-  const input = {
+  const pad = new InputManager(root, { enableKeyboard: false, enableTouchControls: false }); // gamepad only
+  shell.onDispose(() => pad.dispose());
+  const keys = {
     throttle: false,
     brake: false,
     left: false,
@@ -54,7 +63,7 @@ export async function mount(container, ctx) {
   );
 
   const trackSelect = gsSelect(
-    TRACKS.map((track, idx) => ({ value: String(idx), label: track.name })),
+    TRACKS.map((track, idx) => ({ value: String(idx), label: t(`tracks.${track.id}`) })),
     '0',
     (val) => {
       trackIdx = Number(val);
@@ -72,11 +81,11 @@ export async function mount(container, ctx) {
     gsButton(t('actions.restart'), () => newRace()),
     gsButton(shell.labels().stats, () =>
       shell.statsDialog(
-        TRACKS.map((tr) => ({ mode: tr.id, label: tr.name })),
+        TRACKS.map((tr) => ({ mode: tr.id, label: t(`tracks.${tr.id}`) })),
         { time: true, score: false },
       ),
     ),
-    gsButton('⏸', () => shell.pause(), { 'aria-label': shell.labels().pause }),
+    gsPauseButton(shell),
   );
 
   // Main Canvas
@@ -115,23 +124,23 @@ export async function mount(container, ctx) {
 
   // Driving Controls
   canvas.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') input.throttle = true;
-    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') input.brake = true;
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = true;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = true;
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.throttle = true;
+    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.brake = true;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
     if (e.key === 'r' || e.key === 'R') newRace();
   });
 
   canvas.addEventListener('keyup', (e) => {
-    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') input.throttle = false;
-    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') input.brake = false;
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = false;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = false;
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.throttle = false;
+    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.brake = false;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
   });
 
   // A key that goes up elsewhere (pause menu, other window) sends no keyup here
   canvas.addEventListener('blur', () => {
-    input.throttle = input.brake = input.left = input.right = false;
+    keys.throttle = keys.brake = keys.left = keys.right = false;
   });
 
   // Render Loop
@@ -251,6 +260,14 @@ export async function mount(container, ctx) {
   // ctx.timers pauses the loop while the window is minimized
   ctx.timers.loop((ms) => {
     const dt = Math.min(0.05, ms / 1000);
+    pad.update();
+    if (pad.justPressed('pause')) shell.pause();
+    const input = {
+      throttle: keys.throttle || pad.isDown('up') || pad.isDown('action'),
+      brake: keys.brake || pad.isDown('down') || pad.isDown('action2'),
+      left: keys.left || pad.isDown('left'),
+      right: keys.right || pad.isDown('right'),
+    };
 
     if (!shell.paused && !state.gameOver) {
       stepRacer(state, dt, input);

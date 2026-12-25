@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument } from '../../ui/document.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
@@ -9,7 +9,10 @@ import {
   exportToSvg,
   generateElementId,
   getBoardBounds,
+  getArrowHead,
   getElementBounds,
+  getStickyHeight,
+  getStickyLines,
   hitTestElement,
   parseBoard,
   serializeBoard,
@@ -68,10 +71,12 @@ export async function mount(container, ctx, args) {
   // Interaction State
   let isPointerDown = false;
   let isPanning = false;
+  let spaceDown = false;
   let panStartX = 0;
   let panStartY = 0;
   let dragStartX = 0;
   let dragStartY = 0;
+  let hasMoved = false;
   /** @type {import('./model.js').BoardElement | null} */
   let drawingElement = null;
 
@@ -82,8 +87,21 @@ export async function mount(container, ctx, args) {
   const redoStack = [];
   const MAX_HISTORY = 100;
 
-  const readBoard = async (/** @type {string} */ path) =>
-    parseBoard(checkDocument(await fs.readText(path), 'elements'));
+  const file = followFile(ctx, {
+    restored,
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    askReplace: (name) => t('dialog.confirmChanged', { name }),
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: () => updateStatus(true),
+    reload: (path) => openPath(path),
+  });
+
+  const readBoard = (/** @type {string} */ path) =>
+    file.read(path, (text) => parseBoard(checkDocument(text, 'elements')));
 
   /** @param {string} path @param {unknown} error */
   function openFailed(path, error) {
@@ -121,9 +139,9 @@ export async function mount(container, ctx, args) {
   function updateStatus(dirty) {
     isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
-    statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
-    // The session keeps the unsaved work for the next start.
-    if (dirty) ctx.window?.stateChanged();
+    statusLabel.title = dirty ? t('common.unsaved') : t('common.saved');
+    // The session keeps the unsaved work for the next start, and forgets it after a save.
+    ctx.window?.stateChanged();
   }
   if (unsaved) updateStatus(restored.dirty !== false);
 
@@ -139,7 +157,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.menu', 'File') },
     icon('menu'),
-    ' File',
+    ` ${t('file.menu')}`,
   );
   fileMenuBtn.onclick = () => showFileMenu(fileMenuBtn);
 
@@ -147,7 +165,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.templates', 'Board Templates') },
     icon('cards'),
-    ' Templates',
+    ` ${t('templates.title')}`,
   );
   templatesBtn.onclick = () => showTemplatesDialog();
 
@@ -155,7 +173,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.export', 'Export') },
     icon('download'),
-    ' Export',
+    ` ${t('file.export')}`,
   );
   exportBtn.onclick = () => showExportMenu(exportBtn);
 
@@ -177,6 +195,10 @@ export async function mount(container, ctx, args) {
 
   function setTool(tool) {
     activeTool = tool;
+    if (tool === 'pen' || tool === 'highlighter') {
+      selectedIds = [];
+      render();
+    }
     Object.keys(toolButtons).forEach((k) => {
       toolButtons[k].setAttribute('aria-pressed', String(k === tool));
     });
@@ -279,7 +301,7 @@ export async function mount(container, ctx, args) {
 
     // Color Swatches
     const colorSwatches = ['#000000', '#2563eb', '#16a34a', '#dc2626', '#d97706', '#9333ea'];
-    const swatchGroup = h('div', { class: 'nx-whiteboard-prop-item' }, h('span', {}, 'Color:'));
+    const swatchGroup = h('div', { class: 'nx-whiteboard-prop-item' }, h('span', {}, t('properties.colorLabel')));
     colorSwatches.forEach((col) => {
       const swatch = h('span', {
         class: 'nx-whiteboard-color-swatch',
@@ -341,7 +363,7 @@ export async function mount(container, ctx, args) {
       const stickyGroup = h(
         'div',
         { class: 'nx-whiteboard-prop-item', style: 'margin-left: 12px;' },
-        h('span', {}, 'Sticky:'),
+        h('span', {}, t('properties.sticky')),
       );
       Object.keys(STICKY_COLORS).forEach((colorKey) => {
         const swatch = h('span', {
@@ -399,7 +421,6 @@ export async function mount(container, ctx, args) {
     board.viewport.zoom = 1;
     board.viewport.x = 0;
     board.viewport.y = 0;
-    updateZoomLabel();
     render();
   };
   zoomFitBtn.onclick = () => fitAllContent();
@@ -436,7 +457,7 @@ export async function mount(container, ctx, args) {
 
   // Window-level listeners end with the app (ctx.signal aborts on close).
   window.addEventListener('resize', resizeCanvas, { signal: ctx.signal });
-  setTimeout(resizeCanvas, 0);
+  ctx.window?.onResize(resizeCanvas); // the first call comes at once: it draws the board
 
   function updateZoomLabel() {
     zoomLabel.textContent = `${Math.round(board.viewport.zoom * 100)}%`;
@@ -450,7 +471,6 @@ export async function mount(container, ctx, args) {
     board.viewport.zoom = newZoom;
     board.viewport.x = screenX - worldX * newZoom;
     board.viewport.y = screenY - worldY * newZoom;
-    updateZoomLabel();
     render();
   }
 
@@ -464,7 +484,6 @@ export async function mount(container, ctx, args) {
     board.viewport.zoom = scale;
     board.viewport.x = (viewport.clientWidth - bounds.width * scale) / 2 - bounds.minX * scale;
     board.viewport.y = (viewport.clientHeight - bounds.height * scale) / 2 - bounds.minY * scale;
-    updateZoomLabel();
     render();
   }
 
@@ -478,7 +497,7 @@ export async function mount(container, ctx, args) {
 
   // ─── History Management ─────────────────────────────────────────────────
   function saveHistory() {
-    undoStack.push(serializeBoard(board));
+    undoStack.push(JSON.stringify(board.elements)); // not the title and the view
     if (undoStack.length > MAX_HISTORY) undoStack.shift();
     redoStack.length = 0;
     updateStatus(true);
@@ -486,10 +505,10 @@ export async function mount(container, ctx, args) {
 
   function undoAction() {
     if (undoStack.length === 0) return;
-    redoStack.push(serializeBoard(board));
+    redoStack.push(JSON.stringify(board.elements));
     const prev = undoStack.pop();
     if (prev) {
-      board = parseBoard(prev);
+      board.elements = JSON.parse(prev);
       selectedIds = [];
       render();
       updateStatus(true);
@@ -498,10 +517,10 @@ export async function mount(container, ctx, args) {
 
   function redoAction() {
     if (redoStack.length === 0) return;
-    undoStack.push(serializeBoard(board));
+    undoStack.push(JSON.stringify(board.elements));
     const next = redoStack.pop();
     if (next) {
-      board = parseBoard(next);
+      board.elements = JSON.parse(next);
       selectedIds = [];
       render();
       updateStatus(true);
@@ -511,6 +530,7 @@ export async function mount(container, ctx, args) {
   // ─── Rendering Engine ───────────────────────────────────────────────────
   function render() {
     if (!ctx2d) return;
+    updateZoomLabel();
     const dpr = window.devicePixelRatio || 1;
 
     ctx2d.save();
@@ -617,20 +637,16 @@ export async function mount(container, ctx, args) {
         ctx.stroke();
 
         // Draw Arrowhead
-        const angle = Math.atan2(ty - el.y, tx - el.x);
-        const headLength = 12;
         ctx.fillStyle = el.stroke || '#2563eb';
         ctx.beginPath();
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(tx - headLength * Math.cos(angle - Math.PI / 6), ty - headLength * Math.sin(angle - Math.PI / 6));
-        ctx.lineTo(tx - headLength * Math.cos(angle + Math.PI / 6), ty - headLength * Math.sin(angle + Math.PI / 6));
+        for (const p of getArrowHead(el)) ctx.lineTo(p.x, p.y);
         ctx.closePath();
         ctx.fill();
         break;
       }
       case 'sticky': {
         const sw = el.width || 140;
-        const sh = el.height || 140;
+        const sh = getStickyHeight(el);
         const scolor = STICKY_COLORS[el.color || 'yellow'] || STICKY_COLORS.yellow;
 
         // Shadow
@@ -649,8 +665,7 @@ export async function mount(container, ctx, args) {
         // Sticky text
         ctx.fillStyle = '#1f2937';
         ctx.font = '14px sans-serif';
-        const lines = (el.text || '').split('\n');
-        lines.forEach((l, i) => {
+        getStickyLines(el).forEach((l, i) => {
           ctx.fillText(l, el.x + 12, el.y + 26 + i * 18, sw - 24);
         });
         break;
@@ -685,13 +700,15 @@ export async function mount(container, ctx, args) {
 
   // ─── Pointer Event Handlers ─────────────────────────────────────────────
   viewport.addEventListener('pointerdown', (e) => {
+    if (zoomWidget.contains(/** @type {Node} */ (e.target))) return;
+    viewport.setPointerCapture?.(e.pointerId); // the stroke also ends when the button is released outside
     isPointerDown = true;
     const rect = viewport.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
 
     // Pan with Space or middle click or right click
-    if (e.spaceKey || e.button === 1 || e.button === 2) {
+    if (spaceDown || e.button === 1 || e.button === 2) {
       isPanning = true;
       panStartX = sx - board.viewport.x;
       panStartY = sy - board.viewport.y;
@@ -702,6 +719,7 @@ export async function mount(container, ctx, args) {
     const { x, y } = screenToWorld(sx, sy);
     dragStartX = x;
     dragStartY = y;
+    hasMoved = false;
 
     if (activeTool === 'select') {
       // Find element clicked (reverse order to pick top element)
@@ -768,7 +786,7 @@ export async function mount(container, ctx, args) {
         width: 140,
         height: 140,
         color: activeStickyColor,
-        text: 'New Note',
+        text: t('element.newNote'),
       };
       board.elements.push(newSticky);
       selectedIds = [newSticky.id];
@@ -783,7 +801,7 @@ export async function mount(container, ctx, args) {
         y: Math.round(y),
         color: activeStrokeColor,
         fontSize: 18,
-        text: 'Type text here',
+        text: t('element.newText'),
       };
       board.elements.push(newText);
       selectedIds = [newText.id];
@@ -797,7 +815,7 @@ export async function mount(container, ctx, args) {
         y,
         width: 0,
         height: 0,
-        title: `Slide ${board.elements.filter((e) => e.type === 'frame').length + 1}`,
+        title: t('tools.slide', { n: board.elements.filter((e) => e.type === 'frame').length + 1 }),
       };
     }
   });
@@ -820,6 +838,9 @@ export async function mount(container, ctx, args) {
     if (activeTool === 'select' && selectedIds.length > 0) {
       const dx = x - dragStartX;
       const dy = y - dragStartY;
+      if (!dx && !dy) return;
+      if (!hasMoved) saveHistory(); // one undo step for the entire move
+      hasMoved = true;
       dragStartX = x;
       dragStartY = y;
 
@@ -858,7 +879,7 @@ export async function mount(container, ctx, args) {
     }
   });
 
-  viewport.addEventListener('pointerup', () => {
+  const endPointer = () => {
     if (isPanning) {
       isPanning = false;
       viewport.classList.remove('tool-panning');
@@ -876,14 +897,20 @@ export async function mount(container, ctx, args) {
         drawingElement.height = Math.abs(drawingElement.height);
       }
 
+      // Without a length nothing is drawn: a click with the pen makes a dot.
+      const [first, second] = drawingElement.points ?? [];
+      if (first && !second) drawingElement.points?.push({ ...first, x: first.x + 0.01 });
+
       board.elements.push(drawingElement);
-      selectedIds = [drawingElement.id];
+      selectedIds = []; // the next colour and the next key are for the next shape, not for this one
       drawingElement = null;
       render();
     }
 
     isPointerDown = false;
-  });
+  };
+  viewport.addEventListener('pointerup', endPointer);
+  viewport.addEventListener('pointercancel', endPointer);
 
   // Wheel zoom
   viewport.addEventListener(
@@ -919,6 +946,7 @@ export async function mount(container, ctx, args) {
 
   // Double click to edit sticky or text inline
   viewport.addEventListener('dblclick', async (e) => {
+    if (zoomWidget.contains(/** @type {Node} */ (e.target))) return;
     const rect = viewport.getBoundingClientRect();
     const { x, y } = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
     const hit = [...board.elements].reverse().find((el) => hitTestElement(el, x, y));
@@ -931,11 +959,11 @@ export async function mount(container, ctx, args) {
       textarea.value = hit.text || '';
 
       const ok = await openModal({
-        title: 'Edit Text',
+        title: t('dialog.editText'),
         body: textarea,
         actions: [
-          { label: 'Cancel', value: false, variant: 'ghost' },
-          { label: 'Apply', value: true, variant: 'primary' },
+          { label: t('common.cancel'), value: false, variant: 'ghost' },
+          { label: t('common.apply'), value: true, variant: 'primary' },
         ],
         dismissValue: false,
       });
@@ -991,9 +1019,11 @@ export async function mount(container, ctx, args) {
     (/** @type {any} */ e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
-      if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (e.key === ' ') {
+        spaceDown = true;
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
         deleteSelected();
-      } else if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) redoAction();
         else undoAction();
@@ -1006,6 +1036,8 @@ export async function mount(container, ctx, args) {
       } else if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
         saveBoard();
+      } else if (e.ctrlKey || e.metaKey || e.altKey) {
+        return; // a shortcut of the browser or the desktop, not a tool
       } else if (e.key === 'v' || e.key === 'V') {
         setTool('select');
       } else if (e.key === 'p' || e.key === 'P') {
@@ -1033,6 +1065,9 @@ export async function mount(container, ctx, args) {
     { signal: ctx.signal },
   );
 
+  for (const type of ['keyup', 'blur'])
+    window.addEventListener(type, () => (spaceDown = false), { signal: ctx.signal });
+
   // ─── File Operations & Exports ──────────────────────────────────────────
   async function saveBoard(path = currentPath) {
     if (!path) {
@@ -1041,10 +1076,11 @@ export async function mount(container, ctx, args) {
     }
 
     if (fs) {
-      isDirty = false; // a change during the save sets it again
       try {
+        if (!(await file.mayWrite(path))) return;
+        isDirty = false; // a change during the save sets it again
         board.metadata.modified = Date.now();
-        await fs.writeFile(path, serializeBoard(board));
+        await file.write(path, serializeBoard(board));
       } catch (error) {
         ctx.log.warn('Could not save the file', error);
         updateStatus(true);
@@ -1057,7 +1093,7 @@ export async function mount(container, ctx, args) {
   }
 
   async function saveAsBoard() {
-    const defaultName = `${board.title.toLowerCase().replace(/[^a-z0-9]/gi, '_') || 'whiteboard'}.nboard`;
+    const defaultName = `${board.title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '_') || 'whiteboard'}.nboard`;
     const path = await ctx.dialog.saveFile({
       title: t('file.saveAs', 'Save As...'),
       suggestedName: currentPath?.split('/').pop() ?? defaultName,
@@ -1158,31 +1194,24 @@ export async function mount(container, ctx, args) {
 
   async function promptOpenBoard() {
     if (!(await mayDiscard())) return;
-    const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/board.nboard`, class: 'nx-input' });
-    const ok = await openModal({
-      title: t('file.open', 'Open Whiteboard'),
-      body: h('div', {}, h('label', {}, 'Enter file path in VFS:', input)),
-      actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Open', value: true, variant: 'primary' },
-      ],
-      dismissValue: false,
-    });
+    const path = await ctx.dialog.openFile({ title: t('file.open'), accept: ['.nboard'] });
+    if (typeof path === 'string') await openPath(path);
+  }
 
-    if (ok && input.value.trim() && fs) {
-      const path = input.value.trim();
-      try {
-        board = await readBoard(path);
-      } catch (e) {
-        return openFailed(path, e);
-      }
-      currentPath = path;
-      titleInput.value = board.title;
-      selectedIds = [];
-      undoStack.length = redoStack.length = 0; // they belong to the document before
-      updateStatus(false);
-      render();
+  /** @param {string} path */
+  async function openPath(path) {
+    try {
+      board = await readBoard(path);
+    } catch (e) {
+      openFailed(path, e);
+      return false;
     }
+    currentPath = path;
+    titleInput.value = board.title;
+    selectedIds = [];
+    undoStack.length = redoStack.length = 0; // they belong to the document before
+    updateStatus(false);
+    render();
   }
 
   async function showTemplatesDialog() {
@@ -1195,7 +1224,7 @@ export async function mount(container, ctx, args) {
       title: t('templates.choose', 'Choose a Board Template'),
       body: list,
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
         {
           label: t('templates.use', 'Use Template'),
           value: true,
@@ -1232,8 +1261,8 @@ export async function mount(container, ctx, args) {
         h(
           'div',
           {},
-          h('strong', {}, tmpl.name.en),
-          h('div', { style: 'font-size: 12px; color: var(--text-3);' }, tmpl.description.en),
+          h('strong', {}, tmpl.name[ctx.i18n.locale]),
+          h('div', { style: 'font-size: 12px; color: var(--text-3);' }, tmpl.description[ctx.i18n.locale]),
         ),
       );
       list.appendChild(row);
@@ -1294,6 +1323,7 @@ export async function mount(container, ctx, args) {
       board: serializeBoard(board),
       path: currentPath,
       dirty: isDirty,
+      fileMark: file.mark(),
     }),
   };
 }

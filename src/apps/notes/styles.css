@@ -476,3 +476,37 @@
     }
   }
 }
+
+/* Print: only the note, from the copy that index.js puts in <body> while the browser prints */
+.nx-notes-print {
+  display: none;
+}
+
+@media print {
+  :is(html, body):has(> .nx-notes-print, > body > .nx-notes-print) {
+    height: auto;
+    overflow: visible;
+    background: none;
+  }
+
+  body:has(> .nx-notes-print) > :not(.nx-notes-print) {
+    display: none !important;
+  }
+
+  .nx-notes-print {
+    display: block;
+    color-scheme: light;
+
+    --text-1: CanvasText;
+    --text-2: color-mix(in srgb, CanvasText 80%, Canvas);
+    --text-3: color-mix(in srgb, CanvasText 67%, Canvas);
+    --accent: CanvasText;
+    --surface-1: Canvas;
+    --surface-2: color-mix(in srgb, CanvasText 5%, Canvas);
+    --border: color-mix(in srgb, CanvasText 27%, Canvas);
+
+    & pre {
+      white-space: pre-wrap;
+    }
+  }
+}

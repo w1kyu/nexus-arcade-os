@@ -1,6 +1,6 @@
 // @ts-check
 // Journal desktop widget: today's mood and quick journal entry status.
-import { formatLocalDate } from '../../ui/dates.js';
+import { formatLocalDate, onNewDay } from '../../ui/dates.js';
 import { button, h, released, replace } from '../../ui/dom.js';
 import { entryOfDay, MOOD_META, recordMood } from './model.js';
 
@@ -40,7 +40,7 @@ export async function mount(root, ctx) {
           style: {
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px',
+            gap: '6px',
             height: '100%',
             padding: '8px',
             boxSizing: 'border-box',
@@ -59,7 +59,7 @@ export async function mount(root, ctx) {
         ),
         h(
           'div',
-          { style: { fontSize: '12px', color: 'var(--nx-text-muted, #7d8590)' } },
+          { style: { fontSize: '12px', color: 'var(--text-3)' } },
           todayEntry ? todayEntry.title || todayEntry.date : ctx.i18n.t('newEntry'),
         ),
         h('div', { style: { display: 'flex', gap: '4px', justifyContent: 'center' } }, ...moodButtons),
@@ -74,5 +74,6 @@ export async function mount(root, ctx) {
   }
 
   entriesCol.onChange(() => void render());
+  onNewDay(ctx, () => void render());
   await render();
 }

@@ -1,6 +1,8 @@
 // @ts-check
 // Clipboard: the async Clipboard API with fallbacks, plus a history of what was copied inside
 // Nexus (for the Clipboard app). Copies marked `sensitive` (passwords) never enter history.
+import { isInside } from '../vfs/path.js';
+import { TRASH } from '../vfs/vfs.js';
 
 const HISTORY_LIMIT = 50;
 const MAX_TEXT_IN_HISTORY = 100_000;
@@ -17,7 +19,7 @@ const MAX_TEXT_IN_HISTORY = 100_000;
 
 /**
  * @param {object} options
- * @param {{ get(key: string): Promise<unknown>, set(key: string, value: unknown): Promise<void> }} options.store
+ * @param {Pick<import('../../kernel/types').KeyValueStore, 'get' | 'update'>} options.store
  * @param {import('../../kernel/bus.js').EventBus} options.bus
  * @param {Pick<Clipboard, 'writeText' | 'readText' | 'write'> | undefined} [options.api]
  * @param {Document} [options.document]  for the execCommand fallback
@@ -42,6 +44,12 @@ export function createClipboard({
     history = Array.isArray(saved) ? saved : [];
   }
 
+  /** Changes the history as it is stored now: another tab may have copied something. @param {(list: ClipEntry[]) => ClipEntry[]} edit */
+  async function change(edit) {
+    history = edit(history);
+    history = await store.update('history', (saved) => edit(Array.isArray(saved) ? saved : []));
+  }
+
   // Another tab changed the stored history. Take it over: the next copy here would write the old one back.
   bus.on('clipboard:changed', async (change) => {
     if (!change?.remote || change.reloaded) return;
@@ -49,16 +57,25 @@ export function createClipboard({
     bus.emit('clipboard:changed', { ...change, reloaded: true });
   });
 
+  // Copied and cut files follow a rename or a move, also of a folder above them, but not into the trash.
+  bus.on('vfs:changed', ({ type, path, oldPath }) => {
+    if (type !== 'moved' || isInside(TRASH, path) || !files.paths.some((p) => isInside(oldPath, p))) return;
+    files.paths = files.paths.map((p) => (isInside(oldPath, p) ? path + p.slice(oldPath.length) : p));
+    bus.emit('clipboard:files-changed', { count: files.paths.length, cut: files.cut });
+  });
+
   /** @param {ClipEntry} entry */
   async function remember(entry) {
-    history = [entry, ...history.filter((h) => !(h.kind === 'text' && h.text === entry.text))].slice(0, HISTORY_LIMIT);
-    await store.set('history', history);
+    await change((list) =>
+      [entry, ...list.filter((h) => !(h.kind === 'text' && h.text === entry.text))].slice(0, HISTORY_LIMIT),
+    );
     bus.emit('clipboard:changed', { id: entry.id });
   }
 
   /** Legacy copy for browsers/contexts without the async API (e.g. some file:// cases). @param {string} text */
   function legacyCopy(text) {
     if (!document?.body) return false;
+    const focused = /** @type {HTMLElement | null} */ (document.activeElement);
     const area = document.createElement('textarea');
     area.value = text;
     area.setAttribute('readonly', '');
@@ -73,6 +90,7 @@ export function createClipboard({
       ok = false;
     }
     area.remove();
+    focused?.focus?.({ preventScroll: true }); // the next keys belong to the app, not to nothing
     return ok;
   }
 
@@ -122,8 +140,7 @@ export function createClipboard({
 
     /** @param {string} id */
     async remove(id) {
-      history = history.filter((h) => h.id !== id);
-      await store.set('history', history);
+      await change((list) => list.filter((h) => h.id !== id));
       bus.emit('clipboard:changed', {});
     },
 
@@ -137,8 +154,7 @@ export function createClipboard({
     },
 
     async clearHistory() {
-      history = [];
-      await store.set('history', history);
+      await change(() => []);
       bus.emit('clipboard:changed', {});
     },
   };

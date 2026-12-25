@@ -32,6 +32,36 @@
     "edges": "Edges",
     "status": "Algorithm Status",
     "result": "Result",
-    "startNode": "Start Node:"
+    "startNode": "Start Node:",
+    "distances": "Distances"
+  },
+  "prompts": {
+    "exchange": "Choose action: \"dot\" (export DOT), \"matrix\" (export Matrix), \"import\" (import DOT):",
+    "pasteDot": "Paste Graphviz DOT string:",
+    "editWeight": "Edit edge weight:",
+    "weight": "Edge weight:"
+  },
+  "result": {
+    "cycle": "Cycle detected!",
+    "noCycle": "No cycle.",
+    "bipartite": "Graph is bipartite.",
+    "notBipartite": "Graph is NOT bipartite.",
+    "topological": "Topological: {order}",
+    "maxFlow": "Max Flow: {flow}",
+    "negativeCycle": "Negative cycle found! There are no shortest paths through it.",
+    "negativeWeight": "Stopped: Dijkstra needs weights of 0 or more. Use Bellman-Ford.",
+    "needsDirected": "A topological order needs a directed graph."
+  },
+  "cli": {
+    "running": "Running {name} on complete graph K5...",
+    "steps": {
+      "one": "Completed in {count} step.",
+      "other": "Completed in {count} steps."
+    }
+  },
+  "status": {
+    "idle": "Idle",
+    "running": "Running",
+    "finished": "Finished"
   }
 }

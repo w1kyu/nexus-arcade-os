@@ -22,7 +22,25 @@
     "exponent": "Biased Exponent (e)",
     "mantissa": "Mantissa / Fraction (m)",
     "floatProblem": "Why is 0.1 + 0.2 ≠ 0.3?",
-    "baseConv": "Step-by-Step Base Conversion"
+    "baseConv": "Step-by-Step Base Conversion",
+    "range": "Range",
+    "overflow": "Overflow",
+    "sum": "Sum",
+    "valueType": "Value type",
+    "formula": "Formula",
+    "fraction": "fraction",
+    "signShort": "Sign",
+    "expected": "Expected",
+    "difference": "Difference",
+    "floatExplanation": "In binary floating point (base 2), 0.1 (1/10) and 0.2 (1/5) are repeating fractions, like 1/3 in decimal. Rounding them to 53 mantissa bits makes them slightly inexact, so the sum is 0.30000000000000004.",
+    "signMagNote": "Sign bit + Magnitude bits",
+    "onesCompNote": "Inverted bits if negative",
+    "half": "Half (16-bit)",
+    "single": "Single (32-bit)",
+    "double": "Double (64-bit)",
+    "divisionSteps": "Division steps for integer part ({value}):",
+    "nBits": "{n} bits",
+    "remainder": "remainder"
   },
   "cpu": {
     "preset": "Example Program:",
@@ -34,7 +52,11 @@
     "registers": "Registers",
     "memory": "RAM (256 Bytes)",
     "output": "Console Output",
-    "stage": "Cycle Stage"
+    "stage": "Cycle Stage",
+    "cycles": "Cycles",
+    "empty": "empty",
+    "badLine": "Line {line} is not a valid instruction or does not fit into the memory: {text}",
+    "code": "Assembly Code (Nexus-8)"
   },
   "controls": {
     "save": "Save State",
@@ -42,5 +64,11 @@
     "exportPng": "Export PNG",
     "exportSvg": "Export SVG",
     "invalid": "This file is not a saved CPU program."
+  },
+  "cli": {
+    "integer": "{value} as an 8-bit integer:",
+    "ieee": "{value} in IEEE 754 single precision (32-bit):",
+    "running": "Running Nexus-8 program: {name}…",
+    "finished": "CPU Finished. Cycles: {cycles}. Output: [{output}]"
   }
 }

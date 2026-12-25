@@ -3,6 +3,10 @@
     "title": "Nexus Whiteboard",
     "untitled": "Unbenanntes Whiteboard"
   },
+  "element": {
+    "newNote": "Neue Notiz",
+    "newText": "Text hier eingeben"
+  },
   "file": {
     "menu": "Datei",
     "new": "Neues Whiteboard",
@@ -26,7 +30,8 @@
     "arrow": "Pfeilverbindung (A)",
     "text": "Text (T)",
     "sticky": "Haftnotiz (S)",
-    "frame": "Rahmen / Folie (F)"
+    "frame": "Rahmen / Folie (F)",
+    "slide": "Folie {n}"
   },
   "actions": {
     "undo": "Rückgängig",
@@ -48,7 +53,9 @@
     "strokeWidth": "Strichstärke",
     "opacity": "Deckkraft",
     "color": "Farbe",
-    "fontSize": "Schriftgröße"
+    "fontSize": "Schriftgröße",
+    "colorLabel": "Farbe:",
+    "sticky": "Haftnotiz:"
   },
   "templates": {
     "title": "Vorlagen",
@@ -60,7 +67,17 @@
   },
   "dialog": {
     "confirmUnsaved": "Es gibt ungespeicherte Änderungen. Trotzdem fortfahren?",
+    "confirmChanged": "„{name}“ wurde in einem anderen Fenster geändert. Diese Version ersetzen?",
     "openFailed": "„{name}“ kann nicht geöffnet werden. Die Datei ist beschädigt oder hat ein anderes Format. Sie wurde nicht geändert.",
-    "saveFailed": "„{name}“ konnte nicht gespeichert werden."
+    "saveFailed": "„{name}“ konnte nicht gespeichert werden.",
+    "editText": "Text bearbeiten",
+    "path": "Pfad der Datei:"
+  },
+  "common": {
+    "unsaved": "Nicht gespeicherte Änderungen",
+    "saved": "Alle Änderungen gespeichert",
+    "cancel": "Abbrechen",
+    "apply": "Übernehmen",
+    "open": "Öffnen"
   }
 }

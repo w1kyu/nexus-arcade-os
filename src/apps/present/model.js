@@ -6,7 +6,7 @@
 export const PRESENT_THEMES = {
   dark: {
     id: 'dark',
-    name: 'Nexus Dark',
+    name: { en: 'Nexus Dark', de: 'Nexus Dunkel' },
     bg: '#0f172a',
     text: '#f8fafc',
     accent: '#6366f1',
@@ -14,7 +14,7 @@ export const PRESENT_THEMES = {
   },
   light: {
     id: 'light',
-    name: 'Clean Light',
+    name: { en: 'Clean Light', de: 'Klares Hell' },
     bg: '#ffffff',
     text: '#0f172a',
     accent: '#2563eb',
@@ -22,7 +22,7 @@ export const PRESENT_THEMES = {
   },
   retro: {
     id: 'retro',
-    name: 'Terminal Retro',
+    name: { en: 'Terminal Retro', de: 'Retro-Terminal' },
     bg: '#0d1117',
     text: '#00ff66',
     accent: '#00cc55',
@@ -30,7 +30,7 @@ export const PRESENT_THEMES = {
   },
   cyberpunk: {
     id: 'cyberpunk',
-    name: 'Cyberpunk Neon',
+    name: { en: 'Cyberpunk Neon', de: 'Cyberpunk Neon' },
     bg: '#090014',
     text: '#fdf4ff',
     accent: '#ec4899',
@@ -38,7 +38,7 @@ export const PRESENT_THEMES = {
   },
   paper: {
     id: 'paper',
-    name: 'Warm Paper',
+    name: { en: 'Warm Paper', de: 'Warmes Papier' },
     bg: '#fbf7ee',
     text: '#292524',
     accent: '#c2410c',
@@ -49,7 +49,7 @@ export const PRESENT_THEMES = {
 export const PRESENT_TEMPLATES = {
   pitch: {
     id: 'pitch',
-    title: 'Project Pitch Deck',
+    title: { en: 'Project Pitch Deck', de: 'Projekt-Pitch' },
     markdown: `# Nexus Arcade
 ### The Next-Generation Web Operating System
 *Presented by the Core Team*
@@ -105,7 +105,7 @@ export const PRESENT_TEMPLATES = {
   },
   lecture: {
     id: 'lecture',
-    title: 'Computer Science Lecture',
+    title: { en: 'Computer Science Lecture', de: 'Informatik-Vorlesung' },
     markdown: `# CS 101: Data Structures
 ## Lecture 4: Trees & Graphs
 *Department of Computer Science*
@@ -194,9 +194,13 @@ export function createPresentDoc(title = 'Untitled Presentation', template = 'pi
   };
 }
 
+const CODE_BLOCK = /^ {0,3}(`{3,}|~{3,})[^\n]*\n(?:[\s\S]*?\n)?? {0,3}\1[`~]*[ \t]*$/gm;
+// A slide that starts with `Note:` is no front matter.
+const FRONT_MATTER = /^---\n(?!notes?:)[\w-]+:(?:[\s\S]*?\n)?---[ \t]*(?:\n|$)/i;
+
 /**
  * Parse markdown into an array of slide objects.
- * Splits on `^---$` or `\n---\n`.
+ * Splits on `^---$` or `\n---\n`. A code block is content: `---`, `Note:` and `#` mean nothing in it.
  * @param {string} source
  * @returns {ParsedSlide[]}
  */
@@ -213,8 +217,16 @@ export function parseSlides(source) {
     ];
   }
 
+  /** @type {string[]} */
+  const blocks = [];
+  const text = source
+    .replace(/\r\n?/g, '\n')
+    .replace(FRONT_MATTER, '')
+    .replace(CODE_BLOCK, (block) => `\0${blocks.push(block) - 1}\0`);
+  const withBlocks = (/** @type {string} */ s) => s.replace(/\0(\d+)\0/g, (_, i) => blocks[i] ?? '');
+
   // Split on `---` horizontal rules alone on a line
-  const rawSlides = source.split(/(?:^|\n)---\s*(?:\n|$)/);
+  const rawSlides = text.split(/(?:^|\n)---\s*(?:\n|$)/);
 
   return rawSlides.map((raw, idx) => {
     let clean = raw.trim();
@@ -244,9 +256,9 @@ export function parseSlides(source) {
     return {
       index: idx,
       title,
-      content: clean,
-      notes: notes.trim(),
-      raw,
+      content: withBlocks(clean),
+      notes: withBlocks(notes.trim()),
+      raw: withBlocks(raw),
     };
   });
 }
@@ -414,6 +426,9 @@ export function generateStandaloneHtml(doc, renderedSlidesHtml) {
       opacity: 0.85;
       margin-bottom: 16px;
     }
+    .slide-content table { font-size: 1.3rem; border-collapse: collapse; margin-bottom: 16px; }
+    .slide-content th, .slide-content td { border: 1px solid; padding: 6px 12px; }
+    .slide-content img { max-width: 100%; max-height: 480px; }
     .slide-footer {
       display: flex;
       justify-content: space-between;

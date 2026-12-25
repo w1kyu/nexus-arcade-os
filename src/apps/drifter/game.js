@@ -40,7 +40,7 @@ export class DrifterGame {
       letterbox: true,
     });
     this.audio = new GameAudio({ output: ctx?.sound?.output?.('games') ?? null });
-    this.input = new InputManager(container, { renderer: this.renderer });
+    this.input = new InputManager(container, { renderer: this.renderer, enableTouchControls: false });
     this.particles = new ParticleSystem(400);
     this.scores = new GameScoreService('nexus.drifter', ctx);
     this.rng = new SeededRng();
@@ -83,11 +83,12 @@ export class DrifterGame {
   }
 
   _setupInput() {
-    this.input.bindAction('thrust', ['ArrowUp', 'KeyW']);
-    this.input.bindAction('rotateLeft', ['ArrowLeft', 'KeyA']);
-    this.input.bindAction('rotateRight', ['ArrowRight', 'KeyD']);
-    this.input.bindAction('fire', ['Space', 'KeyJ']);
-    this.input.bindAction('hyperspace', ['ShiftLeft', 'ShiftRight', 'KeyH', 'ArrowDown', 'KeyS']);
+    // The names decide the gamepad buttons (engine/input.js)
+    this.input.bindAction('up', ['ArrowUp', 'KeyW']); // thrust
+    this.input.bindAction('left', ['ArrowLeft', 'KeyA']);
+    this.input.bindAction('right', ['ArrowRight', 'KeyD']);
+    this.input.bindAction('action', ['Space', 'KeyJ']); // fire
+    this.input.bindAction('action2', ['ShiftLeft', 'ShiftRight', 'KeyH', 'ArrowDown', 'KeyS']); // hyperspace
     this.input.bindAction('pause', ['Escape', 'KeyP']);
   }
 
@@ -131,13 +132,13 @@ export class DrifterGame {
 
     // Ship controls
     if (this.ship) {
-      if (this.input.isActionDown('rotateLeft')) {
+      if (this.input.isActionDown('left')) {
         this.ship.rotate(-1, dt);
       }
-      if (this.input.isActionDown('rotateRight')) {
+      if (this.input.isActionDown('right')) {
         this.ship.rotate(1, dt);
       }
-      if (this.input.isActionDown('thrust')) {
+      if (this.input.isActionDown('up')) {
         this.ship.thrust(dt);
         // Exhaust particles
         const backAngle = this.ship.angle + Math.PI;
@@ -153,11 +154,11 @@ export class DrifterGame {
         });
       }
 
-      if (this.input.isActionJustPressed('fire')) {
+      if (this.input.isActionJustPressed('action')) {
         this._firePlayerLaser();
       }
 
-      if (this.input.isActionJustPressed('hyperspace')) {
+      if (this.input.isActionJustPressed('action2')) {
         this._hyperspaceJump();
       }
 

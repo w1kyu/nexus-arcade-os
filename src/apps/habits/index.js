@@ -4,6 +4,7 @@
 import { formatLocalDate, onNewDay } from '../../ui/dates.js';
 import { button, h, icon, released, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
+import { createRecordForms } from '../../ui/record-form.js';
 import { computeHabitStreaks, generateHabitHeatmap } from './model.js';
 import './styles.css';
 
@@ -28,12 +29,16 @@ export const terminal = {
     const sub = io.args[0] ?? 'list';
 
     if (sub === 'list') {
-      io.out(`--- Habits (${habits.length}) ---\n`);
+      io.out(`${ctx.i18n.t('cli.title', { count: habits.length })}\n`);
       for (const h of habits) {
         const { currentStreak, completionRate } = computeHabitStreaks(h, logs);
         const todayLog = logs.find((l) => l.habitId === h.id && l.date === today);
-        const status = todayLog?.completed ? '[DONE]' : todayLog?.isRestDay ? '[REST]' : '[TODO]';
-        io.out(`• ${status} ${h.name} — Streak: ${currentStreak}d (${completionRate}%)\n`);
+        const status = todayLog?.completed
+          ? ctx.i18n.t('cli.done')
+          : todayLog?.isRestDay
+            ? ctx.i18n.t('cli.rest')
+            : ctx.i18n.t('cli.todo');
+        io.out(`${ctx.i18n.t('cli.line', { status, name: h.name, streak: currentStreak, rate: completionRate })}\n`);
       }
       return 0;
     }
@@ -44,9 +49,12 @@ export const terminal = {
         io.err('Usage: habit done <name>\n');
         return 1;
       }
-      const target = habits.find((h) => h.name.toLowerCase().includes(query.toLowerCase()));
+      const wanted = query.toLowerCase();
+      const target =
+        habits.find((h) => h.name.toLowerCase() === wanted) ??
+        habits.find((h) => h.name.toLowerCase().includes(wanted));
       if (!target) {
-        io.err(`No habit found matching "${query}"\n`);
+        io.err(`${ctx.i18n.t('cli.notFound', { query })}\n`);
         return 1;
       }
       const logId = `${target.id}:${today}`;
@@ -59,7 +67,7 @@ export const terminal = {
         isRestDay: false,
       });
       const { currentStreak } = computeHabitStreaks(target, await logsCol.all());
-      io.out(`Checked in "${target.name}"! Current streak: ${currentStreak} day(s) 🔥\n`);
+      io.out(`${ctx.i18n.t('cli.checked', { name: target.name, count: currentStreak })}\n`);
       return 0;
     }
 
@@ -89,6 +97,8 @@ export async function mount(root, ctx, args = {}) {
     ctx.storage.collection('habits')
   );
   const logsCol = /** @type {import('../../kernel/types').Collection<HabitLog>} */ (ctx.storage.collection('logs'));
+
+  const forms = createRecordForms(ctx, { habit: { col: habitsCol, open: showHabitModal } });
 
   const container = h('div', { class: 'nx-habits' });
   replace(root, container);
@@ -302,8 +312,9 @@ export async function mount(root, ctx, args = {}) {
   /**
    * Modal for creating or editing a habit.
    * @param {HabitItem} [existing]
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  function showHabitModal(existing) {
+  function showHabitModal(existing, draft) {
     const isEdit = Boolean(existing);
     let nameVal = existing?.name ?? '';
     let descVal = existing?.description ?? '';
@@ -312,7 +323,6 @@ export async function mount(root, ctx, args = {}) {
     let targetTypeVal = existing?.targetType ?? 'boolean';
     let targetNumVal = existing?.targetValue ?? 1;
     let unitVal = existing?.unit ?? '';
-    let iconVal = existing?.icon ?? 'flame';
     let reminderVal = existing?.reminderTime ?? '';
 
     const nameInput = h('input', {
@@ -425,7 +435,7 @@ export async function mount(root, ctx, args = {}) {
 
     const form = h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '12px', minWidth: '320px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
       h(
         'label',
         { style: { display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' } },
@@ -471,6 +481,18 @@ export async function mount(root, ctx, args = {}) {
       ),
     );
 
+    const read = () => ({
+      name: nameVal.trim(),
+      description: descVal.trim() || undefined,
+      freq: freqVal,
+      targetPerWeek: freqVal === 'n_per_week' ? perWeekVal : existing?.targetPerWeek,
+      targetType: targetTypeVal,
+      targetValue: targetNumVal,
+      unit: unitVal.trim() || undefined,
+      reminderTime: reminderVal || undefined,
+      updatedAt: Date.now(),
+    });
+    const edit = forms.track('habit', { form, record: existing, read, draft });
     void openModal({
       title: isEdit ? ctx.i18n.t('editHabit') : ctx.i18n.t('newHabit'),
       body: form,
@@ -482,29 +504,15 @@ export async function mount(root, ctx, args = {}) {
           variant: 'primary',
           accept: async () => {
             if (!nameVal.trim()) return false;
-            const habitId = existing?.id ?? crypto.randomUUID();
-            const habitItem = {
-              ...existing,
-              id: habitId,
-              name: nameVal.trim(),
-              description: descVal.trim() || undefined,
-              color: existing?.color ?? 'flame',
-              icon: iconVal,
-              freq: freqVal,
-              targetPerWeek: freqVal === 'n_per_week' ? perWeekVal : existing?.targetPerWeek,
-              targetType: targetTypeVal,
-              targetValue: targetNumVal,
-              unit: unitVal.trim() || undefined,
-              reminderTime: reminderVal || undefined,
-              createdAt: existing?.createdAt ?? Date.now(),
-              updatedAt: Date.now(),
-            };
-            await habitsCol.put(await withReminder(habitItem));
+            const saved = await edit.save({ color: 'flame', icon: 'flame', createdAt: Date.now() });
+            if (!saved) return false; // no reminder for a habit that is gone
+            const { schedulerJobId } = await withReminder(saved);
+            await habitsCol.update(saved.id, { schedulerJobId });
             return true;
           },
         },
       ],
-    });
+    }).then(edit.done);
   }
 
   habitsCol.onChange(() => void render());
@@ -512,7 +520,10 @@ export async function mount(root, ctx, args = {}) {
   onNewDay(ctx, () => void render());
   // Earlier versions stored the time of a reminder but never set it.
   for (const habit of await habitsCol.all()) {
-    if (habit.reminderTime && !habit.schedulerJobId) await habitsCol.put(await withReminder(habit));
+    if (!habit.reminderTime || habit.schedulerJobId) continue;
+    const { schedulerJobId } = await withReminder(habit);
+    // Not saved, for example deleted in another window meanwhile: no reminder.
+    await habitsCol.update(habit.id, { schedulerJobId }).catch(() => ctx.scheduler.cancel(String(schedulerJobId)));
   }
   await render();
 
@@ -520,7 +531,9 @@ export async function mount(root, ctx, args = {}) {
   function onIntent({ data }) {
     if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'new') showHabitModal();
   }
-  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
+  // Not again after a reload.
+  if (args.intent && args.restoredState === undefined) onIntent(args.intent);
+  else void forms.restore();
 
-  return { onIntent, saveState: () => ({}) };
+  return { onIntent, saveState: () => ({}), unmount: forms.close };
 }

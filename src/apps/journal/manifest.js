@@ -54,7 +54,7 @@ export default {
       id: 'journal-widget',
       title: { en: 'Daily Journal & Mood', de: 'Tagebuch & Stimmung' },
       icon: 'book',
-      size: [2, 2],
+      size: [3, 2],
       minSize: [2, 1],
       load: () => import('./widget.js'),
     },

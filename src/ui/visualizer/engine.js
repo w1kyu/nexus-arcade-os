@@ -57,6 +57,8 @@ export class VisualizerEngine {
     this.counters = { comparisons: 0, swaps: 0, visited: 0, operations: 0 };
     this.initialCounters = { ...this.counters };
     this.initialState = null;
+    /** What the paused generator works on, kept while an older step shows. @type {any} */
+    this.liveState = undefined;
 
     /** @type {Array<() => void>} */
     this.listeners = [];
@@ -116,7 +118,9 @@ export class VisualizerEngine {
       const step = this.history[this.currentIndex];
       this.counters = { ...this.countersHistory[this.currentIndex] };
       if (this.opts.restoreSnapshot && this.statesHistory[this.currentIndex] !== undefined) {
-        this.opts.restoreSnapshot(structuredClone(this.statesHistory[this.currentIndex]));
+        // The generator goes on with its own objects, so the newest step needs them back, not a copy.
+        const newest = this.currentIndex === this.history.length - 1;
+        this.opts.restoreSnapshot(newest ? this.liveState : structuredClone(this.statesHistory[this.currentIndex]));
       }
       this.opts.onStep?.(step, this.counters);
       this._notify();
@@ -170,6 +174,7 @@ export class VisualizerEngine {
   stepBackward() {
     this.pause();
     if (this.currentIndex > 0) {
+      if (this.currentIndex === this.history.length - 1) this.liveState = this.opts.getSnapshot?.();
       this.currentIndex--;
       const step = this.history[this.currentIndex];
       this.counters = { ...this.countersHistory[this.currentIndex] };
@@ -207,11 +212,16 @@ export class VisualizerEngine {
     this._notify();
   }
 
+  /** True when the last step of a finished run shows; false again after a step back. */
+  get atEnd() {
+    return this.isDone && this.currentIndex >= this.history.length - 1;
+  }
+
   /**
    * Starts playback.
    */
   play() {
-    if (this.isPlaying || this.isDone) return;
+    if (this.isPlaying || this.atEnd) return;
     this.isPlaying = true;
     this._notify();
 
@@ -246,7 +256,7 @@ export class VisualizerEngine {
     if (this.isPlaying) {
       this.pause();
     } else {
-      if (this.isDone) {
+      if (this.atEnd) {
         this.reset();
       }
       this.play();
@@ -375,7 +385,7 @@ export function renderVisualizerControls(engine, opts = {}) {
     }
 
     stepBackBtn.disabled = engine.currentIndex < 0 || engine.isPlaying;
-    stepForwardBtn.disabled = engine.isDone || engine.isPlaying;
+    stepForwardBtn.disabled = engine.atEnd || engine.isPlaying;
 
     stepBadge.innerHTML = `${s().step}: <strong>${Math.max(0, engine.currentIndex + 1)}</strong>`;
     compBadge.innerHTML = `${s().comparisons}: <strong>${engine.counters.comparisons || 0}</strong>`;
@@ -441,8 +451,10 @@ export function renderPseudocodePanel(codeByLocale, getCurrentLine, opts = {}) {
         h('span', { class: 'nx-cs-pseudo-line-code' }, lineText),
       );
       linesContainer.append(lineEl);
+      // Scrolls this box only: scrollIntoView() would also scroll the app on a phone, away from its drawing.
       if (isCurrent) {
-        lineEl.scrollIntoView?.({ block: 'nearest' });
+        const below = lineEl.getBoundingClientRect().bottom - linesContainer.getBoundingClientRect().bottom;
+        linesContainer.scrollTop += Math.max(0, below);
       }
     });
   }
@@ -470,7 +482,7 @@ export function renderPseudocodePanel(codeByLocale, getCurrentLine, opts = {}) {
 async function saveExport(data, filename, type, fs) {
   if (fs) {
     try {
-      const path = `${fs.home}/Pictures/${filename}`;
+      const path = await fs.uniquePath(`${fs.home}/Pictures/${filename}`);
       await fs.writeFile(path, data, { createParents: true });
       return path;
     } catch {
@@ -498,6 +510,36 @@ function svgSource(svgEl) {
   if (!clone.getAttribute('width') && rect.width) clone.setAttribute('width', String(Math.ceil(rect.width)));
   if (!clone.getAttribute('height') && rect.height) clone.setAttribute('height', String(Math.ceil(rect.height)));
   return new XMLSerializer().serializeToString(clone);
+}
+
+/**
+ * Puts a drawing in the middle of its SVG, made smaller when it does not fit (never larger).
+ * @param {SVGSVGElement} svg
+ * @param {Array<{ x: number, y: number }>} places what must be in view
+ * @param {number} [margin] room around the outer places
+ */
+export function fitDrawing(svg, places, margin = 48) {
+  const { clientWidth, clientHeight } = svg;
+  if (!clientWidth || !clientHeight) return;
+  if (places.length === 0) {
+    svg.removeAttribute('viewBox');
+    return;
+  }
+  const xs = places.map((p) => p.x);
+  const ys = places.map((p) => p.y);
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const scale = Math.max(1, (right - left + 2 * margin) / clientWidth, (bottom - top + 2 * margin) / clientHeight);
+  const [width, height] = [clientWidth * scale, clientHeight * scale];
+  svg.setAttribute('viewBox', `${(left + right - width) / 2} ${(top + bottom - height) / 2} ${width} ${height}`);
+}
+
+/**
+ * The place of the pointer in the drawing's own coordinates.
+ * @param {SVGSVGElement} svg
+ * @param {MouseEvent} event
+ */
+export function pointerPlace(svg, event) {
+  return new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM()?.inverse());
 }
 
 /** Computed properties copied inline for an HTML export: enough for layout, color and text. */

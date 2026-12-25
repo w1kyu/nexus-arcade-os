@@ -9,6 +9,7 @@
   color: var(--text-1);
   user-select: none;
   overflow: auto;
+  container-type: inline-size;
   position: relative;
   align-items: center;
 }
@@ -42,21 +43,16 @@
 }
 
 .nx-sudoku-board {
+  --cell: min(52px, (100cqi - 24px) / 9);
+  flex: none;
   display: grid;
-  grid-template-columns: repeat(9, 52px);
-  grid-template-rows: repeat(9, 52px);
+  grid-template-columns: repeat(9, var(--cell));
+  grid-template-rows: repeat(9, var(--cell));
   background: var(--surface-sunken);
   border: 3px solid var(--accent);
   border-radius: 6px;
   box-shadow: 0 4px 25px color-mix(in srgb, var(--accent) 15%, transparent);
   margin: 10px 0;
-}
-
-@media (max-width: 540px) {
-  .nx-sudoku-board {
-    grid-template-columns: repeat(9, 36px);
-    grid-template-rows: repeat(9, 36px);
-  }
 }
 
 .nx-sudoku-cell {

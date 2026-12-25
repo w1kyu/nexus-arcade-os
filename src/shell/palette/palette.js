@@ -5,7 +5,7 @@
 //   =  calculator    ?  help topics  #  files by tag
 // Commands with `pick` get a second step with options (and live preview).
 import { formatShortcut } from '../../services/commands/keys.js';
-import { focusedElement, h, icon, replace } from '../../ui/dom.js';
+import { focusedElement, h, icon, released, replace } from '../../ui/dom.js';
 import { closeMenus } from '../../ui/menu.js';
 import { trapFocus } from '../../ui/overlay.js';
 import { appIcon } from '../app-icon.js';
@@ -491,6 +491,7 @@ export function createPalette(shell) {
           .map((x) => /** @type {Item} */ (x));
       }
     }
+    await released(list); // an entry that is just clicked must get its click
     if (mySeq !== seq) return; // a newer keystroke is already being handled
     items = step ? next : groupItems(next);
     renderedFor = raw;

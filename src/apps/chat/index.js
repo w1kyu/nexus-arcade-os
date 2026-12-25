@@ -88,7 +88,7 @@ export async function mount(container, ctx, args) {
 
   // Root elements
   const root = h('div', { class: 'nx-chat', dataset: { testid: 'ai-chat' } });
-  const sidebar = h('aside', { class: 'nx-chat-sidebar', 'aria-label': 'Chat history' });
+  const sidebar = h('aside', { class: 'nx-chat-sidebar', 'aria-label': t('sidebar.label') });
   const main = h('main', { class: 'nx-chat-main' });
   // App frame (phase 14.5): chat history becomes a sheet in narrow windows and on phones.
   const frame = createAppFrame({
@@ -103,8 +103,8 @@ export async function mount(container, ctx, args) {
   async function init() {
     await loadConversations();
 
-    // Check if newChat was requested in args
-    if (args?.newChat || conversations.length === 0) {
+    // "New chat", but not again after a reload
+    if ((args?.newChat && args.restoredState === undefined) || conversations.length === 0) {
       await createNewConversation();
     } else {
       await selectConversation(conversations[0].id);
@@ -117,7 +117,7 @@ export async function mount(container, ctx, args) {
         availableModels = models.map((m) => ({ id: m.id, name: m.name || m.id }));
       } catch {
         // Fallback models if offline
-        availableModels = [{ id: 'default', name: 'Default Model' }];
+        availableModels = [{ id: 'default', name: t('toolbar.defaultModel') }];
       }
       await useKnownModel();
     }
@@ -277,7 +277,7 @@ export async function mount(container, ctx, args) {
           size: 12,
           onClick: async (e) => {
             e.stopPropagation();
-            const confirmed = await ctx.dialog.confirm(`Delete conversation "${conv.title}"?`, {
+            const confirmed = await ctx.dialog.confirm(t('sidebar.confirmDelete', { title: conv.title }), {
               title: t('actions.delete'),
               danger: true,
             });
@@ -416,7 +416,9 @@ export async function mount(container, ctx, args) {
           await convCollection.update(activeConv.id, { personaId: activeConv.personaId });
         },
       },
-      ...DEFAULT_PERSONAS.map((p) => h('option', { value: p.id, selected: activeConv?.personaId === p.id }, p.name)),
+      ...DEFAULT_PERSONAS.map((p) =>
+        h('option', { value: p.id, selected: activeConv?.personaId === p.id }, p.name[ctx.i18n.locale]),
+      ),
     );
     right.appendChild(personaSelect);
 
@@ -519,6 +521,15 @@ export async function mount(container, ctx, args) {
       systemPrompt: '',
     };
 
+    /** Saves one value: another window can have changed the others. @param {Partial<typeof params>} change */
+    const setParameter = async (change) => {
+      const conv = activeConv;
+      const stored = await convCollection.update(conv.id, ({ parameters }) => ({
+        parameters: { ...(parameters ?? params), ...change },
+      }));
+      conv.parameters = stored.parameters;
+    };
+
     const tempCol = h(
       'div',
       { class: 'nx-chat-param-col' },
@@ -530,8 +541,7 @@ export async function mount(container, ctx, args) {
         step: '0.05',
         value: String(params.temperature),
         oninput: async (e) => {
-          params.temperature = parseFloat(/** @type {HTMLInputElement} */ (e.target).value);
-          await convCollection.update(activeConv.id, { parameters: params });
+          await setParameter({ temperature: parseFloat(/** @type {HTMLInputElement} */ (e.target).value) });
           renderMain();
         },
       }),
@@ -548,8 +558,7 @@ export async function mount(container, ctx, args) {
         step: '0.05',
         value: String(params.topP),
         oninput: async (e) => {
-          params.topP = parseFloat(/** @type {HTMLInputElement} */ (e.target).value);
-          await convCollection.update(activeConv.id, { parameters: params });
+          await setParameter({ topP: parseFloat(/** @type {HTMLInputElement} */ (e.target).value) });
           renderMain();
         },
       }),
@@ -560,11 +569,10 @@ export async function mount(container, ctx, args) {
       { class: 'nx-chat-param-col', style: 'grid-column: span 2;' },
       h('label', {}, t('parameters.systemPrompt')),
       h('textarea', {
-        placeholder: 'Custom system instructions for this chat...',
+        placeholder: t('parameters.systemPlaceholder'),
         value: params.systemPrompt || '',
         onchange: async (e) => {
-          params.systemPrompt = /** @type {HTMLTextAreaElement} */ (e.target).value;
-          await convCollection.update(activeConv.id, { parameters: params });
+          await setParameter({ systemPrompt: /** @type {HTMLTextAreaElement} */ (e.target).value });
         },
       }),
     );
@@ -581,7 +589,7 @@ export async function mount(container, ctx, args) {
           'div',
           { class: 'nx-text-muted', style: 'margin: auto; text-align: center;' },
           icon('message-square', { size: 36, style: 'margin-bottom: 8px; opacity: 0.5;' }),
-          h('div', {}, 'Send a message to start conversation.'),
+          h('div', {}, t('messages.empty')),
         ),
       );
       return listEl;
@@ -611,7 +619,7 @@ export async function mount(container, ctx, args) {
       'div',
       { class: 'nx-chat-msg-header' },
       icon(isUser ? 'user' : 'bot', { size: 12 }),
-      h('span', {}, isUser ? 'You' : msg.model || 'Assistant'),
+      h('span', {}, isUser ? t('messages.you') : msg.model || t('messages.assistant')),
     );
     containerEl.appendChild(headerEl);
 
@@ -641,7 +649,7 @@ export async function mount(container, ctx, args) {
                 renderMain();
               },
             },
-            'Apply to Code',
+            t('messages.applyToCode'),
           );
           pre.style.position = 'relative';
           pre.appendChild(applyBtn);
@@ -857,42 +865,42 @@ export async function mount(container, ctx, args) {
       h(
         'button',
         {
-          onclick: () => sendQuickCodeAction('Explain this code in detail and walk through its logic:'),
+          onclick: () => sendQuickCodeAction(t('prompts.explain')),
         },
         t('actions.explainCode'),
       ),
       h(
         'button',
         {
-          onclick: () => sendQuickCodeAction('Find bugs, security vulnerabilities, or edge-case issues in this code:'),
+          onclick: () => sendQuickCodeAction(t('prompts.findBugs')),
         },
         t('actions.findBugs'),
       ),
       h(
         'button',
         {
-          onclick: () => sendQuickCodeAction('Add comprehensive documentation comments to this code:'),
+          onclick: () => sendQuickCodeAction(t('prompts.comments')),
         },
         t('actions.addComments'),
       ),
       h(
         'button',
         {
-          onclick: () => sendQuickCodeAction('Write unit tests for this code:'),
+          onclick: () => sendQuickCodeAction(t('prompts.tests')),
         },
         t('actions.writeTests'),
       ),
       h(
         'button',
         {
-          onclick: () => sendQuickCodeAction('Optimize this code for better performance and complexity:'),
+          onclick: () => sendQuickCodeAction(t('prompts.optimize')),
         },
         t('actions.optimize'),
       ),
       h(
         'button',
         {
-          style: 'margin-left: auto; background: var(--accent-primary, #6366f1); color: #fff;',
+          style: 'margin-left: auto; background: var(--accent); color: var(--accent-contrast);',
           onclick: () => {
             ctx.commands.execute('shell.launchApp', {
               appId: 'nexus.playground',
@@ -932,6 +940,7 @@ export async function mount(container, ctx, args) {
             'button',
             {
               class: 'nx-chat-chip-remove',
+              'aria-label': t('input.removeFile', { name: a.name }),
               onclick: () => {
                 attachments.splice(idx, 1);
                 renderMain();
@@ -1054,7 +1063,7 @@ export async function mount(container, ctx, args) {
     const footer = h(
       'div',
       { class: 'nx-chat-input-footer' },
-      h('span', {}, isStreaming ? 'Generating response...' : 'Nexus AI Workspace'),
+      h('span', {}, isStreaming ? t('messages.generating') : 'Nexus AI Workspace'),
       h(
         'span',
         {},
@@ -1227,10 +1236,10 @@ export async function mount(container, ctx, args) {
     } catch (err) {
       const error = /** @type {Error} */ (err);
       if (error.name !== 'AbortError') {
-        assistantMsg.content = `Error: ${error.message}`;
+        assistantMsg.content = t('messages.error', { error: error.message });
         await msgCollection.put(assistantMsg);
       } else {
-        assistantMsg.content += ' [Stopped]';
+        assistantMsg.content += ` ${t('messages.stopped')}`;
         await msgCollection.put(assistantMsg);
       }
     } finally {
@@ -1260,7 +1269,7 @@ export async function mount(container, ctx, args) {
   function toggleVoiceInput(textarea) {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      ctx.notify({ title: 'Voice input not supported in this browser.', duration: 2500 });
+      ctx.notify({ title: t('input.voiceUnsupported'), duration: 2500 });
       return;
     }
 
@@ -1333,8 +1342,8 @@ export async function mount(container, ctx, args) {
             renderTemplateForm(tpl, body, backdrop, textarea);
           },
         },
-        h('div', { style: 'font-weight: 600; margin-bottom: 2px;' }, tpl.title),
-        h('div', { style: 'font-size: 11px; color: #888;' }, tpl.description),
+        h('div', { style: 'font-weight: 600; margin-bottom: 2px;' }, tpl.title[ctx.i18n.locale]),
+        h('div', { style: 'font-size: 11px; color: #888;' }, tpl.description[ctx.i18n.locale]),
       );
       body.appendChild(card);
     });
@@ -1346,11 +1355,12 @@ export async function mount(container, ctx, args) {
 
   function renderTemplateForm(tpl, bodyEl, backdrop, textarea) {
     bodyEl.innerHTML = '';
-    const vars = extractVariables(tpl.template);
+    const template = tpl.template[ctx.i18n.locale];
+    const vars = extractVariables(template);
     /** @type {Record<string, string>} */
     const values = {};
 
-    bodyEl.appendChild(h('h3', { style: 'font-size: 14px; margin-bottom: 8px;' }, tpl.title));
+    bodyEl.appendChild(h('h3', { style: 'font-size: 14px; margin-bottom: 8px;' }, tpl.title[ctx.i18n.locale]));
 
     vars.forEach((v) => {
       const field = h(
@@ -1362,7 +1372,7 @@ export async function mount(container, ctx, args) {
         h('label', { style: 'font-size: 12px; font-weight: 500;' }, v),
         h('input', {
           class: 'nx-chat-sidebar-search',
-          placeholder: `Value for {{${v}}}`,
+          placeholder: t('input.valueFor', { name: `{{${v}}}` }),
           oninput: (e) => {
             values[v] = /** @type {HTMLInputElement} */ (e.target).value;
           },
@@ -1377,7 +1387,7 @@ export async function mount(container, ctx, args) {
         class: 'nx-btn is-primary',
         style: 'margin-top: 10px;',
         onclick: () => {
-          const interpolated = interpolateTemplate(tpl.template, values);
+          const interpolated = interpolateTemplate(template, values);
           textarea.value = interpolated;
           backdrop.remove();
         },
@@ -1453,7 +1463,7 @@ export async function mount(container, ctx, args) {
       ext = 'md';
       content = `# ${activeConv.title}\n\n`;
       for (const m of messages) {
-        content += `### ${m.role === 'user' ? 'User' : 'Assistant'} (${m.model || ''})\n\n${m.content}\n\n---\n\n`;
+        content += `### ${m.role === 'user' ? t('messages.user') : t('messages.assistant')} (${m.model || ''})\n\n${m.content}\n\n---\n\n`;
       }
     } else if (format === 'json') {
       mime = 'application/json';

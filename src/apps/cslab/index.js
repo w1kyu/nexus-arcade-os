@@ -7,7 +7,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.sorting',
     name: { en: 'Sorting Visualizer', de: 'Sortieralgorithmen-Visualisierer' },
     category: 'algorithms',
-    badge: 'Algorithms',
+    badge: { en: 'Algorithms', de: 'Algorithmen' },
     description: {
       en: '10 sorting algorithms, comparison audio synthesizer, race mode, and complexity analysis.',
       de: '10 Sortierverfahren, Tonsynthesizer, Wettkampf-Modus und Komplexitätsanalyse.',
@@ -18,7 +18,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.pathfinding',
     name: { en: 'Pathfinding & Maze Lab', de: 'Wegfindung & Labyrinthe' },
     category: 'algorithms',
-    badge: 'Algorithms',
+    badge: { en: 'Algorithms', de: 'Algorithmen' },
     description: {
       en: 'BFS, DFS, Dijkstra, A*, Greedy Best-First, and 5 procedural maze generators.',
       de: 'BFS, DFS, Dijkstra, A*, Greedy-Suche und 5 Labyrinth-Generatoren.',
@@ -29,7 +29,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.graphlab',
     name: { en: 'Graph Editor & Algorithms', de: 'Graph-Editor & Algorithmen' },
     category: 'algorithms',
-    badge: 'Algorithms',
+    badge: { en: 'Algorithms', de: 'Algorithmen' },
     description: {
       en: 'Interactive graph canvas with 12 step-by-step algorithms, layouts, and DOT export.',
       de: 'Interaktiver Graph-Editor mit 12 Algorithmen, Layouts und DOT-Export.',
@@ -40,7 +40,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.datastructures',
     name: { en: 'Data Structures Visualizer', de: 'Datenstrukturen-Visualisierer' },
     category: 'dataStructures',
-    badge: 'Data Structures',
+    badge: { en: 'Data Structures', de: 'Datenstrukturen' },
     description: {
       en: '11 interactive data structures with AVL tree rotations, binary heaps, hash tables, and tries.',
       de: '11 interaktive Datenstrukturen mit AVL-Rotationen, Heaps, Hashtabellen und Tries.',
@@ -51,7 +51,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.automata',
     name: { en: 'Automata Lab', de: 'Automaten-Labor' },
     category: 'theory',
-    badge: 'Theoretical CS',
+    badge: { en: 'Theoretical CS', de: 'Theorie' },
     description: {
       en: 'DFA and NFA simulator, NFA to DFA subset construction, minimization, and Thompson regex.',
       de: 'DFA/NFA-Simulator, Potenzmengenkonstruktion, Minimierung und Thompson-Regex.',
@@ -62,7 +62,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.turing',
     name: { en: 'Turing Machine Simulator', de: 'Turing-Maschinen-Simulator' },
     category: 'theory',
-    badge: 'Theoretical CS',
+    badge: { en: 'Theoretical CS', de: 'Theorie' },
     description: {
       en: 'Single-tape Turing Machine with animated head, state table, and busy beaver machines.',
       de: '1-Band-Turing-Maschine mit Bandkopf-Animation, Zustandstabelle und Fleißigen Bibern.',
@@ -73,7 +73,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.circuits',
     name: { en: 'Logic Circuit & Boolean Lab', de: 'Logikgatter & Boolesche Algebra' },
     category: 'hardware',
-    badge: 'Digital Logic',
+    badge: { en: 'Digital Logic', de: 'Digitallogik' },
     description: {
       en: 'Gate-level digital simulator, truth tables, KV maps, and Quine-McCluskey minimization.',
       de: 'Schaltungssimulator, Wahrheitstabellen, KV-Diagramme und Quine-McCluskey.',
@@ -84,7 +84,7 @@ export const CSLAB_TOOLS = [
     id: 'nexus.archlab',
     name: { en: 'Number & CPU Lab', de: 'Zahlendarstellung & CPU-Lab' },
     category: 'hardware',
-    badge: 'Architecture',
+    badge: { en: 'Architecture', de: 'Architektur' },
     description: {
       en: 'IEEE 754 floating-point inspector, integer formats, and Nexus-8 toy CPU simulator.',
       de: 'IEEE 754 Gleitkomma-Inspektor, Ganzzahl-Formate und Nexus-8 CPU-Simulator.',
@@ -94,15 +94,45 @@ export const CSLAB_TOOLS = [
 ];
 
 export const SYLLABUS_TOPICS = [
-  { id: 'sort_quick', text: 'Quicksort Partitioning (Hoare & Lomuto)' },
-  { id: 'path_dijkstra', text: 'Dijkstra & A* Shortest Paths' },
-  { id: 'graph_mst', text: 'Minimum Spanning Trees (Prim & Kruskal)' },
-  { id: 'ds_avl', text: 'AVL Tree Balancing & Rotations (LL, RR, LR, RL)' },
-  { id: 'theory_nfa_dfa', text: 'NFA to DFA Subset Construction' },
-  { id: 'theory_turing', text: 'Turing Machines & Halting Problem' },
-  { id: 'logic_kv', text: 'Boolean Minimization via KV Maps & Quine-McCluskey' },
-  { id: 'arch_ieee', text: 'IEEE 754 Floating-Point Precision & Rounding' },
-  { id: 'arch_cpu', text: 'Nexus-8 Fetch-Decode-Execute Microarchitecture' },
+  {
+    id: 'sort_quick',
+    text: { en: 'Quicksort Partitioning (Hoare & Lomuto)', de: 'Quicksort-Partitionierung (Hoare & Lomuto)' },
+  },
+  { id: 'path_dijkstra', text: { en: 'Dijkstra & A* Shortest Paths', de: 'Kürzeste Wege mit Dijkstra & A*' } },
+  {
+    id: 'graph_mst',
+    text: { en: 'Minimum Spanning Trees (Prim & Kruskal)', de: 'Minimale Spannbäume (Prim & Kruskal)' },
+  },
+  {
+    id: 'ds_avl',
+    text: {
+      en: 'AVL Tree Balancing & Rotations (LL, RR, LR, RL)',
+      de: 'AVL-Bäume: Ausgleich & Rotationen (LL, RR, LR, RL)',
+    },
+  },
+  { id: 'theory_nfa_dfa', text: { en: 'NFA to DFA Subset Construction', de: 'Potenzmengenkonstruktion (NFA zu DFA)' } },
+  { id: 'theory_turing', text: { en: 'Turing Machines & Halting Problem', de: 'Turingmaschinen & Halteproblem' } },
+  {
+    id: 'logic_kv',
+    text: {
+      en: 'Boolean Minimization via KV Maps & Quine-McCluskey',
+      de: 'Boolesche Minimierung mit KV-Diagramm & Quine-McCluskey',
+    },
+  },
+  {
+    id: 'arch_ieee',
+    text: {
+      en: 'IEEE 754 Floating-Point Precision & Rounding',
+      de: 'IEEE-754-Gleitkommazahlen: Genauigkeit & Rundung',
+    },
+  },
+  {
+    id: 'arch_cpu',
+    text: {
+      en: 'Nexus-8 Fetch-Decode-Execute Microarchitecture',
+      de: 'Mikroarchitektur der Nexus-8 (Fetch-Decode-Execute)',
+    },
+  },
 ];
 
 /** @type {import('../../kernel/types').AppModule['mount']} */
@@ -115,13 +145,26 @@ export async function mount(container, ctx) {
 
   // Completed syllabus topics
   /** @type {Set<string>} */
-  const completedTopics = new Set();
+  let completedTopics = new Set();
+  const { kv } = ctx.storage;
+  // Older versions had one list for all profiles: the first profile that opens CS Lab takes it.
+  /** @type {string[]} */
+  let old = [];
+  const oldIsSaved = () => {
+    localStorage.removeItem('nexus_cslab_syllabus');
+    old = [];
+  };
   try {
-    const raw = localStorage.getItem('nexus_cslab_syllabus');
-    if (raw) JSON.parse(raw).forEach((id) => completedTopics.add(id));
+    const list = JSON.parse(localStorage.getItem('nexus_cslab_syllabus') ?? '[]');
+    if (Array.isArray(list)) old = list;
+    if (old.length) {
+      await kv.update('syllabus', (saved) => saved ?? old);
+      oldIsSaved();
+    }
   } catch {
-    // Ignore storage errors
+    // No localStorage, a damaged list, or a full disk: then the next tick saves the old list too.
   }
+  completedTopics = new Set(await kv.get('syllabus', old));
 
   const root = h('div', { class: 'nx-cslab-app' });
 
@@ -178,7 +221,7 @@ export async function mount(container, ctx) {
               { style: 'margin:0;font-size:var(--text-md, 1rem);color:var(--text-1)' },
               tool.name[isDe ? 'de' : 'en'] || tool.name.en,
             ),
-            h('span', { class: 'nx-cslab-badge' }, tool.badge),
+            h('span', { class: 'nx-cslab-badge' }, tool.badge[isDe ? 'de' : 'en']),
           ]),
           h(
             'p',
@@ -190,7 +233,8 @@ export async function mount(container, ctx) {
           h(
             'button',
             {
-              class: 'nx-cs-btn primary small',
+              class: 'nx-btn is-primary',
+              type: 'button',
               onclick: () => ctx.commands?.execute?.('shell.launchApp', { appId: tool.id }),
             },
             t('hub.launch'),
@@ -219,21 +263,22 @@ export async function mount(container, ctx) {
       type: 'checkbox',
       checked: isChecked,
     });
-    cb.addEventListener('change', () => {
-      if (cb.checked) {
-        completedTopics.add(item.id);
-      } else {
-        completedTopics.delete(item.id);
-      }
-      try {
-        localStorage.setItem('nexus_cslab_syllabus', JSON.stringify(Array.from(completedTopics)));
-      } catch {
-        // Ignore
-      }
-      updateChecklistHeader();
-    });
+    cb.addEventListener(
+      'change',
+      ctx.guard(async () => {
+        const { checked } = cb;
+        // Another window may have ticked some.
+        const saved = await kv.update('syllabus', (ids = old) => [
+          ...ids.filter((/** @type {string} */ id) => id !== item.id),
+          ...(checked ? [item.id] : []),
+        ]);
+        if (old.length) oldIsSaved();
+        completedTopics = new Set(saved);
+        updateChecklistHeader();
+      }),
+    );
 
-    const itemLabel = h('label', { class: 'nx-checklist-item' }, cb, h('span', {}, item.text));
+    const itemLabel = h('label', { class: 'nx-checklist-item' }, cb, h('span', {}, item.text[ctx.i18n.locale]));
     checklistItems.append(itemLabel);
   }
 
@@ -264,9 +309,9 @@ export const terminal = {
 
     const sub = args[0].toLowerCase();
     if (sub === 'list') {
-      io.out('Available CS Lab Tools:\n');
+      io.out(`${ctx.i18n.t('cli.tools')}\n`);
       for (const t of CSLAB_TOOLS) {
-        io.out(`  - ${t.id.padEnd(22)}: ${t.name.en} [${t.badge}]\n`);
+        io.out(`  - ${t.id.padEnd(22)}: ${t.name[ctx.i18n.locale]} [${t.badge[ctx.i18n.locale]}]\n`);
       }
       return 0;
     }

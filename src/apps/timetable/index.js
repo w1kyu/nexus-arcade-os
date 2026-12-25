@@ -2,8 +2,9 @@
 // Nexus Timetable: weekly course grid, biweekly A/B weeks, semester periods,
 // Now & Next cards, calendar sync via ~/.config/timetable-snapshot.json, study links.
 import { formatLocalDate } from '../../ui/dates.js';
-import { button, h, replace } from '../../ui/dom.js';
+import { button, h, released, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
+import { createRecordForms, updateRecord } from '../../ui/record-form.js';
 import { joinPath } from '../../ui/paths.js';
 import {
   activeCourses,
@@ -15,6 +16,7 @@ import {
   firstCourseDate,
   isCourseActiveThisWeek,
   timeToMinutes,
+  timeUntil,
   weekTypeFor,
 } from './model.js';
 import './styles.css';
@@ -58,27 +60,31 @@ async function writeTimetableSnapshot(ctx, courses) {
 
 const withRoom = (/** @type {Course} */ c) => (c.room ? `${c.name} (${c.room})` : c.name);
 
+/** The text key of a course type, for example `typeLecture`. @param {string} type */
+const typeKey = (type) => `type${type[0].toUpperCase()}${type.slice(1)}`;
+
 /**
  * Terminal command handler: `timetable [next | today | list]`.
  * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, io: import('../../kernel/types').TerminalIo) => Promise<number>>}
  */
 export const terminal = {
   async timetable(ctx, io) {
+    const { t } = ctx.i18n;
     const courses = await activeCourses(ctx);
     const sub = io.args[0] ?? 'next';
 
     if (sub === 'next') {
       const { current, next, minutesToNext } = computeNowAndNext(courses, new Date(), weekTypeFor(ctx));
       if (current) {
-        io.out(`Now: ${current.name} (${current.startTime}-${current.endTime}) in ${current.room || 'TBD'}\n`);
+        io.out(`${t('cli.now', { ...current, room: current.room || t('cli.noRoom') })}\n`);
       }
       if (next) {
         io.out(
-          `Next: ${next.name} (${next.startTime}-${next.endTime}) in ${next.room || 'TBD'} [in ${minutesToNext}m]\n`,
+          `${t('cli.next', { ...next, room: next.room || t('cli.noRoom'), until: timeUntil(t, minutesToNext) })}\n`,
         );
       }
       if (!current && !next) {
-        io.out('No courses scheduled right now or upcoming today.\n');
+        io.out(`${ctx.i18n.t('cli.none')}\n`);
       }
       return 0;
     }
@@ -89,11 +95,11 @@ export const terminal = {
         .filter((c) => c.dayOfWeek === dow && isCourseActiveThisWeek(c, weekTypeFor(ctx)))
         .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
       if (!todayCourses.length) {
-        io.out('No courses today!\n');
+        io.out(`${ctx.i18n.t('cli.noneToday')}\n`);
         return 0;
       }
       for (const c of todayCourses) {
-        io.out(`[${c.startTime}-${c.endTime}] ${c.name} (${c.type}) @ ${c.room || 'TBD'}\n`);
+        io.out(`[${c.startTime}-${c.endTime}] ${c.name} (${t(typeKey(c.type))}) @ ${c.room || t('cli.noRoom')}\n`);
       }
       return 0;
     }
@@ -103,7 +109,8 @@ export const terminal = {
       return 1;
     }
     for (const c of courses) {
-      io.out(`[Day ${c.dayOfWeek} ${c.startTime}-${c.endTime}] ${c.name} - ${c.lecturer || 'N/A'}\n`);
+      const day = t(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][c.dayOfWeek]);
+      io.out(`[${day} ${c.startTime}-${c.endTime}] ${c.name}${c.lecturer ? ` - ${c.lecturer}` : ''}\n`);
     }
     return 0;
   },
@@ -117,7 +124,7 @@ export const commands = {
     const text = current
       ? withRoom(current)
       : next
-        ? `${withRoom(next)} · ${ctx.i18n.t('inMinutes', { min: minutesToNext })}`
+        ? `${withRoom(next)} · ${timeUntil(ctx.i18n.t, minutesToNext)}`
         : ctx.i18n.t('noUpcomingCourse');
     ctx.notify({ title: ctx.i18n.t('nowAndNext'), body: text });
   },
@@ -144,6 +151,11 @@ export async function mount(container, ctx, args = {}) {
   const attendanceCol = /** @type {import('../../kernel/types').Collection<AttendanceRecord>} */ (
     ctx.storage.collection('attendance')
   );
+
+  const forms = createRecordForms(ctx, {
+    semester: { col: semestersCol, open: promptEditSemester },
+    course: { col: coursesCol, open: promptEditCourse },
+  });
 
   /** @type {Semester[]} */
   let semesters = [];
@@ -333,7 +345,7 @@ export async function mount(container, ctx, args = {}) {
         {},
         nowNext.next
           ? h('strong', {
-              text: `${withRoom(nowNext.next)} ${nowNext.minutesToNext ? ` · ${t('inMinutes', { min: nowNext.minutesToNext })}` : ''}`,
+              text: `${withRoom(nowNext.next)} ${nowNext.minutesToNext ? ` · ${timeUntil(t, nowNext.minutesToNext)}` : ''}`,
             })
           : h('span', { style: { opacity: '0.6' }, text: t('noUpcomingCourse') }),
       ),
@@ -416,7 +428,7 @@ export async function mount(container, ctx, args = {}) {
     activeSemesterId = id;
     for (const s of semesters.filter((s) => s.active !== (s.id === id))) {
       s.active = s.id === id;
-      await semestersCol.put(s);
+      await updateRecord(ctx, semestersCol, s.id, { active: s.active });
     }
     await writeTimetableSnapshot(ctx, semesterCourses());
     render();
@@ -431,23 +443,28 @@ export async function mount(container, ctx, args = {}) {
 
   const attendanceOf = (/** @type {Course} */ course) => attendanceCol.all({ index: 'courseId', equals: course.id });
 
-  /** @param {Semester} [existing] */
-  async function promptEditSemester(existing) {
+  /**
+   * @param {Semester} [existing]
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
+   */
+  async function promptEditSemester(existing, draft) {
     const field = (/** @type {string} */ type, /** @type {string} */ value) =>
       h('input', { class: 'nx-input', type, value });
     const nameInput = field('text', existing?.name ?? '');
     const startInput = field('date', existing?.startDate ?? '');
     const endInput = field('date', existing?.endDate ?? '');
-    const id = existing?.id ?? crypto.randomUUID();
+    const form = h(
+      'div',
+      { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+      h('label', {}, t('semesterName'), nameInput),
+      h('label', {}, t('startDate'), startInput),
+      h('label', {}, t('endDate'), endInput),
+    );
+    const read = () => ({ name: nameInput.value.trim(), startDate: startInput.value, endDate: endInput.value });
+    const edit = forms.track('semester', { form, record: existing, read, draft });
     await openModal({
       title: t(existing ? 'editSemester' : 'newSemester'),
-      body: h(
-        'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
-        h('label', {}, t('semesterName'), nameInput),
-        h('label', {}, t('startDate'), startInput),
-        h('label', {}, t('endDate'), endInput),
-      ),
+      body: form,
       actions: [
         // The last one stays: a course needs a semester.
         ...(existing && semesters.length > 1
@@ -458,9 +475,9 @@ export async function mount(container, ctx, args = {}) {
                 variant: /** @type {const} */ ('danger'),
                 accept: async () => {
                   if (!(await ctx.dialog.confirm(t('confirmDeleteSemester')))) return false;
-                  for (const c of courses.filter((c) => c.semesterId === id)) await deleteCourse(c);
-                  await semestersCol.delete(id);
-                  semesters = semesters.filter((s) => s.id !== id);
+                  for (const c of courses.filter((c) => c.semesterId === existing.id)) await deleteCourse(c);
+                  await semestersCol.delete(existing.id);
+                  semesters = semesters.filter((s) => s.id !== existing.id);
                   await showSemester(semesters[0].id);
                   return true;
                 },
@@ -473,29 +490,21 @@ export async function mount(container, ctx, args = {}) {
           value: true,
           variant: 'primary',
           accept: async () => {
-            const name = nameInput.value.trim();
-            if (!name || !startInput.value || !endInput.value) return false;
+            if (!nameInput.value.trim() || !startInput.value || !endInput.value) return false;
             if (endInput.value <= startInput.value) {
               await ctx.dialog.alert(t('endDateBeforeStart'));
               return false;
             }
-            const item = {
-              archived: false,
-              active: false,
-              ...existing,
-              id,
-              name,
-              startDate: startInput.value,
-              endDate: endInput.value,
-            };
-            await semestersCol.put(item);
-            semesters = [...semesters.filter((s) => s.id !== id), item];
-            await showSemester(id);
+            const item = await edit.save({ archived: false, active: false });
+            if (!item) return false;
+            semesters = [...semesters.filter((s) => s.id !== item.id), item];
+            await showSemester(item.id);
             return true;
           },
         },
       ],
     });
+    await edit.done();
   }
 
   /**
@@ -508,7 +517,7 @@ export async function mount(container, ctx, args = {}) {
     const body = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } });
 
     body.append(
-      h('div', {}, h('strong', { text: `${course.name} (${course.code || course.type})` })),
+      h('div', {}, h('strong', { text: `${course.name} (${course.code || t(typeKey(course.type))})` })),
       h(
         'div',
         { style: { fontSize: '12px', opacity: '0.85' } },
@@ -656,8 +665,9 @@ export async function mount(container, ctx, args = {}) {
   /**
    * Prompts to create or edit a course.
    * @param {Course} [existing]
+   * @param {import('../../ui/record-form.js').FormDraft} [draft]
    */
-  async function promptEditCourse(existing) {
+  async function promptEditCourse(existing, draft) {
     const nameInput = h('input', {
       class: 'nx-input',
       type: 'text',
@@ -694,7 +704,7 @@ export async function mount(container, ctx, args = {}) {
 
     const typeSelect = h('select', { class: 'nx-select' });
     for (const ct of COURSE_TYPES) {
-      const opt = h('option', { value: ct, text: t(`type${ct[0].toUpperCase()}${ct.slice(1)}`) });
+      const opt = h('option', { value: ct, text: t(typeKey(ct)) });
       if (existing?.type === ct) opt.selected = true;
       typeSelect.append(opt);
     }
@@ -732,6 +742,19 @@ export async function mount(container, ctx, args = {}) {
       h('label', {}, t('color'), colorSelect),
     );
 
+    const read = () => ({
+      name: nameInput.value.trim(),
+      code: codeInput.value.trim(),
+      type: typeSelect.value,
+      lecturer: lecturerInput.value.trim(),
+      room: roomInput.value.trim(),
+      dayOfWeek: Number(daySelect.value),
+      startTime: startInput.value || '08:00',
+      endTime: endInput.value || '09:30',
+      weekType: weekSelect.value,
+      color: colorSelect.value,
+    });
+    const edit = forms.track('course', { form, record: existing, read, draft });
     await openModal({
       title: existing ? t('editCourse') : t('newCourse'),
       body: form,
@@ -742,29 +765,13 @@ export async function mount(container, ctx, args = {}) {
           value: true,
           variant: 'primary',
           accept: async () => {
-            const name = nameInput.value.trim();
-            if (!name) return false;
+            if (!nameInput.value.trim()) return false;
             if (timeToMinutes(endInput.value) <= timeToMinutes(startInput.value)) {
               await ctx.dialog.alert(t('endBeforeStart'));
               return false;
             }
-            /** @type {Course} */
-            const item = {
-              ...existing,
-              id: existing?.id || crypto.randomUUID(),
-              semesterId: activeSemesterId,
-              name,
-              code: codeInput.value.trim(),
-              type: /** @type {any} */ (typeSelect.value),
-              lecturer: lecturerInput.value.trim(),
-              room: roomInput.value.trim(),
-              dayOfWeek: Number(daySelect.value),
-              startTime: startInput.value || '08:00',
-              endTime: endInput.value || '09:30',
-              weekType: /** @type {any} */ (weekSelect.value),
-              color: colorSelect.value,
-            };
-            await coursesCol.put(item);
+            const item = await edit.save({ semesterId: activeSemesterId });
+            if (!item) return false;
             const idx = courses.findIndex((c) => c.id === item.id);
             if (idx === -1) courses.push(item);
             else courses[idx] = item;
@@ -775,10 +782,23 @@ export async function mount(container, ctx, args = {}) {
         },
       ],
     });
+    await edit.done();
   }
 
   await loadData();
   render();
+  // Also changes from another window: the next save must not write an old copy back.
+  const reload = async () => {
+    semesters = await semestersCol.all();
+    courses = await coursesCol.all();
+    if (!semesters.some((s) => s.id === activeSemesterId)) {
+      activeSemesterId = (semesters.find((s) => s.active) ?? semesters[0])?.id ?? activeSemesterId;
+    }
+    await released(root);
+    render();
+  };
+  semestersCol.onChange(reload);
+  coursesCol.onChange(reload);
 
   ctx.settings.onChange('biweeklyWeekStart', async () => {
     currentWeekType = weekTypeFor(ctx);
@@ -790,10 +810,13 @@ export async function mount(container, ctx, args = {}) {
   function onIntent({ data }) {
     if (/** @type {{ action?: string } | undefined} */ (data)?.action === 'new') void promptEditCourse();
   }
-  if (args.intent && !args.restoredState) onIntent(args.intent); // not again after a reload
+  // Not again after a reload.
+  if (args.intent && args.restoredState === undefined) onIntent(args.intent);
+  else void forms.restore();
 
   return {
     onIntent,
+    unmount: forms.close,
     saveState: () => ({ activeSemesterId, currentWeekType }),
   };
 }

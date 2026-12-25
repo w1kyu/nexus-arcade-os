@@ -1,5 +1,5 @@
 // @ts-check
-import { checkDocument, readUtf8 } from '../../ui/document.js';
+import { checkDocument, followFile } from '../../ui/document.js';
 import { h, icon } from '../../ui/dom.js';
 import { openMenu } from '../../ui/menu.js';
 import { openModal } from '../../ui/overlay.js';
@@ -52,15 +52,18 @@ export async function mount(container, ctx, args) {
   );
   let isDirty = false;
 
-  let mapData = createMindmap(t('app.untitled', 'Untitled Mind Map'));
+  const newMap = () => createMindmap(t('app.untitled'), 'right', t('node.idea'));
+  let mapData = newMap();
   let selectedId = 'root';
 
   // Viewport pan/zoom
   const viewportState = {
-    x: 100,
-    y: 300,
+    x: 0,
+    y: 0,
     zoom: 1,
   };
+  /** @type {{ w: number, h: number } | null} the size at the last draw; null: the map was never on the screen */
+  let lastSize = null;
 
   let isPanning = false;
   let startX = 0;
@@ -73,14 +76,25 @@ export async function mount(container, ctx, args) {
   const redoStack = [];
   const MAX_HISTORY = 100;
 
-  /** @param {string} path */
-  async function readMap(path) {
-    const data = await readUtf8(await fs.readFile(path, { as: 'blob' }));
-    if (data === null) throw new Error('Not UTF-8 text');
-    if (!/\.md$/i.test(path)) return parseMindmap(checkDocument(data, 'root'));
-    const root = importFromMarkdown(data);
-    return { ...createMindmap(root.text), root };
-  }
+  const file = followFile(ctx, {
+    restored,
+    path: () => currentPath,
+    isDirty: () => isDirty,
+    askReplace: (name) => t('dialog.confirmChanged', { name }),
+    moved: (path) => {
+      currentPath = path;
+      ctx.window?.stateChanged();
+    },
+    removed: () => updateStatus(true),
+    reload: (path) => openPath(path),
+  });
+
+  const readMap = (/** @type {string} */ path) =>
+    file.read(path, (data) => {
+      if (!/\.md$/i.test(path)) return parseMindmap(checkDocument(data, 'root'));
+      const root = importFromMarkdown(data);
+      return { ...createMindmap(root.text), root };
+    });
 
   /** @param {string} path @param {unknown} error */
   function openFailed(path, error) {
@@ -118,16 +132,20 @@ export async function mount(container, ctx, args) {
   function updateStatus(dirty) {
     isDirty = dirty;
     statusLabel.textContent = dirty ? '●' : '';
-    statusLabel.title = dirty ? 'Unsaved changes' : 'All changes saved';
-    // The session keeps the unsaved work for the next start.
-    if (dirty) ctx.window?.stateChanged();
+    statusLabel.title = dirty ? t('common.unsaved') : t('common.saved');
+    // The session keeps the unsaved work for the next start, and forgets it after a save.
+    ctx.window?.stateChanged();
   }
   if (unsaved) updateStatus(restored.dirty !== false);
 
   /** Asks before unsaved changes are lost. */
   const mayDiscard = async () => !isDirty || ctx.dialog.confirm(t('dialog.confirmUnsaved'));
 
+  let titleStep = false; // one undo step for each visit of the field
+  titleInput.onfocus = () => (titleStep = false);
   titleInput.oninput = () => {
+    if (!titleStep) saveHistory();
+    titleStep = true;
     mapData.title = titleInput.value.trim() || t('app.untitled', 'Untitled Mind Map');
     if (mapData.root) mapData.root.text = mapData.title;
     updateStatus(true);
@@ -138,7 +156,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.menu', 'File') },
     icon('menu'),
-    ' File',
+    ` ${t('file.menu')}`,
   );
   fileMenuBtn.onclick = () => showFileMenu(fileMenuBtn);
 
@@ -146,7 +164,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('file.export', 'Export') },
     icon('download'),
-    ' Export',
+    ` ${t('file.export')}`,
   );
   exportBtn.onclick = () => showExportMenu(exportBtn);
 
@@ -161,8 +179,8 @@ export async function mount(container, ctx, args) {
   layoutSelect.value = mapData.layout || 'right';
   layoutSelect.onchange = () => {
     const val = layoutSelect.value;
+    saveHistory();
     mapData.layout = val === 'radial' || val === 'org' ? val : 'right';
-    updateStatus(true);
     render();
   };
 
@@ -184,7 +202,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('toolbar.addChild', 'Add Subtopic (Tab)') },
     icon('plus'),
-    ' Subtopic',
+    ` ${t('toolbar.subtopic')}`,
   );
   addChildBtn.onclick = () => onAddChild();
 
@@ -192,7 +210,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('toolbar.addSibling', 'Add Sibling (Enter)') },
     icon('plus'),
-    ' Sibling',
+    ` ${t('toolbar.sibling')}`,
   );
   addSiblingBtn.onclick = () => onAddSibling();
 
@@ -200,7 +218,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('toolbar.delete', 'Delete (Del)') },
     icon('trash'),
-    ' Delete',
+    ` ${t('toolbar.deleteShort')}`,
   );
   deleteBtn.onclick = () => onDeleteSelected();
 
@@ -208,7 +226,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('toolbar.collapse', 'Collapse / Expand (Space)') },
     icon('minus'),
-    ' Fold',
+    ` ${t('toolbar.fold')}`,
   );
   collapseBtn.onclick = () => onToggleCollapse();
 
@@ -216,7 +234,7 @@ export async function mount(container, ctx, args) {
     'button',
     { class: 'nx-btn is-xs is-ghost', title: t('toolbar.toTasks', 'Create Tasks from Branch') },
     icon('checklist'),
-    ' To Tasks',
+    ` ${t('toolbar.tasksShort')}`,
   );
   toTasksBtn.onclick = () => onTurnBranchIntoTasks();
 
@@ -316,6 +334,9 @@ export async function mount(container, ctx, args) {
   root.appendChild(toolbar);
   root.appendChild(viewport);
 
+  const noteBox = h('div', { class: 'nx-mindmap-note', role: 'note', tabindex: '0', hidden: true });
+  root.appendChild(noteBox);
+
   const ctx2d = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
 
   function resizeCanvas() {
@@ -327,12 +348,18 @@ export async function mount(container, ctx, args) {
     canvas.height = Math.round(h * dpr);
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
+    const before = lastSize;
+    lastSize = { w, h };
+    if (!before) return fitAllContent(1);
+    // What was in the middle stays in the middle.
+    viewportState.x += (w - before.w) / 2;
+    viewportState.y += (h - before.h) / 2;
     render();
   }
 
   // Window-level listeners end with the app (ctx.signal aborts on close).
   window.addEventListener('resize', resizeCanvas, { signal: ctx.signal });
-  setTimeout(resizeCanvas, 0);
+  ctx.window?.onResize(resizeCanvas); // the first call comes at once: it draws the board
 
   function updateZoomLabel() {
     zoomLabel.textContent = `${Math.round(viewportState.zoom * 100)}%`;
@@ -350,7 +377,7 @@ export async function mount(container, ctx, args) {
     render();
   }
 
-  function fitAllContent() {
+  function fitAllContent(maxZoom = 1.5) {
     const layout = computeLayout(mapData.root, mapData.layout);
     /** @type {import('./model.js').LayoutNode[]} */
     const all = [];
@@ -373,10 +400,10 @@ export async function mount(container, ctx, args) {
 
     const w = maxX - minX;
     const h = maxY - minY;
-    const padding = 80;
+    const padding = Math.min(80, viewport.clientWidth / 10);
     const vw = viewport.clientWidth - padding * 2;
     const vh = viewport.clientHeight - padding * 2;
-    const scale = Math.max(0.2, Math.min(1.5, Math.min(vw / w, vh / h)));
+    const scale = Math.max(0.2, Math.min(maxZoom, vw / w, vh / h));
 
     viewportState.zoom = scale;
     viewportState.x = (viewport.clientWidth - w * scale) / 2 - minX * scale;
@@ -400,34 +427,33 @@ export async function mount(container, ctx, args) {
     updateStatus(true);
   }
 
-  function undoAction() {
-    if (undoStack.length === 0) return;
-    redoStack.push(serializeMindmap(mapData));
-    const prev = undoStack.pop();
-    if (prev) {
-      mapData = parseMindmap(prev);
-      titleInput.value = mapData.title;
-      render();
-      updateStatus(true);
-    }
+  /** Brings the header and the selection in line with another map. */
+  function showMap() {
+    titleInput.value = mapData.title;
+    layoutSelect.value = mapData.layout;
+    if (!findNode(mapData.root, selectedId)) selectedId = 'root';
+    render();
   }
 
-  function redoAction() {
-    if (redoStack.length === 0) return;
-    undoStack.push(serializeMindmap(mapData));
-    const next = redoStack.pop();
-    if (next) {
-      mapData = parseMindmap(next);
-      titleInput.value = mapData.title;
-      render();
-      updateStatus(true);
-    }
+  /** @param {string[]} from @param {string[]} to */
+  function travel(from, to) {
+    const map = from.pop();
+    if (!map) return;
+    to.push(serializeMindmap(mapData));
+    mapData = parseMindmap(map);
+    showMap();
+    updateStatus(true);
   }
+  const undoAction = () => travel(undoStack, redoStack);
+  const redoAction = () => travel(redoStack, undoStack);
 
   // ─── Rendering ───────────────────────────────────────────────────────────
   let currentLayoutRoot = /** @type {import('./model.js').LayoutNode | null} */ (null);
 
   function render() {
+    const note = findNode(mapData.root, selectedId)?.note ?? '';
+    noteBox.hidden = !note.trim();
+    noteBox.textContent = note;
     if (!ctx2d) return;
     const dpr = window.devicePixelRatio || 1;
 
@@ -521,6 +547,9 @@ export async function mount(container, ctx, args) {
     ctx.textBaseline = 'middle';
     ctx.fillText(node.text, node.x + node.width / 2, node.y + node.height / 2);
 
+    // The topic has a note: it shows when the topic is selected
+    if (node.note?.trim()) ctx.fillText('≡', node.x + node.width - 10, node.y + 10);
+
     // Collapsed indicator badge
     if (node.hasChildren && node.collapsed) {
       ctx.fillStyle = '#ef4444';
@@ -564,6 +593,8 @@ export async function mount(container, ctx, args) {
 
   // ─── Interaction Handlers ───────────────────────────────────────────────
   viewport.addEventListener('pointerdown', (e) => {
+    if (zoomWidget.contains(/** @type {Node} */ (e.target))) return;
+    viewport.setPointerCapture?.(e.pointerId); // the move also ends when the button is released outside
     const rect = viewport.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
@@ -596,12 +627,12 @@ export async function mount(container, ctx, args) {
     }
   });
 
-  viewport.addEventListener('pointerup', () => {
-    if (isPanning) {
+  for (const type of ['pointerup', 'pointercancel']) {
+    viewport.addEventListener(type, () => {
       isPanning = false;
       viewport.classList.remove('panning');
-    }
-  });
+    });
+  }
 
   // Wheel zoom and pan
   viewport.addEventListener(
@@ -626,6 +657,7 @@ export async function mount(container, ctx, args) {
 
   // Double click node to edit text
   viewport.addEventListener('dblclick', async (e) => {
+    if (zoomWidget.contains(/** @type {Node} */ (e.target))) return;
     const rect = viewport.getBoundingClientRect();
     const { x, y } = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
     if (!currentLayoutRoot) return;
@@ -638,7 +670,7 @@ export async function mount(container, ctx, args) {
   // ─── Keyboard Navigation & Operations ───────────────────────────────────
   function onAddChild() {
     saveHistory();
-    const newChild = addChildNode(mapData.root, selectedId, 'New Subtopic');
+    const newChild = addChildNode(mapData.root, selectedId, t('node.newSubtopic'));
     if (newChild) {
       selectedId = newChild.id;
       render();
@@ -648,7 +680,7 @@ export async function mount(container, ctx, args) {
 
   function onAddSibling() {
     saveHistory();
-    const newSibling = addSiblingNode(mapData.root, selectedId, 'New Topic');
+    const newSibling = addSiblingNode(mapData.root, selectedId, t('node.newTopic'));
     if (newSibling) {
       selectedId = newSibling.id;
       render();
@@ -690,8 +722,8 @@ export async function mount(container, ctx, args) {
       title: t('dialog.editNode', 'Edit Topic Text'),
       body: h('div', {}, h('label', {}, t('dialog.enterText', 'Topic text:'), input)),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Save', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('common.save'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -724,7 +756,7 @@ export async function mount(container, ctx, args) {
       body: h(
         'div',
         {},
-        h('p', {}, 'Tasks extracted from selected branch:'),
+        h('p', {}, t('dialog.tasks')),
         h(
           'textarea',
           { rows: 8, style: 'width: 100%; font-family: var(--font-mono); font-size: 13px;', readonly: true },
@@ -733,7 +765,7 @@ export async function mount(container, ctx, args) {
       ),
       actions: [
         {
-          label: 'Copy to Clipboard',
+          label: t('dialog.copy'),
           value: true,
           variant: 'primary',
           accept: () => {
@@ -741,7 +773,7 @@ export async function mount(container, ctx, args) {
             return true;
           },
         },
-        { label: 'Close', value: false, variant: 'ghost' },
+        { label: t('common.close'), value: false, variant: 'ghost' },
       ],
       dismissValue: false,
     });
@@ -777,7 +809,7 @@ export async function mount(container, ctx, args) {
           selectedId = parent.id;
           render();
         }
-      } else if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) redoAction();
         else undoAction();
@@ -800,11 +832,12 @@ export async function mount(container, ctx, args) {
     }
 
     if (fs) {
-      isDirty = false; // a change during the save sets it again
       try {
+        if (!(await file.mayWrite(path))) return;
+        isDirty = false; // a change during the save sets it again
         mapData.metadata.modified = Date.now();
         const content = /\.md$/i.test(path) ? exportToMarkdown(mapData.root) : serializeMindmap(mapData);
-        await fs.writeFile(path, content);
+        await file.write(path, content);
       } catch (error) {
         ctx.log.warn('Could not save the file', error);
         updateStatus(true);
@@ -817,7 +850,7 @@ export async function mount(container, ctx, args) {
   }
 
   async function saveAsMap() {
-    const defaultName = `${mapData.title.toLowerCase().replace(/[^a-z0-9]/gi, '_') || 'mindmap'}.nmap`;
+    const defaultName = `${mapData.title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '_') || 'mindmap'}.nmap`;
     const path = await ctx.dialog.saveFile({
       title: t('file.saveAs', 'Save As...'),
       suggestedName: currentPath?.split('/').pop() ?? defaultName,
@@ -833,10 +866,10 @@ export async function mount(container, ctx, args) {
         icon: 'file-plus',
         run: async () => {
           if (!(await mayDiscard())) return;
-          mapData = createMindmap(t('app.untitled', 'Untitled Mind Map'));
-          titleInput.value = mapData.title;
+          mapData = newMap();
           currentPath = null;
           selectedId = 'root';
+          showMap();
           undoStack.length = redoStack.length = 0; // they belong to the document before
           updateStatus(false);
           fitAllContent();
@@ -932,46 +965,39 @@ export async function mount(container, ctx, args) {
 
   async function promptOpenMap() {
     if (!(await mayDiscard())) return;
-    const input = h('input', { type: 'text', placeholder: `${fs.home}/Documents/map.nmap`, class: 'nx-input' });
-    const ok = await openModal({
-      title: t('file.open', 'Open Mind Map'),
-      body: h('div', {}, h('label', {}, 'Enter file path in VFS:', input)),
-      actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Open', value: true, variant: 'primary' },
-      ],
-      dismissValue: false,
-    });
+    const path = await ctx.dialog.openFile({ title: t('file.open'), accept: ['.nmap', '.md'] });
+    if (typeof path === 'string') await openPath(path);
+  }
 
-    if (ok && input.value.trim() && fs) {
-      const path = input.value.trim();
-      try {
-        mapData = await readMap(path);
-      } catch (e) {
-        return openFailed(path, e);
-      }
-      currentPath = path;
-      titleInput.value = mapData.title;
-      selectedId = 'root';
-      undoStack.length = redoStack.length = 0; // they belong to the document before
-      updateStatus(false);
-      fitAllContent();
+  /** @param {string} path */
+  async function openPath(path) {
+    try {
+      mapData = await readMap(path);
+    } catch (e) {
+      openFailed(path, e);
+      return false;
     }
+    currentPath = path;
+    selectedId = 'root';
+    showMap();
+    undoStack.length = redoStack.length = 0; // they belong to the document before
+    updateStatus(false);
+    fitAllContent();
   }
 
   async function promptImportMarkdown() {
     const textarea = h('textarea', {
       rows: 10,
       style: 'width: 100%; font-family: var(--font-mono); font-size: 13px;',
-      placeholder: '# Main Topic\n- Subtopic 1\n  - Detail A\n- Subtopic 2',
+      placeholder: t('dialog.mdExample'),
     });
 
     const ok = await openModal({
       title: t('dialog.importMd', 'Import Markdown Outline'),
       body: h('div', {}, h('p', {}, t('dialog.pasteMd', 'Paste markdown outline:')), textarea),
       actions: [
-        { label: 'Cancel', value: false, variant: 'ghost' },
-        { label: 'Import', value: true, variant: 'primary' },
+        { label: t('common.cancel'), value: false, variant: 'ghost' },
+        { label: t('file.import'), value: true, variant: 'primary' },
       ],
       dismissValue: false,
     });
@@ -980,8 +1006,8 @@ export async function mount(container, ctx, args) {
       saveHistory();
       mapData.root = importFromMarkdown(textarea.value);
       mapData.title = mapData.root.text;
-      titleInput.value = mapData.title;
       selectedId = 'root';
+      showMap();
       updateStatus(true);
       fitAllContent();
     }
@@ -989,7 +1015,7 @@ export async function mount(container, ctx, args) {
 
   function exportSvgFile() {
     const layout = computeLayout(mapData.root, mapData.layout);
-    const svgStr = exportMindmapToSvg(layout);
+    const svgStr = exportMindmapToSvg(layout, mapData.layout);
     downloadFile(`${mapData.title}.svg`, svgStr, 'image/svg+xml');
   }
 
@@ -1061,6 +1087,7 @@ export async function mount(container, ctx, args) {
       mapData: serializeMindmap(mapData),
       path: currentPath,
       dirty: isDirty,
+      fileMark: file.mark(),
     }),
   };
 }

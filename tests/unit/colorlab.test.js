@@ -51,7 +51,9 @@ describe('color-math', () => {
   });
 
   it('calculates WCAG contrast ratio and APCA', () => {
+    /** @type {[number, number, number]} */
     const black = [0, 0, 0];
+    /** @type {[number, number, number]} */
     const white = [255, 255, 255];
     const ratio = contrastRatio(
       /** @type {[number, number, number]} */ (black),
@@ -59,11 +61,11 @@ describe('color-math', () => {
     );
     expect(ratio).toBeCloseTo(21, 0);
 
-    const apca = apcaContrast(
-      /** @type {[number, number, number]} */ (black),
-      /** @type {[number, number, number]} */ (white),
-    );
-    expect(apca).toBeGreaterThan(90);
+    // The test values that APCA-W3 publishes, rounded.
+    const [gray8, grayA] = [0x88, 0xaa].map((v) => /** @type {[number, number, number]} */ ([v, v, v]));
+    const lc = [apcaContrast(gray8, white), apcaContrast(white, gray8), apcaContrast(black, grayA), apcaContrast(grayA, black)]; // prettier-ignore
+    expect(lc).toEqual([63, -69, 58, -56]);
+    expect(apcaContrast(white, white)).toBe(0);
   });
 
   it('generates harmonic palettes', () => {
@@ -88,5 +90,20 @@ describe('color-math', () => {
     }
     const colors = extractKMeansColors(data, 2);
     expect(colors[0]).toBe('#ff0000');
+  });
+
+  it('refuses what only looks like a color, and knows the grey spellings', () => {
+    for (const text of ['#1g2g3g', '#ggg', 'constructor']) expect(parseColor(text)).toBeNull();
+    expect(parseColor('DarkSlateGrey')).toEqual([47, 79, 79, 1]);
+  });
+
+  it('gives hues below 360, and none for a gray', () => {
+    expect(rgbToHsl(217, 73, 74)).toEqual([0, 65, 57]);
+    expect(rgbToHsv(217, 73, 74)[0]).toBe(0);
+    expect(rgbToOklch(128, 128, 128).slice(1)).toEqual([0, 0]);
+  });
+
+  it('keeps the chosen color in its palette', () => {
+    expect(generatePalette([18, 52, 86], 'triadic')[0]).toBe('#123456');
   });
 });

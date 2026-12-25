@@ -34,12 +34,12 @@ export default {
   ],
   terminal: [
     {
-      name: 'sort',
+      name: 'sorting',
       description: {
         en: 'Sort numbers or launch sorting visualizer',
         de: 'Zahlen sortieren oder Sortier-Visualisierer starten',
       },
-      usage: 'sort [algorithm] [numbers...]',
+      usage: 'sorting [algorithm] [numbers...]',
     },
   ],
   messages: { en: () => import('./i18n/en.json'), de: () => import('./i18n/de.json') },

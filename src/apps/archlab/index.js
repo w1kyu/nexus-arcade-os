@@ -158,10 +158,10 @@ export async function mount(container, ctx, args) {
         'select',
         { 'aria-label': t('numbers.bits').replace(/:$/, ''), class: 'nx-input small', id: 'num-bits-select' },
         [
-          h('option', { value: '4', selected: intBits === 4 }, '4 bits'),
-          h('option', { value: '8', selected: intBits === 8 }, '8 bits'),
-          h('option', { value: '16', selected: intBits === 16 }, '16 bits'),
-          h('option', { value: '32', selected: intBits === 32 }, '32 bits'),
+          h('option', { value: '4', selected: intBits === 4 }, t('numbers.nBits', { n: 4 })),
+          h('option', { value: '8', selected: intBits === 8 }, t('numbers.nBits', { n: 8 })),
+          h('option', { value: '16', selected: intBits === 16 }, t('numbers.nBits', { n: 16 })),
+          h('option', { value: '32', selected: intBits === 32 }, t('numbers.nBits', { n: 32 })),
         ],
       ),
     ]);
@@ -170,7 +170,7 @@ export async function mount(container, ctx, args) {
     const bitsSelect = /** @type {HTMLSelectElement} */ (controlsBar.querySelector('#num-bits-select'));
 
     intInput?.addEventListener('input', () => {
-      intVal = parseInt(intInput.value, 10) || 0;
+      intVal = Math.trunc(Number(intInput.value)) || 0;
       updateIntegerCards();
       updateBaseSteps();
     });
@@ -209,22 +209,27 @@ export async function mount(container, ctx, args) {
       formatsContainer.append(
         makeCard(
           t('numbers.twosComp'),
-          rep.twosComplement.binary,
+          rep.twosComplement.inRange ? rep.twosComplement.binary : t('numbers.overflow'),
           rep.twosComplement.inRange,
-          `Range: [${rep.twosComplement.min}, ${rep.twosComplement.max}] | Hex: ${rep.hex}`,
+          `${t('numbers.range')}: [${rep.twosComplement.min}, ${rep.twosComplement.max}] | Hex: ${rep.hex ?? t('numbers.overflow')}`,
         ),
-        makeCard(t('numbers.unsigned'), rep.unsigned.value, rep.unsigned.inRange, `Max: ${rep.unsigned.max}`),
+        makeCard(
+          t('numbers.unsigned'),
+          rep.unsigned.inRange ? rep.unsigned.value : t('numbers.overflow'),
+          rep.unsigned.inRange,
+          `Max: ${rep.unsigned.max}`,
+        ),
         makeCard(
           t('numbers.signMag'),
-          rep.signMagnitude.binary,
+          rep.signMagnitude.inRange ? rep.signMagnitude.binary : t('numbers.overflow'),
           rep.signMagnitude.inRange,
-          'Sign bit + Magnitude bits',
+          t('numbers.signMagNote'),
         ),
         makeCard(
           t('numbers.onesComp'),
-          rep.onesComplement.binary,
+          rep.onesComplement.inRange ? rep.onesComplement.binary : t('numbers.overflow'),
           rep.onesComplement.inRange,
-          'Inverted bits if negative',
+          t('numbers.onesCompNote'),
         ),
       );
     }
@@ -236,7 +241,7 @@ export async function mount(container, ctx, args) {
     const flagsBar = h('div', { class: 'nx-flags-bar' });
     function updateAdditionResult() {
       const addRes = simulateIntegerAddition(addA, addB, intBits);
-      sumText.textContent = `-> Sum: ${addRes.sum} (0b${addRes.binarySum})`;
+      sumText.textContent = `-> ${t('numbers.sum')}: ${addRes.sum} (0b${addRes.binarySum})`;
       flagsBar.replaceChildren(
         h('div', { class: `nx-flag-badge${addRes.flags.C ? ' active' : ''}` }, `Carry (C): ${addRes.flags.C}`),
         h('div', { class: `nx-flag-badge${addRes.flags.V ? ' active' : ''}` }, `Overflow (V): ${addRes.flags.V}`),
@@ -257,7 +262,7 @@ export async function mount(container, ctx, args) {
             value: String(addA),
             style: 'width:80px',
             oninput: (e) => {
-              addA = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10) || 0;
+              addA = Math.trunc(Number(/** @type {HTMLInputElement} */ (e.target).value)) || 0;
               updateAdditionResult();
             },
           }),
@@ -269,7 +274,7 @@ export async function mount(container, ctx, args) {
             value: String(addB),
             style: 'width:80px',
             oninput: (e) => {
-              addB = parseInt(/** @type {HTMLInputElement} */ (e.target).value, 10) || 0;
+              addB = Math.trunc(Number(/** @type {HTMLInputElement} */ (e.target).value)) || 0;
               updateAdditionResult();
             },
           }),
@@ -292,7 +297,7 @@ export async function mount(container, ctx, args) {
           value: String(floatVal),
           style: 'width:120px;',
           oninput: (e) => {
-            floatVal = parseFloat(/** @type {HTMLInputElement} */ (e.target).value) || 0;
+            floatVal = Number(/** @type {HTMLInputElement} */ (e.target).value); // keeps -0
             updateIeeeResult();
           },
         }),
@@ -307,9 +312,9 @@ export async function mount(container, ctx, args) {
             },
           },
           [
-            h('option', { value: 'half', selected: floatPrec === 'half' }, 'Half (16-bit)'),
-            h('option', { value: 'single', selected: floatPrec === 'single' }, 'Single (32-bit)'),
-            h('option', { value: 'double', selected: floatPrec === 'double' }, 'Double (64-bit)'),
+            h('option', { value: 'half', selected: floatPrec === 'half' }, t('numbers.half')),
+            h('option', { value: 'single', selected: floatPrec === 'single' }, t('numbers.single')),
+            h('option', { value: 'double', selected: floatPrec === 'double' }, t('numbers.double')),
           ],
         ),
       ]),
@@ -342,11 +347,15 @@ export async function mount(container, ctx, args) {
       }
 
       const formulaInfo = h('div', { style: 'margin-top:8px;font-family:var(--font-mono);font-size:12px;' }, [
-        h('p', {}, `Value Type: ${ieee.type} | Formula: ${ieee.formula}`),
+        h(
+          'p',
+          {},
+          `${t('numbers.valueType')}: ${ieee.type} | ${t('numbers.formula')}: ${ieee.formula.replace('fraction', t('numbers.fraction'))}`,
+        ),
         h(
           'p',
           { style: 'color:var(--text-2)' },
-          `Sign: ${ieee.signBit === '0' ? '+1' : '-1'} | Exp (raw): ${parseInt(ieee.expBits, 2)} | Exp (val): ${ieee.expVal}`,
+          `${t('numbers.signShort')}: ${ieee.signBit === '0' ? '+1' : '-1'} | Exp (raw): ${parseInt(ieee.expBits, 2)} | Exp (val): ${ieee.expVal ?? '–'}`,
         ),
       ]);
 
@@ -365,9 +374,9 @@ export async function mount(container, ctx, args) {
         `<strong>0.1 + 0.2 === 0.3?</strong> ${prob.equal ? 'true' : 'false'}<br>` +
         `0.1 = ${prob.a.exact}<br>` +
         `0.2 = ${prob.b.exact}<br>` +
-        `Sum = ${prob.sum.exact}<br>` +
-        `Expected = ${prob.expected.exact}<br>` +
-        `Diff = ${prob.diff}<br><br>${prob.explanation}`;
+        `${t('numbers.sum')} = ${prob.sum.exact}<br>` +
+        `${t('numbers.expected')} = ${prob.expected.exact}<br>` +
+        `${t('numbers.difference')} = ${prob.diff}<br><br>${t('numbers.floatExplanation')}`;
     });
 
     wrap.append(h('div', { class: 'nx-archlab-panel' }, headerRow, ieeeResult, floatProbBtn, probExplainer));
@@ -378,9 +387,11 @@ export async function mount(container, ctx, args) {
       style: 'padding-left:16px;font-family:var(--font-mono);font-size:11px;margin:4px 0;',
     });
     function updateBaseSteps() {
-      stepsIntro.textContent = `Division steps for integer part (${Math.abs(intVal)}):`;
+      stepsIntro.textContent = t('numbers.divisionSteps', { value: Math.abs(intVal) });
       stepsList.replaceChildren(
-        ...getStepByStepDivision(Math.abs(intVal), 2).map((step) => h('li', {}, step.division)),
+        ...getStepByStepDivision(Math.abs(intVal), 2).map((step) =>
+          h('li', {}, step.division.replace('remainder', t('numbers.remainder'))),
+        ),
       );
     }
     updateBaseSteps();
@@ -403,8 +414,8 @@ export async function mount(container, ctx, args) {
         `C: <strong>0x${cpu.C.toString(16).padStart(2, '0').toUpperCase()}</strong> | ` +
         `PC: <strong>0x${cpu.PC.toString(16).padStart(2, '0').toUpperCase()}</strong> | ` +
         `SP: <strong>0x${cpu.SP.toString(16).padStart(2, '0').toUpperCase()}</strong> | ` +
-        `Cycles: <strong>${cpu.cycles}</strong> | ` +
-        `Stage: <span style="color:var(--accent);font-weight:bold">${cpu.stage}</span>`;
+        `${t('cpu.cycles')}: <strong>${cpu.cycles}</strong> | ` +
+        `${t('cpu.stage')}: <span style="color:var(--accent);font-weight:bold">${cpu.stage}</span>`;
     }
 
     if (flagBarEl) {
@@ -412,7 +423,11 @@ export async function mount(container, ctx, args) {
     }
 
     if (outputBoxEl) {
-      outputBoxEl.textContent = cpu.output.length > 0 ? cpu.output.join(', ') : '(empty)';
+      outputBoxEl.textContent = binaryMap.error
+        ? t('cpu.badLine', binaryMap.error)
+        : cpu.output.length > 0
+          ? cpu.output.join(', ')
+          : `(${t('cpu.empty')})`;
     }
 
     if (memGridEl) {
@@ -490,7 +505,7 @@ export async function mount(container, ctx, args) {
 
     // Left: Assembly Editor
     const editorCard = h('div', { class: 'nx-archlab-panel', style: 'display:flex;flex-direction:column;' }, [
-      h('h4', {}, 'Assembly Code (Nexus-8)'),
+      h('h4', {}, t('cpu.code')),
     ]);
     const editorTextarea = h('textarea', {
       class: 'nx-input',
@@ -548,6 +563,7 @@ export const commands = {
 
 export const terminal = {
   archlab: async (ctx, io) => {
+    const { t } = ctx.i18n;
     const args = io.args || [];
     if (args.length === 0) {
       await ctx.commands?.execute?.('shell.launchApp', { appId: 'nexus.archlab' });
@@ -557,14 +573,19 @@ export const terminal = {
     const sub = args[0].toLowerCase();
     if (sub === 'num') {
       const val = parseInt(args[1] || '42', 10);
+      if (Number.isNaN(val)) {
+        io.err('Usage: archlab num <val>\n');
+        return 1;
+      }
       const rep = formatInteger(val, 8);
+      const orOverflow = (part, text) => (part.inRange ? text : t('numbers.overflow'));
       io.out(
-        `Integer Representation for ${val} (8-bit):\n` +
-          `  Hex: ${rep.hex}\n` +
-          `  Two's Complement: ${rep.twosComplement.binary}\n` +
-          `  Sign-Magnitude:   ${rep.signMagnitude.binary}\n` +
-          `  One's Complement: ${rep.onesComplement.binary}\n` +
-          `  Unsigned:         ${rep.unsigned.value}\n`,
+        `${t('cli.integer', { value: String(val) })}\n` +
+          `  Hex: ${rep.hex ?? t('numbers.overflow')}\n` +
+          `  ${t('numbers.twosComp')}: ${orOverflow(rep.twosComplement, rep.twosComplement.binary)}\n` +
+          `  ${t('numbers.signMag')}: ${orOverflow(rep.signMagnitude, rep.signMagnitude.binary)}\n` +
+          `  ${t('numbers.onesComp')}: ${orOverflow(rep.onesComplement, rep.onesComplement.binary)}\n` +
+          `  ${t('numbers.unsigned')}: ${orOverflow(rep.unsigned, rep.unsigned.value)}\n`,
       );
       return 0;
     }
@@ -573,11 +594,11 @@ export const terminal = {
       const val = parseFloat(args[1] || '0.15625');
       const ieee = encodeIEEE754(val, 'single');
       io.out(
-        `IEEE-754 Single Precision (32-bit) for ${val}:\n` +
-          `  Sign bit:     ${ieee.signBit}\n` +
-          `  Exponent:     ${ieee.expBits} (biased ${parseInt(ieee.expBits, 2)}, unadjusted ${ieee.expVal})\n` +
-          `  Mantissa:     ${ieee.mantissaBits}\n` +
-          `  Formula:      ${ieee.formula}\n`,
+        `${t('cli.ieee', { value: String(val) })}\n` +
+          `  ${t('numbers.sign')}: ${ieee.signBit}\n` +
+          `  ${t('numbers.exponent')}: ${ieee.expBits} (${parseInt(ieee.expBits, 2)} → ${ieee.expVal ?? '–'})\n` +
+          `  ${t('numbers.mantissa')}: ${ieee.mantissaBits}\n` +
+          `  ${t('numbers.formula')}: ${ieee.formula.replace('fraction', t('numbers.fraction'))}\n`,
       );
       return 0;
     }
@@ -592,13 +613,13 @@ export const terminal = {
       const bin = assembleNexus8(preset.code);
       cpu.memory.set(bin.binary);
 
-      io.out(`Running Nexus-8 preset: ${preset.name.en}...\n`);
+      io.out(`${t('cli.running', { name: preset.name[ctx.i18n.locale] })}\n`);
       const runner = runCpu(cpu, 500);
       let step = runner.next();
       while (!step.done) {
         step = runner.next();
       }
-      io.out(`CPU Finished. Cycles: ${cpu.cycles}. Output: [${cpu.output.join(', ')}]\n`);
+      io.out(`${t('cli.finished', { cycles: cpu.cycles, output: cpu.output.join(', ') })}\n`);
       return 0;
     }
 

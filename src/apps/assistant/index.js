@@ -18,7 +18,7 @@ export const commands = {
 export function mount(container, ctx, args) {
   const t = (/** @type {string} */ key, /** @type {Record<string, unknown>} */ vars = {}) => ctx.i18n.t(key, vars);
 
-  let inputText = args?.text || args?.intent?.data?.text || '';
+  let inputText = args?.restoredState?.inputText ?? (args?.text || args?.intent?.data?.text || '');
   let outputText = '';
   let isStreaming = false;
   /** @type {AbortController | null} */
@@ -33,6 +33,7 @@ export function mount(container, ctx, args) {
     value: inputText,
     oninput: (e) => {
       inputText = /** @type {HTMLTextAreaElement} */ (e.target).value;
+      ctx.window?.stateChanged();
     },
   });
   const outputEl = h('div', {
@@ -147,7 +148,7 @@ export function mount(container, ctx, args) {
     isStreaming = true;
     abortController = new AbortController();
     outputText = '';
-    outputEl.textContent = 'Thinking...';
+    outputEl.textContent = t('thinking');
     renderFooter();
 
     try {
@@ -171,10 +172,10 @@ export function mount(container, ctx, args) {
     } catch (err) {
       const error = /** @type {Error} */ (err);
       if (error.name !== 'AbortError') {
-        outputText = `Error: ${error.message}`;
+        outputText = t('error', { message: error.message });
         outputEl.textContent = outputText;
       } else {
-        outputText += ' [Stopped]';
+        outputText += ` ${t('stopped')}`;
         outputEl.textContent = outputText;
       }
     } finally {
@@ -187,8 +188,8 @@ export function mount(container, ctx, args) {
   // Initial render
   if (!ctx.ai.isAvailable()) {
     outputEl.textContent = t('emptyState.message');
-  } else if (args?.action && inputText) {
-    // Automatically trigger action if passed in args
+  } else if (args?.action && inputText && args.restoredState === undefined) {
+    // Automatically trigger action if passed in args, but not again after a reload
     const promptMap = {
       explain: 'Explain the following clearly:',
       summarize: 'Summarize the following into bullet points:',
@@ -205,6 +206,7 @@ export function mount(container, ctx, args) {
   replace(container, root);
 
   return {
+    saveState: () => ({ inputText }),
     unmount() {
       if (isStreaming) abortController?.abort();
     },

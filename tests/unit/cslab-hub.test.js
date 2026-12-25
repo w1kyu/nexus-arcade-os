@@ -1,6 +1,7 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
 import { CSLAB_TOOLS, SYLLABUS_TOPICS, terminal } from '../../src/apps/cslab/index.js';
+import { appI18n } from '../helpers/i18n.js';
 
 describe('CS Lab Hub Module', () => {
   it('registers all 8 core computer science educational tools', () => {
@@ -32,7 +33,8 @@ describe('CS Lab Hub Module', () => {
     expect(SYLLABUS_TOPICS.length).toBeGreaterThanOrEqual(8);
     for (const s of SYLLABUS_TOPICS) {
       expect(s.id).toBeTruthy();
-      expect(s.text).toBeTruthy();
+      expect(s.text.en).toBeTruthy();
+      expect(s.text.de).toBeTruthy();
     }
   });
 
@@ -44,7 +46,7 @@ describe('CS Lab Hub Module', () => {
       err: () => {},
     };
 
-    const code = await terminal.cslab({}, io);
+    const code = await terminal.cslab({ i18n: await appI18n('cslab') }, io);
     expect(code).toBe(0);
     expect(out).toContain('nexus.sorting');
     expect(out).toContain('nexus.archlab');

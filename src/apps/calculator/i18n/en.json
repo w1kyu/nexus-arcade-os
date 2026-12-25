@@ -40,5 +40,8 @@
   "complexRoots": "Complex roots: {re} ± {im}i",
   "roots": "Roots: x1 = {x1}, x2 = {x2}",
   "row": "Row",
-  "equation": "Equation"
+  "equation": "Equation",
+  "cli": {
+    "failed": "Could not evaluate: \"{expr}\""
+  }
 }

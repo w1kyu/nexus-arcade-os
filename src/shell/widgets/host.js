@@ -40,7 +40,7 @@ const MAX_SIZE = 8;
 export function createWidgetHost(shell) {
   const sys = shell.system();
   const { t } = shell;
-  const layer = h('div', { class: 'nx-widgets', role: 'region', 'aria-label': t('widgets.region') });
+  const layer = h('div', { class: 'nx-widgets', role: 'region', 'aria-label': t('widgets.region'), tabindex: '-1' });
   shell.layers.desktop.append(layer);
   const session = shell.session;
   /** @type {PlacedWidget[]} */
@@ -51,6 +51,7 @@ export function createWidgetHost(shell) {
    * @property {HTMLElement} el
    * @property {HTMLElement} body
    * @property {() => void} dispose
+   * @property {() => void} [onRemove]
    * @property {Set<(size: [number, number]) => void>} resizeFns
    * @property {Set<(key: string) => void>} configFns
    */
@@ -160,6 +161,7 @@ export function createWidgetHost(shell) {
       const mod = await entry.decl.load();
       if (mounted.get(p.id) !== m) return dispose();
       const handle = await /** @type {any} */ (mod).mount(body, widgetCtx, shell);
+      m.onRemove = () => handle?.onRemove?.();
       const inner = m.dispose;
       m.dispose = () => {
         try {
@@ -336,10 +338,12 @@ export function createWidgetHost(shell) {
     if (i < 0) return;
     const el = mounted.get(id)?.el;
     const next = el && /** @type {HTMLElement | null} */ (el.nextElementSibling ?? el.previousElementSibling);
+    mounted.get(id)?.onRemove?.();
     unmount(id);
     placed.splice(i, 1);
     save();
-    next?.focus();
+    // Not to the desktop: it would select an icon, and the next Delete would put that into the trash.
+    (next ?? layer).focus();
   }
 
   /** Mounts the current workspace's widgets (and unmounts the others: no hidden timers). */

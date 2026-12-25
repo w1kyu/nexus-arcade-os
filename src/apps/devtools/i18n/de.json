@@ -40,6 +40,145 @@
     "validate": "Validieren",
     "format": "Formatieren",
     "minify": "Minimieren",
-    "convert": "Konvertieren"
+    "convert": "Konvertieren",
+    "converted": "Umgewandelt"
+  },
+  "json": {
+    "input": "JSON-Eingabe",
+    "output": "Formatiert / umgewandelt",
+    "paste": "JSON hier einfügen…",
+    "valid": "Gültiges JSON",
+    "syntaxError": "Syntaxfehler: {error} (Zeile {line}, Spalte {column})",
+    "formatted": "Mit 2 Leerzeichen formatiert",
+    "minified": "JSON minimiert",
+    "sort": "Schlüssel sortieren",
+    "sorted": "JSON-Schlüssel sortiert",
+    "toTypes": "JSON → TS-Typen",
+    "csv": "In CSV umgewandelt",
+    "yaml": "In YAML umgewandelt",
+    "types": "TypeScript-Typen erzeugt"
+  },
+  "crypto": {
+    "input": "Text / Daten",
+    "output": "Ergebnis",
+    "base64url": "Base64 (URL-sicher)",
+    "hex": "Hexadezimal",
+    "binary": "Binär (01)",
+    "url": "URL-Kodierung",
+    "html": "HTML-Entities",
+    "unicode": "Unicode-Escapes",
+    "md5": "MD5-Hash",
+    "sha256": "SHA-256-Hash",
+    "sha512": "SHA-512-Hash",
+    "crc32": "CRC32-Prüfsumme",
+    "aes": "AES-GCM (mit Passwort)",
+    "rsa": "RSA-Schlüsselpaar erzeugen",
+    "encode": "Kodieren / Hash",
+    "decode": "Dekodieren / Entschlüsseln",
+    "secret": "Schlüssel / Passwort…",
+    "notBinary": "Kein Binär-Byte: {byte}",
+    "done": "Fertig",
+    "aesFailed": "Das Entschlüsseln hat nicht geklappt. Prüfe das Passwort und den Text."
+  },
+  "regex": {
+    "input": "Testtext",
+    "output": "Treffer",
+    "pattern": "Regulärer Ausdruck…",
+    "flags": "Flags (g, i, m, s, u)",
+    "presets": "Vorlagen…",
+    "patternLabel": "Muster:",
+    "at": "[#{n}] an Position {index}: \"{match}\"",
+    "captures": "Gruppen: {list}",
+    "named": "Benannt: {list}",
+    "explanation": "─── Erklärung des Musters ───",
+    "status": {
+      "one": "{count} Treffer",
+      "other": "{count} Treffer"
+    },
+    "found": {
+      "one": "{count} Treffer:",
+      "other": "{count} Treffer:"
+    }
+  },
+  "jwt": {
+    "input": "Kodiertes Token",
+    "output": "Dekodierter Header & Payload",
+    "expired": "Das Token ist abgelaufen!",
+    "valid": "Das Token ist nicht abgelaufen",
+    "never": "nie",
+    "status": "Abgelaufen: {expired} (läuft ab: {expires})\nSignatur: {signature}",
+    "yes": "ja",
+    "no": "nein"
+  },
+  "uuid": {
+    "title": "UUID- / ULID- / NanoID-Generator",
+    "list": "Erzeugte IDs",
+    "v4": "UUID v4 (zufällig)",
+    "v7": "UUID v7 (nach Zeit sortiert)",
+    "type": "Typ:",
+    "count": "Anzahl:",
+    "done": "{count} {type}-IDs erzeugt"
+  },
+  "timestamp": {
+    "input": "Zeitstempel / ISO-Datum",
+    "output": "Formate",
+    "now": "Aktuelle Zeit einsetzen",
+    "result": "Unix-Sekunden:      {sec}\nUnix-Millisekunden: {ms}\nISO 8601 (UTC):     {iso}\nOrtszeit:           {local}\nUTC:                {utc}\nRelativ:            {relative}"
+  },
+  "bases": {
+    "title": "Zahlensystem-Umrechner",
+    "input": "Zahl",
+    "output": "Zahlensysteme & Darstellungen",
+    "result": "Dezimal:     {dec}\nHexadezimal: 0x{hex}\nBinär:       0b{bin}\nOktal:       0o{oct}\n\n─── Zweierkomplement ───\n8 Bit:       {b8}\n16 Bit:      {b16}\n32 Bit:      {b32}\n\n─── Byte-Reihenfolge (32 Bit) ───\nBig Endian:    {big}\nLittle Endian: {little}"
+  },
+  "cron": {
+    "title": "Cron-Ausdruck",
+    "input": "Cron-Ausdruck (Minute Stunde Tag Monat Wochentag)",
+    "output": "Erklärung & nächste Läufe",
+    "result": "Erklärung: {desc}\n\n─── Nächste 10 Läufe ───\n{runs}",
+    "valid": "Gültiger Cron-Ausdruck"
+  },
+  "text": {
+    "input": "Text",
+    "output": "Umgewandelter Text",
+    "stats": "{chars} Zeichen, {words} Wörter, {lines} Zeilen, {bytes} Bytes",
+    "titleCase": "Wortanfänge groß",
+    "sort": "Zeilen sortieren",
+    "dedupe": "Doppelte Zeilen entfernen",
+    "lorem": "Lorem Ipsum (3 Absätze)",
+    "apply": "Anwenden"
+  },
+  "table": {
+    "title": "Markdown-Tabelle erstellen",
+    "output": "Fertige Tabelle",
+    "addRow": "+ Zeile",
+    "addCol": "+ Spalte",
+    "col": "Spalte {n}"
+  },
+  "css": {
+    "output": "Erzeugtes CSS",
+    "shadow": "Schatten (box-shadow)",
+    "radius": "Ecken (border-radius)",
+    "bezier": "Bewegung (cubic-bezier)"
+  },
+  "svg": {
+    "input": "SVG-Eingabe",
+    "output": "Optimiertes SVG & Daten-URI"
+  },
+  "qr": {
+    "input": "Text / URL für den Code",
+    "output": "QR-Code als SVG"
+  },
+  "faker": {
+    "output": "Erzeugte JSON-Daten",
+    "en": "Englisch (USA)",
+    "de": "Deutsch (DE)"
+  },
+  "cheatsheet": {
+    "title": "Nachschlageliste",
+    "text": "─── HTTP-Statuscodes ───\n200 OK — Standardantwort bei Erfolg\n201 Created — Anfrage erfüllt, neue Ressource erstellt\n204 No Content — Erfolgreich, Antwort ohne Inhalt\n301 Moved Permanently — Ressource hat dauerhaft eine neue Adresse\n304 Not Modified — Die Version im Cache ist aktuell\n400 Bad Request — Fehlerhafte Anfrage\n401 Unauthorized — Anmeldung nötig\n403 Forbidden — Zugriff verweigert\n404 Not Found — Ressource nicht gefunden\n422 Unprocessable Entity — Inhaltliche Fehler in der Anfrage\n500 Internal Server Error — Allgemeiner Serverfehler\n502 Bad Gateway — Ungültige Antwort vom Server dahinter\n503 Service Unavailable — Server überlastet oder in Wartung\n\n─── MIME-Typen ───\napplication/json       — JSON-Daten\napplication/javascript — JavaScript-Code\ntext/html              — HTML-Dokument\ntext/css               — CSS-Stylesheet\nimage/svg+xml          — SVG-Grafik\nimage/png              — PNG-Bild\nimage/jpeg             — JPEG-Bild\napplication/pdf        — PDF-Dokument\n\n─── Tastenwerte in Keyboard-Events ───\nEnter: \"Enter\", Escape: \"Escape\", Space: \" \", Tab: \"Tab\"\nArrowUp: \"ArrowUp\", ArrowDown: \"ArrowDown\"\nMod-Taste: event.metaKey (macOS) || event.ctrlKey (Windows/Linux)"
+  },
+  "terminal": {
+    "unknownAlgorithm": "Unbekannter Algorithmus: {name}"
   }
 }

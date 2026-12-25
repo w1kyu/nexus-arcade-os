@@ -22,7 +22,25 @@
     "exponent": "Exponent mit Bias (e)",
     "mantissa": "Mantisse / Fraktion (m)",
     "floatProblem": "Warum ist 0.1 + 0.2 ≠ 0.3?",
-    "baseConv": "Schrittweise Basisumrechnung"
+    "baseConv": "Schrittweise Basisumrechnung",
+    "range": "Bereich",
+    "overflow": "Überlauf",
+    "sum": "Summe",
+    "valueType": "Werttyp",
+    "formula": "Formel",
+    "fraction": "Fraktion",
+    "signShort": "Vorzeichen",
+    "expected": "Erwartet",
+    "difference": "Differenz",
+    "floatExplanation": "Im Binärsystem (Basis 2) sind 0,1 (1/10) und 0,2 (1/5) periodische Brüche, so wie 1/3 im Dezimalsystem. Beim Runden auf 53 Mantissenbits entsteht ein winziger Fehler, daher ist die Summe 0,30000000000000004.",
+    "signMagNote": "Vorzeichenbit + Betragsbits",
+    "onesCompNote": "Negative Zahlen: invertierte Bits",
+    "half": "Halb (16 Bit)",
+    "single": "Einfach (32 Bit)",
+    "double": "Doppelt (64 Bit)",
+    "divisionSteps": "Divisionsschritte für den ganzzahligen Teil ({value}):",
+    "nBits": "{n} Bit",
+    "remainder": "Rest"
   },
   "cpu": {
     "preset": "Beispielprogramm:",
@@ -34,7 +52,11 @@
     "registers": "Register",
     "memory": "RAM (256 Bytes)",
     "output": "Konsolenausgabe",
-    "stage": "Zyklusphase"
+    "stage": "Zyklusphase",
+    "cycles": "Takte",
+    "empty": "leer",
+    "badLine": "Zeile {line} ist kein gültiger Befehl oder passt nicht in den Speicher: {text}",
+    "code": "Assembler-Code (Nexus-8)"
   },
   "controls": {
     "save": "Zustand speichern",
@@ -42,5 +64,11 @@
     "exportPng": "PNG exportieren",
     "exportSvg": "SVG exportieren",
     "invalid": "Diese Datei ist kein gespeichertes CPU-Programm."
+  },
+  "cli": {
+    "integer": "{value} als 8-Bit-Ganzzahl:",
+    "ieee": "{value} in IEEE 754 mit einfacher Genauigkeit (32 Bit):",
+    "running": "Nexus-8-Programm läuft: {name}…",
+    "finished": "CPU fertig. Takte: {cycles}. Ausgabe: [{output}]"
   }
 }

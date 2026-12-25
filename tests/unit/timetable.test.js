@@ -7,7 +7,9 @@ import {
   isCourseActiveThisWeek,
   parseTimetableJSON,
   timeToMinutes,
+  timeUntil,
 } from '../../src/apps/timetable/model.js';
+import { appI18n } from '../helpers/i18n.js';
 
 describe('Timetable Model', () => {
   it('calculates biweekly A/B weeks correctly', () => {
@@ -153,5 +155,29 @@ describe('Timetable Model', () => {
       'DTSTART;TZID=Europe/Berlin:20261013T100000',
     ]);
     expect(ics).toContain('SUMMARY:Law\\, Ethics\\; Tech');
+  });
+
+  it('says how far away a course is in days and hours', async () => {
+    const [en, de] = [(await appI18n('timetable')).t, (await appI18n('timetable', 'de')).t];
+    expect([59, 61, 6329, 1500].map((min) => timeUntil(en, min))).toEqual([
+      'in 59 min',
+      'in 1 h 1 min',
+      'in 4 days 9 h',
+      'in 1 day 1 h',
+    ]);
+    expect([59, 61, 6329, 1500].map((min) => timeUntil(de, min))).toEqual([
+      'in 59 Min.',
+      'in 1 Std. 1 Min.',
+      'in 4 Tagen 9 Std.',
+      'in 1 Tag 1 Std.',
+    ]);
+  });
+
+  it('folds long lines of the .ics export after 75 octets', () => {
+    /** @type {any} */
+    const course = { id: 'c', name: 'Größen und Übungen '.repeat(8), type: 'lecture', dayOfWeek: 2 };
+    const ics = exportTimetableToICS([course]);
+    expect(ics.split('\r\n').filter((line) => new TextEncoder().encode(line).length > 75)).toEqual([]);
+    expect(ics.replaceAll('\r\n ', '')).toContain(`SUMMARY:${course.name}\r\n`);
   });
 });

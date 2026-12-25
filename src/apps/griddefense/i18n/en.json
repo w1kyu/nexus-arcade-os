@@ -44,5 +44,18 @@
     "victory": "Victory! All waves repelled!",
     "defeat": "Grid Overrun! Core destroyed.",
     "selectTower": "Select a turret or choose one below to place on the grid."
+  },
+  "maps": {
+    "circuit": "Circuit Cross",
+    "highway": "Neon Highway",
+    "binary_fork": "Binary Fork",
+    "spiral": "Quantum Spiral",
+    "zigzag": "Cyber Zigzag",
+    "double_trouble": "Double Trouble",
+    "labyrinth": "The Labyrinth",
+    "perimeter": "Perimeter Patrol",
+    "convergence": "Core Convergence",
+    "death_valley": "Death Valley",
+    "omega": "Omega Nexus"
   }
 }

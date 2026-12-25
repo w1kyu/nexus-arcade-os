@@ -163,7 +163,7 @@ it.each([
   stubBrowserGaps();
   ({ system } = await bootAllApps());
   await system.lifecycle.launch(appId);
-  await vi.waitFor(() => expect(at(clock).textContent).toContain('0:01'), 3000);
+  await vi.waitFor(() => expect(at(clock).textContent).toContain('0:01'));
   at(clock).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   await new Promise((resolve) => setTimeout(resolve, 1200));
   expect(at(clock).textContent).toContain('0:01');

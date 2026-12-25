@@ -12,7 +12,7 @@
     "bookmark": "Marke",
     "trim": "Auswahl zuschneiden",
     "download": "WAV herunterladen",
-    "empty": "Noch keine Aufnahmen",
+    "empty": "Noch keine Aufnahmen. Drücke „Aufnehmen“, um zu starten.",
     "trimStart": "Anfang (Sekunden):",
     "trimEnd": "Ende (Sekunden, höchstens {max}):"
   },

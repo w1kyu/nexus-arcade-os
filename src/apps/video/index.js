@@ -1,5 +1,6 @@
 // @ts-check
-import { h, icon } from '../../ui/dom.js';
+import { emptyState } from '../../ui/components.js';
+import { button, h, icon } from '../../ui/dom.js';
 import { readUtf8 } from '../../ui/document.js';
 import { findDuration } from '../../ui/media.js';
 import { resolvePath } from '../../ui/paths.js';
@@ -337,7 +338,12 @@ export async function mount(hostElement, ctx, args = {}) {
   const buttonsRow = h('div', { class: 'nx-video-buttons-row' }, leftControls, rightControls);
   controls.append(timelineRow, buttonsRow);
 
-  container.append(video, previewVideo, subtitleOverlay, controls);
+  const noVideos = emptyState({
+    icon: 'file-video',
+    title: ctx.i18n.t('video.empty'),
+    action: button({ label: ctx.i18n.t('video.openLocal'), onClick: () => importVideoFile() }),
+  });
+  container.append(noVideos, video, previewVideo, subtitleOverlay, controls);
 
   // Sidebar Playlist
   const sidebar = h('aside', { class: 'nx-video-sidebar is-collapsed' });
@@ -408,6 +414,8 @@ export async function mount(hostElement, ctx, args = {}) {
   });
 
   function renderPlaylist() {
+    noVideos.hidden = playlist.length > 0;
+    video.hidden = !noVideos.hidden;
     playlistItems.replaceChildren(
       ...playlist.map((item, idx) =>
         h(

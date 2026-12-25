@@ -26,6 +26,7 @@
     "save": "Save (Ctrl+S)"
   },
   "chart": {
+    "empty": "No numbers here. Select cells with numbers, then add a chart.",
     "bar": "Bar Chart",
     "line": "Line Chart",
     "pie": "Pie Chart",

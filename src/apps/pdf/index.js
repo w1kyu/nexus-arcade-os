@@ -1,4 +1,5 @@
 // @ts-check
+import { emptyState } from '../../ui/components.js';
 import { h, icon } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { draggedPaths, PATHS_MIME } from '../../ui/file-icons.js';
@@ -78,7 +79,8 @@ export async function mount(container, ctx, args) {
   // Viewer elements
   const viewerContainer = h('div', { class: 'nx-pdf-viewer-container', style: 'display: none;' });
   const pdfFrame = /** @type {HTMLIFrameElement} */ (h('iframe', { class: 'nx-pdf-frame', title: t('viewer.frame') }));
-  viewerContainer.appendChild(pdfFrame);
+  const noPdf = emptyState({ icon: 'file-text', title: t('viewer.noDocument'), text: t('viewer.openPrompt') });
+  viewerContainer.append(noPdf, pdfFrame);
 
   // Combiner elements
   const combinerContainer = h('div', { class: 'nx-pdf-combiner-view' });
@@ -181,6 +183,8 @@ export async function mount(container, ctx, args) {
   }
 
   function setViewMode(mode) {
+    noPdf.hidden = !!doc.pdfBlobUrl;
+    pdfFrame.hidden = !doc.pdfBlobUrl;
     if (mode === 'viewer') {
       viewerContainer.style.display = 'flex';
       combinerContainer.style.display = 'none';

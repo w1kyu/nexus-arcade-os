@@ -26,6 +26,7 @@
     "save": "Speichern (Strg+S)"
   },
   "chart": {
+    "empty": "Hier sind keine Zahlen. Wähle Zellen mit Zahlen aus und füge ein Diagramm ein.",
     "bar": "Balkendiagramm",
     "line": "Liniendiagramm",
     "pie": "Kreisdiagramm",

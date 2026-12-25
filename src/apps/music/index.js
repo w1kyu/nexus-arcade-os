@@ -607,12 +607,15 @@ export async function mount(hostElement, ctx, args = {}) {
     });
   }
 
+  function showNoSongs() {
+    if (library.length) return false;
+    contentArea.replaceChildren(emptyState({ icon: 'music', title: t('music.empty') }));
+    return true;
+  }
+
   function renderSongsView() {
     titleEl.textContent = t('music.songs', 'Songs');
-    if (library.length === 0) {
-      contentArea.replaceChildren(emptyState({ icon: 'music', title: t('music.empty') }));
-      return;
-    }
+    if (showNoSongs()) return;
     const tracks = getFilteredTracks();
 
     const table = h(
@@ -682,6 +685,7 @@ export async function mount(hostElement, ctx, args = {}) {
 
   function renderAlbumsView() {
     titleEl.textContent = t('music.albums', 'Albums');
+    if (showNoSongs()) return;
     const tracks = getFilteredTracks();
     const albumsMap = new Map();
 
@@ -726,6 +730,7 @@ export async function mount(hostElement, ctx, args = {}) {
 
   function renderArtistsView() {
     titleEl.textContent = t('music.artists', 'Artists');
+    if (showNoSongs()) return;
     const tracks = getFilteredTracks();
     const artistsMap = new Map();
 

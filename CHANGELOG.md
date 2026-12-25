@@ -731,6 +731,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - German: the keys are "Strg", "Umschalt" and "Leertaste" in all lists of shortcuts, and the games say "gegen KI".
 - Exams, Tasks and Grades: dates and grades follow your language. Before, Exams and Tasks showed "2026-12-25", and Grades showed "1.65" in German.
 - Flashcards: the list of cards does not show the signs of the formatting ("**").
+- Music, Video Player, Voice Recorder, PDF Tools and the chart of Sheets: when there is nothing to show, they say what to do.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

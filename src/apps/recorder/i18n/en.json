@@ -12,7 +12,7 @@
     "bookmark": "Bookmark",
     "trim": "Trim Selection",
     "download": "Download WAV",
-    "empty": "No recordings yet",
+    "empty": "No recordings yet. Press Record to start.",
     "trimStart": "Trim start time (seconds):",
     "trimEnd": "Trim end time (seconds, max {max}):"
   },

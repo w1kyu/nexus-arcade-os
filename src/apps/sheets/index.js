@@ -1,4 +1,5 @@
 // @ts-check
+import { emptyState } from '../../ui/components.js';
 import { checkDocument, followFile, readUtf8 } from '../../ui/document.js';
 import { capturePointer, h, icon } from '../../ui/dom.js';
 import { resolvePath } from '../../ui/paths.js';
@@ -667,6 +668,7 @@ export async function mount(container, ctx, args = {}) {
     // Collect data points from range
     const labels = [];
     const values = [];
+    let hasNumbers = false;
     const valueCol = Math.min(range.startCol + 1, range.endCol); // one column: values without labels
 
     for (let r = range.startRow; r <= range.endRow; r++) {
@@ -674,6 +676,11 @@ export async function mount(container, ctx, args = {}) {
       const valCell = sheet.cells[`${valueCol}:${r}`];
       labels.push(labelCell ? String(labelCell.value) : `R${r + 1}`);
       values.push(valCell ? Number(valCell.value) || 0 : 0);
+      hasNumbers ||= !!valCell && valCell.value !== '' && Number.isFinite(Number(valCell.value));
+    }
+    if (!hasNumbers) {
+      canvas.replaceWith(emptyState({ icon: 'activity', title: ctx.i18n.t('chart.empty') }));
+      return;
     }
 
     const w = canvas.width;

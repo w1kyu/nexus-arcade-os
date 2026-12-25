@@ -12,6 +12,7 @@
     "screenshot": "Screenshot Frame to Pictures",
     "pip": "Picture-in-Picture",
     "fullscreen": "Fullscreen",
+    "empty": "No videos yet. Open a video file to start.",
     "openLocal": "Open local video file",
     "loopA": "Loop A set: {time}. Click again to set B.",
     "loopOn": "Looping {from} - {to}. Click to clear."

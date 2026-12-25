@@ -12,6 +12,7 @@
     "screenshot": "Frame als Screenshot speichern",
     "pip": "Bild-im-Bild",
     "fullscreen": "Vollbild",
+    "empty": "Noch keine Videos. Öffne eine Videodatei, um zu starten.",
     "openLocal": "Videodatei öffnen",
     "loopA": "Anfang A: {time}. Klicke noch einmal, um B zu setzen.",
     "loopOn": "Schleife {from} – {to}. Klicke, um sie zu löschen."

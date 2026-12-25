@@ -168,8 +168,18 @@
     padding: 12px;
     gap: 12px;
   }
+  .nx-recorder-waveform-canvas {
+    min-height: 32px;
+  }
   .nx-recorder-sidebar {
     width: auto;
     border-left: 0;
+  }
+  /* The list is under the recorder here: one line, so that the record button stays in view. */
+  .nx-recorder-list > .nx-empty {
+    padding: 0;
+    & > .nx-empty-icon {
+      display: none;
+    }
   }
 }

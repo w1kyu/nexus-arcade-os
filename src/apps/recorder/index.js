@@ -1,5 +1,6 @@
 // @ts-check
 import { fileTimestamp } from '../../ui/dates.js';
+import { emptyState } from '../../ui/components.js';
 import { h, icon } from '../../ui/dom.js';
 import { createDrafts } from '../../ui/drafts.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
@@ -476,20 +477,15 @@ export async function mount(container, ctx) {
         }
       }
       recordings.sort((a, b) => b.date - a.date);
-      renderRecordingsList();
     } catch {
-      /* /Music/Recordings empty */
+      /* /Music/Recordings comes with the first recording */
     }
+    renderRecordingsList();
   }
 
   function renderRecordingsList() {
     if (recordings.length === 0) {
-      listEl.replaceChildren(
-        h('div', {
-          style: 'padding: 20px; text-align: center; color: var(--text-3); font-size: 12px;',
-          text: ctx.i18n.t('recorder.empty'),
-        }),
-      );
+      listEl.replaceChildren(emptyState({ icon: 'mic', title: ctx.i18n.t('recorder.empty') }));
       return;
     }
 

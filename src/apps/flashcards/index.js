@@ -349,7 +349,7 @@ export async function mount(container, ctx, args = {}) {
         h('td', {}, h('span', { class: 'nx-grades-badge is-planned', text: t(TYPE_KEYS[card.type]) })),
         h('td', {
           style: { maxWidth: '360px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-          text: card.front,
+          text: card.front.replace(/(\*\*|`)(.+?)\1/g, '$2'), // one line of plain text
         }),
         h('td', { text: card.fsrs.stability ? `${card.fsrs.stability}d` : t('newCount') }),
         h(

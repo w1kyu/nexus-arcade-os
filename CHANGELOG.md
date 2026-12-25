@@ -730,6 +730,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Clock and Calculator: in a maximised window, the cards and the keys keep a normal size.
 - German: the keys are "Strg", "Umschalt" and "Leertaste" in all lists of shortcuts, and the games say "gegen KI".
 - Exams, Tasks and Grades: dates and grades follow your language. Before, Exams and Tasks showed "2026-12-25", and Grades showed "1.65" in German.
+- Flashcards: the list of cards does not show the signs of the formatting ("**").
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

@@ -170,6 +170,7 @@ describe('Nexus Sheets Formula Engine', () => {
       expect(evaluateFormula('=COUNTIF(A1:C1, "TRUE")', flags)).toBe(2);
       expect(evaluateFormula('=COUNTIF(A1:C1, TRUE)', flags)).toBe(2);
       expect(evaluateFormula('=COUNTIF(A1:C1, "<>TRUE")', flags)).toBe(1);
+      expect(evaluateFormula('=COUNTIF(A1:C1, "*")', flags)).toBe(0);
       expect(evaluateFormula('=SUMIF(A1:C1, ">10")', ctx)).toBe(50);
       expect(evaluateFormula('=AVERAGEIF(A1:C1, ">10")', ctx)).toBe(25);
 

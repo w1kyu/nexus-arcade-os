@@ -1123,8 +1123,8 @@ const cellsOf = (range) => [range].flat(2);
  * @returns {boolean}
  */
 function matchesCriteria(val, criteria) {
-  // A criterion is text: "TRUE" also finds the result of `=A1>5`.
-  if (typeof val === 'boolean' && typeof criteria === 'string') val = String(val);
+  // A criterion is text: "TRUE" also finds the result of `=A1>5`. Wildcards match texts only.
+  if (typeof val === 'boolean' && typeof criteria === 'string' && !/[*?]/.test(criteria)) val = String(val);
   if (val === '' && criteria !== '' && !String(criteria).startsWith('<>')) return false; // an empty cell is not 0
   if (typeof criteria === 'string') {
     const match = criteria.match(/^([<>=!]+)(.*)$/);

@@ -468,6 +468,17 @@ test.describe('Phase 6 — Office & Creative Apps', () => {
       await expect(text.locator('h1[id]')).toHaveCount(0);
     });
 
+    test('a table of contents at the start of a heading leads to that heading', async ({ page }) => {
+      const { text, put, button } = await openWrite(page);
+      await put('<h1>One</h1><p>abc</p>', 'h1');
+      await text.evaluate((el) =>
+        getSelection()?.collapse(/** @type {Node} */ (el.querySelector('h1')?.firstChild), 0),
+      );
+      await button('Table of Contents').click();
+      await expect(text.locator('.nx-write-toc a')).toHaveAttribute('href', '#heading-1');
+      await expect(text.locator('h1#heading-1')).toHaveText('One');
+    });
+
     test('a table of contents on a very large page can be undone', async ({ page }) => {
       const { text, button } = await openWrite(page);
       await text.evaluate((el) => {

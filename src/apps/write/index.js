@@ -1332,6 +1332,7 @@ export async function mount(container, ctx, args) {
         for (const item of half.querySelectorAll('li')) if (isEmpty(item)) item.remove();
         if (isEmpty(half)) half.remove();
       }
+      if (part.id && !part.isConnected) rest.id = part.id; // links to this heading
       if (part instanceof HTMLOListElement && rest instanceof HTMLOListElement)
         rest.start = part.start + part.children.length; // goes on counting
       if (rest.matches('ul,ol')) dropShells(rest);

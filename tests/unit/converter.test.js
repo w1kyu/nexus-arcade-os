@@ -33,6 +33,8 @@ describe('Unit Converter Model', () => {
     expect(convertUnit(100, 'C', 'F', 'temperature')).toBe(212);
     expect(convertUnit(32, 'F', 'C', 'temperature')).toBe(0);
     expect(convertUnit(0, 'C', 'K', 'temperature')).toBe(273.15);
+    expect(convertUnit(273, 'K', 'C', 'temperature')).toBe(-0.15);
+    expect(convertUnit(273.16, 'K', 'C', 'temperature')).toBe(0.01);
   });
 
   it('converts cooking units', () => {

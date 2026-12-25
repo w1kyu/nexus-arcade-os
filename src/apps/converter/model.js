@@ -301,7 +301,8 @@ export function convertUnit(val, fromUnitId, toUnitId, categoryId) {
   }
 
   // Whole numbers stay exact (1 PiB = 1125899906842624 B); others lose the binary rounding noise.
-  return Number.isSafeInteger(result) ? result : Number(result.toPrecision(14));
+  // Kelvin minus 273.15 leaves more noise than a factor does.
+  return Number.isSafeInteger(result) ? result : Number(result.toPrecision(categoryId === 'temperature' ? 12 : 14));
 }
 
 /**

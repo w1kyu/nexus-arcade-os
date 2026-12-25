@@ -1123,6 +1123,8 @@ const cellsOf = (range) => [range].flat(2);
  * @returns {boolean}
  */
 function matchesCriteria(val, criteria) {
+  // A criterion is text: "TRUE" also finds the result of `=A1>5`.
+  if (typeof val === 'boolean' && typeof criteria === 'string') val = String(val);
   if (val === '' && criteria !== '' && !String(criteria).startsWith('<>')) return false; // an empty cell is not 0
   if (typeof criteria === 'string') {
     const match = criteria.match(/^([<>=!]+)(.*)$/);
@@ -1145,8 +1147,7 @@ function matchesCriteria(val, criteria) {
       return compareValues(useNum ? numVal : val, useNum ? numTarget : targetStr, op);
     }
   }
-  // A criterion is text: "TRUE" also finds the result of `=A1>5`.
-  return compareValues(typeof val === 'boolean' && typeof criteria === 'string' ? String(val) : val, criteria, '=');
+  return compareValues(val, criteria, '=');
 }
 
 /** The place of a value in a column, or -1. @param {any[]} cells @param {any} value */

@@ -11,7 +11,7 @@ export const escapeHtml = (s) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
 /**
- * True for a key typed in another window (an editor) or in a text field of the shell (a dialog, the command
+ * True for a key pressed in another window (an editor) or in a dialog of the shell (a question, the command
  * palette, the lock screen). It belongs there; for listeners on `window`.
  * @param {KeyboardEvent} event
  * @param {Element} container of the app that listens
@@ -19,7 +19,7 @@ export const escapeHtml = (s) =>
 export const isForeignKey = (event, container) => {
   if (!(event.target instanceof Element)) return false;
   const win = event.target.closest('.nx-window');
-  return win ? !win.contains(container) : event.target.matches('input, textarea, [contenteditable]');
+  return win ? !win.contains(container) : !!event.target.closest('[role="dialog"], input, textarea, [contenteditable]');
 };
 
 /**

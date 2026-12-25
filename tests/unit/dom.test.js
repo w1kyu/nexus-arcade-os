@@ -40,15 +40,16 @@ it('replaceLong() adds rows only near the end of the list, and none after the li
   expect(list.textContent).toBe('empty');
 });
 
-it('isForeignKey() knows the keys of another window and of a text field outside all windows', () => {
+it('isForeignKey() knows the keys of another window and of a dialog or a text field outside all windows', () => {
   const app = h('div', {}, h('input'));
   const button = h('button');
   const other = h('div', { class: 'nx-window' }, h('p'));
-  const dialog = h('div', {}, h('input', { type: 'password' }));
-  document.body.append(h('div', { class: 'nx-window' }, button, app), other, dialog);
+  const field = h('input', { type: 'password' });
+  const dialog = h('div', { role: 'dialog' }, h('button'));
+  document.body.append(h('div', { class: 'nx-window' }, button, app), other, field, dialog);
   const foreign = (/** @type {Element} */ target) => isForeignKey(/** @type {any} */ ({ target }), app);
   expect([app.firstElementChild, button, document.body].map(foreign)).toEqual([false, false, false]);
-  expect([other.firstElementChild, dialog.firstElementChild].map(foreign)).toEqual([true, true]);
+  expect([other.firstElementChild, field, dialog.firstElementChild].map(foreign)).toEqual([true, true, true]);
 });
 
 it('replace() skips empty children', () => {

@@ -1,5 +1,5 @@
 // @ts-check
-import { createGameShell, gsButton, gsSelect } from '../../games/engine/index.js';
+import { createGameShell, gsButton, gsPauseButton, gsSelect } from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import {
   BOARD_SIZE,
@@ -84,7 +84,7 @@ export async function mount(container, ctx) {
         { score: true },
       ),
     ),
-    gsButton('⏸', () => shell.pause(), { 'aria-label': shell.labels().pause }),
+    gsPauseButton(shell),
   );
 
   // Main 8x8 Grid

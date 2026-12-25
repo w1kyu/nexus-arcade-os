@@ -2,7 +2,7 @@
 // Game shell: the baseline every arcade title shares — localized pause menu (Escape), game-over
 // celebration, high scores, per-mode statistics, XP, toasts, and a keyboard/gamepad grid cursor.
 
-import { h } from '../../ui/dom.js';
+import { h, icon } from '../../ui/dom.js';
 import { GameAudio } from './audio.js';
 import { activeGamepads } from './input.js';
 import { alone, GameScoreService } from './scores.js';
@@ -584,13 +584,18 @@ export function readLobbyArgs(args) {
 // ── Small toolbar widgets ───────────────────────────────────────────────────────────────────
 
 /**
- * @param {string} label
+ * @param {string | HTMLElement} label
  * @param {(e: MouseEvent) => void} onClick
  * @param {Record<string, any>} [props] e.g. `{ 'data-testid': 'new', class: 'primary' }`
  */
 export function gsButton(label, onClick, props = {}) {
   const { class: extra = '', ...rest } = props;
   return h('button', { type: 'button', class: `nx-gs-btn ${extra}`.trim(), onclick: onClick, ...rest }, label);
+}
+
+/** Opens the pause menu. @param {Pick<ReturnType<typeof createGameShell>, 'pause' | 'labels'>} shell */
+export function gsPauseButton(shell) {
+  return gsButton(icon('pause', { size: 18 }), () => shell.pause(), { 'aria-label': shell.labels().pause });
 }
 
 /**

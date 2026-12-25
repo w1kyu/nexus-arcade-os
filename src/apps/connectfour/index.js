@@ -3,6 +3,7 @@ import {
   GridCursor,
   createGameShell,
   gsButton,
+  gsPauseButton,
   gsSelect,
   gsToggleGroup,
   readLobbyArgs,
@@ -109,7 +110,7 @@ export async function mount(container, ctx, args) {
         ),
       { 'data-testid': 'c4-stats' },
     ),
-    gsButton('⏸', () => shell.pause(), { 'aria-label': shell.labels().pause }),
+    gsPauseButton(shell),
   );
   root.append(bar, status, h('div', { class: 'nx-gs-main' }, boardEl));
 

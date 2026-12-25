@@ -3,6 +3,7 @@ import {
   GridCursor,
   createGameShell,
   gsButton,
+  gsPauseButton,
   gsSelect,
   gsToggleGroup,
   readLobbyArgs,
@@ -86,7 +87,7 @@ export async function mount(container, ctx, args) {
         { moves: true },
       ),
     ),
-    gsButton('⏸', () => shell.pause(), { 'aria-label': shell.labels().pause }),
+    gsPauseButton(shell),
   );
 
   // Macro Grid of 9 Sub-Boards

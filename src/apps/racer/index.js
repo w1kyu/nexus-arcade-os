@@ -1,5 +1,12 @@
 // @ts-check
-import { createGameShell, createTouchPad, gsButton, gsSelect, InputManager } from '../../games/engine/index.js';
+import {
+  createGameShell,
+  createTouchPad,
+  gsButton,
+  gsPauseButton,
+  gsSelect,
+  InputManager,
+} from '../../games/engine/index.js';
 import { h } from '../../ui/dom.js';
 import { CANVAS_H, CANVAS_W, TRACKS, createRacerState, rankCars, stepRacer } from './logic.js';
 import './styles.css';
@@ -78,7 +85,7 @@ export async function mount(container, ctx) {
         { time: true, score: false },
       ),
     ),
-    gsButton('⏸', () => shell.pause(), { 'aria-label': shell.labels().pause }),
+    gsPauseButton(shell),
   );
 
   // Main Canvas

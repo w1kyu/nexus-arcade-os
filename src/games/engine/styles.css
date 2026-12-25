@@ -220,6 +220,10 @@
   cursor: pointer;
 }
 
+.nx-gs-btn > .nx-icon-wrap {
+  vertical-align: middle;
+}
+
 .nx-gs-btn:hover:not(:disabled),
 .nx-gs-select:hover {
   border-color: var(--gs-accent);

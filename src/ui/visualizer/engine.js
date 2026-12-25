@@ -512,6 +512,36 @@ function svgSource(svgEl) {
   return new XMLSerializer().serializeToString(clone);
 }
 
+/**
+ * Puts a drawing in the middle of its SVG, made smaller when it does not fit (never larger).
+ * @param {SVGSVGElement} svg
+ * @param {Array<{ x: number, y: number }>} places what must be in view
+ * @param {number} [margin] room around the outer places
+ */
+export function fitDrawing(svg, places, margin = 48) {
+  const { clientWidth, clientHeight } = svg;
+  if (!clientWidth || !clientHeight) return;
+  if (places.length === 0) {
+    svg.removeAttribute('viewBox');
+    return;
+  }
+  const xs = places.map((p) => p.x);
+  const ys = places.map((p) => p.y);
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const scale = Math.max(1, (right - left + 2 * margin) / clientWidth, (bottom - top + 2 * margin) / clientHeight);
+  const [width, height] = [clientWidth * scale, clientHeight * scale];
+  svg.setAttribute('viewBox', `${(left + right - width) / 2} ${(top + bottom - height) / 2} ${width} ${height}`);
+}
+
+/**
+ * The place of the pointer in the drawing's own coordinates.
+ * @param {SVGSVGElement} svg
+ * @param {MouseEvent} event
+ */
+export function pointerPlace(svg, event) {
+  return new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM()?.inverse());
+}
+
 /** Computed properties copied inline for an HTML export: enough for layout, color and text. */
 const EXPORT_STYLE_PROPS = [
   'display',

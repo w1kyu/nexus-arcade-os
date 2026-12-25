@@ -503,10 +503,8 @@ export async function mount(container, ctx, args) {
 
   function handleCellAction(e) {
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const c = Math.floor(x / cellSize);
-    const r = Math.floor(y / cellSize);
+    const c = Math.floor(((e.clientX - rect.left) / rect.width) * cols);
+    const r = Math.floor(((e.clientY - rect.top) / rect.height) * rows);
 
     if (r < 0 || r >= rows || c < 0 || c >= cols) return;
 

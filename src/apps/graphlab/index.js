@@ -4,6 +4,8 @@ import {
   VisualizerEngine,
   exportPng,
   exportSvg,
+  fitDrawing,
+  pointerPlace,
   renderPseudocodePanel,
   renderVisualizerControls,
 } from '../../ui/visualizer/engine.js';
@@ -139,6 +141,7 @@ export async function mount(container, ctx, args) {
     startNodeId = '';
     updateStartSelect();
     resetAlgorithm();
+    fitDrawing(svg, nodes);
   }
 
   const doc = createLabDocument(ctx, {
@@ -218,6 +221,7 @@ export async function mount(container, ctx, args) {
 
     layoutSelect.selectedIndex = 0;
     renderSvg();
+    fitDrawing(svg, nodes);
     doc.changed();
   });
 
@@ -542,9 +546,8 @@ export async function mount(container, ctx, args) {
   // Canvas interaction (drag node or click to add)
   svg.addEventListener('pointermove', (e) => {
     if (draggedNode && activeTool === 'select') {
-      const rect = svg.getBoundingClientRect();
-      draggedNode.x = e.clientX - rect.left;
-      draggedNode.y = e.clientY - rect.top;
+      const { x, y } = pointerPlace(svg, e);
+      Object.assign(draggedNode, { x, y });
       renderSvg();
     }
   });
@@ -560,9 +563,7 @@ export async function mount(container, ctx, args) {
 
   svg.addEventListener('click', (e) => {
     if (activeTool === 'addNode') {
-      const rect = svg.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
+      const { x, y } = pointerPlace(svg, e);
       let number = nodes.length + 1;
       while (nodes.some((n) => n.id === String(number))) number++;
       const id = String(number);
@@ -574,6 +575,7 @@ export async function mount(container, ctx, args) {
 
   resetAlgorithm();
   doc.restore(args?.restoredState);
+  ctx.window?.onResize(() => fitDrawing(svg, nodes)); // the first call comes at once
 
   return { canClose: doc.mayDiscard, saveState: doc.saveState, unmount: () => engine.pause() };
 }

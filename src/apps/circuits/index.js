@@ -1,6 +1,6 @@
 // @ts-check
 import { h } from '../../ui/dom.js';
-import { exportPng, exportSvg } from '../../ui/visualizer/engine.js';
+import { exportPng, exportSvg, fitDrawing } from '../../ui/visualizer/engine.js';
 import { createLabDocument } from '../../ui/visualizer/lab-document.js';
 import { CIRCUIT_PRESETS, generateTruthTable, simulateCircuit } from './circuits-engine.js';
 import {
@@ -92,6 +92,7 @@ export async function mount(container, ctx, args) {
   }
 
   // --- RENDER CIRCUIT VIEW ---
+  let fitCircuit = () => {};
   function renderCircuitView() {
     const canvasWrap = h('div', { class: 'nx-circuits-canvas-wrap' });
     const sidebar = h('div', { class: 'nx-circuits-sidebar nx-side-panel' });
@@ -204,8 +205,19 @@ export async function mount(container, ctx, args) {
 
     contentArea.append(canvasWrap, sidebar);
 
+    fitCircuit = () =>
+      fitDrawing(
+        svgEl,
+        components.flatMap(({ x, y }) => [
+          { x, y },
+          { x: x + 80, y: y + 45 },
+        ]),
+        16,
+      );
+
     function renderCircuitCanvas() {
       svgEl.innerHTML = '';
+      fitCircuit();
 
       // Draw wires
       for (const w of wires) {
@@ -500,6 +512,7 @@ export async function mount(container, ctx, args) {
 
   renderView();
   doc.restore(args?.restoredState);
+  ctx.window?.onResize(() => fitCircuit());
 
   return { canClose: doc.mayDiscard, saveState: doc.saveState };
 }

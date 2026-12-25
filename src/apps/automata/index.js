@@ -1,6 +1,13 @@
 // @ts-check
 import { escapeHtml, h, icon } from '../../ui/dom.js';
-import { VisualizerEngine, exportPng, exportSvg, renderVisualizerControls } from '../../ui/visualizer/engine.js';
+import {
+  VisualizerEngine,
+  exportPng,
+  exportSvg,
+  fitDrawing,
+  pointerPlace,
+  renderVisualizerControls,
+} from '../../ui/visualizer/engine.js';
 import { createLabDocument } from '../../ui/visualizer/lab-document.js';
 import {
   EPSILON,
@@ -212,6 +219,7 @@ export async function mount(container, ctx, args) {
   root.append(header, simBar, engineToolbar, main);
   container.append(root);
 
+  let fitted = automaton;
   function resetSimulation() {
     activeStateIds.clear();
     simulationMessage = '';
@@ -222,6 +230,8 @@ export async function mount(container, ctx, args) {
     engine.init(simulateWord, automaton, inputWord);
     updateInfo();
     renderSvg();
+    if (fitted !== automaton) fitDrawing(svg, automaton.states); // another automaton, not an edit of this one
+    fitted = automaton;
     doc.changed();
   }
 
@@ -468,9 +478,8 @@ export async function mount(container, ctx, args) {
 
   svg.addEventListener('pointermove', (e) => {
     if (draggedState && activeTool === 'select') {
-      const rect = svg.getBoundingClientRect();
-      draggedState.x = e.clientX - rect.left;
-      draggedState.y = e.clientY - rect.top;
+      const { x, y } = pointerPlace(svg, e);
+      Object.assign(draggedState, { x, y });
       renderSvg();
     }
   });
@@ -486,9 +495,7 @@ export async function mount(container, ctx, args) {
 
   svg.addEventListener('click', (e) => {
     if (activeTool === 'addState') {
-      const rect = svg.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
+      const { x, y } = pointerPlace(svg, e);
       let number = automaton.states.length;
       while (automaton.states.some((s) => s.id === `q${number}`)) number++;
       const id = `q${number}`;
@@ -499,6 +506,7 @@ export async function mount(container, ctx, args) {
 
   resetSimulation();
   doc.restore(args?.restoredState);
+  ctx.window?.onResize(() => fitDrawing(svg, automaton.states)); // the first call comes at once
 
   return { canClose: doc.mayDiscard, saveState: doc.saveState, unmount: () => engine.pause() };
 }

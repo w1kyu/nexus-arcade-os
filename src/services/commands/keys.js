@@ -132,8 +132,11 @@ export function comboFromEvent(event) {
   return [...mods.filter(Boolean), key].join('+');
 }
 
+/** Key names on a German keyboard; the page language is the user's language. @type {Record<string, string>} */
+const GERMAN_KEYS = { Ctrl: 'Strg', Shift: 'Umschalt', Space: 'Leertaste' };
+
 /**
- * Human-readable label: 'Ctrl+Shift+P' or '⌘⇧P' on Apple platforms.
+ * Human-readable label: 'Ctrl+Shift+P' ('Strg+Umschalt+P' in German) or '⌘⇧P' on Apple platforms.
  * @param {string} shortcut normalized (or declarable) shortcut, chords allowed
  * @param {{ apple?: boolean }} [options]
  */
@@ -153,11 +156,12 @@ export function formatShortcut(shortcut, { apple = isApplePlatform() } = {}) {
     Delete: '⌦',
     Tab: '⇥',
   });
+  const names = globalThis.document?.documentElement.lang === 'de' ? GERMAN_KEYS : {};
   return parseShortcut(shortcut, { apple })
     .map((combo) => {
       const parts = combo.split('+');
       if (apple) return parts.map((p) => symbols[p] ?? p).join('');
-      return parts.map((p) => (p.startsWith('Arrow') ? (symbols[p] ?? p) : p)).join('+');
+      return parts.map((p) => (p.startsWith('Arrow') ? (symbols[p] ?? p) : (names[p] ?? p))).join('+');
     })
     .join(' ');
 }

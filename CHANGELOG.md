@@ -728,6 +728,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Diff: on a phone, the buttons of the two inputs do not lie on each other.
 - Neon Pong, Blockfall and Void Drifter: the menu has a solid background. Before, the game was visible through it and the touch buttons were hard to see.
 - Clock and Calculator: in a maximised window, the cards and the keys keep a normal size.
+- German: the keys are "Strg", "Umschalt" and "Leertaste" in all lists of shortcuts, and the games say "gegen KI".
+- Exams, Tasks and Grades: dates and grades follow your language. Before, Exams and Tasks showed "2026-12-25", and Grades showed "1.65" in German.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

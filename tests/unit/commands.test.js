@@ -74,6 +74,17 @@ describe('shortcut notation', () => {
     expect(formatShortcut('Mod+K Mod+T', { apple: false })).toBe('Ctrl+K Ctrl+T');
     expect(formatShortcut('Alt+Up', { apple: false })).toBe('Alt+↑');
   });
+
+  it('writes the keys as a German keyboard does', () => {
+    vi.stubGlobal('document', { documentElement: { lang: 'de' } });
+    try {
+      expect(formatShortcut('Mod+Shift+P', { apple: false })).toBe('Strg+Umschalt+P');
+      expect(formatShortcut('Mod+Space', { apple: false })).toBe('Strg+Leertaste');
+      expect(formatShortcut('Mod+Shift+P', { apple: true })).toBe('⇧⌘P');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 function setupCommands(context = { focusedApp: null }) {

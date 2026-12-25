@@ -2,7 +2,7 @@
 // Nexus Tasks (4.2): Projects, sections, Inbox, bilingual natural-language quick add (EN + DE),
 // nested subtasks, priority levels, recurring tasks & reminders, List/Kanban/Today/Upcoming/
 // Overdue/Calendar views, saved filters, completion sound & undo, and productivity statistics.
-import { formatLocalDate, onNewDay } from '../../ui/dates.js';
+import { formatLocalDate, onNewDay, showDay } from '../../ui/dates.js';
 import { button, h, icon, iconButton, released, replace } from '../../ui/dom.js';
 import { createAppFrame } from '../../ui/frame/app-frame.js';
 import { renderMarkdownInto } from '../../ui/markdown.js';
@@ -107,7 +107,7 @@ export const terminal = {
       if (!(await putTask(ctx, matches[0], before))) return 1;
       if (next) await putTask(ctx, next);
       io.out(
-        `${ctx.i18n.t('cli.completed', { title: matches[0].title })}${next ? ` ${ctx.i18n.t('cli.next', { date: next.dueDate })}` : ''}\n`,
+        `${ctx.i18n.t('cli.completed', { title: matches[0].title })}${next ? ` ${ctx.i18n.t('cli.next', { date: next.dueDate && showDay(ctx.i18n, next.dueDate) })}` : ''}\n`,
       );
       return 0;
     }
@@ -117,7 +117,9 @@ export const terminal = {
     }
     const all = await tasksCol.all();
     for (const t of all.filter((x) => !x.completed)) {
-      io.out(`[P${t.priority}] ${t.title}${t.dueDate ? ` (due ${t.dueDate})` : ''} [${t.id.slice(0, 6)}]\n`);
+      io.out(
+        `[P${t.priority}] ${t.title}${t.dueDate ? ` (due ${showDay(ctx.i18n, t.dueDate)})` : ''} [${t.id.slice(0, 6)}]\n`,
+      );
     }
     return 0;
   },
@@ -380,7 +382,7 @@ export async function mount(container, ctx, args = {}) {
       chips.push(
         h('span', {
           class: 'nx-tasks-chip',
-          text: `📅 ${parsed.dueDate}${parsed.dueTime ? ` ${parsed.dueTime}` : ''}`,
+          text: `📅 ${showDay(ctx.i18n, parsed.dueDate)}${parsed.dueTime ? ` ${parsed.dueTime}` : ''}`,
         }),
       );
     }
@@ -753,7 +755,7 @@ export async function mount(container, ctx, args = {}) {
           item.dueDate
             ? h('span', {
                 class: isOverdue ? 'nx-tasks-due-overdue' : '',
-                text: `📅 ${item.dueDate}${item.dueTime ? ` ${item.dueTime}` : ''}`,
+                text: `📅 ${showDay(ctx.i18n, item.dueDate)}${item.dueTime ? ` ${item.dueTime}` : ''}`,
               })
             : null,
           proj ? h('span', { text: `📁 ${proj.name}` }) : null,
@@ -842,7 +844,7 @@ export async function mount(container, ctx, args = {}) {
               ? h(
                   'div',
                   { class: 'nx-tasks-group-head' },
-                  h('span', { text: sec?.name ?? key }),
+                  h('span', { text: sec?.name ?? (state.groupBy === 'date' ? showDay(ctx.i18n, key) : key) }),
                   h('span', { text: String(list.length) }),
                   activeProj && sec
                     ? iconButton({

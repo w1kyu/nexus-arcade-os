@@ -16,6 +16,15 @@ const statusKey = (status) =>
   `status${status === 'in_progress' ? 'InProgress' : status[0].toUpperCase() + status.slice(1)}`;
 
 /**
+ * A grade as the user's language writes it.
+ * @param {{ i18n: import('../../kernel/types').I18n }} ctx
+ * @param {number} grade
+ * @param {number} [digits] always this many decimals
+ */
+const showGrade = (ctx, grade, digits) =>
+  ctx.i18n.number(grade, { minimumFractionDigits: digits ?? 1, maximumFractionDigits: digits ?? 2 });
+
+/**
  * Terminal command handler: `grades [summary | list | whatif <target>]`.
  * @type {Record<string, (ctx: import('../../kernel/types').HeadlessContext, io: import('../../kernel/types').TerminalIo) => Promise<number>>}
  */
@@ -43,7 +52,7 @@ export const terminal = {
 
     if (sub === 'summary') {
       io.out(`--- ${profile.name} ---\n`);
-      io.out(`${t('cli.average', { grade: stats.average !== null ? stats.average.toFixed(2) : '–' })}\n`);
+      io.out(`${t('cli.average', { grade: stats.average !== null ? showGrade(ctx, stats.average, 2) : '–' })}\n`);
       io.out(
         `${ctx.i18n.t('cli.passed', { passed: stats.passedEcts, required: profile.requiredEcts, percent: Math.round((stats.passedEcts / profile.requiredEcts) * 100) })}\n`,
       );
@@ -57,9 +66,9 @@ export const terminal = {
         return 1;
       }
       const whatif = computeWhatIfTarget(modules, target, profile.requiredEcts, gradingScale(ctx).scale);
-      io.out(`${ctx.i18n.t('cli.target', { grade: target })}\n`);
+      io.out(`${ctx.i18n.t('cli.target', { grade: showGrade(ctx, target) })}\n`);
       io.out(`${ctx.i18n.t('cli.remaining', { ects: whatif.remainingEcts })}\n`);
-      const needed = whatif.neededAverage !== null ? whatif.neededAverage.toFixed(2) : '–';
+      const needed = whatif.neededAverage !== null ? showGrade(ctx, whatif.neededAverage, 2) : '–';
       io.out(`${t('cli.needed', { grade: needed })}\n`);
       io.out(`${t(whatif.possible ? 'cli.possible' : 'cli.impossible')}\n`);
       return 0;
@@ -71,7 +80,7 @@ export const terminal = {
     }
     for (const m of modules) {
       io.out(
-        `[Sem ${m.semester}] ${m.name} (${m.ects} ECTS): ${m.grade !== null ? m.grade : '-'} (${t(statusKey(m.status))})\n`,
+        `[Sem ${m.semester}] ${m.name} (${m.ects} ECTS): ${m.grade !== null ? showGrade(ctx, m.grade) : '-'} (${t(statusKey(m.status))})\n`,
       );
     }
     return 0;
@@ -88,7 +97,7 @@ export const commands = {
     const stats = computeDegreeStats(modules);
     ctx.notify({
       title: ctx.i18n.t('appTitle'),
-      body: `${ctx.i18n.t('weightedAverage')}: ${stats.average !== null ? stats.average.toFixed(2) : '—'} · ${stats.passedEcts} ECTS`,
+      body: `${ctx.i18n.t('weightedAverage')}: ${stats.average !== null ? showGrade(ctx, stats.average, 2) : '—'} · ${stats.passedEcts} ECTS`,
     });
   },
 };
@@ -227,8 +236,8 @@ export async function mount(container, ctx, args = {}) {
     // Best & worst modules
     const graded = modules.filter((m) => m.grade !== null && Number.isFinite(m.grade));
     graded.sort((a, b) => ((a.grade || 0) - (b.grade || 0)) * (higherIsBetter ? -1 : 1));
-    const bestMod = graded.length ? `${graded[0].name} (${graded[0].grade})` : '—';
-    const worstMod = graded.length ? `${graded.at(-1)?.name} (${graded.at(-1)?.grade})` : '—';
+    const bestMod = graded.length ? `${graded[0].name} (${showGrade(ctx, graded[0].grade ?? 0)})` : '—';
+    const worstMod = graded.length ? `${graded.at(-1)?.name} (${showGrade(ctx, graded.at(-1)?.grade ?? 0)})` : '—';
 
     // 1. Toolbar
     const toolbar = h(
@@ -257,7 +266,7 @@ export async function mount(container, ctx, args = {}) {
       'div',
       { class: 'nx-grades-card' },
       h('span', { style: { fontSize: '11px', opacity: '0.7' }, text: t('weightedAverage') }),
-      h('div', { class: 'nx-grades-card-val' }, stats.average !== null ? stats.average.toFixed(2) : '—'),
+      h('div', { class: 'nx-grades-card-val' }, stats.average !== null ? showGrade(ctx, stats.average, 2) : '—'),
       h('span', { style: { fontSize: '11px', opacity: '0.6' } }, t('ectsCounted', { ects: stats.gradedEcts })),
     );
 
@@ -324,7 +333,7 @@ export async function mount(container, ctx, args = {}) {
           m.code ? h('span', { style: { marginLeft: '6px', fontSize: '11px', opacity: '0.6' }, text: m.code }) : null,
         ),
         h('td', { text: `${m.ects} ECTS` }),
-        h('td', { style: { fontWeight: '700' }, text: m.grade !== null ? String(m.grade.toFixed(1)) : '—' }),
+        h('td', { style: { fontWeight: '700' }, text: m.grade !== null ? showGrade(ctx, m.grade, 1) : '—' }),
         h('td', {}, statusBadge),
         h(
           'td',
@@ -378,7 +387,7 @@ export async function mount(container, ctx, args = {}) {
         h(
           'strong',
           { style: { fontSize: '18px', color: whatIfCalc.possible ? '#34d399' : '#fb7185' } },
-          whatIfCalc.neededAverage !== null ? whatIfCalc.neededAverage.toFixed(2) : '—',
+          whatIfCalc.neededAverage !== null ? showGrade(ctx, whatIfCalc.neededAverage, 2) : '—',
         ),
       ),
       h('span', {
@@ -401,7 +410,7 @@ export async function mount(container, ctx, args = {}) {
 
     const gradeSelect = h('select', { class: 'nx-select', 'aria-label': ctx.i18n.t('grade') });
     for (const g of grades) {
-      const opt = h('option', { value: String(g), text: String(g.toFixed(1)) });
+      const opt = h('option', { value: String(g), text: showGrade(ctx, g, 1) });
       if (Math.abs(g - simGrade) < 0.05) opt.selected = true;
       gradeSelect.append(opt);
     }
@@ -424,7 +433,7 @@ export async function mount(container, ctx, args = {}) {
         h(
           'strong',
           { style: { fontSize: '20px', color: 'var(--accent)' } },
-          simulatedAvg !== null ? simulatedAvg.toFixed(2) : '—',
+          simulatedAvg !== null ? showGrade(ctx, simulatedAvg, 2) : '—',
         ),
       ),
     );

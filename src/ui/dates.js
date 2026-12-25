@@ -15,6 +15,16 @@ export function formatLocalDate(d = new Date()) {
 }
 
 /**
+ * A stored day (`YYYY-MM-DD`) as the user's language writes it; other text stays as it is.
+ * @param {Pick<import('../kernel/types').I18n, 'date'>} i18n
+ * @param {string} day
+ */
+export function showDay(i18n, day) {
+  const date = new Date(`${day}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? day : i18n.date(date, { dateStyle: 'medium' });
+}
+
+/**
  * Local date and time for file names: `YYYY-MM-DDTHH-MM-SS`.
  * @param {Date} [d] now by default
  */

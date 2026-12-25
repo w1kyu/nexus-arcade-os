@@ -11,6 +11,9 @@ const TOUR = [
   ['personalize', 'palette'],
 ];
 
+/** Names of the keys on a German keyboard. @type {Record<string, string>} */
+const GERMAN_KEYS = { Ctrl: 'Strg', Space: 'Leertaste' };
+
 /** @type {import('../../kernel/types').AppModule['mount']} */
 export async function mount(container, ctx, args) {
   const apple = /mac|iphone|ipad/i.test(navigator.platform);
@@ -104,7 +107,11 @@ export async function mount(container, ctx, args) {
         'dl',
         { class: 'nx-welcome-keys' },
         ...keys.flatMap(([key, combo]) => [
-          h('dt', {}, ...combo.map((k) => h('kbd', { class: 'nx-kbd', text: k }))),
+          h(
+            'dt',
+            {},
+            ...combo.map((k) => h('kbd', { class: 'nx-kbd', text: (ctx.i18n.locale === 'de' && GERMAN_KEYS[k]) || k })),
+          ),
           h('dd', { text: t(`keys.${key}`) }),
         ]),
       ),

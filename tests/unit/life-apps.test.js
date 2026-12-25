@@ -888,7 +888,7 @@ it('Grades: the grading scale of the settings is used', async () => {
   expect(host.textContent).toContain('★ Programming 1 (1.3)');
 
   await ctx.settings.set('defaultScale', 'us_gpa');
-  await vi.waitFor(() => expect(host.textContent).toContain('★ Discrete Mathematics (2)')); // higher is better
+  await vi.waitFor(() => expect(host.textContent).toContain('★ Discrete Mathematics (2.0)')); // higher is better
   expect(grades()?.startsWith('4.0')).toBe(true);
   expect([target().min, target().max]).toEqual(['0', '4']);
   // It needs 0.90 in the open modules: no German grade, but one of this scale.

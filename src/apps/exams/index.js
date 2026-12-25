@@ -1,7 +1,7 @@
 // @ts-check
 // Nexus Exam Planner: countdown cards, topic checklists, readiness scores,
 // and automated study plan generation distributed into Tasks.
-import { formatLocalDate } from '../../ui/dates.js';
+import { formatLocalDate, showDay } from '../../ui/dates.js';
 import { button, h, released, replace } from '../../ui/dom.js';
 import { openModal } from '../../ui/overlay.js';
 import { createRecordForms, updateRecord } from '../../ui/record-form.js';
@@ -62,7 +62,7 @@ export const terminal = {
       const plan = generateStudyPlan(target);
       io.out(`${ctx.i18n.t('cli.plan', { name: target.moduleName })}\n`);
       for (const day of plan) {
-        io.out(`[${day.date}]: ${day.topics.map((t) => t.title).join(', ')}\n`);
+        io.out(`[${showDay(ctx.i18n, day.date)}]: ${day.topics.map((t) => t.title).join(', ')}\n`);
       }
       return 0;
     }
@@ -217,7 +217,11 @@ export async function mount(container, ctx, args = {}) {
             ? h('span', { style: { fontSize: '12px', opacity: '0.7', marginLeft: '6px' }, text: ex.moduleCode })
             : null,
         ),
-        h('div', { style: { fontSize: '12px', opacity: '0.8' } }, `📅 ${ex.date} @ ${ex.time} · 📍 ${ex.room || '–'}`),
+        h(
+          'div',
+          { style: { fontSize: '12px', opacity: '0.8' } },
+          `📅 ${showDay(ctx.i18n, ex.date)} @ ${ex.time} · 📍 ${ex.room || '–'}`,
+        ),
       );
 
       // Topics Checklist

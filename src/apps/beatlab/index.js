@@ -131,7 +131,6 @@ export async function mount(container, ctx, args = {}) {
     {
       'aria-label': ctx.i18n.t('controls.pattern'),
       class: 'nx-select',
-      style: 'width: 100px;',
       onchange: (e) => {
         scheduler.currentPatternKey = /** @type {HTMLSelectElement} */ (e.target).value;
         renderMatrix();
@@ -150,7 +149,6 @@ export async function mount(container, ctx, args = {}) {
     {
       'aria-label': ctx.i18n.t('controls.kit'),
       class: 'nx-select',
-      style: 'width: 130px;',
       onchange: async () => {
         const pKey = presetSelect.value;
         const p = BEAT_PRESETS[pKey];

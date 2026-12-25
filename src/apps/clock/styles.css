@@ -29,6 +29,7 @@
   flex: 1;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-content: start;
   gap: 16px;
   padding: 20px;
   overflow-y: auto;

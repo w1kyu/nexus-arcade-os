@@ -123,6 +123,11 @@
   overflow-y: auto;
 }
 
+/* The panels keep their height: the sidebar scrolls. */
+.nx-turing-sidebar > * {
+  flex: none;
+}
+
 .nx-table-view {
   width: 100%;
   border-collapse: collapse;
@@ -132,9 +137,18 @@
 
 .nx-table-view th,
 .nx-table-view td {
-  padding: 4px 6px;
+  padding: 4px 3px;
   border-bottom: 1px solid var(--border);
   text-align: left;
+}
+
+/* Narrow letters, so that the German headings fit too; only a long state name may break. */
+.nx-table-view th {
+  font-family: var(--font-sans);
+}
+
+.nx-table-view td {
+  overflow-wrap: anywhere;
 }
 
 .nx-table-view tr.active-trans {

@@ -724,6 +724,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Security: updated packages with known holes, among them the one that cleans Markdown before it is shown.
 - Circuits, Graph Lab and Automata: the drawing is in the middle of its area, and it becomes smaller when the window is too small for it. Before, it was in the top left corner or cut.
 - Pathfinding: the start, the goal and the whole grid are visible in a small window. A click finds the correct cell there too.
+- Turing Machine and Beat Lab: the last column of the rule table and the name of the pattern are not cut.
+- Diff: on a phone, the buttons of the two inputs do not lie on each other.
+- Neon Pong, Blockfall and Void Drifter: the menu has a solid background. Before, the game was visible through it and the touch buttons were hard to see.
+- Clock and Calculator: in a maximised window, the cards and the keys keep a normal size.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

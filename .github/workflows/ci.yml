@@ -30,7 +30,9 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # The browser tests, split so that no job runs longer than about 5 minutes. Add a part when one does.
+  # The browser tests, in parts of about 5 minutes. The weights are the number of tests in each part, set from the times
+  # of a run: by default Playwright makes parts with equal numbers of tests, and one took 9 minutes while another took 3.
+  # Every part of a browser needs the same weights. When one part gets slow, move tests from it to another.
   e2e:
     name: e2e (${{ matrix.browser }} ${{ matrix.shard }})
     # Pinned: Playwright install-deps supports specific Ubuntu releases only.
@@ -40,16 +42,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: chromium, script: 'test:e2e', shard: 1/3 }
-          - { browser: chromium, script: 'test:e2e', shard: 2/3 }
-          - { browser: chromium, script: 'test:e2e', shard: 3/3 }
-          - { browser: firefox, script: 'test:e2e:firefox', shard: 1/3 }
-          - { browser: firefox, script: 'test:e2e:firefox', shard: 2/3 }
-          - { browser: firefox, script: 'test:e2e:firefox', shard: 3/3 }
-          - { browser: webkit, script: 'test:e2e:webkit', shard: 1/4 }
-          - { browser: webkit, script: 'test:e2e:webkit', shard: 2/4 }
-          - { browser: webkit, script: 'test:e2e:webkit', shard: 3/4 }
-          - { browser: webkit, script: 'test:e2e:webkit', shard: 4/4 }
+          - { browser: chromium, script: 'test:e2e', shard: 1/3, weights: '122:168:257' }
+          - { browser: chromium, script: 'test:e2e', shard: 2/3, weights: '122:168:257' }
+          - { browser: chromium, script: 'test:e2e', shard: 3/3, weights: '122:168:257' }
+          - { browser: firefox, script: 'test:e2e:firefox', shard: 1/3, weights: '81:125:69' }
+          - { browser: firefox, script: 'test:e2e:firefox', shard: 2/3, weights: '81:125:69' }
+          - { browser: firefox, script: 'test:e2e:firefox', shard: 3/3, weights: '81:125:69' }
+          - { browser: webkit, script: 'test:e2e:webkit', shard: 1/4, weights: '38:54:110:73' }
+          - { browser: webkit, script: 'test:e2e:webkit', shard: 2/4, weights: '38:54:110:73' }
+          - { browser: webkit, script: 'test:e2e:webkit', shard: 3/4, weights: '38:54:110:73' }
+          - { browser: webkit, script: 'test:e2e:webkit', shard: 4/4, weights: '38:54:110:73' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -75,6 +77,8 @@ jobs:
         run: npx playwright install-deps ${{ matrix.browser }}
 
       - name: Website (vite preview) and Lite (file://)
+        env:
+          PWTEST_SHARD_WEIGHTS: ${{ matrix.weights }}
         run: npm run ${{ matrix.script }} -- --shard=${{ matrix.shard }}
       - if: failure()
         uses: actions/upload-artifact@v7

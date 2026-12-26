@@ -733,6 +733,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Flashcards: the list of cards does not show the signs of the formatting ("**").
 - Music, Video Player, Voice Recorder, PDF Tools and the chart of Sheets: when there is nothing to show, they say what to do.
 - Games: the pause sign is larger.
+- Light themes: green and amber text, for example in the badges of Grades, Exams and Timetable, is darker and easier to read. New light themes from the Theme Editor get the darker colors too.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

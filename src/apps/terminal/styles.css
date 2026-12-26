@@ -275,6 +275,10 @@
 .nx-ansi-bg15 {
   background: var(--ansi-15);
 }
+/* Light themes have dark status colors, and every text color is dark too. */
+:root[data-scheme='light'] :is(.nx-ansi-bg2, .nx-ansi-bg3, .nx-ansi-bg10, .nx-ansi-bg11) {
+  color: var(--bg);
+}
 
 /* less */
 .nx-term-pager {

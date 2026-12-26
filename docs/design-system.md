@@ -35,6 +35,8 @@ Every theme defines every role; `tests/unit/theme.test.js` checks the contrast p
 | `--scrim`                                                                                                                 | Behind modals, sheets and the palette                                                  |
 | `--glass` + `--blur-glass`                                                                                                | Top bar, dock, menus (blur off in Battery saver and with transparency at 0)            |
 
+In light themes, `--success` and `--warning` are also ≥ 4.5:1 as text on a tint of up to 25 % of themselves.
+
 Game canvases may keep their own palettes; the UI around them uses these roles.
 
 ### Shape, depth, glow

@@ -23,6 +23,7 @@ import {
   resolveScheduledScheme,
 } from '../../src/services/theme/engine.js';
 import { THEMES } from '../../src/services/theme/themes.js';
+import { buildThemeColors } from '../../src/ui/color-extract.js';
 
 describe('color math', () => {
   it('parses, mixes and formats colors', () => {
@@ -92,6 +93,22 @@ describe('built-in themes', () => {
       for (const role of /** @type {const} */ (['accent', 'success', 'warning', 'danger', 'info'])) {
         expect(contrastRatio(c[role], bg), `${role} ${c[role]} on ${bgRole} ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
+    }
+  });
+
+  // Badges and marked rows in the apps put success and warning text on a tint of the same color (up to 25 %).
+  it.each([
+    ...THEMES.filter((t) => t.scheme === 'light').map((t) => [t.id, t.colors]),
+    ...['#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff'].map((seed) => [
+      `theme editor ${seed}`,
+      buildThemeColors({ seed, scheme: 'light' }),
+    ]),
+  ])('%s (light): success and warning are readable on their own tint and as a fill', (_id, c) => {
+    for (const color of [c.success, c.warning]) {
+      for (const bg of [c.bg, c.surface1, c.surface2])
+        expect(contrastRatio(color, mix(bg, color, 0.25)), `${color} on its tint on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(color, c.surface3), `${color} on surface3`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(c.bg, color), `bg on ${color}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

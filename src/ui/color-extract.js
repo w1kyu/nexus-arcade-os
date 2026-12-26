@@ -158,8 +158,8 @@ export function buildThemeColors({ seed, secondary, scheme, harmony = 'complemen
     text3,
     accent,
     accent2,
-    success: ensureContrast(dark ? '#3ddc97' : '#157f4b', surface3, 3.1),
-    warning: ensureContrast(dark ? '#ffc857' : '#9a5800', surface3, 3.1),
+    success: ensureContrast(dark ? '#3ddc97' : '#0e5733', surface3, 3.1),
+    warning: ensureContrast(dark ? '#ffc857' : '#704000', surface3, 3.1),
     danger: ensureContrast(dark ? '#ff5c7a' : '#c62839', surface3, 3.1),
     info: ensureContrast(dark ? '#6aa8ff' : '#1b5fd1', surface3, 3.1),
   };

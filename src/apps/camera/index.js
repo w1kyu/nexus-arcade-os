@@ -398,13 +398,13 @@ export async function mount(container, ctx) {
 
   /** Saves a picture or a clip under a free name and says how it went. @param {Blob} blob @param {string} path @param {string} title */
   async function saveCapture(blob, path, title) {
-    const free = await ctx.fs.uniquePath(`${ctx.fs.home}/${path}`);
     try {
-      await ctx.fs.writeFile(free, blob, { createParents: true });
-      ctx.notifications.show({ title, body: ctx.i18n.t('messages.savedTo', { path: free }) });
+      // `unique` finds the free name and writes in one step: two clips that end together both stay.
+      const file = await ctx.fs.writeFile(`${ctx.fs.home}/${path}`, blob, { createParents: true, unique: true });
+      ctx.notifications.show({ title, body: ctx.i18n.t('messages.savedTo', { path: file.path }) });
     } catch (err) {
       ctx.log.warn('Could not save the capture', err);
-      ctx.notifications.show({ title: ctx.i18n.t('dialog.saveFailed', { name: baseName(free) }) });
+      ctx.notifications.show({ title: ctx.i18n.t('dialog.saveFailed', { name: baseName(path) }) });
     }
   }
 

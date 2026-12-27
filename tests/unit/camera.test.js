@@ -106,12 +106,17 @@ describe('Camera', () => {
     const pending = stubMediaDevices();
     const start = vi.fn();
     const stop = vi.fn();
+    /** @type {any[]} */
+    const recorders = [];
     vi.stubGlobal('MediaStream', class {});
     vi.stubGlobal(
       'MediaRecorder',
       class {
         start = start;
         stop = stop; // the real stop event arrives later
+        constructor() {
+          recorders.push(this);
+        }
       },
     );
     ({ system } = await bootAllApps());
@@ -123,8 +128,8 @@ describe('Camera', () => {
       [...document.querySelectorAll('.nx-camera button')].find((b) => b.textContent === text).click();
     const shutter = document.querySelector('.nx-camera-shutter');
     const mic = { stop: vi.fn() };
-    const grant = () => pending[1]({ getTracks: () => [mic], getAudioTracks: () => [mic] });
-    return { id, camera, mode, shutter, mic, grant, start, stop };
+    const grant = () => pending.at(-1)({ getTracks: () => [mic], getAudioTracks: () => [mic] });
+    return { id, camera, mode, shutter, mic, grant, start, stop, recorders };
   }
 
   it.each(['Photo', 'Scan QR', 'close'])('releases the microphone immediately on %s', async (next) => {
@@ -174,6 +179,23 @@ describe('Camera', () => {
     await vi.waitFor(() => expect(mic.stop).toHaveBeenCalledOnce());
     expect(filtered.tracks[0].stop).toHaveBeenCalledOnce();
     expect(filter.disabled).toBe(false);
+  });
+
+  it('keeps both clips when two recordings end in the same second', async () => {
+    const { mode, shutter, grant, recorders } = await openCamera();
+    mode('Video');
+    for (const count of [1, 2]) {
+      shutter.click();
+      grant();
+      await vi.waitFor(() => expect(recorders).toHaveLength(count));
+      shutter.click();
+    }
+    recorders.forEach((r, i) => r.ondataavailable({ data: new Blob([`clip ${i}`], { type: 'video/webm' }) }));
+    vi.useFakeTimers({ toFake: ['Date'] }); // the same time stamp for both
+    await Promise.all(recorders.map((r) => r.onstop()));
+    vi.useRealTimers();
+    const clips = await system.vfs.list(`${system.vfs.home}/Videos`);
+    expect(clips.filter((f) => f.name.startsWith('VideoClip_'))).toHaveLength(2);
   });
 
   it('updates the controls and accessible labels when the language changes', async () => {

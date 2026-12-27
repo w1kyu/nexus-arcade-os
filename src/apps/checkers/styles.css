@@ -17,6 +17,14 @@
   flex: none;
 }
 
+/* The colors of the pieces, which no theme changes. The counters use them too. */
+.nx-ck-sq,
+.nx-ck-count-1,
+.nx-ck-count-2 {
+  --ck-1: #00a8c4;
+  --ck-2: #f07c00;
+}
+
 .nx-ck-sq {
   position: relative;
   aspect-ratio: 1;
@@ -56,11 +64,11 @@
 }
 
 .nx-ck-sq[data-piece^='1']::before {
-  background: radial-gradient(circle at 35% 30%, #8ffaff, #00a8c4 75%);
+  background: radial-gradient(circle at 35% 30%, #8ffaff, var(--ck-1) 75%);
 }
 
 .nx-ck-sq[data-piece^='2']::before {
-  background: radial-gradient(circle at 35% 30%, #ffd08a, #f07c00 75%);
+  background: radial-gradient(circle at 35% 30%, #ffd08a, var(--ck-2) 75%);
   /* Second cue besides color: a dark ring. */
   border: 3px double rgba(50, 20, 0, 0.8);
   box-sizing: border-box;
@@ -96,9 +104,9 @@
 }
 
 .nx-ck-count-1 {
-  color: var(--accent-2);
+  color: color-mix(in srgb, var(--ck-1) 50%, var(--text-1));
 }
 
 .nx-ck-count-2 {
-  color: var(--warning);
+  color: color-mix(in srgb, var(--ck-2) 50%, var(--text-1));
 }

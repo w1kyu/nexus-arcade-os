@@ -169,7 +169,8 @@
 }
 
 .nx-typing-key.heatmap-error {
-  background: color-mix(in srgb, var(--danger) calc(var(--heat-opacity, 0.3) * 100%), transparent) !important;
+  /* 70%: a stronger tint hides the letter in several themes. */
+  background: color-mix(in srgb, var(--danger) calc(var(--heat-opacity, 0.3) * 70%), transparent) !important;
   border-color: var(--danger);
 }
 

@@ -132,7 +132,7 @@
 }
 
 .nx-music-row.is-playing {
-  color: var(--info-on-soft);
+  color: var(--accent-on-soft);
   background: var(--info-soft);
 }
 

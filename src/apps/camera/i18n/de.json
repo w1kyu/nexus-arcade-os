@@ -16,7 +16,8 @@
     "denied": "Die Kamera ist gesperrt. Erlaube sie in den Website-Einstellungen des Browsers und drücke dann den Auslöser.",
     "unavailable": "Keine Kamera kann benutzt werden. Schließe eine Kamera an oder beende andere Programme, die sie benutzen.",
     "noSound": "Das Video hat keinen Ton, weil das Mikrofon nicht benutzt werden kann.",
-    "noScanner": "Dieser Browser kann keine Codes scannen."
+    "noScanner": "Dieser Browser kann keine Codes scannen.",
+    "recording": "Die Videoaufnahme konnte nicht gestartet werden."
   },
   "dialog": {
     "saveFailed": "„{name}“ konnte nicht gespeichert werden."
@@ -47,5 +48,9 @@
     "photo": "Foto aufgenommen",
     "video": "Video gespeichert",
     "qr": "QR-Code erkannt"
+  },
+  "files": {
+    "photo": "Foto",
+    "video": "Videoclip"
   }
 }

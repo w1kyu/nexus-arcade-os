@@ -16,7 +16,8 @@
     "denied": "The camera is blocked. Allow it in the site settings of the browser, then press the shutter button.",
     "unavailable": "No camera can be used. Connect a camera, or close other programs that use it.",
     "noSound": "The video has no sound, because the microphone cannot be used.",
-    "noScanner": "This browser cannot scan codes."
+    "noScanner": "This browser cannot scan codes.",
+    "recording": "The video recording could not start."
   },
   "dialog": {
     "saveFailed": "“{name}” could not be saved."
@@ -47,5 +48,9 @@
     "photo": "Photo Captured",
     "video": "Video Clip Saved",
     "qr": "QR Code Detected"
+  },
+  "files": {
+    "photo": "Photo",
+    "video": "VideoClip"
   }
 }

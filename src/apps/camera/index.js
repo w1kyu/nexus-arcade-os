@@ -30,7 +30,10 @@ export const terminal = {
 export async function mount(container, ctx) {
   /** @type {'photo' | 'video' | 'qr'} */
   let mode = 'photo';
-  let isRecording = false;
+  /** @type {(() => void) | null} */
+  let endRecording = null;
+  /** @type {Promise<MediaStream | null> | null} */
+  let micRequest = null;
   let countdownSec = 0;
   let isBurst = false;
   /** @type {'normal' | 'grayscale' | 'sepia' | 'neon' | 'pixelate' | 'mirror' | 'thermal' | 'cyberpunk'} */
@@ -38,10 +41,6 @@ export async function mount(container, ctx) {
 
   /** @type {MediaStream | null} */
   let currentStream = null;
-  /** @type {MediaRecorder | null} */
-  let videoRecorder = null;
-  /** @type {Blob[]} */
-  let recordedChunks = [];
   let animId = 0;
 
   const root = h('div', { class: 'nx-camera' });
@@ -62,13 +61,16 @@ export async function mount(container, ctx) {
 
   viewWrap.append(video, canvas, countdownEl, flashEl);
 
+  // Keep the controls and the preview in place when the language changes.
+  /** @param {string} value @param {string} key */
+  function option(value, key) {
+    return h('option', { value, dataset: { key } });
+  }
+
   // Topbar options
   const topbar = h('div', { class: 'nx-camera-topbar' });
 
-  const deviceSelect = h('select', {
-    'aria-label': ctx.i18n.t('controls.device'),
-    class: 'nx-select',
-  });
+  const deviceSelect = h('select', { class: 'nx-select' });
   deviceSelect.onchange = () => {
     const devId = /** @type {HTMLSelectElement} */ (deviceSelect).value;
     startCamera(devId);
@@ -76,48 +78,44 @@ export async function mount(container, ctx) {
 
   const timerSelect = h(
     'select',
-    {
-      'aria-label': ctx.i18n.t('controls.timer'),
-      class: 'nx-select',
-    },
-    h('option', { value: '0', text: ctx.i18n.t('timer.off') }),
-    h('option', { value: '3', text: ctx.i18n.t('timer.s3') }),
-    h('option', { value: '5', text: ctx.i18n.t('timer.s5') }),
-    h('option', { value: '10', text: ctx.i18n.t('timer.s10') }),
+    { class: 'nx-select' },
+    option('0', 'timer.off'),
+    option('3', 'timer.s3'),
+    option('5', 'timer.s5'),
+    option('10', 'timer.s10'),
   );
 
+  const burstLabel = h('span');
   const burstBtn = h(
     'button',
     {
       class: 'nx-btn is-ghost',
       type: 'button',
-      title: ctx.i18n.t('controls.burstTitle'),
       onclick: () => {
         isBurst = !isBurst;
         burstBtn.style.color = isBurst ? '#38bdf8' : '';
       },
     },
     icon('cards', { size: 18 }),
-    h('span', { text: ctx.i18n.t('controls.burst') }),
+    burstLabel,
   );
 
   const filterSelect = h(
     'select',
     {
-      'aria-label': ctx.i18n.t('controls.filter'),
       class: 'nx-select',
       onchange: (e) => {
         activeFilter = /** @type {any} */ (/** @type {HTMLSelectElement} */ (e.target).value);
       },
     },
-    h('option', { value: 'normal', text: ctx.i18n.t('filters.normal') }),
-    h('option', { value: 'grayscale', text: ctx.i18n.t('filters.grayscale') }),
-    h('option', { value: 'sepia', text: ctx.i18n.t('filters.sepia') }),
-    h('option', { value: 'neon', text: ctx.i18n.t('filters.neon') }),
-    h('option', { value: 'pixelate', text: ctx.i18n.t('filters.pixelate') }),
-    h('option', { value: 'mirror', text: ctx.i18n.t('filters.mirror') }),
-    h('option', { value: 'thermal', text: ctx.i18n.t('filters.thermal') }),
-    h('option', { value: 'cyberpunk', text: ctx.i18n.t('filters.cyberpunk') }),
+    option('normal', 'filters.normal'),
+    option('grayscale', 'filters.grayscale'),
+    option('sepia', 'filters.sepia'),
+    option('neon', 'filters.neon'),
+    option('pixelate', 'filters.pixelate'),
+    option('mirror', 'filters.mirror'),
+    option('thermal', 'filters.thermal'),
+    option('cyberpunk', 'filters.cyberpunk'),
   );
 
   topbar.append(deviceSelect, h('div', { style: 'display: flex; gap: 8px;' }, timerSelect, burstBtn, filterSelect));
@@ -150,14 +148,34 @@ export async function mount(container, ctx) {
   const shutterBtn = h('button', {
     class: 'nx-camera-shutter',
     type: 'button',
-    title: ctx.i18n.t('controls.capture'),
     onclick: () => handleShutterClick(),
+  });
+
+  function translateControls() {
+    deviceSelect.setAttribute('aria-label', ctx.i18n.t('controls.device'));
+    timerSelect.setAttribute('aria-label', ctx.i18n.t('controls.timer'));
+    filterSelect.setAttribute('aria-label', ctx.i18n.t('controls.filter'));
+    burstBtn.title = ctx.i18n.t('controls.burstTitle');
+    burstLabel.textContent = ctx.i18n.t('controls.burst');
+    shutterBtn.title = ctx.i18n.t('controls.capture');
+    for (const item of topbar.querySelectorAll('option[data-key]')) {
+      const key = item.getAttribute('data-key');
+      if (key) item.textContent = ctx.i18n.t(key, { n: Number(item.getAttribute('data-number')) });
+    }
+  }
+  translateControls();
+  ctx.i18n.onChange(() => {
+    translateControls();
+    modePhotoBtn.textContent = ctx.i18n.t('modes.photo');
+    modeVideoBtn.textContent = ctx.i18n.t('modes.video');
+    modeQrBtn.textContent = ctx.i18n.t('modes.qr');
   });
 
   toolbar.append(modePhotoBtn, shutterBtn, modeVideoBtn, modeQrBtn);
   root.append(topbar, viewWrap, toolbar);
 
   function setMode(newMode) {
+    if (mode === 'video' && newMode !== mode) stopVideoRecording();
     mode = newMode;
     modePhotoBtn.style.color = mode === 'photo' ? '#818cf8' : '';
     modeVideoBtn.style.color = mode === 'video' ? '#818cf8' : '';
@@ -219,10 +237,15 @@ export async function mount(container, ctx) {
 
       // Populate device list if not yet done
       const devices = await navigator.mediaDevices.enumerateDevices();
+      if (ctx.signal.aborted || token !== startToken) return;
       const videoDevices = devices.filter((d) => d.kind === 'videoinput');
       deviceSelect.replaceChildren(
         ...videoDevices.map((d, i) =>
-          h('option', { value: d.deviceId, text: d.label || ctx.i18n.t('controls.deviceName', { n: i + 1 }) }),
+          h('option', {
+            value: d.deviceId,
+            text: d.label || ctx.i18n.t('controls.deviceName', { n: i + 1 }),
+            dataset: d.label ? {} : { key: 'controls.deviceName', number: i + 1 },
+          }),
         ),
       );
       deviceSelect.value = track.getSettings().deviceId ?? '';
@@ -355,13 +378,13 @@ export async function mount(container, ctx) {
     if (timerVal > 0) {
       countdownSec = timerVal;
       countdownEl.style.display = 'block';
-      countdownEl.textContent = String(countdownSec);
+      countdownEl.textContent = ctx.i18n.number(countdownSec);
 
       // ctx.timers ends the countdown with the window, so a closed Camera takes no photo.
       const stopCountdown = ctx.timers.setInterval(async () => {
         countdownSec--;
         if (countdownSec > 0) {
-          countdownEl.textContent = String(countdownSec);
+          countdownEl.textContent = ctx.i18n.number(countdownSec);
         } else {
           stopCountdown();
           countdownEl.style.display = 'none';
@@ -404,7 +427,11 @@ export async function mount(container, ctx) {
       snapCanvas.toBlob(
         (blob) => {
           if (blob)
-            void saveCapture(blob, `Pictures/Photo_${fileTimestamp()}_${s + 1}.jpg`, ctx.i18n.t('messages.photo'));
+            void saveCapture(
+              blob,
+              `Pictures/${ctx.i18n.t('files.photo')}_${fileTimestamp()}_${s + 1}.jpg`,
+              ctx.i18n.t('messages.photo'),
+            );
         },
         'image/jpeg',
         0.95,
@@ -416,50 +443,69 @@ export async function mount(container, ctx) {
     }
   }
 
-  // Video recording
+  // The camera is shared with the preview. Only the microphone and the filtered
+  // canvas stream belong to the recording, and must stop even before onstop runs.
   function stopVideoRecording() {
-    if (isRecording) videoRecorder?.stop();
+    micRequest = null;
+    endRecording?.();
   }
 
-  /** True while the microphone prompt is open, so a second click does not start twice. */
-  let askingMic = false;
-
   async function toggleVideoRecording() {
-    if (askingMic) return;
-    if (isRecording) {
-      stopVideoRecording();
-    } else {
-      const camera = currentStream;
-      if (!camera) return startCamera();
-      askingMic = true;
-      const mic = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
-      askingMic = false;
-      if (ctx.signal.aborted || camera !== currentStream) return stopStream(mic);
-      if (!mic) say('errors.noSound');
+    if (micRequest || mode !== 'video') return;
+    if (endRecording) return stopVideoRecording();
+    const camera = currentStream;
+    if (!camera) return startCamera();
 
-      // The preview canvas has the filter, but it stands still in a hidden tab: only used with a filter.
-      const picture = activeFilter === 'normal' ? camera : canvas.captureStream(30);
-      recordedChunks = [];
-      videoRecorder = new MediaRecorder(
-        new MediaStream([...picture.getVideoTracks(), ...(mic?.getAudioTracks() ?? [])]),
+    const request = navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+    micRequest = request;
+    const mic = await request;
+    if (request !== micRequest || ctx.signal.aborted) return stopStream(mic);
+    micRequest = null;
+    if (!mic) say('errors.noSound');
+
+    /** @type {MediaStream | null} */
+    let filtered = null;
+    function release() {
+      stopStream(mic);
+      stopStream(filtered);
+      endRecording = null;
+      filterSelect.disabled = false;
+      shutterBtn.classList.remove('is-recording');
+    }
+
+    try {
+      // The canvas stands still in a hidden tab, so only use it for filters.
+      if (activeFilter !== 'normal') filtered = canvas.captureStream(30);
+      const recorder = new MediaRecorder(
+        new MediaStream([...(filtered ?? camera).getVideoTracks(), ...(mic?.getAudioTracks() ?? [])]),
       );
-      videoRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) recordedChunks.push(e.data);
+      const stop = () => {
+        try {
+          if (recorder.state !== 'inactive') recorder.stop();
+        } finally {
+          if (endRecording === stop) release();
+        }
       };
-      videoRecorder.onstop = async () => {
-        isRecording = false;
-        filterSelect.disabled = false;
-        stopStream(mic);
-        if (picture !== camera) stopStream(picture);
-        shutterBtn.classList.remove('is-recording');
-        const type = recordedChunks[0]?.type || 'video/webm';
-        const path = `Videos/VideoClip_${fileTimestamp()}${recordedEnding(type)}`;
-        await saveCapture(new Blob(recordedChunks, { type }), path, ctx.i18n.t('messages.video'));
+      // A previous clip may deliver its final data after the next one has started.
+      /** @type {Blob[]} */
+      const chunks = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.push(e.data);
       };
-      videoRecorder.start();
-      isRecording = true;
+      recorder.onstop = async () => {
+        if (endRecording === stop) release();
+        const type = chunks[0]?.type || 'video/webm';
+        const path = `Videos/${ctx.i18n.t('files.video')}_${fileTimestamp()}${recordedEnding(type)}`;
+        await saveCapture(new Blob(chunks, { type }), path, ctx.i18n.t('messages.video'));
+      };
+      recorder.start();
+      endRecording = stop;
       filterSelect.disabled = true;
       shutterBtn.classList.add('is-recording');
+    } catch (error) {
+      release();
+      ctx.log.warn('Could not start the recording', error);
+      say('errors.recording');
     }
   }
 
@@ -490,7 +536,7 @@ export async function mount(container, ctx) {
   renderFrame();
 
   // Also for the reload of an update: the browser asks before the video is lost.
-  addEventListener('beforeunload', (event) => isRecording && event.preventDefault(), { signal: ctx.signal });
+  addEventListener('beforeunload', (event) => endRecording && event.preventDefault(), { signal: ctx.signal });
 
   container.append(root);
   captureActive = capturePhoto;

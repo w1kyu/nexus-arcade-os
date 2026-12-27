@@ -3,7 +3,7 @@
 ## Status
 
 - **Current phase:** 15 — Hardening (`specs/15-hardening.md`) — done; `v1.1.1` released 2026-12-09 (tag `v1.1.1`, GitHub Release with `nexus-lite.html`).
-- **Next step:** The follow-ups under Known issues (Camera audio/i18n, review nits H5–H7, H11, H12, WebKit flake), then the `v1.2.0` feature wave.
+- **Next step:** The follow-ups under Known issues (WebKit flake), then the `v1.2.0` feature wave.
 - **Learning labs check (2026-12-24, unreleased):** results, steps and built-in examples of the CS labs, Quiz, Calculator (number, base and statistics parts), Unit Converter, Color Lab, Diff and Typing Trainer compared with independent computations; repairs in `CHANGELOG.md`. 200 unit test files (2,397 tests) passing; lint and typecheck clean; Playwright `web` + `web-mobile` + `lite` 204 passed / 184 skipped / 2 failed (Chromium, local; both under Known issues); Lite build `7.44 MB` (< 8.00 MB).
 - **Phase 15 (`v1.1.1`) release verification (2026-12-09):** PR #1 rebase-merged to `main`; CI green on Chromium (158 unit test files, 1,257 tests; `web` + `web-mobile` + `lite` 60 passed / 51 skipped), Firefox and WebKit (`web` + `lite` 47 passed / 9 skipped each); fresh clone `npm ci` + lint + typecheck + unit tests + build green on the release commit; initial JS `166.2 kB` gzipped (≤ 200 KB); Lite `7.07 MB` (< 8.00 MB).
 - **Phase 15 (`v1.1.1`) verification (round 2, 2026-12-08):** after `npm ci`, 158 unit test files (1,247 tests) passing; `npm run lint` (with the new listener/interval guard) and `npm run typecheck` clean (0 missing i18n keys, token ratchet at baseline); Playwright `web` + `web-mobile` + `lite` 60 passed / 51 skipped (Chromium, local); Firefox/WebKit and CI not run (branch not pushed); initial JS `164.8 kB` gzipped (≤ 200 KB); single-file Lite build `7.07 MB` (< 8.00 MB). Open in spec 15: Camera audio-only-in-video-mode + i18n strings, and the tag/release.
@@ -124,8 +124,6 @@ Recorded per NEXUS_BRIEF.md §2.4. Newest last.
 
 ## Known issues
 
-- Camera asks for the microphone in photo mode; its error strings are not in `i18n/`. Open in `specs/15-hardening.md` 15.3.
-- Review nits H5–H7, H11, H12 from the PR #1 review (phase 15) stay open.
 - WebKit e2e flake: `tests/e2e/phase13.spec.js:80` (theme editor) fails now and then; it also failed before phase 15.
 - `web-mobile` e2e: `tests/e2e/phone.spec.js:601` (Sheets, tap after a finger selection) and `tests/e2e/reminders.spec.js:98` (Calendar after a reload) failed in every local run on 2026-12-24, also without the learning labs repairs.
 - Pathfinding: A\* with the Manhattan heuristic and diagonal steps can miss the cheapest way (the heuristic is too high for diagonals). Open: a hint or an octile heuristic.
@@ -1219,7 +1217,8 @@ Every item from every spec, grouped by phase. Untagged items inherit the priorit
 - [x] [P1] L5 Whiteboard and Mind Map remove their window listeners on close. — _`app-cleanup.test.js`._
 - [x] [P1] L10 media apps use `ctx.fs`; unknown `ctx` members throw in dev and tests. — _`app-context.test.js`._
 - [x] [P1] W5 Camera stops a stream that arrives after its window closed. — _`camera.test.js`._
-- [ ] [P2] Camera audio only in video mode + i18n error strings. — _open, moved past `v1.1.1`._
+- [x] [P2] Camera audio only in video mode + i18n error strings.
+- [x] Review follow-ups H5–H7, H11, H12 (issues #2–#6) fixed in PR #8.
 - [x] [P2] Late-stream check in Recorder and Screen Recorder. — _`late-streams.test.js`._
 - [x] [P2] L6 AudioContexts, L7 wallpaper slideshow interval; [P3] L8 object URLs, L9 window pointer listeners. — _`audio-close.test.js`, `wallpaper.test.js`, `object-urls.test.js`, `window-listeners.test.js`._
 - [x] [P2] ESLint guard for listeners without `ctx.signal` and bare `setInterval` in apps. — _`eslint.config.js`; `app-intervals.test.js`._

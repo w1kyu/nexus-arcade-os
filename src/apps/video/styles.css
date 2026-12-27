@@ -192,7 +192,7 @@
 }
 
 .nx-video-playlist-item.is-active {
-  background: color-mix(in srgb, var(--info) 20%, transparent);
-  color: var(--info);
+  background: var(--info-soft);
+  color: var(--info-on-soft);
   font-weight: 600;
 }

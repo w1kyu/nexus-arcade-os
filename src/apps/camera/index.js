@@ -94,7 +94,7 @@ export async function mount(container, ctx) {
       title: ctx.i18n.t('controls.burstTitle'),
       onclick: () => {
         isBurst = !isBurst;
-        burstBtn.style.color = isBurst ? '#38bdf8' : '';
+        burstBtn.style.color = isBurst ? 'var(--accent)' : '';
       },
     },
     icon('cards', { size: 18 }),
@@ -128,7 +128,7 @@ export async function mount(container, ctx) {
   const modePhotoBtn = h('button', {
     class: 'nx-btn is-ghost',
     type: 'button',
-    style: 'color: #818cf8;',
+    style: 'color: var(--accent);',
     text: ctx.i18n.t('modes.photo'),
     onclick: () => setMode('photo'),
   });
@@ -159,9 +159,9 @@ export async function mount(container, ctx) {
 
   function setMode(newMode) {
     mode = newMode;
-    modePhotoBtn.style.color = mode === 'photo' ? '#818cf8' : '';
-    modeVideoBtn.style.color = mode === 'video' ? '#818cf8' : '';
-    modeQrBtn.style.color = mode === 'qr' ? '#818cf8' : '';
+    modePhotoBtn.style.color = mode === 'photo' ? 'var(--accent)' : '';
+    modeVideoBtn.style.color = mode === 'video' ? 'var(--accent)' : '';
+    modeQrBtn.style.color = mode === 'qr' ? 'var(--accent)' : '';
 
     lastCode = '';
     if (mode === 'qr' && !('BarcodeDetector' in window)) say('errors.noScanner');

@@ -51,20 +51,20 @@
 }
 
 .nx-ex-badge-ready {
-  background: color-mix(in srgb, var(--success) 20%, transparent);
-  color: var(--success);
+  background: var(--success-soft);
+  color: var(--success-on-soft);
 }
 .nx-ex-badge-on_track {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
 }
 .nx-ex-badge-needs_work {
-  background: color-mix(in srgb, var(--warning) 20%, transparent);
-  color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning-on-soft);
 }
 .nx-ex-badge-critical {
-  background: color-mix(in srgb, var(--danger) 20%, transparent);
-  color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-on-soft);
 }
 
 .nx-ex-topic-list {
@@ -85,5 +85,5 @@
 
 .nx-ex-topic-item.is-done {
   text-decoration: line-through;
-  opacity: 0.6;
+  color: var(--text-3);
 }

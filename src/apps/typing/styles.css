@@ -97,9 +97,9 @@
 }
 
 .nx-typing-char.incorrect {
-  color: var(--danger);
+  color: var(--danger-on-soft);
   text-decoration: underline;
-  background: color-mix(in srgb, var(--danger) 20%, transparent);
+  background: var(--danger-soft);
 }
 
 .nx-typing-char.current {
@@ -169,7 +169,8 @@
 }
 
 .nx-typing-key.heatmap-error {
-  background: rgba(255, 56, 56, var(--heat-opacity, 0.3)) !important;
+  /* 70%: a stronger tint hides the letter in several themes. */
+  background: color-mix(in srgb, var(--danger) calc(var(--heat-opacity, 0.3) * 70%), transparent) !important;
   border-color: var(--danger);
 }
 
@@ -187,7 +188,7 @@
   align-items: center;
   gap: 6px;
   font-size: var(--text-xs);
-  color: #94a3b8;
+  color: var(--text-3);
 }
 
 .nx-typing-finger-dot {

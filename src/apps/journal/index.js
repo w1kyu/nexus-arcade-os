@@ -858,7 +858,7 @@ export async function mount(root, ctx) {
             },
           },
           h('div', {
-            style: { fontSize: '24px', fontWeight: '700', color: '#ff8a3d' },
+            style: { fontSize: '24px', fontWeight: '700', color: 'var(--warning)' },
             text: String(stats.averageMood),
           }),
           h('div', {
@@ -934,7 +934,7 @@ export async function mount(root, ctx) {
       'div',
       { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
       h('p', {
-        style: { fontSize: '12px', color: '#ff8a3d', lineHeight: '1.4' },
+        style: { fontSize: '12px', color: 'var(--warning)', lineHeight: '1.4' },
         text: ctx.i18n.t('encryptionNotice'),
       }),
       i1,

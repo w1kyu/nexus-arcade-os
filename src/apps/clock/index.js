@@ -229,7 +229,7 @@ export async function mount(root, ctx, args = {}) {
     const items = timers.map((t) => {
       const running = timerSeconds(t) > 0 && Boolean(t.endsAt);
       const time = h('span', {
-        style: { fontSize: '24px', fontWeight: '700', fontFamily: 'monospace', color: '#ff8a3d' },
+        style: { fontSize: '24px', fontWeight: '700', fontFamily: 'monospace', color: 'var(--warning)' },
       });
       const update = () => {
         const left = timerSeconds(t);
@@ -399,7 +399,7 @@ export async function mount(root, ctx, args = {}) {
             },
           },
           h('span', { text: `${ctx.i18n.t('lap')} ${l.lapIndex}` }),
-          h('span', { style: { color: '#ff8a3d' }, text: formatStopwatchTime(l.lapTimeMs) }),
+          h('span', { style: { color: 'var(--warning)' }, text: formatStopwatchTime(l.lapTimeMs) }),
           h('span', { style: { color: 'var(--text-3)' }, text: formatStopwatchTime(l.overallTimeMs) }),
         ),
       ),
@@ -462,10 +462,10 @@ export async function mount(root, ctx, args = {}) {
       },
       ideal.length > 0
         ? h('span', {
-            style: { color: '#4ade80' },
+            style: { color: 'var(--success)' },
             text: `${ctx.i18n.t('idealTime')} ${ideal.map((i) => `${i.utcHour}:00 UTC`).join(', ')}`,
           })
-        : h('span', { style: { color: '#ff8a3d' }, text: ctx.i18n.t('noIdealTime') }),
+        : h('span', { style: { color: 'var(--warning)' }, text: ctx.i18n.t('noIdealTime') }),
     );
 
     const grid = h('div', { class: 'nx-meeting-grid' }, idealBanner, header, ...rows);

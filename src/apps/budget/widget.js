@@ -61,15 +61,15 @@ export async function mount(root, ctx) {
             text: ctx.i18n.t('netWorth'),
           }),
           h('span', {
-            style: { fontSize: '18px', fontWeight: '700', color: '#4ade80' },
+            style: { fontSize: '18px', fontWeight: '700', color: 'var(--success)' },
             text: formatCurrency(netWorth),
           }),
         ),
         h(
           'div',
           { style: { display: 'flex', justifyContent: 'space-between', fontSize: '12px' } },
-          h('span', { style: { color: '#4ade80' }, text: `+${formatCurrency(totalIncome)}` }),
-          h('span', { style: { color: '#f87171' }, text: `-${formatCurrency(totalExpenses)}` }),
+          h('span', { style: { color: 'var(--success)' }, text: `+${formatCurrency(totalIncome)}` }),
+          h('span', { style: { color: 'var(--danger)' }, text: `-${formatCurrency(totalExpenses)}` }),
         ),
         button({
           label: ctx.i18n.t('newTransaction'),

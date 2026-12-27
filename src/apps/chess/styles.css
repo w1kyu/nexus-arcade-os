@@ -226,8 +226,8 @@
 }
 
 .nx-chess-move[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
   font-weight: 700;
 }
 

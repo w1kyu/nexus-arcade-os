@@ -47,8 +47,12 @@
 }
 
 .nx-fc-deck-item.is-selected {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
+}
+
+.nx-fc-deck-item.is-selected .nx-fc-pill-new {
+  color: var(--accent-on-soft);
 }
 
 .nx-fc-counts-pill {
@@ -152,23 +156,23 @@
 }
 
 .nx-fc-rating-1 {
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
-  color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-on-soft);
   border-color: color-mix(in srgb, var(--danger) 30%, transparent);
 }
 .nx-fc-rating-2 {
-  background: color-mix(in srgb, var(--warning) 15%, transparent);
-  color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning-on-soft);
   border-color: color-mix(in srgb, var(--warning) 30%, transparent);
 }
 .nx-fc-rating-3 {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
   border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .nx-fc-rating-4 {
-  background: color-mix(in srgb, var(--success) 15%, transparent);
-  color: var(--success);
+  background: var(--success-soft);
+  color: var(--success-on-soft);
   border-color: color-mix(in srgb, var(--success) 30%, transparent);
 }
 

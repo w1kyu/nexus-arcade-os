@@ -505,11 +505,11 @@ export async function mount(hostElement, ctx, args = {}) {
   btnLoopAB.onclick = () => {
     if (loopA === null) {
       loopA = video.currentTime;
-      btnLoopAB.style.color = '#38bdf8';
+      btnLoopAB.style.color = 'var(--info)';
       btnLoopAB.title = ctx.i18n.t('video.loopA', { time: formatVideoTime(loopA) });
     } else if (loopB === null) {
       loopB = Math.max(loopA + 0.5, video.currentTime);
-      btnLoopAB.style.color = '#4ade80';
+      btnLoopAB.style.color = 'var(--success)';
       btnLoopAB.title = ctx.i18n.t('video.loopOn', { from: formatVideoTime(loopA), to: formatVideoTime(loopB) });
     } else {
       clearLoop();

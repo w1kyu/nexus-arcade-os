@@ -45,10 +45,10 @@
   align-items: center;
   gap: 4px;
   padding: 3px 8px;
-  background: var(--surface-3, #1a2036);
-  border: 1px solid var(--border, rgb(120 150 255 / 0.18));
+  background: var(--surface-1);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm, 6px);
-  color: var(--text-1, #eef2ff);
+  color: var(--text-1);
 }
 
 .nx-cs-counter-badge strong {
@@ -106,11 +106,11 @@
 }
 
 .nx-cs-pseudo-line.active {
-  background: rgb(62 240 255 / 0.15);
-  color: var(--accent, #3ef0ff);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
   font-weight: 600;
   /* An inset bar instead of a border, so the active line's text does not shift. */
-  box-shadow: inset 3px 0 0 var(--accent, #3ef0ff);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .nx-cs-btn {

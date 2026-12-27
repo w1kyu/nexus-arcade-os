@@ -434,7 +434,7 @@ export async function mount(container, ctx, args) {
         line.setAttribute('y1', String(y));
         line.setAttribute('x2', String(lx));
         line.setAttribute('y2', String(ly));
-        line.setAttribute('stroke', '#8791b3');
+        line.setAttribute('stroke', 'var(--text-3)');
         line.setAttribute('stroke-width', '2');
         svg.appendChild(line);
         drawNode(node.left, lx, ly, dx * 0.55);
@@ -447,7 +447,7 @@ export async function mount(container, ctx, args) {
         line.setAttribute('y1', String(y));
         line.setAttribute('x2', String(rx));
         line.setAttribute('y2', String(ry));
-        line.setAttribute('stroke', '#8791b3');
+        line.setAttribute('stroke', 'var(--text-3)');
         line.setAttribute('stroke-width', '2');
         svg.appendChild(line);
         drawNode(node.right, rx, ry, dx * 0.55);
@@ -457,8 +457,8 @@ export async function mount(container, ctx, args) {
       circle.setAttribute('cx', String(x));
       circle.setAttribute('cy', String(y));
       circle.setAttribute('r', '18');
-      circle.setAttribute('fill', '#121628');
-      circle.setAttribute('stroke', '#3ef0ff');
+      circle.setAttribute('fill', 'var(--surface-2)');
+      circle.setAttribute('stroke', 'var(--accent)');
       circle.setAttribute('stroke-width', '2');
       svg.appendChild(circle);
 
@@ -466,7 +466,7 @@ export async function mount(container, ctx, args) {
       text.setAttribute('x', String(x));
       text.setAttribute('y', String(y + 4));
       text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('fill', '#eef2ff');
+      text.setAttribute('fill', 'var(--text-1)');
       text.setAttribute('font-size', '12');
       text.setAttribute('font-weight', 'bold');
       text.textContent = String(node.val);
@@ -495,7 +495,7 @@ export async function mount(container, ctx, args) {
         line.setAttribute('y1', String(y));
         line.setAttribute('x2', String(lx));
         line.setAttribute('y2', String(ly));
-        line.setAttribute('stroke', '#8791b3');
+        line.setAttribute('stroke', 'var(--text-3)');
         line.setAttribute('stroke-width', '2');
         svg.appendChild(line);
         drawHeapNode(left, lx, ly, dx * 0.55);
@@ -508,7 +508,7 @@ export async function mount(container, ctx, args) {
         line.setAttribute('y1', String(y));
         line.setAttribute('x2', String(rx));
         line.setAttribute('y2', String(ry));
-        line.setAttribute('stroke', '#8791b3');
+        line.setAttribute('stroke', 'var(--text-3)');
         line.setAttribute('stroke-width', '2');
         svg.appendChild(line);
         drawHeapNode(right, rx, ry, dx * 0.55);
@@ -518,8 +518,8 @@ export async function mount(container, ctx, args) {
       circle.setAttribute('cx', String(x));
       circle.setAttribute('cy', String(y));
       circle.setAttribute('r', '18');
-      circle.setAttribute('fill', '#121628');
-      circle.setAttribute('stroke', '#ffc857');
+      circle.setAttribute('fill', 'var(--surface-2)');
+      circle.setAttribute('stroke', 'var(--warning)');
       circle.setAttribute('stroke-width', '2');
       svg.appendChild(circle);
 
@@ -527,7 +527,7 @@ export async function mount(container, ctx, args) {
       text.setAttribute('x', String(x));
       text.setAttribute('y', String(y + 4));
       text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('fill', '#eef2ff');
+      text.setAttribute('fill', 'var(--text-1)');
       text.setAttribute('font-size', '12');
       text.setAttribute('font-weight', 'bold');
       text.textContent = String(heap[i]);
@@ -548,8 +548,8 @@ export async function mount(container, ctx, args) {
       circle.setAttribute('cx', String(x));
       circle.setAttribute('cy', String(y));
       circle.setAttribute('r', '14');
-      circle.setAttribute('fill', node.isEndOfWord ? 'rgba(61, 220, 151, 0.4)' : '#121628');
-      circle.setAttribute('stroke', node.isEndOfWord ? '#3ddc97' : '#3ef0ff');
+      circle.setAttribute('fill', node.isEndOfWord ? 'var(--success-soft)' : 'var(--surface-2)');
+      circle.setAttribute('stroke', node.isEndOfWord ? 'var(--success)' : 'var(--accent)');
       circle.setAttribute('stroke-width', '2');
       svg.appendChild(circle);
 
@@ -557,7 +557,7 @@ export async function mount(container, ctx, args) {
       text.setAttribute('x', String(x));
       text.setAttribute('y', String(y + 4));
       text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('fill', '#eef2ff');
+      text.setAttribute('fill', 'var(--text-1)');
       text.setAttribute('font-size', '11');
       text.textContent = label;
       svg.appendChild(text);
@@ -576,7 +576,7 @@ export async function mount(container, ctx, args) {
         line.setAttribute('y1', String(y));
         line.setAttribute('x2', String(cx));
         line.setAttribute('y2', String(cy));
-        line.setAttribute('stroke', '#8791b3');
+        line.setAttribute('stroke', 'var(--text-3)');
         line.setAttribute('stroke-width', '1.5');
         svg.appendChild(line);
 

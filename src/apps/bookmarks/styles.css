@@ -53,8 +53,8 @@
 }
 
 .nx-bm-nav-item.is-selected {
-  background: color-mix(in srgb, var(--warning) 15%, transparent);
-  color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning-on-soft);
   font-weight: 600;
 }
 

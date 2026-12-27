@@ -121,7 +121,7 @@
 
 .nx-game-btn.nx-btn-primary {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-contrast);
   border-color: var(--accent);
   font-weight: 700;
 }
@@ -134,8 +134,8 @@
 }
 
 .nx-game-btn.nx-btn-danger {
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
-  color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-on-soft);
   border-color: color-mix(in srgb, var(--danger) 40%, transparent);
 }
 
@@ -245,13 +245,13 @@
 .nx-gs-btn[aria-pressed='true'] {
   background: var(--gs-accent);
   border-color: var(--gs-accent);
-  color: var(--bg);
+  color: var(--accent-contrast);
 }
 
 .nx-gs-btn.primary {
   background: var(--gs-accent);
   border-color: var(--gs-accent);
-  color: var(--bg);
+  color: var(--accent-contrast);
   font-weight: 700;
 }
 

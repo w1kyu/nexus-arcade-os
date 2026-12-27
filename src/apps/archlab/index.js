@@ -199,7 +199,7 @@ export async function mount(container, ctx, args) {
           h(
             'div',
             {
-              style: `font-size:16px;font-family:var(--font-mono);font-weight:bold;color:${inRange ? 'var(--accent)' : '#f87171'}`,
+              style: `font-size:16px;font-family:var(--font-mono);font-weight:bold;color:${inRange ? 'var(--accent)' : 'var(--danger)'}`,
             },
             val,
           ),

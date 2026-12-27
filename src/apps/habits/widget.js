@@ -100,7 +100,10 @@ export async function mount(root, ctx) {
             style: { fontSize: '13px', fontWeight: '500', textDecoration: isDone ? 'line-through' : 'none' },
             text: habit.name,
           }),
-          h('span', { style: { fontSize: '11px', color: '#ff8a3d', fontWeight: '700' }, text: `🔥 ${currentStreak}` }),
+          h('span', {
+            style: { fontSize: '11px', color: 'var(--warning)', fontWeight: '700' },
+            text: `🔥 ${currentStreak}`,
+          }),
         ),
         check,
       );

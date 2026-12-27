@@ -265,15 +265,15 @@ export async function mount(container, ctx, args = {}) {
     const kpiAverage = h(
       'div',
       { class: 'nx-grades-card' },
-      h('span', { style: { fontSize: '11px', opacity: '0.7' }, text: t('weightedAverage') }),
+      h('span', { style: { fontSize: '11px', color: 'var(--text-3)' }, text: t('weightedAverage') }),
       h('div', { class: 'nx-grades-card-val' }, stats.average !== null ? showGrade(ctx, stats.average, 2) : '—'),
-      h('span', { style: { fontSize: '11px', opacity: '0.6' } }, t('ectsCounted', { ects: stats.gradedEcts })),
+      h('span', { style: { fontSize: '11px', color: 'var(--text-3)' } }, t('ectsCounted', { ects: stats.gradedEcts })),
     );
 
     const kpiEcts = h(
       'div',
       { class: 'nx-grades-card' },
-      h('span', { style: { fontSize: '11px', opacity: '0.7' }, text: t('ectsEarned') }),
+      h('span', { style: { fontSize: '11px', color: 'var(--text-3)' }, text: t('ectsEarned') }),
       h('div', { class: 'nx-grades-card-val' }, `${stats.passedEcts} / ${activeProfile.requiredEcts}`),
       h(
         'div',
@@ -285,9 +285,12 @@ export async function mount(container, ctx, args = {}) {
     const kpiExtremes = h(
       'div',
       { class: 'nx-grades-card' },
-      h('span', { style: { fontSize: '11px', opacity: '0.7' }, text: `${t('bestModule')} / ${t('worstModule')}` }),
+      h('span', {
+        style: { fontSize: '11px', color: 'var(--text-3)' },
+        text: `${t('bestModule')} / ${t('worstModule')}`,
+      }),
       h('div', { style: { fontSize: '13px', fontWeight: '600', marginTop: '4px' } }, `★ ${bestMod}`),
-      h('div', { style: { fontSize: '12px', opacity: '0.75' } }, `▼ ${worstMod}`),
+      h('div', { style: { fontSize: '12px', color: 'var(--text-2)' } }, `▼ ${worstMod}`),
     );
 
     const kpis = h('div', { class: 'nx-grades-kpis' }, kpiAverage, kpiEcts, kpiExtremes);
@@ -330,7 +333,9 @@ export async function mount(container, ctx, args = {}) {
           'td',
           {},
           h('strong', { text: m.name }),
-          m.code ? h('span', { style: { marginLeft: '6px', fontSize: '11px', opacity: '0.6' }, text: m.code }) : null,
+          m.code
+            ? h('span', { style: { marginLeft: '6px', fontSize: '11px', color: 'var(--text-3)' }, text: m.code })
+            : null,
         ),
         h('td', { text: `${m.ects} ECTS` }),
         h('td', { style: { fontWeight: '700' }, text: m.grade !== null ? showGrade(ctx, m.grade, 1) : '—' }),
@@ -373,7 +378,7 @@ export async function mount(container, ctx, args = {}) {
       'div',
       { class: 'nx-grades-whatif-box' },
       h('h3', { style: { margin: '0 0 6px 0', fontSize: '15px' }, text: t('whatIfTargetTitle') }),
-      h('p', { style: { margin: '0', fontSize: '12px', opacity: '0.75' }, text: t('whatIfTargetDesc') }),
+      h('p', { style: { margin: '0', fontSize: '12px', color: 'var(--text-2)' }, text: t('whatIfTargetDesc') }),
       h(
         'div',
         { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
@@ -386,7 +391,7 @@ export async function mount(container, ctx, args = {}) {
         h('span', { text: t('neededAverage') }),
         h(
           'strong',
-          { style: { fontSize: '18px', color: whatIfCalc.possible ? '#34d399' : '#fb7185' } },
+          { style: { fontSize: '18px', color: whatIfCalc.possible ? 'var(--success)' : 'var(--danger)' } },
           whatIfCalc.neededAverage !== null ? showGrade(ctx, whatIfCalc.neededAverage, 2) : '—',
         ),
       ),

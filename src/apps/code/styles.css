@@ -52,8 +52,8 @@
 }
 
 .nx-code-activity[aria-pressed='true'] {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent-on-soft);
+  background: var(--accent-soft);
 }
 
 .nx-code-activity[aria-pressed='true']::before {
@@ -246,8 +246,8 @@
 }
 
 .nx-code-tab-close:hover {
-  background: color-mix(in srgb, var(--danger) 25%, transparent);
-  color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-on-soft);
 }
 
 .nx-code-tab-dirty {

@@ -100,8 +100,8 @@
 }
 
 .nx-cb-btn-danger:hover {
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
-  color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-on-soft);
   border-color: var(--danger);
 }
 
@@ -157,8 +157,8 @@
 }
 
 .nx-cb-badge-pinned {
-  background: color-mix(in srgb, var(--warning) 15%, transparent);
-  color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning-on-soft);
 }
 
 .nx-cb-time {

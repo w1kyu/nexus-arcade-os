@@ -24,8 +24,8 @@
   border-radius: var(--radius-md);
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
@@ -124,8 +124,8 @@
 }
 
 .nx-profile-card.is-unlocked .nx-profile-ach-icon {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
 }
 
 .nx-profile-ach-body {

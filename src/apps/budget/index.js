@@ -238,7 +238,7 @@ export async function mount(root, ctx, args = {}) {
           },
         },
         h('span', { style: { fontWeight: '600' }, text: ctx.i18n.t('allAccounts') }),
-        h('span', { style: { color: '#4ade80', fontWeight: '700' }, text: formatCurrency(netWorth) }),
+        h('span', { style: { color: 'var(--success)', fontWeight: '700' }, text: formatCurrency(netWorth) }),
       ),
       ...accounts.map((acc) => {
         const bal = balances[acc.id] || 0;
@@ -262,7 +262,7 @@ export async function mount(root, ctx, args = {}) {
             }),
           ),
           h('span', {
-            style: { fontWeight: '700', color: bal >= 0 ? '#4ade80' : '#f87171' },
+            style: { fontWeight: '700', color: bal >= 0 ? 'var(--success)' : 'var(--danger)' },
             text: formatCurrency(bal, acc.currency),
           }),
           button({
@@ -488,7 +488,7 @@ export async function mount(root, ctx, args = {}) {
               style: {
                 fontSize: '12px',
                 fontWeight: '600',
-                color: bp.isOver ? '#f87171' : 'var(--text-1)',
+                color: bp.isOver ? 'var(--danger)' : 'var(--text-1)',
               },
             },
             `${bp.percent}%`,
@@ -522,7 +522,7 @@ export async function mount(root, ctx, args = {}) {
           h('span', {
             text: ctx.i18n.t('spent', { spent: formatCurrency(bp.spent), limit: formatCurrency(bp.limit) }),
           }),
-          bp.isOver ? h('span', { style: { color: '#f87171', fontWeight: '600' }, text: '!' }) : h('span'),
+          bp.isOver ? h('span', { style: { color: 'var(--danger)', fontWeight: '600' }, text: '!' }) : h('span'),
         ),
       );
     });
@@ -554,7 +554,7 @@ export async function mount(root, ctx, args = {}) {
           text: ctx.i18n.t('typeIncome'),
         }),
         h('div', {
-          style: { fontSize: '18px', fontWeight: '700', color: '#4ade80' },
+          style: { fontSize: '18px', fontWeight: '700', color: 'var(--success)' },
           text: `+${formatCurrency(totalIncome)}`,
         }),
       ),
@@ -566,7 +566,7 @@ export async function mount(root, ctx, args = {}) {
           text: ctx.i18n.t('typeExpense'),
         }),
         h('div', {
-          style: { fontSize: '18px', fontWeight: '700', color: '#f87171' },
+          style: { fontSize: '18px', fontWeight: '700', color: 'var(--danger)' },
           text: `-${formatCurrency(totalExpenses)}`,
         }),
       ),
@@ -575,7 +575,7 @@ export async function mount(root, ctx, args = {}) {
         {},
         h('div', { style: { fontSize: '11px', color: 'var(--text-3)' }, text: ctx.i18n.t('balance') }),
         h('div', {
-          style: { fontSize: '18px', fontWeight: '700', color: netBalance >= 0 ? '#4ade80' : '#f87171' },
+          style: { fontSize: '18px', fontWeight: '700', color: netBalance >= 0 ? 'var(--success)' : 'var(--danger)' },
           text: formatCurrency(netBalance),
         }),
       ),
@@ -603,7 +603,7 @@ export async function mount(root, ctx, args = {}) {
               overflow: 'hidden',
             },
           },
-          h('div', { style: { height: '100%', width: `${pct}%`, background: '#38bdf8' } }),
+          h('div', { style: { height: '100%', width: `${pct}%`, background: 'var(--info)' } }),
         ),
       );
     });
@@ -932,7 +932,7 @@ export async function mount(root, ctx, args = {}) {
         for (const s of settlements) {
           resultBox.appendChild(
             h('div', {
-              style: { padding: '4px 0', color: '#ff8a3d' },
+              style: { padding: '4px 0', color: 'var(--warning)' },
               text: ctx.i18n.t('owes', { debtor: s.from, creditor: s.to, amount: formatCurrency(s.amount) }),
             }),
           );

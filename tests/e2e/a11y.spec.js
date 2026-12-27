@@ -107,4 +107,47 @@ test.describe('accessibility (axe-core WCAG AA)', () => {
 
     expect(errors).toEqual([]);
   });
+
+  test('apps pass axe-core contrast checks in Arctic Light', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = collectErrors(page);
+    await startNexus(page);
+
+    const closeTop = async () => {
+      const btn = page.locator('.nx-window.is-focused [data-action="close"]');
+      if (await btn.isVisible()) {
+        await btn.click();
+        await page.waitForTimeout(150);
+      }
+    };
+    await page.keyboard.press('Escape');
+    await closeTop();
+
+    // Switch to Arctic Light via Settings
+    await pressMod(page, 'Comma');
+    const settingsWin = page.locator('.nx-windows [data-testid="settings"]');
+    await expect(settingsWin).toBeVisible();
+    await settingsWin.locator('[data-setting="system/theme"] select').selectOption('arctic-light');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'arctic-light');
+    await closeTop();
+
+    const lightApps = [
+      { query: 'Grade Tracker', option: /^Grade Tracker/, selector: '.nx-windows .nx-grades' },
+      { query: 'Budget', option: /^Budget/, selector: '.nx-windows .nx-budget' },
+      { query: 'Calculator', option: /^Calculator/, selector: '.nx-windows .nx-calculator' },
+      { query: 'Clock', option: /^Clock/, selector: '.nx-windows .nx-clock' },
+      { query: 'Password Vault', option: /^Password Vault/, selector: '.nx-windows .nx-vault' },
+      { query: 'Nexus Chat', option: /^Nexus Chat/, selector: '.nx-windows .nx-chat' },
+      { query: 'Timetable', option: /^Timetable/, selector: '.nx-windows .nx-tt' },
+    ];
+    for (const app of lightApps) {
+      await openAppViaPalette(page, app.query, app.option);
+      await expect(page.locator(app.selector).first()).toBeVisible();
+      await page.waitForTimeout(250);
+      await expectNoSeriousViolations(page, `arctic-light: ${app.query}`);
+      await closeTop();
+    }
+
+    expect(errors).toEqual([]);
+  });
 });

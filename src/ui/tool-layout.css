@@ -168,8 +168,8 @@
 }
 
 .nx-tool-status.error {
-  color: var(--danger, #ef4444);
-  background: color-mix(in srgb, var(--danger, #ef4444) 12%, var(--surface-2));
+  color: var(--danger-on-soft);
+  background: var(--danger-soft);
 }
 
 .nx-tool-history-drawer {

@@ -1394,7 +1394,7 @@ export async function mount(container, ctx, args = {}) {
     const rect = triggerEl.getBoundingClientRect();
     const menu = h('div', {
       class: 'nx-notes-ai-menu',
-      style: `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 4px; z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 2px;`,
+      style: `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 4px; z-index: 1000; box-shadow: var(--shadow-2); display: flex; flex-direction: column; gap: 2px;`,
     });
 
     const items = [
@@ -1451,8 +1451,8 @@ export async function mount(container, ctx, args = {}) {
         {
           class: 'nx-notes-menu-item',
           style:
-            'text-align: left; padding: 6px 12px; background: transparent; border: none; color: #fff; font-size: 12px; cursor: pointer; border-radius: 4px;',
-          onmouseenter: (e) => /** @type {HTMLElement} */ (e.target.style.background = 'rgba(255,255,255,0.08)'),
+            'text-align: left; padding: 6px 12px; background: transparent; border: none; color: var(--text-1); font-size: 12px; cursor: pointer; border-radius: 4px;',
+          onmouseenter: (e) => /** @type {HTMLElement} */ (e.target.style.background = 'var(--surface-hover)'),
           onmouseleave: (e) => /** @type {HTMLElement} */ (e.target.style.background = 'transparent'),
           onclick: () => {
             menu.remove();

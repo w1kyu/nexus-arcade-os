@@ -97,7 +97,7 @@
 }
 
 .nx-kv-table td.cell-one {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
   font-weight: bold;
 }

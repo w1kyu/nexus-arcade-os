@@ -275,7 +275,7 @@
 .nx-chat-tool-card {
   margin: 8px 0;
   padding: 10px 12px;
-  background: color-mix(in srgb, var(--warning) 10%, transparent);
+  background: var(--warning-soft);
   border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
   border-radius: var(--radius-md, 8px);
   display: flex;
@@ -286,7 +286,7 @@
 .nx-chat-tool-header {
   font-size: var(--text-ui);
   font-weight: 600;
-  color: var(--warning);
+  color: var(--warning-on-soft);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -341,9 +341,9 @@
 
 .nx-chat-citation-pill {
   font-size: var(--text-xs);
-  background: color-mix(in srgb, var(--info) 15%, transparent);
+  background: var(--info-soft);
   border: 1px solid color-mix(in srgb, var(--info) 30%, transparent);
-  color: var(--info);
+  color: var(--info-on-soft);
   padding: 2px 8px;
   border-radius: 12px;
   cursor: pointer;

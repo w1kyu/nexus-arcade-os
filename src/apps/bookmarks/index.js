@@ -179,7 +179,7 @@ export async function mount(root, ctx, args = {}) {
           },
         },
         h('span', { text: ctx.i18n.t('allBookmarks') }),
-        h('span', { style: { fontSize: '11px', opacity: '0.7' }, text: String(all.length) }),
+        h('span', { style: { fontSize: '11px' }, text: String(all.length) }),
       ),
       h(
         'div',
@@ -215,7 +215,7 @@ export async function mount(root, ctx, args = {}) {
           },
           h('span', { text: collectionName(ctx, c) }),
           h('span', {
-            style: { fontSize: '11px', opacity: '0.7' },
+            style: { fontSize: '11px' },
             text: String(all.filter((b) => (b.collection || 'Default') === c).length),
           }),
         ),

@@ -333,7 +333,7 @@ export async function mount(container, ctx, args = {}) {
         {},
         nowNext.current
           ? h('strong', { text: withRoom(nowNext.current) })
-          : h('span', { style: { opacity: '0.6' }, text: t('noCurrentCourse') }),
+          : h('span', { style: { color: 'var(--text-3)' }, text: t('noCurrentCourse') }),
       ),
     );
     const nextCard = h(
@@ -347,7 +347,7 @@ export async function mount(container, ctx, args = {}) {
           ? h('strong', {
               text: `${withRoom(nowNext.next)} ${nowNext.minutesToNext ? ` · ${timeUntil(t, nowNext.minutesToNext)}` : ''}`,
             })
-          : h('span', { style: { opacity: '0.6' }, text: t('noUpcomingCourse') }),
+          : h('span', { style: { color: 'var(--text-3)' }, text: t('noUpcomingCourse') }),
       ),
     );
     const nowNextBar = h('div', { class: 'nx-tt-now-next-bar' }, nowCard, nextCard);
@@ -400,9 +400,7 @@ export async function mount(container, ctx, args = {}) {
           h(
             'div',
             { class: 'nx-tt-card-title', text: course.name },
-            course.code
-              ? h('span', { style: { opacity: '0.7', marginLeft: '4px', fontSize: '10px' }, text: course.code })
-              : null,
+            course.code ? h('span', { style: { marginLeft: '4px', fontSize: '10px' }, text: course.code }) : null,
           ),
           h(
             'div',
@@ -520,12 +518,12 @@ export async function mount(container, ctx, args = {}) {
       h('div', {}, h('strong', { text: `${course.name} (${course.code || t(typeKey(course.type))})` })),
       h(
         'div',
-        { style: { fontSize: '12px', opacity: '0.85' } },
+        { style: { fontSize: '12px', color: 'var(--text-2)' } },
         `${t('lecturer')}: ${course.lecturer || '—'} · ${t('room')}: ${course.room || '—'}`,
       ),
       h(
         'div',
-        { style: { fontSize: '12px', opacity: '0.85' } },
+        { style: { fontSize: '12px', color: 'var(--text-2)' } },
         `${t('startTime')}: ${course.startTime} - ${course.endTime} · ${t('recurrence')}: ${course.weekType === 'all' ? t('recurrenceAll') : course.weekType === 'A' ? t('recurrenceA') : t('recurrenceB')}`,
       ),
     );

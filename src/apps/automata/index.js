@@ -273,10 +273,10 @@ export async function mount(container, ctx, args) {
     const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
     defs.innerHTML = `
       <marker id="aut-arrow" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#8791b3" />
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--text-3)" />
       </marker>
       <marker id="aut-arrow-start" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#3ef0ff" />
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
       </marker>
     `;
     svg.appendChild(defs);
@@ -316,7 +316,7 @@ export async function mount(container, ctx, args) {
         const d = `M ${x - 10} ${y - 18} C ${x - 25} ${y - 50}, ${x + 25} ${y - 50}, ${x + 10} ${y - 18}`;
         loop.setAttribute('d', d);
         loop.setAttribute('fill', 'none');
-        loop.setAttribute('stroke', '#8791b3');
+        loop.setAttribute('stroke', 'var(--text-3)');
         loop.setAttribute('stroke-width', '2');
         loop.setAttribute('marker-end', 'url(#aut-arrow)');
         deletable(loop);
@@ -326,7 +326,7 @@ export async function mount(container, ctx, args) {
         text.setAttribute('x', String(x));
         text.setAttribute('y', String(y - 52));
         text.setAttribute('text-anchor', 'middle');
-        text.setAttribute('fill', '#ffc857');
+        text.setAttribute('fill', 'var(--warning)');
         text.setAttribute('font-size', '12');
         text.setAttribute('font-weight', 'bold');
         text.textContent = symbols;
@@ -352,7 +352,7 @@ export async function mount(container, ctx, args) {
         line.setAttribute('y1', String(uy));
         line.setAttribute('x2', String(vx));
         line.setAttribute('y2', String(vy));
-        line.setAttribute('stroke', '#8791b3');
+        line.setAttribute('stroke', 'var(--text-3)');
         line.setAttribute('stroke-width', '2');
         line.setAttribute('marker-end', 'url(#aut-arrow)');
 
@@ -366,7 +366,7 @@ export async function mount(container, ctx, args) {
         text.setAttribute('x', String(midX));
         text.setAttribute('y', String(midY));
         text.setAttribute('text-anchor', 'middle');
-        text.setAttribute('fill', '#ffc857');
+        text.setAttribute('fill', 'var(--warning)');
         text.setAttribute('font-size', '12');
         text.setAttribute('font-weight', 'bold');
         text.textContent = symbols;
@@ -389,7 +389,7 @@ export async function mount(container, ctx, args) {
         startArrow.setAttribute('y1', String(y));
         startArrow.setAttribute('x2', String(x - 22));
         startArrow.setAttribute('y2', String(y));
-        startArrow.setAttribute('stroke', '#3ef0ff');
+        startArrow.setAttribute('stroke', 'var(--accent)');
         startArrow.setAttribute('stroke-width', '2.5');
         startArrow.setAttribute('marker-end', 'url(#aut-arrow-start)');
         svg.appendChild(startArrow);
@@ -402,8 +402,8 @@ export async function mount(container, ctx, args) {
       circle.setAttribute('r', '22');
 
       const isActive = activeStateIds.has(s.id);
-      circle.setAttribute('fill', isActive ? 'rgba(62, 240, 255, 0.4)' : '#121628');
-      circle.setAttribute('stroke', isActive ? '#ffc857' : '#3ef0ff');
+      circle.setAttribute('fill', isActive ? 'var(--accent-soft)' : 'var(--surface-2)');
+      circle.setAttribute('stroke', isActive ? 'var(--warning)' : 'var(--accent)');
       circle.setAttribute('stroke-width', isActive ? '3.5' : '2');
       g.appendChild(circle);
 
@@ -414,7 +414,7 @@ export async function mount(container, ctx, args) {
         innerCircle.setAttribute('cy', String(y));
         innerCircle.setAttribute('r', '17');
         innerCircle.setAttribute('fill', 'none');
-        innerCircle.setAttribute('stroke', isActive ? '#ffc857' : '#3ef0ff');
+        innerCircle.setAttribute('stroke', isActive ? 'var(--warning)' : 'var(--accent)');
         innerCircle.setAttribute('stroke-width', '1.5');
         g.appendChild(innerCircle);
       }
@@ -424,7 +424,7 @@ export async function mount(container, ctx, args) {
       label.setAttribute('x', String(x));
       label.setAttribute('y', String(y + 4));
       label.setAttribute('text-anchor', 'middle');
-      label.setAttribute('fill', '#eef2ff');
+      label.setAttribute('fill', 'var(--text-1)');
       label.setAttribute('font-size', '11');
       label.setAttribute('font-weight', 'bold');
       label.textContent = s.label || s.id;
@@ -450,7 +450,7 @@ export async function mount(container, ctx, args) {
         } else if (activeTool === 'addTransition') {
           if (!transitionSourceStateId) {
             transitionSourceStateId = s.id;
-            circle.setAttribute('stroke', '#ffc857');
+            circle.setAttribute('stroke', 'var(--warning)');
           } else {
             ev.preventDefault(); // the press must not take the focus from the dialog
             const sym = await ctx.dialog.prompt(t('prompts.symbol'), '0');

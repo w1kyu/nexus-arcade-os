@@ -106,15 +106,15 @@
 }
 
 .nx-quiz-option.correct {
-  background: color-mix(in srgb, var(--success) 25%, transparent);
+  background: var(--success-soft);
   border-color: var(--success);
-  color: var(--success);
+  color: var(--success-on-soft);
 }
 
 .nx-quiz-option.incorrect {
-  background: color-mix(in srgb, var(--danger) 25%, transparent);
+  background: var(--danger-soft);
   border-color: var(--danger);
-  color: var(--danger);
+  color: var(--danger-on-soft);
 }
 
 .nx-quiz-option:disabled {
@@ -128,8 +128,8 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--surface-3);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
   font-size: var(--text-xs);
 }
 

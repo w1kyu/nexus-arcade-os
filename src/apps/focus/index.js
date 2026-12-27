@@ -427,8 +427,8 @@ export async function mount(container, ctx, args = {}) {
 
     const svgWrap = h('div', {
       html: `<svg class="nx-focus-ring-svg" viewBox="0 0 220 220" aria-hidden="true">
-        <circle cx="110" cy="110" r="94" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10"/>
-        <circle class="nx-focus-ring-fg" cx="110" cy="110" r="94" fill="none" stroke="#38bdf8" stroke-width="10" stroke-linecap="round" stroke-dasharray="${circumference}" stroke-dashoffset="${dashOffset}"/>
+        <circle cx="110" cy="110" r="94" fill="none" stroke="var(--surface-3)" stroke-width="10"/>
+        <circle class="nx-focus-ring-fg" cx="110" cy="110" r="94" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${circumference}" stroke-dashoffset="${dashOffset}"/>
       </svg>`,
     });
     ringCircleEl = svgWrap.querySelector('.nx-focus-ring-fg');

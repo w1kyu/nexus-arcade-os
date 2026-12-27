@@ -641,7 +641,7 @@ export async function mount(container, ctx, args) {
             {
               class: 'nx-apply-code-btn',
               style:
-                'position: absolute; top: 6px; right: 6px; font-size: 11px; padding: 2px 6px; background: rgba(99,102,241,0.2); border: 1px solid #6366f1; color: #fff; border-radius: 4px; cursor: pointer;',
+                'position: absolute; top: 6px; right: 6px; font-size: 11px; padding: 2px 6px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent-on-soft); border-radius: 4px; cursor: pointer;',
               onclick: () => {
                 const code = pre.querySelector('code')?.textContent || pre.textContent || '';
                 codeContent = code;
@@ -795,11 +795,11 @@ export async function mount(container, ctx, args) {
         'div',
         {
           class: 'nx-chat-tool-card',
-          style: 'background: rgba(34, 197, 94, 0.1); border-color: rgba(34, 197, 94, 0.3);',
+          style: 'background: var(--success-soft); border-color: color-mix(in srgb, var(--success) 30%, transparent);',
         },
         h(
           'div',
-          { class: 'nx-chat-tool-header', style: 'color: #4ade80;' },
+          { class: 'nx-chat-tool-header', style: 'color: var(--success-on-soft);' },
           icon('check', { size: 14 }),
           summary.title,
         ),
@@ -1343,7 +1343,7 @@ export async function mount(container, ctx, args) {
           },
         },
         h('div', { style: 'font-weight: 600; margin-bottom: 2px;' }, tpl.title[ctx.i18n.locale]),
-        h('div', { style: 'font-size: 11px; color: #888;' }, tpl.description[ctx.i18n.locale]),
+        h('div', { style: 'font-size: 11px; color: var(--text-3);' }, tpl.description[ctx.i18n.locale]),
       );
       body.appendChild(card);
     });
@@ -1419,7 +1419,7 @@ export async function mount(container, ctx, args) {
       'div',
       {
         style:
-          'position: absolute; top: 40px; right: 20px; background: #222; border: 1px solid #444; border-radius: 6px; padding: 4px; z-index: 100;',
+          'position: absolute; top: 40px; right: 20px; background: var(--surface-2); color: var(--text-1); border: 1px solid var(--border); border-radius: 6px; padding: 4px; box-shadow: var(--shadow-2); z-index: 100;',
       },
       ...items.map((it) =>
         h(
@@ -1427,7 +1427,7 @@ export async function mount(container, ctx, args) {
           {
             style: 'padding: 6px 12px; font-size: 12px; cursor: pointer; border-radius: 4px;',
             onmouseenter: (e) => {
-              /** @type {HTMLElement} */ (e.target).style.background = '#333';
+              /** @type {HTMLElement} */ (e.target).style.background = 'var(--surface-hover)';
             },
             onmouseleave: (e) => {
               /** @type {HTMLElement} */ (e.target).style.background = 'transparent';

@@ -50,7 +50,7 @@
 
 .nx-music-nav-item.is-active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-on-soft);
   font-weight: 600;
 }
 
@@ -132,8 +132,8 @@
 }
 
 .nx-music-row.is-playing {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--info) 10%, transparent);
+  color: var(--info-on-soft);
+  background: var(--info-soft);
 }
 
 /* Album & Artist Grid */

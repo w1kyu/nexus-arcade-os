@@ -530,14 +530,20 @@ describe('Music', () => {
     await launch('nexus.music');
     const button = await find('.nx-music button[aria-label^="Repeat"]');
     const looks = [0, 1, 2].map(() => {
-      const look = [button.getAttribute('aria-label'), button.title, button.textContent, button.style.opacity];
+      const look = [
+        button.getAttribute('aria-label'),
+        button.title,
+        button.textContent,
+        button.getAttribute('aria-pressed'),
+        button.style.color,
+      ];
       button.click();
       return look;
     });
     expect(looks).toEqual([
-      ['Repeat: all tracks', 'Repeat: all tracks', '', '1'],
-      ['Repeat: this track', 'Repeat: this track', '1', '1'],
-      ['Repeat: off', 'Repeat: off', '', '0.4'],
+      ['Repeat: all tracks', 'Repeat: all tracks', '', 'true', 'var(--accent)'],
+      ['Repeat: this track', 'Repeat: this track', '1', 'true', 'var(--accent)'],
+      ['Repeat: off', 'Repeat: off', '', 'false', 'var(--text-3)'],
     ]);
   });
 
@@ -545,13 +551,18 @@ describe('Music', () => {
     await launch('nexus.music');
     const button = await find('.nx-music button[aria-label^="Shuffle"]');
     const looks = [0, 1].map(() => {
-      const look = [button.getAttribute('aria-label'), button.title, button.style.opacity];
+      const look = [
+        button.getAttribute('aria-label'),
+        button.title,
+        button.getAttribute('aria-pressed'),
+        button.style.color,
+      ];
       button.click();
       return look;
     });
     expect(looks).toEqual([
-      ['Shuffle: off', 'Shuffle: off', '0.4'],
-      ['Shuffle: on', 'Shuffle: on', '1'],
+      ['Shuffle: off', 'Shuffle: off', 'false', 'var(--text-3)'],
+      ['Shuffle: on', 'Shuffle: on', 'true', 'var(--accent)'],
     ]);
   });
 

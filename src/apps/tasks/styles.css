@@ -57,10 +57,14 @@
 }
 
 .nx-tasks-nav-item.is-active {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   font-weight: 600;
+}
+
+.nx-tasks-nav-item.is-active .nx-tasks-nav-count {
+  color: var(--accent-on-soft);
 }
 
 .nx-tasks-proj-dot {

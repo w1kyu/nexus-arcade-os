@@ -71,7 +71,7 @@
 }
 
 .nx-cal-mini-day.is-outside {
-  opacity: 0.35;
+  color: var(--text-3);
 }
 
 .nx-cal-mini-day.is-today {
@@ -81,7 +81,7 @@
 
 .nx-cal-mini-day.is-selected {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-contrast);
   font-weight: 700;
 }
 
@@ -266,7 +266,8 @@
 }
 
 .nx-cal-day-cell.is-outside {
-  opacity: 0.42;
+  background: var(--surface-sunken);
+  color: var(--text-3);
 }
 
 .nx-cal-day-cell.is-today {

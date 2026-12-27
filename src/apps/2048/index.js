@@ -69,7 +69,7 @@ export async function mount(container, ctx) {
     h(
       'div',
       { style: 'display: flex; align-items: center; gap: 8px;' },
-      h('span', { style: 'font-size: 13px; color: #8b9bb4;' }, t('ui.boardSize')),
+      h('span', { style: 'font-size: 13px; color: var(--text-2);' }, t('ui.boardSize')),
       sizeSelect,
     ),
     h('div', { style: 'display: flex; gap: 8px;' }, btnUndo, btnRestart),

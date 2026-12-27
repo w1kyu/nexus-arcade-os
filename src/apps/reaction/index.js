@@ -170,7 +170,7 @@ export async function mount(container, ctx) {
       <div class="nx-game-score-box">
         <div class="nx-game-score-label">${t(`tests.${testId}.name`).toUpperCase()}</div>
         <div class="nx-game-score-num">${scoreDisplay}</div>
-        <div class="nx-game-badge" style="color: #00f0ff; font-size: 15px; font-weight: bold;">
+        <div class="nx-game-badge" style="color: var(--accent); font-size: 15px; font-weight: bold;">
           ${t('results.percentile')}: ${t('results.top', { percentile, top: 100 - percentile })}
         </div>
         <div class="nx-game-xp-badge">${t(`tiers.${tier}`)}</div>

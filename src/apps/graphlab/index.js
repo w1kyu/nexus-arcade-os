@@ -386,13 +386,13 @@ export async function mount(container, ctx, args) {
     const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
     defs.innerHTML = `
       <marker id="arrow" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#8791b3" />
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--text-3)" />
       </marker>
       <marker id="arrow-active" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#ffc857" />
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--warning)" />
       </marker>
       <marker id="arrow-mst" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#3ddc97" />
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--success)" />
       </marker>
     `;
     svg.appendChild(defs);
@@ -408,16 +408,16 @@ export async function mount(container, ctx, args) {
       const isMst = mstEdgeIds.has(e.id);
       const isActive = activeEdgeId === e.id;
 
-      let stroke = 'rgba(120, 150, 255, 0.4)';
+      let stroke = 'var(--border-strong)';
       let strokeWidth = 2;
       let markerEnd = isDirected ? 'url(#arrow)' : '';
 
       if (isActive) {
-        stroke = '#ffc857';
+        stroke = 'var(--warning)';
         strokeWidth = 3.5;
         if (isDirected) markerEnd = 'url(#arrow-active)';
       } else if (isMst) {
-        stroke = '#3ddc97';
+        stroke = 'var(--success)';
         strokeWidth = 3;
         if (isDirected) markerEnd = 'url(#arrow-mst)';
       }
@@ -455,7 +455,7 @@ export async function mount(container, ctx, args) {
         const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
         text.setAttribute('x', String(midX));
         text.setAttribute('y', String(midY));
-        text.setAttribute('fill', '#b4bdd8');
+        text.setAttribute('fill', 'var(--text-2)');
         text.setAttribute('font-size', '11');
         text.setAttribute('font-family', 'var(--font-mono, monospace)');
         text.setAttribute('text-anchor', 'middle');
@@ -474,21 +474,21 @@ export async function mount(container, ctx, args) {
       circle.setAttribute('cy', String(n.y));
       circle.setAttribute('r', '18');
 
-      let fill = '#121628';
-      let stroke = '#3ef0ff';
+      let fill = 'var(--surface-2)';
+      let stroke = 'var(--accent)';
       let strokeWidth = 2;
 
       if (n.id === activeNodeId) {
-        stroke = '#ffc857';
+        stroke = 'var(--warning)';
         strokeWidth = 4;
-        fill = 'rgba(255, 200, 87, 0.3)';
+        fill = 'var(--warning-soft)';
       } else if (visitedNodeIds.has(n.id)) {
-        fill = 'rgba(62, 240, 255, 0.35)';
+        fill = 'var(--accent-soft)';
       }
 
       // 2-coloring for bipartite
       if (nodeColors[n.id] !== undefined) {
-        fill = nodeColors[n.id] === 0 ? 'rgba(62, 240, 255, 0.5)' : 'rgba(255, 92, 122, 0.5)';
+        fill = nodeColors[n.id] === 0 ? 'var(--info-soft)' : 'var(--danger-soft)';
       }
 
       circle.setAttribute('fill', fill);
@@ -501,7 +501,7 @@ export async function mount(container, ctx, args) {
       label.setAttribute('x', String(n.x));
       label.setAttribute('y', String(n.y + 4));
       label.setAttribute('text-anchor', 'middle');
-      label.setAttribute('fill', '#eef2ff');
+      label.setAttribute('fill', 'var(--text-1)');
       label.setAttribute('font-size', '12');
       label.setAttribute('font-weight', 'bold');
       label.textContent = n.label || n.id;
@@ -520,7 +520,7 @@ export async function mount(container, ctx, args) {
         } else if (activeTool === 'addEdge') {
           if (!edgeSourceNodeId) {
             edgeSourceNodeId = n.id;
-            circle.setAttribute('stroke', '#ffc857');
+            circle.setAttribute('stroke', 'var(--warning)');
           } else {
             if (edgeSourceNodeId !== n.id) {
               ev.preventDefault(); // the press must not take the focus from the dialog

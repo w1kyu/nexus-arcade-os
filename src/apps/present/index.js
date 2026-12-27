@@ -327,7 +327,7 @@ export async function mount(container, ctx, args) {
     nextPreviewEl.replaceChildren(
       currentSlideIndex + 1 < renderedSlidesHtml.length
         ? slideElement(currentSlideIndex + 1)
-        : h('div', { style: 'color: #64748b; font-size: 12px;' }, t('presenter.end')),
+        : h('div', { style: 'color: var(--text-3); font-size: 12px;' }, t('presenter.end')),
     );
 
     // Notes

@@ -459,7 +459,7 @@ export async function mount(container, ctx, args = {}) {
               },
               icon('star', {
                 size: 16,
-                style: photo.isFavorite ? 'color: #eab308;' : 'opacity: 0.35;',
+                style: photo.isFavorite ? 'color: var(--warning);' : 'color: var(--text-3);',
               }),
             ),
           ),
@@ -962,18 +962,30 @@ export async function mount(container, ctx, args = {}) {
     );
 
     editorSidebar.replaceChildren(
-      h('div', { style: 'font-weight: 700; font-size: 13px; color: #818cf8;', text: ctx.i18n.t('editor.geometry') }),
+      h('div', {
+        style: 'font-weight: 700; font-size: 13px; color: var(--accent);',
+        text: ctx.i18n.t('editor.geometry'),
+      }),
       rotateRow,
-      h('div', { style: 'font-weight: 700; font-size: 13px; color: #818cf8;', text: ctx.i18n.t('editor.presets') }),
+      h('div', {
+        style: 'font-weight: 700; font-size: 13px; color: var(--accent);',
+        text: ctx.i18n.t('editor.presets'),
+      }),
       presetSelect,
-      h('div', { style: 'font-weight: 700; font-size: 13px; color: #818cf8;', text: ctx.i18n.t('editor.adjustments') }),
+      h('div', {
+        style: 'font-weight: 700; font-size: 13px; color: var(--accent);',
+        text: ctx.i18n.t('editor.adjustments'),
+      }),
       makeSlider('brightness', ctx.i18n.t('editor.brightness'), -100, 100),
       makeSlider('contrast', ctx.i18n.t('editor.contrast'), -100, 100),
       makeSlider('saturation', ctx.i18n.t('editor.saturation'), -100, 100),
       makeSlider('warmth', ctx.i18n.t('editor.temperature'), -100, 100),
       makeSlider('vignette', ctx.i18n.t('editor.vignette'), 0, 100),
       makeSlider('blur', ctx.i18n.t('editor.blur'), 0, 20),
-      h('div', { style: 'font-weight: 700; font-size: 13px; color: #818cf8;', text: ctx.i18n.t('editor.annotate') }),
+      h('div', {
+        style: 'font-weight: 700; font-size: 13px; color: var(--accent);',
+        text: ctx.i18n.t('editor.annotate'),
+      }),
       toolSelect,
       exifToggle,
     );

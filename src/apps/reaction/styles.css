@@ -126,7 +126,7 @@
 
 .nx-reaction-center-content {
   text-align: center;
-  color: var(--text-1);
+  color: inherit;
   pointer-events: none;
 }
 

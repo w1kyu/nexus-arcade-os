@@ -97,8 +97,8 @@
 }
 
 .nx-sudoku-cell.conflict {
-  color: var(--danger) !important;
-  background: color-mix(in srgb, var(--danger) 25%, transparent) !important;
+  color: var(--danger-on-soft) !important;
+  background: var(--danger-soft) !important;
 }
 
 /* Pencil notes inside cell */

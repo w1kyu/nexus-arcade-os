@@ -21,7 +21,7 @@
       "fontSizes": 0
     },
     "checkers": {
-      "colors": 17,
+      "colors": 15,
       "controls": 0,
       "fontSizes": 0
     },
@@ -99,11 +99,6 @@
       "colors": 0,
       "controls": 0,
       "fontSizes": 1
-    },
-    "typing": {
-      "colors": 2,
-      "controls": 0,
-      "fontSizes": 0
     },
     "write": {
       "colors": 2,

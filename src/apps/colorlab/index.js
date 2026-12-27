@@ -217,7 +217,7 @@ export async function mount(container, ctx, args = {}) {
     previewBox.textContent = hex;
     // text color based on luminance
     const lum = relativeLuminance(r, g, b);
-    previewBox.style.color = lum > 0.4 ? '#000000' : '#ffffff';
+    previewBox.style.color = lum > 0.179 ? '#000000' : '#ffffff';
 
     nativeColorInput.value = hex;
 
@@ -338,7 +338,7 @@ export async function mount(container, ctx, args = {}) {
       const cell = h('div', { class: 'nx-colorlab-palette-cell', style: `background-color: ${item.hex};` });
       const parsed = parseColor(item.hex) || [0, 0, 0, 1];
       const lum = relativeLuminance(parsed[0], parsed[1], parsed[2]);
-      cell.style.color = lum > 0.4 ? '#000000' : '#ffffff';
+      cell.style.color = lum > 0.179 ? '#000000' : '#ffffff';
 
       const label = h('span', {}, item.hex.toUpperCase());
       const lockBtn = h(
@@ -722,7 +722,7 @@ export async function mount(container, ctx, args = {}) {
             for (const hex of colors) {
               const cell = h('div', { class: 'nx-colorlab-palette-cell', style: `background-color: ${hex};` });
               const [r, g, b] = parseColor(hex) ?? [0, 0, 0];
-              cell.style.color = relativeLuminance(r, g, b) > 0.4 ? '#000000' : '#ffffff';
+              cell.style.color = relativeLuminance(r, g, b) > 0.179 ? '#000000' : '#ffffff';
               cell.append(h('span', {}, hex.toUpperCase()));
               cell.addEventListener('click', () => {
                 updateFromColorString(hex);

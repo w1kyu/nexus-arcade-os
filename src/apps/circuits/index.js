@@ -233,7 +233,7 @@ export async function mount(container, ctx, args) {
         const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         const dx = Math.abs(x2 - x1) * 0.5;
         path.setAttribute('d', `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`);
-        path.setAttribute('stroke', w.state === 1 ? '#3ef0ff' : '#334155');
+        path.setAttribute('stroke', w.state === 1 ? 'var(--accent)' : 'var(--border-strong)');
         path.setAttribute('stroke-width', w.state === 1 ? '3' : '2');
         path.setAttribute('fill', 'none');
         svgEl.append(path);
@@ -463,7 +463,7 @@ export async function mount(container, ctx, args) {
         h('h4', {}, t('info.equivalence')),
         h(
           'p',
-          { style: `font-weight:bold;color:${equivData.equivalent ? '#34d399' : '#f87171'}` },
+          { style: `font-weight:bold;color:${equivData.equivalent ? 'var(--success)' : 'var(--danger)'}` },
           equivData.equivalent ? t('info.equivalent') : t('info.notEquivalent'),
         ),
         equivData.counterExample

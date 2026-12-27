@@ -40,7 +40,7 @@ export async function mount(root, ctx) {
             style: {
               height: '8px',
               borderRadius: '4px',
-              background: 'rgba(255,255,255,0.08)',
+              background: 'var(--surface-3)',
               overflow: 'hidden',
             },
           },

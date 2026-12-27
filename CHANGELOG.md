@@ -734,6 +734,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Music, Video Player, Voice Recorder, PDF Tools and the chart of Sheets: when there is nothing to show, they say what to do.
 - Games: the pause sign is larger.
 - Light themes: green and amber text, for example in the badges of Grades, Exams and Timetable, is darker and easier to read. New light themes from the Theme Editor get the darker colors too.
+- Light themes: text, status badges, active items and diagrams in Grades, Budget, Calculator, Clock, Password Vault, AI Chat, Journal, Calendar, Timetable, Music, Photos, Camera, Video Player, Notes, ArchLab, Circuits, Automata, Graph Lab, Data Structures, Reaction Trainer and other apps use theme tokens and stay readable.
 
 ## [1.1.1] — 2026-12-09 — Hardening
 

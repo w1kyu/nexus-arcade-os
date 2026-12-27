@@ -669,7 +669,7 @@ export async function mount(hostElement, ctx, args = {}) {
                 },
                 icon(playlists.favorites?.includes(track.id) ? 'star' : 'star', {
                   size: 16,
-                  style: playlists.favorites?.includes(track.id) ? 'color: #eab308;' : 'opacity: 0.4;',
+                  style: playlists.favorites?.includes(track.id) ? 'color: var(--warning);' : 'color: var(--text-3);',
                 }),
               ),
               playlistButton(track),
@@ -855,7 +855,6 @@ export async function mount(hostElement, ctx, args = {}) {
       'select',
       {
         class: 'nx-select',
-        style: 'background: rgba(30, 41, 59, 0.8); color: white;',
         onchange: (e) => visualizer?.setStyle(/** @type {any} */ (/** @type {HTMLSelectElement} */ (e.target).value)),
       },
       h('option', { value: 'bars', text: ctx.i18n.t('visual.bars') }),
@@ -1021,15 +1020,17 @@ export async function mount(hostElement, ctx, args = {}) {
     const shuffle = t(`controls.shuffle.${engine.isShuffled ? 'on' : 'off'}`);
     btnShuffle.title = shuffle;
     btnShuffle.setAttribute('aria-label', shuffle);
-    btnShuffle.style.opacity = engine.isShuffled ? '1' : '0.4';
+    btnShuffle.setAttribute('aria-pressed', String(engine.isShuffled));
+    btnShuffle.style.color = engine.isShuffled ? 'var(--accent)' : 'var(--text-3)';
     const repeat = t(`controls.repeat.${engine.repeatMode}`);
     btnRepeat.title = repeat;
     btnRepeat.setAttribute('aria-label', repeat);
+    btnRepeat.setAttribute('aria-pressed', String(engine.repeatMode !== 'off'));
     btnRepeat.replaceChildren(
       icon('refresh', { size: 16 }),
       engine.repeatMode === 'one' ? h('span', { class: 'nx-music-repeat-one', text: '1' }) : '',
     );
-    btnRepeat.style.opacity = engine.repeatMode !== 'off' ? '1' : '0.4';
+    btnRepeat.style.color = engine.repeatMode !== 'off' ? 'var(--accent)' : 'var(--text-3)';
   }
 
   // Audio Engine Event Listeners

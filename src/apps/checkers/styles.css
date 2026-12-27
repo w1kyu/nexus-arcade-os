@@ -96,9 +96,9 @@
 }
 
 .nx-ck-count-1 {
-  color: #5cf6ff;
+  color: var(--accent-2);
 }
 
 .nx-ck-count-2 {
-  color: #ffa53d;
+  color: var(--warning);
 }

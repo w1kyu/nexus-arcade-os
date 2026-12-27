@@ -1213,7 +1213,10 @@ export async function mount(container, ctx, args = {}) {
     const allDayEl = h(
       'div',
       { class: 'nx-cal-timegrid-allday', style: { gridTemplateColumns: colTemplate } },
-      h('div', { style: { fontSize: '10px', padding: '4px', textAlign: 'right', opacity: '0.6' }, text: t('allDay') }),
+      h('div', {
+        style: { fontSize: '10px', padding: '4px', textAlign: 'right', color: 'var(--text-3)' },
+        text: t('allDay'),
+      }),
       ...days.map((d) => {
         const dStr = formatLocalDate(d);
         const allDayOccs = occs.filter((o) => o.allDay && o.startDate <= dStr && o.endDate >= dStr);
@@ -1470,11 +1473,13 @@ export async function mount(container, ctx, args = {}) {
               },
               h('span', { class: 'nx-cal-dot', dataset: { color: o.color } }),
               h('span', {
-                style: { width: '96px', fontSize: '12px', opacity: '0.8' },
+                style: { width: '96px', fontSize: '12px', color: 'var(--text-2)' },
                 text: o.allDay ? t('allDay') : `${o.startTime} – ${o.endTime}`,
               }),
               h('strong', { style: { flex: '1' }, text: o.title }),
-              o.location ? h('span', { style: { fontSize: '12px', opacity: '0.7' }, text: `📍 ${o.location}` }) : null,
+              o.location
+                ? h('span', { style: { fontSize: '12px', color: 'var(--text-3)' }, text: `📍 ${o.location}` })
+                : null,
             ),
           ),
         ),

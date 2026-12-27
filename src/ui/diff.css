@@ -102,24 +102,24 @@
 
 /* Diff coloring */
 .nx-diff-added {
-  background: color-mix(in srgb, var(--accent, #10b981) 15%, transparent);
+  background: var(--accent-soft);
 }
 .nx-diff-added .nx-diff-line-prefix {
-  color: var(--accent, #10b981);
+  color: var(--accent-on-soft);
 }
 .nx-diff-added .nx-diff-word-change {
-  background: color-mix(in srgb, var(--accent, #10b981) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 2px;
 }
 
 .nx-diff-deleted {
-  background: color-mix(in srgb, var(--danger, #ef4444) 15%, transparent);
+  background: var(--danger-soft);
 }
 .nx-diff-deleted .nx-diff-line-prefix {
-  color: var(--danger, #ef4444);
+  color: var(--danger-on-soft);
 }
 .nx-diff-deleted .nx-diff-word-change {
-  background: color-mix(in srgb, var(--danger, #ef4444) 35%, transparent);
+  background: color-mix(in srgb, var(--danger) 30%, transparent);
   border-radius: 2px;
 }
 

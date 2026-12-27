@@ -34,8 +34,8 @@
   border-radius: 6px;
   font-size: var(--text-xs);
   font-weight: 600;
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
@@ -74,13 +74,13 @@
 }
 
 .nx-tt-nn-card.is-now .nx-tt-nn-tag {
-  background: color-mix(in srgb, var(--success) 20%, transparent);
-  color: var(--success);
+  background: var(--success-soft);
+  color: var(--success-on-soft);
 }
 
 .nx-tt-nn-card.is-next .nx-tt-nn-tag {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
 }
 
 .nx-tt-grid-container {
@@ -162,7 +162,6 @@
 
 .nx-tt-card-meta {
   font-size: var(--text-xs);
-  opacity: 0.85;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -170,32 +169,35 @@
 
 /* Color classes */
 .nx-tt-color-cyan {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-on-soft);
 }
 .nx-tt-color-emerald {
-  background: color-mix(in srgb, var(--success) 18%, transparent);
-  color: var(--success);
+  background: var(--success-soft);
+  color: var(--success-on-soft);
 }
 .nx-tt-color-amber {
-  background: color-mix(in srgb, var(--warning) 18%, transparent);
-  color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning-on-soft);
 }
 .nx-tt-color-purple {
-  background: color-mix(in srgb, var(--accent-2) 18%, transparent);
+  background: color-mix(in srgb, var(--accent-2) 12%, var(--surface-1));
   color: var(--accent-2);
 }
+:root[data-scheme='light'] .nx-tt-color-purple {
+  color: color-mix(in srgb, var(--accent-2) 72%, var(--text-1));
+}
 .nx-tt-color-rose {
-  background: color-mix(in srgb, var(--danger) 18%, transparent);
-  color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger-on-soft);
 }
 .nx-tt-color-blue {
-  background: color-mix(in srgb, var(--info) 18%, transparent);
-  color: var(--accent);
+  background: var(--info-soft);
+  color: var(--info-on-soft);
 }
 .nx-tt-color-orange {
-  background: color-mix(in srgb, var(--warning) 18%, transparent);
-  color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning-on-soft);
 }
 
 /* Modal & Detail styling */

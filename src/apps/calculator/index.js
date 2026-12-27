@@ -474,7 +474,8 @@ export async function mount(root, ctx, args = {}) {
       ctx2d.clearRect(0, 0, w, hCanvas);
 
       // Draw Axes
-      ctx2d.strokeStyle = '#2d3342';
+      const styles = getComputedStyle(canvas);
+      ctx2d.strokeStyle = styles.getPropertyValue('--border-strong').trim() || 'currentColor';
       ctx2d.lineWidth = 1;
 
       // x and y zero lines
@@ -490,7 +491,7 @@ export async function mount(root, ctx, args = {}) {
 
       // Sample points
       const points = sampleGraphPoints(fnExpr, xMin, xMax, 300);
-      ctx2d.strokeStyle = '#ff8a3d';
+      ctx2d.strokeStyle = styles.getPropertyValue('--warning').trim() || 'currentColor';
       ctx2d.lineWidth = 2;
       ctx2d.beginPath();
 
@@ -530,7 +531,7 @@ export async function mount(root, ctx, args = {}) {
       },
     });
 
-    const rootLabel = h('span', { style: { fontSize: '12px', color: '#ff8a3d', fontWeight: '600' } });
+    const rootLabel = h('span', { style: { fontSize: '12px', color: 'var(--warning)', fontWeight: '600' } });
 
     const toolbar = h(
       'div',
@@ -557,7 +558,7 @@ export async function mount(root, ctx, args = {}) {
     let a2 = 1,
       b2 = -1,
       c2 = 1;
-    const resLinear = h('div', { style: { fontSize: '14px', fontWeight: '700', color: '#4ade80' } });
+    const resLinear = h('div', { style: { fontSize: '14px', fontWeight: '700', color: 'var(--success)' } });
 
     function solveSys() {
       const sol = solveLinear2x2(a1, b1, c1, a2, b2, c2);
@@ -573,7 +574,7 @@ export async function mount(root, ctx, args = {}) {
     let qa = 1,
       qb = -5,
       qc = 6;
-    const resQuad = h('div', { style: { fontSize: '14px', fontWeight: '700', color: '#4ade80' } });
+    const resQuad = h('div', { style: { fontSize: '14px', fontWeight: '700', color: 'var(--success)' } });
 
     function solveQ() {
       const q = solveQuadratic(qa, qb, qc);
@@ -670,7 +671,7 @@ export async function mount(root, ctx, args = {}) {
             style: { fontSize: '11px', color: 'var(--text-3)' },
             text: ctx.i18n.t('statsMean'),
           }),
-          h('div', { style: { fontSize: '18px', fontWeight: '700', color: '#ff8a3d' }, text: String(s.mean) }),
+          h('div', { style: { fontSize: '18px', fontWeight: '700', color: 'var(--warning)' }, text: String(s.mean) }),
         ),
       );
       statsBox.appendChild(

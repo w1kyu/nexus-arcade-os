@@ -311,7 +311,7 @@ export async function mount(root, ctx, args = {}) {
   function renderSetupMasterPassword() {
     let p1 = '',
       p2 = '';
-    const errEl = h('div', { style: { color: '#f87171', fontSize: '13px', display: 'none' } });
+    const errEl = h('div', { style: { color: 'var(--danger)', fontSize: '13px', display: 'none' } });
 
     const i1 = h('input', {
       type: 'password',
@@ -338,7 +338,10 @@ export async function mount(root, ctx, args = {}) {
       { class: 'nx-vault-lock-screen' },
       icon('shield', { size: 48 }),
       h('h2', { text: ctx.i18n.t('setMasterPassword') }),
-      h('p', { style: { maxWidth: '440px', color: '#ff8a3d', fontSize: '13px' }, text: ctx.i18n.t('warningLoss') }),
+      h('p', {
+        style: { maxWidth: '440px', color: 'var(--warning)', fontSize: '13px' },
+        text: ctx.i18n.t('warningLoss'),
+      }),
       i1,
       i2,
       errEl,
@@ -378,7 +381,7 @@ export async function mount(root, ctx, args = {}) {
       entered = /** @type {HTMLInputElement} */ (e.target).value;
     });
 
-    const errEl = h('div', { style: { color: '#f87171', fontSize: '13px', display: 'none' } });
+    const errEl = h('div', { style: { color: 'var(--danger)', fontSize: '13px', display: 'none' } });
 
     async function unlock() {
       if (!entered) return;
@@ -533,7 +536,7 @@ export async function mount(root, ctx, args = {}) {
             href: /^https?:/i.test(entry.url) ? entry.url : `https://${entry.url}`,
             target: '_blank',
             rel: 'noopener',
-            style: { color: '#38bdf8' },
+            style: { color: 'var(--accent)' },
             text: entry.url,
           }),
         ),
@@ -558,7 +561,7 @@ export async function mount(root, ctx, args = {}) {
       const { totpSecret } = entry;
       let code = '';
       const token = h('span', { class: 'nx-vault-totp-token' });
-      const remaining = h('span', { style: { fontSize: '11px', color: '#ff8a3d' } });
+      const remaining = h('span', { style: { fontSize: '11px', color: 'var(--warning)' } });
       const refresh = async () => {
         code = await generateTotp(totpSecret);
         token.textContent = code;
@@ -771,7 +774,7 @@ export async function mount(root, ctx, args = {}) {
       style: { width: '100%', fontFamily: 'monospace', fontSize: '14px' },
     });
     const entSpan = h('span', {
-      style: { fontSize: '12px', color: '#4ade80' },
+      style: { fontSize: '12px', color: 'var(--success)' },
       text: ctx.i18n.t('entropy', { bits: estimateEntropy(pass) }),
     });
 
@@ -847,7 +850,11 @@ export async function mount(root, ctx, args = {}) {
             },
           },
           h('div', {
-            style: { fontSize: '32px', fontWeight: '700', color: audit.score > 70 ? '#4ade80' : '#ff8a3d' },
+            style: {
+              fontSize: '32px',
+              fontWeight: '700',
+              color: audit.score > 70 ? 'var(--success)' : 'var(--warning)',
+            },
             text: `${audit.score} / 100`,
           }),
           h('div', {

@@ -278,8 +278,8 @@ export function runNumberMemory(container, audio, onComplete, t, timers) {
 
     root.innerHTML = `
       <div class="nx-reaction-center-content">
-        <h3 style="color: #8b9bb4;">${t('play.level', { level: digits - 2 })}</h3>
-        <h1 style="font-size: 54px; letter-spacing: 4px; color: #00f0ff;">${numStr}</h1>
+        <h3 style="color: var(--text-2);">${t('play.level', { level: digits - 2 })}</h3>
+        <h1 style="font-size: 54px; letter-spacing: 4px; color: var(--accent);">${numStr}</h1>
         <div class="nx-number-progress-bar"></div>
       </div>
     `;
@@ -428,10 +428,10 @@ export function runChoiceReaction(container, audio, onComplete, t, locale) {
   container.append(root);
 
   const choices = [
-    { dir: 'left', key: 'ArrowLeft', symbol: '←', color: '#00f0ff' },
-    { dir: 'right', key: 'ArrowRight', symbol: '→', color: '#ff00aa' },
-    { dir: 'up', key: 'ArrowUp', symbol: '↑', color: '#ffd700' },
-    { dir: 'down', key: 'ArrowDown', symbol: '↓', color: '#00ff88' },
+    { dir: 'left', key: 'ArrowLeft', symbol: '←', color: 'var(--info)' },
+    { dir: 'right', key: 'ArrowRight', symbol: '→', color: 'var(--danger)' },
+    { dir: 'up', key: 'ArrowUp', symbol: '↑', color: 'var(--warning)' },
+    { dir: 'down', key: 'ArrowDown', symbol: '↓', color: 'var(--success)' },
   ];
 
   let trial = 0;
@@ -457,7 +457,7 @@ export function runChoiceReaction(container, audio, onComplete, t, locale) {
     currentTarget = choices[Math.floor(Math.random() * choices.length)];
     content.innerHTML = `
       <div style="font-size: 84px; color: ${currentTarget.color}; font-weight: 900;">${currentTarget.symbol}</div>
-      <p style="font-size: 14px; color: #8b9bb4; margin-top: 10px;">${t(`play.press.${currentTarget.dir}`)}</p>
+      <p style="font-size: 14px; color: var(--text-2); margin-top: 10px;">${t(`play.press.${currentTarget.dir}`)}</p>
     `;
     startTime = performance.now();
   }

@@ -101,6 +101,112 @@ describe('Camera', () => {
     expect(asked[1]).toEqual({ audio: true });
   });
 
+  async function openCamera() {
+    stubBrowserGaps();
+    const pending = stubMediaDevices();
+    const start = vi.fn();
+    const stop = vi.fn();
+    /** @type {any[]} */
+    const recorders = [];
+    vi.stubGlobal('MediaStream', class {});
+    vi.stubGlobal(
+      'MediaRecorder',
+      class {
+        start = start;
+        stop = stop; // the real stop event arrives later
+        constructor() {
+          recorders.push(this);
+        }
+      },
+    );
+    ({ system } = await bootAllApps());
+    const id = await system.lifecycle.launch('nexus.camera');
+    const camera = fakeStream();
+    pending[0](camera);
+    await vi.waitFor(() => expect(document.querySelector('.nx-camera select option')?.textContent).toBe('Cam 1'));
+    const mode = (text) =>
+      [...document.querySelectorAll('.nx-camera button')].find((b) => b.textContent === text).click();
+    const shutter = document.querySelector('.nx-camera-shutter');
+    const mic = { stop: vi.fn() };
+    const grant = () => pending.at(-1)({ getTracks: () => [mic], getAudioTracks: () => [mic] });
+    return { id, camera, mode, shutter, mic, grant, start, stop, recorders };
+  }
+
+  it.each(['Photo', 'Scan QR', 'close'])('releases the microphone immediately on %s', async (next) => {
+    const { id, camera, mode, shutter, mic, grant, start, stop } = await openCamera();
+    mode('Scan QR');
+    mode('Photo');
+    mode('Video');
+    expect(asked).toHaveLength(1);
+    shutter.click();
+    grant();
+    await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+    if (next === 'close') await system.lifecycle.close(id, { force: true });
+    else mode(next);
+    expect(stop).toHaveBeenCalledOnce();
+    expect(mic.stop).toHaveBeenCalledOnce();
+    expect(camera.tracks[0].stop).toHaveBeenCalledTimes(next === 'close' ? 1 : 0);
+    expect(shutter.classList.contains('is-recording')).toBe(false);
+  });
+
+  it.each(['close', 'return to Video'])('discards a late microphone grant after %s', async (action) => {
+    const { id, mode, shutter, grant, mic, start } = await openCamera();
+    mode('Video');
+    shutter.click();
+    if (action === 'close') await system.lifecycle.close(id, { force: true });
+    else {
+      mode('Scan QR');
+      mode('Video');
+    }
+    grant();
+    await vi.waitFor(() => expect(mic.stop).toHaveBeenCalledOnce());
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('releases the microphone and the filter stream if recording cannot start', async () => {
+    const { mode, shutter, grant, mic, start } = await openCamera();
+    const filtered = fakeStream();
+    document.querySelector('.nx-camera canvas').captureStream = () => filtered;
+    const filter = document.querySelector('.nx-camera-topbar select[aria-label="Filter"]');
+    filter.value = 'mirror';
+    filter.dispatchEvent(new Event('change'));
+    start.mockImplementation(() => {
+      throw new DOMException('Unsupported');
+    });
+    mode('Video');
+    shutter.click();
+    grant();
+    await vi.waitFor(() => expect(mic.stop).toHaveBeenCalledOnce());
+    expect(filtered.tracks[0].stop).toHaveBeenCalledOnce();
+    expect(filter.disabled).toBe(false);
+  });
+
+  it('keeps both clips when two recordings end in the same second', async () => {
+    const { mode, shutter, grant, recorders } = await openCamera();
+    mode('Video');
+    for (const count of [1, 2]) {
+      shutter.click();
+      grant();
+      await vi.waitFor(() => expect(recorders).toHaveLength(count));
+      shutter.click();
+    }
+    recorders.forEach((r, i) => r.ondataavailable({ data: new Blob([`clip ${i}`], { type: 'video/webm' }) }));
+    vi.useFakeTimers({ toFake: ['Date'] }); // the same time stamp for both
+    await Promise.all(recorders.map((r) => r.onstop()));
+    vi.useRealTimers();
+    const clips = await system.vfs.list(`${system.vfs.home}/Videos`);
+    expect(clips.filter((f) => f.name.startsWith('VideoClip_'))).toHaveLength(2);
+  });
+
+  it('updates the controls and accessible labels when the language changes', async () => {
+    const { shutter } = await openCamera();
+    await system.i18n.setLocale('de');
+    expect(document.querySelector('.nx-camera select').getAttribute('aria-label')).toBe('Kamera');
+    expect(document.querySelector('.nx-camera-toolbar').textContent).toContain('Foto');
+    expect(document.querySelector('.nx-camera-topbar').textContent).toContain('Graustufen');
+    expect(shutter.title).toBe('Aufnehmen');
+  });
+
   it('takes no picture of a camera that was unplugged, and says so', { timeout: 20000 }, async () => {
     stubBrowserGaps();
     const pending = stubMediaDevices();

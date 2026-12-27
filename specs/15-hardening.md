@@ -2,7 +2,7 @@
 
 Goal: fix the bugs that lose data, leak listeners or leave the camera on, before any new feature. Each fix gets a regression test that fails before the fix. No new features in this phase.
 
-Status: **Done; `v1.1.1` released 2026-12-09.** One item stays open and moves past this release: Camera audio only in video mode + i18n error strings (15.3).
+Status: **Done; `v1.1.1` released 2026-12-09.** The Camera follow-up (15.3) was completed after the release.
 
 ---
 
@@ -77,7 +77,7 @@ How: a fresh clone with `npm ci`, all gates, a read of the window manager, the l
 - [x] [P1] L5 Whiteboard and Mind Map. — _Done: window listeners use `{ signal: ctx.signal }`. Test: `app-cleanup.test.js` (keys not blocked, no file write after close)._
 - [x] [P1] L10 `ctx.vfs` → `ctx.fs`, strict ctx. — _Done: 23 apps fixed (also `ctx.params/intent/args`, `ctx.i18n.lang`, `ctx.notifications.notify`, `ctx.notify.*`, `ctx.clipboard.read/write`, `ctx.dialog.show*Dialog`, `ctx.storage.get/set`). In dev builds and tests `createAppContext` returns a strict proxy: an unknown member throws a `TypeError` that names it. ESLint `no-restricted-properties` names the fix for `ctx.vfs/params/intent/args`. Tests: `app-context.test.js` (strict proxy, Camera saves a photo, static scan of `ctx.<ns>.<member>`)._
 - [x] [P1] W5 Camera after close. — _Done: a start token; a stream that arrives after close or after a newer start is stopped. Test: `camera.test.js`._
-- [ ] [P2] Camera: request audio only in video mode; move the error strings to `i18n/{en,de}.json`.
+- [x] [P2] Camera: request audio only in video mode; move the error strings to `i18n/{en,de}.json`.
 - [x] [P2] Same late-stream check after `getUserMedia`/`getDisplayMedia` in Recorder and Screen Recorder. — _Done: both check `ctx.signal.aborted` after each prompt and stop the late streams (Screen Recorder also after the mic prompt); a `starting` flag ignores a second Record click while a prompt is open. Test: `late-streams.test.js`._
 - [x] [P2] L6 close `AudioContext`s (Synth unmount, Screen Recorder stop/unmount). — _Done: Synth closes its context on unmount; Screen Recorder keeps the mic mixer and closes it on stop, unmount and a failed start. Test: `audio-close.test.js`._
 - [x] [P2] L7 wallpaper: generation counter in `apply()`, anchored settings regex, revoke the previous object URL. — _Done: `apply()` and `showImage()` drop results of an older generation (no object URL is created for them); the slideshow timer starts before the first image loads; the settings regex is anchored, and Fit/Dim/Blur only restyle (`applyLook()`). Test: `wallpaper.test.js`._

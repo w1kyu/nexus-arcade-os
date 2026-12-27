@@ -703,6 +703,18 @@ describe('Clipboard', () => {
 describe('Calculator', () => {
   const press = (...keys) => keys.forEach((key) => button(key).click());
 
+  it('repaints an open plot when the theme changes', async () => {
+    const pen = { clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, strokeStyle: '' };
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(pen);
+    await system.lifecycle.launch('nexus.calculator');
+    press('Graphing');
+    await vi.waitFor(() => expect(pen.strokeStyle).toBe(ctx.theme.token('warning')));
+    const previous = pen.strokeStyle;
+    await system.settings.set('system', 'theme', 'arctic-light');
+    await vi.waitFor(() => expect(pen.strokeStyle).not.toBe(previous));
+    expect(pen.strokeStyle).toBe(ctx.theme.token('warning'));
+  });
+
   it('keeps the calculation over a reload', async () => {
     const shown = () => ['.nx-calc-expr', '.nx-calc-display'].map((sel) => host.querySelector(sel)?.textContent);
     const id = await system.lifecycle.launch('nexus.calculator');

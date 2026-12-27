@@ -408,7 +408,7 @@ export async function mount(container, ctx, args) {
       const isMst = mstEdgeIds.has(e.id);
       const isActive = activeEdgeId === e.id;
 
-      let stroke = 'var(--border-strong)';
+      let stroke = 'var(--text-3)';
       let strokeWidth = 2;
       let markerEnd = isDirected ? 'url(#arrow)' : '';
 

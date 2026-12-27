@@ -233,7 +233,7 @@ export async function mount(container, ctx, args) {
         const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         const dx = Math.abs(x2 - x1) * 0.5;
         path.setAttribute('d', `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`);
-        path.setAttribute('stroke', w.state === 1 ? 'var(--accent)' : 'var(--border-strong)');
+        path.setAttribute('stroke', w.state === 1 ? 'var(--accent)' : 'var(--text-3)');
         path.setAttribute('stroke-width', w.state === 1 ? '3' : '2');
         path.setAttribute('fill', 'none');
         svgEl.append(path);

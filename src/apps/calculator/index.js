@@ -84,7 +84,12 @@ export async function mount(root, ctx, args = {}) {
   for (const key of [...digits, ...digits.map((d) => `Shift+${d}`), ...'+-*/%^().,=', 'Enter', 'Escape', 'Backspace'])
     ctx.shortcuts.register(key, onKey);
 
+  /** @type {(() => void) | null} */
+  let repaintPlot = null;
+  ctx.theme.onChange(() => repaintPlot?.());
+
   function render() {
+    repaintPlot = null;
     // Nav bar with mode selector
     const nav = h(
       'header',
@@ -465,6 +470,7 @@ export async function mount(root, ctx, args = {}) {
 
     const canvas = /** @type {HTMLCanvasElement} */ (h('canvas', { class: 'nx-calc-canvas', width: 600, height: 360 }));
 
+    let plottedExpr = fnExpr;
     function drawPlot() {
       const ctx2d = canvas.getContext('2d');
       if (!ctx2d) return;
@@ -474,8 +480,7 @@ export async function mount(root, ctx, args = {}) {
       ctx2d.clearRect(0, 0, w, hCanvas);
 
       // Draw Axes
-      const styles = getComputedStyle(canvas);
-      ctx2d.strokeStyle = styles.getPropertyValue('--border-strong').trim() || 'currentColor';
+      ctx2d.strokeStyle = ctx.theme.token('text-3');
       ctx2d.lineWidth = 1;
 
       // x and y zero lines
@@ -490,8 +495,8 @@ export async function mount(root, ctx, args = {}) {
       ctx2d.stroke();
 
       // Sample points
-      const points = sampleGraphPoints(fnExpr, xMin, xMax, 300);
-      ctx2d.strokeStyle = styles.getPropertyValue('--warning').trim() || 'currentColor';
+      const points = sampleGraphPoints(plottedExpr, xMin, xMax, 300);
+      ctx2d.strokeStyle = ctx.theme.token('warning');
       ctx2d.lineWidth = 2;
       ctx2d.beginPath();
 
@@ -521,6 +526,7 @@ export async function mount(root, ctx, args = {}) {
       label: ctx.i18n.t('plot'),
       variant: 'primary',
       onClick: () => {
+        plottedExpr = fnExpr;
         drawPlot();
         const root = findRoot(fnExpr, 0, 5);
         if (root !== null) {
@@ -543,7 +549,8 @@ export async function mount(root, ctx, args = {}) {
 
     const wrap = h('div', { class: 'nx-calc-graph-wrap' }, toolbar, canvas, rootLabel);
     replace(host, wrap);
-    setTimeout(() => drawPlot(), 50);
+    repaintPlot = drawPlot;
+    drawPlot();
   }
 
   /**

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Settings keeps a click on a page name in Safari when a setting finishes saving during the click.
 - Security: the login screen checks a profile again when you choose it. Before, a profile that got a PIN in another tab meanwhile opened without it.
 - Security: wrong PINs count per profile on this device. Before, "Switch profile" or a reload gave five new attempts.
 - Security: a reload of the login screen stays there. Before, it opened the last profile without a lock.

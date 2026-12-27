@@ -165,7 +165,9 @@ export function mount(container, ctx, args) {
       if (isCurrent) btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');
       const label = btn.querySelector('.nx-set-nav-label');
-      if (label) label.textContent = t(`pages.${p.id}.title`);
+      // Replacing even an identical text node during a press costs WebKit the click.
+      const title = t(`pages.${p.id}.title`);
+      if (label && label.textContent !== title) label.textContent = title;
     }
   }
 

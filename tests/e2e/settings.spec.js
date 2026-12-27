@@ -123,6 +123,23 @@ test.describe('settings', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a refresh keeps a click on a navigation label', async ({ page }) => {
+    await startNexus(page);
+    await openSettings(page);
+    await nav(page, 'accessibility').click();
+    const strong = row(page, 'system/focusRing').getByRole('radio', { name: /Strong/ });
+    await expect(strong).toHaveAttribute('aria-checked', 'false');
+
+    // WebKit drops the click if the label's text node changes during the press.
+    const language = nav(page, 'language');
+    await language.locator('.nx-set-nav-label').hover();
+    await page.mouse.down();
+    await strong.dispatchEvent('click');
+    await expect(strong).toHaveAttribute('aria-checked', 'true'); // the refresh ran
+    await page.mouse.up();
+    await expect(language).toHaveAttribute('aria-current', 'page');
+  });
+
   test('a custom theme survives a cancelled theme preview and the high-contrast switch', async ({ page }) => {
     await startNexus(page);
     await openSettings(page);
